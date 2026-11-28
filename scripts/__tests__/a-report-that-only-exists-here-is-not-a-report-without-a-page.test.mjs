@@ -39,9 +39,14 @@
  * every published report would have died on the JSON parse instead.
  *
  * Why not copy every report locally: a report that ran step 7 is already served
- * from the URL the page asks for. A second copy in this build would diverge
- * from it silently the moment either changed, and nobody would know which one
- * they were reading. The asymmetry is deliberate and is asserted below.
+ * from the URL the page asks for; a second, unpinned copy here would diverge
+ * silently. One kind of report is a copy on purpose: a composed report
+ * (`composed_from_parts`, exp042) has no hub file of its own, so it is served
+ * from this build, and the rows it copies are pinned — `meta.parts` names each
+ * part's dataset, revision and self_report sha256, and
+ * `scripts/__tests__/test_compose_sol220_report.py` rebuilds it byte for byte
+ * from those inputs. That is what stands in for "no second copy" here; the
+ * asymmetry test below still applies to every published report.
  *
  * Nothing here reaches the network.
  */
@@ -62,6 +67,9 @@ const NEVER_PUBLISHED = 'dry_run_no_step7';
 
 /** And what it writes when the upload was asked for. */
 const PUBLISHED = 'step7_upload_requested';
+
+/** Not a step 6 value: a report this repository composed from published runs. */
+const COMPOSED = 'composed_from_parts';
 
 async function indexReports() {
   const index = JSON.parse(await readFile(REPORTS_INDEX, 'utf8'));
@@ -174,6 +182,56 @@ test('the corpus still holds a run that never published', async () => {
   assert.ok(
     neverPublished(reports).length >= 1,
     `no report declares ${NEVER_PUBLISHED}; the checks above are now vacuous`,
+  );
+});
+
+test('every report served from this build says why it is local', async () => {
+  // Two reasons and no third: the run never reached the hub, or the report is
+  // a composition of runs that did. A report served locally for any other
+  // reason is the unpinned second copy the asymmetry test exists to stop.
+  const reports = await indexReports();
+  for (const report of reports.filter((r) => r.served_locally === true)) {
+    assert.ok(
+      [NEVER_PUBLISHED, COMPOSED].includes(report.meta?.publication_plan),
+      `${report.short_id} is served from this build but declares ` +
+        `${JSON.stringify(report.meta?.publication_plan)}`,
+    );
+  }
+});
+
+test('a composed report is served from this build and names the pinned parts it copies', async () => {
+  const reports = (await indexReports()).filter((r) => r.meta?.publication_plan === COMPOSED);
+  for (const report of reports) {
+    assert.equal(report.served_locally, true, `${report.short_id} has no hub copy and must be served here`);
+    const served = await payload(report.short_id);
+    assert.ok(Array.isArray(served.task_results), `${report.short_id} is served without task_results`);
+    assert.equal(served.task_results.length, report.summary.total_tasks);
+    // The committed file the payload came from, at the path .gitignore excepts.
+    await readFile(
+      join(ROOT, 'batch-runner', 'results', report.meta.experiment_id, 'report', 'report_data.json'),
+      'utf8',
+    );
+    const parts = report.meta.parts;
+    assert.ok(Array.isArray(parts) && parts.length > 0, `${report.short_id} names no parts`);
+    const ids = new Set();
+    for (const part of parts) {
+      assert.equal(part.repo_id, `HyeonSang/${part.experiment_id}`);
+      assert.match(part.revision, /^[0-9a-f]{40}$/, `${part.experiment_id} is not pinned to a revision`);
+      assert.match(part.self_report_sha256, /^[0-9a-f]{64}$/);
+      ids.add(part.experiment_id);
+    }
+    for (const row of served.task_results) {
+      assert.ok(ids.has(row.part), `${row.task_id} names part ${row.part}, which is not listed`);
+    }
+  }
+});
+
+test('the corpus still holds a composed report', async () => {
+  // Teeth for the two tests above.
+  const reports = await indexReports();
+  assert.ok(
+    reports.some((r) => r.meta?.publication_plan === COMPOSED),
+    `no report declares ${COMPOSED}; the composed-report checks are now vacuous`,
   );
 });
 

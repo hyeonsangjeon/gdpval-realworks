@@ -45,6 +45,18 @@ Error: 1 of 28 report(s) could not be loaded:
   하나하나를 `results/`에 두면 조각이 리더보드에 점수처럼 올라갑니다. 예:
   [`sol220_readout_20261128.md`](sol220_readout_20261128.md) (Sol 220문제, 단계 보고서
   다섯 개는 `sol220_readout_20261128/stage_reports/`)
+- 여러 단계로 나눠 돌린 측정을 **대시보드에 한 항목으로** 올릴 때는 새 번호 하나를 쓰고
+  `results/<새 번호>/report/report_data.json`을 커밋합니다. 이 번호는 실행 번호가 아니라 **구성 번호**입니다: YAML도,
+  `sol_batch_controls`의 RUNS·APPROVALS 항목도, HuggingFace 데이터셋도 만들지 않습니다(그래서 디스패치할 수 없고
+  step 0이 데이터셋을 만들 일도 없습니다). 보고서는 커밋된 빌더가 고정 개정판의 단계 `self_report.json`(그 측정의
+  기록 폴더 `self_reports/`에 바이트 그대로)으로 만들고, `meta.publication_plan`은 `composed_from_parts`, `meta.parts`에
+  단계마다 데이터셋·개정판·sha256을 적습니다. 단계 채점 카드는 기본 화면에서 숨기고
+  (`src/lib/officialExperimentScope.js`의 `COMPOSED_PART_GRADE_IDS`) 합친 카드는 `data/grades/_composite/<번호>.json`으로
+  만듭니다. 단계 하나하나는 여전히 `results/`에 두지 않습니다. 예:
+  `exp042_sol_full220` (Sol 220문제, 빌더 `scripts/compose_sol220_report.py`)
+
+**exp042는 Sol 220 구성 항목이 씁니다.** 이 번호로 실험 YAML, 채점 설정, `results/` 폴더를 새로 만들지 마세요
+(`batch-runner/tests/test_exp042_is_a_composition_not_a_run.py`가 막습니다).
 
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.

@@ -6,12 +6,18 @@
  * data/grades/*.json 파일들을 집계하여 대시보드용 JSON을 생성:
  *   public/generated/grades-index.json
  *
+ * data/grades/_composite/*.json 은 채점 파일이 아니라 "부분 목록"입니다: 이미
+ * 발행된 최상위 채점 파일 여러 개를 한 카드로 읽는 규칙(예: exp042_sol_full220 =
+ * Sol 단계 채점 네 개). composeGrades()가 그 부분들로 카드를 만들고, 부분 하나라도
+ * 없거나 바뀌었거나(sha256) 발행되지 않았으면 빌드를 멈춥니다.
+ *
  * 사용법:
  *   node scripts/aggregate-grades.mjs
  */
 
 import { readdir, readFile, writeFile, mkdir, access } from 'fs/promises';
 import { statSync } from 'fs';
+import { createHash } from 'crypto';
 import { join, extname, basename } from 'path';
 import { gradeIdentityFromRaw } from './grade-identity.mjs';
 import { classifyTaskOutcome, summarizeOutcomes } from './selection-outcome.mjs';
@@ -1454,6 +1460,333 @@ function buildCorpusByExperiment(rawIndex) {
   return map;
 }
 
+// ── Composed cards (data/grades/_composite/) ───────────────────────────────
+//
+// A composed card reads several published grade files as one measurement:
+// exp042_sol_full220 is GPT-5.6 Sol's 220 tasks, graded in four stages
+// (exp037 + exp039 + exp040, and exp041's retry of the ten Azure-side
+// failures). Nothing is regraded and no grade file is touched. The parts file
+// under `_composite/` names each part by its top-level stem and the sha256 of
+// its content, and the card is built here from those parts' rows by the
+// overlay rule `scripts/sol_stage_readout.py --retry-stage` uses: a retry
+// part's row replaces an earlier part's row only when the readout lists that
+// replacement and the earlier row was never judged.
+//
+// Fail closed, the way the file loop above does: a parts file whose parts are
+// missing, changed, unpublished or overlaid illegally stops the build rather
+// than dropping the card. No `_composite/` directory at all means no composed
+// cards, which is every build before exp042 and every scratch tree the
+// fail-closed harness makes.
+//
+// The card carries the 220 compact legacy rows (each with its `part`) and a
+// `composite` block; it does not copy the parts' item-level `tasks_v1`, which
+// stay on the part cards (one `?debug=1` or one URL away).
+export const COMPOSITE_SCHEMA_VERSION = 'composite-grade-v1';
+const COMPOSITE_DIR = join(GRADES_DIR, '_composite');
+// scripts/sol_stage_readout.py RETRY_REPLACES: the only zeros a retry part may replace.
+const RETRY_REPLACEABLE_CAUSES = new Set(['infrastructure', 'unclassified_failure']);
+const COMPOSITE_ROLES = new Set(['first_attempt', 'retry']);
+const COMPOSITE_ID_PATTERN = /^[A-Za-z0-9_.-]+$/;
+// What every part must agree on for one headline to mean one thing.
+const COMPOSITE_AGREEMENT_FIELDS = [
+  ['judge.model', (raw) => raw?.judge?.model],
+  ['judge.reasoning_effort', (raw) => raw?.judge?.reasoning_effort],
+  ['prompt.version', (raw) => raw?.prompt?.version],
+  ['rubric.commit_sha', (raw) => raw?.rubric?.commit_sha],
+  ['inference_model', (raw) => raw?.inference_model],
+  ['source_azure_ai_provenance_status', (raw) => raw?.source_azure_ai_provenance_status],
+];
+
+// One level, like the file listing in main(): `_composite/` is the only
+// subdirectory of data/grades this script lists, and only for its `.json`
+// parts files. `_repeats/`, `_shards/` and the rest stay invisible.
+async function readCompositeSpecs() {
+  let names;
+  try {
+    names = await readdir(COMPOSITE_DIR);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return [];
+    throw err;
+  }
+  const specs = [];
+  for (const file of names.filter((name) => extname(name) === '.json').sort()) {
+    const content = await readFile(join(COMPOSITE_DIR, file), 'utf-8');
+    let spec;
+    try {
+      spec = JSON.parse(content);
+    } catch (err) {
+      throw new Error(`_composite/${file} is not valid JSON: ${err.message}`);
+    }
+    specs.push({ file, spec });
+  }
+  return specs;
+}
+
+const sha256Hex = (text) => createHash('sha256').update(text).digest('hex');
+
+/** Step 8's headline over a set of rows, plus the fixed-denominator mean the readout also prints. */
+function compositeHeadline(rows) {
+  // The predicate headlineSupport uses: a falsy `error` is a judged row.
+  const pcts = rows.filter((r) => !r.raw.error && Number.isFinite(r.raw.pct)).map((r) => r.raw.pct);
+  const graded = rows.filter((r) => !r.raw.error).length;
+  const n = pcts.length;
+  const mean = n > 0 ? pcts.reduce((sum, x) => sum + x, 0) / n : null;
+  const popStd = n > 0 ? Math.sqrt(pcts.reduce((sum, x) => sum + (x - mean) ** 2, 0) / n) : null;
+  const perfect = pcts.filter((x) => x >= NEAR_PERFECT_MIN_PCT).length;
+  const zero = pcts.filter((x) => x <= NEAR_ZERO_MAX_PCT).length;
+  return {
+    total_tasks: rows.length,
+    graded_tasks: graded,
+    error_tasks: rows.length - graded,
+    avg_score_pct: n > 0 ? Number(mean.toFixed(2)) : null,
+    ci_pct: n > 0 ? Number(((1.96 * popStd) / Math.sqrt(n)).toFixed(2)) : null,
+    perfect_score: perfect,
+    zero_score: zero,
+    partial_score: graded - perfect - zero,
+    avg_score_pct_fixed_denominator: rows.length > 0
+      ? Number((pcts.reduce((sum, x) => sum + x, 0) / rows.length).toFixed(2))
+      : null,
+  };
+}
+
+function composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems) {
+  if (spec?.schema_version !== COMPOSITE_SCHEMA_VERSION) {
+    throw new Error(`schema_version must be ${COMPOSITE_SCHEMA_VERSION}, not ${JSON.stringify(spec?.schema_version)}`);
+  }
+  for (const key of ['id', 'experiment_id']) {
+    if (typeof spec[key] !== 'string' || !COMPOSITE_ID_PATTERN.test(spec[key])) {
+      throw new Error(`${key} must be a non-empty id of letters, digits, '_', '.' or '-', not ${JSON.stringify(spec[key])}`);
+    }
+  }
+  if (typeof spec.label !== 'string') throw new Error('label must be a string');
+  if (topLevelStems.has(spec.id)) {
+    throw new Error(`id ${spec.id} is also a top-level grade file; a composed card needs an id of its own`);
+  }
+  const specParts = spec.parts;
+  if (!Array.isArray(specParts) || specParts.length < 2) {
+    throw new Error('parts must list at least two grade files');
+  }
+  let seenRetry = false;
+  for (const [index, part] of specParts.entries()) {
+    if (typeof part?.experiment_id !== 'string' || typeof part?.grade_id !== 'string') {
+      throw new Error(`parts[${index}] needs an experiment_id and a grade_id`);
+    }
+    if (!COMPOSITE_ROLES.has(part.role)) {
+      throw new Error(`parts[${index}].role must be first_attempt or retry, not ${JSON.stringify(part.role)}`);
+    }
+    if (typeof part.grade_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(part.grade_sha256)) {
+      throw new Error(`parts[${index}].grade_sha256 must be 64 lowercase hex characters`);
+    }
+    if (part.role === 'retry') seenRetry = true;
+    else if (seenRetry) throw new Error('every first_attempt part must come before the retry parts');
+  }
+  if (!specParts.some((p) => p.role === 'first_attempt')) {
+    throw new Error('a composed card needs at least one first_attempt part');
+  }
+
+  const parts = specParts.map((part) => {
+    const entry = entryByStem.get(part.grade_id);
+    if (!entry) throw new Error(`names grade ${part.grade_id}, which is not a top-level grade file`);
+    const digest = sha256Hex(entry.content);
+    if (digest !== part.grade_sha256) {
+      throw new Error(`part ${part.grade_id} changed since the composite was written (sha256 ${digest}, the parts file says ${part.grade_sha256})`);
+    }
+    const card = cardById.get(part.grade_id);
+    if (!card) throw new Error(`part ${part.grade_id} was not published: it failed or was excluded`);
+    const raw = JSON.parse(entry.content);
+    if (raw.run_status !== 'final') {
+      throw new Error(`part ${part.grade_id} is run_status ${JSON.stringify(raw.run_status)}, not final`);
+    }
+    if (raw.experiment_id !== part.experiment_id) {
+      throw new Error(`part ${part.grade_id} grades ${JSON.stringify(raw.experiment_id)}, not ${part.experiment_id}`);
+    }
+    if (!ITEM_LEVEL_STRICT_VERSIONS.includes(raw.schema_version)) {
+      throw new Error(`part ${part.grade_id} is schema ${JSON.stringify(raw.schema_version)}; a composed card reads only ${ITEM_LEVEL_STRICT_VERSIONS.join('/')}`);
+    }
+    return { ...part, raw, card };
+  });
+  for (const [field, read] of COMPOSITE_AGREEMENT_FIELDS) {
+    const values = new Set(parts.map((p) => JSON.stringify(read(p.raw) ?? null)));
+    if (values.size > 1) throw new Error(`parts disagree on ${field}`);
+  }
+
+  const replaces = spec.retry_replaces;
+  if (!Array.isArray(replaces)) throw new Error('retry_replaces must be an array');
+  const firstAttemptIds = new Set(parts.filter((p) => p.role === 'first_attempt').map((p) => p.experiment_id));
+  const replaceByTask = new Map();
+  for (const [index, entry] of replaces.entries()) {
+    if (typeof entry?.task_id !== 'string' || replaceByTask.has(entry.task_id)) {
+      throw new Error(`retry_replaces[${index}] needs a task_id listed once`);
+    }
+    if (!firstAttemptIds.has(entry.replaced_part)) {
+      throw new Error(`retry_replaces[${index}].replaced_part ${JSON.stringify(entry.replaced_part)} is not a first_attempt part`);
+    }
+    if (!RETRY_REPLACEABLE_CAUSES.has(entry.replaced_cause)) {
+      throw new Error(`retry_replaces[${index}].replaced_cause must be infrastructure or unclassified_failure, not ${JSON.stringify(entry.replaced_cause)}`);
+    }
+    replaceByTask.set(entry.task_id, entry);
+  }
+
+  // The overlay, over raw grade rows. Order: first-attempt parts in order,
+  // then each retry row appended where it lands (the readout's order).
+  const kept = new Map();
+  const superseded = [];
+  const used = new Set();
+  for (const part of parts) {
+    const legacyById = new Map(part.card.tasks.map((t) => [t.task_id, t]));
+    for (const raw of Array.isArray(part.raw.tasks) ? part.raw.tasks : []) {
+      const row = { part: part.experiment_id, raw, legacy: legacyById.get(raw.task_id) };
+      const earlier = kept.get(raw.task_id);
+      if (part.role === 'first_attempt') {
+        if (earlier) throw new Error(`task ${raw.task_id} is in ${earlier.part} and ${part.experiment_id}; a composed card counts every task once`);
+      } else {
+        const listed = replaceByTask.get(raw.task_id);
+        if (!earlier || !listed) {
+          throw new Error(`retry part ${part.experiment_id} has task ${raw.task_id}, which retry_replaces does not list`);
+        }
+        if (listed.replaced_part !== earlier.part) {
+          throw new Error(`task ${raw.task_id}: retry_replaces says ${listed.replaced_part}, but the row it would replace is ${earlier.part}'s`);
+        }
+        if (!earlier.raw.error) {
+          throw new Error(`task ${raw.task_id}: a retry may replace only a row nobody judged, and ${earlier.part}'s was judged`);
+        }
+        superseded.push(earlier);
+        kept.delete(raw.task_id);
+        used.add(raw.task_id);
+      }
+      kept.set(raw.task_id, row);
+    }
+  }
+  const unused = [...replaceByTask.keys()].filter((taskId) => !used.has(taskId));
+  if (unused.length > 0) {
+    throw new Error(`retry_replaces lists ${unused.length} replacement(s) no retry part made: ${unused.join(', ')}`);
+  }
+  const rows = [...kept.values()];
+  const firstRows = parts.filter((p) => p.role === 'first_attempt')
+    .flatMap((p) => {
+      const legacyById = new Map(p.card.tasks.map((t) => [t.task_id, t]));
+      return p.raw.tasks.map((raw) => ({ part: p.experiment_id, raw, legacy: legacyById.get(raw.task_id) }));
+    });
+
+  const headline = compositeHeadline(rows);
+  const tasks = rows.map((r) => ({ ...r.legacy, part: r.part }));
+  const synthetic = {
+    schema_version: parts[0].raw.schema_version,
+    summary: { openai_compat: { avg_score_pct: headline.avg_score_pct } },
+    tasks: rows.map((r) => r.raw),
+  };
+  const grading = summarizeCostReceipts(
+    [...rows, ...superseded].map((r) => ({ receipt: r.legacy?.grading_cost ?? null, succeeded: !r.raw.error })),
+  );
+  const inferenceModel = parts[0].raw.inference_model ?? null;
+  // Graded under one config per part over two weeks: the card names no single
+  // grading time and no single config. The range is kept beside the parts, and
+  // each part's own card carries its config.
+  const gradedTimes = parts.map((p) => p.raw.graded_at).filter((v) => typeof v === 'string').sort();
+  const byPart = {};
+  for (const s of superseded) byPart[s.part] = (byPart[s.part] ?? 0) + 1;
+
+  return {
+    id: spec.id,
+    experiment_id: spec.experiment_id,
+    source_inference_experiment_id: null,
+    grade_status: 'graded_v1',
+    run_status: 'final',
+    source_azure_ai_provenance_status: parts[0].raw.source_azure_ai_provenance_status ?? null,
+    // Not an item-level payload: the detail page skips the item-level panels
+    // (HealthStrip, WOW), which live on each part's own card.
+    schema_version: null,
+    is_dummy: false,
+    label: spec.label,
+    model: inferenceModel ?? '',
+    inference_model: inferenceModel,
+    judge_model: parts[0].raw.judge?.model ?? null,
+    dataset_url: null,
+    summary: {
+      total_tasks: headline.total_tasks,
+      graded_tasks: headline.graded_tasks,
+      error_tasks: headline.error_tasks,
+      avg_score_pct: headline.avg_score_pct,
+      ci_pct: headline.ci_pct,
+      headline_support: headlineSupport(synthetic),
+      score_exclusion_lift: scoreExclusionLift(synthetic),
+      perfect_score: headline.perfect_score,
+      partial_score: headline.partial_score,
+      zero_score: headline.zero_score,
+      inconsistent_grades: 0,
+      ...buildCalibration(tasks),
+    },
+    coverage: buildCoverage(spec.experiment_id, rows.length, corpusByExperiment),
+    tasks,
+    // COMPOSITE_AGREEMENT_FIELDS holds the judge model and effort equal across
+    // the parts; the config name and hash differ per part, so the first part's
+    // would mislabel the other 195 rows. They are cleared here and read from
+    // composite.parts[].grade_id.
+    judge: parts[0].raw.judge && typeof parts[0].raw.judge === 'object'
+      ? { ...parts[0].raw.judge, config_name: null, config_hash: null }
+      : parts[0].raw.judge,
+    rubric: parts[0].raw.rubric,
+    prompt: parts[0].raw.prompt,
+    graded_at: null,
+    composite: {
+      schema_version: COMPOSITE_SCHEMA_VERSION,
+      spec: `data/grades/_composite/${file}`,
+      readout: spec.readout ?? null,
+      graded_at_range: gradedTimes.length > 0 ? { first: gradedTimes[0], last: gradedTimes.at(-1) } : null,
+      parts: parts.map((p) => ({
+        grade_id: p.grade_id,
+        experiment_id: p.experiment_id,
+        role: p.role,
+        grade_sha256: p.grade_sha256,
+        source_inference_repo_id: p.raw.source_inference_repo_id ?? null,
+        source_inference_revision: p.raw.source_inference_revision ?? null,
+        total_tasks: p.card.summary.total_tasks,
+        graded_tasks: p.card.summary.graded_tasks,
+        avg_score_pct: p.card.summary.avg_score_pct,
+        rows_used: rows.filter((r) => r.part === p.experiment_id).length,
+        rows_superseded: superseded.filter((r) => r.part === p.experiment_id).length,
+      })),
+      first_attempt: compositeHeadline(firstRows),
+      with_retry: headline,
+      retry_replaces: replaces,
+      superseded: { rows: superseded.length, by_part: byPart },
+      selection: summarizeOutcomes(rows.map((r) => r.raw)),
+    },
+    ...(grading ? { cost_summary: { grading_cost: grading } } : {}),
+  };
+}
+
+/**
+ * The composed cards, in specs order. Pure: `entries` are the top-level grade
+ * files main() read ({ file, content }), `results` the cards collectGrades
+ * published from them. Throws on any problem, naming every parts file that
+ * could not be built.
+ */
+export function composeGrades(specs, entries, results, corpusByExperiment = new Map()) {
+  const entryByStem = new Map(entries.map((e) => [basename(e.file, '.json'), e]));
+  const topLevelStems = new Set(entryByStem.keys());
+  const cardById = new Map(results.map((r) => [r.id, r]));
+  const cards = [];
+  const problems = [];
+  const seen = new Set();
+  for (const { file, spec } of specs) {
+    try {
+      if (seen.has(spec?.id)) throw new Error(`id ${spec.id} is used by another composed card`);
+      seen.add(spec?.id);
+      cards.push(composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems));
+    } catch (err) {
+      problems.push(`  _composite/${file}: ${err?.message ?? String(err)}`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `${problems.length} of ${specs.length} composed card(s) could not be built:\n${problems.join('\n')}\n`
+        + 'A composed card that cannot be built is not dropped: fix its parts file or its parts.',
+    );
+  }
+  return cards;
+}
+
 // ── Main ──
 async function main() {
   if (!(await dirExists(GRADES_DIR))) {
@@ -1508,15 +1841,25 @@ async function main() {
     );
   }
 
+  // Before any write, for the same reason as the throw above: a composed card
+  // whose parts are wrong stops the build instead of leaving it out.
+  const composites = composeGrades(
+    await readCompositeSpecs(),
+    entries,
+    results,
+    corpusByExperiment,
+  );
+  const index = [...results, ...composites];
+
   await mkdir(OUTPUT_DIR, { recursive: true });
   await mkdir(PER_GRADE_DIR, { recursive: true });
   await writeFile(
     join(OUTPUT_DIR, 'grades-index.json'),
-    JSON.stringify(results, null, 2),
+    JSON.stringify(index, null, 2),
   );
   // Per-experiment full payloads (incl. tasks_v1 / summary_v1) — optional
   // companion files for future detail routes; index file remains the contract.
-  for (const r of results) {
+  for (const r of index) {
     await writeFile(
       join(PER_GRADE_DIR, `${r.id}.json`),
       JSON.stringify(r, null, 2),
@@ -1524,7 +1867,13 @@ async function main() {
   }
 
   console.log(`✅ Aggregated ${results.length} grade file(s) → grades-index.json`);
-  for (const r of results) {
+  if (composites.length > 0) {
+    console.log(
+      `✅ Composed ${composites.length} card(s) from parts: `
+        + composites.map((c) => `${c.id} (${c.composite.parts.length} parts)`).join(', '),
+    );
+  }
+  for (const r of index) {
     const dummy = r.is_dummy ? ' [DUMMY]' : '';
     const v1 = r.schema_version ? ` [v${r.schema_version}]` : '';
     // Naming a partial run in the build log is the only place the exclusion is
@@ -1535,7 +1884,8 @@ async function main() {
     const headline = r.summary.avg_score_pct == null
       ? 'unscored'
       : `${r.summary.avg_score_pct}% avg`;
-    console.log(`   ${r.id}: ${headline} (${r.summary.graded_tasks}/${r.summary.total_tasks} tasks)${dummy}${v1}${partial}`);
+    const composed = r.composite ? ` [COMPOSED ${r.composite.parts.length} parts]` : '';
+    console.log(`   ${r.id}: ${headline} (${r.summary.graded_tasks}/${r.summary.total_tasks} tasks)${dummy}${v1}${partial}${composed}`);
   }
 }
 

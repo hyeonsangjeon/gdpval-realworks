@@ -25,19 +25,31 @@
  *                            predate the field — "does not say" is not
  *                            "did not publish", and 26 published runs are in
  *                            exactly that state.
+ *   composed_from_parts      a link per row into its part's dataset at the
+ *                            pinned revision. exp042 has no dataset of its
+ *                            own; each row names the run that holds its files.
  *
- * Every payload here is synthetic and served by route interception, so no
- * request leaves for HuggingFace and no model is called.
+ * The first three payloads are synthetic and served by route interception. The
+ * composed entry is the real built exp042 payload and grade card, read from
+ * `public/generated/`; every request to HuggingFace is recorded and aborted, and
+ * the run asserts none was made. No model is called.
  */
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
+const GENERATED = join(ROOT, 'public', 'generated')
+
+const COMPOSED_SHORT_ID = 'exp042'
+const COMPOSED_ID = 'exp042_sol_full220'
+const READOUT_URL =
+  'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/sol220_readout_20261128.md'
 
 /** Must match DELIVERABLES_NOT_PUBLISHED_NOTE in src/pages/ExperimentDetail.tsx. */
 const NOT_PUBLISHED_NOTE =
@@ -193,6 +205,176 @@ async function assertNoSectionWithoutFiles(page, label) {
   assert.equal(await section(page).count(), 0, `${label}: empty list must render nothing`)
 }
 
+// ── The composed entry: every file in the run that holds it ────────────────
+
+const readGenerated = async (...parts) => JSON.parse(await readFile(join(GENERATED, ...parts), 'utf8'))
+
+/** A part card as the index carries it, minus the item rows nothing here reads. */
+async function lightCard(id) {
+  const card = await readGenerated('grades', `${id}.json`)
+  delete card.tasks_v1
+  return card
+}
+
+async function composedEntry(browser, base) {
+  const composite = await readGenerated('grades', `${COMPOSED_ID}.json`)
+  const report = await readGenerated('reports', `${COMPOSED_SHORT_ID}.json`)
+  const parts = report.meta.parts
+  const partCards = await Promise.all(composite.composite.parts.map((p) => lightCard(p.grade_id)))
+  const index = await readGenerated('grades-index.json')
+  const exp036 = index.filter((g) => g.experiment_id === 'exp036_sol_fixed5')
+  assert.ok(exp036.length >= 1, 'the exp036 pilot card is gone from the index')
+  const exp036Cards = await Promise.all(exp036.map((g) => lightCard(g.id)))
+
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  })
+  await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
+  const page = await context.newPage()
+  const consoleErrors = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => consoleErrors.push(`pageerror: ${error.message}`))
+
+  const hfRequests = []
+  await context.route('https://huggingface.co/**', (route) => {
+    hfRequests.push(route.request().url())
+    return route.abort()
+  })
+  const grades = { list: [composite] }
+  await context.route(GRADES_GLOB, (route) => route.fulfill({ json: grades.list }))
+
+  try {
+    // 1. The experiment page: one dataset button per part, the composition panel.
+    await page.goto(`${base}/experiments/${COMPOSED_SHORT_ID}`)
+    await page.locator('[data-testid="cost-summary"]').waitFor()
+    await page.locator('[data-testid="composition"]').waitFor()
+    // The judged-only figures arrive with the grade card, a second fetch.
+    await page.locator('[data-testid="composition-figures"]', { hasText: '86.46' }).waitFor()
+    const partLinks = await page.locator('[data-testid="hf-part-link"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+    assert.deepEqual(partLinks, parts.map((p) => `${HF_BASE}/${p.experiment_id}/tree/${p.revision}`))
+    assert.equal(await page.locator(`a[href="${HF_BASE}/${COMPOSED_ID}"]`).count(), 0)
+    const panel = await page.locator('[data-testid="composition"]').innerText()
+    for (const figure of ['205/220', '215/220', '86.30', '86.46', '79.63', '83.71', '20261122.23.1']) {
+      assert.ok(panel.includes(figure), `the composition panel does not show ${figure}`)
+    }
+    assert.equal(
+      await page.locator('[data-testid="composition-readout-link"]').getAttribute('href'),
+      READOUT_URL,
+    )
+    // The date and duration are a range and a sum over four runs, said so.
+    const runTime = await page.locator('[data-testid="header-run-time"]').innerText()
+    assert.ok(runTime.includes('2026-11-10 – 2026-11-27'), `header date is not the parts' range: ${runTime}`)
+    assert.ok(runTime.includes('Σ 4 runs 2100m 36s'), `header duration is not labelled a sum: ${runTime}`)
+    // The superseded attempts' booked amounts are in the readout; the cost
+    // table holds only their receipts.
+    const superseded = await page.locator('[data-testid="composition-superseded"]').innerText()
+    assert.ok(superseded.includes('부모 실행과 리드아웃에 남고'), superseded)
+    assert.ok(superseded.includes('10행의 영수증'), superseded)
+    const costNote = await page.locator('[data-testid="cost-composed-note"]').innerText()
+    assert.ok(costNote.includes('230'), 'the cost note does not count the 230 attempt rows')
+    assert.equal(
+      await page.locator('[data-testid="composition-grade-link"]').count(),
+      parts.length,
+    )
+
+    // 2. One task with files from each part: every link into that part's dataset.
+    for (const part of parts) {
+      const row = report.task_results.find((t) => t.part === part.experiment_id && t.deliverable_files?.length)
+      assert.ok(row, `${part.experiment_id} has no row with files`)
+      await openTask(page, row.task_id)
+      const hrefs = await section(page).locator('a')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+      assert.deepEqual(
+        hrefs,
+        row.deliverable_files.map((p) => `${HF_BASE}/${part.experiment_id}/resolve/${part.revision}/${p}`),
+        `${part.experiment_id}: file links`,
+      )
+      assert.equal(await page.locator('[data-testid="deliverables-not-published"]').count(), 0)
+      const partLine = await page.locator('[data-testid="task-part"]').innerText()
+      assert.ok(partLine.includes(part.experiment_id), `${row.task_id}: the modal does not name its part`)
+      assert.ok(partLine.includes(part.revision.slice(0, 8)), `${row.task_id}: the modal does not name the revision`)
+      const anyComposed = await page.locator('a').evaluateAll(
+        (nodes, id) => nodes.filter((node) => (node.getAttribute('href') ?? '').includes(id)).length,
+        COMPOSED_ID,
+      )
+      assert.equal(anyComposed, 0, 'a link points into a dataset that does not exist')
+    }
+
+    // 3. The grade card's page names its parts.
+    await page.goto(`${base}/grades/${COMPOSED_ID}`)
+    await page.locator('[data-testid="grade-composition"]').waitFor()
+    const gradeParts = await page.locator('[data-testid="grade-part-link"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+    assert.deepEqual(
+      gradeParts.map((href) => href.replace(/^.*\/grades\//, '/grades/')),
+      composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
+    )
+    // Each unscored task's cause, from its own row: five content-filtered
+    // solves left no file, one the selector declined, one a grading error.
+    // None of the seven is inside the judged-only 86.46.
+    const causes = await page.locator('[data-testid="grade-error-causes"]').innerText()
+    for (const piece of ['5 left no deliverable', '1 was declined by the selector', '1 hit a grading error', '220-task fixed average']) {
+      assert.ok(causes.includes(piece), `the Summary does not say "${piece}": ${causes}`)
+    }
+    assert.equal(causes.includes('the deliverables exist, but the selector could not choose a primary one without guessing, so they'), false, causes)
+    const counted = await page.locator('[data-testid="zero-reasons-counted"]').innerText()
+    assert.equal(counted.includes('No deliverable'), false, `no-deliverable rows filed as counting toward 86.46: ${counted}`)
+    for (const label of ['Judged zero', 'Format not met']) assert.ok(counted.includes(label), counted)
+    const excluded = await page.locator('[data-testid="zero-reasons-excluded"]').innerText()
+    for (const label of ['No deliverable', 'Not scored', 'Grading error']) assert.ok(excluded.includes(label), excluded)
+    const footnote = await page.locator('[data-testid="zero-reasons-footnote"]').innerText()
+    assert.ok(footnote.includes('1 task counts toward the headline average'), footnote)
+    assert.ok(footnote.includes('A further 7 are left out of the average'), footnote)
+
+    // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
+    grades.list = [composite, ...partCards, ...exp036Cards]
+    const titles = async (url) => {
+      await page.goto(url)
+      await page.getByRole('button', { name: /Grading Analysis/ }).first().click()
+      await page.locator('h4', { hasText: composite.label }).first().waitFor()
+      return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
+    }
+    const shown = await titles(`${base}/`)
+    assert.ok(shown.includes(composite.label), 'the composed card is not on the grading tab')
+    assert.ok(shown.includes('exp036_sol_fixed5'), 'the exp036 pilot card left the grading tab')
+    for (const card of partCards) {
+      assert.equal(shown.includes(card.experiment_id), false, `${card.experiment_id} is shown by default`)
+    }
+    const cardParts = await page.locator('[data-testid="grade-card-parts"] a')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+    assert.deepEqual(
+      cardParts.map((href) => href.replace(/^.*\/grades\//, '/grades/')),
+      composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
+    )
+    const debugShown = await titles(`${base}/?debug=1`)
+    for (const card of partCards) {
+      assert.ok(debugShown.includes(card.experiment_id), `${card.experiment_id} is missing under ?debug=1`)
+    }
+
+    // 5. The Trends and Execution Errors tabs: four runs, not one.
+    await page.goto(`${base}/`)
+    await page.getByRole('button', { name: /Trends/ }).first().click()
+    const trendDuration = await page.locator('[data-testid="trend-composed-duration"]').innerText()
+    assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
+    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]').innerText()
+    assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
+    await page.getByRole('button', { name: /Execution Errors/ }).first().click()
+    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]').innerText()
+    for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
+
+    assert.deepEqual(hfRequests, [], 'the composed entry made requests to HuggingFace')
+    assert.deepEqual(consoleErrors, [], 'the composed entry logged errors')
+  } finally {
+    await context.close()
+  }
+  console.log('✓ a composed entry links each file to the run that holds it')
+}
+
 // ── Run ─────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -282,13 +464,14 @@ async function main() {
     await assertLinked(page, experimentId, 'no publication_plan (v1 report)')
 
     assert.deepEqual(consoleErrors, [], 'the page logged errors')
+    console.log('✓ a file that never published is not a broken link')
+
+    await composedEntry(browser, base)
   } finally {
     await context.close()
     await browser.close()
     await server.close()
   }
-
-  console.log('✓ a file that never published is not a broken link')
 }
 
 main().catch((error) => {

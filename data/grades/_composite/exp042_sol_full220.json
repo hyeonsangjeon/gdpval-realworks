@@ -1,0 +1,86 @@
+{
+  "schema_version": "composite-grade-v1",
+  "id": "exp042_sol_full220",
+  "experiment_id": "exp042_sol_full220",
+  "label": "GPT-5.6 Sol · 220 tasks (exp037 + exp039 + exp040, retry exp041)",
+  "written_by": "scripts/compose_sol220_report.py",
+  "readout": "batch-runner/docs/run_records/sol220_readout_20261128.md",
+  "parts": [
+    {
+      "experiment_id": "exp037_sol_first25",
+      "role": "first_attempt",
+      "grade_id": "exp037_sol_first25__judge_gpt-5_6-sol__exp037_v2_sol_max__cfg_762dc4040b4b5ba8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_a996421bd618fbc3ccb200b9486423c6be91de4f__src_87edec6c804a433a__v2.2",
+      "grade_sha256": "030e088c9e749fbcdcde33a4d3d82c6e910501a3c2755bcd1f030750d8c8fb2a"
+    },
+    {
+      "experiment_id": "exp039_sol_next98",
+      "role": "first_attempt",
+      "grade_id": "exp039_sol_next98__judge_gpt-5_6-sol__exp039_v2_sol_max__cfg_b1d01ade7e210fe7__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06__src_f5fce752e314d028__v2.2",
+      "grade_sha256": "720d7cbaae50e3c1b7cbd4f1cecb348cbdfa39f9bcf351ceaa65db60823b4389"
+    },
+    {
+      "experiment_id": "exp040_sol_last97",
+      "role": "first_attempt",
+      "grade_id": "exp040_sol_last97__judge_gpt-5_6-sol__exp040_v2_sol_max__cfg_6d64eb6f39edb1cd__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_e8048ec75f0c582bce29c0f7263c76e6926bbbc9__src_ee5c88d4c83496a7__v2.2",
+      "grade_sha256": "bb33ebced4276c58f7d8e8cf8f6bac2a79520e664ee0791e2c0b53da8753373a"
+    },
+    {
+      "experiment_id": "exp041_sol_retry10",
+      "role": "retry",
+      "grade_id": "exp041_sol_retry10__judge_gpt-5_6-sol__exp041_v2_sol_max__cfg_44d3801699c0582d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_08ac4b300b78c0c7f56a20a23d3e6746adacf377__src_e9595b1e599952d5__v2.2",
+      "grade_sha256": "f3cf1f923f5a928b579d5c739beeeaab5115631f8226681efc355b97690fbfc7"
+    }
+  ],
+  "retry_replaces": [
+    {
+      "task_id": "2fa8e956-7b35-4c13-95dc-027f02be318b",
+      "replaced_part": "exp039_sol_next98",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "46b34f78-6c06-4416-87e2-77b6d8b20ce9",
+      "replaced_part": "exp039_sol_next98",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "4c18ebae-dfaa-4b76-b10c-61fcdf26734c",
+      "replaced_part": "exp039_sol_next98",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "5a2d70da-0a42-4a6b-a3ca-763e03f070a5",
+      "replaced_part": "exp039_sol_next98",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "efca245f-c24f-4f75-a9d5-59201330ab7a",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "f1be6436-ffff-4fee-9e66-d550291a1735",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "f2986c1f-2bbf-4b83-bc93-624a9d617f45",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "f3351922-dbdd-45da-85c5-e7110696bbe5",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "f5d428fd-b38e-41f0-8783-35423dab80f6",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "f841ddcf-2a28-4f6d-bac3-61b607219d3e",
+      "replaced_part": "exp040_sol_last97",
+      "replaced_cause": "unclassified_failure"
+    }
+  ]
+}

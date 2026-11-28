@@ -33,6 +33,9 @@ import {
 import Header from '../components/Header'
 import ZeroReasonBreakdown from '../components/ZeroReasonBreakdown'
 import { useGrades, TaskGrade } from '../hooks/useGrades'
+import type { CompositeGrade } from '../hooks/useGrades'
+import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
+import { REPO_BLOB_MAIN, roleLabel, shortPartId } from '../lib/composedReport'
 import type { GradeSummaryV1, TaskGradeV1, SelectionOutcome } from '../types/grade'
 import {
   RubricCoverageCard,
@@ -259,6 +262,15 @@ function GradeDetail() {
   }
 
   const s = grade.summary
+  // A composed card (several published grade files read as one) and a part of
+  // one: each says what it is, and links the other.
+  const composite = grade.composite
+  const owner = composedEntryOfGradeId(grade.id)
+  const selection = grade.summary_v1?.selection ?? composite?.selection
+  // Why the unevaluated tasks are unevaluated, from each error row's outcome.
+  // Null unless every error row names one, so the sentence never claims a
+  // cause for a task whose record does not give it.
+  const errorCauses = errorCausesOf(grade.tasks, s.error_tasks)
 
   // `inconsistent_grades` is documented by the producer as "Always 0 for
   // single-judge runs". A run where nothing was compared has no disagreement
@@ -369,7 +381,18 @@ function GradeDetail() {
               <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
             </div>
           </div>
+          {owner && (
+            <div
+              className="mt-3 inline-flex flex-wrap items-center gap-1 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm"
+              data-testid="grade-part-of"
+            >
+              이 채점은 <Link to={`/grades/${owner}`} className="underline font-mono">{owner}</Link>의 한 부분입니다 —
+              220문제 점수는 그 카드에서 보세요.
+            </div>
+          )}
         </motion.div>
+
+        {composite && <CompositeGradePanel composite={composite} />}
 
         {/* Overview Stats */}
         <motion.div
@@ -633,11 +656,22 @@ function GradeDetail() {
                 {s.error_tasks > 0 && (
                   <> <strong className="text-orange-500">{s.error_tasks}</strong> task{s.error_tasks > 1 ? 's' : ''} could not be evaluated
                     {/* "could not be evaluated" reads as a model failure unless
-                        the cause is named. When the selector recorded one, say it. */}
-                    {grade.summary_v1?.selection?.covered
-                      && (grade.summary_v1.selection.outcomes?.not_selected ?? 0) > 0
+                        the cause is named. When the selector recorded one, say it --
+                        but only for the tasks it is the cause of. Put on every error
+                        task, it told exp035 and exp042 that tasks which left no file
+                        had deliverables the selector could not choose between. */}
+                    <span data-testid="grade-error-causes">
+                    {selection?.covered
+                      && (selection.outcomes?.not_selected ?? 0) > 0
+                      && selection.outcomes.not_selected === s.error_tasks
                       ? <> &mdash; the deliverables exist, but the selector could not choose a primary one without guessing, so {s.error_tasks > 1 ? 'they are' : 'it is'} excluded from the average rather than scored zero.</>
-                      : <>.</>}
+                      : selection?.covered && errorCauses
+                        ? <> &mdash; {errorCauses}. {s.error_tasks > 1 ? 'They are' : 'It is'} excluded from the average rather than scored zero
+                          {composite?.with_retry.avg_score_pct_fixed_denominator != null && (
+                            <>; only the {composite.with_retry.total_tasks}-task fixed average in the composition panel above counts {s.error_tasks > 1 ? 'them' : 'it'} as 0</>
+                          )}.</>
+                        : <>.</>}
+                    </span>
                   </>
                 )}
                 {s.avg_score_pct == null
@@ -708,7 +742,7 @@ function GradeDetail() {
 
         {/* What the zeros were actually made of. Renders only when the grade
             carries selector metadata, so older experiments are untouched. */}
-        <ZeroReasonBreakdown selection={grade.summary_v1?.selection} delay={0.32} />
+        <ZeroReasonBreakdown selection={selection} tasks={grade.tasks} delay={0.32} />
 
         {/* Task Details Table */}
         <motion.div
@@ -759,6 +793,7 @@ function GradeDetail() {
                     <tr className="border-b border-border">
                       <th className="text-left py-2 px-3 text-muted-foreground font-medium">#</th>
                       <th className="text-left py-2 px-3 text-muted-foreground font-medium">Task ID</th>
+                      {composite && <th className="text-left py-2 px-3 text-muted-foreground font-medium">Part</th>}
                       <th className="text-center py-2 px-3 text-muted-foreground font-medium">Scores</th>
                       <th className="text-center py-2 px-3 text-muted-foreground font-medium">Avg</th>
                       <th className="text-center py-2 px-3 text-muted-foreground font-medium">
@@ -775,7 +810,7 @@ function GradeDetail() {
                   </thead>
                   <tbody>
                     {filteredTasks.slice(0, 50).map((task, i) => (
-                      <TaskRow key={task.task_id} task={task} index={i} />
+                      <TaskRow key={task.task_id} task={task} index={i} showPart={Boolean(composite)} />
                     ))}
                   </tbody>
                 </table>
@@ -952,7 +987,128 @@ function ScoreCell({ task }: { task: TaskGrade }) {
   )
 }
 
-function TaskRow({ task, index }: { task: TaskGrade; index: number }) {
+/** How each error cause reads in the Summary sentence. */
+const ERROR_CAUSE_TEXT: Partial<Record<SelectionOutcome, (n: number) => string>> = {
+  no_deliverable: (n) => `${n} left no deliverable`,
+  inference_failed: (n) => `${n} never produced a file`,
+  format_unmet: (n) => `${n} produced no file in the requested format`,
+  not_selected: (n) =>
+    `${n} ${n > 1 ? 'were' : 'was'} declined by the selector (the deliverables exist, but it could not choose a primary one without guessing)`,
+  grading_error: (n) => `${n} hit a grading error before a verdict`,
+  score_not_recorded: (n) => `${n} carried no score`,
+  unclassified: (n) => `${n} with no recorded reason`,
+  content_zero: (n) => `${n} judged zero`,
+}
+
+/** "5 left no deliverable, 1 was declined …, 1 hit a grading error", or null when a row does not say. */
+function errorCausesOf(tasks: TaskGrade[], errorTasks: number): string | null {
+  const errorRows = tasks.filter((t) => t.error)
+  if (errorRows.length === 0 || errorRows.length !== errorTasks) return null
+  const counts = new Map<SelectionOutcome, number>()
+  for (const row of errorRows) {
+    if (!row.outcome || row.outcome === 'scored') return null
+    counts.set(row.outcome, (counts.get(row.outcome) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([outcome, n]) => (ERROR_CAUSE_TEXT[outcome] ?? ((k: number) => `${k} ${outcome}`))(n))
+    .join(', ')
+}
+
+/**
+ * What a composed card was read from. A new reading of four published grade
+ * files, not a new grading: every figure is recomputed in the aggregator from
+ * the parts' rows, and the item-level diagnostics stay on each part's card.
+ */
+function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
+  const fa = composite.first_attempt
+  const wr = composite.with_retry
+  const fixed = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2))
+  const byPart = Object.entries(composite.superseded.by_part)
+    .map(([id, n]) => `${shortPartId(id)} ${n}`)
+    .join(' · ')
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: 0.12 }}
+      className="mb-8"
+      data-testid="grade-composition"
+    >
+      <Card className="bg-card/50 backdrop-blur border-border">
+        <CardHeader>
+          <CardTitle className="text-base">
+            구성 — 채점 {composite.parts.length}개를 {wr.total_tasks}문제 하나로 읽은 카드 (새 채점 아님)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <tbody>
+                {composite.parts.map((p) => (
+                  <tr key={p.grade_id} className="border-b border-border/50 last:border-0">
+                    <td className="py-1.5 pr-3 font-mono text-xs">
+                      <Link to={`/grades/${p.grade_id}`} data-testid="grade-part-link" className="text-primary hover:underline">
+                        {p.experiment_id}
+                      </Link>
+                    </td>
+                    <td className="py-1.5 pr-3 text-muted-foreground">{roleLabel(p.role)}</td>
+                    <td className="py-1.5 pr-3 font-mono text-xs">
+                      {p.avg_score_pct == null ? '—' : `${p.avg_score_pct}%`} ({p.graded_tasks}/{p.total_tasks})
+                    </td>
+                    <td className="py-1.5 pr-3 text-xs text-muted-foreground">
+                      쓴 행 {p.rows_used} · 대체된 행 {p.rows_superseded}
+                    </td>
+                    <td className="py-1.5 text-xs">
+                      {p.source_inference_repo_id && p.source_inference_revision ? (
+                        <a
+                          href={`https://huggingface.co/datasets/${p.source_inference_repo_id}/tree/${p.source_inference_revision}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline inline-flex items-center gap-1 font-mono"
+                        >
+                          {p.source_inference_revision.slice(0, 8)} <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-foreground">
+            첫 시도 {fixed(fa.avg_score_pct)}% ({fa.graded_tasks}/{fa.total_tasks} 판정, 오류 {fa.error_tasks}) → 재시도 반영{' '}
+            {fixed(wr.avg_score_pct)}% ({wr.graded_tasks}/{wr.total_tasks} 판정, 오류 {wr.error_tasks})
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {wr.total_tasks} 고정 평균(판정 못 받은 과제를 0점으로 넣은 값): {fixed(fa.avg_score_pct_fixed_denominator)} →{' '}
+            {fixed(wr.avg_score_pct_fixed_denominator)} — 위 평균과 바로 비교하지 않습니다.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            대체된 행 {composite.superseded.rows}개({byPart})는 부분 카드에 그대로 있습니다. 항목 단위
+            진단(HealthStrip·루브릭 분석)은 각 부분 카드에서 보세요.
+            {composite.readout && (
+              <>
+                {' '}
+                <a
+                  href={`${REPO_BLOB_MAIN}/${composite.readout}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                  data-testid="grade-composition-readout"
+                >
+                  리드아웃
+                </a>
+              </>
+            )}
+          </p>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
+function TaskRow({ task, index, showPart = false }: { task: TaskGrade; index: number; showPart?: boolean }) {
   const getStatusBadge = () => {
     const badge = task.outcome ? OUTCOME_BADGES[task.outcome] : undefined
     if (badge) {
@@ -983,6 +1139,11 @@ function TaskRow({ task, index }: { task: TaskGrade; index: number }) {
     <tr className="border-b border-border/50 hover:bg-muted/30 transition-colors">
       <td className="py-2 px-3 text-muted-foreground">{index + 1}</td>
       <td className="py-2 px-3 font-mono text-xs text-foreground">{task.task_id.slice(0, 8)}…</td>
+      {showPart && (
+        <td className="py-2 px-3 font-mono text-xs text-muted-foreground" data-task-part={task.part}>
+          {shortPartId(task.part)}
+        </td>
+      )}
       <td className="py-2 px-3 text-center">
         <div className="flex items-center justify-center gap-1">
           {task.scores.map((score, si) => (

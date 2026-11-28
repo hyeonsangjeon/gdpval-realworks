@@ -351,6 +351,13 @@ batch-runner/results/*/report/report_data.json
 # it locally and never asks the hub for it.
 !batch-runner/results/exp034_codex_foundry_trial30/report/report_data.json
 
+# ...and for a report composed from several published runs (meta.publication_plan
+# composed_from_parts). No HyeonSang/<dir> dataset holds it: exp042's 220 rows come
+# from four stage datasets at the revisions meta.parts pins, and
+# scripts/compose_sol220_report.py rebuilds it byte for byte from their
+# self_report.json copies under batch-runner/docs/run_records/sol220_readout_20261128/self_reports/.
+!batch-runner/results/exp042_sol_full220/report/report_data.json
+
 # step3 intermediate artifacts — CI 산출물, git 불필요 (report/report.md는 유지)
 batch-runner/results/*/*.json
 batch-runner/results/*/*.md

@@ -13,6 +13,31 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-29: GPT-5.6 Sol's 220 tasks are one dashboard entry, `exp042_sol_full220`, composed offline (no model
+  call, no HuggingFace write, no workflow) from `exp037_sol_first25` + `exp039_sol_next98` + `exp040_sol_last97`, with
+  `exp041_sol_retry10`'s rows replacing the ten Azure-side failures (4 from exp039, 6 from exp040) by the rule
+  `sol_stage_readout.py --retry-stage` uses. exp042 is a composition number, not a run: no experiment YAML, no
+  `sol_batch_controls` RUNS/APPROVALS entry, no HuggingFace dataset, and a test reserves the number.
+  `scripts/compose_sol220_report.py` rebuilds `batch-runner/results/exp042_sol_full220/report/report_data.json` and
+  `data/grades/_composite/exp042_sol_full220.json` byte for byte from the four stage `self_report.json` files, now
+  committed verbatim under `run_records/sol220_readout_20261128/self_reports/` at the revisions the readout pins
+  (sha256 checked). `meta.publication_plan` takes a third value, `composed_from_parts`, and `meta.parts` names each
+  stage's dataset, revision and sha256. Leaderboard: 215/220 (97.7%) with the retry; the page also shows the first
+  attempt's 205/220. Grades: one card, judged-only 86.46 over 213 tasks (first attempt 86.30 over 203; fixed-220 83.71
+  and 79.63), built by `aggregate-grades.mjs` from the parts file with 220 compact task rows (no copied item rows, about
+  0.6 MB of the index). The four stage grade cards leave the default grading view through a new hand-written list
+  (`COMPOSED_PART_GRADE_IDS`) and stay one `?debug=1` away and at their own URLs; the overall pie no longer counts a
+  part beside its composed card. The exp036 pilot card is not a part and stays on screen. File links and the
+  HuggingFace buttons point at each task's stage dataset at its pinned revision. Money: no booked (ledger) amount is
+  shown or added across bases, and booked amounts stay in the readout. The cost card shows usage receipts over all 230
+  attempt rows, the ten superseded first attempts included (15 failed solve attempts, 17 ungraded rows): the solve
+  column is 「미확정」 and the grading column's ≥ $0.0000 is a floor from the 18 complete receipts, all zero-call rows,
+  with the other 212 unpriced. No narrative.
+  Per-task figures use the 220 rows after the overlay; run totals (duration 2100m 36s, receipts) cover all four runs.
+  `test_measuring_nothing_is_not_doing_nothing.py` gains a second, sha-checked exemption for those input copies, and
+  the served-locally test now names the composed kind. This is the follow-up the 2026-11-28 readout entry below names.
+  Merging publishes it to GitHub Pages. No grading input, grader seal, `batch-run.yml`, `grade-run.yml` or
+  `backend-tests.yml` changes; stage YAMLs, RUNS entries, grade files and HF datasets are byte-identical.
 - 2026-11-28: Backend Tests runs `tests/test_step9_merge_shards.py` in a new
   `merge-shards-contracts` job (ubuntu-24.04, 45 minutes, the core job's six
   setup steps), and the core `pytest` job ignores it. On #808's run it took

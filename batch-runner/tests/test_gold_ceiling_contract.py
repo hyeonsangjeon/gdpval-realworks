@@ -796,16 +796,23 @@ def test_repeats_are_not_visible_to_the_dashboard_aggregator():
     same guarantee `_shards/` already relies on. A subdirectory has no `.json`
     extension, so it drops out. If that listing ever became a recursive walk,
     three repeats of one measurement would appear as three competing results.
+
+    The one other listing is `data/grades/_composite/`, named outright: the
+    parts files of a composed card (exp042_sol_full220), read one level deep
+    and `.json` only, like the main listing. It is not a walk either.
     """
     aggregator = (REPO_ROOT / "scripts/aggregate-grades.mjs").read_text(
         encoding="utf-8"
     )
 
-    # The one enumeration of the grades directory, with no options argument:
-    # `readdir(dir, {recursive: true})` is what would break the guarantee.
+    # The two enumerations, each of one named directory, with no options
+    # argument: `readdir(dir, {recursive: true})` is what would break the
+    # guarantee.
     listings = re.findall(r"readdir\((.*?)\)", aggregator)
-    assert listings == ["GRADES_DIR"]
+    assert sorted(listings) == ["COMPOSITE_DIR", "GRADES_DIR"]
+    assert "const COMPOSITE_DIR = join(GRADES_DIR, '_composite');" in aggregator
     assert "extname(f) === '.json'" in aggregator
+    assert "extname(name) === '.json'" in aggregator
 
 
 # --------------------------------------------------------------------------

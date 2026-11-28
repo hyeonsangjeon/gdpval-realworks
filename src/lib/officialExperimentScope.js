@@ -96,6 +96,45 @@ export const SUPERSEDED_GRADE_IDS = new Set([
   'exp036_sol_fixed5__judge_gpt-5_6-sol__exp036_v2_sol_max__cfg_1794403983325602__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_8708d9206ce4c9c9ba96f8bfba0745e12e597777__src_814d56797e9fc3dc__v2.2',
 ])
 
+/**
+ * Grade cards folded into a composed entry. Display-only, like retirement: the
+ * grade JSON is untouched, the card is one `?debug=1` away and its page
+ * resolves by URL. Not `SUPERSEDED_GRADE_IDS`: nothing replaced these runs —
+ * the composed card reads them. Keys are exact top-level stems; the value is
+ * the composed card that holds them, whose parts file
+ * `data/grades/_composite/<value>.json` lists the same stems. exp036's pilot is
+ * not a part of the 220 and is not listed.
+ */
+export const COMPOSED_PART_GRADE_IDS = new Map([
+  // GPT-5.6 Sol, first attempt: the first 25 of 220
+  ['exp037_sol_first25__judge_gpt-5_6-sol__exp037_v2_sol_max__cfg_762dc4040b4b5ba8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_a996421bd618fbc3ccb200b9486423c6be91de4f__src_87edec6c804a433a__v2.2', 'exp042_sol_full220'],
+  // first attempt: exp038's 195, first 98
+  ['exp039_sol_next98__judge_gpt-5_6-sol__exp039_v2_sol_max__cfg_b1d01ade7e210fe7__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06__src_f5fce752e314d028__v2.2', 'exp042_sol_full220'],
+  // first attempt: exp038's 195, last 97
+  ['exp040_sol_last97__judge_gpt-5_6-sol__exp040_v2_sol_max__cfg_6d64eb6f39edb1cd__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_e8048ec75f0c582bce29c0f7263c76e6926bbbc9__src_ee5c88d4c83496a7__v2.2', 'exp042_sol_full220'],
+  // the 10 Azure-side failures of exp039/exp040, solved and graded again; their rows replace the parents' in exp042
+  ['exp041_sol_retry10__judge_gpt-5_6-sol__exp041_v2_sol_max__cfg_44d3801699c0582d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_08ac4b300b78c0c7f56a20a23d3e6746adacf377__src_e9595b1e599952d5__v2.2', 'exp042_sol_full220'],
+])
+
+/** A grade card that is one part of a composed entry (hidden by default). */
+export function isComposedPartGradeId(id) {
+  return typeof id === 'string' && COMPOSED_PART_GRADE_IDS.has(id)
+}
+
+/** The composed card that holds this part, or null. */
+export function composedEntryOfGradeId(id) {
+  return isComposedPartGradeId(id) ? COMPOSED_PART_GRADE_IDS.get(id) : null
+}
+
+/** The visible grades an aggregate may count: a part leaves when the composed card holding it is also listed. */
+export function gradesForAggregate(grades) {
+  const present = new Set(grades.map((g) => g?.id))
+  return grades.filter((g) => {
+    const owner = composedEntryOfGradeId(g?.id)
+    return owner === null || !present.has(owner)
+  })
+}
+
 /** Curated official baseline: badged, and exempt from every hide rule. */
 export function isOfficialGradeId(id) {
   return typeof id === 'string' && OFFICIAL_GRADE_IDS.has(id)

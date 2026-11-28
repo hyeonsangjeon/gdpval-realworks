@@ -16,6 +16,7 @@ import { ExperimentEntry } from '../../types/report'
 import { useTheme } from '../../contexts/ThemeContext'
 import SectionHint from '../common/SectionHint'
 import { sectionHintTexts } from '../../data/tooltipTexts'
+import { composedDateLabel, composedDurationLabel, crossRunRetryNote } from '../../lib/composedReport'
 
 interface TrendViewProps {
   experiments: ExperimentEntry[]
@@ -195,6 +196,16 @@ export default function TrendView({ experiments }: TrendViewProps) {
               <Bar dataKey="retries" fill="#8b5cf6" />
             </BarChart>
           </ResponsiveContainer>
+          {/* A composed entry's retries were another run, which this in-run
+              count does not see; say so rather than let its 0 stand alone. */}
+          {sortedExps.map((exp) => {
+            const note = exp.composed ? crossRunRetryNote(exp.composed) : null
+            return note ? (
+              <p key={exp.short_id} className="mt-2 text-[10px] text-dash-text-muted" data-testid="trend-cross-run-retry">
+                <span className="font-semibold">{exp.short_id}</span>: {note}
+              </p>
+            ) : null
+          })}
         </div>
       </div>
 
@@ -233,8 +244,19 @@ export default function TrendView({ experiments }: TrendViewProps) {
                   </td>
                   <td className="px-4 py-2 text-dash-text-secondary font-mono">{exp.model}</td>
                   <td className="px-4 py-2 text-dash-text-secondary">{exp.condition}</td>
-                  <td className="px-4 py-2 text-dash-text-muted">{exp.date}</td>
-                  <td className="px-4 py-2 text-dash-text-muted">{exp.duration}</td>
+                  {/* A composed entry is several runs: its date is their range
+                      and its duration their sum, labelled so it is not read as
+                      one run's wall time. */}
+                  <td className="px-4 py-2 text-dash-text-muted">
+                    {exp.composed ? composedDateLabel(exp.composed, exp.date) : exp.date}
+                  </td>
+                  <td
+                    className="px-4 py-2 text-dash-text-muted"
+                    data-testid={exp.composed ? 'trend-composed-duration' : undefined}
+                    title={exp.composed ? `${exp.composed.parts}개 실행의 실행 시간을 더한 값이고, 연속 실행이 아닙니다.` : undefined}
+                  >
+                    {exp.composed ? composedDurationLabel(exp.composed, exp.duration) : exp.duration}
+                  </td>
                 </tr>
               ))}
             </tbody>

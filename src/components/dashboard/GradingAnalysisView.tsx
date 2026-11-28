@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   Award, Target, XCircle, BarChart3, AlertCircle, AlertTriangle, ExternalLink, BookOpen, Info,
@@ -15,7 +15,8 @@ import InfoTooltip from '../common/InfoTooltip'
 import SectionHint from '../common/SectionHint'
 import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
 import { fmtPct } from '../../lib/format'
-import { isHiddenGrade, isOfficialGrade } from '../../lib/officialFilter'
+import { gradesForAggregate, isHiddenGrade, isOfficialGrade } from '../../lib/officialFilter'
+import { roleLabel, shortPartId } from '../../lib/composedReport'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -84,7 +85,9 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
   /* ─── derived: aggregate pie ─── */
   const aggregatePie = useMemo(() => {
     const agg = { perfect: 0, partial: 0, zero: 0, error: 0 }
-    for (const g of grades) {
+    // A part counts once: under `?debug=1` the four Sol stage cards sit beside
+    // the composed card that already holds their rows.
+    for (const g of gradesForAggregate(grades)) {
       agg.perfect += g.summary.perfect_score
       agg.partial += g.summary.partial_score
       agg.zero += g.summary.zero_score
@@ -436,6 +439,28 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
                   ? <span className="font-mono text-fuchsia-300/80">{grade.judge_model}</span>
                   : <span className="italic">—</span>}
               </div>
+              {grade.composite && (
+                <div className="flex flex-wrap items-center gap-1" data-testid="grade-card-parts">
+                  <span className="uppercase tracking-wider opacity-70">구성</span>
+                  {grade.composite.parts.map((p, i) => (
+                    <span key={p.grade_id} className="inline-flex items-center gap-1">
+                      {i > 0 && <span aria-hidden>·</span>}
+                      <Link
+                        to={`/grades/${p.grade_id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-mono text-dash-text hover:underline"
+                        title={p.experiment_id}
+                      >
+                        {roleLabel(p.role)} {shortPartId(p.experiment_id)}
+                      </Link>
+                    </span>
+                  ))}
+                  <span aria-hidden>·</span>
+                  <span>
+                    첫 시도 {grade.composite.first_attempt.avg_score_pct ?? '—'}% ({grade.composite.first_attempt.graded_tasks})
+                  </span>
+                </div>
+              )}
             </div>
           </div>
           <div className="text-right">

@@ -83,9 +83,76 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
 }
 
 // Which reasons landed a zero in the average, and which took the task out of it
-// entirely. `error !== null` in the grade JSON is what excludes a task, and
-// those are exactly the two outcomes below.
+// entirely. `error !== null` in the grade JSON is what excludes a task. When the
+// task rows are at hand, each row's own flag decides (see splitByRows below).
+// This list is only the fallback for a caller that passes no rows, and it is
+// the one that used to decide alone.
 const EXCLUDED_OUTCOMES: SelectionOutcome[] = ['not_selected', 'grading_error']
+
+// Outcomes that name a zero (or a would-be zero) rather than a score. Mirrors
+// ZERO_OUTCOME_ORDER in scripts/selection-outcome.mjs, in the same order.
+const ZERO_OUTCOMES: SelectionOutcome[] = [
+  'content_zero', 'format_unmet', 'inference_failed', 'no_deliverable', 'not_selected', 'unclassified',
+]
+// An error row can also land on these, which are not zero reasons: a grading
+// error, or a row with no score at all. Listed after the zero reasons.
+const EXCLUDED_ONLY_OUTCOMES: SelectionOutcome[] = ['grading_error', 'score_not_recorded']
+
+// Mirrors OUTCOME_LABELS in scripts/selection-outcome.mjs, for the outcomes the
+// aggregator leaves out of zero_reasons.
+const OUTCOME_LABELS: Partial<Record<SelectionOutcome, string>> = {
+  content_zero: 'Judged zero',
+  inference_failed: 'Inference failed',
+  format_unmet: 'Format not met',
+  no_deliverable: 'No deliverable',
+  not_selected: 'Not scored',
+  grading_error: 'Grading error',
+  score_not_recorded: 'Score not recorded',
+  unclassified: 'Unclassified',
+}
+
+/** What a row needs for its own error flag to decide which block it is in. */
+export interface BreakdownRow {
+  outcome?: SelectionOutcome
+  error: boolean
+}
+
+/**
+ * Split by each row's `error` flag instead of by outcome name.
+ *
+ * The outcome name cannot say on its own whether a row is in the average: the
+ * same outcome lands on both sides in different grade generations. A
+ * no_deliverable row is a scored zero (error null) on exp003's regrades and an
+ * excluded error row on every Sol card, where step 8's judged-only mean leaves
+ * it out and only a fixed-denominator figure counts it as 0. Filing it under
+ * "counts toward the average" there said the headline held zeros it does not.
+ */
+function splitByRows(rows: BreakdownRow[]) {
+  const zero = new Map<SelectionOutcome, number>()
+  const excluded = new Map<SelectionOutcome, number>()
+  for (const row of rows) {
+    const outcome = row.outcome
+    if (!outcome || outcome === 'scored') continue
+    if (row.error) excluded.set(outcome, (excluded.get(outcome) ?? 0) + 1)
+    else if (ZERO_OUTCOMES.includes(outcome)) zero.set(outcome, (zero.get(outcome) ?? 0) + 1)
+  }
+  const reasons = (counts: Map<SelectionOutcome, number>, order: SelectionOutcome[]): ZeroReason[] =>
+    order
+      .filter((outcome) => (counts.get(outcome) ?? 0) > 0)
+      .map((outcome) => ({
+        outcome,
+        label: OUTCOME_LABELS[outcome] ?? outcome,
+        count: counts.get(outcome) ?? 0,
+        reached_judge: outcome === 'content_zero',
+      }))
+  const zeroRows = reasons(zero, ZERO_OUTCOMES)
+  return {
+    zeroRows,
+    excludedRows: reasons(excluded, [...ZERO_OUTCOMES, ...EXCLUDED_ONLY_OUTCOMES]),
+    judged: zero.get('content_zero') ?? 0,
+    unjudged: (zero.get('format_unmet') ?? 0) + (zero.get('inference_failed') ?? 0) + (zero.get('no_deliverable') ?? 0),
+  }
+}
 
 function ReasonRow({ reason, denominator }: { reason: ZeroReason; denominator: number }) {
   const style = REASON_STYLES[reason.outcome] ?? REASON_STYLES.unclassified
@@ -110,9 +177,12 @@ function ReasonRow({ reason, denominator }: { reason: ZeroReason; denominator: n
 
 export default function ZeroReasonBreakdown({
   selection,
+  tasks,
   delay = 0,
 }: {
   selection?: SelectionSummary
+  /** The grade's task rows. When they carry outcomes, each row's error flag decides its block. */
+  tasks?: BreakdownRow[]
   delay?: number
 }) {
   // Grades written before the selector recorded its reasoning carry no
@@ -121,10 +191,12 @@ export default function ZeroReasonBreakdown({
   if (!selection?.covered) return null
 
   const reasons = selection.zero_reasons ?? []
-  if (reasons.length === 0) return null
+  const rows = (tasks ?? []).filter((t) => t.outcome)
+  const byRows = rows.length > 0 ? splitByRows(rows) : null
+  if (!byRows && reasons.length === 0) return null
 
-  const zeroRows = reasons.filter((r) => !EXCLUDED_OUTCOMES.includes(r.outcome))
-  const excludedRows = reasons.filter((r) => EXCLUDED_OUTCOMES.includes(r.outcome))
+  const zeroRows = byRows ? byRows.zeroRows : reasons.filter((r) => !EXCLUDED_OUTCOMES.includes(r.outcome))
+  const excludedRows = byRows ? byRows.excludedRows : reasons.filter((r) => EXCLUDED_OUTCOMES.includes(r.outcome))
 
   const zeroTotal = zeroRows.reduce((acc, r) => acc + r.count, 0)
   const excludedTotal = excludedRows.reduce((acc, r) => acc + r.count, 0)
@@ -132,9 +204,10 @@ export default function ZeroReasonBreakdown({
 
   // judged + unjudged are the zeros whose cause the selector recorded. An
   // `unclassified` zero on a partially-covered grade is deliberately outside
-  // both, so the sentence below never claims to know what it does not.
-  const judged = selection.judged_zero
-  const unjudged = selection.unjudged_zero
+  // both, so the sentence below never claims to know what it does not. From
+  // rows, both count only zeros that are in the average.
+  const judged = byRows ? byRows.judged : selection.judged_zero
+  const unjudged = byRows ? byRows.unjudged : selection.unjudged_zero
   const accounted = judged + unjudged
   const barDenominator = Math.max(zeroTotal, excludedTotal, 1)
 
@@ -181,7 +254,7 @@ export default function ZeroReasonBreakdown({
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
                 Scored zero &mdash; counts toward the average
               </h4>
-              <div className="space-y-3">
+              <div className="space-y-3" data-testid="zero-reasons-counted">
                 {zeroRows.map((reason) => (
                   <ReasonRow key={reason.outcome} reason={reason} denominator={barDenominator} />
                 ))}
@@ -194,7 +267,7 @@ export default function ZeroReasonBreakdown({
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mt-6 mb-3 pt-5 border-t border-border/60">
                 Excluded from the average &mdash; not scored at all
               </h4>
-              <div className="space-y-3">
+              <div className="space-y-3" data-testid="zero-reasons-excluded">
                 {excludedRows.map((reason) => (
                   <ReasonRow key={reason.outcome} reason={reason} denominator={barDenominator} />
                 ))}
@@ -203,7 +276,7 @@ export default function ZeroReasonBreakdown({
           )}
 
           {(unjudged > 0 || excludedTotal > 0) && (
-            <p className="text-xs text-muted-foreground leading-relaxed mt-5 pt-4 border-t border-border/60">
+            <p className="text-xs text-muted-foreground leading-relaxed mt-5 pt-4 border-t border-border/60" data-testid="zero-reasons-footnote">
               {unjudged > 0 && (
                 <>
                   <strong className="text-foreground">{unjudged}</strong>{' '}
@@ -212,10 +285,17 @@ export default function ZeroReasonBreakdown({
                 </>
               )}
               {excludedTotal > 0 && (
-                <>
-                  A further <strong className="text-foreground">{excludedTotal}</strong>{' '}
-                  {excludedTotal === 1 ? 'is' : 'are'} left out of the average entirely.{' '}
-                </>
+                unjudged > 0 ? (
+                  <>
+                    A further <strong className="text-foreground">{excludedTotal}</strong>{' '}
+                    {excludedTotal === 1 ? 'is' : 'are'} left out of the average entirely.{' '}
+                  </>
+                ) : (
+                  <>
+                    <strong className="text-foreground">{excludedTotal}</strong>{' '}
+                    {excludedTotal === 1 ? 'task is' : 'tasks are'} left out of the average entirely.{' '}
+                  </>
+                )
               )}
               Reading the score as a measure of the model alone overstates what the number covers.
             </p>
