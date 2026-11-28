@@ -602,3 +602,74 @@ test('a cost wrapper holding only nulls publishes as no record', async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+// ── 5. a composed report that cannot link its files stops the build ───────
+//
+// validateComposedReport is unit-tested in
+// a-measurement-made-of-four-runs-is-not-one-run.test.mjs. These run the real
+// script, so a loader that stopped calling it would turn them red: a composed
+// report whose row names an unlisted part, or whose part has no full revision,
+// would otherwise publish file links into a dataset that does not exist.
+
+const REV_A = 'a'.repeat(40);
+const REV_B = 'b'.repeat(40);
+
+function composedFixture({ rowPart = 'exp801_part_a', revisionB = REV_B } = {}) {
+  const base = reportFixture();
+  return {
+    ...base,
+    meta: {
+      ...base.meta,
+      experiment_id: 'exp803_composed',
+      publication_plan: 'composed_from_parts',
+      parts: [
+        { experiment_id: 'exp801_part_a', role: 'first_attempt', repo_id: 'HyeonSang/exp801_part_a',
+          revision: REV_A, self_report_sha256: 'c'.repeat(64), date: '2026-01-01', duration: '1m' },
+        { experiment_id: 'exp802_part_b', role: 'retry', repo_id: 'HyeonSang/exp802_part_b',
+          revision: revisionB, self_report_sha256: 'd'.repeat(64), date: '2026-01-02', duration: '1m' },
+      ],
+      composition: { schema_version: 'composed-report-v1', superseded_attempt_rows: 0 },
+    },
+    task_results: [{ task_id: 't1', qa_score: 7.5, part: rowPart }],
+    superseded_attempts: [],
+  };
+}
+
+test('a composed report whose parts all resolve publishes, served from this build', async () => {
+  const root = await scratchTree({ exp803_composed: composedFixture() });
+  try {
+    const { code, stdout } = await runAggregate(root);
+    assert.equal(code, 0, stdout);
+    const index = JSON.parse(await readFile(join(root, ...INDEX_PATH), 'utf-8'));
+    assert.equal(index.reports[0].meta.publication_plan, 'composed_from_parts');
+    assert.equal(index.cross_experiment.experiments[0].composed.parts, 2);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a composed row naming a part the report does not list fails the build', async () => {
+  const root = await scratchTree({ exp803_composed: composedFixture({ rowPart: 'exp899_unlisted' }) });
+  try {
+    const { code, stderr } = await runAggregate(root);
+    assert.equal(code, 1);
+    assert.match(stderr, /exp803_composed/);
+    assert.match(stderr, /task_results\[0\]\.part .*exp899_unlisted.* is not a listed part/);
+    assert.equal(existsSync(join(root, ...INDEX_PATH)), false, 'a link into a dataset that does not exist must not be published');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a composed part pinned to a short revision fails the build', async () => {
+  const root = await scratchTree({ exp803_composed: composedFixture({ revisionB: 'bbbbbbb' }) });
+  try {
+    const { code, stderr } = await runAggregate(root);
+    assert.equal(code, 1);
+    assert.match(stderr, /exp803_composed/);
+    assert.match(stderr, /meta\.parts\[1\]\.revision must be a 40-hex dataset revision/);
+    assert.equal(existsSync(join(root, ...INDEX_PATH)), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

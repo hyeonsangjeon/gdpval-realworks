@@ -12,6 +12,7 @@ import InfoTooltip from '../common/InfoTooltip'
 import SectionHint from '../common/SectionHint'
 import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
 import { readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from './fileGenerationReading'
+import { crossRunRetryNote } from '../../lib/composedReport'
 
 /* ─── props ─── */
 interface ErrorAnalysisViewProps {
@@ -124,6 +125,9 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
           const retriedCount = r?.summary?.retried_count || 0
           const round1 = r?.recovery_stats?.resume_rounds?.per_round?.['1']
           const recoveredPct = round1 ? Math.round((round1.recovered / round1.attempted) * 100) : null
+          // A composed entry's retries were a separate run; its in-run 0 is
+          // said beside the cross-run count, not left to read as "none".
+          const crossRunNote = exp.composed ? crossRunRetryNote(exp.composed) : null
           return (
             <motion.div key={exp.short_id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
               className="rounded-xl bg-dash-card border border-dash-border p-3"
@@ -149,6 +153,11 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                   <div className="text-[9px] text-dash-text-muted flex items-center justify-center gap-0.5">Recovered <InfoTooltip content={tooltipTexts.errors.recovered} position="bottom" /></div>
                 </div>
               </div>
+              {crossRunNote && (
+                <p className="mt-2 text-[9px] leading-snug text-dash-text-muted" data-testid="errors-cross-run-retry">
+                  {crossRunNote}
+                </p>
+              )}
             </motion.div>
           )
         })}
@@ -165,6 +174,9 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
             {reports.map((r) => {
               const n = r.narrative
               if (!n || typeof n !== 'object') return null
+              // A report with no narrative (exp042's composition, a model-free
+              // fallback) prints no empty heading.
+              if (!n.failure_patterns && !n.recommendations) return null
               return (
                 <div key={r.short_id} className="text-xs space-y-2">
                   <div className="flex items-center gap-2">

@@ -5,11 +5,15 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import {
+  COMPOSED_PART_GRADE_IDS,
+  composedEntryOfGradeId,
   filterDashboardExperiments,
   filterDashboardReports,
   getDashboardDisplayData,
+  gradesForAggregate,
   HIDDEN_DIAGNOSTIC_EXPERIMENT_IDS,
   isHiddenDiagnosticExperimentId,
+  isComposedPartGradeId,
   isHiddenOfficialExperiment,
   isOfficialGradeId,
   isPartialCorpusGrade,
@@ -230,6 +234,10 @@ test('the complete exp036 regrade stays on screen', () => {
   // here; the test below only checks the grade's own task list is complete.
   assert.equal(isOfficialGradeId(EXP036_REGRADE), false)
   assert.equal(isSupersededGradeId(EXP036_REGRADE), false)
+  // Nor is it a part of the composed Sol 220 entry: the five-task pilot is not
+  // one of the 220, so hiding it through that list would remove a result.
+  assert.equal(isComposedPartGradeId(EXP036_REGRADE), false)
+  assert.equal(isComposedPartGradeId(EXP036_PRE_FIX), false)
   // isLegacyExp003 (officialFilter.ts): the `__src_<hex>__v2.2` suffix must not
   // read as the legacy `__<7hex>__v<n>` naming.
   assert.equal(/__[0-9a-f]{7}__v\d/i.test(EXP036_REGRADE), false)
@@ -273,12 +281,83 @@ test('curation predicates reject non-string input', () => {
   for (const bad of [null, undefined, 0, {}, []]) {
     assert.equal(isOfficialGradeId(bad), false)
     assert.equal(isSupersededGradeId(bad), false)
+    assert.equal(isComposedPartGradeId(bad), false)
+    assert.equal(composedEntryOfGradeId(bad), null)
   }
 })
 
 test('retirement is curated, never inferred from the judge name', () => {
   // A future gpt-5.4 run must not be swept up by a pattern match on the model
   // name; retirement is a hand-written decision about one specific run.
-  assert.equal(isSupersededGradeId('exp042_something__judge_gpt-5_4-mini__rubric_v3'), false)
+  assert.equal(isSupersededGradeId('exp_future_unlisted__judge_gpt-5_4-mini__rubric_v3'), false)
   assert.equal(isSupersededGradeId('exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4-mini'), false)
+})
+
+// ── exp042: the four Sol stage cards are parts of one composed card ─────────
+// GPT-5.6 Sol's 220 tasks were solved and graded in four stages. The composed
+// card exp042_sol_full220 reads them as one measurement, and the stage cards
+// leave the default view through a list of their own: nothing replaced those
+// runs, so they are not retired, and they are not official either.
+
+const SOL_STAGE_PARTS = [
+  'exp037_sol_first25__judge_gpt-5_6-sol__exp037_v2_sol_max__cfg_762dc4040b4b5ba8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_a996421bd618fbc3ccb200b9486423c6be91de4f__src_87edec6c804a433a__v2.2',
+  'exp039_sol_next98__judge_gpt-5_6-sol__exp039_v2_sol_max__cfg_b1d01ade7e210fe7__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06__src_f5fce752e314d028__v2.2',
+  'exp040_sol_last97__judge_gpt-5_6-sol__exp040_v2_sol_max__cfg_6d64eb6f39edb1cd__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_e8048ec75f0c582bce29c0f7263c76e6926bbbc9__src_ee5c88d4c83496a7__v2.2',
+  'exp041_sol_retry10__judge_gpt-5_6-sol__exp041_v2_sol_max__cfg_44d3801699c0582d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_08ac4b300b78c0c7f56a20a23d3e6746adacf377__src_e9595b1e599952d5__v2.2',
+]
+const SOL_COMPOSED = 'exp042_sol_full220'
+
+test('the four Sol stage cards are parts of exp042, hidden by a list of their own', () => {
+  assert.equal(COMPOSED_PART_GRADE_IDS.size, 4)
+  assert.deepEqual([...COMPOSED_PART_GRADE_IDS.keys()], SOL_STAGE_PARTS)
+  for (const id of SOL_STAGE_PARTS) {
+    assert.equal(COMPOSED_PART_GRADE_IDS.get(id), SOL_COMPOSED)
+    assert.equal(isComposedPartGradeId(id), true)
+    assert.equal(composedEntryOfGradeId(id), SOL_COMPOSED)
+    assert.equal(isSupersededGradeId(id), false)
+    assert.equal(isOfficialGradeId(id), false)
+  }
+  // The composed card itself is not one of its own parts.
+  assert.equal(isComposedPartGradeId(SOL_COMPOSED), false)
+})
+
+test('no id is both a composed part and official or superseded', () => {
+  for (const id of COMPOSED_PART_GRADE_IDS.keys()) {
+    assert.equal(OFFICIAL_GRADE_IDS.has(id), false, `${id} is also official`)
+    assert.equal(SUPERSEDED_GRADE_IDS.has(id), false, `${id} is also superseded`)
+  }
+})
+
+test('a part is counted once when its composed card is on screen', () => {
+  const parts = SOL_STAGE_PARTS.map((id) => ({ id }))
+  const other = { id: EXP036_REGRADE }
+  const composite = { id: SOL_COMPOSED }
+  assert.deepEqual(
+    gradesForAggregate([...parts, other, composite]).map((g) => g.id),
+    [EXP036_REGRADE, SOL_COMPOSED],
+  )
+  // Without the composed card nothing holds their rows, so all four stay.
+  assert.deepEqual(gradesForAggregate([...parts, other]).map((g) => g.id), [...SOL_STAGE_PARTS, EXP036_REGRADE])
+})
+
+test('isHiddenGrade applies the composed-part list', () => {
+  const source = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'lib', 'officialFilter.ts'),
+    'utf8',
+  )
+  const start = source.indexOf('export function isHiddenGrade(')
+  assert.ok(start >= 0, 'isHiddenGrade is gone from officialFilter.ts')
+  const body = source.slice(start, source.indexOf('\n}\n', start))
+  assert.match(body, /isComposedPartGrade\(g\)/)
+})
+
+test('the composed-entry test runs in CI', () => {
+  const pkg = JSON.parse(readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json'),
+    'utf8',
+  ))
+  assert.match(
+    pkg.scripts['test:aggregate:prepared'],
+    /a-measurement-made-of-four-runs-is-not-one-run\.test\.mjs/,
+  )
 })

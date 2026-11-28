@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, rm, copyFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -28,6 +29,7 @@ import { promisify } from 'node:util';
 
 import {
   collectGrades,
+  composeGrades,
   isPublishableGrade,
   processGradesFile,
 } from '../aggregate-grades.mjs';
@@ -358,7 +360,10 @@ const SCRIPT_MODULES = [
   'cost-receipt.mjs',
 ];
 
-async function scratchTree(files) {
+// `composites` null (the default) means no `data/grades/_composite/` directory
+// at all, which is what every test before section 7 runs against; `{}` makes
+// the directory and leaves it empty.
+async function scratchTree(files, composites = null) {
   const root = await mkdtemp(join(tmpdir(), 'grade-aggregate-'));
   await mkdir(join(root, 'scripts'), { recursive: true });
   await mkdir(join(root, 'data', 'grades'), { recursive: true });
@@ -371,6 +376,16 @@ async function scratchTree(files) {
       typeof raw === 'string' ? raw : JSON.stringify(raw),
       'utf-8',
     );
+  }
+  if (composites !== null) {
+    await mkdir(join(root, 'data', 'grades', '_composite'), { recursive: true });
+    for (const [name, raw] of Object.entries(composites)) {
+      await writeFile(
+        join(root, 'data', 'grades', '_composite', name),
+        typeof raw === 'string' ? raw : JSON.stringify(raw),
+        'utf-8',
+      );
+    }
   }
   return root;
 }
@@ -544,6 +559,221 @@ test('the real script publishes when the pointer names a file that is there', as
     );
     assert.deepEqual(index.map((r) => r.experiment_id), ['exp-real-ledger']);
     assert.match(stdout, /Aggregated 1 grade file\(s\)/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// ── 7. a composed card is built from its parts or not at all ─────────────
+
+// `data/grades/_composite/<id>.json` reads several published grade files as
+// one card (exp042_sol_full220 = the four Sol stages). The card is only as
+// good as its parts: a part that is missing, changed since the parts file was
+// written, unpublished, or overlaid onto a row a judge already scored stops the
+// build, the way a broken grade file does. Nothing here touches the network.
+
+const JUDGE = { model: 'judge-x', reasoning_effort: 'max' };
+const PROMPT = { version: 'v2.2' };
+const RUBRIC = { commit_sha: 'abc123' };
+
+// A schema 1.3 grade the strict validator accepts: one row per task, no items,
+// headline counts consistent with the rows.
+function strictGrade(experimentId, rows) {
+  const judged = rows.filter((r) => !r.error).map((r) => r.pct);
+  const mean = judged.length ? judged.reduce((a, b) => a + b, 0) / judged.length : null;
+  const perfect = judged.filter((p) => p >= 99).length;
+  const zero = judged.filter((p) => p <= 1).length;
+  return {
+    schema_version: '1.3',
+    experiment_id: experimentId,
+    run_status: 'final',
+    inference_model: 'model-y',
+    source_azure_ai_provenance_status: 'verified-sidecar',
+    source_inference_repo_id: `HyeonSang/${experimentId}`,
+    source_inference_revision: '0'.repeat(40),
+    judge: JUDGE,
+    prompt: PROMPT,
+    rubric: RUBRIC,
+    graded_at: `2026-11-0${rows.length}T00:00:00Z`,
+    summary: {
+      total_tasks: rows.length,
+      graded_tasks: judged.length,
+      error_tasks: rows.length - judged.length,
+      openai_compat: {
+        avg_score_pct: mean === null ? null : Number(mean.toFixed(2)),
+        ci_pct: mean === null ? null : 1,
+        perfect_count: perfect,
+        zero_count: zero,
+        partial_count: judged.length - perfect - zero,
+        inconsistent_count: 0,
+      },
+      wow: { judge_error_rate: 0 },
+    },
+    tasks: rows.map((r) => (r.error
+      ? { task_id: r.task_id, pct: 0, error: r.error, items: [] }
+      : { task_id: r.task_id, pct: r.pct, error: null, items: [] })),
+  };
+}
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+function partsFixture(overrides = {}) {
+  const grades = {
+    a: strictGrade('exp-a', [{ task_id: 't1', pct: 80 }, { task_id: 't2', error: 'no_deliverables' }]),
+    b: strictGrade('exp-b', [{ task_id: 't3', pct: 60 }]),
+    r: strictGrade('exp-r', [{ task_id: 't2', pct: 90 }]),
+    ...overrides,
+  };
+  const contents = Object.fromEntries(Object.entries(grades).map(([stem, raw]) => [stem, JSON.stringify(raw)]));
+  const spec = {
+    schema_version: 'composite-grade-v1',
+    id: 'exp-composed',
+    experiment_id: 'exp-composed',
+    label: 'composed',
+    parts: [
+      { experiment_id: 'exp-a', role: 'first_attempt', grade_id: 'a', grade_sha256: sha256(contents.a) },
+      { experiment_id: 'exp-b', role: 'first_attempt', grade_id: 'b', grade_sha256: sha256(contents.b) },
+      { experiment_id: 'exp-r', role: 'retry', grade_id: 'r', grade_sha256: sha256(contents.r) },
+    ],
+    retry_replaces: [{ task_id: 't2', replaced_part: 'exp-a', replaced_cause: 'unclassified_failure' }],
+  };
+  return { grades, contents, spec };
+}
+
+function composeFixture(contents, spec) {
+  const entries = Object.entries(contents).map(([stem, content]) => ({ file: `${stem}.json`, content }));
+  const { results, failures } = collectGrades(entries);
+  assert.deepEqual(failures, []);
+  return composeGrades([{ file: 'exp-composed.json', spec }], entries, results);
+}
+
+test('a composed card reads its parts with the retry overlay', () => {
+  const { contents, spec } = partsFixture();
+  const [card] = composeFixture(contents, spec);
+  assert.equal(card.id, 'exp-composed');
+  assert.equal(card.summary.total_tasks, 3);
+  assert.equal(card.summary.graded_tasks, 3);
+  assert.equal(card.summary.error_tasks, 0);
+  assert.equal(card.summary.avg_score_pct, 76.67);
+  assert.equal(card.composite.first_attempt.total_tasks, 3);
+  assert.equal(card.composite.first_attempt.graded_tasks, 2);
+  assert.equal(card.composite.first_attempt.error_tasks, 1);
+  assert.equal(card.composite.first_attempt.avg_score_pct, 70);
+  assert.deepEqual(card.tasks.map((t) => t.part), ['exp-a', 'exp-b', 'exp-r']);
+  assert.deepEqual(card.tasks.map((t) => t.task_id), ['t1', 't3', 't2']);
+  assert.equal(card.composite.superseded.rows, 1);
+  assert.deepEqual(card.composite.superseded.by_part, { 'exp-a': 1 });
+  assert.equal(card.tasks_v1, undefined);
+  assert.equal(card.summary_v1, undefined);
+});
+
+test('a composed card refuses every part it cannot stand on', () => {
+  const cases = [
+    ['part file missing', (f) => { delete f.contents.b; }, /names grade b, which is not a top-level grade file/],
+    ['sha mismatch', (f) => { f.spec.parts[1].grade_sha256 = 'f'.repeat(64); }, /part b changed since the composite was written/],
+    ['part excluded', (f) => {
+      f.contents.b = JSON.stringify({ ...f.grades.b, run_status: 'partial' });
+      f.spec.parts[1].grade_sha256 = sha256(f.contents.b);
+    }, /part b was not published/],
+    ['retry over a judged row', (f) => {
+      f.contents.a = JSON.stringify(strictGrade('exp-a', [{ task_id: 't1', pct: 80 }, { task_id: 't2', pct: 10 }]));
+      f.spec.parts[0].grade_sha256 = sha256(f.contents.a);
+    }, /may replace only a row nobody judged/],
+    ['retry row not listed', (f) => { f.spec.retry_replaces = []; }, /which retry_replaces does not list/],
+    ['listed replacement unused', (f) => {
+      f.spec.retry_replaces.push({ task_id: 't9', replaced_part: 'exp-b', replaced_cause: 'infrastructure' });
+    }, /lists 1 replacement\(s\) no retry part made: t9/],
+    ['duplicate first-attempt task', (f) => {
+      f.contents.b = JSON.stringify(strictGrade('exp-b', [{ task_id: 't1', pct: 60 }]));
+      f.spec.parts[1].grade_sha256 = sha256(f.contents.b);
+    }, /task t1 is in exp-a and exp-b/],
+    ['parts disagree on the judge', (f) => {
+      f.contents.b = JSON.stringify({ ...f.grades.b, judge: { ...JUDGE, model: 'judge-z' } });
+      f.spec.parts[1].grade_sha256 = sha256(f.contents.b);
+    }, /parts disagree on judge\.model/],
+    ['composite id equal to a file stem', (f) => { f.spec.id = 'a'; }, /id a is also a top-level grade file/],
+    ['a replaced cause outside the two', (f) => { f.spec.retry_replaces[0].replaced_cause = 'content_filter'; }, /replaced_cause must be infrastructure or unclassified_failure/],
+  ];
+  for (const [name, mutate, message] of cases) {
+    const fixture = partsFixture();
+    mutate(fixture);
+    assert.throws(
+      () => composeFixture(fixture.contents, fixture.spec),
+      (err) => message.test(err.message) && /_composite\/exp-composed\.json/.test(err.message)
+        && /is not dropped/.test(err.message),
+      name,
+    );
+  }
+});
+
+test('the real script publishes a composed card after the file cards', async () => {
+  const { grades, spec } = partsFixture();
+  const root = await scratchTree(
+    { 'a.json': JSON.stringify(grades.a), 'b.json': JSON.stringify(grades.b), 'r.json': JSON.stringify(grades.r) },
+    { 'exp-composed.json': spec },
+  );
+  try {
+    const { code, stdout, stderr } = await runAggregate(root);
+    assert.equal(code, 0, stderr);
+    const index = JSON.parse(
+      await readFile(join(root, 'public', 'generated', 'grades-index.json'), 'utf-8'),
+    );
+    assert.deepEqual(index.map((r) => r.id), ['a', 'b', 'r', 'exp-composed']);
+    assert.match(stdout, /Aggregated 3 grade file\(s\)/);
+    assert.match(stdout, /Composed 1 card\(s\) from parts: exp-composed \(3 parts\)/);
+    assert.equal(existsSync(join(root, 'public', 'generated', 'grades', 'exp-composed.json')), true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the real script exits non-zero and writes no index when a listed part is missing', async () => {
+  const { grades, spec } = partsFixture();
+  const root = await scratchTree(
+    { 'a.json': JSON.stringify(grades.a), 'r.json': JSON.stringify(grades.r) },
+    { 'exp-composed.json': spec },
+  );
+  try {
+    const { code, stderr } = await runAggregate(root);
+    assert.equal(code, 1, 'a composed card with a missing part must fail the build');
+    assert.match(stderr, /_composite\/exp-composed\.json/);
+    assert.match(stderr, /names grade b/);
+    assert.equal(existsSync(join(root, 'public', 'generated', 'grades-index.json')), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the real script exits non-zero when a parts file is not JSON', async () => {
+  const { grades } = partsFixture();
+  const root = await scratchTree(
+    { 'a.json': JSON.stringify(grades.a) },
+    { 'broken.json': '{ not json' },
+  );
+  try {
+    const { code, stderr } = await runAggregate(root);
+    assert.equal(code, 1);
+    assert.match(stderr, /_composite\/broken\.json is not valid JSON/);
+    assert.equal(existsSync(join(root, 'public', 'generated', 'grades-index.json')), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('an empty _composite directory composes nothing', async () => {
+  const { grades } = partsFixture();
+  const root = await scratchTree(
+    { 'a.json': JSON.stringify(grades.a), 'b.json': JSON.stringify(grades.b) },
+    {},
+  );
+  try {
+    const { code, stdout, stderr } = await runAggregate(root);
+    assert.equal(code, 0, stderr);
+    const index = JSON.parse(
+      await readFile(join(root, 'public', 'generated', 'grades-index.json'), 'utf-8'),
+    );
+    assert.deepEqual(index.map((r) => r.id), ['a', 'b']);
+    assert.doesNotMatch(stdout, /Composed/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

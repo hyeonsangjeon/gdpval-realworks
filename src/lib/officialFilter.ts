@@ -29,10 +29,17 @@
  * screen differ in exactly one variable. The `gpt-5.4` run it displaces joins
  * `gpt-5.4-mini` in retirement; it held the slot only while no same-judge
  * predecessor existed.
+ *
+ * Phase 6 folds the four Sol stage cards into the composed exp042 card
+ * (`COMPOSED_PART_GRADE_IDS`): the 220-task score is that card's, and each
+ * stage card stays one `?debug=1` away and at its own URL.
  */
 import type { GradeResult } from '../hooks/useGrades'
 import type { ExperimentEntry } from '../types/report'
 import {
+  COMPOSED_PART_GRADE_IDS,
+  gradesForAggregate,
+  isComposedPartGradeId,
   isHiddenDiagnosticExperimentId,
   isHiddenOfficialExperiment,
   isOfficialGradeId,
@@ -45,6 +52,8 @@ import {
 } from './officialExperimentScope.js'
 
 export {
+  COMPOSED_PART_GRADE_IDS,
+  gradesForAggregate,
   OFFICIAL_GRADE_IDS,
   OFFICIAL_TASK_COUNT,
   SUPERSEDED_GRADE_IDS,
@@ -91,6 +100,14 @@ export function isSupersededGrade(g: Pick<GradeResult, 'id'>): boolean {
 }
 
 /**
+ * One part of a composed entry (phase 6): a stage of a measurement whose
+ * score is the composed card's. Not retirement — nothing replaced the run.
+ */
+export function isComposedPartGrade(g: Pick<GradeResult, 'id'>): boolean {
+  return isComposedPartGradeId(g.id)
+}
+
+/**
  * Superseded / partial exp003 grade (phase 2): the old 4-tuple naming
  * `…__<7-hex-sha>__v<n>` (e.g. `__11e7900__v1`, incl. `__v2sm` backfills) or
  * the 10-task `_tight` subset. Verified NOT to match the curated official ids
@@ -104,8 +121,8 @@ export function isLegacyExp003(g: Pick<GradeResult, 'id'>): boolean {
 /**
  * True when a grade card should be hidden from the default (non-debug) view:
  * legacy demo, smoke/test run, a superseded/partial exp003 card, a grading run
- * that covered only part of its inference corpus, or a complete run retired in
- * favour of a newer one.
+ * that covered only part of its inference corpus, a complete run retired in
+ * favour of a newer one, or one stage of a composed entry.
  * Curated OFFICIAL ids are never hidden (reverse protection).
  */
 export function isHiddenGrade(g: GradeResult): boolean {
@@ -117,6 +134,7 @@ export function isHiddenGrade(g: GradeResult): boolean {
     isHiddenDiagnosticExperimentId(g.experiment_id) ||
     isHiddenDiagnosticExperimentId(g.id) ||
     isSupersededGrade(g) ||
+    isComposedPartGrade(g) ||
     isPartialCorpusGrade(g) ||
     isLegacyExp003(g)
   )

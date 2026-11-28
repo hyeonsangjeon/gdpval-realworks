@@ -7,6 +7,7 @@ import type {
   GradePromptInfo,
   CalibrationCounts,
   SelectionOutcome,
+  SelectionSummary,
   ScoreExclusion,
   ScoreExclusionLift,
   HeadlineSupport,
@@ -54,6 +55,8 @@ export interface TaskGrade {
    * lets the row show one number where there is only one.
    */
   score_exclusion?: ScoreExclusion
+  /** Composed cards only: the part card this row was read from (its experiment_id). */
+  part?: string
 }
 
 export interface GradeSummary {
@@ -82,6 +85,50 @@ export interface GradeSummary {
    * measure different defects and move the average in opposite directions.
    */
   headline_support?: HeadlineSupport | null
+}
+
+/** One grade card a composed card reads. */
+export interface CompositeGradePart {
+  grade_id: string
+  experiment_id: string
+  role: 'first_attempt' | 'retry'
+  grade_sha256: string
+  source_inference_repo_id: string | null
+  source_inference_revision: string | null
+  total_tasks: number
+  graded_tasks: number
+  avg_score_pct: number | null
+  rows_used: number
+  rows_superseded: number
+}
+
+/** Step 8's headline over a set of rows, plus the fixed-denominator mean the readout prints. */
+export interface CompositeHeadline {
+  total_tasks: number
+  graded_tasks: number
+  error_tasks: number
+  avg_score_pct: number | null
+  ci_pct: number | null
+  perfect_score: number
+  zero_score: number
+  partial_score: number
+  /** Unjudged tasks counted as 0 over every task; not comparable to avg_score_pct. */
+  avg_score_pct_fixed_denominator: number | null
+}
+
+/** What a composed card (data/grades/_composite/) was built from. */
+export interface CompositeGrade {
+  schema_version: 'composite-grade-v1'
+  spec: string
+  readout: string | null
+  /** First and last graded_at across the parts; the card itself names none. */
+  graded_at_range: { first: string; last: string } | null
+  parts: CompositeGradePart[]
+  first_attempt: CompositeHeadline
+  with_retry: CompositeHeadline
+  retry_replaces: { task_id: string; replaced_part: string; replaced_cause: string }[]
+  superseded: { rows: number; by_part: Record<string, number> }
+  selection: SelectionSummary
 }
 
 export interface GradeResult {
@@ -139,7 +186,8 @@ export interface GradeResult {
   judge?: JudgeProvenance
   rubric?: RubricProvenance
   prompt?: GradePromptInfo
-  graded_at?: string
+  /** Null on a composed card, which spans several gradings; see composite.graded_at_range. */
+  graded_at?: string | null
   summary_v1?: GradeSummaryV1
   tasks_v1?: TaskGradeV1[]
   /**
@@ -150,6 +198,12 @@ export interface GradeResult {
   cost_summary?: CostSummaries
   /** Pointer to the grading run's per-call audit sidecar, when one exists. */
   cost_ledger?: CostLedgerReference
+  /**
+   * Present only on a composed card: several published grade files read as
+   * one measurement. Its `schema_version` is null (no item-level rows here;
+   * they stay on each part's own card).
+   */
+  composite?: CompositeGrade
 }
 
 export function useGrades() {

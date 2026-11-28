@@ -37,6 +37,7 @@ Everything below is built through a real ``CostReceiptLedger`` priced by a real
 arithmetic under test is the producer's.
 """
 
+import hashlib
 import itertools
 import json
 import subprocess
@@ -454,15 +455,37 @@ def _carries_a_run_summary(doc) -> bool:
 
 
 def _is_frozen_run_report(name: str) -> bool:
-    """A step 6 report committed because its run never published one.
+    """A report committed because no HuggingFace dataset holds it.
 
-    A ``dry_run`` dispatch makes the paid calls and writes the whole report,
-    then skips step 7, so no HuggingFace dataset is ever created for it. With
-    the run artifact expiring after 30 days the committed file is the only
-    record left, which is why ``.gitignore`` names one and only one of these.
+    Two kinds, and ``.gitignore`` names exactly these. A ``dry_run`` dispatch
+    makes the paid calls and writes the whole report, then skips step 7, so no
+    HuggingFace dataset is ever created for it; with the run artifact expiring
+    after 30 days the committed file is the only record left (exp034). A
+    composed report (``meta.publication_plan`` ``composed_from_parts``, exp042)
+    is four published runs read as one entry: its summary is
+    ``summarize_cost_receipts`` over every attempt row of its parts, and
+    ``scripts/__tests__/test_compose_sol220_report.py`` rebuilds it byte for
+    byte in CI from the parts' pinned ``self_report.json`` copies.
     """
     return name.startswith("batch-runner/results/") and name.endswith(
         "/report/report_data.json"
+    )
+
+
+def _is_pinned_input_copy(name: str) -> bool:
+    """A published ``self_report.json``, committed byte for byte as a composed report's input.
+
+    ``batch-runner/docs/run_records/<record>/self_reports/<id>.self_report.json``.
+    The hub file it copies is pinned by revision, so the copy is frozen by
+    construction: it is checked below by sha256 against the composed report
+    that names it in ``meta.parts``, and a copy no composed report names fails.
+    """
+    parts = name.split("/")
+    return (
+        len(parts) == 6
+        and parts[:3] == ["batch-runner", "docs", "run_records"]
+        and parts[4] == "self_reports"
+        and parts[5].endswith(".self_report.json")
     )
 
 
@@ -494,6 +517,15 @@ def test_no_live_payload_carries_a_summary_this_function_wrote():
     of the same file. Both are ignored, neither is in a clone, and running
     ``npm run build`` before ``pytest`` was enough to fail this on a claim about
     what a clone contains. ``git ls-files`` is the set the sentence is about.
+
+    A second exemption, as deliberate as the first: the published
+    ``self_report.json`` files a composed report is built from are committed
+    verbatim under ``run_records/<record>/self_reports/`` so CI can rebuild it
+    offline. Each carries its run's summary because it *is* that run's hub
+    file. They are allowed only while every one of them is named by a
+    composed report's ``meta.parts`` with the file's exact sha256 and its own
+    ``meta.experiment_id``, and while its summary still says under which rules
+    it was written (``schema_version`` and ``price_table_sha256``).
     """
     tracked = subprocess.run(
         ["git", "ls-files", "-z", "--", "*.json"],
@@ -502,6 +534,7 @@ def test_no_live_payload_carries_a_summary_this_function_wrote():
 
     found = []
     frozen_with_summary = []
+    pinned = []
     for name in tracked:
         if not name:
             continue
@@ -514,6 +547,8 @@ def test_no_live_payload_carries_a_summary_this_function_wrote():
             continue
         if _is_frozen_run_report(name):
             frozen_with_summary.append((name, doc))
+        elif _is_pinned_input_copy(name):
+            pinned.append((name, path, doc))
         else:
             found.append(path)
 
@@ -534,3 +569,25 @@ def test_no_live_payload_carries_a_summary_this_function_wrote():
         summary = doc["cost_summary"]["problem_solving_cost"]
         assert summary["schema_version"], f"{name} froze a summary with no schema version"
         assert summary["price_table_sha256"], f"{name} froze a summary with no price table"
+
+    # The input copies: each one is a part a composed report pins, byte for byte.
+    pinned_by = {}
+    for name, doc in frozen_with_summary:
+        meta = doc.get("meta") or {}
+        if meta.get("publication_plan") != "composed_from_parts":
+            continue
+        for part in meta.get("parts") or []:
+            pinned_by[part["experiment_id"]] = part["self_report_sha256"]
+    assert pinned, (
+        "no committed input copy carries a summary; the second exemption is now "
+        "dead and should be removed rather than left reading as coverage"
+    )
+    for name, path, doc in pinned:
+        experiment_id = name.rsplit("/", 1)[-1].removesuffix(".self_report.json")
+        assert experiment_id in pinned_by, f"{name} is a copy no composed report names in meta.parts"
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert digest == pinned_by[experiment_id], f"{name} is not the file its composed report pins"
+        assert doc["meta"]["experiment_id"] == experiment_id, f"{name} holds another run's report"
+        summary = doc["cost_summary"]["problem_solving_cost"]
+        assert summary["schema_version"], f"{name} carries a summary with no schema version"
+        assert summary["price_table_sha256"], f"{name} carries a summary with no price table"

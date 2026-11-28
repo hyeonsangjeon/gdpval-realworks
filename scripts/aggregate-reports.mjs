@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 
 import {
   projectCostLedgerReference,
+  projectCostReceipt,
   projectCostSummaries,
   projectDerivedCost,
 } from './cost-receipt.mjs';
@@ -324,6 +325,87 @@ export function validateReportSummary(report) {
   }
 }
 
+// A report composed from several published runs, checked before it is served.
+//
+// Every other report is one run's step 6 output, and its files live in that
+// run's own HuggingFace dataset. A composed report (`meta.publication_plan`
+// `composed_from_parts`, exp042) has no dataset of its own: its rows are
+// copies of four stage runs' rows, and the detail page builds each task's file
+// links from the row's `part` and that part's pinned revision in `meta.parts`.
+// A row whose part is not listed, or a part without a revision, would turn
+// into a link to a dataset that does not exist -- so it is refused here, the
+// way a payload with a broken summary is. The other direction is held too: a
+// report that carries parts without declaring the plan is not quietly
+// rendered as an ordinary run.
+const COMPOSED_PLAN = 'composed_from_parts';
+const COMPOSED_SCHEMA_VERSION = 'composed-report-v1';
+const COMPOSED_ROLES = new Set(['first_attempt', 'retry']);
+
+export function validateComposedReport(report, source) {
+  const meta = isRecord(report?.meta) ? report.meta : {};
+  const rows = Array.isArray(report?.task_results) ? report.task_results : [];
+  if (meta.publication_plan !== COMPOSED_PLAN) {
+    if ('parts' in meta || 'composition' in meta || 'superseded_attempts' in (report ?? {})
+        || rows.some((row) => isRecord(row) && 'part' in row)) {
+      throw new Error(`report carries parts but does not declare ${COMPOSED_PLAN}`);
+    }
+    return;
+  }
+  if (source !== 'local') {
+    throw new Error('a composed report has no hub copy of its own; commit it');
+  }
+  const problems = [];
+  const parts = meta.parts;
+  const partIds = new Set();
+  if (!Array.isArray(parts) || parts.length === 0) {
+    problems.push('meta.parts must list the runs this report is composed from');
+  } else {
+    parts.forEach((part, index) => {
+      const where = `meta.parts[${index}]`;
+      const id = part?.experiment_id;
+      if (typeof id !== 'string' || !/^exp\d+[a-z]*_/.test(id)) {
+        problems.push(`${where}.experiment_id must name a run, not ${shown(id)}`);
+        return;
+      }
+      if (partIds.has(id)) problems.push(`${where}.experiment_id ${id} is listed twice`);
+      if (id === meta.experiment_id) problems.push(`${where} is the composed report itself`);
+      partIds.add(id);
+      if (!COMPOSED_ROLES.has(part.role)) problems.push(`${where}.role must be first_attempt or retry, not ${shown(part.role)}`);
+      if (part.repo_id !== `${HF_USER}/${id}`) problems.push(`${where}.repo_id must be ${HF_USER}/${id}, not ${shown(part.repo_id)}`);
+      if (typeof part.revision !== 'string' || !/^[0-9a-f]{40}$/.test(part.revision)) {
+        problems.push(`${where}.revision must be a 40-hex dataset revision, not ${shown(part.revision)}`);
+      }
+      if (typeof part.self_report_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(part.self_report_sha256)) {
+        problems.push(`${where}.self_report_sha256 must be 64 hex characters, not ${shown(part.self_report_sha256)}`);
+      }
+    });
+  }
+  if (meta.composition?.schema_version !== COMPOSED_SCHEMA_VERSION) {
+    problems.push(`meta.composition.schema_version must be ${COMPOSED_SCHEMA_VERSION}, not ${shown(meta.composition?.schema_version)}`);
+  }
+  rows.forEach((row, index) => {
+    if (!partIds.has(row?.part)) problems.push(`task_results[${index}].part ${shown(row?.part)} is not a listed part`);
+  });
+  const superseded = report.superseded_attempts ?? [];
+  if (!Array.isArray(superseded)) {
+    problems.push('superseded_attempts must be an array');
+  } else {
+    superseded.forEach((row, index) => {
+      if (!partIds.has(row?.part)) problems.push(`superseded_attempts[${index}].part ${shown(row?.part)} is not a listed part`);
+      try {
+        projectCostReceipt(row?.problem_solving_cost, `superseded_attempts[${index}].problem_solving_cost`);
+      } catch (err) {
+        problems.push(err.message);
+      }
+    });
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `composed report is not one the page can link:\n${problems.map((p) => `    - ${p}`).join('\n')}`,
+    );
+  }
+}
+
 // Load all reports
 async function loadAllReports(deps = {}) {
   const subdirs = await readdir(RESULTS_DIR, { withFileTypes: true });
@@ -385,6 +467,9 @@ async function loadAllReports(deps = {}) {
       // match the contract the dashboard renders them under is a report that
       // could not be loaded, not one to publish and hope about.
       validateReportSummary(data);
+      // A composed report's rows link into its parts' datasets; see
+      // validateComposedReport for why one that cannot is refused here.
+      validateComposedReport(data, source);
       // And again for the reconstructed figure. It is only ever local — a run
       // whose report came from the hub has no sidecar here, which reads as
       // absent, not as zero.
@@ -455,6 +540,35 @@ async function loadAllReports(deps = {}) {
   return { reports, localPayloads };
 }
 
+// What a cross-experiment row says about a composed report, or null for an
+// ordinary one. The leaderboard row carries `meta.date` (the last part's) and
+// `meta.duration` (the sum of the parts' wall times), and `retried_count`
+// counts in-run retries only; read bare, the Trends and Execution Errors tabs
+// would show one run on one day that retried nothing. This is what they need
+// to label those figures, read from `meta.parts` and `meta.composition`.
+export function composedEntrySummary(meta) {
+  if (meta?.publication_plan !== COMPOSED_PLAN || !Array.isArray(meta.parts)) return null;
+  const parts = meta.parts;
+  const dates = parts.map((p) => p?.date).filter((d) => typeof d === 'string' && d).sort();
+  const composition = isRecord(meta.composition) ? meta.composition : {};
+  const count = (block, key) => (Number.isInteger(block?.[key]) ? block[key] : null);
+  const firstSuccess = count(composition.first_attempt, 'success_count');
+  const finalSuccess = count(composition.with_retry, 'success_count');
+  return {
+    parts: parts.length,
+    first_date: dates[0] ?? null,
+    last_date: dates.at(-1) ?? null,
+    duration_is_sum: true,
+    retry_parts: parts.filter((p) => p?.role === 'retry').map((p) => p.experiment_id),
+    retry_rows: count(composition, 'superseded_attempt_rows'),
+    // The overlay replaces only failed rows, so every success it adds is a
+    // replaced task the retry part recovered.
+    retry_recovered: firstSuccess !== null && finalSuccess !== null ? finalSuccess - firstSuccess : null,
+    first_attempt_error_count: count(composition.first_attempt, 'error_count'),
+    error_count: count(composition.with_retry, 'error_count'),
+  };
+}
+
 // Generate cross-experiment analysis
 function generateCrossExperiment(reports) {
   // Experiment summary for leaderboard
@@ -476,6 +590,8 @@ function generateCrossExperiment(reports) {
     date: r.meta.date,
     duration: r.meta.duration,
     report_scope: r.meta.report_scope,
+    // Only on a composed report, so every other row is byte-identical.
+    ...(composedEntrySummary(r.meta) ? { composed: composedEntrySummary(r.meta) } : {}),
   }));
 
   // Generate sector x experiment matrix

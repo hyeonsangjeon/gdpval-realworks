@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -17,6 +18,18 @@ import { useTheme } from '../contexts/ThemeContext'
 import ScopeBadge from '../components/ScopeBadge'
 import { useExperimentPrompt } from '../hooks/useExperimentPrompt'
 import { useGrades, GradeResult } from '../hooks/useGrades'
+import type { CompositeGrade } from '../hooks/useGrades'
+import {
+  composedRunLabels,
+  deliverableBase,
+  isComposedReport,
+  partDatasetLinks,
+  partFor,
+  readoutUrl,
+  roleLabel,
+  shortPartId,
+} from '../lib/composedReport'
+import type { PartLike } from '../lib/composedReport'
 import PromptArchitectureView, { PromptArchitectureNotice } from '../components/dashboard/PromptArchitectureView'
 import { readPromptArchitecture } from '../components/dashboard/promptArchitectureReading'
 import { readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from '../components/dashboard/fileGenerationReading'
@@ -32,7 +45,7 @@ import {
   summariseFailures,
 } from '../lib/failureReason'
 import type { TaskResult } from '../types/report'
-import type { ReportMeta } from '../types/report'
+import type { ReportMeta, ReportSummary } from '../types/report'
 import type { CostReceipt, CostSummary, DerivedCost } from '../types/cost'
 import {
   COST_ESTIMATE_NOTE,
@@ -67,6 +80,20 @@ import { getJournalLinksForExperiment, lensLabels } from '../data/journalLinks'
 const DELIVERABLES_NOT_PUBLISHED_NOTE =
   '이 실행은 허브에 올리지 않았습니다 — 파일은 실행 아티팩트에 있고 내려받을 주소가 없습니다'
 
+/** On a composed report, `retried_count` keeps step 6's meaning: retries inside one run. */
+const RETRIED_COMPOSED_TITLE =
+  '실행 안의 재시도만 셉니다. 다른 실행이 다시 푼 과제는 위 구성 표에 있습니다.'
+
+/** "a 9 · b 1": counts of each value, most frequent first. */
+function countsText(values: string[]): string {
+  const counts = new Map<string, number>()
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([v, n]) => `${v} ${n}`)
+    .join(' · ')
+}
+
 /**
  * Whether `HyeonSang/<experiment_id>` exists to link file paths into.
  *
@@ -77,6 +104,10 @@ const DELIVERABLES_NOT_PUBLISHED_NOTE =
  * predates this field" is not "nothing was uploaded". `step7_upload_requested`
  * means requested, not verified; that is the best the report knows and it is
  * what the markdown report has always said too.
+ *
+ * `composed_from_parts` keeps the links: each file lives in its part's dataset
+ * at the pinned revision (`deliverableBase` in src/lib/composedReport.ts), not
+ * under the composed report's own id, which has no dataset at all.
  */
 function deliverablesAreOnHub(meta: ReportMeta | undefined) {
   return meta?.publication_plan !== 'dry_run_no_step7'
@@ -179,6 +210,11 @@ function ExperimentDetail() {
   // ── Derived data ──
   const meta = report?.meta
   const summary = report?.summary
+  // A report composed from several published runs (exp042): its rows link into
+  // the parts' datasets, and the page says what it was composed from.
+  const composed = isComposedReport(meta)
+  // Its date and duration are a range and a sum over its parts, labelled so.
+  const runLabels = composedRunLabels(meta)
   const relatedJournalArticles = getJournalLinksForExperiment(id)
   // Which of the four empties the Prompt Architecture panel is in, if any. Kept
   // beside the hook that measured it so the panel never has to guess.
@@ -343,7 +379,20 @@ function ExperimentDetail() {
               <p className="text-[11px] text-dash-text-faint mt-0.5 max-w-[600px] leading-relaxed hidden md:block">{expDescription}</p>
             )}
           </div>
-          {meta?.experiment_id && (
+          {composed ? partDatasetLinks(HF_BASE, meta).map((link) => (
+            <a
+              key={link.partId}
+              data-testid="hf-part-link"
+              data-part={link.partId}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden md:inline-flex"
+              title={link.title}
+            >
+              {link.label}
+            </a>
+          )) : meta?.experiment_id && (
             <a
               href={`${HF_BASE}/${meta.experiment_id}`}
               target="_blank"
@@ -368,9 +417,13 @@ function ExperimentDetail() {
           >
             {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
-          <div className="text-right text-xs text-dash-text-muted hidden md:block">
-            <div>{meta?.date}</div>
-            <div>{meta?.duration}</div>
+          <div
+            className="text-right text-xs text-dash-text-muted hidden md:block"
+            data-testid="header-run-time"
+            title={runLabels?.title}
+          >
+            <div>{runLabels ? runLabels.date : meta?.date}</div>
+            <div>{runLabels ? runLabels.duration : meta?.duration}</div>
           </div>
         </div>
       </header>
@@ -391,7 +444,12 @@ function ExperimentDetail() {
               color: rateColor(summary?.success_rate_pct ?? 0),
             },
             { label: 'Errors', value: summary?.error_count, color: '#ef4444' },
-            { label: 'Retried', value: summary?.retried_count, color: '#f59e0b' },
+            {
+              label: 'Retried',
+              value: summary?.retried_count,
+              color: '#f59e0b',
+              title: composed ? RETRIED_COMPOSED_TITLE : undefined,
+            },
             {
               label: 'Avg QA',
               value: summary?.avg_qa_score == null ? '—' : summary.avg_qa_score.toFixed(1),
@@ -415,13 +473,14 @@ function ExperimentDetail() {
                 : meta?.execution_mode ?? '—',
               color: '#6b7280',
             },
-          ].map((s, i) => (
+          ].map((s: { label: string; value: ReactNode; color: string; title?: string }, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
               className="bg-dash-card border border-dash-border rounded-lg p-3 text-center"
+              title={s.title}
             >
               <div className="text-[10px] text-dash-text-muted mb-1 uppercase tracking-wider">{s.label}</div>
               <div className="text-xl font-semibold font-mono" style={{ color: s.color }}>
@@ -430,6 +489,11 @@ function ExperimentDetail() {
             </motion.div>
           ))}
         </motion.div>
+
+        {/* ── Composition: which runs this entry was read from ── */}
+        {composed && meta && summary && (
+          <ComposedEntryPanel meta={meta} summary={summary} composite={gradeRow?.composite ?? null} />
+        )}
 
         {/* ── Execution Summary ── */}
         {report.narrative?.overview && (
@@ -500,15 +564,15 @@ function ExperimentDetail() {
                   { label: 'Total Tasks', value: summary.total_tasks },
                   { label: 'Success', value: `${summary.success_count} (${summary.success_rate_pct}%)` },
                   { label: 'Errors', value: summary.error_count },
-                  { label: 'Retried Tasks', value: summary.retried_count },
+                  { label: 'Retried Tasks', value: summary.retried_count, title: composed ? RETRIED_COMPOSED_TITLE : undefined },
                   { label: 'Avg QA Score', value: fmtScore(summary.avg_qa_score) },
                   { label: 'Min QA Score', value: fmtScore(summary.min_qa_score) },
                   { label: 'Max QA Score', value: fmtScore(summary.max_qa_score) },
                   { label: 'Avg Latency', value: secondsOrDash(summary.avg_latency_ms, 1) },
                   { label: 'Max Latency', value: secondsOrDash(summary.max_latency_ms, 1) },
                   { label: 'Total LLM Time', value: secondsOrDash(summary.total_latency_ms, 0) },
-                ].map((m, i) => (
-                  <div key={i}>
+                ].map((m: { label: string; value: ReactNode; title?: string }, i) => (
+                  <div key={i} title={m.title}>
                     <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">{m.label}</div>
                     <div className="text-dash-text font-mono font-semibold">{m.value}</div>
                   </div>
@@ -631,6 +695,13 @@ function ExperimentDetail() {
           gradeLedger={gradeRow?.cost_ledger ?? null}
           reportLedger={report.cost_ledger ?? null}
           derived={report.derived_cost ?? null}
+          composedNote={composed && meta?.composition && summary ? {
+            attemptRows: meta.composition.attempt_rows,
+            totalTasks: summary.total_tasks,
+            supersededRows: meta.composition.superseded_attempt_rows,
+            failedAttempts: problemSolvingSummary?.failed_task_count ?? null,
+            stillFailing: summary.error_count,
+          } : null}
         />
 
         {/* ── File Generation & Resume Rounds ── */}
@@ -691,6 +762,19 @@ function ExperimentDetail() {
                   {note}
                 </p>
               )}
+              {report.file_generation?.composition && (() => {
+                // Counts only, read through the reading rule; the composed
+                // block above was recounted from the rows by the builder.
+                const c = report.file_generation.composition
+                return (
+                  <p className="mt-2 text-[10px] leading-snug text-dash-text-muted" data-testid="file-generation-composed-note">
+                    구성값: 첫 시도 {readFileGenerationCount(c.first_attempt.files_succeeded)}건 성공(필요{' '}
+                    {readFileGenerationCount(c.first_attempt.needs_files_total)}건)에,{' '}
+                    {shortPartId(c.retry.part)} 재시도가 {readFileGenerationCount(c.retry.files_succeeded)}건을
+                    더했습니다. 220행에서 다시 센 값과 같습니다.
+                  </p>
+                )
+              })()}
               {genReading.caveat && (
                 <p className="mt-2 text-[10px] leading-snug text-dash-text-muted">
                   {genReading.caveat}
@@ -1180,6 +1264,7 @@ function ExperimentDetail() {
                   <th className="px-3 py-2 text-left cursor-pointer" onClick={() => handleSort('task_id')}>
                     Task ID
                   </th>
+                  {composed && <th className="px-3 py-2 text-left">Part</th>}
                   <th className="px-3 py-2 text-left cursor-pointer" onClick={() => handleSort('sector')}>
                     Sector
                   </th>
@@ -1239,6 +1324,11 @@ function ExperimentDetail() {
                       )}
                     </td>
                     <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]">{task.task_id}</td>
+                    {composed && (
+                      <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]" data-task-part={task.part} title={task.part}>
+                        {shortPartId(task.part)}
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-dash-text-secondary max-w-[180px] truncate">{task.sector}</td>
                     <td className="px-3 py-2 text-dash-text max-w-[180px] truncate">{task.occupation}</td>
                     <td className="px-3 py-2 text-center">
@@ -1294,7 +1384,8 @@ function ExperimentDetail() {
           {selectedTask && (
             <TaskDetailModal
               task={selectedTask}
-              experimentId={meta?.experiment_id}
+              fileBase={deliverableBase(HF_BASE, meta, selectedTask)}
+              part={composed ? partFor(meta, selectedTask.part) : null}
               deliverablesOnHub={deliverablesAreOnHub(meta)}
               gradingCost={gradingCosts.receipts.get(selectedTask.task_id) ?? null}
               gradingRan={gradingCosts.attempted.has(selectedTask.task_id)}
@@ -1308,24 +1399,225 @@ function ExperimentDetail() {
 }
 
 /**
+ * What a composed report was read from, and on which rows each figure stands.
+ *
+ * Every number comes from the payload (`meta.parts`, `meta.composition`) or
+ * from the composed grade card; nothing here is a constant. No booked (ledger)
+ * amount: the parts were booked on two bases, and amounts on different bases
+ * are not added anywhere on this page. The readout holds them, per basis. The
+ * cost card below shows usage receipts only, which are not booked amounts.
+ */
+function ComposedEntryPanel({
+  meta,
+  summary,
+  composite,
+}: {
+  meta: ReportMeta
+  summary: ReportSummary
+  composite: CompositeGrade | null
+}) {
+  const parts = meta.parts ?? []
+  const composition = meta.composition
+  if (!composition) return null
+  const fa = composition.first_attempt
+  const wr = composition.with_retry
+  const cfa = composite?.first_attempt ?? null
+  const cwr = composite?.with_retry ?? null
+  const supersededByPart = parts
+    .filter((p) => p.rows_superseded > 0)
+    .map((p) => `${shortPartId(p.experiment_id)} ${p.rows_superseded}건`)
+    .join(' · ')
+  const causes = countsText(composition.retry_replaces.map((r) => r.replaced_cause))
+  const readout = readoutUrl(meta)
+  const imageOf = new Map(parts.map((p) => [p.experiment_id, p.runner_image]))
+  const environmentNotes = parts
+    .filter((p) => p.role === 'retry')
+    .filter((p) => {
+      const parents = new Set(
+        composition.retry_replaces.map((r) => imageOf.get(r.replaced_part) ?? null),
+      )
+      return [...parents].some((image) => image !== p.runner_image)
+    })
+  const fixed = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2))
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, delay: 0.04 }}
+      className="bg-dash-card border border-dash-border rounded-xl overflow-hidden mb-6"
+      data-testid="composition"
+    >
+      <div className="px-4 py-3 border-b border-dash-border">
+        <h3 className="text-sm font-semibold text-dash-heading">
+          구성 — 실행 {parts.length}개로 채운 {summary.total_tasks}문제 측정
+        </h3>
+        <p className="text-[11px] text-dash-text-muted mt-0.5">
+          한 번에 돌린 실행이 아닙니다. 첫 시도 단계에 Azure 쪽 오류를 다시 푼 실행을 겹쳤습니다.
+        </p>
+      </div>
+      <div className="p-4 space-y-3 text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs" data-testid="composition-parts">
+            <thead>
+              <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+                <th className="py-1.5 pr-3 text-left">실행</th>
+                <th className="py-1.5 pr-3 text-left">역할</th>
+                <th className="py-1.5 pr-3 text-right">문제</th>
+                <th className="py-1.5 pr-3 text-right">쓴 행</th>
+                <th className="py-1.5 pr-3 text-right">대체된 행</th>
+                <th className="py-1.5 pr-3 text-left">풀이 날짜</th>
+                <th className="py-1.5 pr-3 text-left">러너 이미지</th>
+                <th className="py-1.5 pr-3 text-left">데이터셋</th>
+                <th className="py-1.5 text-left">채점</th>
+              </tr>
+            </thead>
+            <tbody>
+              {parts.map((p) => (
+                <tr key={p.experiment_id} className="border-b border-dash-border-subtle last:border-0" data-part={p.experiment_id}>
+                  <td className="py-1.5 pr-3 font-mono text-dash-text">{p.experiment_id}</td>
+                  <td className="py-1.5 pr-3 text-dash-text-secondary">{roleLabel(p.role)}</td>
+                  <td className="py-1.5 pr-3 text-right font-mono">{p.task_count}</td>
+                  <td className="py-1.5 pr-3 text-right font-mono">{p.rows_used}</td>
+                  <td className="py-1.5 pr-3 text-right font-mono">{p.rows_superseded}</td>
+                  <td className="py-1.5 pr-3 font-mono text-dash-text-secondary">{p.date}</td>
+                  <td className="py-1.5 pr-3 font-mono text-dash-text-secondary">{p.runner_image ?? '—'}</td>
+                  <td className="py-1.5 pr-3 font-mono">
+                    <a
+                      href={`${HF_BASE}/${p.experiment_id}/tree/${p.revision}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-500 hover:text-emerald-400"
+                      title={`${p.repo_id} @ ${p.revision}`}
+                    >
+                      {p.revision.slice(0, 8)}
+                    </a>
+                  </td>
+                  <td className="py-1.5">
+                    <Link
+                      to={`/grades/${p.grade_id}`}
+                      data-testid="composition-grade-link"
+                      className="text-emerald-500 hover:text-emerald-400"
+                    >
+                      채점 카드
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="space-y-1" data-testid="composition-figures">
+          <p className="text-dash-text">
+            완료: 첫 시도 {fa.success_count}/{fa.total_tasks} ({fa.success_rate_pct}%) → 재시도 반영{' '}
+            {wr.success_count}/{wr.total_tasks} ({wr.success_rate_pct}%)
+          </p>
+          {cfa && cwr && (
+            <>
+              <p className="text-dash-text">
+                판정 과제 평균: 첫 시도 {fixed(cfa.avg_score_pct)} ({cfa.graded_tasks}개 판정) → 재시도 반영{' '}
+                {fixed(cwr.avg_score_pct)} ({cwr.graded_tasks}개 판정)
+              </p>
+              <p className="text-[11px] text-dash-text-muted">
+                {cwr.total_tasks} 고정 평균(판정 못 받은 과제를 0점으로 넣은 값):{' '}
+                {fixed(cfa.avg_score_pct_fixed_denominator)} → {fixed(cwr.avg_score_pct_fixed_denominator)} — 대시보드
+                점수와 바로 비교하지 않습니다.
+              </p>
+            </>
+          )}
+          <p className="text-[11px] text-dash-text-secondary">이 항목의 대표값은 재시도 반영입니다.</p>
+        </div>
+        <div data-testid="composition-superseded" className="text-dash-text-secondary leading-relaxed">
+          <p>
+            대체된 첫 시도 {composition.superseded_attempt_rows}건 ({supersededByPart}), 원인 {causes}. 이 첫 시도들의
+            기록과 장부 금액은 부모 실행과 리드아웃에 남고, 아래 비용 표의 시도 {composition.attempt_rows}행에는 이{' '}
+            {composition.superseded_attempt_rows}행의 영수증이 들어 있습니다.
+          </p>
+          <details className="mt-1">
+            <summary className="cursor-pointer text-[11px] text-dash-text-muted">대체된 {composition.retry_replaces.length}문제</summary>
+            <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-dash-text-muted">
+              {composition.retry_replaces.map((r) => (
+                <li key={r.task_id}>
+                  {r.task_id.slice(0, 8)} · {shortPartId(r.replaced_part)} · {r.replaced_cause}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+        <p data-testid="composition-money" className="text-dash-text-secondary leading-relaxed">
+          장부 금액은 기준이 둘이라 이 화면에서 더하지 않습니다:{' '}
+          {Object.entries(composition.booking_bases)
+            .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
+            .join(', ')}
+          . 장부는 승인 한도를 지키는 금액이지 청구서가 아닙니다. 기준별 금액은{' '}
+          {readout ? (
+            <a
+              data-testid="composition-readout-link"
+              href={readout}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-500 hover:text-emerald-400 underline"
+            >
+              리드아웃
+            </a>
+          ) : '리드아웃'}
+          에서 보세요.
+        </p>
+        <div data-testid="composition-environment" className="text-dash-text-secondary leading-relaxed">
+          <p>
+            러너 이미지:{' '}
+            {parts.map((p) => `${shortPartId(p.experiment_id)} ${p.runner_image ?? '—'}`).join(' · ')}
+          </p>
+          {environmentNotes.map((p) => (
+            <p key={p.experiment_id} className="text-amber-500/90">
+              재시도 실행({shortPartId(p.experiment_id)})은 부모 실행과 다른 러너 이미지에서 돌았습니다. 차이가 점수를
+              바꿨는지는 재지 않았습니다(리드아웃 「환경 차이」).
+            </p>
+          ))}
+        </div>
+        <p data-testid="composition-bases" className="text-dash-text-muted leading-relaxed">
+          과제당 값(지연·섹터·파일 생성)은 겹친 뒤의 {summary.total_tasks}행으로, 실행 합계(소요 시간 {meta.duration}, 비용
+          영수증)는 실행 {parts.length}개 전부(시도 {composition.attempt_rows}행)로 셉니다. 소요 시간은 실행 {parts.length}개의
+          실행 시간을 더한 값이고 연속 실행이 아닙니다.
+        </p>
+        <p className="text-dash-text-muted">
+          서술 없음 — 각 실행의 서술은 자기 단계만 설명하므로 옮기지 않았습니다. Retried {summary.retried_count}은 실행
+          안의 재시도만 셉니다.
+        </p>
+      </div>
+    </motion.section>
+  )
+}
+
+/**
  * Run-level cost, both fields side by side.
  *
  * Always rendered, including for the runs that predate cost instrumentation:
  * an experiment that recorded nothing has to say 기록 없음 out loud, because a
  * hidden card and a $0 card are equally easy to misread as "this was free".
  */
+interface ComposedCostNote {
+  attemptRows: number
+  totalTasks: number
+  supersededRows: number
+  failedAttempts: number | null
+  stillFailing: number
+}
+
 function CostSummaryCard({
   problemSolving,
   grading,
   gradeLedger,
   reportLedger,
   derived,
+  composedNote = null,
 }: {
   problemSolving: CostSummary | null
   grading: CostSummary | null
   gradeLedger: { path: string; sha256: string } | null
   reportLedger: { path: string; sha256: string } | null
   derived: DerivedCost | null
+  /** A composed report: both columns count every attempt row, superseded ones included. */
+  composedNote?: ComposedCostNote | null
 }) {
   const columns = [
     {
@@ -1355,6 +1647,14 @@ function CostSummaryCard({
           {COST_ESTIMATE_NOTE}
         </span>
       </div>
+      {composedNote && (
+        <p className="px-4 pt-3 text-[10px] leading-snug text-dash-text-muted" data-testid="cost-composed-note">
+          두 열 모두 시도 {composedNote.attemptRows}행의 영수증입니다: 과제 {composedNote.totalTasks}행 + 대체된 첫 시도{' '}
+          {composedNote.supersededRows}행. 실패한 시도의 비용은 총액에서 빼지 않았습니다(풀이 실패 시도{' '}
+          {composedNote.failedAttempts ?? '—'}건 = 지금도 실패인 과제 {composedNote.stillFailing} + 대체된 첫 시도{' '}
+          {composedNote.supersededRows}). 원장은 실행마다 따로 있어 하나로 적지 않습니다.
+        </p>
+      )}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
         {columns.map(({ field, summary, ledger, derived: derivedCost }) => (
           <div key={field} data-cost-summary-field={field}>
@@ -1478,14 +1778,18 @@ function CostSummaryCard({
 
 function TaskDetailModal({
   task,
-  experimentId,
+  fileBase,
+  part,
   deliverablesOnHub,
   gradingCost,
   gradingRan,
   onClose,
 }: {
   task: TaskResult
-  experimentId?: string
+  /** Where this task's files are, or null for no link (see `deliverableBase`). */
+  fileBase: string | null
+  /** The run a composed report copied this row from; null on an ordinary report. */
+  part: PartLike | null
   deliverablesOnHub: boolean
   gradingCost: CostReceipt | null
   gradingRan: boolean
@@ -1552,6 +1856,11 @@ function TaskDetailModal({
               <div className="text-dash-text font-mono">{task.latency_ms ? `${(task.latency_ms / 1000).toFixed(1)}s` : '—'}</div>
             </div>
           </div>
+          {part && (
+            <div className="text-[10px] text-dash-text-muted font-mono break-all" data-testid="task-part">
+              Part: {part.experiment_id} ({roleLabel(part.role)}) · 데이터셋 개정판 {part.revision.slice(0, 8)}
+            </div>
+          )}
 
           {executionMetrics && (
             <div className="border border-dash-border rounded-lg p-3">
@@ -1924,7 +2233,7 @@ function TaskDetailModal({
                   // it. `publication_plan` is absent on the v1 reports fetched
                   // from the hub, and absent must keep the link: it means the
                   // report predates the field, not that nothing was uploaded.
-                  if (!deliverablesOnHub || !experimentId) {
+                  if (!deliverablesOnHub || !fileBase) {
                     return (
                       <div
                         key={i}
@@ -1936,7 +2245,10 @@ function TaskDetailModal({
                       </div>
                     )
                   }
-                  const hfUrl = `${HF_BASE}/${experimentId}/resolve/main/${relPath}`
+                  // For an ordinary report fileBase is `${HF_BASE}/<id>/resolve/main`,
+                  // so this is the URL it has always been; a composed report's row
+                  // resolves into its part's dataset at the pinned revision.
+                  const hfUrl = `${fileBase}/${relPath}`
                   return (
                     <a
                       key={i}

@@ -25,6 +25,13 @@ export interface TaskResult {
    */
   latency_ms: number | null
   error?: string
+  /**
+   * The run this row was copied from, on a composed report only
+   * (`meta.publication_plan` `composed_from_parts`): one of `meta.parts`'
+   * `experiment_id`s. The row's files live in that part's dataset at its
+   * pinned revision, not under the composed report's own id.
+   */
+  part?: string
   grading_score?: number | null
   grading_feedback?: string | null
   // task context fields (for detail modal)
@@ -242,6 +249,82 @@ export interface RecoveryStats {
   }
 }
 
+/**
+ * How a report reached the hub, or why it did not. The third value is not a
+ * step 6 output: it marks a report this repository composed from several
+ * published runs (exp042, `scripts/compose_sol220_report.py`).
+ */
+export type PublicationPlan = 'dry_run_no_step7' | 'step7_upload_requested' | 'composed_from_parts'
+
+/** One published run a composed report reads, pinned to the dataset revision it was read at. */
+export interface ComposedReportPart {
+  experiment_id: string
+  role: 'first_attempt' | 'retry'
+  repo_id: string
+  revision: string
+  self_report_sha256: string
+  /** The part's own cost ledger, a path inside its HuggingFace dataset. */
+  hub_cost_ledger: { path: string; sha256: string } | null
+  /** The part's top-level grade file stem under data/grades/. */
+  grade_id: string
+  task_count: number
+  rows_used: number
+  rows_superseded: number
+  success_count: number
+  error_count: number
+  date: string
+  duration: string
+  /** The one runner image its rows recorded; null if they recorded more than one. */
+  runner_image: string | null
+  narrative_model: string | null
+  /** The name of the basis its booked USD is on. A name only: no amount travels here. */
+  booking_basis: string
+  publication_generation: string
+  prepared_fingerprint: string
+  result_fingerprint: string
+}
+
+export interface CompletionCounts {
+  total_tasks: number
+  success_count: number
+  error_count: number
+  success_rate_pct: number
+}
+
+export interface ReportComposition {
+  schema_version: 'composed-report-v1'
+  builder: string
+  readout: string
+  readout_json: string
+  inputs: string
+  grade_id: string
+  overlay: string
+  retry_replaces: { task_id: string; replaced_part: string; replaced_cause: string }[]
+  per_task_figures: string
+  run_totals: string
+  first_attempt: CompletionCounts
+  with_retry: CompletionCounts
+  /** Every attempt row of the parts: the composed rows plus the superseded first attempts. */
+  attempt_rows: number
+  superseded_attempt_rows: number
+  /** Booking basis name → the parts booked on it. Names only; amounts stay in the readout. */
+  booking_bases: Record<string, string[]>
+  narrative: string
+}
+
+/** A first attempt a retry part replaced: kept so its spend is not silently dropped. */
+export interface SupersededAttempt {
+  part: string
+  task_id: string
+  sector: string
+  occupation: string
+  status: 'success' | 'error'
+  error_category: string | null
+  latency_ms: number | null
+  files_count: number
+  problem_solving_cost?: CostReceipt | null
+}
+
 export interface ReportMeta {
   experiment_id: string
   experiment_name: string
@@ -261,7 +344,14 @@ export interface ReportMeta {
    * Absent means "this report does not say", which must not be read as "it did
    * not publish".
    */
-  publication_plan?: 'dry_run_no_step7' | 'step7_upload_requested'
+  publication_plan?: PublicationPlan
+  /**
+   * The runs a composed report was built from (`publication_plan`
+   * `composed_from_parts`). No `HyeonSang/<experiment_id>` dataset exists for
+   * such a report: each row's files live in `parts[row.part]` at its revision.
+   */
+  parts?: ComposedReportPart[]
+  composition?: ReportComposition
   narrative_model?: string | null
   narrative_reasoning_effort?: string | null
   narrative_runtime_fingerprint?: string | null
@@ -323,6 +413,18 @@ export interface FileGeneration {
   absent_task_ids?: string[]
   dummy_files_created: number | null
   dummy_task_ids: string[]
+  composition?: FileGenerationComposition
+}
+
+/**
+ * How a composed report's file counts were put together: the first attempt's
+ * counts, then the retry part's. The block above is recounted from the rows
+ * and must equal the composition.
+ */
+export interface FileGenerationComposition {
+  rule: string
+  first_attempt: { needs_files_total: number; files_succeeded: number; files_failed: number }
+  retry: { part: string; needs_files_total: number; files_succeeded: number; files_failed: number }
 }
 
 /**
@@ -380,6 +482,8 @@ export interface ReportData {
   file_generation_recovered?: RecoveredFileGeneration
   execution_metrics?: ExecutionMetricsSummary
   agentic_metrics?: AgenticMetricsSummary
+  /** Composed reports only: the first attempts a retry part replaced. */
+  superseded_attempts?: SupersededAttempt[]
   /** task_id → Self-QA score (0–10). Enriched in scripts/aggregate-reports.mjs for Phase 1 calibration. */
   task_qa?: Record<string, number>
   /**
@@ -428,6 +532,24 @@ export interface ExperimentEntry {
   date: string
   duration: string
   report_scope: 'self_assessed_pre_grading' | 'graded'
+  /** Present only on a composed report (exp042); see composedEntrySummary in scripts/aggregate-reports.mjs. */
+  composed?: ComposedEntrySummary
+}
+
+/** How a composed leaderboard row labels its date, duration and cross-run retries. */
+export interface ComposedEntrySummary {
+  parts: number
+  first_date: string | null
+  last_date: string | null
+  /** `duration` is the sum of the parts' wall times, not one continuous run. */
+  duration_is_sum: true
+  retry_parts: string[]
+  /** First-attempt rows another run solved again (superseded_attempt_rows). */
+  retry_rows: number | null
+  /** Of those, how many the retry run turned into a success. */
+  retry_recovered: number | null
+  first_attempt_error_count: number | null
+  error_count: number | null
 }
 
 export interface SectorMatrix {
