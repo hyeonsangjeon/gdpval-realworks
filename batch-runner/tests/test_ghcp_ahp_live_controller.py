@@ -1,0 +1,417 @@
+"""Live controller end to end with a fake port: exit-code policy, rehearsal, export layout.
+
+No host, network, model or real credential: the port, the observer rows, the
+inputs and the credential are synthetic, and process/network entry points fail
+the test if touched.
+"""
+
+import argparse
+from collections import deque
+from contextlib import contextmanager
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import time
+
+import pytest
+
+import ghcp_ahp_live as live
+import ghcp_ahp_live_budget as budget
+import ghcp_ahp_live_client as lc
+import ghcp_ahp_live_preload as preload
+import ghcp_ahp_live_served as served
+import ghcp_ahp_live_toolchain as toolchain
+import ghcp_sol_paid_gate as paid_gate
+from ghcp_ahp_default_policy import EXPECTED
+from ghcp_ahp_probe import digest
+
+TASK = "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
+CANARY = "SYNTHETIC_LIVE_CONTROLLER_CREDENTIAL_0123456789"
+SOL = "@provider=vscode-proxy:gpt-5.6-sol"
+STAGED = "reference_files/fixture/input.txt"
+INPUT = b"SYNTHETIC staged reference\n"
+SESSION, CHAT = "ahp-session:/fixture", "ahp-chat:/fixture"
+TOOLCHAIN_OK = {"python": "3.12.3", "imports": {name: "1" for name in toolchain.REQUIRED_IMPORTS},
+                "optional_imports": {}, "soffice": {"returncode": 0, "pdf": True}}
+
+
+@pytest.fixture(autouse=True)
+def offline_only(monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("controller fixture attempted a real process or network")
+    monkeypatch.setattr(subprocess, "Popen", forbidden)
+    monkeypatch.setattr(socket, "create_connection", forbidden)
+    monkeypatch.setattr(socket.socket, "connect", forbidden)
+    monkeypatch.setattr(paid_gate, "task_materials", fake_materials)
+
+
+def fake_materials(bundle, task_id):
+    return {"prompt": "SYNTHETIC developer\nSYNTHETIC task prompt", "references": {STAGED: INPUT},
+            "identity": {"task_id": task_id, "plan_sha256": "1" * 64, "bundle_sha256": "2" * 64,
+                         "prompt_sha256": "3" * 64, "developer_instructions_sha256": "4" * 64,
+                         "prompt_delivery": "exact_developer_then_newline_then_exact_original_prompt",
+                         "reference_sha256": {STAGED: hashlib.sha256(INPUT).hexdigest()}}}
+
+
+def thread_result(**changes):
+    row = {"kind": "ipc_thread_start_result", "stream": "ipc-1", "id": 1, "thread_id": "t1",
+           "model": "gpt-5.6-sol", "model_provider": EXPECTED["model_provider"], "reasoning_effort": "max",
+           "approval": EXPECTED["approval"], "sandbox": {"type": EXPECTED["sandbox"], "network": EXPECTED["network"]},
+           "permission_profile": EXPECTED["permission_profile"], "error": False}
+    row.update(changes)
+    return row
+
+
+class Stream:
+    def __init__(self, turn):
+        self.turn, self.seq, self.frames = turn, 0, []
+
+    def add(self, kind, **fields):
+        self.seq += 1
+        self.frames.append({"jsonrpc": "2.0", "method": "action", "params": {
+            "channel": CHAT, "serverSeq": self.seq, "origin": None, "action": {"type": kind, **fields}}})
+        return self
+
+    def usage(self, number, context=1_000_000):
+        meta = {"turnTokenTotals": [{"model": SOL, "inputTokens": 10_000 * number, "outputTokens": 500 * number,
+                                     "cachedTokens": 8_000 * number}], "modelContextWindow": context}
+        return self.add("chat/usage", turnId=self.turn, usage={"model": SOL, "inputTokens": 10_000, "outputTokens": 500,
+                                                             "cacheReadTokens": 8_000, "_meta": meta})
+
+
+def normal_turn(turn, *, requests=3, answer="Final answer.", prompts=0):
+    stream = Stream(turn).add("chat/turnStarted", turnId=turn, message={"text": "x"})
+    for number in range(1, prompts + 1):
+        stream.add("chat/toolCallStart", turnId=turn, toolCallId=f"ask-{number}", toolName="shell", displayName="Shell")
+        stream.add("chat/toolCallReady", turnId=turn, toolCallId=f"ask-{number}", invocationMessage="rm -rf x",
+                   toolInput="rm -rf x", confirmationTitle="Run command?")
+    for number in range(1, requests + 1):
+        tool = f"tool-{number}"
+        stream.add("chat/toolCallStart", turnId=turn, toolCallId=tool, toolName="shell", displayName="Shell")
+        stream.add("chat/toolCallReady", turnId=turn, toolCallId=tool, invocationMessage="python make.py",
+                   toolInput="python make.py", confirmed="not-needed")
+        stream.add("chat/toolCallComplete", turnId=turn, toolCallId=tool,
+                   result={"success": True, "content": [{"type": "text", "text": "ok"}]})
+        stream.usage(number)
+    if answer:
+        stream.add("chat/responsePart", turnId=turn, part={"kind": "markdown", "id": "final", "content": answer})
+    stream.add("chat/turnComplete", turnId=turn, duration=60_000)
+    return stream.frames
+
+
+class FakePort:
+    """What open_live_port yields, plus the observer and workspace effects of a host."""
+
+    def __init__(self, state, mode, options, scenario):
+        self.state, self.mode, self.options, self.scenario = state, mode, options, scenario
+        self.session, self.chat, self.credential = SESSION, CHAT, scenario.get("credential_seen")
+        self.sent, self.operations, self.turns_sent = [], [], 0
+        self.stream = deque([{"jsonrpc": "2.0", "id": "initial", "result": {"snapshots": [
+            {"resource": SESSION, "fromSeq": 0, "state": {"chats": [{"resource": CHAT}], "defaultChat": CHAT}},
+            {"resource": CHAT, "fromSeq": 0, "state": {"turns": []}}]}}])
+        self.observer = state / preload.DIRECTORY / "live-1.jsonl"
+        rows = []
+        if scenario.get("observer", True):
+            rows.append({"kind": "observer_installed", "entrypoint": served.AGENT_ENTRY, "sha256_verified": True,
+                         "observer_sha256": digest(preload.OBSERVER)})
+        rows += scenario.get("thread_results", [thread_result()])
+        self._observe(rows)
+
+    def _observe(self, rows):
+        with self.observer.open("a") as stream:
+            for row in rows:
+                stream.write(json.dumps({"schema": preload.SCHEMA, **row}) + "\n")
+
+    def send(self, message, timeout):
+        self.sent.append(copy.deepcopy(message))
+        action = message.get("params", {}).get("action", {})
+        if message.get("method") == "disposeSession":
+            self.operations.append("dispose")
+        if action.get("type") == "chat/turnStarted":
+            assert self.mode == "paid" and self.options.get("prompt") == action["message"]["text"]
+            self.turns_sent += 1
+            turn = action["turnId"]
+            rows = []
+            for number in range(1, self.scenario.get("requests", 3) + 1):
+                rows += [{"kind": "capi_request", "stream": f"http-{number}", "route": "responses",
+                          "model": "gpt-5.6-sol", "effort": "max", "body_sha256": "0" * 64, "body_bytes": 10},
+                         {"kind": "capi_response", "stream": f"http-{number}", "event": "response.completed",
+                          "status": "completed", "model": self.scenario.get("response_model", "gpt-5.6-sol-2026-03-05"),
+                          "effort": "max", "output_types": ["function_call"]}]
+            self._observe(rows)
+            for relative, raw in self.scenario.get("files", {"report.pdf": b"%PDF-1.7 synthetic"}).items():
+                target = self.state / "workspace" / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(raw)
+            self.stream.extend(self.scenario.get("frames", normal_turn)(turn))
+
+    def receive(self, timeout):
+        if self.stream:
+            return self.stream.popleft()
+        time.sleep(min(timeout, 0.01))
+        raise TimeoutError
+
+    def hold_outputs(self, *, binding, timeout):
+        self.operations.append("hold")
+        return {"binding": binding, "writers_stopped": True, "cleanup_held": True, "synthetic": False}
+
+    def terminate(self, timeout):
+        self.operations.append("terminate")
+        return True
+
+    def handshake_capture(self):
+        return {"schema_version": "ghcp-ahp-live-handshake-v1", "mode": self.mode, "client_turns_sent": self.turns_sent}
+
+
+def opener(scenario, opened):
+    @contextmanager
+    def open_port(prepared, evidence, state, credential, **options):
+        assert credential == CANARY
+        state.mkdir(mode=0o700)
+        for name in ("workspace", "tmp", preload.DIRECTORY):
+            (state / name).mkdir(mode=0o700)
+        port = FakePort(state, options["mode"], options, scenario)
+        opened.append(port)
+        try:
+            yield port
+        finally:
+            port.terminate(timeout=1)
+    return open_port
+
+
+def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, env=None, receipts=None):
+    root = tmp_path / "run"
+    root.mkdir(parents=True)
+    probe_path = root / "toolchain-probe.json"
+    probe_path.write_text(json.dumps({"schema": toolchain.SCHEMA, "kind": "probe", "passed": toolchain.verdict(probe) == [],
+                                      "reason_codes": toolchain.verdict(probe), "observed": probe}))
+    args = argparse.Namespace(mode=mode, task_id=task, run_order=json.dumps(order or [task]), catalog="bundled",
+                              prepared=root / "prepared", evidence=root / "evidence", bundle=root / "bundle",
+                              state=root / "state", private=root / "private", output=root / "export",
+                              receipts=receipts or root / "receipts", toolchain_probe=probe_path)
+    environ = {"GHCP_LIVE_MODE": mode, "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
+               "GITHUB_RUN_ID": "4242", "GITHUB_SHA": "a" * 40, "GITHUB_REF": "refs/heads/main",
+               "GHCP_PAID_EXECUTION": "true" if mode == "paid" else "false",
+               "GHCP_LIVE_JOB_STARTED": str(int(time.time()) - 400)}
+    environ.update(env or {})
+    return args, environ
+
+
+def execute(tmp_path, monkeypatch, mode="paid", scenario=None, **kwargs):
+    monkeypatch.setattr(paid_gate, "require_dispatch", lambda: None)
+    args, environ = setup(tmp_path, mode, **{k: v for k, v in kwargs.items() if k in {"task", "order", "probe", "env", "receipts"}})
+    opened, reads = [], []
+
+    def credential():
+        reads.append(1)
+        return CANARY
+    ticks = iter(range(10**6))
+    code, record = live.execute(args, open_port=opener(scenario or {}, opened), environ=environ,
+                                prctl=lambda *a: 0, credential_source=credential, host_checks=lambda: None,
+                                sleep=lambda seconds: None, monotonic=lambda: float(next(ticks)))
+    return code, record, args, opened, reads
+
+
+def exported_bytes(root):
+    return b"".join(path.read_bytes() for path in sorted(Path(root).rglob("*")) if path.is_file())
+
+
+def turn_messages(port):
+    return [m for m in port.sent if m.get("params", {}).get("action", {}).get("type") == "chat/turnStarted"]
+
+
+# --- success and layout -------------------------------------------------------
+def test_a_completed_paid_task_exits_0_with_the_documented_layout(tmp_path, monkeypatch):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch)
+    assert code == live.EXIT_RECORDED, record["reason_codes"]
+    assert record["status"] == "completed" and record["outcome"] == "task_recorded"
+    task_dir = args.output / TASK
+    assert {p.relative_to(task_dir).as_posix() for p in task_dir.rglob("*") if p.is_file()} == {
+        "capture.json", "final.md", "transcript.json", "deliverable_files/report.pdf"}
+    capture = json.loads((task_dir / "capture.json").read_text())
+    for key in ("schema", "task_id", "status", "reason_codes", "served_settings", "usage_rows", "receipt",
+                "budget", "toolchain", "deliverable_files", "final_answer", "transcript", "thread_policy", "run"):
+        assert key in capture, key
+    assert capture["schema"] == live.CAPTURE_SCHEMA and capture["served_settings"]["verified"] is True
+    assert capture["receipt"]["cache_write_basis"] == "uncached_input" and len(capture["usage_rows"]) == 3
+    assert (task_dir / "final.md").read_text() == "Final answer."
+    assert (task_dir / "deliverable_files/report.pdf").read_bytes() == b"%PDF-1.7 synthetic"
+    transcript = json.loads((task_dir / "transcript.json").read_text())
+    assert transcript["schema"] == live.TRANSCRIPT_SCHEMA and len(transcript["wire"]) >= 10
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    assert budget.verify_receipt(receipt, TASK, record["run"])["completed"] is True
+    assert CANARY.encode() not in exported_bytes(args.output)
+    assert len(turn_messages(opened[0])) == 1
+    assert opened[0].operations[:3] == ["hold", "dispose", "terminate"]
+
+
+# --- rehearsal ------------------------------------------------------------------
+def test_rehearsal_opens_one_session_and_never_sends_a_turn(tmp_path, monkeypatch):
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, mode="rehearsal")
+    assert code == live.EXIT_RECORDED and record["status"] == "rehearsed", record["reason_codes"]
+    assert record["reason_codes"] == [live.REHEARSAL_REASON]
+    port = opened[0]
+    assert turn_messages(port) == [] and port.turns_sent == 0
+    assert port.options == {"mode": "rehearsal", "catalog": None}  # No prompt, no turn id.
+    assert reads == [1] and port.operations[:3] == ["hold", "dispose", "terminate"]
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    assert receipt["turn_sent"] is False and receipt["token_ledger"]["admitted_turns"] == []
+
+
+def test_the_rehearsal_client_refuses_send_turn_itself(tmp_path):
+    cls = live.rehearsal_client_class()
+    assert issubclass(cls, lc.LiveTaskClient) and cls.send_turn is live._RehearsalGuard.send_turn
+
+
+def test_rehearsal_refuses_the_paid_flag_and_paid_refuses_a_branch(tmp_path, monkeypatch):
+    code, record, *_ , reads = execute(tmp_path, monkeypatch, mode="rehearsal", env={"GHCP_PAID_EXECUTION": "true"})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_rehearsal_paid_flag_refused"] and not reads
+    code, record, *_ , reads = execute(tmp_path / "b", monkeypatch, env={"GITHUB_REF": "refs/heads/feature"})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_paid_ref_refused"] and not reads
+    code, record, *_ , reads = execute(tmp_path / "c", monkeypatch, env={"GITHUB_RUN_ATTEMPT": "2"})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_dispatch_required"] and not reads
+    code, record, *_ , reads = execute(tmp_path / "d", monkeypatch, env={"GHCP_LIVE_MODE": "rehearsal"})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_mode_refused"] and not reads
+
+
+# --- exit-code policy -------------------------------------------------------------
+def test_a_task_specific_stop_is_recorded_with_exit_0(tmp_path, monkeypatch):
+    scenario = {"frames": lambda turn: normal_turn(turn, prompts=9)}
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario=scenario)
+    assert record["reason_codes"] == ["approval_denial_limit"] and code == live.EXIT_RECORDED
+    assert record["outcome"] == "task_recorded" and record["status"] == "stopped"
+    denials = [m for m in opened[0].sent if m.get("params", {}).get("action", {}).get("type") == "chat/toolCallConfirmed"]
+    assert len(denials) == 8 and all(m["params"]["action"]["approved"] is False for m in denials)
+
+
+def test_a_completed_turn_without_any_deliverable_is_a_task_specific_error_row(tmp_path, monkeypatch):
+    scenario = {"files": {}, "frames": lambda turn: normal_turn(turn, answer="")}
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario=scenario)
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["deliverable_missing"]
+    assert record["status"] == "stopped" and record["outcome"] == "task_recorded"
+
+
+def test_a_text_only_answer_is_a_deliverable(tmp_path, monkeypatch):
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"files": {}})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"]
+
+
+def test_a_served_settings_mismatch_is_systemic(tmp_path, monkeypatch):
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"response_model": "gpt-5.6-sol-fast"})
+    assert code == live.EXIT_SYSTEMIC and served.STOP_REASON in record["reason_codes"]
+    assert record["outcome"] == "systemic_stop"
+
+
+def test_a_reported_context_at_the_bundled_window_is_systemic(tmp_path, monkeypatch):
+    def frames(turn):
+        stream = normal_turn(turn, requests=1)
+        for frame in stream:
+            action = frame["params"]["action"]
+            if action["type"] == "chat/usage":
+                action["usage"]["_meta"]["modelContextWindow"] = 258_400
+        return stream
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"frames": frames, "requests": 1})
+    assert code == live.EXIT_SYSTEMIC and served.STOP_REASON in record["reason_codes"]
+
+
+def test_a_thread_policy_mismatch_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch):
+    scenario = {"thread_results": [thread_result(approval="never")]}
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario=scenario)
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
+    assert turn_messages(opened[0]) == []
+
+
+def test_a_missing_observer_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"observer": False})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_observer_not_ready"]
+    assert turn_messages(opened[0]) == []
+
+
+def test_an_unobserved_thread_policy_after_a_paid_turn_is_systemic(tmp_path, monkeypatch):
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"thread_results": []})
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_not_observed" in record["reason_codes"]
+
+
+def test_a_failed_toolchain_probe_refuses_before_the_credential(tmp_path, monkeypatch):
+    bad = {**TOOLCHAIN_OK, "soffice": {"returncode": 1, "pdf": False}}
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, probe=bad)
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_toolchain_probe_failed"]
+    assert reads == [] and opened == []
+    assert (args.output / TASK / "capture.json").is_file()
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    assert receipt["turn_sent"] is False and receipt["token_ledger"] is None
+
+
+def test_the_start_guard_refuses_a_late_task_before_the_credential(tmp_path, monkeypatch):
+    late = str(int(time.time()) - (live.JOB_SECONDS - live.START_GUARD_SECONDS) - 60)
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, env={"GHCP_LIVE_JOB_STARTED": late})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_start_guard_refused"]
+    assert reads == [] and opened == []
+
+
+def test_unknown_earlier_spend_refuses_before_the_credential(tmp_path, monkeypatch):
+    order = ["0112fc9b-c3b2-4084-8993-5a4abb1f54f1", TASK]
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, order=order)
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_budget_receipt_missing"]
+    assert reads == [] and opened == []
+
+
+def test_a_credential_in_a_deliverable_is_never_exported(tmp_path, monkeypatch):
+    scenario = {"files": {"leak.txt": b"token=" + CANARY.encode()}}
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario=scenario)
+    assert code == live.EXIT_SYSTEMIC and "authentication_secret_exposure_refused" in record["reason_codes"]
+    assert CANARY.encode() not in exported_bytes(args.output)
+    assert not (args.output / TASK / "deliverable_files/leak.txt").exists()
+
+
+def test_the_task_specific_list_covers_the_client_list_and_no_systemic_reason():
+    assert lc.TASK_SPECIFIC_REASONS <= live.TASK_SPECIFIC_REASONS
+    assert live.TASK_SPECIFIC_REASONS - lc.TASK_SPECIFIC_REASONS == {"deliverable_missing"}
+    for reason in live.SYSTEMIC_EXAMPLES + (served.STOP_REASON, "token_ledger_task_limit_x", "live_observer_not_ready"):
+        assert not live.is_task_specific(reason), reason
+    assert live.is_task_specific("token_ledger_task_limit")
+
+
+# --- plan -----------------------------------------------------------------------
+def test_the_plan_orders_the_chosen_tasks_with_02aa1805_last():
+    everything = ",".join(live.gate.TASK_IDS)
+    order = live.plan_order(everything)
+    assert sorted(order) == sorted(live.gate.TASK_IDS) and order[-1] == live.LAST_TASK
+    assert order[:-1] == [task for task in live.gate.TASK_IDS if task != live.LAST_TASK]
+    assert live.plan_order(TASK) == [TASK]
+    for bad in ("", "nope", f"{TASK},{TASK}", TASK + ",02aa1805"):
+        with pytest.raises(live.Stop, match="live_task_ids_refused"):
+            live.plan_order(bad)
+    assert live.check_run_order(json.dumps(order), TASK)[1] == order[:order.index(TASK)]
+    with pytest.raises(live.Stop, match="live_run_order_refused"):
+        live.check_run_order(json.dumps(list(reversed(order))), TASK)
+
+
+def test_the_plan_command_prints_a_matrix(capsys):
+    assert live.main(["plan", "--task-ids", TASK, "--mode", "paid", "--catalog", "held-1m"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert value["matrix"] == {"task_id": [TASK]} and value["order"] == [TASK]
+    assert live.main(["plan", "--task-ids", "bogus", "--mode", "paid", "--catalog", "held-1m"]) == 2
+
+
+def test_the_held_catalog_is_pinned_and_bundled_passes_none():
+    assert live.catalog_path("bundled") is None
+    path = live.catalog_path("held-1m")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == live.CATALOG_SHA256
+    with pytest.raises(live.Stop, match="live_catalog_refused"):
+        live.catalog_path("1m")
+
+
+def test_prctl_must_make_the_controller_non_dumpable():
+    calls = []
+
+    def prctl(option, *args):
+        calls.append(option)
+        return 0 if option == live.PR_SET_DUMPABLE else 1
+    with pytest.raises(live.Stop, match="live_nondumpable_refused"):
+        live.set_nondumpable(prctl)
+    assert calls == [live.PR_SET_DUMPABLE, live.PR_GET_DUMPABLE]

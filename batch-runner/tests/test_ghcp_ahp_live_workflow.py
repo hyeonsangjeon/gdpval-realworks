@@ -1,0 +1,198 @@
+"""Structure of .github/workflows/ghcp-ahp-live-fixed5.yml; parsed only, never run."""
+
+import ast
+from pathlib import Path
+import re
+
+import yaml
+
+import ghcp_ahp_live as live
+import ghcp_sol_actions_gate as gate
+
+from .test_workflow_ubuntu_runner_pins import _assert_versioned_hosted_runner
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/ghcp-ahp-live-fixed5.yml"
+GATE = ROOT / ".github/workflows/agentic-v2-ghcp-sol-gate.yml"
+CONTROLLER_STEP = "Run one task in its own PID namespace (paid sends one turn, rehearsal none)"
+TEMPLATED = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
+HEAD = re.compile(r"(?<![\w.-])([A-Za-z_][\w-]*)\s*(?=\.)")
+JOB_IF_CONTEXTS = {"github", "needs", "vars", "inputs"}
+JOB_ENV_CONTEXTS = {"github", "needs", "strategy", "matrix", "vars", "secrets", "inputs"}
+
+
+def load(path=WORKFLOW):
+    return yaml.load(path.read_text(), Loader=yaml.BaseLoader)
+
+
+def steps(job):
+    return {step.get("id") or step.get("name") or step.get("uses"): step for step in load()["jobs"][job]["steps"]}
+
+
+def contexts(value, *, bare=False):
+    text = str(value)
+    expressions = TEMPLATED.findall(text) or ([text] if bare else [])
+    found = set()
+    for expression in expressions:
+        expression = re.sub(r"'[^']*'", "''", expression)
+        found |= set(HEAD.findall(expression))
+    return found - {"fromJSON", "toJSON", "contains", "startsWith", "always", "success", "failure", "cancelled"}
+
+
+def test_dispatch_only_with_the_three_validated_inputs():
+    value = load()
+    assert set(value) == {"name", "on", "permissions", "concurrency", "jobs"}
+    assert set(value["on"]) == {"workflow_dispatch"}
+    inputs = value["on"]["workflow_dispatch"]["inputs"]
+    assert set(inputs) == {"mode", "task_ids", "catalog"}
+    assert inputs["mode"]["options"] == ["rehearsal", "paid"] and inputs["mode"]["default"] == "rehearsal"
+    assert inputs["catalog"]["options"] == list(live.CATALOGS) and inputs["catalog"]["default"] == "held-1m"
+    assert inputs["task_ids"]["default"] == ",".join(gate.TASK_IDS)
+    assert live.plan_order(inputs["task_ids"]["default"])[-1] == live.LAST_TASK
+
+
+def test_minimal_permissions_and_the_gate_concurrency_group():
+    value, gate_value = load(), load(GATE)
+    assert value["permissions"] == {"contents": "read"}
+    assert value["concurrency"] == gate_value["concurrency"] == {"group": "agentic-v2-ghcp-sol-gate",
+                                                                 "cancel-in-progress": "false"}
+    for name, job in value["jobs"].items():
+        assert job.get("permissions", {"contents": "read"}) == {"contents": "read"}, name
+
+
+def test_jobs_offline_plan_task_and_the_task_matrix_rules():
+    jobs = load()["jobs"]
+    assert list(jobs) == ["offline", "plan", "task"]
+    assert jobs["plan"]["needs"] == "offline" and jobs["task"]["needs"] == "plan"
+    task = jobs["task"]
+    assert task["environment"] == "ghcp-sol-gate" and task["runs-on"] == "ubuntu-24.04"
+    assert task["timeout-minutes"] == str(live.JOB_SECONDS // 60)
+    assert task["strategy"] == {"fail-fast": "true", "max-parallel": "1",
+                                "matrix": "${{ fromJSON(needs.plan.outputs.matrix) }}"}
+    assert jobs["plan"]["outputs"] == {"matrix": "${{ steps.plan.outputs.matrix }}",
+                                       "order": "${{ steps.plan.outputs.order }}"}
+    program = steps("plan")["plan"]["run"].split("<<'PY'\n", 1)[1].rsplit("PY\n", 1)[0]
+    ast.parse(program)
+
+
+def test_a_paid_task_starts_only_for_paid_on_main_and_attempt_1():
+    task = load()["jobs"]["task"]
+    assert task["if"] == ("${{ github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' "
+                          "&& github.run_attempt == '1' && (inputs.mode == 'rehearsal' || (inputs.mode == 'paid' "
+                          "&& github.ref == 'refs/heads/main')) }}")
+    assert task["env"] == {"GHCP_LIVE_MODE": "${{ inputs.mode }}",
+                           "GHCP_PAID_EXECUTION": "${{ inputs.mode == 'paid' && 'true' || 'false' }}"}
+    guard = steps("task")["Refuse a paid task outside main or past run attempt 1"]["run"]
+    assert '"$GITHUB_REF" != refs/heads/main' in guard and '"$GITHUB_RUN_ATTEMPT" != 1' in guard
+    offline = steps("offline")["Refuse unknown inputs and a paid run outside main or attempt 1"]["run"]
+    assert '"$GITHUB_REF" != refs/heads/main' in offline and '"$GITHUB_RUN_ATTEMPT" != 1' in offline
+
+
+def test_rehearsal_cannot_send_a_turn_from_this_workflow():
+    task = steps("task")
+    runs = [name for name, step in task.items() if "ghcp_ahp_live.py\" run" in step.get("run", "")
+            or "ghcp_ahp_live.py run" in step.get("run", "")]
+    assert runs == [CONTROLLER_STEP]
+    command = task[CONTROLLER_STEP]["run"]
+    # The mode is the job's input-bound value, never a literal "paid".
+    assert '--mode "$GHCP_LIVE_MODE"' in command and "--mode paid" not in command
+    assert "GHCP_LIVE_MODE" in command.split("--preserve-env=", 1)[1].split()[0]
+    # In rehearsal the controller opens the port without a prompt and never calls send_turn
+    # (tests/test_ghcp_ahp_live_controller.py), and the port refuses any turn.
+    import ghcp_ahp_live_transport as transport
+    assert "rehearsal" in transport.MODES
+
+
+def test_the_credential_appears_only_in_the_controller_step():
+    value = load()
+    found = []
+    for job_name, job in value["jobs"].items():
+        assert "secrets." not in str(job.get("env", {})), job_name
+        for step in job["steps"]:
+            for key, item in step.get("env", {}).items():
+                if "secrets." in item:
+                    found.append((job_name, step.get("name"), key, item))
+            assert "secrets." not in step.get("run", "") and "secrets." not in str(step.get("with", {}))
+    assert found == [("task", CONTROLLER_STEP, "COPILOT_GITHUB_TOKEN", "${{ secrets.COPILOT_GITHUB_TOKEN }}")]
+    assert WORKFLOW.read_text().count("secrets.") == 1
+
+
+def test_the_controller_runs_under_the_gate_isolation_wrapper():
+    command = steps("task")[CONTROLLER_STEP]["run"]
+    order = ['export GHCP_CONNECTION_OUTSIDE_PIDNS="$(readlink /proc/self/ns/pid)"', "sudo --preserve-env=",
+             "unshare --mount --pid --fork --mount-proc --kill-child=KILL",
+             '/usr/bin/setpriv --reuid="$live_uid" --regid="$live_gid" --init-groups',
+             "--bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs",
+             "'${{ steps.python.outputs.python-path }}' -B \"$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live.py\" run"]
+    positions = [command.index(item) for item in order]
+    assert positions == sorted(positions)
+    preserved = set(command.split("--preserve-env=", 1)[1].split()[0].split(","))
+    gate_command = [s for s in load(GATE)["jobs"]["ahp-connection"]["steps"]
+                    if s.get("id") == "connection"][0]["run"]
+    gate_preserved = set(gate_command.split("--preserve-env=", 1)[1].split()[0].split(","))
+    assert preserved - gate_preserved == {"GHCP_LIVE_MODE", "GHCP_LIVE_JOB_STARTED", "GITHUB_REF"}
+    assert gate_preserved - preserved == {"GHCP_CONNECTION_ONLY"}
+    assert "--toolchain-probe" in command and "--receipts" in command
+
+
+def test_userns_prepare_and_restore_are_the_gate_steps_with_this_job_paths():
+    gate_steps = {s.get("id") or s.get("name"): s for s in load(GATE)["jobs"]["ahp-default-policy-zero-turn"]["steps"]}
+    mine = steps("task")
+    swap = lambda text: text.replace("ghcp-default-unpatched/default_policy_unpatched", "ghcp-live/evidence").replace(
+        "ghcp-default-unpatched/prepared", "ghcp-live/prepared")
+    assert mine["runner-userns"]["run"] == swap(gate_steps["runner-userns"]["run"])
+    restore = "Restore only this job's AppArmor profile or original userns sysctl"
+    assert mine[restore]["run"] == swap(gate_steps[restore]["run"])
+    assert mine[restore]["if"] == gate_steps[restore]["if"]
+
+
+def test_actions_are_pinned_to_the_gate_shas_and_artifacts_kept_30_days():
+    gate_uses = {s["uses"] for job in load(GATE)["jobs"].values() for s in job["steps"] if "uses" in s}
+    mine = [s for job in load()["jobs"].values() for s in job["steps"] if "uses" in s]
+    assert mine and all(s["uses"] in gate_uses and re.fullmatch(r"[\w/-]+@[0-9a-f]{40}", s["uses"]) for s in mine)
+    uploads = [s for s in mine if s["uses"].startswith("actions/upload-artifact@")]
+    assert len(uploads) == 3 and all(s["with"]["retention-days"] == "30" for s in uploads)
+    assert all(s["if"] == "always()" for s in uploads)
+    names = sorted(s["with"]["name"] for s in uploads)
+    assert names == ["ghcp-ahp-live-capture-${{ github.run_id }}-${{ matrix.task_id }}",
+                     "ghcp-ahp-live-evidence-${{ github.run_id }}-${{ matrix.task_id }}",
+                     "ghcp-ahp-live-receipt-${{ github.run_id }}-${{ matrix.task_id }}"]
+    download = [s for s in mine if s["uses"].startswith("actions/download-artifact@")]
+    assert len(download) == 1 and download[0]["with"]["pattern"] == "ghcp-ahp-live-receipt-${{ github.run_id }}-*"
+
+
+def test_the_toolchain_steps_never_edit_requirements_and_record_the_install():
+    task = steps("task")
+    install = task["Install requirements.txt for /usr/bin/python3, wheels only, and record it"]["run"]
+    exact = ("sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed "
+             "--only-binary=:all: -r batch-runner/requirements.txt")
+    assert exact in install and "--prefer-binary -r batch-runner/requirements.txt" in install
+    assert install.index(exact) < install.index("--prefer-binary")
+    assert "ghcp_ahp_live_toolchain.py record" in install
+    assert not any(re.search(r"(>|sed|tee|echo).*requirements\.txt", step.get("run", "")) for step in task.values())
+    names = list(task)
+    assert names.index("Probe the toolchain inside the pinned codex sandbox with the host's permissions") \
+        < names.index(CONTROLLER_STEP)
+    assert names.index("runner-userns") < names.index(
+        "Probe the toolchain inside the pinned codex sandbox with the host's permissions")
+    apt = task["Install LibreOffice, fonts and system libraries for the agent"]["run"]
+    batch = (ROOT / ".github/workflows/batch-run.yml").read_text()
+    packages = re.findall(r"^\s+((?:lib|fonts|ffmpeg|tesseract|poppler|wkhtml|ghostscript|graphviz)[^\n]*?)(?: \\| \|\| return 1)?$",
+                          apt, re.M)
+    assert packages and all(item.strip().rstrip("\\").strip() in batch for item in packages)
+
+
+def test_job_level_keys_read_only_contexts_github_provides_there():
+    for name, job in load()["jobs"].items():
+        for key, value in job.get("env", {}).items():
+            assert contexts(value) <= JOB_ENV_CONTEXTS, (name, key)
+        if "if" in job:
+            assert contexts(job["if"], bare=True) <= JOB_IF_CONTEXTS, name
+    assert contexts("${{ matrix.task_id }}") == {"matrix"}
+    assert contexts("github.ref == 'refs/heads/main'", bare=True) == {"github"}
+
+
+def test_runners_are_versioned():
+    for name, job in load()["jobs"].items():
+        _assert_versioned_hosted_runner(WORKFLOW.name, name, yaml.safe_load(WORKFLOW.read_text())["jobs"][name])
+        assert job["runs-on"] == "ubuntu-24.04"

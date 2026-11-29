@@ -31,6 +31,27 @@ entries land under a fresh dated heading the day they merge to `main`.
   only. `codex_catalogs/codex-0.163.0-models-gpt56-sol-1m.json` is Codex 0.163.0's bundled catalog with only Sol's
   window set to 1,050,000 at 100%, the same edit as #796's 0.147.0 catalog; without it Sol stops at 872,000.
 
+- 2026-11-29: The controller and dispatch-only workflow that run those modules on the fixed five.
+  `.github/workflows/ghcp-ahp-live-fixed5.yml` takes `mode` (`rehearsal`, the default, authenticates and opens one
+  session per task but never sends a turn; `paid` sends one Sol turn per task, only from `main` on run attempt 1),
+  `task_ids` (a checked subset of the five; 02aa1805 always runs last) and `catalog` (`held-1m`, the default, or
+  `bundled`). It runs one 60-minute job per task, one at a time, with `fail-fast`, in the gate's concurrency
+  group, and the Copilot token reaches only the controller step. `ghcp_ahp_live.py` is the controller: it refuses
+  at no cost before reading the token unless the mode checks, the hosted runner, its own PID namespace, at least
+  2,100 s left in the job, a passed toolchain probe and the dispatch budget all hold; it then runs one host and one
+  turn and exports `capture.json`, `final.md`, `deliverable_files/` and a redacted `transcript.json` per task, with
+  the credential guard on every byte. Exit 0 records the task (also a task-specific stop such as the time or tool
+  limit); exit 3 is a systemic stop. `ghcp_ahp_live_outputs.py` collects the workspace with Foundry's rules from
+  `core/codex_runner.py` (skips hidden names, `__pycache__`, `node_modules`, `.pyc` and the staged inputs; renames
+  for NTFS) and lists, rather than refuses, links, sockets, oversize files and anything past the 30 s seal window.
+  `ghcp_ahp_live_toolchain.py` records the `requirements.txt` install (unchanged) and runs one import and
+  LibreOffice conversion check inside the pinned `codex sandbox` with the host's permission arguments.
+  `ghcp_ahp_live_budget.py` caps the ledger estimate at 3,000 credits ($30) per task and 6,000 ($60) per dispatch
+  from this run's earlier receipts, adding 500 credits (2,200 if long-tier) for each task that sent a turn and did
+  not complete, and refuses to start below 300 credits. `ghcp_ahp_token_ledger.py` gains an opt-in cache-write basis,
+  `uncached_input`, which reserves the possible write surcharge on input minus cache reads; existing receipts and
+  the default are unchanged.
+
 - 2026-11-30: Grades from GitHub Copilot (GHCP) experiments show `GITHUB COPILOT ROUTE — not an Azure AI deployment`
   instead of `UNVERIFIED PROVENANCE`. A GHCP solve runs through GitHub Copilot's agent host, so its grade reaches
   step 8 as `legacy-missing`, and the old copy (which Azure AI deployments produced the deliverables) did not apply.
