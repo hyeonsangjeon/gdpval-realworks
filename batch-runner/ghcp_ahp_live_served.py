@@ -1,0 +1,180 @@
+"""Served-settings check for every completed Sol response of a live task.
+
+Rules (plan Step 3 d):
+- A Sol request (request model gpt-5.6-sol) must ask for effort max.
+- Its completed response must report model ``^gpt-5\\.6-sol(-YYYY-MM-DD)?$``
+  (a dated snapshot passes; any other suffix, such as a Fast variant, fails)
+  and effort max or not reported.
+- The context comes from chat/usage ``_meta.modelContextWindow``, the source
+  the connection check used (ghcp_ahp_connection.py:119-129). Every reported
+  value must be above 272,000; each exact value is recorded.
+- Requests for any other model are host-side calls: recorded, never checked.
+- Any mismatch is a systemic stop (``served_settings_mismatch``).
+
+Observer rows come from ghcp_ahp_live_preload.cjs (one stream per HTTP call).
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+
+NOT_REPORTED = "not_reported"
+STOP_REASON = "served_settings_mismatch"
+SOL_MODEL = "gpt-5.6-sol"
+RESPONSE_MODEL = re.compile(r"^gpt-5\.6-sol(-\d{4}-\d{2}-\d{2})?$")
+REQUIRED_EFFORT = "max"
+BUNDLED_CONTEXT_WINDOW = 272_000  # Codex 0.163.0 bundled context_window for Sol.
+MAX_ROWS = 4096
+AGENT_ENTRY = "vs/platform/agentHost/node/agentHostMain"
+
+
+def check_response(request, response):
+    """Reason codes for one completed Sol response; empty means it passed."""
+    reasons = []
+    if request.get("model") != SOL_MODEL:
+        reasons.append("served_request_model_mismatch")
+    if request.get("effort") != REQUIRED_EFFORT:
+        reasons.append("served_request_effort_mismatch")
+    model = response.get("model")
+    if not isinstance(model, str) or not RESPONSE_MODEL.fullmatch(model):
+        reasons.append("served_response_model_mismatch")
+    if response.get("effort") not in (REQUIRED_EFFORT, NOT_REPORTED):
+        reasons.append("served_response_effort_mismatch")
+    return reasons
+
+
+def check_context(value):
+    if type(value) is not int or value <= 0:
+        return ["served_context_window_invalid"]
+    if value <= BUNDLED_CONTEXT_WINDOW:
+        return ["served_context_window_not_above_bundled"]
+    return []
+
+
+class ServedSettings:
+    """Accumulates observer rows and chat/usage reports; never resets."""
+
+    def __init__(self, reader=None):
+        self.reader = reader
+        self.requests = {}
+        self.sol_responses, self.host_side_calls, self.other_responses = [], [], []
+        self.context_windows, self.native_context_windows = [], []
+        self.native_usage, self.thread_starts, self.thread_results, self.turn_starts = [], [], [], []
+        self.native_launches, self.observers = [], []
+        self.mismatches = []
+        self.observer_errors = []
+        self.truncated = False
+
+    def _keep(self, rows, value):
+        if len(rows) >= MAX_ROWS:
+            self.truncated = True
+            return
+        rows.append(value)
+
+    def _mismatch(self, codes, evidence):
+        for code in codes:
+            if len(self.mismatches) < MAX_ROWS:
+                self.mismatches.append({"reason": code, "evidence": copy.deepcopy(evidence)})
+
+    def observe_records(self, rows):
+        for row in rows:
+            kind = row.get("kind")
+            key = (row.get("process"), row.get("stream"))
+            if kind == "capi_request":
+                self.requests[key] = {name: row.get(name, NOT_REPORTED) for name in (
+                    "process", "stream", "route", "model", "effort", "body_sha256", "body_bytes", "service_tier")}
+                if row.get("model") != SOL_MODEL:
+                    self._keep(self.host_side_calls, dict(self.requests[key]))
+                elif row.get("effort") != REQUIRED_EFFORT:
+                    # Stop before the response is billed in full, not after.
+                    self._mismatch(["served_request_effort_mismatch"], {"request": self.requests[key]})
+            elif kind == "capi_response":
+                request = self.requests.get(key)
+                summary = {name: row.get(name, NOT_REPORTED) for name in (
+                    "process", "stream", "event", "status", "model", "effort", "usage", "output_types", "service_tier")}
+                if request is None:
+                    self._keep(self.other_responses, {**summary, "classification": "uncorrelated"})
+                    continue
+                if request.get("model") != SOL_MODEL:
+                    self._keep(self.other_responses, {**summary, "classification": "host_side_call"})
+                    continue
+                if row.get("event") not in ("response.completed", "http_json") or row.get("status") != "completed":
+                    self._keep(self.other_responses, {**summary, "classification": "sol_not_completed"})
+                    continue
+                reasons = check_response(request, summary)
+                self._keep(self.sol_responses, {"request": dict(request), "response": summary, "reasons": reasons})
+                self._mismatch(reasons, {"request": request, "response": summary})
+            elif kind == "ipc_token_usage":
+                self._keep(self.native_usage, {name: row.get(name, NOT_REPORTED) for name in (
+                    "process", "stream", "thread_id", "turn_id", "last", "total", "model_context_window")})
+                value = row.get("model_context_window")
+                if value not in self.native_context_windows and len(self.native_context_windows) < 64:
+                    self.native_context_windows.append(value)
+            elif kind == "ipc_thread_start":
+                self._keep(self.thread_starts, dict(row))
+            elif kind == "ipc_thread_start_result":
+                self._keep(self.thread_results, dict(row))
+            elif kind == "ipc_turn_start":
+                self._keep(self.turn_starts, dict(row))
+            elif kind == "native_started":
+                self._keep(self.native_launches, dict(row))
+            elif kind == "observer_installed":
+                self._keep(self.observers, dict(row))
+            elif kind in {"observer_error", "observer_full", "observer_line_dropped", "capi_stream_overflow", "ipc_overflow"}:
+                self._keep(self.observer_errors, dict(row))
+
+    def observe_usage(self, usage):
+        """chat/usage `usage` object from the AHP chat channel."""
+        meta = usage.get("_meta") if isinstance(usage, dict) else None
+        value = meta.get("modelContextWindow", NOT_REPORTED) if isinstance(meta, dict) else NOT_REPORTED
+        if value == NOT_REPORTED:
+            return
+        if value not in self.context_windows and len(self.context_windows) < 64:
+            self.context_windows.append(value)
+        self._mismatch(check_context(value), {"source": "chat/usage._meta.modelContextWindow", "value": value})
+
+    def poll(self):
+        """Read new observer rows; return the stop reason or None."""
+        if self.reader is not None:
+            self.observe_records(self.reader.poll())
+        return STOP_REASON if self.mismatches else None
+
+    def observer_ready(self, observer_sha256=None):
+        """True once the observer runs inside the agent host (check before the turn).
+
+        Without it no Sol response can be checked, so the task would be paid
+        for and then refused; the controller checks this first at $0.
+        """
+        self.poll()
+        return any(row.get("entrypoint") == AGENT_ENTRY and row.get("sha256_verified") is True
+                   and (observer_sha256 is None or row.get("observer_sha256") == observer_sha256)
+                   for row in self.observers)
+
+    def final_reasons(self):
+        """At turn completion: a mismatch, or nothing that could be checked."""
+        self.poll()
+        reasons = [row["reason"] for row in self.mismatches]
+        if not self.sol_responses:
+            reasons.append("served_sol_response_not_observed")
+        if not self.context_windows:
+            reasons.append("served_context_window_not_reported")
+        return list(dict.fromkeys(reasons))
+
+    def report(self):
+        reasons = self.final_reasons()
+        return copy.deepcopy({
+            "schema": "ghcp-ahp-live-served-v1", "verified": not reasons, "reason_codes": reasons,
+            "rules": {"request_model": SOL_MODEL, "request_effort": REQUIRED_EFFORT,
+                      "response_model": RESPONSE_MODEL.pattern, "response_effort": [REQUIRED_EFFORT, NOT_REPORTED],
+                      "context_window_above": BUNDLED_CONTEXT_WINDOW,
+                      "context_source": "chat/usage._meta.modelContextWindow"},
+            "context_windows": self.context_windows, "native_context_windows": self.native_context_windows,
+            "sol_responses_checked": len(self.sol_responses), "sol_responses": self.sol_responses,
+            "host_side_calls": self.host_side_calls, "other_responses": self.other_responses,
+            "native_usage": self.native_usage, "thread_starts": self.thread_starts,
+            "thread_start_results": self.thread_results, "turn_starts": self.turn_starts,
+            "native_launches": self.native_launches, "observers": self.observers,
+            "observer_errors": self.observer_errors, "mismatches": self.mismatches, "truncated": self.truncated,
+            "reader": ({"skipped_lines": self.reader.skipped_lines, "errors": list(self.reader.errors),
+                        "read_bytes": self.reader.read_bytes} if self.reader is not None else NOT_REPORTED)})

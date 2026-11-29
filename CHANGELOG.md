@@ -13,6 +13,24 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-29: New modules for solving the fixed five through the GitHub Copilot agent host (option 3: unpatched
+  host, default policy). Nothing runs them yet; the controller and the dispatch-only workflow come next.
+  `ghcp_ahp_live_transport.py` is the task port: a quiet socket is idle until the 2,400 s port deadline (the host
+  sends no keepalive, so the port sends AHP `ping` every 15 s), one message may be 32 MiB with no total cap, host
+  logs keep draining with the last 256 KiB kept, root-channel frames are counted, and the send allowlist admits one
+  staged turn, denials only for real confirmation prompts, empty answers only for real input requests, cancel and
+  dispose; rehearsal mode sends no turn. Holding outputs stops every process in the job's PID namespace except
+  PID 1 (zombies and vanished processes are accepted and reaped); terminating kills them all. The host gets the
+  zero-turn native arguments, optionally with `model_catalog_json`, and no credential.
+  `ghcp_ahp_live_client.py` (`LiveTaskClient`) drops the first-turn attestation, which refuses any multi-request
+  turn, and applies 1,800 s from the turn, 256 tool calls, 8 denials and 3 answered inputs; the capture is streamed
+  to disk (32 MiB per event, 512 MiB in all) and the final answer is markdown parts only.
+  `ghcp_ahp_live_preload.cjs` is a summary observer that never throws into the host. `ghcp_ahp_live_served.py` checks
+  every completed Sol response: request `gpt-5.6-sol` at effort max, response model `gpt-5.6-sol` or a dated
+  snapshot, effort max or not reported, and a reported context above 272,000; calls on other models are recorded
+  only. `codex_catalogs/codex-0.163.0-models-gpt56-sol-1m.json` is Codex 0.163.0's bundled catalog with only Sol's
+  window set to 1,050,000 at 100%, the same edit as #796's 0.147.0 catalog; without it Sol stops at 872,000.
+
 - 2026-11-30: Grades from GitHub Copilot (GHCP) experiments show `GITHUB COPILOT ROUTE — not an Azure AI deployment`
   instead of `UNVERIFIED PROVENANCE`. A GHCP solve runs through GitHub Copilot's agent host, so its grade reaches
   step 8 as `legacy-missing`, and the old copy (which Azure AI deployments produced the deliverables) did not apply.
