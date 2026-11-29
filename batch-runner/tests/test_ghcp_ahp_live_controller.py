@@ -57,6 +57,21 @@ def fake_materials(bundle, task_id):
                          "reference_sha256": {STAGED: hashlib.sha256(INPUT).hexdigest()}}}
 
 
+def thread_start(**changes):
+    row = {"kind": "ipc_thread_start", "stream": "ipc-1", "id": 1, "model": "gpt-5.6-sol",
+           "model_provider": EXPECTED["model_provider"], "approval": EXPECTED["approval"],
+           "approvals_reviewer": "user", "web_search": "disabled"}
+    row.update(changes)
+    return row
+
+
+def turn_start(**changes):
+    row = {"kind": "ipc_turn_start", "stream": "ipc-1", "id": 2, "model": "gpt-5.6-sol", "effort": "max",
+           "approval": "on-request", "permissions": "vscode-workspace", "approvals_reviewer": "user"}
+    row.update(changes)
+    return row
+
+
 def thread_result(**changes):
     row = {"kind": "ipc_thread_start_result", "stream": "ipc-1", "id": 1, "thread_id": "t1",
            "model": "gpt-5.6-sol", "model_provider": EXPECTED["model_provider"], "reasoning_effort": "max",
@@ -83,12 +98,16 @@ class Stream:
                                                              "cacheReadTokens": 8_000, "_meta": meta})
 
 
-def normal_turn(turn, *, requests=3, answer="Final answer.", prompts=0):
+def normal_turn(turn, *, requests=3, answer="Final answer.", prompts=0, prompts_first=True):
     stream = Stream(turn).add("chat/turnStarted", turnId=turn, message={"text": "x"})
-    for number in range(1, prompts + 1):
-        stream.add("chat/toolCallStart", turnId=turn, toolCallId=f"ask-{number}", toolName="shell", displayName="Shell")
-        stream.add("chat/toolCallReady", turnId=turn, toolCallId=f"ask-{number}", invocationMessage="rm -rf x",
-                   toolInput="rm -rf x", confirmationTitle="Run command?")
+
+    def ask():
+        for number in range(1, prompts + 1):
+            stream.add("chat/toolCallStart", turnId=turn, toolCallId=f"ask-{number}", toolName="shell", displayName="Shell")
+            stream.add("chat/toolCallReady", turnId=turn, toolCallId=f"ask-{number}", invocationMessage="rm -rf x",
+                       toolInput="rm -rf x", confirmationTitle="Run command?")
+    if prompts_first:
+        ask()
     for number in range(1, requests + 1):
         tool = f"tool-{number}"
         stream.add("chat/toolCallStart", turnId=turn, toolCallId=tool, toolName="shell", displayName="Shell")
@@ -97,6 +116,8 @@ def normal_turn(turn, *, requests=3, answer="Final answer.", prompts=0):
         stream.add("chat/toolCallComplete", turnId=turn, toolCallId=tool,
                    result={"success": True, "content": [{"type": "text", "text": "ok"}]})
         stream.usage(number)
+    if not prompts_first:
+        ask()
     if answer:
         stream.add("chat/responsePart", turnId=turn, part={"kind": "markdown", "id": "final", "content": answer})
     stream.add("chat/turnComplete", turnId=turn, duration=60_000)
@@ -118,8 +139,13 @@ class FakePort:
         if scenario.get("observer", True):
             rows.append({"kind": "observer_installed", "entrypoint": served.AGENT_ENTRY, "sha256_verified": True,
                          "observer_sha256": digest(preload.OBSERVER)})
-        rows += scenario.get("thread_results", [thread_result()])
+        self.prewarm = scenario.get("thread_results", [thread_start(), thread_result()])
+        if not scenario.get("prewarm_after_sleeps"):
+            rows += self.prewarm
         self._observe(rows)
+
+    def sol_advertised(self):
+        return self.scenario.get("advertised", True)
 
     def _observe(self, rows):
         with self.observer.open("a") as stream:
@@ -135,7 +161,7 @@ class FakePort:
             assert self.mode == "paid" and self.options.get("prompt") == action["message"]["text"]
             self.turns_sent += 1
             turn = action["turnId"]
-            rows = []
+            rows = list(self.scenario.get("at_turn_rows", [turn_start()]))
             for number in range(1, self.scenario.get("requests", 3) + 1):
                 rows += [{"kind": "capi_request", "stream": f"http-{number}", "route": "responses",
                           "model": "gpt-5.6-sol", "effort": "max", "body_sha256": "0" * 64, "body_bytes": 10},
@@ -210,9 +236,17 @@ def execute(tmp_path, monkeypatch, mode="paid", scenario=None, **kwargs):
         reads.append(1)
         return CANARY
     ticks = iter(range(10**6))
-    code, record = live.execute(args, open_port=opener(scenario or {}, opened), environ=environ,
+    scenario = scenario or {}
+    sleeps = []
+
+    def sleep(seconds):
+        # The host prewarms the native thread in the background after createSession.
+        sleeps.append(seconds)
+        if opened and len(sleeps) == scenario.get("prewarm_after_sleeps"):
+            opened[0]._observe(opened[0].prewarm)
+    code, record = live.execute(args, open_port=opener(scenario, opened), environ=environ,
                                 prctl=lambda *a: 0, credential_source=credential, host_checks=lambda: None,
-                                sleep=lambda seconds: None, monotonic=lambda: float(next(ticks)))
+                                sleep=sleep, monotonic=lambda: float(next(ticks)))
     return code, record, args, opened, reads
 
 
@@ -280,7 +314,7 @@ def test_rehearsal_refuses_the_paid_flag_and_paid_refuses_a_branch(tmp_path, mon
 
 # --- exit-code policy -------------------------------------------------------------
 def test_a_task_specific_stop_is_recorded_with_exit_0(tmp_path, monkeypatch):
-    scenario = {"frames": lambda turn: normal_turn(turn, prompts=9)}
+    scenario = {"frames": lambda turn: normal_turn(turn, prompts=9, prompts_first=False)}
     code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario=scenario)
     assert record["reason_codes"] == ["approval_denial_limit"] and code == live.EXIT_RECORDED
     assert record["outcome"] == "task_recorded" and record["status"] == "stopped"
@@ -288,11 +322,27 @@ def test_a_task_specific_stop_is_recorded_with_exit_0(tmp_path, monkeypatch):
     assert len(denials) == 8 and all(m["params"]["action"]["approved"] is False for m in denials)
 
 
+def test_a_task_specific_stop_before_any_usage_report_is_unknown_spend(tmp_path, monkeypatch):
+    scenario = {"frames": lambda turn: normal_turn(turn, prompts=9)}
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario=scenario)
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"][:2] == ["approval_denial_limit", "token_ledger_usage_missing"]
+
+
 def test_a_completed_turn_without_any_deliverable_is_a_task_specific_error_row(tmp_path, monkeypatch):
     scenario = {"files": {}, "frames": lambda turn: normal_turn(turn, answer="")}
     code, record, *_ = execute(tmp_path, monkeypatch, scenario=scenario)
     assert code == live.EXIT_RECORDED and record["reason_codes"] == ["deliverable_missing"]
     assert record["status"] == "stopped" and record["outcome"] == "task_recorded"
+
+
+def test_a_lone_surrogate_in_the_answer_is_exported_not_an_integrity_stop(tmp_path, monkeypatch):
+    code, record, args, *_ = execute(tmp_path, monkeypatch,
+                                     scenario={"frames": lambda turn: normal_turn(turn, answer="Done \ud83d")})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
+    task_dir = args.output / TASK
+    assert (task_dir / "final.md").read_text(encoding="utf-8") == "Done \ufffd"
+    json.loads((task_dir / "transcript.json").read_bytes().decode("utf-8"))
+    json.loads((task_dir / "capture.json").read_bytes().decode("utf-8"))
 
 
 def test_a_text_only_answer_is_a_deliverable(tmp_path, monkeypatch):
@@ -318,11 +368,76 @@ def test_a_reported_context_at_the_bundled_window_is_systemic(tmp_path, monkeypa
     assert code == live.EXIT_SYSTEMIC and served.STOP_REASON in record["reason_codes"]
 
 
-def test_a_thread_policy_mismatch_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch):
-    scenario = {"thread_results": [thread_result(approval="never")]}
-    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario=scenario)
+@pytest.mark.parametrize("rows", [
+    [thread_start(), thread_result(approval="never")],
+    [thread_start(approvals_reviewer="auto_review"), thread_result()],
+    [thread_start(web_search="live"), thread_result()],
+])
+def test_a_thread_policy_mismatch_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch, rows):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"thread_results": rows})
     assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
     assert turn_messages(opened[0]) == []
+
+
+def test_the_controller_waits_for_the_background_prewarm_before_the_turn(tmp_path, monkeypatch):
+    # createSession replies before thread/start (codexAgent.ts:6285-6294 is fire-and-forget).
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"prewarm_after_sleeps": 3})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
+    assert record["thread_policy"]["results_observed"] == 1 and record["thread_policy"]["turn_starts_observed"] == 1
+
+
+def test_no_observed_thread_start_refuses_the_turn_at_no_cost(tmp_path, monkeypatch):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"thread_results": []})
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_not_observed" in record["reason_codes"]
+    assert turn_messages(opened[0]) == [] and record["usage_rows"] == []
+
+
+def test_a_policy_restart_after_the_turn_starts_is_stopped_before_any_usage_is_priced(tmp_path, monkeypatch):
+    # The prewarmed thread matches; the first send restarts it with full access (codexAgent.ts:6527-6534).
+    restart = [thread_start(id=7), thread_result(id=7, approval="never",
+               sandbox={"type": "dangerFullAccess", "network": True}, permission_profile=":danger-full-access"),
+               turn_start(approval="never", permissions=":danger-full-access")]
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"at_turn_rows": restart})
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
+    assert len(turn_messages(opened[0])) == 1 and record["usage_rows"] == []
+
+
+def test_a_rehearsal_without_an_observed_thread_start_is_not_clean(tmp_path, monkeypatch):
+    code, record, *_ = execute(tmp_path, monkeypatch, mode="rehearsal", scenario={"thread_results": []})
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_not_observed" in record["reason_codes"]
+
+
+@pytest.mark.parametrize("mode", ["paid", "rehearsal"])
+def test_an_unreadable_observer_before_the_turn_refuses_at_no_cost(tmp_path, monkeypatch, mode):
+    rows = [thread_start(), thread_result(), {"kind": "observer_error", "where": "fetch_request", "name": "TypeError"}]
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, mode=mode, scenario={"thread_results": rows})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"][0] == served.UNREADABLE
+    assert turn_messages(opened[0]) == []
+
+
+@pytest.mark.parametrize("mode", ["paid", "rehearsal"])
+def test_sol_not_advertised_refuses_at_no_cost(tmp_path, monkeypatch, mode):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, mode=mode, scenario={"advertised": False})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"][0] == "live_sol_not_advertised"
+    assert turn_messages(opened[0]) == []
+
+
+def test_unknown_usage_behind_a_task_specific_stop_is_systemic(tmp_path, monkeypatch):
+    # chat/turnStarted, then a sub-agent spawn before any chat/usage: the client's reason is
+    # task-specific, but the ledger records token_ledger_usage_missing.
+    def frames(turn):
+        stream = Stream(turn).add("chat/turnStarted", turnId=turn, message={"text": "x"})
+        return stream.frames + [{"jsonrpc": "2.0", "method": "action", "params": {
+            "channel": SESSION, "serverSeq": 2, "origin": None,
+            "action": {"type": "session/chatAdded", "summary": {"resource": "ahp-chat:/sub-agent"}}}}]
+    code, record, args, *_ = execute(tmp_path, monkeypatch, scenario={"frames": frames, "files": {}})
+    assert code == live.EXIT_SYSTEMIC and record["outcome"] == "systemic_stop"
+    assert "autonomous_work_refused" in record["reason_codes"]
+    assert "token_ledger_usage_missing" in record["reason_codes"]
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    assert receipt["outcome"] == "systemic_stop"
+    with pytest.raises(Exception, match="live_budget_earlier_systemic_stop"):
+        budget.verify_receipt(receipt, TASK, record["run"])
 
 
 def test_a_missing_observer_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch):
@@ -331,9 +446,6 @@ def test_a_missing_observer_stops_before_the_turn_at_no_cost(tmp_path, monkeypat
     assert turn_messages(opened[0]) == []
 
 
-def test_an_unobserved_thread_policy_after_a_paid_turn_is_systemic(tmp_path, monkeypatch):
-    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"thread_results": []})
-    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_not_observed" in record["reason_codes"]
 
 
 def test_a_failed_toolchain_probe_refuses_before_the_credential(tmp_path, monkeypatch):
@@ -374,6 +486,59 @@ def test_the_task_specific_list_covers_the_client_list_and_no_systemic_reason():
     for reason in live.SYSTEMIC_EXAMPLES + (served.STOP_REASON, "token_ledger_task_limit_x", "live_observer_not_ready"):
         assert not live.is_task_specific(reason), reason
     assert live.is_task_specific("token_ledger_task_limit")
+
+
+# --- inputs ---------------------------------------------------------------------
+def test_rehearsal_input_preparation_matches_the_paid_preparation(tmp_path, monkeypatch):
+    """Same URLs, digests and reviewed plan hash as paid_gate.prepare_inputs, without the paid flag."""
+    import ghcp_vm_input_bundle as inputs
+    calls = {}
+
+    def record(name):
+        def download(url, destination, digest):
+            calls.setdefault(name, []).append((url, destination.name, digest))
+        return download
+
+    def materialize(plan, *, reviewed_plan_sha256, dataset_parquet, reference_root, destination):
+        calls.setdefault("materialize", []).append(reviewed_plan_sha256)
+    monkeypatch.setattr(inputs, "materialize_ghcp_input_bundle", materialize)
+    monkeypatch.setattr(paid_gate, "require_dispatch", lambda: None)
+    environ = {"GHCP_LIVE_MODE": "rehearsal", "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
+               "GHCP_PAID_EXECUTION": "false"}
+    monkeypatch.setattr(paid_gate, "_download", record("rehearsal"))
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    live.prepare_inputs(tmp_path / "a" / "inputs", "rehearsal", environ)
+    monkeypatch.setattr(paid_gate, "_download", record("paid"))
+    paid_gate.prepare_inputs(tmp_path / "b" / "inputs")
+    assert calls["rehearsal"] and calls["rehearsal"] == calls["paid"]
+    assert all(url.startswith("https://huggingface.co/datasets/") for url, _, _ in calls["rehearsal"])
+    assert calls["materialize"][0] == calls["materialize"][1] == paid_gate._plan()[1]["plan_sha256"]
+
+
+def test_prepare_inputs_command_exit_codes(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(live, "prepare_inputs", lambda output, mode, environ: None)
+    assert live.main(["prepare-inputs", "--mode", "rehearsal", "--output", str(tmp_path / "x")]) == 0
+    assert json.loads(capsys.readouterr().out) == {"input_bundle_verified": True, "model_calls": 0}
+
+    def refuse(output, mode, environ):
+        raise live.Stop("live_mode_refused")
+    monkeypatch.setattr(live, "prepare_inputs", refuse)
+    assert live.main(["prepare-inputs", "--mode", "rehearsal", "--output", str(tmp_path / "y")]) == live.EXIT_SYSTEMIC
+    assert json.loads(capsys.readouterr().out) == {"reason_codes": ["live_mode_refused"]}
+    with pytest.raises(SystemExit) as raised:
+        live.main(["prepare-inputs", "--mode", "free", "--output", str(tmp_path / "z")])
+    assert raised.value.code == 2
+
+
+def test_rehearsal_input_preparation_refuses_the_paid_flag_and_a_wrong_mode(tmp_path):
+    base = {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1"}
+    (tmp_path / "i").parent.mkdir(exist_ok=True)
+    with pytest.raises(live.Stop, match="live_rehearsal_paid_flag_refused"):
+        live.prepare_inputs(tmp_path / "i", "rehearsal", {**base, "GHCP_LIVE_MODE": "rehearsal", "GHCP_PAID_EXECUTION": "true"})
+    with pytest.raises(live.Stop, match="live_mode_refused"):
+        live.prepare_inputs(tmp_path / "j", "rehearsal", {**base, "GHCP_LIVE_MODE": "paid"})
+    assert not (tmp_path / "i").exists() and not (tmp_path / "j").exists()
 
 
 # --- plan -----------------------------------------------------------------------

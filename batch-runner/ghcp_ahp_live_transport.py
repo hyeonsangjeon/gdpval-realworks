@@ -9,7 +9,20 @@ policy override). It differs from the connection-only port in these ways:
 - One message may be up to 32 MiB; there is no total wire cap.
 - Deadlines are split: startup 120 s, task 1,800 s from the turn, port 2,400 s.
 - Host logs keep draining; only the last 256 KiB per stream is kept.
-- Root-channel frames are counted, not stored. The event queue holds 4,096.
+- Root-channel frames are counted, not stored, except that the latest
+  root/agentsChanged catalog is kept so ``sol_advertised`` can check before
+  the turn that the codex agent offers DESIRED_MODEL. The event queue holds 4,096.
+- Host broadcast traffic never reaches the client: every top-level
+  notification (``method`` other than ``action``, for example root/sessionAdded
+  or root/sessionSummaryChanged, which protocolServerHandler.ts:4113-4131
+  sends to every client) is counted per method with a small redacted sample.
+  A server-to-client request (``method`` and ``id``) gets a JSON-RPC -32601
+  error and is counted; it is never enqueued.
+- initialize also checks the resolved session config with the zero-turn
+  rule (ghcp_ahp_default_policy.validate_resolved): permissions preset
+  ``default`` and the resolver defaults, refused at $0 otherwise (an
+  ``auto-review`` preset has the same approval and sandbox but routes
+  approvals to a model reviewer).
 - The send allowlist is exact: one staged turn, denials only for prompts the
   host really asked for, empty answers only for real input requests, cancel,
   dispose, and the port's own pings. Rehearsal mode never sends a turn.
@@ -64,6 +77,8 @@ HOST_CONFIG = {"githubMcpServerEnabled": False, "artifactTools": False, "mcpServ
 HELD_STATES = frozenset("TtZX")
 GONE_STATES = frozenset("ZX")
 DENIAL_REASON = "denied"  # ToolCallCancellationReason.Denied
+METHOD_NOT_FOUND = -32601
+MAX_NOTIFICATION_SAMPLES = 16
 EMPTY_INPUT_RESPONSE = "accept"  # ChatInputResponseKind.Accept, with no answers
 
 
@@ -360,7 +375,11 @@ class LivePort(ConnectionPort):
         self.processes = processes
         self.events = queue.Queue(maxsize=EVENT_QUEUE)
         self.counts = {"root_frames": 0, "events": 0, "max_queue_depth": 0, "pings_sent": 0,
-                       "ping_replies": 0, "ping_errors": 0, "denials_sent": 0, "input_answers_sent": 0}
+                       "ping_replies": 0, "ping_errors": 0, "denials_sent": 0, "input_answers_sent": 0,
+                       "host_notifications": 0, "reverse_requests": 0, "reverse_request_errors": 0}
+        self.notification_methods = {}
+        self.notification_samples = []
+        self.latest_agents_frame = None
         self.pending_confirmations = set()
         self.pending_inputs = set()
         self.answered = set()
@@ -398,7 +417,11 @@ class LivePort(ConnectionPort):
         resolved = self.rpc("resolveSessionConfig", {"channel": ROOT_CHANNEL, "provider": "codex",
                             "workingDirectory": workspace, "config": copy.deepcopy(POLICY)})
         self.resolved_session_config = self._safe(resolved)
-        self.policy_verified = True  # Nothing was requested, so nothing can be refused.
+        # Nothing is requested, but the resolved preset must still be the
+        # zero-turn default (ghcp_ahp_default_policy.py:78-83), before createSession.
+        from ghcp_ahp_default_policy import validate_resolved
+        validate_resolved(resolved.get("values") if isinstance(resolved, dict) else None)
+        self.policy_verified = True
         self.rpc("createSession", {"channel": self.session, "provider": "codex", "workingDirectories": [workspace],
             "config": copy.deepcopy(POLICY), "activeClient": {"clientId": client_id, "tools": [], "customizations": []}})
         subscribed = self.rpc("subscribe", {"channel": self.session})
@@ -459,9 +482,16 @@ class LivePort(ConnectionPort):
                 if isinstance(identifier, str) and identifier.startswith("live-ping-") and "method" not in value:
                     self.counts["ping_errors" if "error" in value else "ping_replies"] += 1
                     continue
-                params, _ = _action(value)
-                if value.get("method") == "action" and params.get("channel") == ROOT_CHANNEL:
+                method = value.get("method")
+                if method is not None and method != "action":
+                    self._host_traffic(value)
+                    continue
+                params, action = _action(value)
+                if method == "action" and params.get("channel") == ROOT_CHANNEL:
                     self.counts["root_frames"] += 1
+                    if action.get("type") == "root/agentsChanged" and isinstance(action.get("agents"), list):
+                        with self.capture_lock:
+                            self.latest_agents_frame = {"direction": "server", "message": self._safe(value)}
                     continue
                 with self.send_lock:
                     self._track(value)
@@ -473,6 +503,37 @@ class LivePort(ConnectionPort):
             if not self.closed:
                 self.failure = (str(error) if isinstance(error, Refused) and str(error) in {
                     "live_port_deadline_exceeded", "websocket_frame_limit"} else "connection_event_stream_lost")
+
+    def _host_traffic(self, value):
+        """A top-level notification or a server-to-client request: never the client's."""
+        method = value.get("method")
+        name = method if isinstance(method, str) and re.fullmatch(r"[A-Za-z0-9_./:-]{1,80}", method) else "invalid"
+        params = value.get("params")
+        with self.capture_lock:
+            self.notification_methods[name] = self.notification_methods.get(name, 0) + 1
+            if len(self.notification_samples) < MAX_NOTIFICATION_SAMPLES:
+                self.notification_samples.append({"method": name, "has_id": "id" in value,
+                    "param_keys": sorted(str(key)[:80] for key in params)[:32] if isinstance(params, dict) else []})
+        if "id" not in value:
+            self.counts["host_notifications"] += 1
+            return
+        self.counts["reverse_requests"] += 1
+        identifier = value.get("id")
+        if type(identifier) not in (int, str) or (type(identifier) is str and len(identifier) > 160):
+            return
+        try:
+            with self.send_lock:
+                if not self.closed:
+                    self.wire.send({"jsonrpc": "2.0", "id": identifier,
+                                    "error": {"code": METHOD_NOT_FOUND, "message": "Method not found"}})
+        except Exception:
+            self.counts["reverse_request_errors"] += 1
+
+    def sol_advertised(self):
+        """Whether the codex agent's latest catalog advertises DESIRED_MODEL (root frames only)."""
+        with self.capture_lock:
+            frames = list(self.handshake) + ([self.latest_agents_frame] if self.latest_agents_frame else [])
+        return advertised_models(frames)["model_status"] == "advertised"
 
     def _ping(self):
         number = 0
@@ -604,7 +665,11 @@ class LivePort(ConnectionPort):
             return self._safe({"schema_version": "ghcp-ahp-live-handshake-v1", "frames": self.handshake,
                 "initialize_response": self.initialize_response,
                 "resolved_session_config": self.resolved_session_config,
-                "advertised": advertised_models(self.handshake), "requested_session_policy": POLICY,
+                "advertised": advertised_models(self.handshake + ([self.latest_agents_frame]
+                                                                   if self.latest_agents_frame else [])),
+                "requested_session_policy": POLICY,
+                "host_notification_methods": dict(sorted(self.notification_methods.items())),
+                "host_notification_samples": list(self.notification_samples),
                 "mode": self.mode, "client_turns_sent": self.turns_sent,
                 "session_create_requests": self.session_create_requests,
                 "counts": dict(self.counts), "idle_read_timeouts": getattr(self.wire, "idle_timeouts", NOT_REPORTED),

@@ -113,4 +113,72 @@ def test_reader_takes_only_complete_lines_incrementally(tmp_path):
         stream.write('-ahp-live-observer-v1", "kind": "capi_response", "stream": "http-1", "event": '
                      '"response.completed", "status": "completed", "model": "gpt-5.6-sol", "effort": "max"}\nnot json\n')
     value.observe_usage({"_meta": {"modelContextWindow": 1_000_000}})
-    assert value.final_reasons() == [] and reader.skipped_lines == 1
+    # The partial line was completed and read once; the corrupt line makes the observer unreadable.
+    assert value.poll() == served.UNREADABLE and reader.skipped_lines == 1
+    assert value.report()["sol_responses_checked"] == 1 and value.final_reasons() == [served.UNREADABLE]
+
+
+# --- native thread and turn policy ----------------------------------------------
+def thread_rows(**changes):
+    from ghcp_ahp_default_policy import EXPECTED
+    request = {"kind": "ipc_thread_start", "process": "live-1.jsonl", "stream": "ipc-1", "id": 1,
+               "approval": EXPECTED["approval"], "approvals_reviewer": "user", "web_search": "disabled"}
+    result = {"kind": "ipc_thread_start_result", "process": "live-1.jsonl", "stream": "ipc-1", "id": 1,
+              "model_provider": EXPECTED["model_provider"], "approval": EXPECTED["approval"],
+              "sandbox": {"type": EXPECTED["sandbox"], "network": EXPECTED["network"]},
+              "permission_profile": EXPECTED["permission_profile"], "error": False}
+    turn = {"kind": "ipc_turn_start", "process": "live-1.jsonl", "stream": "ipc-1", "id": 2,
+            "approval": "on-request", "permissions": "vscode-workspace", "approvals_reviewer": "user"}
+    for key, value in changes.items():
+        row, field = key.split("__")
+        {"request": request, "result": result, "turn": turn}[row][field] = value
+    return [request, result, turn]
+
+
+def test_the_default_policy_passes_and_must_be_observed():
+    value = settings(pair() + thread_rows())
+    assert value.poll() is None and value.policy_reasons(require_observed=True) == []
+    assert served.ServedSettings().policy_reasons(require_observed=True) == [served.POLICY_NOT_OBSERVED]
+    assert served.ServedSettings().policy_reasons() == []
+
+
+@pytest.mark.parametrize("change", [
+    {"request__approvals_reviewer": "auto_review"}, {"request__web_search": "live"},
+    {"result__approval": "never"}, {"result__sandbox": {"type": "dangerFullAccess", "network": True}},
+    {"turn__approval": "never"}, {"turn__permissions": ":danger-full-access"},
+    {"turn__approvals_reviewer": "auto_review"}, {"turn__approvals_reviewer": "not_reported"},
+])
+def test_any_policy_drift_stops_at_the_next_poll(change):
+    value = settings(pair() + thread_rows(**change))
+    assert value.poll() == served.POLICY_MISMATCH
+    assert served.POLICY_MISMATCH in value.final_reasons()
+    assert served.ServedSettings.stop_code(value.final_reasons()) == served.POLICY_MISMATCH
+
+
+# --- fail-closed observer ---------------------------------------------------------
+class BrokenReader:
+    def __init__(self, errors=(), skipped=0):
+        self.errors, self.skipped_lines, self.read_bytes = list(errors), skipped, 0
+
+    def poll(self):
+        return []
+
+
+@pytest.mark.parametrize("reader", [BrokenReader(errors=["live_observer_read_limit"]), BrokenReader(skipped=1)])
+def test_a_reader_error_or_skipped_line_is_unreadable(reader):
+    value = served.ServedSettings(reader)
+    value.observe_records(pair())
+    assert value.poll() == served.UNREADABLE and served.UNREADABLE in value.final_reasons()
+
+
+def test_a_failed_sol_http_call_is_counted_not_blind():
+    rows = pair() + [{"kind": "capi_request", "process": "live-1.jsonl", "stream": "http-9", "route": "responses",
+                      "model": "gpt-5.6-sol", "effort": "max"},
+                     {"kind": "capi_headers", "process": "live-1.jsonl", "stream": "http-9", "status": 429},
+                     {"kind": "capi_end", "process": "live-1.jsonl", "stream": "http-9", "bytes": 20}]
+    value = settings(rows)
+    assert value.poll() is None and value.final_reasons() == []
+    rows[-2]["status"] = 200
+    blind = settings(rows)
+    assert blind.poll() == served.SOL_NOT_OBSERVED and blind.report()["blind_sol_requests"] == 1
+

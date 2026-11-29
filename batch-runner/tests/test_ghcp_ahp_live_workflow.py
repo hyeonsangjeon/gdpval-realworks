@@ -80,9 +80,15 @@ def test_a_paid_task_starts_only_for_paid_on_main_and_attempt_1():
     assert task["if"] == ("${{ github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' "
                           "&& github.run_attempt == '1' && (inputs.mode == 'rehearsal' || (inputs.mode == 'paid' "
                           "&& github.ref == 'refs/heads/main')) }}")
-    assert task["env"] == {"GHCP_LIVE_MODE": "${{ inputs.mode }}",
-                           "GHCP_PAID_EXECUTION": "${{ inputs.mode == 'paid' && 'true' || 'false' }}"}
-    guard = steps("task")["Refuse a paid task outside main or past run attempt 1"]["run"]
+    # No job-level env: a later process could override it through GITHUB_ENV.
+    assert "env" not in task
+    mode_env = {"GHCP_LIVE_MODE": "${{ inputs.mode }}",
+                "GHCP_PAID_EXECUTION": "${{ inputs.mode == 'paid' && 'true' || 'false' }}"}
+    task_steps = steps("task")
+    for name in ("Refuse a paid task outside main or past run attempt 1",
+                 "Prepare only hash-pinned public original inputs without authentication", CONTROLLER_STEP):
+        assert {key: task_steps[name]["env"][key] for key in mode_env} == mode_env, name
+    guard = task_steps["Refuse a paid task outside main or past run attempt 1"]["run"]
     assert '"$GITHUB_REF" != refs/heads/main' in guard and '"$GITHUB_RUN_ATTEMPT" != 1' in guard
     offline = steps("offline")["Refuse unknown inputs and a paid run outside main or attempt 1"]["run"]
     assert '"$GITHUB_REF" != refs/heads/main' in offline and '"$GITHUB_RUN_ATTEMPT" != 1' in offline
@@ -94,9 +100,14 @@ def test_rehearsal_cannot_send_a_turn_from_this_workflow():
             or "ghcp_ahp_live.py run" in step.get("run", "")]
     assert runs == [CONTROLLER_STEP]
     command = task[CONTROLLER_STEP]["run"]
-    # The mode is the job's input-bound value, never a literal "paid".
-    assert '--mode "$GHCP_LIVE_MODE"' in command and "--mode paid" not in command
+    # --mode is the literal choice input (rehearsal|paid), never an environment value
+    # an earlier step could have written; the controller requires GHCP_LIVE_MODE to equal it.
+    assert "--mode '${{ inputs.mode }}'" in command and "--mode paid" not in command
+    assert '--mode "$' not in command
     assert "GHCP_LIVE_MODE" in command.split("--preserve-env=", 1)[1].split()[0]
+    assert task[CONTROLLER_STEP]["env"]["GHCP_LIVE_JOB_STARTED"] == "${{ steps.job-start.outputs.epoch }}"
+    assert '"$GITHUB_ENV"' not in WORKFLOW.read_text() and "$GITHUB_PATH" not in WORKFLOW.read_text()
+    assert 'printf \'epoch=%s\\n\' "$(/usr/bin/date +%s)" >> "$GITHUB_OUTPUT"' == task["job-start"]["run"]
     # In rehearsal the controller opens the port without a prompt and never calls send_turn
     # (tests/test_ghcp_ahp_live_controller.py), and the port refuses any turn.
     import ghcp_ahp_live_transport as transport
@@ -119,8 +130,9 @@ def test_the_credential_appears_only_in_the_controller_step():
 
 def test_the_controller_runs_under_the_gate_isolation_wrapper():
     command = steps("task")[CONTROLLER_STEP]["run"]
-    order = ['export GHCP_CONNECTION_OUTSIDE_PIDNS="$(readlink /proc/self/ns/pid)"', "sudo --preserve-env=",
-             "unshare --mount --pid --fork --mount-proc --kill-child=KILL",
+    order = ['export GHCP_CONNECTION_OUTSIDE_PIDNS="$(/usr/bin/readlink /proc/self/ns/pid)"',
+             "/usr/bin/timeout --signal=TERM --kill-after=10s 2700s", "/usr/bin/sudo --preserve-env=",
+             "/usr/bin/unshare --mount --pid --fork --mount-proc --kill-child=KILL",
              '/usr/bin/setpriv --reuid="$live_uid" --regid="$live_gid" --init-groups',
              "--bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs",
              "'${{ steps.python.outputs.python-path }}' -B \"$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live.py\" run"]
@@ -135,15 +147,58 @@ def test_the_controller_runs_under_the_gate_isolation_wrapper():
     assert "--toolchain-probe" in command and "--receipts" in command
 
 
-def test_userns_prepare_and_restore_are_the_gate_steps_with_this_job_paths():
+def test_userns_prepare_and_restore_run_the_live_wrapper_with_this_job_paths():
     gate_steps = {s.get("id") or s.get("name"): s for s in load(GATE)["jobs"]["ahp-default-policy-zero-turn"]["steps"]}
     mine = steps("task")
     swap = lambda text: text.replace("ghcp-default-unpatched/default_policy_unpatched", "ghcp-live/evidence").replace(
-        "ghcp-default-unpatched/prepared", "ghcp-live/prepared")
+        "ghcp-default-unpatched/prepared", "ghcp-live/prepared").replace(
+        "python -B batch-runner/ghcp_ahp_runner_userns.py",
+        "'${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_userns.py")
+    assert "ghcp_ahp_runner_userns.py" in gate_steps["runner-userns"]["run"]
     assert mine["runner-userns"]["run"] == swap(gate_steps["runner-userns"]["run"])
     restore = "Restore only this job's AppArmor profile or original userns sysctl"
     assert mine[restore]["run"] == swap(gate_steps[restore]["run"])
     assert mine[restore]["if"] == gate_steps[restore]["if"]
+    assert not any("ghcp_ahp_runner_userns.py" in step.get("run", "") for step in mine.values())
+
+
+def test_the_userns_step_module_accepts_this_workflow_and_refuses_the_gate(monkeypatch, tmp_path):
+    """Runs the step's module under this workflow's GITHUB_WORKFLOW_REF (Runner and prepare faked)."""
+    import ghcp_ahp_live_userns as wrapper
+    command = steps("task")["runner-userns"]["run"]
+    assert "batch-runner/ghcp_ahp_live_userns.py prepare" in command
+    from .test_ghcp_ahp_live_userns import fake_host
+    seen = fake_host(monkeypatch)
+    sha = "b" * 40
+    for ref, code in ((wrapper.REPOSITORY + "/" + wrapper.WORKFLOW + "@refs/heads/main", 0),
+                      (wrapper.REPOSITORY + "/.github/workflows/agentic-v2-ghcp-sol-gate.yml@refs/heads/main", 2)):
+        monkeypatch.setenv("GITHUB_WORKFLOW_REF", ref)
+        assert wrapper.main(["prepare", "--prepared", str(tmp_path / "p"), "--evidence", str(tmp_path / "e")]) == code
+    assert len(seen) == 1
+
+
+def test_no_step_continues_on_error():
+    assert "continue-on-error" not in WORKFLOW.read_text()
+
+
+def test_commands_after_the_unpinned_install_are_called_by_absolute_path():
+    task = load()["jobs"]["task"]["steps"]
+    names = [step.get("name") for step in task]
+    install = names.index("Install requirements.txt for /usr/bin/python3, wheels only, and record it")
+    shadow = names.index("Fail at $0 if the install shadowed a command a later step runs by name")
+    assert install < shadow < names.index(CONTROLLER_STEP)
+    snapshot = names.index("Snapshot the sensitive command names in /usr/local before the unpinned install")
+    assert snapshot < install
+    for step in task[install + 1:]:
+        text = step.get("run", "")
+        for line in text.splitlines():
+            words = re.findall(r"(?:^|[|;&(]|\$\()\s*([A-Za-z0-9_./'{}$-]+)", line.strip())
+            for word in words:
+                assert not re.fullmatch(r"(timeout|sudo|unshare|setpriv|id|readlink|python|python3|date|cat)", word), (
+                    step.get("name"), line)
+    import ghcp_ahp_live_toolchain as toolchain
+    for name in ("sudo", "timeout", "unshare", "setpriv", "id", "readlink", "aa-status", "apparmor_parser", "cat"):
+        assert name in toolchain.SENSITIVE_NAMES
 
 
 def test_actions_are_pinned_to_the_gate_shas_and_artifacts_kept_30_days():
@@ -169,6 +224,7 @@ def test_the_toolchain_steps_never_edit_requirements_and_record_the_install():
     assert exact in install and "--prefer-binary -r batch-runner/requirements.txt" in install
     assert install.index(exact) < install.index("--prefer-binary")
     assert "ghcp_ahp_live_toolchain.py record" in install
+    assert "'${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record" in install
     assert not any(re.search(r"(>|sed|tee|echo).*requirements\.txt", step.get("run", "")) for step in task.values())
     names = list(task)
     assert names.index("Probe the toolchain inside the pinned codex sandbox with the host's permissions") \

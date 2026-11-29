@@ -211,3 +211,18 @@ def test_the_manifest_is_bound_to_its_hash(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(Refused, match="output_manifest_changed"):
         value.manifest()
+
+
+def test_the_deliverable_rule_is_foundrys_own_method():
+    from types import SimpleNamespace
+    from core.codex_runner import CodexWorkspace
+    staged = {STAGED, "input.xlsx"}
+    names = ["report.pdf", "out/table.xlsx", ".hidden", "a/.git/config", "__pycache__/x.pyc", "x.pyc",
+             "node_modules/p/index.js", "input.xlsx", STAGED, "copy/input.xlsx", "deep/a/b/c.txt", "ok.py",
+             "reference_files/abc/other.xlsx"]
+    foundry = CodexWorkspace.is_deliverable
+    namespace = SimpleNamespace(staged_reference_names=tuple(sorted(staged)))
+    assert [outputs.is_deliverable(name, staged) for name in names] == [foundry(namespace, Path(name)) for name in names]
+    assert [name for name in names if outputs.is_deliverable(name, staged)] == [
+        "report.pdf", "out/table.xlsx", "deep/a/b/c.txt", "ok.py", "reference_files/abc/other.xlsx"]
+    assert "CodexWorkspace.is_deliverable" in outputs.__doc__

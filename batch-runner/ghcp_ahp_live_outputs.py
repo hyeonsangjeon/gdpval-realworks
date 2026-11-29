@@ -5,8 +5,11 @@ Implements the outputs protocol of ghcp_ahp_live_client.LiveTaskClient:
 sanitize)``, ``refuse(error)``, ``after_termination(host_terminated)`` and
 ``summary()``.
 
-What is collected (core/codex_runner.py ``is_deliverable`` and
-``collect_deliverables``, imported, not copied):
+What is collected: Foundry's own ``CodexWorkspace.is_deliverable`` decides
+every name (called, not copied), and the NTFS-safe rename uses its
+``_NTFS_FORBIDDEN`` and ``_unused_deliverable_name`` (core/codex_runner.py).
+The walk, the skip list and the limits are this module's own, mirroring
+``collect_deliverables``:
 - every regular file under the task workspace, subdirectories included;
 - except names with a part that starts with a dot, ``__pycache__`` or
   ``node_modules`` parts, ``.pyc`` files, and the staged inputs, which are
@@ -55,8 +58,16 @@ MANIFEST = "deliverables.json"
 
 def foundry_rules():
     """The Foundry collection helpers, from core/codex_runner.py (98-101, 436-451, 474-511)."""
-    from core.codex_runner import _NOT_A_DELIVERABLE, _NTFS_FORBIDDEN, _unused_deliverable_name
-    return _NOT_A_DELIVERABLE, _NTFS_FORBIDDEN, _unused_deliverable_name
+    from core.codex_runner import _NTFS_FORBIDDEN, _unused_deliverable_name
+    return _NTFS_FORBIDDEN, _unused_deliverable_name
+
+
+def is_deliverable(relative, staged_names):
+    """CodexWorkspace.is_deliverable itself, bound to the staged names (role paths and basenames)."""
+    from types import SimpleNamespace
+    from core.codex_runner import CodexWorkspace
+    return CodexWorkspace.is_deliverable(SimpleNamespace(staged_reference_names=tuple(sorted(staged_names))),
+                                         Path(relative))
 
 
 def _digest(raw):
@@ -191,15 +202,13 @@ class LiveOutputs:
         return sorted(result, key=lambda row: row[0])
 
     def _collect(self, sanitize):
-        not_deliverable, forbidden, unused = foundry_rules()
+        forbidden, unused = foundry_rules()
         taken, total = set(), 0
         for relative, info in self._entries():
-            path = PurePosixPath(relative)
             if relative in self.staged:
                 self._check_input(relative, info)
                 continue
-            if (any(part in not_deliverable for part in path.parts) or any(part.startswith(".") for part in path.parts)
-                    or path.name in self.staged_names or path.suffix == ".pyc"):
+            if not is_deliverable(relative, self.staged_names):
                 continue  # Foundry's rule: not a deliverable, not listed either.
             if stat.S_ISLNK(info.st_mode):
                 self._skip(relative, "symlink")
@@ -314,11 +323,15 @@ class LiveOutputs:
 
     def _write_manifest(self):
         value = {"schema": SCHEMA, "profile": PROFILE, "binding": self.binding, "synthetic": self.synthetic,
-                 "rules": "core/codex_runner.py is_deliverable + collect_deliverables; staged inputs excluded by name",
+                 "rules": ("core/codex_runner.py CodexWorkspace.is_deliverable (called) with _NTFS_FORBIDDEN and "
+                           "_unused_deliverable_name; staged inputs excluded by name"),
                  "seal_seconds": self.seal_seconds, "files": self.files, "skipped": self.skipped,
                  "inputs": self.inputs, "tmpdir": self.tmpdir_counts, "limits": {
                      "file_bytes": MAX_FILE_BYTES, "total_bytes": MAX_TOTAL_BYTES, "files": MAX_FILES}}
-        raw = (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n").encode()
+        try:
+            raw = (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n").encode()
+        except UnicodeEncodeError:  # An undecodable file name: keep it as a JSON escape.
+            raw = (json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False) + "\n").encode()
         with os.fdopen(os.open(self.spool / MANIFEST, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600),
                        "wb") as stream:
             stream.write(raw)

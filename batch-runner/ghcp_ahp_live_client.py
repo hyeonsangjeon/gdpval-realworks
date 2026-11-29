@@ -18,6 +18,14 @@ What changes against BudgetedSessionClient:
   (agentSideEffects.ts:1899-1905).
 - The ledger binding accepts the live outputs object (duck-typed, below).
 - The final answer is markdown response parts only, never reasoning.
+- The served check also runs while the turn runs: every poll stops on a
+  served mismatch, a native thread or turn policy mismatch, an unreadable
+  observer, or a Sol request the observer did not see; and each chat/usage
+  stops the turn when more than one priced usage report has no checked Sol
+  response behind it (``served_sol_response_not_observed``).
+- Frames are encoded surrogate-safely: a lone UTF-16 surrogate (the host cuts
+  long command output with String.slice) is kept as a JSON escape, never an
+  encoding error.
 
 Outputs protocol (implemented by the controller's outputs module):
 attributes ``profile`` ("default_policy_unpatched"), ``synthetic`` (bool),
@@ -36,9 +44,9 @@ import os
 from pathlib import Path
 import time
 
-from ghcp_ahp_client import BudgetedSessionClient, Limits, NOT_REPORTED, OVERSHOOT, _encoded, _identifier
+from ghcp_ahp_client import BudgetedSessionClient, Limits, NOT_REPORTED, OVERSHOOT, _identifier
 from ghcp_ahp_probe import DESIRED_MODEL, Refused, save_json
-from ghcp_ahp_live_served import STOP_REASON as SERVED_STOP, ServedSettings
+from ghcp_ahp_live_served import SOL_NOT_OBSERVED, ServedSettings
 from ghcp_ahp_live_transport import DENIAL_REASON, EMPTY_INPUT_RESPONSE
 
 SCHEMA = "ghcp-ahp-live-capture-v1"
@@ -53,6 +61,38 @@ WIRE_SPOOL = "wire-spool.jsonl"
 TASK_SPECIFIC_REASONS = frozenset({
     "time_limit_reached", "tool_limit_reached", "turn_limit_reached", "approval_denial_limit",
     "user_input_limit", "autonomous_work_refused", "additional_chat_refused", "token_ledger_task_limit"})
+# Priced usage reports allowed ahead of the checked Sol responses: the report
+# can arrive before the observer file is polled, never two of them.
+UNCHECKED_USAGE_ALLOWANCE = 1
+
+
+def encode_json(value, **options):
+    """UTF-8 JSON; a lone surrogate falls back to an ASCII escape instead of failing."""
+    options.setdefault("allow_nan", False)
+    try:
+        return json.dumps(value, ensure_ascii=False, **options).encode()
+    except UnicodeEncodeError:
+        return json.dumps(value, ensure_ascii=True, **options).encode()
+
+
+def _encoded(value):
+    return encode_json(value, separators=(",", ":"))
+
+
+def text_safe(text):
+    """Text for a UTF-8 file: lone surrogates become U+FFFD; valid text is unchanged."""
+    return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
+def without_lone_surrogates(value):
+    """The same JSON value with every lone surrogate in a string replaced by U+FFFD."""
+    if isinstance(value, str):
+        return text_safe(value)
+    if isinstance(value, list):
+        return [without_lone_surrogates(item) for item in value]
+    if isinstance(value, dict):
+        return {without_lone_surrogates(key): without_lone_surrogates(item) for key, item in value.items()}
+    return value
 
 
 @dataclass(frozen=True)
@@ -97,6 +137,7 @@ class LiveTaskClient(BudgetedSessionClient):
         self.markdown_parts = []
         self.denied, self.answered_inputs = [], []
         self.served_polled = None
+        self.surrogate_frames = 0
 
     # --- bindings -----------------------------------------------------------
     def _ledger(self):
@@ -131,6 +172,23 @@ class LiveTaskClient(BudgetedSessionClient):
         except (OSError, ValueError):
             raise Refused("capture_spool_refused") from None
 
+    def accept(self, message):
+        """The base accept, after making the frame encodable.
+
+        The base client encodes every action envelope as strict UTF-8 for its
+        replay check (ghcp_ahp_client._encoded), so a lone surrogate would be
+        an integrity stop. Replace it with U+FFFD first, the same way for a
+        replay, and count the frame.
+        """
+        try:
+            json.dumps(message, ensure_ascii=False).encode()
+        except UnicodeEncodeError:
+            message = without_lone_surrogates(message)
+            self.surrogate_frames += 1
+        except (TypeError, ValueError):
+            pass  # The base accept refuses it.
+        return super().accept(message)
+
     # --- limits and checks --------------------------------------------------
     def send_turn(self, turn_id, text):
         with self.lock:
@@ -163,7 +221,7 @@ class LiveTaskClient(BudgetedSessionClient):
                     except Exception:
                         reasons = ["served_settings_unreadable"]
                     if reasons:
-                        self._stop(SERVED_STOP)
+                        self._stop(ServedSettings.stop_code(reasons))
                         return
                 self._stop("completed" if complete else "incomplete_transcript", completed=complete)
 
@@ -181,9 +239,13 @@ class LiveTaskClient(BudgetedSessionClient):
         super()._action(channel, action)
         if self.status != "open" or channel != self.chat:
             return
-        if kind == "chat/usage":
+        if kind == "chat/turnStarted":
+            # Poll at the next check, not a second later: the host may restart the
+            # native thread at the first send (codexAgent.ts:6527-6534).
+            self.served_polled = None
+        elif kind == "chat/usage":
             self.served.observe_usage(action.get("usage"))
-            reason = self.served.poll()
+            reason = self.served.poll() or self._unchecked_usage()
             if reason:
                 self._stop(reason)
         elif kind == "chat/responsePart":
@@ -212,6 +274,14 @@ class LiveTaskClient(BudgetedSessionClient):
                                          "questions": len(request.get("questions") or [])})
             self._respond({"type": "chat/inputCompleted", "requestId": identifier,
                            "response": EMPTY_INPUT_RESPONSE, "answers": {}})
+
+    def _unchecked_usage(self):
+        """Stop when priced usage runs ahead of the Sol responses the observer checked."""
+        rows = self.token_ledger.tasks[self.task_id]["usage_events"]
+        priced = sum(not row["pricing"]["duplicate"] for row in rows)
+        if priced > len(self.served.sol_responses) + UNCHECKED_USAGE_ALLOWANCE:
+            return SOL_NOT_OBSERVED
+        return None
 
     # --- results ------------------------------------------------------------
     def markdown_text(self):
@@ -246,8 +316,7 @@ class LiveTaskClient(BudgetedSessionClient):
                     frame = json.loads(line)
                     if unsafe:
                         _blank_stream(frame["message"].get("params", {}).get("action", {}))
-                    out = (json.dumps(self._safe(frame), ensure_ascii=False, allow_nan=False,
-                                      separators=(",", ":")) + "\n").encode()
+                    out = encode_json(self._safe(frame), separators=(",", ":")) + b"\n"
                     total.update(out)
                     size += len(out)
                     target.write(out)
@@ -263,12 +332,13 @@ class LiveTaskClient(BudgetedSessionClient):
                 "counts": {"admitted_or_observed_turns": len(self.turns), "observed_turns": len(self.observed_turns),
                            "observed_tool_calls": len(self.tools), "denied_approvals": len(self.denied),
                            "answered_inputs": len(self.answered_inputs), "wire_frames": self.frames,
+                           "frames_with_lone_surrogates": self.surrogate_frames,
                            "wire_bytes_unredacted": self.bytes, "model_requests": NOT_REPORTED},
                 "requested_model": DESIRED_MODEL, "reported": self.reported, "reported_settings": self.settings,
                 "first_turn_attestation": "replaced_by_served_settings_check",
                 "served_settings": self.served.report(),
                 "approvals_denied": self.denied, "inputs_answered": self.answered_inputs,
-                "final_answer": "[REDACTED_STREAM]" if unsafe else answer,
+                "final_answer": "[REDACTED_STREAM]" if unsafe else text_safe(answer),
                 "markdown_parts": [{**row, "text": "[REDACTED_STREAM]"} if unsafe else row for row in self.markdown_text()],
                 "transcript": {"wire_file": wire_path.name, "wire_sha256": total.hexdigest(), "wire_bytes": size,
                                "snapshots": self.snapshots, "history": self.history, "text": text},

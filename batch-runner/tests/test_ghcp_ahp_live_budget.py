@@ -127,7 +127,20 @@ def test_the_first_task_needs_no_receipt_and_gets_the_full_dispatch(tmp_path):
     carry = budget.carry_over(tmp_path / "absent", [], RUN)
     assert carry["allowed"] is True and carry["spent_microcredits"] == 0
     assert budget.ledger_budget(carry) == {"task_credits": "3000", "five_task_credits": "6000",
-                                           "usage_timeout_seconds": 600}
+                                           "usage_timeout_seconds": 1200}
+
+
+def test_the_usage_gap_is_the_ledgers_largest_so_one_long_response_is_not_missing_usage(tmp_path):
+    # Usage arrives only after a response completes; a 15-minute max-effort response is healthy.
+    assert budget.USAGE_TIMEOUT_SECONDS == 1200
+    ledger.Budget.parse(budget.ledger_budget(budget.carry_over(tmp_path, [], RUN)))
+    with pytest.raises(Refused):
+        ledger.Budget.parse({"task_credits": "3000", "five_task_credits": "6000", "usage_timeout_seconds": 1201})
+    value = ledger.TokenLedger(tmp_path / "token-ledger.json", budget.ledger_budget(budget.carry_over(tmp_path, [], RUN)),
+                               [TASKS[0]], profile=PROFILE, synthetic=False, cache_write_basis=budget.CACHE_WRITE_BASIS)
+    value.admit(TASKS[0], "turn-1", 0.0)
+    assert value.check(TASKS[0], 900.0) is None
+    assert value.check(TASKS[0], 1200.0) == "token_ledger_usage_missing"
 
 
 def test_spent_is_known_totals_plus_allowance_for_unfinished_turns(tmp_path):
@@ -154,14 +167,40 @@ def test_a_long_tier_row_raises_the_unfinished_allowance_to_2200(tmp_path):
     assert carry["earlier_tasks"][0]["allowance_microcredits"] == 2200 * ledger.MICRO
 
 
-def test_a_task_refused_before_its_turn_costs_nothing(tmp_path):
+def test_a_rehearsed_task_without_a_turn_costs_nothing(tmp_path):
     receipts = tmp_path / "receipts"
     value = book(tmp_path, TASKS[0])
-    value.end_task(TASKS[0], "live_observer_not_ready")
-    write(receipts, TASKS[0], value.task_receipt(TASKS[0]), status="stopped", outcome="systemic_stop")
-    write(receipts, TASKS[1], None, status="refused", outcome="systemic_stop")
-    carry = budget.carry_over(receipts, TASKS[:2], RUN)
+    value.end_task(TASKS[0], "rehearsal_no_turn")
+    write(receipts, TASKS[0], value.task_receipt(TASKS[0]), status="rehearsed")
+    carry = budget.carry_over(receipts, TASKS[:1], RUN)
     assert carry["spent_microcredits"] == 0 and carry["allowed"] is True
+
+
+@pytest.mark.parametrize("with_ledger", [True, False])
+def test_an_earlier_systemic_stop_refuses_the_next_task_without_fail_fast(tmp_path, with_ledger):
+    receipts = tmp_path / "receipts"
+    if with_ledger:
+        value = book(tmp_path, TASKS[0])
+        value.end_task(TASKS[0], "live_observer_not_ready")
+        write(receipts, TASKS[0], value.task_receipt(TASKS[0]), status="stopped", outcome="systemic_stop")
+    else:
+        write(receipts, TASKS[0], None, status="refused", outcome="systemic_stop")
+    with pytest.raises(Refused, match="^live_budget_earlier_systemic_stop$"):
+        budget.carry_over(receipts, TASKS[:1], RUN)
+
+
+def test_unknown_spend_is_never_an_allowance_even_when_the_outcome_says_recorded(tmp_path):
+    # chat/turnStarted, then a refused sub-agent spawn before any chat/usage: the client's
+    # reason is task-specific but end_task records token_ledger_usage_missing.
+    receipts = tmp_path / "receipts"
+    value = book(tmp_path, TASKS[0])
+    value.admit(TASKS[0], "turn-1", 0.0)
+    value.end_task(TASKS[0], "autonomous_work_refused")
+    receipt = value.task_receipt(TASKS[0])
+    assert receipt["issues"] == ["token_ledger_usage_missing"] and receipt["known_estimated_microcredits"] is None
+    write(receipts, TASKS[0], receipt, status="stopped", outcome="task_recorded")
+    with pytest.raises(Refused, match="^live_budget_unknown_spend$"):
+        budget.carry_over(receipts, TASKS[:1], RUN)
 
 
 def test_refuse_to_start_with_less_than_300_credits_left(tmp_path):

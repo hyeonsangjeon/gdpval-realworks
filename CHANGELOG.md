@@ -14,8 +14,7 @@ entries land under a fresh dated heading the day they merge to `main`.
 ### Changed
 
 - 2026-11-29: New modules for solving the fixed five through the GitHub Copilot agent host (option 3: unpatched
-  host, default policy). Nothing runs them yet; the controller and the dispatch-only workflow come next.
-  `ghcp_ahp_live_transport.py` is the task port: a quiet socket is idle until the 2,400 s port deadline (the host
+  host, default policy). `ghcp_ahp_live_transport.py` is the task port: a quiet socket is idle until the 2,400 s port deadline (the host
   sends no keepalive, so the port sends AHP `ping` every 15 s), one message may be 32 MiB with no total cap, host
   logs keep draining with the last 256 KiB kept, root-channel frames are counted, and the send allowlist admits one
   staged turn, denials only for real confirmation prompts, empty answers only for real input requests, cancel and
@@ -51,6 +50,29 @@ entries land under a fresh dated heading the day they merge to `main`.
   not complete, and refuses to start below 300 credits. `ghcp_ahp_token_ledger.py` gains an opt-in cache-write basis,
   `uncached_input`, which reserves the possible write surcharge on input minus cache reads; existing receipts and
   the default are unchanged.
+
+- 2026-11-29: Review fixes to the live fixed-five path before its first run. The task jobs no longer refuse at
+  the userns step: the new `ghcp_ahp_live_userns.py` runs `ghcp_ahp_runner_userns.py` unchanged with an identity
+  check bound to `ghcp-ahp-live-fixed5.yml` on `main`, and the gate's own check is not widened. Host broadcast
+  notifications such as `root/sessionSummaryChanged`, which the host sends to every client, are counted and never
+  passed to the client, and a server-to-client request gets a "method not found" error, so a paid turn is not
+  stopped a second after it starts. Before any turn, at no cost, the controller now waits up to 60 s for the
+  background-prewarmed native thread and requires its policy to match the default (approval on request,
+  workspace write, no network, the `vscode-workspace` profile, approvals reviewed by the user, web search off),
+  requires the resolved session preset to be `default`, and requires the codex agent to advertise
+  `gpt-5.6-sol`; a rehearsal is clean only when all of these hold. While the turn runs, the client stops at once
+  on a thread or turn policy change, an observer error or unreadable request, a Sol request the observer did not
+  see, more than one priced usage report without a checked Sol response, or more than 32 host-side calls. The
+  observer also reads data-only server-sent events by their payload type and skips non-2xx bodies. Ledger issues
+  are now systemic even when the client's stop reason is task-specific, and a later task refuses to start after
+  an earlier systemic stop or unknown spend. The usage gap is 1,200 s, so one long max-effort response is not
+  missing usage. A lone UTF-16 surrogate in host output no longer stops a task. In the workflow, every command
+  after the unpinned `requirements.txt` install is called by absolute path, the mode, paid flag and job start
+  reach the controller only through its own step, the controller's `--mode` is the literal input, a changed
+  `sudo`, `timeout` or other sensitive command in `/usr/local` fails the job at no cost, the install record reads
+  package metadata without running installed code, and the toolchain probe uses the host's HOME layout and also
+  records a bare LibreOffice conversion. Deliverables are now decided by Foundry's own
+  `CodexWorkspace.is_deliverable`.
 
 - 2026-11-30: Grades from GitHub Copilot (GHCP) experiments show `GITHUB COPILOT ROUTE — not an Azure AI deployment`
   instead of `UNVERIFIED PROVENANCE`. A GHCP solve runs through GitHub Copilot's agent host, so its grade reaches

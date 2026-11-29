@@ -18,6 +18,7 @@ SESSION, CHAT, TURN = "ahp-session:/fixture", "ahp-chat:/fixture", "task-turn"
 CANARY = "SYNTHETIC_LIVE_CLIENT_CREDENTIAL_0123456789"
 SOL = "@provider=vscode-proxy:gpt-5.6-sol"
 BUDGET = {"task_credits": "3000", "five_task_credits": "6000", "usage_timeout_seconds": 600}
+LIVE_BUDGET = {**BUDGET, "usage_timeout_seconds": 1200}
 
 
 @pytest.fixture(autouse=True)
@@ -285,11 +286,95 @@ def test_bundled_272k_context_stops_at_the_first_usage_report(tmp_path):
     assert client.served.report()["reason_codes"][0] == "served_context_window_not_above_bundled"
 
 
-def test_completion_without_any_checked_sol_response_is_refused(tmp_path):
-    client, port, _, _ = setup(tmp_path, rows=observer_rows(0))
+def priced(book):
+    return sum(not row["pricing"]["duplicate"] for row in book.tasks[TASK]["usage_events"])
+
+
+def test_priced_usage_without_checked_sol_responses_stops_at_the_second_report(tmp_path):
+    # Every request on another model (or unseen): no Sol response can be checked.
+    client, port, book, _ = setup(tmp_path, rows=observer_rows(0))
     run(client, port, thirty_request_turn())
-    assert client.status == "stopped" and client.reason == served.STOP_REASON
-    assert "served_sol_response_not_observed" in client.served.report()["reason_codes"]
+    assert client.status == "stopped" and client.reason == served.SOL_NOT_OBSERVED
+    assert priced(book) == 2  # Not 30: the turn stops at the first report past the allowance of one.
+    assert served.SOL_NOT_OBSERVED not in live.TASK_SPECIFIC_REASONS
+
+
+def test_a_policy_change_at_turn_start_stops_the_turn_before_any_usage_is_priced(tmp_path):
+    # The host restarts the thread at the first send (codexAgent.ts:6527-6534) or resends
+    # the policy on every turn/start (:2028-2058): checked while the turn runs.
+    rows = observer_rows() + [
+        {"kind": "ipc_thread_start_result", "process": "live-9.jsonl", "stream": "ipc-1", "id": 9, "thread_id": "t2",
+         "model_provider": "vscode-proxy", "approval": "never", "sandbox": {"type": "dangerFullAccess", "network": True},
+         "permission_profile": ":danger-full-access", "error": False},
+        {"kind": "ipc_turn_start", "process": "live-9.jsonl", "stream": "ipc-1", "id": 10, "approval": "never",
+         "permissions": ":danger-full-access", "approvals_reviewer": "user"}]
+    client, port, book, _ = setup(tmp_path, rows=rows)
+    run(client, port, thirty_request_turn())
+    assert client.status == "stopped" and client.reason == served.POLICY_MISMATCH
+    assert priced(book) == 0
+
+
+def test_an_auto_review_turn_start_is_a_policy_mismatch(tmp_path):
+    rows = observer_rows() + [{"kind": "ipc_turn_start", "process": "live-9.jsonl", "stream": "ipc-1", "id": 10,
+                               "approval": "on-request", "permissions": "vscode-workspace",
+                               "approvals_reviewer": "auto_review"}]
+    client, port, book, _ = setup(tmp_path, rows=rows)
+    run(client, port, thirty_request_turn())
+    assert client.reason == served.POLICY_MISMATCH and priced(book) == 0
+
+
+@pytest.mark.parametrize("fault", [
+    {"kind": "observer_error", "where": "sse_frame", "name": "SyntaxError"},
+    {"kind": "observer_full"}, {"kind": "capi_stream_overflow", "stream": "http-1"},
+    {"kind": "capi_request", "stream": "http-77", "route": "responses", "model": "not_reported", "effort": "not_reported"},
+])
+def test_a_blind_or_broken_observer_stops_the_turn_at_once(tmp_path, fault):
+    rows = observer_rows() + [{"process": "live-9.jsonl", **fault}]
+    client, port, book, _ = setup(tmp_path, rows=rows)
+    run(client, port, thirty_request_turn())
+    assert client.status == "stopped" and client.reason == served.UNREADABLE
+    assert priced(book) == 0
+
+
+def test_a_sol_request_that_ended_without_a_response_row_stops_the_turn(tmp_path):
+    rows = observer_rows(1) + [
+        {"kind": "capi_request", "process": "live-9.jsonl", "stream": "http-50", "route": "responses",
+         "model": "gpt-5.6-sol", "effort": "max"},
+        {"kind": "capi_headers", "process": "live-9.jsonl", "stream": "http-50", "status": 200},
+        {"kind": "capi_end", "process": "live-9.jsonl", "stream": "http-50", "bytes": 900}]
+    client, port, book, _ = setup(tmp_path, rows=rows)
+    run(client, port, thirty_request_turn())
+    assert client.reason == served.SOL_NOT_OBSERVED and priced(book) == 0
+
+
+def test_more_than_32_host_side_calls_stop_the_turn(tmp_path):
+    rows = observer_rows(host_side=False)
+    for number in range(served.MAX_HOST_SIDE_CALLS + 1):
+        rows.append({"kind": "capi_request", "process": "live-9.jsonl", "stream": f"http-h{number}",
+                     "route": "chat_completions", "model": "gpt-4o-mini", "effort": "not_reported"})
+    client, port, book, _ = setup(tmp_path, rows=rows)
+    run(client, port, thirty_request_turn())
+    assert client.reason == served.HOST_SIDE_LIMIT and priced(book) == 0
+
+
+def test_a_lone_surrogate_in_a_delta_or_a_tool_preview_is_not_an_integrity_stop(tmp_path):
+    # codexTerminalOutput.ts:22 cuts a long command output with String.slice, which can split a pair.
+    client, port, book, _ = setup(tmp_path)
+    stream = thirty_request_turn()
+    for frame in stream.frames:
+        action = frame["params"]["action"]
+        if action["type"] == "chat/delta" and action["partId"] == "final":
+            action["content"] = "answer.\ud83d"
+        if action["type"] == "chat/toolCallComplete" and action["toolCallId"] == "tool-3":
+            action["result"]["content"][0]["text"] = "preview \ud83d"
+    run(client, port, stream)
+    assert client.status == "completed" and client.reason == "completed", client.reason
+    assert client.final_answer() == "Final answer.\ufffd" and client.surrogate_frames == 2
+    capture = client.capture(tmp_path / "capture.json")
+    assert capture["counts"]["frames_with_lone_surrogates"] == 2
+    (tmp_path / capture["transcript"]["wire_file"]).read_bytes().decode("utf-8")
+    assert live.encode_json({"text": "x\ud83d"}) == b'{"text": "x\\ud83d"}'
+    assert live.text_safe("a\ud83d\U0001F600") == "a\ufffd\U0001F600"
 
 
 def test_bindings_refuse_before_any_work(tmp_path):

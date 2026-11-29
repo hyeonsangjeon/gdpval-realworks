@@ -8,8 +8,20 @@ Rules (plan Step 3 d):
 - The context comes from chat/usage ``_meta.modelContextWindow``, the source
   the connection check used (ghcp_ahp_connection.py:119-129). Every reported
   value must be above 272,000; each exact value is recorded.
-- Requests for any other model are host-side calls: recorded, never checked.
+- Requests for any other model are host-side calls: recorded, not checked,
+  and at most ``MAX_HOST_SIDE_CALLS`` per task (``served_host_side_call_limit``).
 - Any mismatch is a systemic stop (``served_settings_mismatch``).
+
+Fail-closed rules while the turn runs (``poll``), not only at completion:
+- Any observer error, full or dropped line, stream or IPC overflow, reader
+  error or skipped line, and any request whose model the observer could not
+  read, is ``served_settings_unreadable``.
+- A Sol request that reached its end with a 2xx status and no response row is
+  ``served_sol_response_not_observed`` (the observer did not see it).
+- The native thread policy (``policy_reasons``): every thread/start request
+  and result, and every turn/start, must carry the default policy EXPECTED
+  (ghcp_ahp_default_policy.py) with approvals reviewer ``user`` and web search
+  ``disabled``. A mismatch is ``live_thread_policy_mismatch`` at once.
 
 Observer rows come from ghcp_ahp_live_preload.cjs (one stream per HTTP call).
 """
@@ -21,6 +33,18 @@ import re
 
 NOT_REPORTED = "not_reported"
 STOP_REASON = "served_settings_mismatch"
+UNREADABLE = "served_settings_unreadable"
+SOL_NOT_OBSERVED = "served_sol_response_not_observed"
+HOST_SIDE_LIMIT = "served_host_side_call_limit"
+POLICY_MISMATCH = "live_thread_policy_mismatch"
+POLICY_NOT_OBSERVED = "live_thread_policy_not_observed"
+MAX_HOST_SIDE_CALLS = 32
+REVIEWER = "user"
+WEB_SEARCH = "disabled"
+OBSERVER_FAULTS = frozenset({"observer_error", "observer_full", "observer_line_dropped", "capi_stream_overflow",
+                             "ipc_overflow"})
+# Values the observer writes when it could not read a field (preload scalar()).
+UNREAD_VALUES = frozenset({NOT_REPORTED, "[VALUE_TOO_LONG]", "[NON_SCALAR]"})
 SOL_MODEL = "gpt-5.6-sol"
 RESPONSE_MODEL = re.compile(r"^gpt-5\.6-sol(-\d{4}-\d{2}-\d{2})?$")
 REQUIRED_EFFORT = "max"
@@ -44,6 +68,38 @@ def check_response(request, response):
     return reasons
 
 
+def policy_reasons(report, *, require_observed):
+    """Native thread and turn policy against the default-policy EXPECTED.
+
+    ``report`` is ServedSettings.report() (or the same three keys). Model
+    and effort are checked per Sol request by the served check; the turn may
+    set them, so here only the policy fields are compared.
+    """
+    from ghcp_ahp_default_policy import EXPECTED
+    results = report.get("thread_start_results") or []
+    reasons = []
+    for row in results:
+        sandbox = row.get("sandbox") if isinstance(row.get("sandbox"), dict) else {}
+        observed = (row.get("model_provider"), row.get("approval"), sandbox.get("type"), sandbox.get("network"),
+                    row.get("permission_profile"))
+        expected = (EXPECTED["model_provider"], EXPECTED["approval"], EXPECTED["sandbox"], EXPECTED["network"],
+                    EXPECTED["permission_profile"])
+        if row.get("error") or observed != expected:
+            reasons.append(POLICY_MISMATCH)
+    for row in report.get("thread_starts") or []:
+        if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
+                or row.get("web_search") != WEB_SEARCH):
+            reasons.append(POLICY_MISMATCH)
+    for row in report.get("turn_starts") or []:
+        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start.
+        if (row.get("approval") != EXPECTED["approval"] or row.get("permissions") != EXPECTED["permission_profile"]
+                or row.get("approvals_reviewer") != REVIEWER):
+            reasons.append(POLICY_MISMATCH)
+    if require_observed and not results:
+        reasons.append(POLICY_NOT_OBSERVED)
+    return list(dict.fromkeys(reasons))
+
+
 def check_context(value):
     if type(value) is not int or value <= 0:
         return ["served_context_window_invalid"]
@@ -64,6 +120,9 @@ class ServedSettings:
         self.native_launches, self.observers = [], []
         self.mismatches = []
         self.observer_errors = []
+        self.unreadable = []
+        self.ended, self.http_status, self.responded = set(), {}, set()
+        self.host_side_count = 0
         self.truncated = False
 
     def _keep(self, rows, value):
@@ -84,7 +143,12 @@ class ServedSettings:
             if kind == "capi_request":
                 self.requests[key] = {name: row.get(name, NOT_REPORTED) for name in (
                     "process", "stream", "route", "model", "effort", "body_sha256", "body_bytes", "service_tier")}
-                if row.get("model") != SOL_MODEL:
+                model = row.get("model")
+                if not isinstance(model, str) or model in UNREAD_VALUES:
+                    # The observer could not read the body: a Sol request would go unchecked.
+                    self._keep(self.unreadable, {"reason": "served_request_unreadable", "request": self.requests[key]})
+                elif model != SOL_MODEL:
+                    self.host_side_count += 1
                     self._keep(self.host_side_calls, dict(self.requests[key]))
                 elif row.get("effort") != REQUIRED_EFFORT:
                     # Stop before the response is billed in full, not after.
@@ -93,6 +157,7 @@ class ServedSettings:
                 request = self.requests.get(key)
                 summary = {name: row.get(name, NOT_REPORTED) for name in (
                     "process", "stream", "event", "status", "model", "effort", "usage", "output_types", "service_tier")}
+                self.responded.add(key)
                 if request is None:
                     self._keep(self.other_responses, {**summary, "classification": "uncorrelated"})
                     continue
@@ -105,6 +170,10 @@ class ServedSettings:
                 reasons = check_response(request, summary)
                 self._keep(self.sol_responses, {"request": dict(request), "response": summary, "reasons": reasons})
                 self._mismatch(reasons, {"request": request, "response": summary})
+            elif kind == "capi_headers":
+                self.http_status[key] = row.get("status")
+            elif kind == "capi_end":
+                self.ended.add(key)
             elif kind == "ipc_token_usage":
                 self._keep(self.native_usage, {name: row.get(name, NOT_REPORTED) for name in (
                     "process", "stream", "thread_id", "turn_id", "last", "total", "model_context_window")})
@@ -121,7 +190,7 @@ class ServedSettings:
                 self._keep(self.native_launches, dict(row))
             elif kind == "observer_installed":
                 self._keep(self.observers, dict(row))
-            elif kind in {"observer_error", "observer_full", "observer_line_dropped", "capi_stream_overflow", "ipc_overflow"}:
+            elif kind in OBSERVER_FAULTS:
                 self._keep(self.observer_errors, dict(row))
 
     def observe_usage(self, usage):
@@ -134,11 +203,38 @@ class ServedSettings:
             self.context_windows.append(value)
         self._mismatch(check_context(value), {"source": "chat/usage._meta.modelContextWindow", "value": value})
 
+    def _blind_sol_requests(self):
+        """Sol requests that ended (2xx) without any response row: unseen by the observer."""
+        return [key for key in self.ended if key not in self.responded
+                and self.requests.get(key, {}).get("model") == SOL_MODEL
+                and type(self.http_status.get(key)) is int and 200 <= self.http_status[key] < 300]
+
+    def unreadable_reasons(self):
+        reader = self.reader
+        if (self.observer_errors or self.unreadable or self.truncated
+                or (reader is not None and (reader.errors or reader.skipped_lines))):
+            return [UNREADABLE]
+        return []
+
+    def policy_reasons(self, *, require_observed=False):
+        return policy_reasons({"thread_start_results": self.thread_results, "thread_starts": self.thread_starts,
+                               "turn_starts": self.turn_starts}, require_observed=require_observed)
+
     def poll(self):
-        """Read new observer rows; return the stop reason or None."""
+        """Read new observer rows; return the stop reason or None (checked while the turn runs)."""
         if self.reader is not None:
             self.observe_records(self.reader.poll())
-        return STOP_REASON if self.mismatches else None
+        if self.mismatches:
+            return STOP_REASON
+        if self.policy_reasons():
+            return POLICY_MISMATCH
+        if self.unreadable_reasons():
+            return UNREADABLE
+        if self._blind_sol_requests():
+            return SOL_NOT_OBSERVED
+        if self.host_side_count > MAX_HOST_SIDE_CALLS:
+            return HOST_SIDE_LIMIT
+        return None
 
     def observer_ready(self, observer_sha256=None):
         """True once the observer runs inside the agent host (check before the turn).
@@ -155,11 +251,22 @@ class ServedSettings:
         """At turn completion: a mismatch, or nothing that could be checked."""
         self.poll()
         reasons = [row["reason"] for row in self.mismatches]
-        if not self.sol_responses:
-            reasons.append("served_sol_response_not_observed")
+        reasons += self.policy_reasons() + self.unreadable_reasons()
+        if self._blind_sol_requests() or not self.sol_responses:
+            reasons.append(SOL_NOT_OBSERVED)
+        if self.host_side_count > MAX_HOST_SIDE_CALLS:
+            reasons.append(HOST_SIDE_LIMIT)
         if not self.context_windows:
             reasons.append("served_context_window_not_reported")
         return list(dict.fromkeys(reasons))
+
+    @staticmethod
+    def stop_code(reasons):
+        """The client stop reason for final_reasons(): the most specific systemic code."""
+        for code in (POLICY_MISMATCH, UNREADABLE, HOST_SIDE_LIMIT):
+            if code in reasons:
+                return code
+        return STOP_REASON
 
     def report(self):
         reasons = self.final_reasons()
@@ -168,10 +275,14 @@ class ServedSettings:
             "rules": {"request_model": SOL_MODEL, "request_effort": REQUIRED_EFFORT,
                       "response_model": RESPONSE_MODEL.pattern, "response_effort": [REQUIRED_EFFORT, NOT_REPORTED],
                       "context_window_above": BUNDLED_CONTEXT_WINDOW,
-                      "context_source": "chat/usage._meta.modelContextWindow"},
+                      "context_source": "chat/usage._meta.modelContextWindow",
+                      "max_host_side_calls": MAX_HOST_SIDE_CALLS, "approvals_reviewer": REVIEWER,
+                      "web_search": WEB_SEARCH},
             "context_windows": self.context_windows, "native_context_windows": self.native_context_windows,
             "sol_responses_checked": len(self.sol_responses), "sol_responses": self.sol_responses,
-            "host_side_calls": self.host_side_calls, "other_responses": self.other_responses,
+            "host_side_calls": self.host_side_calls, "host_side_call_count": self.host_side_count,
+            "other_responses": self.other_responses, "unreadable": self.unreadable,
+            "blind_sol_requests": len(self._blind_sol_requests()),
             "native_usage": self.native_usage, "thread_starts": self.thread_starts,
             "thread_start_results": self.thread_results, "turn_starts": self.turn_starts,
             "native_launches": self.native_launches, "observers": self.observers,

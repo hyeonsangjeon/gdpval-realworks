@@ -13,10 +13,19 @@ Order of work (plan Step 3 item i):
     credential is read, so each refusal costs $0.
  3. Inputs: ghcp_sol_paid_gate.task_materials() and stage_task() (the frozen
     bundle; prompt = developer + "\\n" + original).
- 4. One host (ghcp_ahp_live_transport.open_live_port), the observer check,
-    the thread/start policy check, the start guard again, one turn, then
-    collect, seal, kill (LiveTaskClient.run and its stop path).
+ 4. One host (ghcp_ahp_live_transport.open_live_port), then, all at $0
+    before any turn: the observer check; the native thread policy, waited
+    for up to POLICY_READY_SECONDS until the prewarmed thread/start result
+    is observed and matches (codexAgent.ts:5225-5227 and :6274-6294 start
+    the thread in the background after createSession has replied); the
+    codex agent advertising DESIRED_MODEL; a readable, mismatch-free observer;
+    the start guard again. Then one
+    turn, during which the client keeps checking the policy and the served
+    settings, then collect, seal, kill (LiveTaskClient.run and its stop path).
  5. Export with CredentialGuard on every byte, then the receipt.
+
+A rehearsal runs the same $0 checks (observer, observed thread policy, Sol
+advertised) and is a clean rehearsal only when all of them pass.
 
 Rehearsal cannot send a turn, by three separate means: the controller never
 calls send_turn in rehearsal; the client is RehearsalClient, whose send_turn
@@ -26,7 +35,8 @@ allowlist refuses any chat/turnStarted.
 Exit codes: 0 = the task is recorded (completed, or a task-specific error row:
 ``TASK_SPECIFIC_REASONS``; or a clean rehearsal). 3 = a systemic stop: every
 other reason, including auth, transport or integrity errors, any token_ledger
-reason except the task cap, a served-settings or thread-policy mismatch, host
+issue or stop except the task cap (also when the client's own stop reason was
+task-specific), a served-settings or thread-policy mismatch, host
 exit, chat/error, a toolchain probe failure, a controller exception and any
 credential exposure. The workflow's ``fail-fast: true`` then cancels the rest.
 
@@ -86,11 +96,16 @@ LAST_TASK = "02aa1805-c658-4069-8a6a-02dec146063a"
 JOB_SECONDS = 3600
 START_GUARD_SECONDS = 2100
 OBSERVER_READY_SECONDS = 30.0
+POLICY_READY_SECONDS = 60.0
+SOL_ADVERTISED_SECONDS = 30.0
 INITIAL_FRAME_SECONDS = 10.0
 EXIT_RECORDED, EXIT_SYSTEMIC = 0, 3
 REHEARSAL_REASON = "rehearsal_no_turn"
 PR_SET_DUMPABLE, PR_GET_DUMPABLE = 4, 3
-POLICY_FIELDS = ("model_provider", "approval", "sandbox", "network", "permission_profile")
+POLICY_FIELDS = ("model_provider", "approval", "sandbox", "network", "permission_profile",
+                 "thread_start.approvals_reviewer", "thread_start.web_search", "turn_start.approval",
+                 "turn_start.permissions", "turn_start.approvals_reviewer")
+LEDGER_TASK_CAP = "token_ledger_task_limit"
 # Task-specific: the task is recorded and the dispatch goes on. Everything
 # else is systemic. Kept in step with ghcp_ahp_live_client.TASK_SPECIFIC_REASONS.
 TASK_SPECIFIC_REASONS = frozenset({
@@ -99,7 +114,9 @@ TASK_SPECIFIC_REASONS = frozenset({
     "deliverable_missing"})
 SYSTEMIC_EXAMPLES = ("authentication_required", "event_stream_lost", "client_send_refused", "capture_size_limit",
                      "token_ledger_usage_missing", "token_ledger_five_task_limit", "served_settings_mismatch",
-                     "live_thread_policy_mismatch", "live_host_exited", "server_turn_error",
+                     "live_thread_policy_mismatch", "live_thread_policy_not_observed", "live_sol_not_advertised",
+                     "served_settings_unreadable", "served_sol_response_not_observed", "served_host_side_call_limit",
+                     "live_host_exited", "server_turn_error",
                      "live_toolchain_probe_failed", "live_controller_exception", "authentication_secret_exposure_refused")
 
 
@@ -194,24 +211,9 @@ def catalog_path(choice):
 
 
 def policy_reasons(report, *, require_observed):
-    """thread/start results against the default-policy EXPECTED (default_policy.py:26-28).
-
-    Model and effort are checked per Sol request by the served check; the
-    turn may set them, so here only the policy fields are compared.
-    """
-    from ghcp_ahp_default_policy import EXPECTED
-    rows = report.get("thread_start_results") or []
-    reasons = []
-    for row in rows:
-        sandbox = row.get("sandbox") if isinstance(row.get("sandbox"), dict) else {}
-        observed = {"model_provider": row.get("model_provider"), "approval": row.get("approval"),
-                    "sandbox": sandbox.get("type"), "network": sandbox.get("network"),
-                    "permission_profile": row.get("permission_profile")}
-        if row.get("error") or any(observed[key] != EXPECTED[key] for key in POLICY_FIELDS):
-            reasons.append("live_thread_policy_mismatch")
-    if require_observed and not rows:
-        reasons.append("live_thread_policy_not_observed")
-    return list(dict.fromkeys(reasons))
+    """Native thread and turn policy against the default-policy EXPECTED (ghcp_ahp_live_served)."""
+    from ghcp_ahp_live_served import policy_reasons as served_policy_reasons
+    return served_policy_reasons(report, require_observed=require_observed)
 
 
 def run_identity(environ):
@@ -290,14 +292,15 @@ class Exporter:
         return {"file": relative, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
 
     def write_json(self, relative, value):
-        return self.write(relative, (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n").encode())
+        from ghcp_ahp_live_client import encode_json
+        return self.write(relative, encode_json(value, sort_keys=True) + b"\n")
 
     def transcript(self, relative, capture, wire_path):
         """Stream the redacted capture and wire lines into one JSON file."""
-        head = json.dumps({"schema": TRANSCRIPT_SCHEMA, "capture": capture}, sort_keys=True, ensure_ascii=False,
-                          allow_nan=False)
+        from ghcp_ahp_live_client import encode_json
+        head = encode_json({"schema": TRANSCRIPT_SCHEMA, "capture": capture}, sort_keys=True)
         self.check(relative.encode())
-        self.check(head.encode())
+        self.check(head)
         target = self.root / relative
         digest, size = hashlib.sha256(), 0
         with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as stream:
@@ -306,7 +309,7 @@ class Exporter:
                 digest.update(raw)
                 size += len(raw)
                 stream.write(raw)
-            put(head[:-1].encode() + b',"wire":[')
+            put(head[:-1] + b',"wire":[')
             first = True
             with open(wire_path, "rb") as source:
                 for line in source:
@@ -344,6 +347,29 @@ def _observer_ready(settings, clock, sleep, timeout=OBSERVER_READY_SECONDS):
     deadline = clock() + timeout
     while True:
         if settings.observer_ready(expected):
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(0.5)
+
+
+def _await_thread_policy(settings, clock, sleep, timeout=POLICY_READY_SECONDS):
+    """Reasons (empty = pass) once a thread/start result is observed, or not_observed at the timeout."""
+    deadline = clock() + timeout
+    while True:
+        settings.poll()
+        reasons = settings.policy_reasons(require_observed=True)
+        if "live_thread_policy_mismatch" in reasons or not reasons:
+            return reasons
+        if clock() >= deadline:
+            return reasons
+        sleep(0.5)
+
+
+def _await_sol_advertised(port, clock, sleep, timeout=SOL_ADVERTISED_SECONDS):
+    deadline = clock() + timeout
+    while True:
+        if port.sol_advertised():
             return True
         if clock() >= deadline:
             return False
@@ -451,10 +477,16 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
                 client = factory(port, port.session, port.chat, authenticated=True, spool=private / "client",
                                  outputs=outputs, token_ledger=ledger_obj, task_id=task_id, served=settings,
                                  credential=credential)
+                policy = None
                 if not _observer_ready(settings, monotonic, sleep):
                     _stop_client(client, "live_observer_not_ready")
-                elif policy_reasons(settings.report(), require_observed=False):
-                    _stop_client(client, "live_thread_policy_mismatch")
+                elif (policy := _await_thread_policy(settings, monotonic, sleep)):
+                    _stop_client(client, policy[0])
+                elif not _await_sol_advertised(port, monotonic, sleep):
+                    _stop_client(client, "live_sol_not_advertised")
+                elif (served_code := settings.poll()):
+                    # An unreadable or mismatching observer before the turn: refuse at $0.
+                    _stop_client(client, served_code)
                 elif mode == "rehearsal":
                     _drain_initial(client, port)
                     _stop_client(client, REHEARSAL_REASON)
@@ -476,7 +508,7 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
         with open_port(Path(args.prepared), Path(args.evidence), state, credential, **options) as port:
             drive(port)
         timing["host_stopped_monotonic"] = monotonic()
-        _classify(record, client, settings, outputs, mode)
+        _classify(record, client, settings, outputs, mode, ledger_obj, task_id)
     except Exception as error:
         code = _code(error)
         if code not in reasons:
@@ -492,22 +524,45 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
     return (EXIT_RECORDED if record["outcome"] == "task_recorded" else EXIT_SYSTEMIC), record
 
 
-def _classify(record, client, settings, outputs, mode):
+def ledger_reasons(ledger_obj, task_id):
+    """Ledger issues and latched stops other than the task cap: each is systemic.
+
+    The client keeps a task-specific stop reason (say autonomous_work_refused)
+    even when ledger.end_task then records token_ledger_usage_missing; read
+    the ledger itself so that unknown spend is never a recorded task.
+    """
+    if ledger_obj is None:
+        return []
+    receipt = ledger_obj.task_receipt(task_id)
+    reasons = [issue for issue in receipt.get("issues") or [] if issue != LEDGER_TASK_CAP]
+    stop = getattr(ledger_obj, "global_stop", None)
+    if stop and stop != LEDGER_TASK_CAP:
+        reasons.append(stop)
+    if receipt.get("admitted_turns") and receipt.get("known_estimated_microcredits") is None:
+        reasons.append("token_ledger_usage_missing")
+    return list(dict.fromkeys(reasons))
+
+
+def _classify(record, client, settings, outputs, mode, ledger_obj=None, task_id=None):
     reasons = record["reason_codes"]
     report = settings.report()
-    end_policy = policy_reasons(report, require_observed=mode == "paid" and bool(client.turns))
+    end_policy = policy_reasons(report, require_observed=True)
     reasons.append(client.reason)
     record["thread_policy"] = {"fields": list(POLICY_FIELDS), "reasons": end_policy,
-                               "results_observed": len(report.get("thread_start_results") or [])}
+                               "results_observed": len(report.get("thread_start_results") or []),
+                               "turn_starts_observed": len(report.get("turn_starts") or [])}
     if mode == "rehearsal":
         record["status"] = "rehearsed" if client.reason == REHEARSAL_REASON else client.status
-        clean = client.reason == REHEARSAL_REASON and "live_thread_policy_mismatch" not in end_policy
+        clean = client.reason == REHEARSAL_REASON and not end_policy
         reasons.extend(end_policy)
         record["outcome"] = "task_recorded" if clean else "systemic_stop"
         return
     record["status"] = client.status
     reasons.extend(end_policy)
-    if client.status == "completed" and not end_policy:
+    ledger = ledger_reasons(ledger_obj, task_id)
+    record["ledger_reasons"] = ledger
+    reasons.extend(reason for reason in ledger if reason not in reasons)
+    if client.status == "completed" and not end_policy and not ledger:
         files = (outputs.summary() or {}).get("files", 0) if outputs is not None else 0
         if not files and not client.final_answer().strip():
             reasons[:] = [reason for reason in reasons if reason != "completed"] + ["deliverable_missing"]
@@ -543,8 +598,9 @@ def _export(record, exporter, client, port, settings, outputs, ledger_obj, guard
         record["client"] = {key: capture.get(key) for key in (
             "status", "reason_codes", "limits", "elapsed_seconds", "counts", "cleanup", "approvals_denied",
             "inputs_answered", "reported", "reported_settings", "first_turn_attestation", "outputs")}
+        from ghcp_ahp_live_client import text_safe
         answer = capture.get("final_answer") or ""
-        record["final_answer"] = exporter.write("final.md", answer.encode("utf-8"))
+        record["final_answer"] = exporter.write("final.md", text_safe(answer).encode("utf-8"))
         if outputs is not None and outputs.phase in {"sealed", "complete"}:
             manifest = outputs.manifest()
             rows = []

@@ -6,8 +6,10 @@
 // It records summaries only (no prompt, body, header or tool text):
 //   - per /responses or /chat/completions request: model, effort, body sha256/bytes
 //   - per response event (created/completed/incomplete/failed): status, model,
-//     effort, usage numbers, output item types
-//   - native IPC: thread/start (request and result), turn/start,
+//     effort, usage numbers, output item types. The event is the SSE `event:`
+//     name, or for a data-only frame the payload's `type`.
+//   - native IPC: thread/start (request and result), turn/start (with the
+//     approval, permissions and approvals reviewer each one carries),
 //     thread/tokenUsage/updated including cacheWriteInputTokens, which
 //     chat/usage drops (codexMapAppServerEvents.ts:514-535 vs :574).
 const fs = require('node:fs');
@@ -23,6 +25,7 @@ const ENV_KEYS = ['GHCP_AHP_LIVE_DIR', 'GHCP_AHP_LIVE_OBSERVER_SHA256'];
 const CONFIG_KEYS = new Set(['model', 'model_provider', 'model_reasoning_effort', 'model_context_window',
   'model_catalog_json', 'features.multi_agent']);
 const RESPONSE_EVENTS = new Set(['response.created', 'response.completed', 'response.incomplete', 'response.failed']);
+const DATA_ONLY_RESPONSE = /"type"\s*:\s*"response\.(?:created|completed|incomplete|failed)"/;
 
 function scalar(value) {
   if (value === null || ['boolean', 'number'].includes(typeof value)) return value;
@@ -112,21 +115,34 @@ function instrument(original, options) {
 
   function observeBody(stream, response) {
     const sse = (response.headers.get('content-type') || '').startsWith('text/event-stream');
+    // A non-2xx body (a 429 page, say) is not a response object: count it only.
+    const success = typeof response.status === 'number' && response.status >= 200 && response.status < 300;
     let total = 0, finished = false, plain = [];
     const decoder = new TextDecoder();
     const parser = lines(frame => guard('sse_frame', () => {
       const parts = frame.split(/\r?\n/);
-      const event = parts.find(line => line.startsWith('event:'))?.slice(6).trim();
-      if (!RESPONSE_EVENTS.has(event)) return;
+      let event = parts.find(line => line.startsWith('event:'))?.slice(6).trim();
+      // A named event that is not a response event is skipped unparsed.
+      if (event !== undefined && !RESPONSE_EVENTS.has(event)) return;
       const data = parts.filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, '')).join('\n');
-      if (data && data !== '[DONE]') summarizeResponse(stream, event, JSON.parse(data));
+      if (!data || data === '[DONE]') return;
+      if (event === undefined) {
+        // Data-only SSE: the event name is the payload's type (as ghcp_ahp_first_turn.py
+        // accepts). Deltas are skipped without parsing.
+        if (!DATA_ONLY_RESPONSE.test(data)) return;
+        const value = JSON.parse(data);
+        event = typeof value?.type === 'string' ? value.type : undefined;
+        if (RESPONSE_EVENTS.has(event)) summarizeResponse(stream, event, value);
+        return;
+      }
+      summarizeResponse(stream, event, JSON.parse(data));
     }), '\n\n', () => record('capi_stream_overflow', { stream }));
     function chunk(part) {
       guard('chunk', () => {
         total += part.byteLength;
         const text = decoder.decode(part, { stream: true }).replace(/\r\n/g, '\n');
         if (sse) parser.feed(text);
-        else if (total <= PENDING_LIMIT) plain.push(text);
+        else if (success && total <= PENDING_LIMIT) plain.push(text);
       });
     }
     function end() {
@@ -135,7 +151,7 @@ function instrument(original, options) {
       guard('end', () => {
         const rest = decoder.decode();
         if (sse) parser.feed(rest.replace(/\r\n/g, '\n') + '\n\n');
-        else if (total <= PENDING_LIMIT) guard('json_body', () => summarizeResponse(stream, 'http_json', JSON.parse(plain.join('') + rest)));
+        else if (success && total <= PENDING_LIMIT) guard('json_body', () => summarizeResponse(stream, 'http_json', JSON.parse(plain.join('') + rest)));
         record('capi_end', { stream, bytes: total });
         plain = [];
       });
@@ -205,12 +221,14 @@ function instrument(original, options) {
         record('ipc_thread_start', { stream, id: scalar(value.id), model: scalar(p.model),
           model_provider: scalar(p.modelProvider), approval: scalar(p.approvalPolicy), sandbox: scalar(p.sandbox),
           permissions: scalar(p.permissions), context_window: scalar(p.config?.model_context_window),
-          reasoning_effort: scalar(p.config?.model_reasoning_effort), web_search: scalar(p.config?.web_search) });
+          reasoning_effort: scalar(p.config?.model_reasoning_effort), web_search: scalar(p.config?.web_search),
+          approvals_reviewer: scalar(p.approvalsReviewer) });
       } else {
         // TurnStartParams from codexAgent.ts:2028-2058 and :6628-6638.
         record('ipc_turn_start', { stream, id: scalar(value.id), thread_id: scalar(p.threadId),
           model: scalar(p.model), effort: scalar(p.effort), approval: scalar(p.approvalPolicy),
-          permissions: scalar(p.permissions), collaboration_mode: scalar(p.collaborationMode?.mode),
+          permissions: scalar(p.permissions), approvals_reviewer: scalar(p.approvalsReviewer),
+          collaboration_mode: scalar(p.collaborationMode?.mode),
           collaboration_effort: scalar(p.collaborationMode?.settings?.reasoning_effort),
           service_tier: scalar(p.serviceTier) });
       }

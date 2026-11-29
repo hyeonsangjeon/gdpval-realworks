@@ -7,6 +7,14 @@ name: GHCP AHP live fixed-five tasks
 # job, and fail-fast cancels the remaining tasks. Shares the gate's
 # concurrency group, so it never overlaps a gate run.
 #
+# The task job installs the unpinned requirements.txt as root before the
+# credential step. So every later step calls its commands by absolute path,
+# the mode, paid flag and job-start epoch reach the controller only through
+# the controller step's own env (never job env or GITHUB_ENV, which a later
+# process could write), the controller's --mode is the literal choice input,
+# and a shadowed sensitive command in /usr/local/bin or /usr/local/sbin fails
+# the job at $0.
+#
 # Artifacts (30 days), per task:
 #   ghcp-ahp-live-capture-<run_id>-<task_id>: capture.json, final.md,
 #     deliverable_files/**, transcript.json (layout: batch-runner/ghcp_ahp_live.py)
@@ -128,13 +136,14 @@ jobs:
       fail-fast: true
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      GHCP_LIVE_MODE: ${{ inputs.mode }}
-      GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
     steps:
-      - name: Record the job start for the 2,100-second start guard
-        run: printf 'GHCP_LIVE_JOB_STARTED=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
+      - id: job-start
+        name: Record the job start for the 2,100-second start guard
+        run: printf 'epoch=%s\n' "$(/usr/bin/date +%s)" >> "$GITHUB_OUTPUT"
       - name: Refuse a paid task outside main or past run attempt 1
+        env:
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [[ "$GHCP_LIVE_MODE" == paid && ( "$GITHUB_REF" != refs/heads/main || "$GITHUB_RUN_ATTEMPT" != 1 || "$GITHUB_EVENT_NAME" != workflow_dispatch ) ]]; then
@@ -208,6 +217,12 @@ jobs:
           fc-cache -f
       # The agent's commands run /usr/bin/python3 (host PATH /usr/bin:/bin).
       # requirements.txt is installed as is and never edited.
+      - name: Snapshot the sensitive command names in /usr/local before the unpinned install
+        run: |
+          set -euo pipefail
+          umask 077
+          python -B batch-runner/ghcp_ahp_live_toolchain.py shadow-snapshot \
+            --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow-before.json"
       - name: Install requirements.txt for /usr/bin/python3, wheels only, and record it
         run: |
           set -euo pipefail
@@ -216,39 +231,50 @@ jobs:
             echo "::warning::A wheel is missing; installing with --prefer-binary instead."
             sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --prefer-binary -r batch-runner/requirements.txt
           fi
-          python -B batch-runner/ghcp_ahp_live_toolchain.py record --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain.json"
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain.json"
+      - name: Fail at $0 if the install shadowed a command a later step runs by name
+        run: |
+          set -euo pipefail
+          umask 077
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
+            --snapshot "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow-before.json" \
+            --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow.json"
       - name: Prepare only the unchanged pinned vendor release and SDK, no overlay
         run: |
           set -euo pipefail
           umask 077
-          python -B batch-runner/ghcp_ahp_probe.py prepare \
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_probe.py prepare \
             --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
             --evidence "$RUNNER_TEMP/ghcp-live/evidence"
+      # ghcp_ahp_live_userns.py runs ghcp_ahp_runner_userns.py's prepare and
+      # restore unchanged, with this workflow's identity check in place of the gate's.
       - id: runner-userns
         name: Preserve the sandbox and prepare only its exact bwrap userns permission
         run: |
           set -euo pipefail
           umask 077
-          python -B batch-runner/ghcp_ahp_runner_userns.py prepare \
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_userns.py prepare \
             --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
             --evidence "$RUNNER_TEMP/ghcp-live/evidence"
       - name: Probe the toolchain inside the pinned codex sandbox with the host's permissions
         run: |
           set -euo pipefail
           umask 077
-          timeout --signal=TERM --kill-after=10s 300s \
-            python -B batch-runner/ghcp_ahp_live_toolchain.py probe \
+          /usr/bin/timeout --signal=TERM --kill-after=10s 300s \
+            '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \
               --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
               --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"
       - name: Prepare only hash-pinned public original inputs without authentication
+        env:
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
         run: |
           set -euo pipefail
           umask 077
-          timeout --signal=TERM --kill-after=5s 300s \
-            python -B batch-runner/ghcp_ahp_live.py prepare-inputs --mode "$GHCP_LIVE_MODE" \
+          /usr/bin/timeout --signal=TERM --kill-after=5s 300s \
+            '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live.py prepare-inputs --mode '${{ inputs.mode }}' \
               --output "$RUNNER_TEMP/ghcp-live/inputs"
       - name: Fetch this run's earlier task receipts for the per-dispatch cap
-        continue-on-error: true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: ghcp-ahp-live-receipt-${{ github.run_id }}-*
@@ -260,21 +286,26 @@ jobs:
           TASK_ID: ${{ matrix.task_id }}
           RUN_ORDER: ${{ needs.plan.outputs.order }}
           CATALOG: ${{ inputs.catalog }}
+          # Step env, not job env or GITHUB_ENV: no earlier process can change these.
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
+          GHCP_LIVE_JOB_STARTED: ${{ steps.job-start.outputs.epoch }}
         run: |
           set -euo pipefail
           umask 077
-          live_uid="$(id -u)"
-          live_gid="$(id -g)"
+          live_uid="$(/usr/bin/id -u)"
+          live_gid="$(/usr/bin/id -g)"
           root="$RUNNER_TEMP/ghcp-live"
-          export GHCP_CONNECTION_OUTSIDE_PIDNS="$(readlink /proc/self/ns/pid)"
+          export GHCP_CONNECTION_OUTSIDE_PIDNS="$(/usr/bin/readlink /proc/self/ns/pid)"
           # Only named environment entries survive sudo; no token in argv or a file.
-          timeout --signal=TERM --kill-after=10s 2700s \
-            sudo --preserve-env=COPILOT_GITHUB_TOKEN,GHCP_PAID_EXECUTION,GHCP_LIVE_MODE,GHCP_LIVE_JOB_STARTED,GHCP_CONNECTION_OUTSIDE_PIDNS,GITHUB_ACTIONS,GITHUB_EVENT_NAME,GITHUB_REF,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,GITHUB_SHA,RUNNER_ENVIRONMENT,RUNNER_NAME,RUNNER_OS,RUNNER_ARCH,ImageOS,ImageVersion \
-            unshare --mount --pid --fork --mount-proc --kill-child=KILL \
+          # Absolute paths: sudo runs an absolute command without searching secure_path.
+          /usr/bin/timeout --signal=TERM --kill-after=10s 2700s \
+            /usr/bin/sudo --preserve-env=COPILOT_GITHUB_TOKEN,GHCP_PAID_EXECUTION,GHCP_LIVE_MODE,GHCP_LIVE_JOB_STARTED,GHCP_CONNECTION_OUTSIDE_PIDNS,GITHUB_ACTIONS,GITHUB_EVENT_NAME,GITHUB_REF,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,GITHUB_SHA,RUNNER_ENVIRONMENT,RUNNER_NAME,RUNNER_OS,RUNNER_ARCH,ImageOS,ImageVersion \
+            /usr/bin/unshare --mount --pid --fork --mount-proc --kill-child=KILL \
             /usr/bin/setpriv --reuid="$live_uid" --regid="$live_gid" --init-groups \
               --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs \
             '${{ steps.python.outputs.python-path }}' -B "$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live.py" run \
-              --mode "$GHCP_LIVE_MODE" --task-id "$TASK_ID" --run-order "$RUN_ORDER" --catalog "$CATALOG" \
+              --mode '${{ inputs.mode }}' --task-id "$TASK_ID" --run-order "$RUN_ORDER" --catalog "$CATALOG" \
               --prepared "$root/prepared" --evidence "$root/evidence" --bundle "$root/inputs/bundle" \
               --state "$root/state" --private "$root/private" --output "$root/export" \
               --receipts "$root/receipts" --toolchain-probe "$root/evidence/toolchain-probe.json"
@@ -283,7 +314,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          python -B batch-runner/ghcp_ahp_runner_userns.py restore \
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_userns.py restore \
             --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
             --evidence "$RUNNER_TEMP/ghcp-live/evidence"
       - name: Retain the task capture, final answer, deliverables and transcript

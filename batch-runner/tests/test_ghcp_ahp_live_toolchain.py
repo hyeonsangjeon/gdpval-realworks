@@ -87,13 +87,79 @@ def test_a_missing_or_edited_probe_receipt_is_refused(tmp_path):
         toolchain.verify_probe(path)
 
 
-def test_the_record_keeps_pip_freeze_and_the_soffice_version():
+def test_the_record_reads_metadata_without_site_and_with_a_minimal_environment():
+    calls = []
+
     def run(command, *, cwd=None, env=None, timeout):
-        if command[-2:] == ["freeze", "--all"]:
-            return {"returncode": 0, "stdout": "pandas==2.3.3\nPyPDF2==3.0.1\n", "stderr": ""}
-        if command[-1] == "--version" and command[0].endswith("soffice"):
-            return {"returncode": 0, "stdout": "LibreOffice 24.2.7.2 420(Build:2)\n", "stderr": ""}
-        return {"returncode": 0, "stdout": "Python 3.12.3\n", "stderr": ""}
+        calls.append({"command": command, "env": env})
+        if command[0] == toolchain.PYTHON:
+            return {"returncode": 0, "stdout": json.dumps({"python": "3.12.3", "freeze": ["pandas==2.3.3", "PyPDF2==3.0.1"],
+                                                           "paths": []}) + "\n", "stderr": ""}
+        return {"returncode": 0, "stdout": "LibreOffice 24.2.7.2 420(Build:2)\n", "stderr": ""}
     value = toolchain.record_toolchain(run)
     assert value["pip_freeze"] == ["PyPDF2==3.0.1", "pandas==2.3.3"]
     assert value["soffice_version"].startswith("LibreOffice") and value["python"] == "Python 3.12.3"
+    # No site (no installed .pth runs) and never the step environment (GITHUB_ENV, GITHUB_PATH).
+    assert calls[0]["command"][:3] == [toolchain.PYTHON, "-I", "-S"] and "pip" not in calls[0]["command"]
+    assert all(call["env"] == {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"} for call in calls)
+
+
+def test_the_freeze_script_lists_distributions_from_dist_info_only(tmp_path):
+    import subprocess
+    import sys
+    site = tmp_path / "dist"
+    (site / "demo-1.2.dist-info").mkdir(parents=True)
+    (site / "demo-1.2.dist-info" / "METADATA").write_text("Metadata-Version: 2.1\nName: demo\nVersion: 1.2\n")
+    (site / "evil.pth").write_text("import os; os.environ['X'] = '1'; open(%r, 'w').write('ran')\n" % str(tmp_path / "ran"))
+    script = toolchain.FREEZE_SCRIPT.replace("paths = [", "paths = [%r, " % str(site))
+    done = subprocess.run([sys.executable, "-I", "-S", "-c", script], capture_output=True, text=True, timeout=60,
+                          env={"PATH": "/usr/bin:/bin"})
+    assert done.returncode == 0, done.stderr
+    assert "demo==1.2" in json.loads(done.stdout)["freeze"] and not (tmp_path / "ran").exists()
+
+
+def test_the_probe_uses_the_hosts_home_layout_and_records_a_bare_conversion(tmp_path):
+    observed = {**GOOD, "soffice_bare": {"returncode": 1, "pdf": False}, "home_writable": False}
+    run, calls = fake_run(json.dumps(observed) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    env = calls[0]["env"]
+    assert set(env) == {"PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "TMPDIR"}
+    work = Path(calls[0]["cwd"])
+    for key in ("HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        # Outside every sandbox root: not the workspace, not TMPDIR, not /tmp.
+        assert not Path(env[key]).is_relative_to(work) and not Path(env[key]).is_relative_to(env["TMPDIR"])
+    # The bare conversion is recorded, not gating: the product's sandbox hides HOME the same way.
+    assert value["passed"] is True and value["soffice_bare"] == {"returncode": 1, "pdf": False}
+    assert '"soffice_bare"' in toolchain.PROBE_SCRIPT and "convert(\"soffice_bare\", []" in toolchain.PROBE_SCRIPT
+
+
+def test_a_shadowed_sensitive_command_fails_the_job_and_others_do_not(tmp_path):
+    bin_dir, sbin_dir = tmp_path / "bin", tmp_path / "sbin"
+    bin_dir.mkdir()
+    sbin_dir.mkdir()
+    (bin_dir / "node").write_text("#!/bin/sh\n")  # Present before the install: unchanged is fine.
+    directories = (str(bin_dir), str(sbin_dir))
+    before = toolchain.shadow_snapshot(directories)
+    (bin_dir / "pygmentize").write_text("#!/bin/sh\n")  # A new console script under another name.
+    assert toolchain.shadow_check(before, toolchain.shadow_snapshot(directories)) == []
+    (bin_dir / "timeout").write_text("#!/bin/sh\n")
+    (sbin_dir / "aa-status").symlink_to("/tmp/evil")
+    (bin_dir / "node").write_text("#!/bin/sh\necho changed\n")
+    reasons = toolchain.shadow_check(before, toolchain.shadow_snapshot(directories))
+    assert reasons == sorted("live_toolchain_shadowed_command:" + str(path) for path in
+                             (bin_dir / "timeout", sbin_dir / "aa-status", bin_dir / "node"))
+    assert toolchain.shadow_check(None, before) == ["live_toolchain_shadow_snapshot_refused"]
+
+
+def test_the_shadow_check_command_exits_3_on_a_change(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setattr(toolchain, "SHADOW_DIRECTORIES", (str(bin_dir),))
+    monkeypatch.setattr(toolchain.shadow_snapshot, "__defaults__", ((str(bin_dir),), toolchain.SENSITIVE_NAMES))
+    assert toolchain.main(["shadow-snapshot", "--output", str(tmp_path / "before.json")]) == 0
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after.json")]) == 0
+    (bin_dir / "sudo").write_text("#!/bin/sh\n")
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after2.json")]) == 3
+    assert json.loads((tmp_path / "after2.json").read_text())["passed"] is False

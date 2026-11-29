@@ -19,7 +19,11 @@ function sse(events) {
   return events.map(([event, data]) => `event: ${event}\ndata: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`).join('');
 }
 
-function streamResponse(text, chunkSize = 7) {
+function dataOnly(values) {
+  return values.map(value => `data: ${typeof value === 'string' ? value : JSON.stringify(value)}\n\n`).join('');
+}
+
+function streamResponse(text, chunkSize = 7, status = 200, type = 'text/event-stream') {
   const bytes = Buffer.from(text);
   let offset = 0;
   const body = new ReadableStream({
@@ -29,7 +33,7 @@ function streamResponse(text, chunkSize = 7) {
       offset += chunkSize;
     },
   });
-  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  return new Response(body, { status, headers: { 'content-type': type } });
 }
 
 async function consume(response) {
@@ -58,6 +62,22 @@ async function main() {
     const response = await wrapped.fetch('https://api.enterprise.githubcopilot.com/responses', { method: 'POST', body });
     results.consumed_equal = (await consume(response)) === text;
     results.body = body;
+  } else if (mode === 'dataonly') {
+    // No `event:` lines at all: the event name is the payload type.
+    const text = dataOnly([{ type: 'response.created', response: { status: 'in_progress', model: 'gpt-5.6-sol' } },
+      { type: 'response.output_text.delta', delta: 'PRIVATE' }, 'not json and not a response type',
+      { type: 'response.completed', response: { id: 'r2', status: 'completed', model: 'gpt-5.6-sol-2026-03-05',
+        reasoning: { effort: 'max' }, usage: { input_tokens: 5, output_tokens: 1 }, output: [{ type: 'message' }] } },
+      '[DONE]']);
+    const body = JSON.stringify({ model: 'gpt-5.6-sol', reasoning: { effort: 'max' }, stream: true });
+    const wrapped = make({ fetch: async () => streamResponse(text, 5) });
+    const response = await wrapped.fetch('https://api.enterprise.githubcopilot.com/responses', { method: 'POST', body });
+    results.consumed_equal = (await consume(response)) === text;
+  } else if (mode === 'http429') {
+    const body = JSON.stringify({ model: 'gpt-5.6-sol', reasoning: { effort: 'max' }, stream: true });
+    const wrapped = make({ fetch: async () => streamResponse('Too many requests, PRIVATE', 4, 429, 'text/plain') });
+    const response = await wrapped.fetch('https://api.enterprise.githubcopilot.com/responses', { method: 'POST', body });
+    results.consumed_equal = (await consume(response)) === 'Too many requests, PRIVATE';
   } else if (mode === 'broken') {
     const text = sse([['response.completed', '{not json'], ['response.failed', { type: 'response.failed', response: { status: 'failed', model: 'gpt-5.6-sol' } }]]);
     const wrapped = make({ fetch: async () => streamResponse(text, 3) });
@@ -80,10 +100,11 @@ async function main() {
     results.same_child = returned === child;
     results.child_env = received.env;
     const start = JSON.stringify({ id: 4, method: 'thread/start', params: { model: 'gpt-5.6-sol', modelProvider: 'vscode-proxy',
-      approvalPolicy: 'on-request', config: { model_context_window: 1000000, model_reasoning_effort: 'max' } } });
+      approvalPolicy: 'on-request', approvalsReviewer: 'user',
+      config: { model_context_window: 1000000, model_reasoning_effort: 'max', web_search: 'disabled' } } });
     child.stdin.write(start.slice(0, 20));
     child.stdin.write(start.slice(20) + '\n' + JSON.stringify({ id: 5, method: 'turn/start', params: { threadId: 't1', model: 'gpt-5.6-sol',
-      effort: 'max', approvalPolicy: 'on-request', collaborationMode: { mode: 'default', settings: { reasoning_effort: 'max' } },
+      effort: 'max', approvalPolicy: 'on-request', permissions: 'vscode-workspace', approvalsReviewer: 'user', collaborationMode: { mode: 'default', settings: { reasoning_effort: 'max' } },
       input: [{ text: 'PRIVATE' }] } }) + '\n');
     const result = JSON.stringify({ id: 4, result: { thread: { id: 't1' }, model: 'gpt-5.6-sol', modelProvider: 'vscode-proxy',
       reasoningEffort: 'max', approvalPolicy: 'on-request', sandbox: { type: 'workspaceWrite', networkAccess: false,

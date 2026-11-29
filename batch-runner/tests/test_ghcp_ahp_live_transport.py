@@ -169,7 +169,7 @@ class FakeWire:
         self.sent.append(copy.deepcopy(value))
         if value.get("method") == "ping":
             self.inbox.put({"jsonrpc": "2.0", "id": value["id"], "result": None})
-        elif type(value.get("id")) is int:
+        elif type(value.get("id")) is int and "method" in value:
             reply = self.replies[value["method"]]
             reply = reply(value) if callable(reply) else reply
             self.inbox.put({"jsonrpc": "2.0", "id": value["id"], "result": reply})
@@ -578,5 +578,130 @@ def test_client_and_port_together_deny_a_real_prompt_and_answer_input_through_th
         kinds = [row["params"]["action"]["type"] for row in wire.sent if row.get("method") == "dispatchAction"]
         assert kinds == ["chat/turnStarted", "chat/toolCallConfirmed", "chat/inputCompleted"]
         assert port.counts["denials_sent"] == 1 and port.counts["input_answers_sent"] == 1
+    finally:
+        port.terminate(timeout=1)
+
+
+# --- host broadcast traffic, preset check, advertised Sol ---------------------------
+def broadcast(method, **params):
+    return {"jsonrpc": "2.0", "method": method, "params": params}
+
+
+def receive_next(port, attempts=200):
+    for _ in range(attempts):
+        try:
+            return port.receive(timeout=0.05)
+        except TimeoutError:
+            continue
+    raise AssertionError("no frame reached the client")
+
+
+def test_host_notifications_and_reverse_requests_never_reach_the_client(tmp_path):
+    # protocolServerHandler.ts:4113-4131 broadcasts these to every client, unsubscribed or not.
+    wire = FakeWire(snapshot_replies())
+    port, _ = make_port(wire)
+    port.initialize(tmp_path.as_uri())
+    try:
+        port.receive(timeout=1)
+        wire.inbox.put(broadcast("root/sessionAdded", summary={"resource": "ahp-session:/x", "title": "PRIVATE"}))
+        wire.inbox.put(broadcast("root/sessionSummaryChanged", session="ahp-session:/x", changes={"status": 2}))
+        wire.inbox.put({"jsonrpc": "2.0", "id": 77, "method": "resourceRead", "params": {"uri": "file:///x"}})
+        wire.inbox.put(server({"type": "chat/delta", "turnId": TURN, "content": "x"}, seq=9))
+        value = receive_next(port)
+        assert value["params"]["action"]["type"] == "chat/delta"
+        with pytest.raises(TimeoutError):
+            port.receive(timeout=0.05)
+        assert port.counts["host_notifications"] == 2 and port.counts["reverse_requests"] == 1
+        errors = [row for row in wire.sent if "error" in row]
+        assert errors == [{"jsonrpc": "2.0", "id": 77, "error": {"code": live.METHOD_NOT_FOUND, "message": "Method not found"}}]
+        capture = port.handshake_capture()
+        assert capture["host_notification_methods"] == {"resourceRead": 1, "root/sessionAdded": 1,
+                                                        "root/sessionSummaryChanged": 1}
+        assert "PRIVATE" not in json.dumps(capture)
+    finally:
+        port.terminate(timeout=1)
+
+
+def test_a_thirty_request_turn_completes_through_the_port_with_broadcasts_mid_turn(tmp_path):
+    import ghcp_ahp_live_client as client_module
+    import ghcp_ahp_live_served as served
+    import ghcp_ahp_token_ledger as ledger
+    from .test_ghcp_ahp_live_client import BUDGET, TASK, Outputs, Reader, observer_rows, thirty_request_turn
+    class Table:
+        reaped = {}
+
+        def hold(self, timeout):
+            return {"held_processes": 0}
+
+        def kill_all(self, timeout):
+            return True
+    wire = FakeWire(snapshot_replies())
+    port, clock = make_port(wire, processes=Table())
+    port.initialize(tmp_path.as_uri())
+    spool = tmp_path / "spool"
+    spool.mkdir(mode=0o700)
+    book = ledger.TokenLedger(tmp_path / "token-ledger.json", BUDGET, [TASK], profile=client_module.PROFILE, synthetic=True)
+    task = client_module.LiveTaskClient(port, port.session, port.chat, authenticated=True, spool=spool, outputs=Outputs(),
+                                        token_ledger=book, task_id=TASK, served=served.ServedSettings(Reader(observer_rows())),
+                                        clock=clock, credential=CANARY)
+    try:
+        assert task.accept(port.receive(timeout=1))
+        assert task.send_turn(TURN, PROMPT)
+        injected = 0
+        for number, frame in enumerate(thirty_request_turn().frames):
+            frame["params"]["channel"] = CHAT
+            wire.inbox.put(frame)
+            if number % 10 == 1:
+                injected += 1
+                wire.inbox.put(broadcast("root/sessionSummaryChanged", session=port.session, changes={"status": 2}))
+                wire.inbox.put(broadcast("root/sessionAdded", summary={"resource": port.session}))
+                wire.inbox.put({"jsonrpc": "2.0", "id": "reverse-" + str(number), "method": "x/unknown", "params": {}})
+        while task.status == "open":
+            task.accept(receive_next(port))
+            if task.completed and not task.active:
+                task.finish()
+        assert task.status == "completed" and task.reason == "completed", task.reason
+        assert injected >= 10 and len(task.tools) == 30
+        assert port.counts["host_notifications"] == 2 * injected and port.counts["reverse_requests"] == injected
+    finally:
+        port.terminate(timeout=1)
+
+
+def test_a_resolved_auto_review_preset_is_refused_before_create_session(tmp_path):
+    replies = snapshot_replies()
+    replies["resolveSessionConfig"] = {"values": {"codex.permissionsPreset": "auto-review",
+                                                  "codex.approvalPolicy": "on-request"}}
+    wire = FakeWire(replies)
+    port, _ = make_port(wire)
+    with pytest.raises(Refused, match="^management_default_policy_readback_refused$"):
+        port.initialize(tmp_path.as_uri())
+    assert [row["method"] for row in wire.sent] == ["initialize", "authenticate", "resolveSessionConfig"]
+    replies["resolveSessionConfig"] = {"values": {"codex.permissionsPreset": "default", "codex.webSearchMode": "live"}}
+    port, _ = make_port(FakeWire(replies))
+    with pytest.raises(Refused, match="^management_default_policy_readback_refused$"):
+        port.initialize(tmp_path.as_uri())
+
+
+def test_sol_is_advertised_only_from_the_latest_codex_catalog(tmp_path):
+    wire = FakeWire(snapshot_replies())
+    port, _ = make_port(wire)
+    port.initialize(tmp_path.as_uri())
+    try:
+        assert port.sol_advertised() is False  # The initialize snapshot carries no models yet.
+        agent = {"provider": "codex", "models": [{"id": DESIRED_MODEL["id"]}, {"id": "@provider=vscode-proxy:gpt-5.6"}]}
+        wire.inbox.put(server({"type": "root/agentsChanged", "agents": [agent]}, seq=3, channel=ROOT_CHANNEL))
+        for _ in range(200):
+            if port.sol_advertised():
+                break
+            threading.Event().wait(0.01)
+        assert port.sol_advertised() is True
+        agent["models"] = [{"id": "@provider=vscode-proxy:gpt-5.6"}]
+        wire.inbox.put(server({"type": "root/agentsChanged", "agents": [agent]}, seq=4, channel=ROOT_CHANNEL))
+        for _ in range(200):
+            if not port.sol_advertised():
+                break
+            threading.Event().wait(0.01)
+        assert port.sol_advertised() is False
+        assert port.handshake_capture()["advertised"]["model_status"] == "absent"
     finally:
         port.terminate(timeout=1)

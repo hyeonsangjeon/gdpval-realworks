@@ -12,6 +12,12 @@ Rules (owner decision D3; 1 credit = $0.01):
   task can still have unseen provider work after the stop.
 - A missing, duplicated, foreign or unverifiable receipt is unknown spend:
   refuse to start (``live_budget_receipt_*``).
+- An earlier receipt whose outcome is not ``task_recorded`` is a systemic
+  stop: no later task may start (``live_budget_earlier_systemic_stop``). This
+  does not depend on fail-fast having cancelled the job.
+- An earlier task that sent a turn with no known estimate, or whose ledger
+  has any issue other than the task cap, is unknown spend
+  (``live_budget_unknown_spend``), never a 500-credit allowance.
 - Refuse to start with less than 300 credits left (``live_budget_exhausted``).
 - The ledger for the new task gets task_credits 3,000 and, as its
   "five_task" (all-tasks) cap, what is left of the dispatch. Reaching that is
@@ -39,7 +45,11 @@ DISPATCH_CREDITS = 6000
 ALLOWANCE_CREDITS = 500
 LONG_TIER_ALLOWANCE_CREDITS = 2200
 MIN_START_CREDITS = 300
-USAGE_TIMEOUT_SECONDS = 600
+# The ledger's largest allowed gap (Budget.parse accepts 1..1200). Usage comes
+# only after a response completes, so one long max-effort response must not
+# look like missing usage; the 1,800 s task limit stays the hard stop.
+USAGE_TIMEOUT_SECONDS = 1200
+LEDGER_TASK_CAP = "token_ledger_task_limit"
 CACHE_WRITE_BASIS = "uncached_input"
 PROFILE = "default_policy_unpatched"
 MAX_RECEIPT_BYTES = 16 * 1024 * 1024
@@ -90,6 +100,7 @@ def verify_receipt(value, task_id, run):
     """Reprice and bind one earlier receipt to this run and task; refuse otherwise."""
     _require(type(value) is dict and value.get("schema") == RECEIPT_SCHEMA and value.get("task_id") == task_id
              and value.get("run") == run and value.get("mode") in {"paid", "rehearsal"}, "live_budget_receipt_refused")
+    _require(value.get("outcome") == "task_recorded", "live_budget_earlier_systemic_stop")
     receipt = value.get("token_ledger")
     if receipt is None:
         # Refused before the ledger existed: no turn can have been sent.
@@ -106,6 +117,9 @@ def verify_receipt(value, task_id, run):
     _require(value.get("turn_sent") is sent, "live_budget_receipt_refused")
     known = receipt.get("known_estimated_microcredits")
     _require(known is None or (type(known) is int and known >= 0), "live_budget_receipt_refused")
+    issues = receipt.get("issues") or []
+    _require(not (sent and known is None) and all(issue == LEDGER_TASK_CAP for issue in issues),
+             "live_budget_unknown_spend")
     completed = (receipt.get("stopped_reason") == "completed" and receipt.get("closed") is True
                  and not receipt.get("issues") and known is not None)
     allowance = allowance_microcredits(receipt) if sent and not completed else 0
