@@ -22,7 +22,7 @@ export default function RubricCoverageCard({ wow, totalItems, delay = 0 }: Props
     RUBRIC_ITEMS_DESCRIBED,
   )
   const itemsLabel = totalItems && totalItems > 0
-    ? ` across ~${totalItems.toLocaleString()} items`
+    ? ` across ~${totalItems.toLocaleString('en-US')} items`
     : ''
   const claim = "OpenAI's task-level binary captures only {0, 33, 67, 100}%."
   const sub = reading.fraction === null

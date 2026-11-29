@@ -13,6 +13,25 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-29: Dashboard UI text is English until multi-language support lands. Every string a viewer meets on `/`,
+  `/experiments`, `/experiments/:id` and `/grades/:gradeId` (visible text, `title` tooltips, screen-reader text) is
+  now English; the Notes articles (`/notes`, `/notes/:slug`) stay Korean. #821 had put Korean on the exp042 pages
+  (composition panel, grade card, Trends tooltip, cross-run retry note), and the cost card and cells, the failure
+  reasons, the never-uploaded-files note, the theme toggle and the loading text were Korean before that. The cost
+  states keep their three meanings under new words: 「기록 없음」 is `Not recorded` (no receipt; not $0), 「미확정」 is
+  `Unpriced` (a receipt exists and something in it is unpriced), and 「미채점」/「미실행」 are `Not graded`/`Not run` (the work
+  never happened). The Related Notes card on an experiment page shows English lens labels and titles from
+  `src/data/relatedNoteLabels.ts`; `journalLinks.ts` and the linked articles are unchanged. The footer's
+  `Data generated` time no longer follows the browser locale (a Korean browser printed it in Korean): it reads
+  `YYYY-MM-DD HH:MM:SS UTC`, and token and rubric-item counts are formatted as `en-US`. The cost card's
+  `data-cost-stat` test hooks are slugs (`total`, `avg`, `per_deliverable`, …) instead of the visible labels. On a
+  phone the composition table keeps each cell on one line and scrolls sideways; it used to wrap the solve dates. The
+  cost, failure-reason, deliverable-link and composed-entry tests move with the strings; the new
+  `dashboard-ui-is-english.test.mjs` fails on Hangul in dashboard source or on a `toLocaleString()` with no locale,
+  and the composed-entry and build-provenance browser runs now load under a `ko-KR` locale and check that no Korean
+  renders. No grading input, grader seal, workflow, experiment YAML or Notes file changes; comments in
+  `batch-runner/core` that quote the old label 「재시도」 (now `Retry`) are left as written.
+
 - 2026-11-29: GPT-5.6 Sol's 220 tasks are one dashboard entry, `exp042_sol_full220`, composed offline (no model
   call, no HuggingFace write, no workflow) from `exp037_sol_first25` + `exp039_sol_next98` + `exp040_sol_last97`, with
   `exp041_sol_retry10`'s rows replacing the ten Azure-side failures (4 from exp039, 6 from exp040) by the rule

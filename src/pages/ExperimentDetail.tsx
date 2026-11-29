@@ -70,7 +70,8 @@ import {
   summaryTotalCell,
 } from '../lib/cost'
 import { fmtScore } from '../lib/format'
-import { getJournalLinksForExperiment, lensLabels } from '../data/journalLinks'
+import { getJournalLinksForExperiment } from '../data/journalLinks'
+import { relatedNoteLensLabels, relatedNoteTitle } from '../data/relatedNoteLabels'
 
 /**
  * Shown instead of download links on a run that never uploaded.
@@ -78,18 +79,18 @@ import { getJournalLinksForExperiment, lensLabels } from '../data/journalLinks'
  * Mirrored in scripts/__tests__/a-file-that-never-published-is-not-a-broken-link.browser.mjs.
  */
 const DELIVERABLES_NOT_PUBLISHED_NOTE =
-  '이 실행은 허브에 올리지 않았습니다 — 파일은 실행 아티팩트에 있고 내려받을 주소가 없습니다'
+  'This run was not uploaded to the hub — the files are in the run artifact and have no download URL'
 
 /** On a composed report, `retried_count` keeps step 6's meaning: retries inside one run. */
 const RETRIED_COMPOSED_TITLE =
-  '실행 안의 재시도만 셉니다. 다른 실행이 다시 푼 과제는 위 구성 표에 있습니다.'
+  'Counts only retries inside one run. Tasks another run re-solved are in the composition table on this page.'
 
 /** "a 9 · b 1": counts of each value, most frequent first. */
 function countsText(values: string[]): string {
   const counts = new Map<string, number>()
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
   return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'))
     .map(([v, n]) => `${v} ${n}`)
     .join(' · ')
 }
@@ -240,8 +241,8 @@ function ExperimentDetail() {
   const gradingCosts = useMemo(() => {
     const receipts = new Map<string, CostReceipt>()
     // Which tasks a judge actually looked at. A task missing from this set was
-    // never graded (미채점); a task in it with no receipt was graded without a
-    // cost record (기록 없음). Collapsing the two would misreport both.
+    // never graded (`Not graded`); a task in it with no receipt was graded without a
+    // cost record (`Not recorded`). Collapsing the two would misreport both.
     const attempted = new Set<string>()
     for (const task of gradeRow?.tasks ?? []) {
       attempted.add(task.task_id)
@@ -413,7 +414,7 @@ function ExperimentDetail() {
           <button
             onClick={toggleTheme}
             className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-all"
-            title={isDark ? '라이트 모드' : '다크 모드'}
+            title={isDark ? 'Light mode' : 'Dark mode'}
           >
             {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
@@ -525,8 +526,8 @@ function ExperimentDetail() {
                 <BookOpen className="w-4 h-4 text-emerald-500" />
                 <h3 className="text-sm font-semibold text-dash-heading">Related Notes</h3>
               </div>
-              <Link to="/notes" className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted hover:text-emerald-500 transition-colors">
-                모든 기록 <ArrowRight className="w-3 h-3" />
+              <Link to="/notes" hrefLang="ko" className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted hover:text-emerald-500 transition-colors">
+                All notes <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
             <div className="grid md:grid-cols-2">
@@ -534,11 +535,12 @@ function ExperimentDetail() {
                 <Link
                   key={article.slug}
                   to={`/notes/${article.slug}`}
+                  hrefLang="ko"
                   className={`group px-4 py-4 hover:bg-dash-card-hover transition-colors ${index % 2 === 0 ? 'md:border-r md:border-dash-border' : ''} ${index >= 2 ? 'border-t border-dash-border' : index === 1 ? 'border-t md:border-t-0 border-dash-border' : ''}`}
                 >
-                  <div className="text-[10px] text-dash-text-muted mb-1.5">{lensLabels[article.lens]}</div>
+                  <div className="text-[10px] text-dash-text-muted mb-1.5">{relatedNoteLensLabels[article.lens]}</div>
                   <div className="flex items-start justify-between gap-3">
-                    <h4 className="text-xs font-medium text-dash-heading leading-relaxed group-hover:text-emerald-500 transition-colors">{article.title}</h4>
+                    <h4 className="text-xs font-medium text-dash-heading leading-relaxed group-hover:text-emerald-500 transition-colors">{relatedNoteTitle(article.slug)}</h4>
                     <ArrowRight className="w-3 h-3 text-dash-text-faint flex-shrink-0 mt-0.5" />
                   </div>
                 </Link>
@@ -666,7 +668,7 @@ function ExperimentDetail() {
                   { label: 'P50 Tool Time', value: formatDuration(report.agentic_metrics.p50_tool_time_ms) },
                   { label: 'P95 Tool Time', value: formatDuration(report.agentic_metrics.p95_tool_time_ms) },
                   { label: 'Usage Coverage', value: `${report.agentic_metrics.usage_coverage_pct.toFixed(1)}%` },
-                  { label: 'Cached Tokens', value: report.agentic_metrics.total_cached_tokens.toLocaleString() },
+                  { label: 'Cached Tokens', value: report.agentic_metrics.total_cached_tokens.toLocaleString('en-US') },
                   { label: 'Capability Misses', value: report.agentic_metrics.total_capability_misses },
                   { label: 'Conservative Cost', value: `$${report.agentic_metrics.conservative_cost_usd.toFixed(4)}` },
                 ].map((metric) => (
@@ -768,10 +770,9 @@ function ExperimentDetail() {
                 const c = report.file_generation.composition
                 return (
                   <p className="mt-2 text-[10px] leading-snug text-dash-text-muted" data-testid="file-generation-composed-note">
-                    구성값: 첫 시도 {readFileGenerationCount(c.first_attempt.files_succeeded)}건 성공(필요{' '}
-                    {readFileGenerationCount(c.first_attempt.needs_files_total)}건)에,{' '}
-                    {shortPartId(c.retry.part)} 재시도가 {readFileGenerationCount(c.retry.files_succeeded)}건을
-                    더했습니다. 220행에서 다시 센 값과 같습니다.
+                    Composition: first attempt {readFileGenerationCount(c.first_attempt.files_succeeded)} succeeded ({readFileGenerationCount(c.first_attempt.needs_files_total)}{' '}
+                    required), and the {shortPartId(c.retry.part)} retry added {readFileGenerationCount(c.retry.files_succeeded)}. A recount
+                    over the 220 rows gives the same.
                   </p>
                 )
               })()}
@@ -1221,7 +1222,7 @@ function ExperimentDetail() {
               data-testid="failure-breakdown"
             >
               <span className="text-dash-text-muted">
-                실패 {failureBreakdown.failed}건 · 기록된 원인
+                {failureBreakdown.failed} failed · recorded reasons
               </span>
               {failureBreakdown.byCategory.map(({ category, count }) => (
                 <span
@@ -1246,7 +1247,7 @@ function ExperimentDetail() {
                   data-failure-uncategorised={failureBreakdown.uncategorised}
                   title={NO_REASON_RECORDED}
                 >
-                  원인 미기록 {failureBreakdown.uncategorised}
+                  reason not recorded {failureBreakdown.uncategorised}
                 </span>
               )}
             </div>
@@ -1285,14 +1286,14 @@ function ExperimentDetail() {
                     onClick={() => handleSort('problem_solving_cost')}
                     title={COST_ESTIMATE_NOTE}
                   >
-                    문제 풀이 비용
+                    {COST_FIELD_LABELS.problem_solving_cost}
                   </th>
                   <th
                     className="px-3 py-2 text-right cursor-pointer whitespace-nowrap"
                     onClick={() => handleSort('grading_cost')}
                     title={COST_ESTIMATE_NOTE}
                   >
-                    채점 비용
+                    {COST_FIELD_LABELS.grading_cost}
                   </th>
                   {report.execution_metrics && (
                     <th className="px-3 py-2 text-right cursor-pointer" onClick={() => handleSort('task_wall_time_ms')}>
@@ -1425,7 +1426,7 @@ function ComposedEntryPanel({
   const cwr = composite?.with_retry ?? null
   const supersededByPart = parts
     .filter((p) => p.rows_superseded > 0)
-    .map((p) => `${shortPartId(p.experiment_id)} ${p.rows_superseded}건`)
+    .map((p) => `${shortPartId(p.experiment_id)} ${p.rows_superseded}`)
     .join(' · ')
   const causes = countsText(composition.retry_replaces.map((r) => r.replaced_cause))
   const readout = readoutUrl(meta)
@@ -1449,26 +1450,26 @@ function ComposedEntryPanel({
     >
       <div className="px-4 py-3 border-b border-dash-border">
         <h3 className="text-sm font-semibold text-dash-heading">
-          구성 — 실행 {parts.length}개로 채운 {summary.total_tasks}문제 측정
+          Composition — a {summary.total_tasks}-task measurement filled from {parts.length} runs
         </h3>
         <p className="text-[11px] text-dash-text-muted mt-0.5">
-          한 번에 돌린 실행이 아닙니다. 첫 시도 단계에 Azure 쪽 오류를 다시 푼 실행을 겹쳤습니다.
+          This is not a single run. A run that re-solved the Azure-side errors was overlaid on the first-attempt stages.
         </p>
       </div>
       <div className="p-4 space-y-3 text-xs">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs" data-testid="composition-parts">
+          <table className="w-full text-xs whitespace-nowrap" data-testid="composition-parts">
             <thead>
               <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
-                <th className="py-1.5 pr-3 text-left">실행</th>
-                <th className="py-1.5 pr-3 text-left">역할</th>
-                <th className="py-1.5 pr-3 text-right">문제</th>
-                <th className="py-1.5 pr-3 text-right">쓴 행</th>
-                <th className="py-1.5 pr-3 text-right">대체된 행</th>
-                <th className="py-1.5 pr-3 text-left">풀이 날짜</th>
-                <th className="py-1.5 pr-3 text-left">러너 이미지</th>
-                <th className="py-1.5 pr-3 text-left">데이터셋</th>
-                <th className="py-1.5 text-left">채점</th>
+                <th className="py-1.5 pr-3 text-left">Run</th>
+                <th className="py-1.5 pr-3 text-left">Role</th>
+                <th className="py-1.5 pr-3 text-right">Tasks</th>
+                <th className="py-1.5 pr-3 text-right">Rows used</th>
+                <th className="py-1.5 pr-3 text-right">Rows superseded</th>
+                <th className="py-1.5 pr-3 text-left">Solve date</th>
+                <th className="py-1.5 pr-3 text-left">Runner image</th>
+                <th className="py-1.5 pr-3 text-left">Dataset</th>
+                <th className="py-1.5 text-left">Grading</th>
               </tr>
             </thead>
             <tbody>
@@ -1498,7 +1499,7 @@ function ComposedEntryPanel({
                       data-testid="composition-grade-link"
                       className="text-emerald-500 hover:text-emerald-400"
                     >
-                      채점 카드
+                      Grade card
                     </Link>
                   </td>
                 </tr>
@@ -1508,32 +1509,33 @@ function ComposedEntryPanel({
         </div>
         <div className="space-y-1" data-testid="composition-figures">
           <p className="text-dash-text">
-            완료: 첫 시도 {fa.success_count}/{fa.total_tasks} ({fa.success_rate_pct}%) → 재시도 반영{' '}
+            Success: first attempt {fa.success_count}/{fa.total_tasks} ({fa.success_rate_pct}%) → with retry{' '}
             {wr.success_count}/{wr.total_tasks} ({wr.success_rate_pct}%)
           </p>
           {cfa && cwr && (
             <>
               <p className="text-dash-text">
-                판정 과제 평균: 첫 시도 {fixed(cfa.avg_score_pct)} ({cfa.graded_tasks}개 판정) → 재시도 반영{' '}
-                {fixed(cwr.avg_score_pct)} ({cwr.graded_tasks}개 판정)
+                Judged-only average: first attempt {fixed(cfa.avg_score_pct)} ({cfa.graded_tasks} judged) → with retry{' '}
+                {fixed(cwr.avg_score_pct)} ({cwr.graded_tasks} judged)
               </p>
               <p className="text-[11px] text-dash-text-muted">
-                {cwr.total_tasks} 고정 평균(판정 못 받은 과제를 0점으로 넣은 값):{' '}
-                {fixed(cfa.avg_score_pct_fixed_denominator)} → {fixed(cwr.avg_score_pct_fixed_denominator)} — 대시보드
-                점수와 바로 비교하지 않습니다.
+                {cwr.total_tasks}-task fixed average (unjudged tasks counted as 0):{' '}
+                {fixed(cfa.avg_score_pct_fixed_denominator)} → {fixed(cwr.avg_score_pct_fixed_denominator)} — do not compare it
+                directly with dashboard scores.
               </p>
             </>
           )}
-          <p className="text-[11px] text-dash-text-secondary">이 항목의 대표값은 재시도 반영입니다.</p>
+          <p className="text-[11px] text-dash-text-secondary">The with-retry figures are this entry's headline.</p>
         </div>
         <div data-testid="composition-superseded" className="text-dash-text-secondary leading-relaxed">
           <p>
-            대체된 첫 시도 {composition.superseded_attempt_rows}건 ({supersededByPart}), 원인 {causes}. 이 첫 시도들의
-            기록과 장부 금액은 부모 실행과 리드아웃에 남고, 아래 비용 표의 시도 {composition.attempt_rows}행에는 이{' '}
-            {composition.superseded_attempt_rows}행의 영수증이 들어 있습니다.
+            {composition.superseded_attempt_rows} superseded first attempt{composition.superseded_attempt_rows === 1 ? '' : 's'} ({supersededByPart}),
+            causes: {causes}. Their records and booked amounts stay in the parent runs and the readout; the{' '}
+            {composition.attempt_rows} attempt rows in the cost card below include the receipts for these{' '}
+            {composition.superseded_attempt_rows} row{composition.superseded_attempt_rows === 1 ? '' : 's'}.
           </p>
           <details className="mt-1">
-            <summary className="cursor-pointer text-[11px] text-dash-text-muted">대체된 {composition.retry_replaces.length}문제</summary>
+            <summary className="cursor-pointer text-[11px] text-dash-text-muted">{composition.retry_replaces.length} superseded task{composition.retry_replaces.length === 1 ? '' : 's'}</summary>
             <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-dash-text-muted">
               {composition.retry_replaces.map((r) => (
                 <li key={r.task_id}>
@@ -1544,11 +1546,11 @@ function ComposedEntryPanel({
           </details>
         </div>
         <p data-testid="composition-money" className="text-dash-text-secondary leading-relaxed">
-          장부 금액은 기준이 둘이라 이 화면에서 더하지 않습니다:{' '}
+          Booked amounts are on two bases, so this page does not add them:{' '}
           {Object.entries(composition.booking_bases)
             .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
             .join(', ')}
-          . 장부는 승인 한도를 지키는 금액이지 청구서가 아닙니다. 기준별 금액은{' '}
+          . A booked amount keeps a run within its approval limit; it is not a bill. The amounts per basis are in the{' '}
           {readout ? (
             <a
               data-testid="composition-readout-link"
@@ -1557,31 +1559,31 @@ function ComposedEntryPanel({
               rel="noopener noreferrer"
               className="text-emerald-500 hover:text-emerald-400 underline"
             >
-              리드아웃
+              readout
             </a>
-          ) : '리드아웃'}
-          에서 보세요.
+          ) : 'readout'}
+          .
         </p>
         <div data-testid="composition-environment" className="text-dash-text-secondary leading-relaxed">
           <p>
-            러너 이미지:{' '}
+            Runner images:{' '}
             {parts.map((p) => `${shortPartId(p.experiment_id)} ${p.runner_image ?? '—'}`).join(' · ')}
           </p>
           {environmentNotes.map((p) => (
             <p key={p.experiment_id} className="text-amber-500/90">
-              재시도 실행({shortPartId(p.experiment_id)})은 부모 실행과 다른 러너 이미지에서 돌았습니다. 차이가 점수를
-              바꿨는지는 재지 않았습니다(리드아웃 「환경 차이」).
+              The retry run ({shortPartId(p.experiment_id)}) ran on a different runner image from its parent runs. Whether the
+              difference changed the score was not measured (see the readout's section on environment differences).
             </p>
           ))}
         </div>
         <p data-testid="composition-bases" className="text-dash-text-muted leading-relaxed">
-          과제당 값(지연·섹터·파일 생성)은 겹친 뒤의 {summary.total_tasks}행으로, 실행 합계(소요 시간 {meta.duration}, 비용
-          영수증)는 실행 {parts.length}개 전부(시도 {composition.attempt_rows}행)로 셉니다. 소요 시간은 실행 {parts.length}개의
-          실행 시간을 더한 값이고 연속 실행이 아닙니다.
+          Per-task figures (latency, sector, file generation) count the {summary.total_tasks} rows after the overlay; run totals
+          (duration {meta.duration}, cost receipts) count all {parts.length} runs ({composition.attempt_rows} attempt rows). The
+          duration is the sum of the {parts.length} runs' wall times, not one continuous run.
         </p>
         <p className="text-dash-text-muted">
-          서술 없음 — 각 실행의 서술은 자기 단계만 설명하므로 옮기지 않았습니다. Retried {summary.retried_count}은 실행
-          안의 재시도만 셉니다.
+          No narrative — each run's narrative describes only its own stage, so none was carried over. Retried
+          ({summary.retried_count}) counts only retries inside one run.
         </p>
       </div>
     </motion.section>
@@ -1592,7 +1594,7 @@ function ComposedEntryPanel({
  * Run-level cost, both fields side by side.
  *
  * Always rendered, including for the runs that predate cost instrumentation:
- * an experiment that recorded nothing has to say 기록 없음 out loud, because a
+ * an experiment that recorded nothing has to say `Not recorded` out loud, because a
  * hidden card and a $0 card are equally easy to misread as "this was free".
  */
 interface ComposedCostNote {
@@ -1619,6 +1621,8 @@ function CostSummaryCard({
   /** A composed report: both columns count every attempt row, superseded ones included. */
   composedNote?: ComposedCostNote | null
 }) {
+  // A composed report's receipts cover every attempt row (exp042: 220 tasks, 230 rows), so its counts are rows.
+  const unit = composedNote ? 'attempt row' : 'task'
   const columns = [
     {
       field: 'problem_solving_cost' as const,
@@ -1641,7 +1645,7 @@ function CostSummaryCard({
       <div className="px-4 py-3 border-b border-dash-border flex items-center justify-between gap-3 flex-wrap">
         <h3 className="text-sm font-semibold text-dash-heading flex items-center gap-2">
           <Receipt className="h-4 w-4 text-sky-500" />
-          비용
+          Cost
         </h3>
         <span className="text-[10px] text-dash-text-muted" data-testid="cost-estimate-note">
           {COST_ESTIMATE_NOTE}
@@ -1649,10 +1653,11 @@ function CostSummaryCard({
       </div>
       {composedNote && (
         <p className="px-4 pt-3 text-[10px] leading-snug text-dash-text-muted" data-testid="cost-composed-note">
-          두 열 모두 시도 {composedNote.attemptRows}행의 영수증입니다: 과제 {composedNote.totalTasks}행 + 대체된 첫 시도{' '}
-          {composedNote.supersededRows}행. 실패한 시도의 비용은 총액에서 빼지 않았습니다(풀이 실패 시도{' '}
-          {composedNote.failedAttempts ?? '—'}건 = 지금도 실패인 과제 {composedNote.stillFailing} + 대체된 첫 시도{' '}
-          {composedNote.supersededRows}). 원장은 실행마다 따로 있어 하나로 적지 않습니다.
+          Both columns are receipts for {composedNote.attemptRows} attempt rows: {composedNote.totalTasks} task rows +{' '}
+          {composedNote.supersededRows} superseded first attempt{composedNote.supersededRows === 1 ? '' : 's'}. Failed attempts'
+          costs are not subtracted from the totals (failed solve attempts {composedNote.failedAttempts ?? '—'} = tasks still
+          failing {composedNote.stillFailing} + superseded first attempts {composedNote.supersededRows}). Each run keeps its own
+          ledger, so no combined ledger is listed.
         </p>
       )}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -1672,8 +1677,8 @@ function CostSummaryCard({
                   className="text-xs text-dash-text-faint leading-relaxed"
                   data-cost-state="absent"
                 >
-                  기록 없음 — 이 실행에는 비용 기록이 없습니다. $0이 아니라, 얼마가 들었는지
-                  알 수 없다는 뜻입니다.
+                  Not recorded — this run has no cost record. This is not $0; the amount is
+                  unknown.
                 </p>
                 {/* A run can leave no receipt and still leave a ledger of
                     tokens. Withholding the reconstruction here would say
@@ -1688,10 +1693,10 @@ function CostSummaryCard({
                     <p
                       className={`text-xs mt-2 font-mono ${costCellClass(cell)}`}
                       title={cell.title}
-                      data-cost-stat="되짚은 값"
+                      data-cost-stat="derived"
                       data-cost-state={cell.state}
                     >
-                      되짚은 값 {cell.text}
+                      Reconstructed: {cell.text}
                     </p>
                   )
                 })()}
@@ -1699,30 +1704,30 @@ function CostSummaryCard({
             ) : (
               <div className="space-y-1 text-xs">
                 {[
-                  { label: '총액', cell: summaryTotalCell(summary, field) },
+                  { stat: 'total', label: 'Total', cell: summaryTotalCell(summary, field, unit) },
                   // Directly under the total, so the two are read together:
                   // the run recorded nothing, and this is what its tokens
                   // priced to anyway. Apart, either one alone misleads.
                   ...(derivedCost
-                    ? [{ label: '되짚은 값', cell: derivedTotalCell(derivedCost) }]
+                    ? [{ stat: 'derived', label: 'Reconstructed', cell: derivedTotalCell(derivedCost) }]
                     : []),
-                  { label: '평균', cell: summaryStatCell(summary.avg_cost_usd) },
-                  { label: '중앙값', cell: summaryStatCell(summary.median_cost_usd) },
-                  { label: 'P95', cell: summaryStatCell(summary.p95_cost_usd) },
-                  { label: '최대', cell: summaryStatCell(summary.max_cost_usd) },
+                  { stat: 'avg', label: 'Average', cell: summaryStatCell(summary.avg_cost_usd) },
+                  { stat: 'median', label: 'Median', cell: summaryStatCell(summary.median_cost_usd) },
+                  { stat: 'p95', label: 'P95', cell: summaryStatCell(summary.p95_cost_usd) },
+                  { stat: 'max', label: 'Max', cell: summaryStatCell(summary.max_cost_usd) },
                   ...(field === 'problem_solving_cost'
-                    ? [{ label: '성공 결과물 1건당', cell: perDeliverableCell(summary) }]
+                    ? [{ stat: 'per_deliverable', label: 'Per successful deliverable', cell: perDeliverableCell(summary) }]
                     : []),
-                ].map(({ label, cell }) => (
+                ].map(({ stat, label, cell }) => (
                   <div
-                    key={label}
+                    key={stat}
                     className="flex justify-between gap-2 border-b border-dash-border-subtle py-1 last:border-0"
                   >
                     <span className="text-dash-text-muted">{label}</span>
                     <span
                       className={`font-mono ${costCellClass(cell)}`}
                       title={cell.title}
-                      data-cost-stat={label}
+                      data-cost-stat={stat}
                       data-cost-state={cell.state}
                     >
                       {cell.text}
@@ -1731,25 +1736,25 @@ function CostSummaryCard({
                 ))}
                 {/* Failed work costs money. It sits beside the total, not inside it. */}
                 {(() => {
-                  const failedCell = failedTaskCostCell(summary)
+                  const failedCell = failedTaskCostCell(summary, unit)
                   return (
                     <div className="flex justify-between gap-2 py-1">
-                      <span className="text-dash-text-muted">실패 작업 비용</span>
+                      <span className="text-dash-text-muted">Failed-task cost</span>
                       <span
                         className="font-mono text-amber-400"
-                        title={`${COST_FIELD_LABELS[field]}: 실패한 작업에도 비용이 들었습니다. 총액에서 빼지 않았습니다. · ${failedCell.title}`}
-                        data-cost-stat="실패 작업 비용"
+                        title={`${COST_FIELD_LABELS[field]}: failed tasks cost money too. That cost is not subtracted from the total. · ${failedCell.title}`}
+                        data-cost-stat="failed"
                         data-cost-state={failedCell.state}
                       >
-                        {summary.failed_task_count}건 · {failedCell.text}
+                        {summary.failed_task_count} {unit}{summary.failed_task_count === 1 ? '' : 's'} · {failedCell.text}
                       </span>
                     </div>
                   )
                 })()}
                 <div className="flex justify-between gap-2 py-1 text-[11px]">
-                  <span className="text-dash-text-muted">기록 범위</span>
+                  <span className="text-dash-text-muted">Receipt coverage</span>
                   <span className="font-mono text-dash-text-secondary">
-                    {summary.receipt_tasks} / {summary.total_tasks}건 ({summary.coverage_pct}%)
+                    {summary.receipt_tasks} / {summary.total_tasks} {unit}{summary.total_tasks === 1 ? '' : 's'} ({summary.coverage_pct}%)
                   </span>
                 </div>
                 {(() => {
@@ -1759,7 +1764,7 @@ function CostSummaryCard({
                   const reasons = missingReasonText(summary.missing_reasons)
                   if (!reasons) return null
                   return (
-                    <p className="text-[11px] text-amber-400/80 pt-1">미가격 사유: {reasons}</p>
+                    <p className="text-[11px] text-amber-400/80 pt-1">Why unpriced: {reasons}</p>
                   )
                 })()}
                 {ledger && (
@@ -1858,7 +1863,7 @@ function TaskDetailModal({
           </div>
           {part && (
             <div className="text-[10px] text-dash-text-muted font-mono break-all" data-testid="task-part">
-              Part: {part.experiment_id} ({roleLabel(part.role)}) · 데이터셋 개정판 {part.revision.slice(0, 8)}
+              Part: {part.experiment_id} ({roleLabel(part.role)}) · dataset revision {part.revision.slice(0, 8)}
             </div>
           )}
 
@@ -1901,9 +1906,9 @@ function TaskDetailModal({
                   { label: 'Tool Errors', value: agenticMetrics.tool_errors },
                   { label: 'Finalize Attempts', value: agenticMetrics.finalize_attempts },
                   { label: 'Finalize Corrections', value: agenticMetrics.finalize_required_corrections },
-                  { label: 'Input Tokens', value: agenticMetrics.input_tokens.toLocaleString() },
-                  { label: 'Output Tokens', value: agenticMetrics.output_tokens.toLocaleString() },
-                  { label: 'Cached Tokens', value: agenticMetrics.cached_tokens.toLocaleString() },
+                  { label: 'Input Tokens', value: agenticMetrics.input_tokens.toLocaleString('en-US') },
+                  { label: 'Output Tokens', value: agenticMetrics.output_tokens.toLocaleString('en-US') },
+                  { label: 'Cached Tokens', value: agenticMetrics.cached_tokens.toLocaleString('en-US') },
                   { label: 'Conservative Cost', value: `$${agenticMetrics.conservative_cost_usd.toFixed(4)}` },
                   { label: 'Usage Complete', value: agenticMetrics.usage_complete ? 'Yes' : 'No' },
                   { label: 'Terminal Category', value: agenticMetrics.terminal_error_category || 'none' },
@@ -1920,7 +1925,7 @@ function TaskDetailModal({
           {/* ── What this one task cost: to solve, and to grade ── */}
           <div className="border border-dash-border rounded-lg p-3" data-testid="task-cost">
             <div className="text-[10px] text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
-              <Receipt className="h-3 w-3" /> 비용
+              <Receipt className="h-3 w-3" /> Cost
             </div>
             <div className="space-y-2 text-xs">
               {([
@@ -1964,7 +1969,7 @@ function TaskDetailModal({
                           return (
                             <div
                               // Two stages that each had to retry are two rows
-                              // both labelled 재시도. The stage and retry kind
+                              // both labelled `Retry`. The stage and retry kind
                               // are what tell them apart, so they are the key.
                               key={componentKey(component)}
                               className="flex justify-between gap-2 text-[11px]"
@@ -1994,7 +1999,7 @@ function TaskDetailModal({
                             className="flex justify-between gap-2 text-[11px]"
                             data-cost-runtime={field}
                           >
-                            <span className="text-dash-text-muted">· 실행 환경</span>
+                            <span className="text-dash-text-muted">· Runtime</span>
                             <span
                               className="font-mono text-dash-text-secondary"
                               title={COST_ESTIMATE_NOTE}
@@ -2010,7 +2015,7 @@ function TaskDetailModal({
               })}
               {combinedCost && (
                 <div className="flex justify-between gap-2 border-t border-dash-border pt-2 mt-1">
-                  <span className="text-dash-text font-semibold">합계</span>
+                  <span className="text-dash-text font-semibold">Combined</span>
                   <span
                     className={`font-mono font-semibold ${costCellClass(combinedCost)}`}
                     title={combinedCost.title}
@@ -2060,7 +2065,7 @@ function TaskDetailModal({
                     benchmarkOutcome ? 'text-amber-300' : 'text-red-400'
                   }`}
                 >
-                  <XCircle className="h-3 w-3" /> 실패 원인
+                  <XCircle className="h-3 w-3" /> Failure reason
                 </div>
                 {category ? (
                   <div className="font-mono text-xs text-dash-text break-all">{category}</div>
@@ -2241,7 +2246,7 @@ function TaskDetailModal({
                         data-deliverable-unlinked={filename}
                       >
                         <span className="truncate">{filename}</span>
-                        <span className="text-[10px] ml-2 shrink-0">기록됨</span>
+                        <span className="text-[10px] ml-2 shrink-0">Recorded</span>
                       </div>
                     )
                   }

@@ -253,7 +253,7 @@ export default function TrendView({ experiments }: TrendViewProps) {
                   <td
                     className="px-4 py-2 text-dash-text-muted"
                     data-testid={exp.composed ? 'trend-composed-duration' : undefined}
-                    title={exp.composed ? `${exp.composed.parts}개 실행의 실행 시간을 더한 값이고, 연속 실행이 아닙니다.` : undefined}
+                    title={exp.composed ? `The sum of ${exp.composed.parts} runs' wall times, not one continuous run.` : undefined}
                   >
                     {exp.composed ? composedDurationLabel(exp.composed, exp.duration) : exp.duration}
                   </td>

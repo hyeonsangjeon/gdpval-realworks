@@ -506,7 +506,7 @@ test('a well-formed cost summary reaches the index unchanged', async () => {
 
 // Reproduced failure 1. `summaryTotalCell` gates on `estimated_cost_usd !==
 // null`, not on the status beside it, so this renders `$0.5000` as a settled
-// total while the corner of the same card reads 일부 기록됨. The figure is the
+// total while the corner of the same card reads `Partly recorded`. The figure is the
 // part people read.
 test('a partial run that names a total fails the build', async () => {
   const root = await scratchTree({

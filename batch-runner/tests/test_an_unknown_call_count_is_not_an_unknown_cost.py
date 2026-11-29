@@ -20,7 +20,7 @@ just never described the money.
 
 The cost of conflating them was not a rounding error. A completed run published
 `known_cost_usd: 0` across the board, and every surface downstream had to be
-taught not to read that as free: the dashboard falls back to `미확정`, the
+taught not to read that as free: the dashboard falls back to `Unpriced`, the
 report prints `no record`, and the run record carries a section explaining why
 `0.0` is not zero. The receipt was already built for the honest answer — a
 partial receipt's `known_cost_usd` is documented as *"the sum of what was

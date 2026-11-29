@@ -34,7 +34,7 @@
 // And one thing the display layer refuses: a derivation over zero priced calls
 // sums to 0.0 and arrives as a perfectly well-formed block. `≈ $0.0000` on
 // screen would say a run nobody could price was free — the exact sentence this
-// path was built to stop. It renders 되짚지 못함 instead.
+// path was built to stop. It renders `Not reconstructed` instead.
 //
 // The numbers below are not invented. They are what
 // `derive_run_cost.py --ledger` returned against exp034's own rows.
@@ -193,8 +193,8 @@ test('a derivation over zero priced calls does not render as a free run', () => 
 
   const cell = derivedTotalCell(empty)
   assert.equal(cell.isAmount, false)
-  assert.equal(cell.text, '되짚지 못함')
-  assert.match(cell.title, /비용이 0이라는 뜻이 아니라/)
+  assert.equal(cell.text, 'Not reconstructed')
+  assert.match(cell.title, /does not mean the cost was 0/)
   assert.doesNotMatch(cell.text, /\$/)
 })
 
@@ -204,8 +204,8 @@ test('a floor reads as at least, and an exact derivation as about', () => {
   assert.match(floor.text, /^≥ /)
   assert.match(floor.text, /12\.2683/)
   // The tooltip has to say whose number it is, in words a reader can check.
-  assert.match(floor.title, /실행이 스스로 남긴 금액이 아닙니다/)
-  assert.match(floor.title, /6건은 값을 매길 수 없어/)
+  assert.match(floor.title, /Not an amount the run recorded itself/)
+  assert.match(floor.title, /6 of 59 calls could not be priced/)
 
   const exact = derivedTotalCell(
     projectDerivedCost(

@@ -251,8 +251,8 @@ test('every kind has a label, including the one that names no limit', () => {
 test('the two readable kinds point at opposite fixes', () => {
   // The distinction is only worth carrying if the words differ in what to do.
   assert.notEqual(RATE_LIMIT_KIND_LABELS.token, RATE_LIMIT_KIND_LABELS.request)
-  assert.match(RATE_LIMIT_KIND_LABELS.token, /토큰/)
-  assert.match(RATE_LIMIT_KIND_LABELS.request, /자주|드물게/)
+  assert.match(RATE_LIMIT_KIND_LABELS.token, /token/i)
+  assert.match(RATE_LIMIT_KIND_LABELS.request, /often/i)
 })
 
 // ── The corpus this was found in ────────────────────────────────────────────
@@ -291,7 +291,8 @@ test('exp034 reads back as five throttled calls and three stopped answers', asyn
 })
 
 test('the note for an unrecorded reason says unrecorded, not unknown', () => {
-  // "알 수 없음" would read as a run that looked and could not tell. Nothing
+  // "unknown" would read as a run that looked and could not tell. Nothing
   // looked.
-  assert.match(NO_REASON_RECORDED, /기록/)
+  assert.match(NO_REASON_RECORDED, /not record/i)
+  assert.doesNotMatch(NO_REASON_RECORDED, /unknown/i)
 })

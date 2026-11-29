@@ -486,7 +486,7 @@ test('a run against a model with no published price stays partial, not not_run',
   // "so far it has cost nothing", which leaves the run with nothing measured.
   //
   // Nothing measured is not nothing done. Deciding the run's state from the
-  // amounts sent this past `partial` to `not_run`, which renders as 미채점
+  // amounts sent this past `partial` to `not_run`, which renders as `Not graded`
   // beside 17 graded tasks and 1784 calls.
   const unpriced = projectCostReceipt(unmeasured('partial', {
     model_calls: 114,
@@ -662,7 +662,7 @@ test('two retries in one task are one task in the component total', () => {
   // column exceed the number of tasks in the run.
   //
   // They are two rows, not one. Generation's retry and Self-QA's retry both
-  // display as 재시도, and folding them by that label summed a $0.15 charge
+  // display as `Retry`, and folding them by that label summed a $0.15 charge
   // into a $0.05 one and published `retry | $0.20 | 3 calls` — a row over two
   // stages that no reader can take apart again.
   const summary = summarizeCostReceipts([
@@ -976,9 +976,9 @@ test('the paths published grades actually carry are accepted', () => {
  * The dashboard's copy is TypeScript, so it is read as text rather than
  * imported. That is uglier than an import and worth it: a ninth reason added
  * to the schema fails here, at `node --test`, instead of reaching the screen
- * as an untranslated slug next to Korean.
+ * as an untranslated slug among English labels.
  */
-test('every reason the schema allows has a Korean label', async () => {
+test('every reason the schema allows has a display label', async () => {
   const { readFile } = await import('node:fs/promises');
   const root = new URL('../../', import.meta.url);
 
@@ -1070,7 +1070,7 @@ test('no summary at all stays no summary', () => {
 test('a run that is not complete may not name a total', () => {
   // What the dashboard does with this is the reason: `summaryTotalCell` gates
   // on `estimated_cost_usd !== null`, never on the status printed beside it,
-  // so $0.5000 renders as settled under a card corner reading 일부 기록됨.
+  // so $0.5000 renders as settled under a card corner reading `Partly recorded`.
   refuses(
     { status: 'partial', complete_tasks: 3, partial_tasks: 1 },
     /is partial but carries a total/,

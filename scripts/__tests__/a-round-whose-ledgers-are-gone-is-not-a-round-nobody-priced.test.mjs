@@ -199,7 +199,7 @@ test('the screen reads at least, not about, and says how many it could not price
  *
  * The receipt is `partial` because that is the state a Codex round leaves it
  * in and it is the interesting one: the run settled no amount, so the card
- * reads 기록 없음. Whether the round nonetheless has a priced floor to show is
+ * reads `Not recorded`. Whether the round nonetheless has a priced floor to show is
  * decided entirely by the file next to it.
  */
 function reportFixture() {

@@ -765,7 +765,7 @@ def test_two_retries_in_one_task_are_one_task_in_the_component_total():
     # column exceed the number of tasks in the run.
     #
     # They are two rows, not one. Generation's retry and Self-QA's retry both
-    # display as 재시도, and folding them by that label summed a $0.15 charge
+    # display as `Retry`, and folding them by that label summed a $0.15 charge
     # into a $0.05 one and published `retry | $0.20 | 3 calls` — a row over two
     # stages that no reader can take apart again.
     receipt = project_cost_receipt(

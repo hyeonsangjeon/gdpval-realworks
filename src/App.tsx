@@ -54,7 +54,7 @@ function App() {
           <Suspense fallback={
             <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
               <div aria-hidden="true" className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin" />
-              <span className="sr-only">페이지를 불러오는 중입니다.</span>
+              <span className="sr-only">Loading page...</span>
             </div>
           }>
             <Routes>

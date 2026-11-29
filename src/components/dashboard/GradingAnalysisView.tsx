@@ -441,7 +441,7 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
               </div>
               {grade.composite && (
                 <div className="flex flex-wrap items-center gap-1" data-testid="grade-card-parts">
-                  <span className="uppercase tracking-wider opacity-70">구성</span>
+                  <span className="uppercase tracking-wider opacity-70">Composition</span>
                   {grade.composite.parts.map((p, i) => (
                     <span key={p.grade_id} className="inline-flex items-center gap-1">
                       {i > 0 && <span aria-hidden>·</span>}
@@ -457,7 +457,7 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
                   ))}
                   <span aria-hidden>·</span>
                   <span>
-                    첫 시도 {grade.composite.first_attempt.avg_score_pct ?? '—'}% ({grade.composite.first_attempt.graded_tasks})
+                    First attempt {grade.composite.first_attempt.avg_score_pct ?? '—'}% ({grade.composite.first_attempt.graded_tasks})
                   </span>
                 </div>
               )}

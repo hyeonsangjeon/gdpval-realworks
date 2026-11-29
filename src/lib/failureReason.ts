@@ -63,7 +63,7 @@ export const CONTENT_FILTERED = 'content_filtered'
 
 /** Shown beside a `content_filtered` task, so it is not read as a run defect. */
 export const CONTENT_FILTERED_NOTE =
-  '제공자가 모델이 낸 답을 내용 때문에 막았습니다. 벤치마크 결과이며 실행 환경 결함이 아닙니다.'
+  "The provider blocked the model's answer because of its content. This is a benchmark result, not a defect in the run environment."
 
 /**
  * Shown when a failed task carries no category.
@@ -72,10 +72,10 @@ export const CONTENT_FILTERED_NOTE =
  * and "the run never wrote anything down" is the difference between a result
  * and a recording gap, and only the second is something to go fix.
  */
-export const NO_REASON_RECORDED = '이 실행은 실패 원인을 기록하지 않았습니다'
+export const NO_REASON_RECORDED = 'This run did not record a failure reason'
 
 /** Reminds the reader that the word below is the run's, not this page's. */
-export const REASON_IS_VERBATIM_NOTE = '실행이 기록한 값 그대로입니다'
+export const REASON_IS_VERBATIM_NOTE = 'Exactly as the run recorded it'
 
 /**
  * The category this task recorded, or `null` if it recorded none.
@@ -128,9 +128,9 @@ export type RateLimitKind = (typeof RATE_LIMIT_KINDS)[number]
  * a finding about the markers, not about the deployment.
  */
 export const RATE_LIMIT_KIND_LABELS: Record<RateLimitKind, string> = {
-  token: '한 번의 호출이 예약한 토큰이 한도를 넘었습니다 (한 번에 더 적게 요청해야 합니다)',
-  request: '호출이 너무 자주 도착했습니다 (더 드물게 호출해야 합니다)',
-  unattributed: '한도 초과로 거절됐지만 어느 한도인지는 응답 문구에서 읽어내지 못했습니다',
+  token: 'One call reserved more tokens than the limit allows (ask for fewer tokens per call)',
+  request: 'Calls arrived too often (call less often)',
+  unattributed: 'Refused for exceeding a limit, but which limit could not be read from the response wording',
 }
 
 /**
@@ -191,7 +191,7 @@ export function summariseFailures(
 
   const byCategory = [...counts.entries()]
     .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
+    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category, 'en'))
 
   return { failed, byCategory, uncategorised }
 }

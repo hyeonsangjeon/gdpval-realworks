@@ -16,6 +16,7 @@ import { onboarding } from '../utils/onboarding'
 import { substituteTaskTotal } from '../lib/textFormat'
 import { OFFICIAL_TASK_COUNT } from '../lib/officialFilter'
 import { resolveBuildProvenance } from '../lib/buildProvenance'
+import { fmtUtcTimestamp } from '../lib/format'
 import {
   getDashboardDisplayData,
 } from '../lib/officialExperimentScope.js'
@@ -158,7 +159,7 @@ export default function Dashboard() {
             <button
               onClick={toggleTheme}
               className="inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-all hover:scale-105"
-              title={isDark ? '라이트 모드' : '다크 모드'}
+              title={isDark ? 'Light mode' : 'Dark mode'}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -333,7 +334,7 @@ export default function Dashboard() {
         <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 md:py-6 flex flex-col md:flex-row items-center justify-between gap-1 text-xs text-dash-text-faint">
           {generated ? (
             <p aria-label="Dashboard data generation time">
-              Data generated {new Date(generated).toLocaleString()}
+              Data generated {fmtUtcTimestamp(generated)}
             </p>
           ) : <span />}
           {BUILD_PROVENANCE.kind === 'published' ? (
