@@ -76,7 +76,10 @@ entries land under a fresh dated heading the day they merge to `main`.
   step; every command after the unpinned `requirements.txt` install is called by absolute path, the mode, paid
   flag and job start reach the controller only through its own step, the controller's `--mode` is the literal
   input, and a changed `bash`, `sudo`, `timeout` or other sensitive command in `/usr/local` fails the job at no
-  cost, checked in the install step's own shell right after pip and again later. The install record reads
+  cost, checked in the install step's own shell right after pip and again later; a failed check deletes the
+  flagged files before failing. The task job removes the checkout's `.git` right after the checkout, so the
+  checkout's post step, which runs even after a failed step, never looks up `git` on PATH, and after the install
+  no step or post step runs a command by name. The install record reads
   package metadata without running installed code and names the install path taken (`srt` has no wheel, so the
   `--prefer-binary` fallback builds it from source) and every package built from source, and the toolchain probe
   uses the host's HOME layout and also records a bare LibreOffice conversion. Deliverables are now decided by Foundry's own

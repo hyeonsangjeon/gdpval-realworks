@@ -28,6 +28,10 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   under every name a later step of the job, or sudo's secure_path, resolves
   by name (``SENSITIVE_NAMES``). A new, changed or removed one fails the job
   at $0 (exit 3) before the credential step.
+- ``shadow-flagged``: the paths a failed check flagged, one per line, only
+  from those fixed lists, so the workflow can delete them before ``exit 3``
+  (defense in depth; the checkout's git metadata is already gone, so its post
+  step never looks up ``git``).
 
 All write a JSON receipt; the controller refuses the task at $0
 (``live_toolchain_probe_failed``) unless the probe passed. No credential,
@@ -307,6 +311,16 @@ def shadow_check(before, after):
     return ["live_toolchain_shadowed_command:" + key for key in changed]
 
 
+def flagged_paths(check):
+    """Paths a failed shadow-check receipt flags, only from the fixed directory and name lists."""
+    allowed = {str(Path(directory) / name) for directory in SHADOW_DIRECTORIES for name in SENSITIVE_NAMES}
+    if type(check) is not dict or check.get("kind") != "shadow-check" or type(check.get("reason_codes")) is not list:
+        return []
+    prefix = "live_toolchain_shadowed_command:"
+    found = [code[len(prefix):] for code in check["reason_codes"] if type(code) is str and code.startswith(prefix)]
+    return sorted(set(path for path in found if path in allowed))
+
+
 def verify_probe(path):
     """The controller's check: a passed probe receipt, or a refusal at $0."""
     path = Path(path)
@@ -345,7 +359,17 @@ def main(argv=None):
     check = sub.add_parser("shadow-check")
     check.add_argument("--snapshot", type=Path, required=True)
     check.add_argument("--output", type=Path, required=True)
+    flagged = sub.add_parser("shadow-flagged")
+    flagged.add_argument("--check", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "shadow-flagged":
+        try:
+            check = strict_json(Path(args.check).read_text())
+        except (OSError, ValueError, Refused):
+            check = None
+        for path in flagged_paths(check):
+            print(path)
+        return 0
     if args.command == "shadow-snapshot":
         value = shadow_snapshot()
     elif args.command == "shadow-check":

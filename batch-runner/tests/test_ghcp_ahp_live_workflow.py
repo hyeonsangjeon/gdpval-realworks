@@ -3,6 +3,8 @@
 import ast
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 import yaml
 
@@ -17,6 +19,8 @@ GATE = ROOT / ".github/workflows/agentic-v2-ghcp-sol-gate.yml"
 CONTROLLER_STEP = "Run one task in its own PID namespace (paid sends one turn, rehearsal none)"
 INSTALL_STEP = "Install requirements.txt for /usr/bin/python3, preferring wheels, and record it"
 SHADOW_STEP = "Fail at $0 if anything shadowed a command a later step runs by name since the install"
+DROP_GIT_STEP = "Remove the checkout's git metadata so its post step never looks up git"
+CHECKOUT = "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09"
 TASK_SHELL = "/usr/bin/bash --noprofile --norc -eo pipefail {0}"
 TEMPLATED = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
 HEAD = re.compile(r"(?<![\w.-])([A-Za-z_][\w-]*)\s*(?=\.)")
@@ -198,7 +202,8 @@ def test_commands_after_the_unpinned_install_are_called_by_absolute_path():
             words = re.findall(r"(?:^|[|;&(]|\$\()\s*([A-Za-z0-9_./'{}$-]+)", line.strip())
             for word in words:
                 assert not re.fullmatch(
-                    r"(timeout|sudo|unshare|setpriv|id|readlink|python|python3|date|cat|chown|mkdir|bash|sh)", word), (
+                    r"(timeout|sudo|unshare|setpriv|id|readlink|python|python3|date|cat|chown|mkdir|bash|sh|rm|git)",
+                    word), (
                     step.get("name"), line)
     import ghcp_ahp_live_toolchain as toolchain
     for name in ("sudo", "timeout", "unshare", "setpriv", "id", "readlink", "aa-status", "apparmor_parser", "cat"):
@@ -282,6 +287,103 @@ def test_the_install_step_checks_the_shadow_in_its_own_shell_right_after_pip():
     assert install[:check].endswith("if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/")
     assert "exit 3" in install[check:install.index("ghcp_ahp_live_toolchain.py record")]
     later = task[SHADOW_STEP]["run"]
-    assert '--output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow.json"' in later
+    assert 'evidence="$RUNNER_TEMP/ghcp-live/evidence"' in later
+    assert '--output "$evidence/toolchain-shadow.json"' in later
     names = list(task)
     assert names.index(INSTALL_STEP) < names.index(SHADOW_STEP) < names.index(CONTROLLER_STEP)
+
+
+def test_the_checkout_git_metadata_is_gone_before_the_unpinned_install(tmp_path):
+    """actions/checkout@fbc6f399's post step runs even after exit 3 (post-if defaults to always()) and
+    looks up git on PATH (dist/index.js:1066), where /usr/local/sbin comes first, unless
+    .git/config is missing (dist/index.js:1523-1532). So .git goes right after the checkout."""
+    task = load()["jobs"]["task"]["steps"]
+    names = [step.get("name") or step.get("uses") for step in task]
+    checkouts = [index for index, step in enumerate(task) if str(step.get("uses", "")).startswith("actions/checkout@")]
+    assert checkouts == [names.index(CHECKOUT)]
+    assert task[checkouts[0]]["with"] == {"persist-credentials": "false"}
+    drop = names.index(DROP_GIT_STEP)
+    assert drop == checkouts[0] + 1 and drop < names.index(INSTALL_STEP)
+    command = task[drop]["run"]
+    assert '/usr/bin/rm -rf -- "$GITHUB_WORKSPACE/.git"' in command and "exit 2" in command
+    # The step itself, under the job's own shell, in a workspace with a checkout's .git/config.
+    workspace = tmp_path / "workspace"
+    (workspace / ".git").mkdir(parents=True)
+    (workspace / ".git" / "config").write_text("[core]\n")
+    (workspace / "batch-runner").mkdir()
+    script = tmp_path / "step.sh"
+    script.write_text(command)
+    shell = TASK_SHELL.replace(" {0}", "").split()
+    result = subprocess.run([*shell, str(script)], env={"PATH": "/usr/bin:/bin", "GITHUB_WORKSPACE": str(workspace)},
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    # checkout's cleanup(): `if (!fileExistsSync(path.join(repositoryPath, '.git', 'config'))) return;`
+    assert not (workspace / ".git" / "config").exists() and not (workspace / ".git").exists()
+    assert (workspace / "batch-runner").is_dir()
+    # No later step runs git by any name.
+    for step in task[drop + 1:]:
+        assert not re.search(r"(?:^|[\s|;&(`])(?:[\w./-]*/)?git(?:\s|$)", step.get("run", ""), re.M), step.get("name")
+
+
+def test_after_the_install_only_the_artifact_actions_run_and_setup_python_has_no_cache():
+    """The only post steps left after the install: checkout (no .git), setup-python (acts only
+    with a cache input) and the node-only artifact actions."""
+    task = load()["jobs"]["task"]["steps"]
+    install = [step.get("name") for step in task].index(INSTALL_STEP)
+    after = [step["uses"].split("@", 1)[0] for step in task[install:] if "uses" in step]
+    assert after and set(after) == {"actions/download-artifact", "actions/upload-artifact"}
+    for job in load()["jobs"].values():
+        for step in job["steps"]:
+            if str(step.get("uses", "")).startswith("actions/setup-python@"):
+                assert set(step["with"]) == {"python-version"}
+                assert "cache" not in step["with"] and "cache-dependency-path" not in step["with"]
+
+
+def _fake_python(tmp_path, directory):
+    """Stands in for the setup-python path: runs the toolchain CLI on ``directory`` only."""
+    program = tmp_path / "fake_python.py"
+    program.write_text(
+        "import sys\nsys.path.insert(0, %r)\nimport ghcp_ahp_live_toolchain as t\n"
+        "t.SHADOW_DIRECTORIES = (%r,)\nt.shadow_snapshot.__defaults__ = ((%r,), t.SENSITIVE_NAMES)\n"
+        "raise SystemExit(t.main(sys.argv[3:]))\n" % (str(ROOT / "batch-runner"), str(directory), str(directory)))
+    fake = tmp_path / "fake-python"
+    fake.write_text('#!/usr/bin/bash\nexec "%s" -I -B "%s" "$@"\n' % (sys.executable, program))
+    fake.chmod(0o755)
+    return fake
+
+
+def test_a_failed_shadow_check_deletes_the_flagged_paths_before_exit_3(tmp_path):
+    task = steps("task")
+    for name in (INSTALL_STEP, SHADOW_STEP):
+        text = task[name]["run"]
+        check = text.index("ghcp_ahp_live_toolchain.py shadow-check")
+        end = text.index("exit 3", check)
+        branch = text[check:end]
+        assert "ghcp_ahp_live_toolchain.py shadow-flagged" in branch, name
+        assert '/usr/bin/sudo /usr/bin/rm -rf -- "$flagged" || true' in branch, name
+    # The later step itself, with the toolchain pointed at a temporary directory and no sudo.
+    directory = tmp_path / "usr-local-sbin"
+    directory.mkdir()
+    (directory / "node").write_text("#!/bin/sh\n")
+    fake = _fake_python(tmp_path, directory)
+    evidence = tmp_path / "ghcp-live" / "evidence"
+    evidence.mkdir(parents=True)
+    env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path)}
+    snapshot = subprocess.run([str(fake), "-B", "x", "shadow-snapshot", "--output",
+                               str(evidence / "toolchain-shadow-before.json")], env=env, check=False)
+    assert snapshot.returncode == 0
+    (directory / "git").write_text("#!/bin/sh\n")
+    (directory / "pygmentize").write_text("#!/bin/sh\n")
+    command = task[SHADOW_STEP]["run"].replace("'${{ steps.python.outputs.python-path }}'", str(fake)).replace(
+        "/usr/bin/sudo ", "")
+    assert "${{" not in command
+    script = tmp_path / "step.sh"
+    script.write_text(command)
+    shell = TASK_SHELL.replace(" {0}", "").split()
+    result = subprocess.run([*shell, str(script)], env=env, cwd=ROOT, capture_output=True, text=True, check=False)
+    assert result.returncode == 3, result.stderr
+    assert not (directory / "git").exists()
+    assert (directory / "node").exists() and (directory / "pygmentize").exists()
+    import json
+    receipt = json.loads((evidence / "toolchain-shadow.json").read_text())
+    assert receipt["reason_codes"] == ["live_toolchain_shadowed_command:" + str(directory / "git")]

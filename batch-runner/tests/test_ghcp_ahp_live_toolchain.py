@@ -165,6 +165,30 @@ def test_the_shadow_check_command_exits_3_on_a_change(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "after2.json").read_text())["passed"] is False
 
 
+def test_shadow_flagged_lists_only_fixed_paths_from_a_failed_check(tmp_path, monkeypatch, capsys):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setattr(toolchain, "SHADOW_DIRECTORIES", (str(bin_dir),))
+    monkeypatch.setattr(toolchain.shadow_snapshot, "__defaults__", ((str(bin_dir),), toolchain.SENSITIVE_NAMES))
+    assert toolchain.main(["shadow-snapshot", "--output", str(tmp_path / "before.json")]) == 0
+    (bin_dir / "git").write_text("#!/bin/sh\n")
+    (bin_dir / "sudo").symlink_to("/tmp/evil")
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after.json")]) == 3
+    capsys.readouterr()
+    assert toolchain.main(["shadow-flagged", "--check", str(tmp_path / "after.json")]) == 0
+    assert capsys.readouterr().out.splitlines() == [str(bin_dir / "git"), str(bin_dir / "sudo")]
+    # Anything outside the fixed directory and name lists is never listed, nor is an unreadable receipt.
+    forged = {"kind": "shadow-check", "reason_codes": [
+        "live_toolchain_shadowed_command:/", "live_toolchain_shadowed_command:" + str(bin_dir / "pygmentize"),
+        "live_toolchain_shadowed_command:" + str(bin_dir / ".." / "bin" / "git"), "live_toolchain_shadow_snapshot_refused",
+        7, "live_toolchain_shadowed_command:" + str(bin_dir / "cat")]}
+    assert toolchain.flagged_paths(forged) == [str(bin_dir / "cat")]
+    assert toolchain.flagged_paths(None) == [] and toolchain.flagged_paths({"kind": "shadow-snapshot"}) == []
+    assert toolchain.main(["shadow-flagged", "--check", str(tmp_path / "missing.json")]) == 0
+    assert capsys.readouterr().out == ""
+
+
 def pip_report(*items):
     """pip install --report shape (version 1): download_info.url and metadata per item."""
     return {"version": "1", "install": [{"download_info": {"url": url, "archive_info": {}},

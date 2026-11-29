@@ -16,7 +16,11 @@ name: GHCP AHP live fixed-five tasks
 # GITHUB_ENV, which a later process could write), the controller's --mode is
 # the literal choice input, and a shadowed sensitive command in /usr/local/bin
 # or /usr/local/sbin fails the job at $0, checked in the install step's own
-# shell right after pip and again in a later step.
+# shell right after pip and again in a later step; a failed check deletes the
+# flagged paths before exit 3. The checkout's git metadata is removed before
+# the install: actions/checkout's post step runs even after a failed step and
+# looks up git on PATH unless .git/config is missing, and the job's other post
+# steps (setup-python without cache, the artifact actions) run nothing by name.
 #
 # Artifacts (30 days), per task:
 #   ghcp-ahp-live-capture-<run_id>-<task_id>: capture.json, final.md,
@@ -165,6 +169,17 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      # checkout's post step (post-if always()) returns before io.which('git')
+      # only when .git/config is missing (dist/index.js cleanup). No later step
+      # runs git: the modules read GITHUB_SHA from the environment.
+      - name: Remove the checkout's git metadata so its post step never looks up git
+        run: |
+          set -euo pipefail
+          /usr/bin/rm -rf -- "$GITHUB_WORKSPACE/.git"
+          if [[ -e "$GITHUB_WORKSPACE/.git" ]]; then
+            echo "::error::The checkout's git metadata is still present."
+            exit 2
+          fi
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         id: python
         with:
@@ -251,6 +266,11 @@ jobs:
           if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
               --snapshot "$evidence/toolchain-shadow-before.json" --output "$evidence/toolchain-shadow-install.json"; then
             echo "::error::The install shadowed a sensitive command."
+            # Defense in depth: delete each flagged path (fixed names in /usr/local) before failing.
+            while IFS= read -r flagged; do
+              /usr/bin/sudo /usr/bin/rm -rf -- "$flagged" || true
+            done < <('${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-flagged \
+              --check "$evidence/toolchain-shadow-install.json" || true)
             exit 3
           fi
           # The record reads pip's report as data; a missing report is recorded as unreadable.
@@ -263,9 +283,16 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
-            --snapshot "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow-before.json" \
-            --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow.json"
+          evidence="$RUNNER_TEMP/ghcp-live/evidence"
+          if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
+              --snapshot "$evidence/toolchain-shadow-before.json" --output "$evidence/toolchain-shadow.json"; then
+            echo "::error::A sensitive command was shadowed after the install."
+            while IFS= read -r flagged; do
+              /usr/bin/sudo /usr/bin/rm -rf -- "$flagged" || true
+            done < <('${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-flagged \
+              --check "$evidence/toolchain-shadow.json" || true)
+            exit 3
+          fi
       - name: Prepare only the unchanged pinned vendor release and SDK, no overlay
         run: |
           set -euo pipefail
