@@ -1,0 +1,120 @@
+name: GHCP AHP live fixed-five publish
+
+# Dispatch only, from main. Reads the capture artifacts of the given
+# ghcp-ahp-live-fixed5.yml runs (canary, main run and any retries), takes the
+# latest completed capture per task (else an error row), and publishes one
+# commit to the hard-coded Hugging Face dataset HyeonSang/exp043_ghcp_fixed5.
+# A dataset that already holds anything but .gitattributes is refused.
+# No environment and no paid call: the only secret is HF_TOKEN, and only the
+# upload step sees it. The last step downloads the revision again anonymously
+# and runs the grader's own downloader and the step8 loaders on it.
+# Module and file layout: batch-runner/ghcp_ahp_live_publish.py.
+on:
+  workflow_dispatch:
+    inputs:
+      run_ids:
+        description: Space- or comma-separated ghcp-ahp-live-fixed5.yml run ids (canary, main and any retries)
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ghcp-ahp-live-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish exp043_ghcp_fixed5 once
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Refuse a dispatch outside main
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Publishing runs only as a dispatch from main."
+            exit 2
+          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: batch-runner/requirements.txt
+      - name: Install the grader's requirements
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python -m pip install --disable-pip-version-check -r requirements.txt -c grading_constraints/exp037_grade_environment.txt
+      - name: Check the run ids
+        env:
+          RUN_IDS: ${{ inputs.run_ids }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ghcp-live-publish/runs"
+          python -B batch-runner/ghcp_ahp_live_publish.py run-ids --run-ids "$RUN_IDS" \
+            > "$RUNNER_TEMP/ghcp-live-publish/run-ids.txt"
+      - name: Fetch the run records and capture artifacts (read-only Actions API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: hyeonsangjeon/gdpval-realworks
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          while read -r id; do
+            dir="$root/runs/$id"
+            mkdir -p "$dir"
+            gh api "repos/$GH_REPO/actions/runs/$id" > "$dir/run.json"
+            gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" > "$dir/artifacts.json"
+            python -B batch-runner/ghcp_ahp_live_publish.py artifacts --run-id "$id" \
+              --run "$dir/run.json" --artifacts "$dir/artifacts.json" > "$root/names-$id.txt"
+            while read -r name; do
+              gh run download "$id" --repo "$GH_REPO" --name "$name" --dir "$dir/$name"
+            done < "$root/names-$id.txt"
+          done < "$root/run-ids.txt"
+      - name: Build the dataset and check it with the step8 loaders (no network, no token)
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          python -B batch-runner/ghcp_ahp_live_publish.py build --runs "$root/runs" \
+            --run-ids-file "$root/run-ids.txt" --output "$root/build"
+      - name: Upload one commit to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          python -B batch-runner/ghcp_ahp_live_publish.py upload --build "$root/build" --receipt "$root/upload.json"
+      - name: Download the revision anonymously and check it again
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-anonymous"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/ghcp_ahp_live_publish.py verify --build "$root/build" \
+            --upload-receipt "$root/upload.json" --output "$root/verify"
+          revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify/verify.json")"
+          echo "Published HyeonSang/exp043_ghcp_fixed5 at revision $revision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the build, upload and verify receipts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-live-publish-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ghcp-live-publish/build/build.json
+            ${{ runner.temp }}/ghcp-live-publish/upload.json
+            ${{ runner.temp }}/ghcp-live-publish/verify/verify.json
+          if-no-files-found: warn
+          retention-days: 90
+          include-hidden-files: false
