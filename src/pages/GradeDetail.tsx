@@ -63,7 +63,10 @@ import {
   PARTIAL_DEF,
   formatTaskScorePct,
 } from '../data/scoreBands'
-import { routeProvenanceNotice } from '../lib/gradeProvenance.js'
+import {
+  GHCP_ROUTE_PROVENANCE_HEADLINE,
+  routeProvenanceNotice,
+} from '../lib/gradeProvenance.js'
 
 type TaskFilter =
   | 'all'
@@ -327,7 +330,7 @@ function GradeDetail() {
             <div className="mb-3 flex items-start gap-2 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <span>
-                <span className="font-bold">{provenanceNotice.label}.</span>{' '}
+                <span className="font-bold">{GHCP_ROUTE_PROVENANCE_HEADLINE}</span>{' '}
                 {provenanceNotice.description}
               </span>
             </div>

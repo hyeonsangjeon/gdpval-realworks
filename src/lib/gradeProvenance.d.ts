@@ -7,6 +7,7 @@ export function hasUnverifiedRouteProvenance(
 export const GHCP_EXPERIMENT_IDS: readonly string[]
 export const GHCP_EXPERIMENT_ID_PATTERN: RegExp
 export const GHCP_ROUTE_PROVENANCE_LABEL: string
+export const GHCP_ROUTE_PROVENANCE_HEADLINE: string
 export const GHCP_ROUTE_PROVENANCE_DESCRIPTION: string
 export function isGhcpRouteExperiment(
 	experimentId: string | null | undefined,
