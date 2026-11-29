@@ -155,6 +155,7 @@ function GradeCard({ grade, index }: { grade: GradeResult; index: number }) {
                 )}
                 <ProvenanceBadge
                   status={grade.source_azure_ai_provenance_status}
+                  experimentId={grade.experiment_id}
                 />
               </div>
               <div className="text-xs text-muted-foreground space-y-0.5 mt-1">

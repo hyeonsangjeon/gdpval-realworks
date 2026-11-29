@@ -17,6 +17,13 @@
  * Every other value renders nothing — `runtime-verified` and
  * `verified-sidecar` are proven, `local-runtime` never involved a remote route,
  * and `null` is what grades produced before the field existed carry.
+ *
+ * GitHub Copilot (GHCP) experiments are the exception to that copy. Their solve
+ * ran through GitHub Copilot's agent host, so there is no Azure AI deployment
+ * to verify and no Azure price to show: the grade reaches step 8 through the
+ * same `legacy-missing` route, but "which Azure AI deployments produced these
+ * deliverables" is the wrong question for it. `routeProvenanceNotice` picks
+ * the curated GHCP copy for those experiment ids instead.
  */
 
 /** The one status that means the source run's routes cannot be verified. */
@@ -34,4 +41,59 @@ export const UNVERIFIED_PROVENANCE_DESCRIPTION =
 /** True when the graded source has no verifiable Azure AI route provenance. */
 export function hasUnverifiedRouteProvenance(status) {
   return status === LEGACY_MISSING_PROVENANCE
+}
+
+/**
+ * Experiment ids whose solve ran through GitHub Copilot rather than an Azure AI
+ * deployment. Ids are matched exactly; `GHCP_EXPERIMENT_ID_PATTERN` covers the
+ * naming convention for later GHCP experiments.
+ */
+export const GHCP_EXPERIMENT_IDS = Object.freeze(['exp043_ghcp_fixed5'])
+
+/** The naming convention a GHCP experiment id follows (`exp043_ghcp_fixed5`). */
+export const GHCP_EXPERIMENT_ID_PATTERN = /_ghcp_/
+
+/** Compact badge text for a GHCP experiment's grade card. */
+export const GHCP_ROUTE_PROVENANCE_LABEL =
+  'GITHUB COPILOT ROUTE — not an Azure AI deployment'
+
+/** Shared copy for the GHCP badge tooltip and the detail-page banner. */
+export const GHCP_ROUTE_PROVENANCE_DESCRIPTION =
+  "The solve ran through GitHub Copilot's agent host, not an Azure AI " +
+  'deployment, so there is no Azure AI route to verify. USD cost is not ' +
+  'available for this run; only the tokens GitHub Copilot reported were recorded.'
+
+/** True when the experiment id names a GitHub Copilot (GHCP) route. */
+export function isGhcpRouteExperiment(experimentId) {
+  if (typeof experimentId !== 'string' || experimentId === '') return false
+  return (
+    GHCP_EXPERIMENT_IDS.includes(experimentId) ||
+    GHCP_EXPERIMENT_ID_PATTERN.test(experimentId)
+  )
+}
+
+/**
+ * What a grade card or detail page should say about route provenance, or
+ * `null` when it should say nothing.
+ *
+ * A GHCP experiment always gets the GHCP notice: no Azure AI route exists to
+ * be verified or unverified, whatever status the grade carries. Every other
+ * experiment gets the unverified notice only for `legacy-missing`.
+ */
+export function routeProvenanceNotice(status, experimentId) {
+  if (isGhcpRouteExperiment(experimentId)) {
+    return {
+      kind: 'ghcp-route',
+      label: GHCP_ROUTE_PROVENANCE_LABEL,
+      description: GHCP_ROUTE_PROVENANCE_DESCRIPTION,
+    }
+  }
+  if (hasUnverifiedRouteProvenance(status)) {
+    return {
+      kind: 'unverified',
+      label: UNVERIFIED_PROVENANCE_LABEL,
+      description: UNVERIFIED_PROVENANCE_DESCRIPTION,
+    }
+  }
+  return null
 }
