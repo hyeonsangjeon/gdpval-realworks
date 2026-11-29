@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-30: The GHCP fixed-five gate no longer runs a paid task through the `copilot-cli` adapter.
+  `ghcp_sol_paid_gate.py --task-id … --adapter copilot-cli` prints `copilot_cli_paid_disabled` and exits 2 before it
+  reads the Copilot token or creates task state. That route had no enforced cost cap, and with a fresh
+  `COPILOT_GITHUB_TOKEN` a dispatch with `execute_paid=true` and `dry_run=false` would have started paid Sol turns.
+  The CLI's default adapter is now `ahp-draft`; the workflow still passes the adapter explicitly. Input preparation
+  and the free dry run are unchanged. `tests/test_ghcp_sol_cli_paid_lock.py` covers all five tasks and checks that the
+  gate's paid step is the only workflow step that starts a paid task.
 - 2026-11-29: Dashboard UI text is English until multi-language support lands. Every string a viewer meets on `/`,
   `/experiments`, `/experiments/:id` and `/grades/:gradeId` (visible text, `title` tooltips, screen-reader text) is
   now English; the Notes articles (`/notes`, `/notes/:slug`) stay Korean. #821 had put Korean on the exp042 pages
