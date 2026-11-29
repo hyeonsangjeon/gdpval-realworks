@@ -95,3 +95,32 @@ def test_the_dataset_name_is_hard_coded_not_an_input(text):
     assert publish.REPO_ID == "HyeonSang/exp043_ghcp_fixed5"
     assert "inputs.repo" not in text and "--repo-id" not in text
     assert "--run-ids \"$RUN_IDS\"" in text
+
+
+def test_only_the_pinned_gate_requirements_are_installed_wheels_only(text, steps):
+    install = _step(steps, "Install only the pinned publisher dependencies")
+    assert install["env"] == {"PIP_CONFIG_FILE": "/dev/null"}
+    assert install["run"] == ("python -m pip install --disable-pip-version-check --only-binary=:all: "
+                              "-r batch-runner/requirements-ghcp-sol-gate.txt")
+    installs = [step["name"] for step in steps if "pip install" in step.get("run", "")]
+    assert installs == [install["name"]]
+    assert "requirements.txt" not in text.replace("requirements-ghcp-sol-gate.txt", "")
+    python = [step for step in steps if str(step.get("uses", "")).startswith("actions/setup-python@")]
+    assert len(python) == 1 and python[0]["with"] == {"python-version": "3.12.11"}
+    upload = _step(steps, "Upload one commit")
+    assert steps.index(install) < steps.index(upload)
+
+
+def test_a_refused_run_ids_or_artifacts_check_is_shown_and_kept(steps):
+    for needle, output in (("Check the run ids", '"$RUNNER_TEMP/ghcp-live-publish/run-ids.txt"'),
+                           ("Fetch the run records", '"$root/names-$id.txt"')):
+        run = _step(steps, needle)["run"]
+        assert f"> {output}; then" in run and f"cat {output} >&2" in run and "exit 2" in run
+    kept = _step(steps, "Retain the run-id and artifact checks")
+    assert kept["if"] == "always()"
+    paths = kept["with"]["path"].splitlines()
+    assert paths == ["${{ runner.temp }}/ghcp-live-publish/run-ids.txt",
+                     "${{ runner.temp }}/ghcp-live-publish/names-*.txt",
+                     "${{ runner.temp }}/ghcp-live-publish/build/build.json",
+                     "${{ runner.temp }}/ghcp-live-publish/upload.json",
+                     "${{ runner.temp }}/ghcp-live-publish/verify/verify.json"]
