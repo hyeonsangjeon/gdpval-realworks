@@ -256,7 +256,7 @@ def main(argv=None):
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--state-root", type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--adapter", choices=("copilot-cli", "ahp-draft"), default="copilot-cli")
+    parser.add_argument("--adapter", choices=("copilot-cli", "ahp-draft"), default="ahp-draft")
     parser.add_argument("--connection-receipt", type=Path)
     args = parser.parse_args(argv)
     if args.prepare_inputs:
@@ -267,6 +267,11 @@ def main(argv=None):
             return 2
         print('{"input_bundle_verified":true,"model_calls":0}')
         return 0
+    if args.task_id is not None and args.adapter == "copilot-cli":
+        # The copilot-cli paid route has no enforced cost cap. A paid task must
+        # not reach authentication through it; only the AHP route may run.
+        print('{"reason_codes":["copilot_cli_paid_disabled"]}')
+        return 2
     if any(value is None for value in (args.task_id, args.copilot_bin, args.bundle, args.state_root, args.output)):
         parser.error("missing arguments")
     result = execute_task(args.task_id, args.copilot_bin, args.bundle, args.state_root, args.output,
