@@ -386,8 +386,8 @@ function GradeDetail() {
               className="mt-3 inline-flex flex-wrap items-center gap-1 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm"
               data-testid="grade-part-of"
             >
-              이 채점은 <Link to={`/grades/${owner}`} className="underline font-mono">{owner}</Link>의 한 부분입니다 —
-              220문제 점수는 그 카드에서 보세요.
+              This grading is one part of <Link to={`/grades/${owner}`} className="underline font-mono">{owner}</Link> —
+              see that card for the 220-task score.
             </div>
           )}
         </motion.div>
@@ -1038,7 +1038,7 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
       <Card className="bg-card/50 backdrop-blur border-border">
         <CardHeader>
           <CardTitle className="text-base">
-            구성 — 채점 {composite.parts.length}개를 {wr.total_tasks}문제 하나로 읽은 카드 (새 채점 아님)
+            Composition — {composite.parts.length} gradings read as one {wr.total_tasks}-task card (not a new grading)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -1057,7 +1057,7 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
                       {p.avg_score_pct == null ? '—' : `${p.avg_score_pct}%`} ({p.graded_tasks}/{p.total_tasks})
                     </td>
                     <td className="py-1.5 pr-3 text-xs text-muted-foreground">
-                      쓴 행 {p.rows_used} · 대체된 행 {p.rows_superseded}
+                      rows used {p.rows_used} · rows superseded {p.rows_superseded}
                     </td>
                     <td className="py-1.5 text-xs">
                       {p.source_inference_repo_id && p.source_inference_revision ? (
@@ -1077,16 +1077,16 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
             </table>
           </div>
           <p className="text-foreground">
-            첫 시도 {fixed(fa.avg_score_pct)}% ({fa.graded_tasks}/{fa.total_tasks} 판정, 오류 {fa.error_tasks}) → 재시도 반영{' '}
-            {fixed(wr.avg_score_pct)}% ({wr.graded_tasks}/{wr.total_tasks} 판정, 오류 {wr.error_tasks})
+            First attempt {fixed(fa.avg_score_pct)}% ({fa.graded_tasks}/{fa.total_tasks} judged, {fa.error_tasks} error{fa.error_tasks === 1 ? '' : 's'}) → with retry{' '}
+            {fixed(wr.avg_score_pct)}% ({wr.graded_tasks}/{wr.total_tasks} judged, {wr.error_tasks} error{wr.error_tasks === 1 ? '' : 's'})
           </p>
           <p className="text-xs text-muted-foreground">
-            {wr.total_tasks} 고정 평균(판정 못 받은 과제를 0점으로 넣은 값): {fixed(fa.avg_score_pct_fixed_denominator)} →{' '}
-            {fixed(wr.avg_score_pct_fixed_denominator)} — 위 평균과 바로 비교하지 않습니다.
+            {wr.total_tasks}-task fixed average (unjudged tasks counted as 0): {fixed(fa.avg_score_pct_fixed_denominator)} →{' '}
+            {fixed(wr.avg_score_pct_fixed_denominator)} — do not compare it directly with the average above.
           </p>
           <p className="text-xs text-muted-foreground">
-            대체된 행 {composite.superseded.rows}개({byPart})는 부분 카드에 그대로 있습니다. 항목 단위
-            진단(HealthStrip·루브릭 분석)은 각 부분 카드에서 보세요.
+            Superseded rows ({composite.superseded.rows}: {byPart}) stay on the part cards unchanged. For item-level
+            diagnostics (Run Health, Item-level Rubric Insights), see each part card.
             {composite.readout && (
               <>
                 {' '}
@@ -1097,7 +1097,7 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
                   className="text-primary hover:underline"
                   data-testid="grade-composition-readout"
                 >
-                  리드아웃
+                  Readout
                 </a>
               </>
             )}

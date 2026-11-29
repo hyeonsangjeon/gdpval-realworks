@@ -165,7 +165,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1.5 text-xs">
           {[
             { l: 'mode', v: ec.mode },
-            { l: 'tokens', v: ec.tokens ? `${ec.tokens.code_generation?.toLocaleString()}` : '—' },
+            { l: 'tokens', v: ec.tokens ? `${ec.tokens.code_generation?.toLocaleString('en-US')}` : '—' },
             { l: 'timeout', v: ec.timeout ? `${ec.timeout}s` : '—' },
             { l: 'resume_rounds', v: ec.resume_max_rounds ?? '—' },
             { l: 'max_retries', v: ec.max_retries ?? '—' },

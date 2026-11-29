@@ -318,7 +318,7 @@ function projectComponent(value, field) {
  * Normalise a payload's `components` list.
  *
  * A line is identified by the pair *and* by whose call it was. Generation that
- * had to be redone and Self-QA that had to be redone both display as 재시도,
+ * had to be redone and Self-QA that had to be redone both display as `Retry`,
  * and rejecting the second as a duplicate would throw away a real charge. So
  * would rejecting the second of two models read under one perception stage —
  * which is why identity is part of the key rather than decoration on it. Two
@@ -590,14 +590,14 @@ function aggregateComponents(receipts) {
   const totals = new Map();
   for (const receipt of receipts) {
     // Roll one receipt's lines up before touching the run totals. A task whose
-    // generation and Self-QA both had to be redone carries two 재시도 lines but
+    // generation and Self-QA both had to be redone carries two `Retry` lines but
     // is still one task, and counting it twice would make the coverage figure
     // beside the row a fiction.
     //
     // Rolled by the line's own seven-field identity, not by the label it
     // displays under. Folding by `name` was that same double-count guard turned
     // into a merge: generation's retry and Self-QA's retry both display as
-    // 재시도, so one run published a single $0.190047 / 4-call 재시도 row over a
+    // `Retry`, so one run published a single $0.190047 / 4-call `Retry` row over a
     // $0.178985 / 2-call generation retry and a $0.011062 / 2-call Self-QA
     // retry. Under `perception` it is worse than untidy — a visual reader and
     // an audio reader carry different rates, and their summed tokens are a row
@@ -828,7 +828,7 @@ export function summarizeCostReceipts(rows, { successfulDeliverables = null } = 
 // Two ways that ends badly, both reproduced before this was written:
 //
 //   * `status: "partial"` beside a non-null `estimated_cost_usd` renders as a
-//     settled `$0.5000`. The corner of the card says 일부 기록됨 and the middle
+//     settled `$0.5000`. The corner of the card says `Partly recorded` and the middle
 //     says a firm figure, and the figure is the part people read.
 //   * `estimated_cost_usd` absent renders nothing at all: `undefined !== null`
 //     is true, so `formatCostUsd(undefined)` reaches `undefined.toFixed` and
@@ -859,8 +859,8 @@ function summaryAmount(value, field) {
  * Normalise one run summary that arrived from somewhere else.
  *
  * null/undefined in, null out — an experiment that ran before receipts existed
- * carries no summary, and that absence is what makes the dashboard say 기록
- * 없음 rather than $0. Anything present but malformed throws, and the caller
+ * carries no summary, and that absence is what makes the dashboard say
+ * `Not recorded` rather than $0. Anything present but malformed throws, and the caller
  * turns that into a named build failure.
  */
 export function projectCostSummary(value, field = 'cost summary') {

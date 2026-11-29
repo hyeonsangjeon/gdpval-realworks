@@ -53,7 +53,7 @@ const READOUT_URL =
 
 /** Must match DELIVERABLES_NOT_PUBLISHED_NOTE in src/pages/ExperimentDetail.tsx. */
 const NOT_PUBLISHED_NOTE =
-  '이 실행은 허브에 올리지 않았습니다 — 파일은 실행 아티팩트에 있고 내려받을 주소가 없습니다'
+  'This run was not uploaded to the hub — the files are in the run artifact and have no download URL'
 /** Must match HF_BASE in src/hooks/useReports.ts. */
 const HF_BASE = 'https://huggingface.co/datasets/HyeonSang'
 
@@ -156,7 +156,7 @@ async function assertLinked(page, experimentId, label) {
     0,
     `${label}: a run that uploaded must not carry the "not published" note`,
   )
-  assert.doesNotMatch(await section(page).innerText(), /기록됨/, label)
+  assert.doesNotMatch(await section(page).innerText(), /Recorded/, label)
 }
 
 async function assertUnlinked(page, label) {
@@ -207,6 +207,28 @@ async function assertNoSectionWithoutFiles(page, label) {
 
 // ── The composed entry: every file in the run that holds it ────────────────
 
+const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/
+
+/** Every text node, `document.title` and every attribute, hidden or not: the dashboard routes are English. */
+async function assertNoHangul(page, where) {
+  const hits = await page.evaluate((source) => {
+    const re = new RegExp(source)
+    const found = []
+    if (re.test(document.title)) found.push(`document.title: ${document.title}`)
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (re.test(node.nodeValue)) found.push(`text: ${node.nodeValue.trim().slice(0, 80)}`)
+    }
+    for (const el of document.querySelectorAll('*')) {
+      for (const attr of el.attributes) {
+        if (re.test(attr.value)) found.push(`${el.tagName.toLowerCase()}[${attr.name}]: ${attr.value.slice(0, 80)}`)
+      }
+    }
+    return found
+  }, HANGUL.source)
+  assert.deepEqual(hits, [], `${where}: Korean on a dashboard route`)
+}
+
 const readGenerated = async (...parts) => JSON.parse(await readFile(join(GENERATED, ...parts), 'utf8'))
 
 /** A part card as the index carries it, minus the item rows nothing here reads. */
@@ -230,6 +252,9 @@ async function composedEntry(browser, base) {
     viewport: { width: 1440, height: 1000 },
     colorScheme: 'dark',
     reducedMotion: 'reduce',
+    // A Korean browser: the dashboard routes must still render English, dates included.
+    locale: 'ko-KR',
+    timezoneId: 'Asia/Seoul',
   })
   await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
   const page = await context.newPage()
@@ -254,6 +279,7 @@ async function composedEntry(browser, base) {
     await page.locator('[data-testid="composition"]').waitFor()
     // The judged-only figures arrive with the grade card, a second fetch.
     await page.locator('[data-testid="composition-figures"]', { hasText: '86.46' }).waitFor()
+    await assertNoHangul(page, `/experiments/${COMPOSED_SHORT_ID}`)
     const partLinks = await page.locator('[data-testid="hf-part-link"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
     assert.deepEqual(partLinks, parts.map((p) => `${HF_BASE}/${p.experiment_id}/tree/${p.revision}`))
@@ -273,20 +299,29 @@ async function composedEntry(browser, base) {
     // The superseded attempts' booked amounts are in the readout; the cost
     // table holds only their receipts.
     const superseded = await page.locator('[data-testid="composition-superseded"]').innerText()
-    assert.ok(superseded.includes('부모 실행과 리드아웃에 남고'), superseded)
-    assert.ok(superseded.includes('10행의 영수증'), superseded)
+    assert.ok(superseded.includes('stay in the parent runs and the readout'), superseded)
+    assert.ok(superseded.includes('receipts for these 10 rows'), superseded)
     const costNote = await page.locator('[data-testid="cost-composed-note"]').innerText()
     assert.ok(costNote.includes('230'), 'the cost note does not count the 230 attempt rows')
+    // The card's own counts are attempt rows too: 230 of them on a 220-task entry, never 230 tasks.
+    const costText = await page.locator('[data-testid="cost-summary"]').innerText()
+    assert.ok(costText.includes('230 / 230 attempt rows'), costText)
+    assert.doesNotMatch(costText, /\b(?:15|17|230) tasks\b/, costText)
     assert.equal(
       await page.locator('[data-testid="composition-grade-link"]').count(),
       parts.length,
     )
 
     // 2. One task with files from each part: every link into that part's dataset.
+    let modalChecked = false
     for (const part of parts) {
       const row = report.task_results.find((t) => t.part === part.experiment_id && t.deliverable_files?.length)
       assert.ok(row, `${part.experiment_id} has no row with files`)
       await openTask(page, row.task_id)
+      if (!modalChecked) {
+        await assertNoHangul(page, `/experiments/${COMPOSED_SHORT_ID} task modal ${row.task_id}`)
+        modalChecked = true
+      }
       const hrefs = await section(page).locator('a')
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
       assert.deepEqual(
@@ -308,6 +343,7 @@ async function composedEntry(browser, base) {
     // 3. The grade card's page names its parts.
     await page.goto(`${base}/grades/${COMPOSED_ID}`)
     await page.locator('[data-testid="grade-composition"]').waitFor()
+    await assertNoHangul(page, `/grades/${COMPOSED_ID}`)
     const gradeParts = await page.locator('[data-testid="grade-part-link"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
     assert.deepEqual(
@@ -340,6 +376,7 @@ async function composedEntry(browser, base) {
       return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
     }
     const shown = await titles(`${base}/`)
+    await assertNoHangul(page, '/ Grading Analysis tab')
     assert.ok(shown.includes(composite.label), 'the composed card is not on the grading tab')
     assert.ok(shown.includes('exp036_sol_fixed5'), 'the exp036 pilot card left the grading tab')
     for (const card of partCards) {
@@ -363,9 +400,11 @@ async function composedEntry(browser, base) {
     assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
     const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]').innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
+    await assertNoHangul(page, '/ Trends tab')
     await page.getByRole('button', { name: /Execution Errors/ }).first().click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]').innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
+    await assertNoHangul(page, '/ Execution Errors tab')
 
     assert.deepEqual(hfRequests, [], 'the composed entry made requests to HuggingFace')
     assert.deepEqual(consoleErrors, [], 'the composed entry logged errors')

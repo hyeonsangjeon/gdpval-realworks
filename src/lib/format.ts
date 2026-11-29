@@ -31,3 +31,17 @@ export function fmtScore(v: number | null | undefined, digits?: number): string 
   if (v == null || Number.isNaN(v)) return '—'
   return `${digits == null ? v : v.toFixed(digits)}/10`
 }
+
+/**
+ * An ISO timestamp as `YYYY-MM-DD HH:MM:SS UTC`, the same in every browser.
+ *
+ * `toLocaleString()` with no locale printed the viewer's own date format, time
+ * zone and language, so a Korean browser showed a Korean date on an English
+ * page. A value that is not a date is shown as it arrived rather than as
+ * `Invalid Date`, and never reaches `toISOString`, which would throw on it.
+ */
+export function fmtUtcTimestamp(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return `${date.toISOString().slice(0, 19).replace('T', ' ')} UTC`
+}

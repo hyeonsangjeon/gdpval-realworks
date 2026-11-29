@@ -64,8 +64,8 @@ export function shortPartId(partId: string | null | undefined): string {
 }
 
 export function roleLabel(role: string): string {
-  if (role === 'first_attempt') return '첫 시도'
-  if (role === 'retry') return '재시도'
+  if (role === 'first_attempt') return 'First attempt'
+  if (role === 'retry') return 'Retry'
   return role
 }
 
@@ -98,7 +98,7 @@ export function partDatasetLinks(
   return (meta?.parts ?? []).map((part) => ({
     partId: part.experiment_id,
     role: part.role,
-    label: `🤗 ${shortPartId(part.experiment_id)}${part.role === 'retry' ? ' 재시도' : ''}`,
+    label: `🤗 ${shortPartId(part.experiment_id)}${part.role === 'retry' ? ' retry' : ''}`,
     href: `${hfBase}/${part.experiment_id}/tree/${part.revision}`,
     title: `${part.repo_id} @ ${part.revision.slice(0, 12)}`,
   }))
@@ -131,7 +131,7 @@ export function composedRunLabels(
   return {
     date,
     duration,
-    title: `실행 ${parts.length}개를 합친 항목입니다. 날짜는 각 실행의 시작일 범위이고, 소요 시간은 ${parts.length}개 실행의 실행 시간을 더한 값이지 연속 실행이 아닙니다.`,
+    title: `Combines ${parts.length} runs. The date is the range of their start dates, and the duration is the sum of the ${parts.length} runs' wall times, not one continuous run.`,
   }
 }
 
@@ -167,10 +167,11 @@ export function composedDurationLabel(row: ComposedRowLike, duration: string): s
  */
 export function crossRunRetryNote(row: ComposedRowLike): string | null {
   if (!row.retry_rows) return null
-  const by = row.retry_parts.map(shortPartId).join('·') || '별도 실행'
-  const recovered = row.retry_recovered == null ? '' : `, ${row.retry_recovered}/${row.retry_rows} 회복`
+  const by = row.retry_parts.map(shortPartId).join('·')
+  const recovered = row.retry_recovered == null ? '' : `, ${row.retry_recovered}/${row.retry_rows} recovered`
   const errors = row.first_attempt_error_count != null && row.error_count != null
-    ? ` · 첫 시도 오류 ${row.first_attempt_error_count} → ${row.error_count}`
+    ? ` · first-attempt errors ${row.first_attempt_error_count} → ${row.error_count}`
     : ''
-  return `Retried는 실행 안의 재시도만 셉니다. 별도 실행 ${by}이 첫 시도 실패 ${row.retry_rows}건을 다시 풀었습니다${recovered}${errors}.`
+  const failures = `${row.retry_rows} first-attempt failure${row.retry_rows === 1 ? '' : 's'}`
+  return `Retried counts only retries inside one run. A separate run${by ? ` (${by})` : ''} re-solved ${failures}${recovered}${errors}.`
 }

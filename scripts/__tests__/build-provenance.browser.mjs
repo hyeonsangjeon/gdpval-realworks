@@ -109,6 +109,33 @@ async function assertLocalBuild(browser, base) {
   }
 }
 
+/**
+ * The footer's `Data generated` time is the same in a Korean browser as in an
+ * English one. `toLocaleString()` with no locale printed it in the viewer's
+ * language, so a ko-KR browser showed a Korean date on an English page.
+ */
+async function assertFooterIsEnglishInAKoreanBrowser(browser, base) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce',
+    locale: 'ko-KR', timezoneId: 'Asia/Seoul',
+  })
+  await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
+  try {
+    const index = await (await context.request.get(`${base}generated/reports-index.json`)).json()
+    const generated = index._generated
+    assert.match(generated, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/)
+    const page = await context.newPage()
+    await page.goto(base)
+    const footer = page.locator('[aria-label="Dashboard data generation time"]')
+    await footer.waitFor()
+    // Sliced from the ISO string, not recomputed through Date: an independent derivation.
+    assert.equal((await footer.innerText()).trim(), `Data generated ${generated.slice(0, 10)} ${generated.slice(11, 19)} UTC`)
+    assert.doesNotMatch(await page.locator('body').textContent(), /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/)
+  } finally {
+    await context.close()
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ headless: true })
   let localBuildRoot
@@ -116,6 +143,7 @@ async function main() {
   try {
     const publishedPreview = await startPreview()
     try {
+      await assertFooterIsEnglishInAKoreanBrowser(browser, publishedPreview.base)
       if (expectedSha && expectedRepository) {
         await assertPublishedBuild(browser, publishedPreview.base, expectedSha, expectedRepository)
       } else {

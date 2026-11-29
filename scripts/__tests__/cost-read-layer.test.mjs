@@ -26,10 +26,10 @@
  * The fix is a read layer, not a validator. At build time fail-closed means
  * "stop and name the directory"; at read time it has to mean "do not show a
  * number nobody can stand behind", because killing the page is not an
- * improvement on rendering 미확정.
+ * improvement on rendering `Unpriced`.
  *
  * So every test below has a negative control beside it. A guard that turns
- * every receipt into 미확정 would satisfy the first half of this file and fail
+ * every receipt into `Unpriced` would satisfy the first half of this file and fail
  * the second, which is the half that says real receipts still show their real
  * amounts — including the two amounts easiest to lose: a recorded `$0.0000`
  * and a `0` on a component line.
@@ -122,9 +122,9 @@ test('a broken amount is not stepped over to reach the other one', () => {
   assert.equal(cost.receiptAmount(receipt({ known_cost_usd: '0.04' })), null)
 })
 
-test('a receipt with a broken amount reads as 미확정, not as $0 and not as a crash', () => {
+test('a receipt with a broken amount reads as Unpriced, not as $0 and not as a crash', () => {
   const cell = cost.costCell(receipt({ estimated_cost_usd: '0.04', known_cost_usd: '0.04' }), 'problem_solving_cost')
-  assert.equal(cell.text, '미확정')
+  assert.equal(cell.text, 'Unpriced')
   assert.equal(cell.state, 'unpriced')
   assert.doesNotMatch(cell.text, /\$/)
 })
@@ -136,7 +136,7 @@ test('negative control: a real recorded amount is still the amount', () => {
   assert.equal(cost.receiptAmount(receipt()), 0.04)
 })
 
-test('negative control: a recorded zero is still $0.0000, not 미확정', () => {
+test('negative control: a recorded zero is still $0.0000, not Unpriced', () => {
   // The one honest $0 the contract admits. A guard that treated falsy as
   // absent would turn "this really was free" into "nobody knows", which is the
   // exact confusion the four states exist to prevent.
@@ -156,9 +156,9 @@ test('a partial receipt with one readable amount is still a floor', () => {
   assert.equal(cell.state, 'floor')
 })
 
-test('a status nobody publishes is 미확정 rather than an amount', () => {
+test('a status nobody publishes is Unpriced rather than an amount', () => {
   const cell = cost.costCell(receipt({ status: 'weird' }), 'problem_solving_cost')
-  assert.equal(cell.text, '미확정')
+  assert.equal(cell.text, 'Unpriced')
   assert.equal(cell.state, 'unpriced')
 })
 
@@ -218,7 +218,7 @@ test('a runtime fee that is not a number shows no runtime line', () => {
 test('negative control: a charged sandbox still gets its line, and a free one still does not', () => {
   assert.equal(cost.runtimeLineAmount(receipt({ runtime_cost_usd: 0.005 })), 0.005)
   // Every receipt carries this field, so gating on presence would put
-  // `실행 환경 $0.0000` on every task in the dashboard.
+  // `Runtime $0.0000` on every task in the dashboard.
   assert.equal(cost.runtimeLineAmount(receipt({ runtime_cost_usd: 0 })), null)
 })
 
@@ -239,22 +239,22 @@ test('negative control: a real breakdown still draws every row it has', () => {
   assert.deepEqual(cost.receiptComponents(receipt({ components: lines })), lines)
 })
 
-test('a component amount that is not a number reads as 미확정', () => {
+test('a component amount that is not a number reads as Unpriced', () => {
   for (const value of NOT_NUMBERS) {
     assert.equal(
       cost.componentAmountText(component({ known_cost_usd: value })),
-      '미확정',
+      'Unpriced',
       `known_cost_usd = ${JSON.stringify(value)}`,
     )
   }
   const { known_cost_usd: _absent, ...withoutAmount } = component()
-  assert.equal(cost.componentAmountText(withoutAmount), '미확정')
+  assert.equal(cost.componentAmountText(withoutAmount), 'Unpriced')
 })
 
 test('negative control: a priced component line still shows its amount, zero included', () => {
   assert.equal(cost.componentAmountText(component()), '$0.0400')
   assert.equal(cost.componentAmountText(component({ known_cost_usd: 0 })), '$0.0000')
-  assert.equal(cost.componentAmountText(component({ status: 'not_run' })), '미수행')
+  assert.equal(cost.componentAmountText(component({ status: 'not_run' })), 'Not run')
 })
 
 test('a component name that is not a name degrades to ? rather than throwing', () => {
@@ -266,9 +266,9 @@ test('a component name that is not a name degrades to ? rather than throwing', (
 })
 
 test('negative control: known and unknown slugs are labelled exactly as before', () => {
-  assert.equal(cost.componentLabel('generation'), '생성')
-  assert.equal(cost.componentLabel('grading'), '주 채점')
-  assert.equal(cost.componentLabel('perception'), '판독')
+  assert.equal(cost.componentLabel('generation'), 'Generation')
+  assert.equal(cost.componentLabel('grading'), 'Main grading')
+  assert.equal(cost.componentLabel('perception'), 'Perception')
   // An unknown slug is still shown as it arrived, spaced. Printing it raw is
   // the honest failure: it is ugly enough to get fixed.
   assert.equal(cost.componentLabel('some_new_stage'), 'some new stage')
@@ -287,9 +287,9 @@ test('negative control: a real detail still names stage, retry reason and model'
     cost.componentDetail(
       component({ stage: 'perception', retry_kind: 'semantic', resolved_model: 'gpt-5-mini' }),
     ),
-    '판독 · 품질 재시도 · gpt-5-mini',
+    'Perception · Quality retry · gpt-5-mini',
   )
-  assert.equal(cost.componentDetail(component()), '생성')
+  assert.equal(cost.componentDetail(component()), 'Generation')
 })
 
 // ── Missing reasons ─────────────────────────────────────────────────────────
@@ -305,16 +305,16 @@ test('an unpriced receipt with no readable reasons still says it is unpriced', (
     receipt({ status: 'unavailable', estimated_cost_usd: null, known_cost_usd: null, missing_reasons: null }),
     'problem_solving_cost',
   )
-  assert.equal(cell.text, '미확정')
-  assert.match(cell.title, /가격을 계산할 수 없음/)
+  assert.equal(cell.text, 'Unpriced')
+  assert.match(cell.title, /No price could be calculated/)
 })
 
 test('negative control: real reasons are still translated, deduplicated and joined', () => {
-  assert.equal(cost.missingReasonText(['price_missing']), '가격표에 없는 모델')
-  assert.equal(cost.missingReasonText(['price_missing', 'price_missing']), '가격표에 없는 모델')
+  assert.equal(cost.missingReasonText(['price_missing']), 'model not in the price table')
+  assert.equal(cost.missingReasonText(['price_missing', 'price_missing']), 'model not in the price table')
   assert.equal(
     cost.missingReasonText(['price_missing', 'usage_absent']),
-    '가격표에 없는 모델, 응답에 사용량 없음',
+    'model not in the price table, no usage in the response',
   )
   // A ninth reason the label map has not heard of is shown as it arrived.
   assert.equal(cost.missingReasonText(['brand_new_reason']), 'brand_new_reason')
@@ -395,7 +395,7 @@ test('every real published receipt still reads as the amount it recorded', async
   // The blast radius, taken on the payloads that are actually served. Each of
   // these was fetched from HuggingFace and checked against `projectCostReceipt`
   // while this was being written: 11 receipts across the 26 published reports,
-  // 11 pass, 0 fail. The 23 reports with no receipts render 기록 없음 either
+  // 11 pass, 0 fail. The 23 reports with no receipts render `Not recorded` either
   // way. So the read layer changes nothing about what a reader sees today —
   // it only decides what happens the first time a receipt arrives malformed.
   //

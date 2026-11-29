@@ -41,9 +41,9 @@ const reportsPath = new URL('../../public/generated/reports-index.json', import.
 
 /** All three must match src/lib/failureReason.ts. */
 const CONTENT_FILTERED_NOTE =
-  '제공자가 모델이 낸 답을 내용 때문에 막았습니다. 벤치마크 결과이며 실행 환경 결함이 아닙니다.'
-const NO_REASON_RECORDED = '이 실행은 실패 원인을 기록하지 않았습니다'
-const REASON_IS_VERBATIM_NOTE = '실행이 기록한 값 그대로입니다'
+  "The provider blocked the model's answer because of its content. This is a benchmark result, not a defect in the run environment."
+const NO_REASON_RECORDED = 'This run did not record a failure reason'
+const REASON_IS_VERBATIM_NOTE = 'Exactly as the run recorded it'
 
 const SHORT_ID = 'exp027'
 const REPORTS_INDEX_GLOB = '**/generated/reports-index.json*'
@@ -186,7 +186,7 @@ async function assertBreakdown(page) {
   await row.waitFor()
 
   const text = await row.innerText()
-  assert.ok(text.includes('실패 5건'), `breakdown counts wrong: ${text}`)
+  assert.match(text, /(?<!\d)5 failed · recorded reasons/, `breakdown counts wrong: ${text}`)
 
   const chips = row.locator('[data-failure-category]')
   assert.deepEqual(

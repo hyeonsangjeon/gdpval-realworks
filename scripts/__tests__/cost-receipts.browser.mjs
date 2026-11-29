@@ -5,14 +5,14 @@
  *
  *   $0.0400    a recorded amount. Priced, complete, and that is the figure.
  *   $0.0000    a recorded zero. Priced, complete, and free.
- *   기록 없음   no receipt. Nobody knows what it cost. NOT zero.
- *   미확정      a receipt that could not be priced, or only partly priced.
- *   미채점      the work never happened, so there is nothing to price. The
- *              solve side spells the same state 미실행.
+ *   `Not recorded`  no receipt. Nobody knows what it cost. NOT zero.
+ *   `Unpriced`      a receipt that could not be priced, or only partly priced.
+ *   `Not graded`    the work never happened, so there is nothing to price. The
+ *                  solve side spells the same state `Not run`.
  *
  * The first two are one state in the code and two different claims on the
  * page, so both are asserted: "it was free" and "it cost this much" are not
- * interchangeable, and neither may drift into 기록 없음.
+ * interchangeable, and neither may drift into `Not recorded`.
  *
  * Every fixture here is synthetic and every summary is computed by the real
  * `summarizeCostReceipts`, so the run also proves the aggregator and the
@@ -38,7 +38,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 
 /** Must match COST_ESTIMATE_NOTE in src/lib/cost.ts. */
-const ESTIMATE_NOTE = '사용량 기준 예상 비용이며 Azure 청구서 금액이 아님'
+const ESTIMATE_NOTE = 'Estimated from usage, not an Azure bill'
 const SHORT_ID = 'exp027'
 const GRADES_GLOB = '**/generated/grades-index.json*'
 const REPORTS_INDEX_GLOB = '**/generated/reports-index.json*'
@@ -142,7 +142,7 @@ function task(taskId, { sector, occupation, status = 'success', cost = null }) {
  * Rows carry both receipts side by side so the fixture reads like the thing
  * being tested: what a task cost to solve, and what it cost to grade. A row
  * with `graded: false` is left out of the grade payload entirely — that is the
- * difference between 미채점 and 기록 없음, and it only exists in this shape.
+ * difference between `Not graded` and `Not recorded`, and it only exists in this shape.
  */
 function scenario(rows, { experimentId, successfulDeliverables }) {
   const succeeded = (row) => (row.status ?? 'success') === 'success'
@@ -270,7 +270,7 @@ async function openTask(page, taskId) {
  * Every solving cost priced: a real zero, a failed task that still cost money.
  *
  * The grading half is deliberately not: `t-zero` was graded and the judge
- * recorded nothing, which is the only way to test 기록 없음 against 미채점. So
+ * recorded nothing, which is the only way to test `Not recorded` against `Not graded`. So
  * this scenario also carries the contrast between a field whose every row has
  * a receipt and a field with a hole in it.
  */
@@ -289,7 +289,7 @@ const fullyPricedRows = () => [
       components: [
         component('generation', 0.2),
         component('self_qa', 0.03),
-        // A retry belongs to the stage that retried. It displays as 재시도;
+        // A retry belongs to the stage that retried. It displays as `Retry`;
         // the stage is what says which one.
         component('generation', 0.01, { retryKind: 'semantic' }),
       ],
@@ -300,7 +300,7 @@ const fullyPricedRows = () => [
       components: [
         component('grading', 0.1),
         // A deliverable holding a picture and a recording is read by two
-        // models under one stage. Both lines display 판독 and both are first
+        // models under one stage. Both lines display `Perception` and both are first
         // attempts, so nothing but the model separates them — and their rates
         // differ, which makes a single row of their sum a figure no price
         // table can reproduce. Two lines, $0.0200 between them, so every other
@@ -310,9 +310,9 @@ const fullyPricedRows = () => [
       ],
     }),
   },
-  // Graded, but the judge recorded no cost: 기록 없음, not $0.
+  // Graded, but the judge recorded no cost: `Not recorded`, not $0.
   { id: 't-zero', sector: 'Health', occupation: 'Nurse', solve: flat(0) },
-  // Never graded at all: 미채점.
+  // Never graded at all: `Not graded`.
   { id: 't-cheap', sector: 'Retail', occupation: 'Buyer', solve: flat(0.05), graded: false },
   // Failed work still costs money and still shows up.
   {
@@ -412,7 +412,7 @@ const legacyRows = () => [
 // ── Assertions ──────────────────────────────────────────────────────────────
 
 async function assertColumnsAndNote(page) {
-  for (const label of ['문제 풀이 비용', '채점 비용']) {
+  for (const label of ['Solving cost', 'Grading cost']) {
     const header = page.locator('thead th').filter({ hasText: label })
     assert.equal(await header.count(), 1, `missing column header: ${label}`)
     assert.equal(await header.getAttribute('title'), ESTIMATE_NOTE)
@@ -427,20 +427,20 @@ async function assertColumnsAndNote(page) {
 async function assertFullyPriced(page, solveSummary, gradeSummary) {
   await assertColumnsAndNote(page)
 
-  // A recorded zero is money. It must not degrade into 기록 없음.
+  // A recorded zero is money. It must not degrade into `Not recorded`.
   const zero = await readCell(tableCell(page, 't-zero', 'problem_solving_cost'))
   assert.equal(zero.text, '$0.0000')
   assert.equal(zero.state, 'recorded')
   assert.match(zero.title, literal(ESTIMATE_NOTE))
 
-  // Graded with no receipt → 기록 없음. Never graded → 미채점. Different findings.
+  // Graded with no receipt → `Not recorded`. Never graded → `Not graded`. Different findings.
   const zeroGrade = await readCell(tableCell(page, 't-zero', 'grading_cost'))
-  assert.equal(zeroGrade.text, '기록 없음')
+  assert.equal(zeroGrade.text, 'Not recorded')
   assert.equal(zeroGrade.state, 'absent')
-  assert.match(zeroGrade.title, /\$0이 아니라/)
+  assert.match(zeroGrade.title, /not \$0/)
 
   const ungraded = await readCell(tableCell(page, 't-cheap', 'grading_cost'))
-  assert.equal(ungraded.text, '미채점')
+  assert.equal(ungraded.text, 'Not graded')
   assert.equal(ungraded.state, 'never_ran')
 
   const failed = await readCell(tableCell(page, 't-failed', 'problem_solving_cost'))
@@ -450,16 +450,16 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   // Goal 7: both totals plus the spread, and they must equal what the
   // aggregator computed — not a number the page derived on its own.
   assert.equal(solveSummary.estimated_cost_usd, 0.34)
-  const solveTotal = await readCell(summaryStat(page, 'problem_solving_cost', '총액'))
+  const solveTotal = await readCell(summaryStat(page, 'problem_solving_cost', 'total'))
   assert.equal(solveTotal.text, usd(solveSummary.estimated_cost_usd))
   assert.equal(solveTotal.state, 'recorded')
 
   for (const [label, value] of [
-    ['평균', solveSummary.avg_cost_usd],
-    ['중앙값', solveSummary.median_cost_usd],
-    ['P95', solveSummary.p95_cost_usd],
-    ['최대', solveSummary.max_cost_usd],
-    ['성공 결과물 1건당', solveSummary.cost_per_successful_deliverable_usd],
+    ['avg', solveSummary.avg_cost_usd],
+    ['median', solveSummary.median_cost_usd],
+    ['p95', solveSummary.p95_cost_usd],
+    ['max', solveSummary.max_cost_usd],
+    ['per_deliverable', solveSummary.cost_per_successful_deliverable_usd],
   ]) {
     const cell = await readCell(summaryStat(page, 'problem_solving_cost', label))
     assert.equal(cell.text, usd(value), `summary stat mismatch: ${label}`)
@@ -468,8 +468,8 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
 
   // The grading half of this scenario is not fully recorded, and the page now
   // says so. `t-zero` was graded and the judge wrote no cost for it, which is
-  // the 기록 없음 cell asserted above -- so $0.1300 covers two of the three
-  // graded tasks and is a floor, not a total. It read `$0.1300 · 총액` until
+  // the `Not recorded` cell asserted above -- so $0.1300 covers two of the three
+  // graded tasks and is a floor, not a total. It read `$0.1300 · Total` until
   // the summariser stopped judging completeness against only the receipts it
   // kept; the cell right beside it said the third task's cost was unknown.
   assert.equal(gradeSummary.total_tasks, 3)
@@ -477,10 +477,10 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   assert.equal(gradeSummary.status, 'partial')
   assert.equal(gradeSummary.estimated_cost_usd, null)
   assert.equal(gradeSummary.known_cost_usd, 0.13)
-  const gradeTotal = await readCell(summaryStat(page, 'grading_cost', '총액'))
+  const gradeTotal = await readCell(summaryStat(page, 'grading_cost', 'total'))
   assert.equal(gradeTotal.text, `≥ ${usd(gradeSummary.known_cost_usd)}`)
   assert.equal(gradeTotal.state, 'floor')
-  assert.match(gradeTotal.title, /3건 중 2건만 가격이 계산되어/)
+  assert.match(gradeTotal.title, /only 2 of 3 tasks were priced/)
 
   // The problem-solving half has a receipt on every row, so it is untouched:
   // still a total, still `recorded`. That contrast is the point -- one payload,
@@ -495,9 +495,9 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   // row reads exactly as it did before the measured-failure count existed.
   assert.equal(solveSummary.failed_measured_tasks, 1)
   const failedCost = await readCell(
-    summaryStat(page, 'problem_solving_cost', '실패 작업 비용'),
+    summaryStat(page, 'problem_solving_cost', 'failed'),
   )
-  assert.equal(failedCost.text, '1건 · $0.0400')
+  assert.equal(failedCost.text, '1 task · $0.0400')
   assert.equal(failedCost.state, 'recorded')
 
   // The audit sidecar is named on screen with a truncated digest.
@@ -515,10 +515,10 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
     '$0.2500',
   )
   for (const [slug, label, amount, field] of [
-    ['generation', '생성', '$0.2000', 'problem_solving_cost'],
+    ['generation', 'Generation', '$0.2000', 'problem_solving_cost'],
     ['self_qa', 'Self-QA', '$0.0300', 'problem_solving_cost'],
-    ['retry', '재시도', '$0.0100', 'problem_solving_cost'],
-    ['grading', '주 채점', '$0.1000', 'grading_cost'],
+    ['retry', 'Retry', '$0.0100', 'problem_solving_cost'],
+    ['grading', 'Main grading', '$0.1000', 'grading_cost'],
   ]) {
     const row = modalComponent(modal, field, slug)
     assert.equal(await row.count(), 1, `missing component row: ${field}/${slug}`)
@@ -548,14 +548,14 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
     readers.map((reader) => reader.amount),
     ['$0.0150', '$0.0050'],
   )
-  // Both read 판독 on the row itself; the hover is what says which reader.
+  // Both read `Perception` on the row itself; the hover is what says which reader.
   assert.deepEqual(
     readers.map((reader) => reader.text),
-    ['· 판독', '· 판독'],
+    ['· Perception', '· Perception'],
   )
   assert.deepEqual(
     readers.map((reader) => reader.title),
-    ['판독 · sees-things', '판독 · hears-things'],
+    ['Perception · sees-things', 'Perception · hears-things'],
   )
   // And two distinct React keys, which is what the merged label cost them.
   assert.equal(
@@ -564,15 +564,15 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
     `both readers share one key: ${readers.map((reader) => reader.key)}`,
   )
 
-  // A retry keeps the stage it belonged to. The row reads 재시도; the hover is
-  // what says which 재시도, and without it two stages that each had to repeat
+  // A retry keeps the stage it belonged to. The row reads `Retry`; the hover is
+  // what says which `Retry`, and without it two stages that each had to repeat
   // work would be two identical-looking lines.
   assert.equal(
     await modalComponent(modal, 'problem_solving_cost', 'retry')
       .locator('span')
       .first()
       .getAttribute('title'),
-    '생성 · 품질 재시도',
+    'Generation · Quality retry',
   )
 
   // The sandbox fee is not a model call and gets no component line. It is
@@ -583,7 +583,7 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   assert.match(await runtime.innerText(), literal('$0.0100'))
   // The grading half never opened a sandbox. The producer still writes 0 there,
   // so a line gated on presence rather than on money would appear here reading
-  // 실행 환경 $0.0000 — on this task and on every other one in the dashboard.
+  // `Runtime $0.0000` — on this task and on every other one in the dashboard.
   assert.equal(await modal.locator('[data-cost-runtime="grading_cost"]').count(), 0)
 
   const combined = await readCell(modal.locator('[data-cost-field="combined"]'))
@@ -600,42 +600,42 @@ async function assertMixed(page, solveSummary) {
   // The reason is shown in the same language as the rest of the row. The raw
   // slug must not reach the screen; if the label map ever loses this entry, the
   // fallback prints `runtime_cost_unpriced` and this assertion catches it.
-  assert.match(partial.title, /실행 환경 단가 없음/)
+  assert.match(partial.title, /no runtime price/)
   assert.doesNotMatch(partial.title, /runtime_cost_unpriced/)
 
   const unpriced = await readCell(tableCell(page, 't-unpriced', 'problem_solving_cost'))
-  assert.equal(unpriced.text, '미확정')
+  assert.equal(unpriced.text, 'Unpriced')
   assert.equal(unpriced.state, 'unpriced')
-  assert.match(unpriced.title, /가격표에 없는 모델/)
+  assert.match(unpriced.title, /model not in the price table/)
 
   const unpricedGrade = await readCell(tableCell(page, 't-complete', 'grading_cost'))
-  assert.equal(unpricedGrade.text, '미확정')
+  assert.equal(unpricedGrade.text, 'Unpriced')
   assert.equal(unpricedGrade.state, 'unpriced')
 
   // One unpriced receipt is enough to demote the run headline to a floor.
   assert.equal(solveSummary.estimated_cost_usd, null)
   assert.equal(solveSummary.known_cost_usd, 0.35)
-  const total = await readCell(summaryStat(page, 'problem_solving_cost', '총액'))
+  const total = await readCell(summaryStat(page, 'problem_solving_cost', 'total'))
   assert.equal(total.text, '≥ $0.3500')
   assert.equal(total.state, 'floor')
 
   // …and the per-deliverable figure refuses to exist rather than mislead.
   const perDeliverable = await readCell(
-    summaryStat(page, 'problem_solving_cost', '성공 결과물 1건당'),
+    summaryStat(page, 'problem_solving_cost', 'per_deliverable'),
   )
-  assert.equal(perDeliverable.text, '미확정')
+  assert.equal(perDeliverable.text, 'Unpriced')
   assert.equal(perDeliverable.state, 'unpriced')
 
   const column = await summaryColumn(page, 'problem_solving_cost').innerText()
   // Order follows the summariser, which sorts the slugs before they are
-  // translated — so the reading order is the slug order, not the Korean one.
-  assert.match(column, /미가격 사유: 가격표에 없는 모델, 실행 환경 단가 없음/)
-  assert.match(column, /일부 기록됨/)
+  // translated — so the reading order is the slug order, not the order of the labels.
+  assert.match(column, /Why unpriced: model not in the price table, no runtime price/)
+  assert.match(column, /Partly recorded/)
 
   const modal = await openTask(page, 't-partial')
   for (const [field, slug, text] of [
     ['problem_solving_cost', 'generation', '$0.1000'],
-    ['problem_solving_cost', 'self_qa', '미수행'],
+    ['problem_solving_cost', 'self_qa', 'Not run'],
     ['grading_cost', 'grading', '$0.0150'],
   ]) {
     const row = modalComponent(modal, field, slug)
@@ -644,7 +644,7 @@ async function assertMixed(page, solveSummary) {
   }
 
   // The solve half ran a sandbox it could not price, so nothing was charged
-  // and there is no line. `실행 환경 $0.0000` here would say the sandbox was
+  // and there is no line. `Runtime $0.0000` here would say the sandbox was
   // free, which is the opposite of what the ≥ and the reason code report.
   assert.equal(await modal.locator('[data-cost-runtime="problem_solving_cost"]').count(), 0)
   // The grading half did open one, and its $0.0050 is what makes the lines add
@@ -664,22 +664,22 @@ async function assertRanButUnpriced(page, solveSummary) {
 
   // Money was spent on this row and the amount is unknown.
   const unpriced = await readCell(tableCell(page, 't-paid-unpriced', 'problem_solving_cost'))
-  assert.equal(unpriced.text, '미확정')
+  assert.equal(unpriced.text, 'Unpriced')
   assert.equal(unpriced.state, 'unpriced')
-  assert.match(unpriced.title, /가격표에 없는 모델/)
+  assert.match(unpriced.title, /model not in the price table/)
 
   // Nothing was spent on this one, and that is a different sentence. The two
   // sit in the same column of the same table, so a reader who cannot tell them
   // apart cannot tell an unpriced bill from no bill. This is also the only
-  // place a `not_run` receipt reaches the page: everywhere else 미채점 comes
+  // place a `not_run` receipt reaches the page: everywhere else `Not graded` comes
   // from a missing receipt, which is a different code path.
   const never = await readCell(tableCell(page, 't-never-started', 'problem_solving_cost'))
-  assert.equal(never.text, '미실행')
+  assert.equal(never.text, 'Not run')
   assert.equal(never.state, 'never_ran')
 
   // The regression this scenario exists for. Every amount here is null, so a
   // summariser that reads the run's state off the amounts rather than off the
-  // receipts calls the whole run `not_run` — 미수행 — and a run that paid for
+  // receipts calls the whole run `not_run` — `Not run` — and a run that paid for
   // two model calls reads as a run that never happened. The one receipt that
   // truly did not run must abstain from that vote, not cast it.
   assert.equal(solveSummary.status, 'partial')
@@ -688,28 +688,28 @@ async function assertRanButUnpriced(page, solveSummary) {
   assert.equal(solveSummary.estimated_cost_usd, null)
 
   const column = await summaryColumn(page, 'problem_solving_cost').innerText()
-  assert.match(column, /일부 기록됨/)
-  assert.doesNotMatch(column, /미수행/)
-  assert.match(column, /미가격 사유: 가격표에 없는 모델/)
+  assert.match(column, /Partly recorded/)
+  assert.doesNotMatch(column, /Not run/)
+  assert.match(column, /Why unpriced: model not in the price table/)
 
   // Nothing was priced, so the headline is not a floor either. `≥ $0.0000`
   // would be a number, and there is no number to show.
-  const total = await readCell(summaryStat(page, 'problem_solving_cost', '총액'))
-  assert.equal(total.text, '미확정')
+  const total = await readCell(summaryStat(page, 'problem_solving_cost', 'total'))
+  assert.equal(total.text, 'Unpriced')
   assert.equal(total.state, 'unpriced')
 
   // The failed-task row, under the same rule as the headline above it.
   // `t-never-started` failed carrying a `not_run` receipt, whose money fields
   // arrive as 0.0 like every other status. Summed on its own that reads as a
-  // failure that cost nothing, and this row printed `1건 · $0.0000` — the
+  // failure that cost nothing, and this row printed `1 task · $0.0000` — the
   // producer's own docstring for that receipt is "Not free — it did not
   // happen." An amount is shown only when the failures behind it were priced.
   assert.equal(solveSummary.failed_task_count, 1)
   assert.equal(solveSummary.failed_measured_tasks, 0)
   const failedCost = await readCell(
-    summaryStat(page, 'problem_solving_cost', '실패 작업 비용'),
+    summaryStat(page, 'problem_solving_cost', 'failed'),
   )
-  assert.equal(failedCost.text, '1건 · 미확정')
+  assert.equal(failedCost.text, '1 task · Unpriced')
   assert.equal(failedCost.state, 'unpriced')
   assert.doesNotMatch(failedCost.text, /\$0\.0000/)
 }
@@ -722,19 +722,19 @@ async function assertLegacy(page) {
 
   for (const taskId of ['t-complete', 't-zero']) {
     const solve = await readCell(tableCell(page, taskId, 'problem_solving_cost'))
-    assert.equal(solve.text, '기록 없음')
+    assert.equal(solve.text, 'Not recorded')
     assert.equal(solve.state, 'absent')
     const grade = await readCell(tableCell(page, taskId, 'grading_cost'))
-    assert.equal(grade.text, '미채점')
+    assert.equal(grade.text, 'Not graded')
     assert.equal(grade.state, 'never_ran')
   }
 
   for (const field of ['problem_solving_cost', 'grading_cost']) {
     const absent = summaryColumn(page, field).locator('[data-cost-state="absent"]')
-    assert.equal(await absent.count(), 1, `missing 기록 없음 column: ${field}`)
+    assert.equal(await absent.count(), 1, `missing Not recorded column: ${field}`)
     const text = await absent.innerText()
-    assert.match(text, /^기록 없음/)
-    assert.match(text, /\$0이 아니라/)
+    assert.match(text, /^Not recorded/)
+    assert.match(text, /not \$0/)
   }
 
   // Nothing in the card may render as an amount.
@@ -805,8 +805,8 @@ const MALFORMED = [
   {
     name: 'the amount arrives as a string',
     cost: unchecked({ estimated_cost_usd: '0.04', known_cost_usd: '0.04' }),
-    cell: { text: '미확정', state: 'unpriced' },
-    breakdown: /생성.*\$0\.0400/s,
+    cell: { text: 'Unpriced', state: 'unpriced' },
+    breakdown: /Generation.*\$0\.0400/s,
   },
   {
     name: 'both amount fields are absent',
@@ -816,14 +816,14 @@ const MALFORMED = [
       delete value.known_cost_usd
       return value
     })(),
-    cell: { text: '미확정', state: 'unpriced' },
-    breakdown: /생성.*\$0\.0400/s,
+    cell: { text: 'Unpriced', state: 'unpriced' },
+    breakdown: /Generation.*\$0\.0400/s,
   },
   {
     name: 'the estimate is broken and the fallback is not stepped onto',
     cost: unchecked({ estimated_cost_usd: '0.04' }),
-    cell: { text: '미확정', state: 'unpriced' },
-    breakdown: /생성.*\$0\.0400/s,
+    cell: { text: 'Unpriced', state: 'unpriced' },
+    breakdown: /Generation.*\$0\.0400/s,
   },
   {
     name: 'components is null',
@@ -841,8 +841,8 @@ const MALFORMED = [
     name: 'the runtime fee is a string',
     cost: unchecked({ runtime_cost_usd: '0.5' }),
     cell: { text: '$0.0400', state: 'recorded' },
-    breakdown: /생성.*\$0\.0400/s,
-    // No line rather than `실행 환경 $0.5000`: the fee is unreadable, and a
+    breakdown: /Generation.*\$0\.0400/s,
+    // No line rather than `Runtime $0.5000`: the fee is unreadable, and a
     // number taken off an unreadable field is the thing being prevented.
     runtimeLines: 0,
   },
@@ -850,7 +850,7 @@ const MALFORMED = [
     name: 'a component amount is a string',
     cost: unchecked({ components: [uncheckedLine({ known_cost_usd: '0.04' })] }),
     cell: { text: '$0.0400', state: 'recorded' },
-    breakdown: /생성.*미확정/s,
+    breakdown: /Generation.*Unpriced/s,
   },
   {
     name: 'a component name is not a name',
@@ -868,20 +868,20 @@ const MALFORMED = [
       known_cost_usd: null,
       missing_reasons: null,
     }),
-    cell: { text: '미확정', state: 'unpriced', title: /가격을 계산할 수 없음/ },
-    breakdown: /생성.*\$0\.0400/s,
+    cell: { text: 'Unpriced', state: 'unpriced', title: /No price could be calculated/ },
+    breakdown: /Generation.*\$0\.0400/s,
   },
   {
     name: 'the status is a word nobody publishes',
     cost: unchecked({ status: 'weird' }),
-    cell: { text: '미확정', state: 'unpriced' },
-    breakdown: /생성.*\$0\.0400/s,
+    cell: { text: 'Unpriced', state: 'unpriced' },
+    breakdown: /Generation.*\$0\.0400/s,
   },
   {
     name: 'control: a well-formed receipt',
     cost: unchecked({ runtime_cost_usd: 0.005, known_cost_usd: 0.045, estimated_cost_usd: 0.045 }),
     cell: { text: '$0.0450', state: 'recorded' },
-    breakdown: /생성.*\$0\.0400/s,
+    breakdown: /Generation.*\$0\.0400/s,
     runtimeLines: 1,
   },
 ]
@@ -947,7 +947,7 @@ async function assertMalformed(page, load, consoleErrors) {
  * has, and 23 of the 26 published reports carry no summary in the index — so
  * for those the object fetched from HuggingFace came through unchecked and
  * reached `summaryTotalCell`. The forged figure below must not appear
- * anywhere, and the card must fall back to 기록 없음.
+ * anywhere, and the card must fall back to `Not recorded`.
  */
 async function assertUncheckedRunSummary(page, load, consoleErrors) {
   consoleErrors.length = 0
@@ -989,7 +989,7 @@ async function assertUncheckedRunSummary(page, load, consoleErrors) {
 
   const absent = summaryColumn(page, 'problem_solving_cost').locator('[data-cost-state="absent"]')
   assert.equal(await absent.count(), 1, 'an unvalidated summary must read as no record')
-  assert.match(await absent.innerText(), /^기록 없음/)
+  assert.match(await absent.innerText(), /^Not recorded/)
   assert.deepEqual(consoleErrors, [])
 }
 

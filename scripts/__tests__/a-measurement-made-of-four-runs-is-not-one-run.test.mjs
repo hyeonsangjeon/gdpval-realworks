@@ -350,7 +350,7 @@ test('where one run\'s date, duration and retries would go, a composed row says 
   assert.equal(lib.composedDateLabel(row.composed, row.date), '2026-11-10 – 2026-11-27');
   assert.equal(lib.composedDurationLabel(row.composed, row.duration), 'Σ 4 runs 2100m 36s');
   const note = lib.crossRunRetryNote(row.composed);
-  for (const piece of ['exp041', '10건', '10/10', '15 → 5']) assert.ok(note.includes(piece), `${piece} not in: ${note}`);
+  for (const piece of ['exp041', '10 first-attempt failures', '10/10', '15 → 5']) assert.ok(note.includes(piece), `${piece} not in: ${note}`);
   const labels = lib.composedRunLabels(committedPayload.meta);
   assert.deepEqual([labels.date, labels.duration], ['2026-11-10 – 2026-11-27', 'Σ 4 runs 2100m 36s']);
   assert.equal(lib.composedRunLabels({ experiment_id: 'exp027_x', date: '2026-01-01', duration: '1m' }), null);
@@ -447,7 +447,7 @@ test('the dataset buttons and the readout link', async () => {
     `${lib.REPO_BLOB_MAIN}/batch-runner/docs/run_records/sol220_readout_20261128.md`,
   );
   assert.equal(lib.shortPartId('exp039_sol_next98'), 'exp039');
-  assert.equal(lib.roleLabel('retry'), '재시도');
+  assert.equal(lib.roleLabel('retry'), 'Retry');
 });
 
 // ── E. the aggregator refuses a composed report it cannot link ────────────
