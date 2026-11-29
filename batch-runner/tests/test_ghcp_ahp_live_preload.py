@@ -114,3 +114,44 @@ def test_observer_file_is_the_one_install_points_at():
     assert preload.OBSERVER.name == "ghcp_ahp_live_preload.cjs" and preload.OBSERVER.is_file()
     text = preload.OBSERVER.read_text()
     assert "GHCP_AHP_WIRE_SEEDS" not in text and "COPILOT_GITHUB_TOKEN" not in text
+
+
+def drive_args(*args):
+    process = subprocess.run(["node", str(FIXTURE), *args], capture_output=True, text=True, timeout=120,
+                             env={key: value for key, value in os.environ.items()
+                                  if key != "NODE_OPTIONS" and not key.startswith("GHCP_AHP_")})
+    assert process.returncode == 0, process.stdout + process.stderr
+    return json.loads(process.stdout)
+
+
+def test_crlf_and_cr_streams_cut_at_every_byte_give_one_created_and_one_completed():
+    """A CRLF cut between CR and LF must still end its line (WHATWG SSE line ends: CRLF, LF, CR)."""
+    cases = drive_args("crlf")["results"]["cases"]
+    names = {case["name"] for case in cases}
+    assert names == {"crlf", "cr", "dataonly_crlf"}
+    assert sum(case["cut"] == "every_byte" for case in cases) == 3 and len(cases) > 300
+    for case in cases:
+        assert case["equal"] is True, case
+        assert case["events"] == ["response.created", "response.completed"], case
+        assert case["completed_model"] == ["gpt-5.6-sol-2026-03-05"] and case["faults"] == [], case
+        assert case["private"] is False, case
+
+
+def test_the_reload_before_the_first_paid_send_records_the_resumed_thread_policy():
+    import ghcp_ahp_live_served as served
+    value = drive_args("resume")
+    rows = value["records"]
+    assert [row["kind"] for row in rows if row["kind"].startswith("ipc_")] == [
+        "ipc_thread_start", "ipc_thread_start_result", "ipc_thread_resume", "ipc_thread_start_result", "ipc_turn_start"]
+    [resume] = kinds(value, "ipc_thread_resume")
+    assert resume["approval"] == "on-request" and resume["approvals_reviewer"] == "user"
+    assert resume["permissions"] == "vscode-workspace" and resume["model_provider"] == "vscode-proxy"
+    assert [row["method"] for row in kinds(value, "ipc_thread_start_result")] == ["thread/start", "thread/resume"]
+    assert "PRIVATE" not in json.dumps(rows)
+    settings = served.ServedSettings()
+    settings.observe_records(rows)
+    assert settings.policy_reasons(require_observed=True) == [] and settings.report()["thread_resumes"] == [resume]
+    for args in (("resume", ":danger-full-access"), ("resume", "vscode-workspace", ":danger-full-access")):
+        settings = served.ServedSettings()
+        settings.observe_records(drive_args(*args)["records"])
+        assert settings.policy_reasons() == [served.POLICY_MISMATCH] and settings.poll() == served.POLICY_MISMATCH

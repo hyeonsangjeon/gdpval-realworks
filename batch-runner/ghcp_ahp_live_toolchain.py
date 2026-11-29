@@ -11,7 +11,10 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   their dist-info metadata by ``/usr/bin/python3 -I -S`` (no site, so no
   installed ``.pth`` file runs), and ``soffice --version``. Every command
   gets only PATH=/usr/bin:/bin and LANG, never the step environment
-  (GITHUB_ENV and GITHUB_PATH stay out of reach).
+  (GITHUB_ENV and GITHUB_PATH stay out of reach). It also records the install
+  path the workflow took (``only_binary`` or ``prefer_binary_fallback``) and,
+  from pip's ``--report`` file (read as data), every distribution that was
+  built from a source archive rather than installed from a wheel.
 - ``probe``: imports of the main deliverable libraries and one real
   ``soffice --headless -env:UserInstallation=... --convert-to pdf`` under
   ``codex sandbox -c ...``, with the host's environment layout
@@ -59,6 +62,8 @@ PERMISSION_PROFILE = "vscode-workspace"
 RUNTIME_PROFILE = "vscode-runtime"
 MINIMAL_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 SHADOW_DIRECTORIES = ("/usr/local/bin", "/usr/local/sbin")
+INSTALL_PATHS = ("only_binary", "prefer_binary_fallback")
+MAX_PIP_REPORT_BYTES = 64 * 1024 * 1024
 # Names a later step of the task job, or sudo -n <name> through secure_path
 # (ghcp_ahp_runner_userns.py: aa-status, cat, apparmor_parser), resolves by
 # name. /usr/local/bin and /usr/local/sbin come first on both search paths.
@@ -216,7 +221,46 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
             shutil.rmtree(root, ignore_errors=True)
 
 
-def record_toolchain(run=_run):
+def source_builds(report):
+    """Sorted ``name==version`` of every item pip's install report did not take from a wheel."""
+    if type(report) is not dict or type(report.get("install")) is not list:
+        raise Refused("live_toolchain_pip_report_unreadable")
+    names = set()
+    for item in report["install"]:
+        info = item.get("download_info") if type(item) is dict else None
+        metadata = item.get("metadata") if type(item) is dict else None
+        url = info.get("url") if type(info) is dict else None
+        if not isinstance(url, str) or type(metadata) is not dict:
+            raise Refused("live_toolchain_pip_report_unreadable")
+        if not url.split("?", 1)[0].split("#", 1)[0].rsplit("/", 1)[-1].endswith(".whl"):
+            names.add("%s==%s" % (metadata.get("name"), metadata.get("version")))
+    return sorted(names)
+
+
+def read_pip_report(path):
+    """pip's --report JSON (data only); None when absent or unreadable."""
+    try:
+        path = Path(path)
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_PIP_REPORT_BYTES:
+            return None
+        return strict_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, Refused):
+        return None
+
+
+def install_record(install_path, report):
+    """The install path taken and the distributions built from source."""
+    if install_path not in INSTALL_PATHS:
+        raise Refused("live_toolchain_install_path_refused")
+    try:
+        built = source_builds(report)
+    except Refused as error:
+        built = str(error)
+    return {"install_path": install_path, "source_built_distributions": built,
+            "source_built_count": len(built) if isinstance(built, list) else "not_reported"}
+
+
+def record_toolchain(run=_run, *, install=None):
     """Installed distributions and versions, without running any installed code."""
     freeze = run([PYTHON, "-I", "-S", "-c", FREEZE_SCRIPT], env=dict(MINIMAL_ENV), timeout=RECORD_SECONDS)
     office = run([SOFFICE, "--version"], env=dict(MINIMAL_ENV), timeout=RECORD_SECONDS)
@@ -229,7 +273,9 @@ def record_toolchain(run=_run):
             "pip_freeze": lines, "pip_freeze_sha256": hashlib.sha256("\n".join(lines).encode()).hexdigest(),
             "pip_freeze_source": "dist-info metadata via /usr/bin/python3 -I -S (no site, no .pth)",
             "pip_returncode": freeze["returncode"], "soffice_version": (office["stdout"] or "").strip()[:512],
-            "soffice_returncode": office["returncode"], "deviation": "python_3_12_here_vs_3_11_on_foundry"}
+            "soffice_returncode": office["returncode"], "deviation": "python_3_12_here_vs_3_11_on_foundry",
+            **(install or {"install_path": "not_reported", "source_built_distributions": "not_reported",
+                           "source_built_count": "not_reported"})}
 
 
 def shadow_snapshot(directories=SHADOW_DIRECTORIES, names=SENSITIVE_NAMES):
@@ -289,6 +335,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     record = sub.add_parser("record")
     record.add_argument("--output", type=Path, required=True)
+    record.add_argument("--install-path", choices=INSTALL_PATHS, required=True)
+    record.add_argument("--pip-report", type=Path, required=True)
     probe = sub.add_parser("probe")
     probe.add_argument("--prepared", type=Path, required=True)
     probe.add_argument("--output", type=Path, required=True)
@@ -313,7 +361,7 @@ def main(argv=None):
         print(json.dumps({"kind": value["kind"], "passed": value["passed"], "reason_codes": reasons}))
         return 0 if not reasons else 3
     elif args.command == "record":
-        value = record_toolchain()
+        value = record_toolchain(install=install_record(args.install_path, read_pip_report(args.pip_report)))
     else:
         try:
             value = run_probe(args.prepared)

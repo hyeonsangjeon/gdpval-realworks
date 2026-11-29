@@ -8,8 +8,12 @@
 //   - per response event (created/completed/incomplete/failed): status, model,
 //     effort, usage numbers, output item types. The event is the SSE `event:`
 //     name, or for a data-only frame the payload's `type`.
-//   - native IPC: thread/start (request and result), turn/start (with the
-//     approval, permissions and approvals reviewer each one carries),
+//     Frames are split on the accumulated stream, so a CRLF, LF or CR line end
+//     cut across two chunks still ends its line (a trailing CR waits for the
+//     next chunk).
+//   - native IPC: thread/start and thread/resume (request and result),
+//     turn/start (with the approval, permissions and approvals reviewer each
+//     one carries),
 //     thread/tokenUsage/updated including cacheWriteInputTokens, which
 //     chat/usage drops (codexMapAppServerEvents.ts:514-535 vs :574).
 const fs = require('node:fs');
@@ -57,6 +61,44 @@ function lines(onLine, delimiter, overflow) {
         onLine(line);
       }
       if (pending.length > PENDING_LIMIT) { pending = ''; overflow(); }
+    },
+  };
+}
+
+// Server-sent events (WHATWG HTML 9.2.6): a line ends at CRLF, LF or CR and an
+// empty line ends the event. Lines are cut from the accumulated text, never per
+// chunk, and a CR at the very end waits for the next chunk (it may be half of
+// a CRLF). onEvent gets the event's lines; end() dispatches a final unended one.
+function sseEvents(onEvent, overflow) {
+  const EOL = /\r\n|\r|\n/g;
+  let pending = '', event = [], size = 0;
+  function line(text) {
+    if (text === '') {
+      if (event.length) onEvent(event);
+      event = []; size = 0;
+      return;
+    }
+    event.push(text);
+    size += text.length;
+  }
+  function drain(final) {
+    EOL.lastIndex = 0;
+    let start = 0, match;
+    while ((match = EOL.exec(pending))) {
+      if (!final && match[0] === '\r' && EOL.lastIndex === pending.length) break;
+      line(pending.slice(start, match.index));
+      start = EOL.lastIndex;
+    }
+    pending = pending.slice(start);
+    if (size + pending.length > PENDING_LIMIT) { pending = ''; event = []; size = 0; overflow(); }
+  }
+  return {
+    feed(text) { pending += text; drain(false); },
+    end() {
+      drain(true);
+      if (pending !== '') line(pending);
+      pending = '';
+      line('');
     },
   };
 }
@@ -119,8 +161,7 @@ function instrument(original, options) {
     const success = typeof response.status === 'number' && response.status >= 200 && response.status < 300;
     let total = 0, finished = false, plain = [];
     const decoder = new TextDecoder();
-    const parser = lines(frame => guard('sse_frame', () => {
-      const parts = frame.split(/\r?\n/);
+    const parser = sseEvents(parts => guard('sse_frame', () => {
       let event = parts.find(line => line.startsWith('event:'))?.slice(6).trim();
       // A named event that is not a response event is skipped unparsed.
       if (event !== undefined && !RESPONSE_EVENTS.has(event)) return;
@@ -136,11 +177,11 @@ function instrument(original, options) {
         return;
       }
       summarizeResponse(stream, event, JSON.parse(data));
-    }), '\n\n', () => record('capi_stream_overflow', { stream }));
+    }), () => record('capi_stream_overflow', { stream }));
     function chunk(part) {
       guard('chunk', () => {
         total += part.byteLength;
-        const text = decoder.decode(part, { stream: true }).replace(/\r\n/g, '\n');
+        const text = decoder.decode(part, { stream: true });
         if (sse) parser.feed(text);
         else if (success && total <= PENDING_LIMIT) plain.push(text);
       });
@@ -150,7 +191,7 @@ function instrument(original, options) {
       finished = true;
       guard('end', () => {
         const rest = decoder.decode();
-        if (sse) parser.feed(rest.replace(/\r\n/g, '\n') + '\n\n');
+        if (sse) { parser.feed(rest); parser.end(); }
         else if (success && total <= PENDING_LIMIT) guard('json_body', () => summarizeResponse(stream, 'http_json', JSON.parse(plain.join('') + rest)));
         record('capi_end', { stream, bytes: total });
         plain = [];
@@ -213,10 +254,17 @@ function instrument(original, options) {
   function observeNative(child, stream) {
     const pending = new Map();
     function request(line) {
-      if (!/"method":"(?:thread\/start|turn\/start)"/.test(line)) return;
+      if (!/"method":"(?:thread\/start|thread\/resume|turn\/start)"/.test(line)) return;
       const value = JSON.parse(line);
       const p = value.params || {};
-      if (value.method === 'thread/start') {
+      if (value.method === 'thread/resume') {
+        // ThreadResumeParams from codexAgent.ts:7447-7530 (the reload before the first paid send).
+        pending.set(String(value.id), 'thread/resume');
+        record('ipc_thread_resume', { stream, id: scalar(value.id), thread_id: scalar(p.threadId),
+          model: scalar(p.model), model_provider: scalar(p.modelProvider), approval: scalar(p.approvalPolicy),
+          approvals_reviewer: scalar(p.approvalsReviewer), sandbox: scalar(p.sandbox),
+          permissions: scalar(p.permissions), context_window: scalar(p.config?.model_context_window) });
+      } else if (value.method === 'thread/start') {
         pending.set(String(value.id), 'thread/start');
         record('ipc_thread_start', { stream, id: scalar(value.id), model: scalar(p.model),
           model_provider: scalar(p.modelProvider), approval: scalar(p.approvalPolicy), sandbox: scalar(p.sandbox),
@@ -247,9 +295,10 @@ function instrument(original, options) {
       const value = JSON.parse(line);
       const key = String(value.id);
       if (!pending.has(key)) return;
+      const method = pending.get(key);
       pending.delete(key);
       const r = value.result || {}, sandbox = r.sandbox || r.sandboxPolicy || {};
-      record('ipc_thread_start_result', { stream, id: scalar(value.id), thread_id: scalar(r.thread?.id),
+      record('ipc_thread_start_result', { stream, method, id: scalar(value.id), thread_id: scalar(r.thread?.id),
         model: scalar(r.model), model_provider: scalar(r.modelProvider),
         reasoning_effort: scalar(r.reasoningEffort ?? r.effort), approval: scalar(r.approvalPolicy),
         sandbox: { type: scalar(sandbox.type), network: scalar(sandbox.networkAccess),

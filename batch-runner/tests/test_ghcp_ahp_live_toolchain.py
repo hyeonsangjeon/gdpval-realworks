@@ -163,3 +163,38 @@ def test_the_shadow_check_command_exits_3_on_a_change(tmp_path, monkeypatch):
     assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
                            "--output", str(tmp_path / "after2.json")]) == 3
     assert json.loads((tmp_path / "after2.json").read_text())["passed"] is False
+
+
+def pip_report(*items):
+    """pip install --report shape (version 1): download_info.url and metadata per item."""
+    return {"version": "1", "install": [{"download_info": {"url": url, "archive_info": {}},
+                                         "metadata": {"name": name, "version": version}} for name, version, url in items]}
+
+
+def test_the_record_names_the_install_path_and_every_source_build(tmp_path, monkeypatch):
+    report = pip_report(("srt", "3.5.3", "https://files.pythonhosted.org/packages/x/srt-3.5.3.tar.gz"),
+                        ("pandas", "2.3.3", "https://files.pythonhosted.org/packages/y/pandas-2.3.3-cp312-cp312-"
+                                            "manylinux_2_17_x86_64.whl#sha256=00"),
+                        ("local", "1.0", "file:///tmp/local-1.0.zip"))
+    assert toolchain.source_builds(report) == ["local==1.0", "srt==3.5.3"]
+    value = toolchain.install_record("prefer_binary_fallback", report)
+    assert value == {"install_path": "prefer_binary_fallback", "source_built_distributions": ["local==1.0", "srt==3.5.3"],
+                     "source_built_count": 2}
+    assert toolchain.install_record("only_binary", None)["source_built_distributions"] == \
+        "live_toolchain_pip_report_unreadable"
+    with pytest.raises(Refused, match="live_toolchain_install_path_refused"):
+        toolchain.install_record("wheels", report)
+    path = tmp_path / "install.json"
+    path.write_text(json.dumps(report))
+    assert toolchain.read_pip_report(path) == report and toolchain.read_pip_report(tmp_path / "none.json") is None
+    (tmp_path / "link.json").symlink_to(path)
+    assert toolchain.read_pip_report(tmp_path / "link.json") is None
+    fake = {"returncode": 0, "stdout": json.dumps({"python": "3.12.3", "freeze": ["srt==3.5.3"]}) + "\n", "stderr": ""}
+    monkeypatch.setattr(toolchain, "_run", lambda *a, **k: fake)
+    monkeypatch.setattr(toolchain.record_toolchain, "__defaults__", (toolchain._run,))
+    assert toolchain.main(["record", "--install-path", "prefer_binary_fallback", "--pip-report", str(path),
+                           "--output", str(tmp_path / "toolchain.json")]) == 0
+    recorded = json.loads((tmp_path / "toolchain.json").read_text())
+    assert recorded["install_path"] == "prefer_binary_fallback" and recorded["source_built_count"] == 2
+    with pytest.raises(SystemExit):
+        toolchain.main(["record", "--output", str(tmp_path / "other.json")])

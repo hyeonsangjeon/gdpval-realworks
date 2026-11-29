@@ -119,6 +119,62 @@ async function main() {
     let passthrough;
     make({ spawn: (command, args, settings) => { passthrough = settings; return {}; } }).spawn('/bin/sh', ['-c', 'true'], env);
     results.passthrough_same = passthrough === env;
+  } else if (mode === 'crlf') {
+    // One response stream with CRLF, CR-only and data-only CRLF line ends, cut at every byte offset
+    // and also delivered one byte per chunk; each delivery gets a fresh observer.
+    const completed = { type: 'response.completed', response: { id: 'r3', status: 'completed', model: 'gpt-5.6-sol-2026-03-05',
+      reasoning: { effort: 'max' }, usage: { input_tokens: 9, output_tokens: 2 }, output: [{ type: 'message' }] } };
+    const created = { type: 'response.created', response: { status: 'in_progress', model: 'gpt-5.6-sol' } };
+    const named = sse([['response.created', created], ['response.output_text.delta', { delta: 'PRIVATE' }],
+      ['response.output_text.delta', { delta: 'PRIVATE' }], ['response.completed', completed]]);
+    const unnamed = dataOnly([created, { type: 'response.output_text.delta', delta: 'PRIVATE' }, completed, '[DONE]']);
+    const variants = { crlf: named.replace(/\n/g, '\r\n'), cr: named.replace(/\n/g, '\r'),
+      dataonly_crlf: unnamed.replace(/\n/g, '\r\n') };
+    const body = JSON.stringify({ model: 'gpt-5.6-sol', reasoning: { effort: 'max' }, stream: true });
+    results.cases = [];
+    for (const [name, text] of Object.entries(variants)) {
+      const bytes = Buffer.from(text);
+      const cuts = [];
+      for (let offset = 1; offset < bytes.length; offset++) cuts.push([bytes.subarray(0, offset), bytes.subarray(offset)]);
+      cuts.push(Array.from(bytes, byte => Buffer.from([byte])));
+      for (const [index, parts] of cuts.entries()) {
+        const local = [];
+        const wrapped = instrument({ fetch: async () => new Response(new ReadableStream({
+          start(controller) { for (const part of parts) controller.enqueue(new Uint8Array(part)); controller.close(); },
+        }), { status: 200, headers: { 'content-type': 'text/event-stream' } }) }, { emit: line => local.push(JSON.parse(line)),
+          observerPath: '/observer.cjs', observerSha256: 'f'.repeat(64), sha256Verified: true, entrypoint: 'fixture' });
+        const response = await wrapped.fetch('https://api.enterprise.githubcopilot.com/responses', { method: 'POST', body });
+        const consumed = await consume(response);
+        results.cases.push({ name, cut: index + 1 < cuts.length ? index + 1 : 'every_byte', equal: consumed === text,
+          events: local.filter(row => row.kind === 'capi_response').map(row => row.event),
+          completed_model: local.filter(row => row.event === 'response.completed').map(row => row.model),
+          faults: local.filter(row => !['observer_installed', 'capi_request', 'capi_headers', 'capi_response', 'capi_end'].includes(row.kind)).map(row => row.kind),
+          private: JSON.stringify(local).includes('PRIVATE') });
+      }
+    }
+  } else if (mode === 'resume') {
+    // The pinned host's reload before the first paid send: prewarm thread/start, then
+    // thread/unsubscribe and thread/resume, then turn/start (codexAgent.ts:7104-7114, :7447-7530).
+    const child = new EventEmitter();
+    child.stdin = { written: [], write(chunk) { this.written.push(String(chunk)); return true; } };
+    child.stdout = new EventEmitter();
+    const wrapped = make({ spawn: () => child });
+    wrapped.spawn('/sdk/codex', ['app-server'], { env: { PATH: '/usr/bin' } });
+    const policy = { approvalPolicy: 'on-request', approvalsReviewer: 'user' };
+    const result = (id, profile) => JSON.stringify({ id, result: { thread: { id: 't1' }, model: 'gpt-5.6-sol',
+      modelProvider: 'vscode-proxy', reasoningEffort: 'max', approvalPolicy: 'on-request', approvalsReviewer: 'user',
+      sandbox: { type: 'workspaceWrite', networkAccess: false, writableRoots: ['/a'] }, activePermissionProfile: { id: profile } } });
+    child.stdin.write(JSON.stringify({ id: 1, method: 'thread/start', params: { model: 'gpt-6-astra', modelProvider: 'vscode-proxy',
+      ...policy, config: { web_search: 'disabled' } } }) + '\n');
+    child.stdout.emit('data', Buffer.from(result(1, 'vscode-workspace') + '\n'));
+    child.stdin.write(JSON.stringify({ id: 2, method: 'thread/unsubscribe', params: { threadId: 't1' } }) + '\n');
+    child.stdout.emit('data', Buffer.from(JSON.stringify({ id: 2, result: { status: 'unsubscribed' } }) + '\n'));
+    child.stdin.write(JSON.stringify({ id: 3, method: 'thread/resume', params: { threadId: 't1', model: 'gpt-5.6-sol',
+      modelProvider: 'vscode-proxy', ...policy, permissions: process.argv[3] || 'vscode-workspace',
+      config: { model_context_window: 1000000 }, developerInstructions: 'PRIVATE' } }) + '\n');
+    child.stdout.emit('data', Buffer.from(result(3, process.argv[4] || 'vscode-workspace') + '\n'));
+    child.stdin.write(JSON.stringify({ id: 4, method: 'turn/start', params: { threadId: 't1', model: 'gpt-5.6-sol', effort: 'max',
+      ...policy, permissions: 'vscode-workspace', input: [{ text: 'PRIVATE' }] } }) + '\n');
   } else if (mode === 'fork') {
     let received;
     const wrapped = make({ fork: (modulePath, args, settings) => { received = settings; return {}; } });

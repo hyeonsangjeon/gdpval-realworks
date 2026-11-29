@@ -19,9 +19,16 @@ Fail-closed rules while the turn runs (``poll``), not only at completion:
 - A Sol request that reached its end with a 2xx status and no response row is
   ``served_sol_response_not_observed`` (the observer did not see it).
 - The native thread policy (``policy_reasons``): every thread/start request
-  and result, and every turn/start, must carry the default policy EXPECTED
-  (ghcp_ahp_default_policy.py) with approvals reviewer ``user`` and web search
-  ``disabled``. A mismatch is ``live_thread_policy_mismatch`` at once.
+  and result, every thread/resume request and result, and every turn/start,
+  must carry the default policy EXPECTED (ghcp_ahp_default_policy.py) with
+  approvals reviewer ``user`` (and web search ``disabled`` on thread/start).
+  A mismatch is ``live_thread_policy_mismatch`` at once. The first paid send
+  on the pinned host resumes the prewarmed thread (thread/unsubscribe, then
+  thread/resume, codexAgent.ts:7104-7114 and :7447-7530), so the resumed
+  thread is the one the paid turn runs on.
+- ``request_count`` counts every model request the observer saw; the
+  controller refuses a turn, and a clean rehearsal, when any happened before
+  the turn (``live_model_request_before_turn``).
 
 Observer rows come from ghcp_ahp_live_preload.cjs (one stream per HTTP call).
 """
@@ -90,6 +97,12 @@ def policy_reasons(report, *, require_observed):
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
                 or row.get("web_search") != WEB_SEARCH):
             reasons.append(POLICY_MISMATCH)
+    for row in report.get("thread_resumes") or []:
+        # codexAgent.ts:7519-7521: approvalPolicy, approvalsReviewer and the permission profile id.
+        if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
+                or row.get("permissions") != EXPECTED["permission_profile"]
+                or row.get("model_provider") != EXPECTED["model_provider"]):
+            reasons.append(POLICY_MISMATCH)
     for row in report.get("turn_starts") or []:
         # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start.
         if (row.get("approval") != EXPECTED["approval"] or row.get("permissions") != EXPECTED["permission_profile"]
@@ -117,6 +130,8 @@ class ServedSettings:
         self.sol_responses, self.host_side_calls, self.other_responses = [], [], []
         self.context_windows, self.native_context_windows = [], []
         self.native_usage, self.thread_starts, self.thread_results, self.turn_starts = [], [], [], []
+        self.thread_resumes = []
+        self.request_count = 0
         self.native_launches, self.observers = [], []
         self.mismatches = []
         self.observer_errors = []
@@ -141,6 +156,7 @@ class ServedSettings:
             kind = row.get("kind")
             key = (row.get("process"), row.get("stream"))
             if kind == "capi_request":
+                self.request_count += 1
                 self.requests[key] = {name: row.get(name, NOT_REPORTED) for name in (
                     "process", "stream", "route", "model", "effort", "body_sha256", "body_bytes", "service_tier")}
                 model = row.get("model")
@@ -182,6 +198,8 @@ class ServedSettings:
                     self.native_context_windows.append(value)
             elif kind == "ipc_thread_start":
                 self._keep(self.thread_starts, dict(row))
+            elif kind == "ipc_thread_resume":
+                self._keep(self.thread_resumes, dict(row))
             elif kind == "ipc_thread_start_result":
                 self._keep(self.thread_results, dict(row))
             elif kind == "ipc_turn_start":
@@ -218,7 +236,8 @@ class ServedSettings:
 
     def policy_reasons(self, *, require_observed=False):
         return policy_reasons({"thread_start_results": self.thread_results, "thread_starts": self.thread_starts,
-                               "turn_starts": self.turn_starts}, require_observed=require_observed)
+                               "thread_resumes": self.thread_resumes, "turn_starts": self.turn_starts},
+                              require_observed=require_observed)
 
     def poll(self):
         """Read new observer rows; return the stop reason or None (checked while the turn runs)."""
@@ -284,7 +303,8 @@ class ServedSettings:
             "other_responses": self.other_responses, "unreadable": self.unreadable,
             "blind_sol_requests": len(self._blind_sol_requests()),
             "native_usage": self.native_usage, "thread_starts": self.thread_starts,
-            "thread_start_results": self.thread_results, "turn_starts": self.turn_starts,
+            "thread_start_results": self.thread_results, "thread_resumes": self.thread_resumes,
+            "turn_starts": self.turn_starts, "request_count": self.request_count,
             "native_launches": self.native_launches, "observers": self.observers,
             "observer_errors": self.observer_errors, "mismatches": self.mismatches, "truncated": self.truncated,
             "reader": ({"skipped_lines": self.reader.skipped_lines, "errors": list(self.reader.errors),

@@ -11,7 +11,16 @@ policy override). It differs from the connection-only port in these ways:
 - Host logs keep draining; only the last 256 KiB per stream is kept.
 - Root-channel frames are counted, not stored, except that the latest
   root/agentsChanged catalog is kept so ``sol_advertised`` can check before
-  the turn that the codex agent offers DESIRED_MODEL. The event queue holds 4,096.
+  the turn that CAPI offers DESIRED_MODEL to this token. The event queue
+  holds 4,096. Under NATIVE_ARGS (model_provider vscode-proxy) the codex
+  agent lists Sol twice with the same id: once from CAPI /models (group
+  ``copilot``) and once from the native model/list (group ``vscode-proxy``,
+  from the bundled or held catalog, whatever the token may use;
+  codexAgent.ts:2295, :2365, :2385, :2430-2467). So the check
+  (``sol_catalog_entry``) requires exactly one ``copilot`` entry with that id
+  and requires it to be the first entry with that id, the one the host's
+  ``.find`` uses (codexAgent.ts:1890-1905, :1969-1977); the native duplicate
+  is ignored, and a native-only listing is refused.
 - Host broadcast traffic never reaches the client: every top-level
   notification (``method`` other than ``action``, for example root/sessionAdded
   or root/sessionSummaryChanged, which protocolServerHandler.ts:4113-4131
@@ -57,6 +66,7 @@ from ghcp_ahp_probe import (DESIRED_MODEL, ROOT_CHANNEL, CapturedProcess, Refuse
                             encode_frame, load_manifest, require_runner, save_json, strict_json, verify_prepared)
 
 SCHEMA = "ghcp-ahp-live-transport-v1"
+COPILOT_MODEL_GROUP = "copilot"  # codexAgent.ts:292 CODEX_COPILOT_MODEL_GROUP; agentModelSource.ts modelGroupId
 MODES = ("paid", "rehearsal")
 STARTUP_SECONDS = 120
 TASK_SECONDS = 1800
@@ -115,6 +125,47 @@ def write_host_config(state):
     for relative in ("server-data/data/User/globalStorage", "user-data/User/globalStorage"):
         save_json(state / relative / "agent-host-config.json", HOST_CONFIG)
 
+
+
+def _group(model):
+    meta = model.get("_meta")
+    return meta.get("modelGroupId", NOT_REPORTED) if isinstance(meta, dict) else NOT_REPORTED
+
+
+def sol_catalog_entry(models):
+    """Which codex-agent entry with DESIRED_MODEL's id the host would use, and whether it came from CAPI.
+
+    ``advertised`` only when exactly one entry with that id is in the
+    ``copilot`` group (CAPI /models listed Sol for this token) and it is the
+    first entry with that id. The schema offers (effort max, 1M context) are
+    recorded, not required.
+    """
+    if not isinstance(models, list):
+        return {"status": NOT_REPORTED, "entries": []}
+    same = [(index, model) for index, model in enumerate(models)
+            if isinstance(model, dict) and model.get("id") == DESIRED_MODEL["id"]]
+    entries = [{"index": index, "group": _group(model)} for index, model in same]
+    copilot = [(index, model) for index, model in same if _group(model) == COPILOT_MODEL_GROUP]
+    if not copilot:
+        status = "absent" if not same else "not_from_copilot"
+    elif len(copilot) > 1:
+        status = "ambiguous"
+    elif copilot[0][0] != same[0][0]:
+        status = "copilot_entry_not_first"
+    else:
+        status = "advertised"
+    selected = copilot[0][1] if len(copilot) == 1 else {}
+    schema = selected.get("configSchema") if isinstance(selected.get("configSchema"), dict) else {}
+    properties = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    effort = properties.get("thinkingLevel") if isinstance(properties.get("thinkingLevel"), dict) else {}
+    context = properties.get("contextSize") if isinstance(properties.get("contextSize"), dict) else {}
+    efforts = effort.get("enum") if isinstance(effort.get("enum"), list) else []
+    sizes = context.get("enum") if isinstance(context.get("enum"), list) else []
+    return {"status": status, "entries": entries, "group": COPILOT_MODEL_GROUP,
+            "index": copilot[0][0] if len(copilot) == 1 else None,
+            "offers_effort_max": DESIRED_MODEL["config"]["thinkingLevel"] in efforts,
+            "offers_context_1m": DESIRED_MODEL["config"]["contextSize"] in sizes,
+            "max_context_window": selected.get("maxContextWindow", NOT_REPORTED)}
 
 class TailProcess(CapturedProcess):
     """Keep draining host output; retain only the last 256 KiB per stream.
@@ -529,11 +580,13 @@ class LivePort(ConnectionPort):
         except Exception:
             self.counts["reverse_request_errors"] += 1
 
-    def sol_advertised(self):
-        """Whether the codex agent's latest catalog advertises DESIRED_MODEL (root frames only)."""
+    def _catalog_frames(self):
         with self.capture_lock:
-            frames = list(self.handshake) + ([self.latest_agents_frame] if self.latest_agents_frame else [])
-        return advertised_models(frames)["model_status"] == "advertised"
+            return list(self.handshake) + ([self.latest_agents_frame] if self.latest_agents_frame else [])
+
+    def sol_advertised(self):
+        """Whether CAPI lists DESIRED_MODEL for this token as the entry the host uses (root frames only)."""
+        return sol_catalog_entry(advertised_models(self._catalog_frames())["models"])["status"] == "advertised"
 
     def _ping(self):
         number = 0
@@ -667,6 +720,8 @@ class LivePort(ConnectionPort):
                 "resolved_session_config": self.resolved_session_config,
                 "advertised": advertised_models(self.handshake + ([self.latest_agents_frame]
                                                                    if self.latest_agents_frame else [])),
+                "sol_catalog_entry": sol_catalog_entry(advertised_models(
+                    self.handshake + ([self.latest_agents_frame] if self.latest_agents_frame else []))["models"]),
                 "requested_session_policy": POLICY,
                 "host_notification_methods": dict(sorted(self.notification_methods.items())),
                 "host_notification_samples": list(self.notification_samples),

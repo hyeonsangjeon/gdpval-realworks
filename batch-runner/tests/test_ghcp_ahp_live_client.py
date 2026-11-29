@@ -85,16 +85,32 @@ class Outputs:
 
 
 class Reader:
-    """Delivers the observer rows once the turn is running, as the real host would."""
+    """Delivers the observer rows once the turn is running, as the real host would.
+
+    ``sol_limit`` (set by setup) holds back each completed Sol response until
+    the usage report of the one before it was priced: a host's observer sees a
+    response complete just before codex reports its usage, never further ahead.
+    """
 
     def __init__(self, rows=()):
         self.rows, self.skipped_lines, self.errors, self.read_bytes = list(rows), 0, [], 0
         self.gate = lambda: True
+        self.sol_limit = lambda: None
+        self.sol_delivered = 0
 
     def poll(self):
         if not self.gate():
             return []
-        rows, self.rows = self.rows, []
+        limit = self.sol_limit()
+        rows, held = [], []
+        for row in self.rows:
+            if row.get("kind") == "capi_response" and row.get("event") == "response.completed":
+                if held or (limit is not None and self.sol_delivered >= limit):
+                    held.append(row)  # Later responses stay in order behind a held one.
+                    continue
+                self.sol_delivered += 1
+            rows.append(row)
+        self.rows = held
         return rows
 
 
@@ -129,7 +145,12 @@ def setup(tmp_path, *, rows=None, limits=live.TaskLimits(), outputs=None, budget
                                  outputs=outputs or Outputs(), token_ledger=book, task_id=TASK, limits=limits,
                                  served=settings, clock=clock, credential=CANARY)
     reader.gate = lambda: bool(client.active or client.completed)
+    reader.sol_limit = lambda: priced(book) + live.UNPRICED_RESPONSE_ALLOWANCE
     return client, port, book, clock
+
+
+def priced(book):
+    return sum(not row["pricing"]["duplicate"] for row in book.tasks[TASK]["usage_events"])
 
 
 class Stream:
@@ -414,3 +435,37 @@ def test_a_twenty_mebibyte_event_is_streamed_to_disk(tmp_path):
     client.spool.flush()
     assert (tmp_path / "spool" / live.WIRE_SPOOL).stat().st_size > 20 * 1024 * 1024
     assert client.final_answer() == "y" * (20 * 1024 * 1024)
+
+
+class PacedPort(Port):
+    """One second of fake time per delivered frame, so every frame is followed by a served poll."""
+
+    def receive(self, timeout):
+        if self.stream:
+            self.clock.value += 1.0
+        return super().receive(timeout)
+
+
+def test_sol_responses_the_ledger_never_priced_stop_the_turn_before_the_third(tmp_path):
+    """The mirror of served_sol_response_not_observed: usage never reaches chat/usage."""
+    client, _, book, clock = setup(tmp_path, rows=observer_rows(3, host_side=False))
+    port = PacedPort(clock)
+    client.transport = port
+    client.served.reader.sol_limit = lambda: len(client.tools)  # Response n completes as tool n starts.
+    stream = Stream().add("chat/turnStarted", turnId=TURN, message={"text": "x"})
+    for number in range(1, 4):
+        tool = f"tool-{number}"
+        stream.add("chat/toolCallStart", turnId=TURN, toolCallId=tool, toolName="shell", displayName="Shell")
+        stream.add("chat/toolCallReady", turnId=TURN, toolCallId=tool, invocationMessage="python make.py",
+                   toolInput="python make.py", confirmed="not-needed")
+        stream.add("chat/toolCallComplete", turnId=TURN, toolCallId=tool,
+                   result={"success": True, "content": [{"type": "text", "text": "ok"}]})
+    stream.add("chat/turnComplete", turnId=TURN, duration=60_000)
+    run(client, port, stream)
+    assert client.status == "stopped" and client.reason == live.USAGE_MISSING
+    assert len(client.served.sol_responses) == 2 and priced(book) == 0 and len(client.tools) == 2
+    receipt = book.task_receipt(TASK)
+    assert live.USAGE_MISSING in receipt["issues"] and book.global_stop == live.USAGE_MISSING and book.unknown is True
+    assert live.USAGE_MISSING not in live.TASK_SPECIFIC_REASONS
+    # One response ahead of its usage report is the normal order, not a stop.
+    assert live.UNPRICED_RESPONSE_ALLOWANCE == 1

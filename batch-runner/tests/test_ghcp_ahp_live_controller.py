@@ -81,6 +81,16 @@ def thread_result(**changes):
     return row
 
 
+OBSERVE = "__observe__"  # A FakePort stream marker: write these observer rows, then go on.
+
+
+def sol_rows(number, model="gpt-5.6-sol-2026-03-05"):
+    return [{"kind": "capi_request", "stream": f"http-{number}", "route": "responses",
+             "model": "gpt-5.6-sol", "effort": "max", "body_sha256": "0" * 64, "body_bytes": 10},
+            {"kind": "capi_response", "stream": f"http-{number}", "event": "response.completed",
+             "status": "completed", "model": model, "effort": "max", "output_types": ["function_call"]}]
+
+
 class Stream:
     def __init__(self, turn):
         self.turn, self.seq, self.frames = turn, 0, []
@@ -161,21 +171,27 @@ class FakePort:
             assert self.mode == "paid" and self.options.get("prompt") == action["message"]["text"]
             self.turns_sent += 1
             turn = action["turnId"]
-            rows = list(self.scenario.get("at_turn_rows", [turn_start()]))
-            for number in range(1, self.scenario.get("requests", 3) + 1):
-                rows += [{"kind": "capi_request", "stream": f"http-{number}", "route": "responses",
-                          "model": "gpt-5.6-sol", "effort": "max", "body_sha256": "0" * 64, "body_bytes": 10},
-                         {"kind": "capi_response", "stream": f"http-{number}", "event": "response.completed",
-                          "status": "completed", "model": self.scenario.get("response_model", "gpt-5.6-sol-2026-03-05"),
-                          "effort": "max", "output_types": ["function_call"]}]
-            self._observe(rows)
+            self._observe(list(self.scenario.get("at_turn_rows", [turn_start()])))
+            requests = [sol_rows(number, self.scenario.get("response_model", "gpt-5.6-sol-2026-03-05"))
+                        for number in range(1, self.scenario.get("requests", 3) + 1)]
             for relative, raw in self.scenario.get("files", {"report.pdf": b"%PDF-1.7 synthetic"}).items():
                 target = self.state / "workspace" / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(raw)
-            self.stream.extend(self.scenario.get("frames", normal_turn)(turn))
+            frames = list(self.scenario.get("frames", normal_turn)(turn))
+            if not any(OBSERVE in frame for frame in frames):
+                # Like a host: each Sol response is observed just before codex reports its usage.
+                placed = []
+                for frame in frames:
+                    if requests and frame.get("params", {}).get("action", {}).get("type") == "chat/usage":
+                        placed.append({OBSERVE: requests.pop(0)})
+                    placed.append(frame)
+                frames = placed + [{OBSERVE: rows} for rows in requests]
+            self.stream.extend(frames)
 
     def receive(self, timeout):
+        while self.stream and OBSERVE in self.stream[0]:
+            self._observe(self.stream.popleft()[OBSERVE])
         if self.stream:
             return self.stream.popleft()
         time.sleep(min(timeout, 0.01))
@@ -438,6 +454,74 @@ def test_unknown_usage_behind_a_task_specific_stop_is_systemic(tmp_path, monkeyp
     assert receipt["outcome"] == "systemic_stop"
     with pytest.raises(Exception, match="live_budget_earlier_systemic_stop"):
         budget.verify_receipt(receipt, TASK, record["run"])
+
+
+def test_sol_responses_without_any_usage_report_stop_before_the_third_as_unknown_spend(tmp_path, monkeypatch):
+    # The observer sees each Sol response complete; codex's usage never reaches chat/usage
+    # (the host drops it for an inactive thread or with no current turn).
+    def frames(turn):
+        stream = Stream(turn).add("chat/turnStarted", turnId=turn, message={"text": "x"})
+        out = list(stream.frames)
+        for number in range(1, 4):
+            out.append({OBSERVE: sol_rows(number)})
+            tool = f"tool-{number}"
+            stream.frames = []
+            stream.add("chat/toolCallStart", turnId=turn, toolCallId=tool, toolName="shell", displayName="Shell")
+            stream.add("chat/toolCallReady", turnId=turn, toolCallId=tool, invocationMessage="python make.py",
+                       toolInput="python make.py", confirmed="not-needed")
+            stream.add("chat/toolCallComplete", turnId=turn, toolCallId=tool,
+                       result={"success": True, "content": [{"type": "text", "text": "ok"}]})
+            out += stream.frames
+        stream.frames = []
+        stream.add("chat/responsePart", turnId=turn, part={"kind": "markdown", "id": "final", "content": "Done."})
+        stream.add("chat/turnComplete", turnId=turn, duration=60_000)
+        return out + stream.frames
+    monkeypatch.setattr(lc, "SERVED_POLL_SECONDS", 0.0)  # Poll after every frame, as a slow host would allow.
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"frames": frames})
+    assert code == live.EXIT_SYSTEMIC and record["outcome"] == "systemic_stop"
+    assert record["reason_codes"][0] == "token_ledger_usage_missing", record["reason_codes"]
+    assert record["client"]["counts"]["observed_tool_calls"] == 2  # Stopped as the second response completed.
+    assert record["usage_rows"] == [] and record["served_settings"]["sol_responses_checked"] == 2
+    assert "token_ledger_usage_missing" in record["receipt"]["issues"]
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    with pytest.raises(Exception, match="live_budget_(earlier_systemic_stop|unknown_spend)"):
+        budget.verify_receipt(receipt, TASK, record["run"])
+
+
+@pytest.mark.parametrize("mode", ["paid", "rehearsal"])
+def test_a_model_request_before_any_turn_refuses_at_no_cost(tmp_path, monkeypatch, mode):
+    # Two completed Sol requests observed before any turn: the ledger cannot see them.
+    rows = [thread_start(), thread_result()] + sol_rows(1) + sol_rows(2)
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, mode=mode, scenario={"thread_results": rows})
+    assert code == live.EXIT_SYSTEMIC and record["outcome"] == "systemic_stop"
+    assert live.EARLY_REQUEST_REASON in record["reason_codes"], record["reason_codes"]
+    assert record["status"] != "rehearsed" and turn_messages(opened[0]) == []
+    assert record["served_settings"]["request_count"] == 2
+
+
+def test_a_model_request_during_a_rehearsal_is_not_a_clean_rehearsal(tmp_path, monkeypatch):
+    original = live._drain_initial
+
+    def drain(client, port):
+        port._observe(sol_rows(1))  # The host calls the model while the rehearsal session is open.
+        original(client, port)
+    monkeypatch.setattr(live, "_drain_initial", drain)
+    code, record, *_ = execute(tmp_path, monkeypatch, mode="rehearsal")
+    assert code == live.EXIT_SYSTEMIC and live.EARLY_REQUEST_REASON in record["reason_codes"]
+    assert record["status"] != "rehearsed"
+
+
+def test_a_resumed_thread_with_another_policy_stops_the_paid_turn(tmp_path, monkeypatch):
+    resume = {"kind": "ipc_thread_resume", "stream": "ipc-1", "id": 9, "thread_id": "t1", "model": "gpt-5.6-sol",
+              "model_provider": "vscode-proxy", "approval": "on-request", "approvals_reviewer": "user",
+              "permissions": "vscode-workspace"}
+    rows = [resume, thread_result(id=9, method="thread/resume", permission_profile=":danger-full-access"), turn_start()]
+    code, record, *_ = execute(tmp_path, monkeypatch, scenario={"at_turn_rows": rows})
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
+    assert record["usage_rows"] == []
+    code, record, *_ = execute(tmp_path / "ok", monkeypatch,
+                               scenario={"at_turn_rows": [resume, thread_result(id=9, method="thread/resume"), turn_start()]})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
 
 
 def test_a_missing_observer_stops_before_the_turn_at_no_cost(tmp_path, monkeypatch):

@@ -626,7 +626,7 @@ def test_a_thirty_request_turn_completes_through_the_port_with_broadcasts_mid_tu
     import ghcp_ahp_live_client as client_module
     import ghcp_ahp_live_served as served
     import ghcp_ahp_token_ledger as ledger
-    from .test_ghcp_ahp_live_client import BUDGET, TASK, Outputs, Reader, observer_rows, thirty_request_turn
+    from .test_ghcp_ahp_live_client import BUDGET, TASK, Outputs, Reader, observer_rows, priced, thirty_request_turn
     class Table:
         reaped = {}
 
@@ -641,8 +641,10 @@ def test_a_thirty_request_turn_completes_through_the_port_with_broadcasts_mid_tu
     spool = tmp_path / "spool"
     spool.mkdir(mode=0o700)
     book = ledger.TokenLedger(tmp_path / "token-ledger.json", BUDGET, [TASK], profile=client_module.PROFILE, synthetic=True)
+    reader = Reader(observer_rows())
+    reader.sol_limit = lambda: priced(book) + client_module.UNPRICED_RESPONSE_ALLOWANCE
     task = client_module.LiveTaskClient(port, port.session, port.chat, authenticated=True, spool=spool, outputs=Outputs(),
-                                        token_ledger=book, task_id=TASK, served=served.ServedSettings(Reader(observer_rows())),
+                                        token_ledger=book, task_id=TASK, served=served.ServedSettings(reader),
                                         clock=clock, credential=CANARY)
     try:
         assert task.accept(port.receive(timeout=1))
@@ -682,20 +684,79 @@ def test_a_resolved_auto_review_preset_is_refused_before_create_session(tmp_path
         port.initialize(tmp_path.as_uri())
 
 
+def capi_entry(slug):
+    """codexAgent.ts:2357-2392 (_refreshCopilotModels): CAPI /models, group 'copilot'."""
+    return {"id": "@provider=vscode-proxy:" + slug, "provider": "codex", "name": slug.upper(),
+            "maxContextWindow": 1_050_000, "configSchema": {"type": "object", "properties": {
+                "thinkingLevel": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"]},
+                "contextSize": {"type": "number", "enum": [272_000, 1_000_000]}}},
+            "_meta": {"modelGroupId": "copilot"}}
+
+
+def native_entry(slug):
+    """codexAgent.ts:2402-2471 (_refreshCodexModels): model/list under model_provider vscode-proxy."""
+    return {"id": "@provider=vscode-proxy:" + slug, "provider": "codex", "name": slug,
+            "configSchema": {"type": "object", "properties": {
+                "thinkingLevel": {"type": "string", "enum": ["low", "medium", "high", "xhigh", "max"]}}},
+            "_meta": {"modelGroupId": "vscode-proxy"}}
+
+
+NATIVE_SLUGS = ["gpt-6-astra", "gpt-6-sol", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.5"]
+
+
+def advertised_after(tmp_path, models):
+    """The real LivePort, with one root/agentsChanged carrying the codex agent's models."""
+    wire = FakeWire(snapshot_replies())
+    port, _ = make_port(wire)
+    port.initialize(tmp_path.as_uri())
+    try:
+        wire.inbox.put(server({"type": "root/agentsChanged", "agents": [{"provider": "codex", "models": models}]},
+                              seq=3, channel=ROOT_CHANNEL))
+        for _ in range(200):
+            if port.latest_agents_frame is not None:
+                break
+            threading.Event().wait(0.01)
+        return port.sol_advertised(), port.handshake_capture()["sol_catalog_entry"]
+    finally:
+        port.terminate(timeout=1)
+
+
+def test_an_entitled_token_with_the_native_duplicate_is_advertised(tmp_path):
+    # Copilot list first, then the native list (codexAgent.ts:2295); both carry the same Sol id.
+    models = [capi_entry("gpt-5.6-sol"), capi_entry("gpt-5.5")] + [native_entry(slug) for slug in NATIVE_SLUGS]
+    advertised, entry = advertised_after(tmp_path, models)
+    assert advertised is True and entry["status"] == "advertised" and entry["index"] == 0
+    assert entry["entries"] == [{"index": 0, "group": "copilot"}, {"index": 4, "group": "vscode-proxy"}]
+    assert entry["offers_effort_max"] is True and entry["offers_context_1m"] is True
+
+
+@pytest.mark.parametrize("models, status", [
+    # CAPI does not list Sol for this token: only the bundled or held catalog does.
+    ([capi_entry("gpt-5.5")] + [native_entry(slug) for slug in NATIVE_SLUGS], "not_from_copilot"),
+    ([capi_entry("gpt-5.6-sol"), capi_entry("gpt-5.6-sol")], "ambiguous"),
+    # The host's .find would take the native entry first.
+    ([native_entry("gpt-5.6-sol"), capi_entry("gpt-5.6-sol")], "copilot_entry_not_first"),
+    ([capi_entry("gpt-5.5")], "absent"),
+])
+def test_sol_from_anything_but_one_first_copilot_entry_is_refused(tmp_path, models, status):
+    advertised, entry = advertised_after(tmp_path, models)
+    assert advertised is False and entry["status"] == status
+
+
 def test_sol_is_advertised_only_from_the_latest_codex_catalog(tmp_path):
     wire = FakeWire(snapshot_replies())
     port, _ = make_port(wire)
     port.initialize(tmp_path.as_uri())
     try:
         assert port.sol_advertised() is False  # The initialize snapshot carries no models yet.
-        agent = {"provider": "codex", "models": [{"id": DESIRED_MODEL["id"]}, {"id": "@provider=vscode-proxy:gpt-5.6"}]}
+        agent = {"provider": "codex", "models": [capi_entry("gpt-5.6-sol"), capi_entry("gpt-5.6")]}
         wire.inbox.put(server({"type": "root/agentsChanged", "agents": [agent]}, seq=3, channel=ROOT_CHANNEL))
         for _ in range(200):
             if port.sol_advertised():
                 break
             threading.Event().wait(0.01)
         assert port.sol_advertised() is True
-        agent["models"] = [{"id": "@provider=vscode-proxy:gpt-5.6"}]
+        agent["models"] = [capi_entry("gpt-5.6")]
         wire.inbox.put(server({"type": "root/agentsChanged", "agents": [agent]}, seq=4, channel=ROOT_CHANNEL))
         for _ in range(200):
             if not port.sol_advertised():

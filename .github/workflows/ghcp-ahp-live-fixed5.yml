@@ -8,12 +8,15 @@ name: GHCP AHP live fixed-five tasks
 # concurrency group, so it never overlaps a gate run.
 #
 # The task job installs the unpinned requirements.txt as root before the
-# credential step. So every later step calls its commands by absolute path,
-# the mode, paid flag and job-start epoch reach the controller only through
-# the controller step's own env (never job env or GITHUB_ENV, which a later
-# process could write), the controller's --mode is the literal choice input,
-# and a shadowed sensitive command in /usr/local/bin or /usr/local/sbin fails
-# the job at $0.
+# credential step. So every run step starts /usr/bin/bash by absolute path
+# (the task job's defaults; the runner otherwise finds bash on PATH, where a
+# wheel's /usr/local/bin/bash would come first), every later step calls its
+# commands by absolute path, the mode, paid flag and job-start epoch reach the
+# controller only through the controller step's own env (never job env or
+# GITHUB_ENV, which a later process could write), the controller's --mode is
+# the literal choice input, and a shadowed sensitive command in /usr/local/bin
+# or /usr/local/sbin fails the job at $0, checked in the install step's own
+# shell right after pip and again in a later step.
 #
 # Artifacts (30 days), per task:
 #   ghcp-ahp-live-capture-<run_id>-<task_id>: capture.json, final.md,
@@ -136,6 +139,11 @@ jobs:
       fail-fast: true
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    # An absolute shell: the runner returns a fully qualified path as is and
+    # never searches PATH for it (actions/runner ScriptHandler, WhichUtil).
+    defaults:
+      run:
+        shell: /usr/bin/bash --noprofile --norc -eo pipefail {0}
     steps:
       - id: job-start
         name: Record the job start for the 2,100-second start guard
@@ -223,16 +231,35 @@ jobs:
           umask 077
           python -B batch-runner/ghcp_ahp_live_toolchain.py shadow-snapshot \
             --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow-before.json"
-      - name: Install requirements.txt for /usr/bin/python3, wheels only, and record it
+      # srt has no wheel on PyPI, so the wheels-only attempt is expected to fail
+      # and the --prefer-binary install builds srt's sdist as root. The record
+      # names the install path taken and every distribution built from an sdist.
+      - name: Install requirements.txt for /usr/bin/python3, preferring wheels, and record it
         run: |
           set -euo pipefail
           umask 077
-          if ! sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --only-binary=:all: -r batch-runner/requirements.txt; then
-            echo "::warning::A wheel is missing; installing with --prefer-binary instead."
-            sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --prefer-binary -r batch-runner/requirements.txt
+          evidence="$RUNNER_TEMP/ghcp-live/evidence"
+          report="$RUNNER_TEMP/ghcp-live/pip-report"
+          /usr/bin/mkdir -p "$report"
+          install_path=only_binary
+          if ! /usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --only-binary=:all: --report "$report/install.json" -r batch-runner/requirements.txt; then
+            echo "::warning::A distribution has no wheel; installing with --prefer-binary, which builds sdists."
+            install_path=prefer_binary_fallback
+            /usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --prefer-binary --report "$report/install.json" -r batch-runner/requirements.txt
           fi
-          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain.json"
-      - name: Fail at $0 if the install shadowed a command a later step runs by name
+          # Same shell process as before the install: a planted bash cannot run this check.
+          if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
+              --snapshot "$evidence/toolchain-shadow-before.json" --output "$evidence/toolchain-shadow-install.json"; then
+            echo "::error::The install shadowed a sensitive command."
+            exit 3
+          fi
+          # The record reads pip's report as data; a missing report is recorded as unreadable.
+          if [[ -f "$report/install.json" ]]; then
+            /usr/bin/sudo /usr/bin/chown "$(/usr/bin/id -u):$(/usr/bin/id -g)" "$report/install.json"
+          fi
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record \
+            --install-path "$install_path" --pip-report "$report/install.json" --output "$evidence/toolchain.json"
+      - name: Fail at $0 if anything shadowed a command a later step runs by name since the install
         run: |
           set -euo pipefail
           umask 077

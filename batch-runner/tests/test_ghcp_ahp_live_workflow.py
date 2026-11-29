@@ -15,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/ghcp-ahp-live-fixed5.yml"
 GATE = ROOT / ".github/workflows/agentic-v2-ghcp-sol-gate.yml"
 CONTROLLER_STEP = "Run one task in its own PID namespace (paid sends one turn, rehearsal none)"
+INSTALL_STEP = "Install requirements.txt for /usr/bin/python3, preferring wheels, and record it"
+SHADOW_STEP = "Fail at $0 if anything shadowed a command a later step runs by name since the install"
+TASK_SHELL = "/usr/bin/bash --noprofile --norc -eo pipefail {0}"
 TEMPLATED = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
 HEAD = re.compile(r"(?<![\w.-])([A-Za-z_][\w-]*)\s*(?=\.)")
 JOB_IF_CONTEXTS = {"github", "needs", "vars", "inputs"}
@@ -184,17 +187,18 @@ def test_no_step_continues_on_error():
 def test_commands_after_the_unpinned_install_are_called_by_absolute_path():
     task = load()["jobs"]["task"]["steps"]
     names = [step.get("name") for step in task]
-    install = names.index("Install requirements.txt for /usr/bin/python3, wheels only, and record it")
-    shadow = names.index("Fail at $0 if the install shadowed a command a later step runs by name")
+    install = names.index(INSTALL_STEP)
+    shadow = names.index(SHADOW_STEP)
     assert install < shadow < names.index(CONTROLLER_STEP)
     snapshot = names.index("Snapshot the sensitive command names in /usr/local before the unpinned install")
     assert snapshot < install
-    for step in task[install + 1:]:
+    for step in task[install:]:
         text = step.get("run", "")
         for line in text.splitlines():
             words = re.findall(r"(?:^|[|;&(]|\$\()\s*([A-Za-z0-9_./'{}$-]+)", line.strip())
             for word in words:
-                assert not re.fullmatch(r"(timeout|sudo|unshare|setpriv|id|readlink|python|python3|date|cat)", word), (
+                assert not re.fullmatch(
+                    r"(timeout|sudo|unshare|setpriv|id|readlink|python|python3|date|cat|chown|mkdir|bash|sh)", word), (
                     step.get("name"), line)
     import ghcp_ahp_live_toolchain as toolchain
     for name in ("sudo", "timeout", "unshare", "setpriv", "id", "readlink", "aa-status", "apparmor_parser", "cat"):
@@ -218,13 +222,17 @@ def test_actions_are_pinned_to_the_gate_shas_and_artifacts_kept_30_days():
 
 def test_the_toolchain_steps_never_edit_requirements_and_record_the_install():
     task = steps("task")
-    install = task["Install requirements.txt for /usr/bin/python3, wheels only, and record it"]["run"]
-    exact = ("sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed "
-             "--only-binary=:all: -r batch-runner/requirements.txt")
-    assert exact in install and "--prefer-binary -r batch-runner/requirements.txt" in install
-    assert install.index(exact) < install.index("--prefer-binary")
-    assert "ghcp_ahp_live_toolchain.py record" in install
+    install = task[INSTALL_STEP]["run"]
+    exact = ("/usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed "
+             '--only-binary=:all: --report "$report/install.json" -r batch-runner/requirements.txt')
+    fallback = ("/usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed "
+                '--prefer-binary --report "$report/install.json" -r batch-runner/requirements.txt')
+    assert exact in install and fallback in install
+    assert install.index(exact) < install.index("install_path=prefer_binary_fallback") < install.index(fallback)
+    assert "install_path=only_binary\n" in install
     assert "'${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record" in install
+    assert '--install-path "$install_path" --pip-report "$report/install.json"' in install
+    assert "wheels only" not in WORKFLOW.read_text()
     assert not any(re.search(r"(>|sed|tee|echo).*requirements\.txt", step.get("run", "")) for step in task.values())
     names = list(task)
     assert names.index("Probe the toolchain inside the pinned codex sandbox with the host's permissions") \
@@ -252,3 +260,28 @@ def test_runners_are_versioned():
     for name, job in load()["jobs"].items():
         _assert_versioned_hosted_runner(WORKFLOW.name, name, yaml.safe_load(WORKFLOW.read_text())["jobs"][name])
         assert job["runs-on"] == "ubuntu-24.04"
+
+
+def test_the_task_job_starts_every_run_step_with_an_absolute_bash():
+    """A wheel can plant /usr/local/bin/bash, which comes before /usr/bin on PATH."""
+    task = load()["jobs"]["task"]
+    assert task["defaults"] == {"run": {"shell": TASK_SHELL}}
+    assert TASK_SHELL.startswith("/usr/bin/bash ") and TASK_SHELL.endswith(" {0}")
+    for job in load()["jobs"].values():
+        assert all("shell" not in step for step in job["steps"])
+    assert "defaults" not in load()
+
+
+def test_the_install_step_checks_the_shadow_in_its_own_shell_right_after_pip():
+    task = steps("task")
+    install = task[INSTALL_STEP]["run"]
+    check = install.index("ghcp_ahp_live_toolchain.py shadow-check")
+    assert install.rindex("pip install") < check < install.index("ghcp_ahp_live_toolchain.py record")
+    assert '--output "$evidence/toolchain-shadow-install.json"' in install
+    # A failed check exits 3 in this same shell, before the record and before any later step.
+    assert install[:check].endswith("if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/")
+    assert "exit 3" in install[check:install.index("ghcp_ahp_live_toolchain.py record")]
+    later = task[SHADOW_STEP]["run"]
+    assert '--output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow.json"' in later
+    names = list(task)
+    assert names.index(INSTALL_STEP) < names.index(SHADOW_STEP) < names.index(CONTROLLER_STEP)

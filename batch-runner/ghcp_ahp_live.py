@@ -18,14 +18,17 @@ Order of work (plan Step 3 item i):
     for up to POLICY_READY_SECONDS until the prewarmed thread/start result
     is observed and matches (codexAgent.ts:5225-5227 and :6274-6294 start
     the thread in the background after createSession has replied); the
-    codex agent advertising DESIRED_MODEL; a readable, mismatch-free observer;
-    the start guard again. Then one
+    codex agent advertising DESIRED_MODEL from CAPI; a readable,
+    mismatch-free observer; no model request observed yet
+    (``live_model_request_before_turn``); the start guard again. Then one
     turn, during which the client keeps checking the policy and the served
     settings, then collect, seal, kill (LiveTaskClient.run and its stop path).
  5. Export with CredentialGuard on every byte, then the receipt.
 
 A rehearsal runs the same $0 checks (observer, observed thread policy, Sol
-advertised) and is a clean rehearsal only when all of them pass.
+advertised, no model request) and is a clean rehearsal only when all of them
+pass, and when the observer still saw no model request after the rehearsal
+stopped.
 
 Rehearsal cannot send a turn, by three separate means: the controller never
 calls send_turn in rehearsal; the client is RehearsalClient, whose send_turn
@@ -101,6 +104,9 @@ SOL_ADVERTISED_SECONDS = 30.0
 INITIAL_FRAME_SECONDS = 10.0
 EXIT_RECORDED, EXIT_SYSTEMIC = 0, 3
 REHEARSAL_REASON = "rehearsal_no_turn"
+# Any model request the observer saw before the turn: the ledger cannot price it
+# (the host drops usage with no current turn, codexAgent.ts:3926-3928).
+EARLY_REQUEST_REASON = "live_model_request_before_turn"
 PR_SET_DUMPABLE, PR_GET_DUMPABLE = 4, 3
 POLICY_FIELDS = ("model_provider", "approval", "sandbox", "network", "permission_profile",
                  "thread_start.approvals_reviewer", "thread_start.web_search", "turn_start.approval",
@@ -116,7 +122,7 @@ SYSTEMIC_EXAMPLES = ("authentication_required", "event_stream_lost", "client_sen
                      "token_ledger_usage_missing", "token_ledger_five_task_limit", "served_settings_mismatch",
                      "live_thread_policy_mismatch", "live_thread_policy_not_observed", "live_sol_not_advertised",
                      "served_settings_unreadable", "served_sol_response_not_observed", "served_host_side_call_limit",
-                     "live_host_exited", "server_turn_error",
+                     "live_host_exited", "server_turn_error", "live_model_request_before_turn",
                      "live_toolchain_probe_failed", "live_controller_exception", "authentication_secret_exposure_refused")
 
 
@@ -487,16 +493,22 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
                 elif (served_code := settings.poll()):
                     # An unreadable or mismatching observer before the turn: refuse at $0.
                     _stop_client(client, served_code)
+                elif settings.request_count:
+                    _stop_client(client, EARLY_REQUEST_REASON)
                 elif mode == "rehearsal":
                     _drain_initial(client, port)
-                    _stop_client(client, REHEARSAL_REASON)
+                    settings.poll()
+                    _stop_client(client, EARLY_REQUEST_REASON if settings.request_count else REHEARSAL_REASON)
                 else:
                     try:
                         timing["job_seconds_left_at_turn"] = start_guard(environ, clock())
                     except Stop as error:
                         _stop_client(client, error.code)
                     else:
-                        if client.send_turn(turn_id, prompt):
+                        settings.poll()
+                        if settings.request_count:
+                            _stop_client(client, EARLY_REQUEST_REASON)
+                        elif client.send_turn(turn_id, prompt):
                             client.run()
                 _stop_client(client, "client_interrupted")
             except Exception:
@@ -552,9 +564,12 @@ def _classify(record, client, settings, outputs, mode, ledger_obj=None, task_id=
                                "results_observed": len(report.get("thread_start_results") or []),
                                "turn_starts_observed": len(report.get("turn_starts") or [])}
     if mode == "rehearsal":
-        record["status"] = "rehearsed" if client.reason == REHEARSAL_REASON else client.status
-        clean = client.reason == REHEARSAL_REASON and not end_policy
+        early = report.get("request_count") != 0
+        record["status"] = "rehearsed" if client.reason == REHEARSAL_REASON and not early else client.status
+        clean = client.reason == REHEARSAL_REASON and not end_policy and not early
         reasons.extend(end_policy)
+        if early and EARLY_REQUEST_REASON not in reasons:
+            reasons.append(EARLY_REQUEST_REASON)
         record["outcome"] = "task_recorded" if clean else "systemic_stop"
         return
     record["status"] = client.status

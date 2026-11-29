@@ -22,7 +22,13 @@ What changes against BudgetedSessionClient:
   served mismatch, a native thread or turn policy mismatch, an unreadable
   observer, or a Sol request the observer did not see; and each chat/usage
   stops the turn when more than one priced usage report has no checked Sol
-  response behind it (``served_sol_response_not_observed``).
+  response behind it (``served_sol_response_not_observed``). The mirror check
+  runs on every poll and every chat/usage: more than one checked Sol response
+  without a priced usage report behind it is unknown spend, so the ledger
+  records ``token_ledger_usage_missing`` and the turn stops at once (codex
+  reports usage per response only through thread/tokenUsage/updated, and the
+  host drops it for an inactive thread or with no current turn), instead of
+  waiting for the ledger's usage gap.
 - Frames are encoded surrogate-safely: a lone UTF-16 surrogate (the host cuts
   long command output with String.slice) is kept as a JSON escape, never an
   encoding error.
@@ -64,6 +70,10 @@ TASK_SPECIFIC_REASONS = frozenset({
 # Priced usage reports allowed ahead of the checked Sol responses: the report
 # can arrive before the observer file is polled, never two of them.
 UNCHECKED_USAGE_ALLOWANCE = 1
+# Checked Sol responses allowed ahead of the priced usage reports: the observer
+# sees response.completed before codex reports its usage, never two of them.
+UNPRICED_RESPONSE_ALLOWANCE = 1
+USAGE_MISSING = "token_ledger_usage_missing"
 
 
 def encode_json(value, **options):
@@ -207,6 +217,8 @@ class LiveTaskClient(BudgetedSessionClient):
                 reason = self.served.poll()
             except Exception:
                 reason = "served_settings_unreadable"
+            if not reason:
+                reason = self._unpriced_responses()
             if reason:
                 self._stop(reason)
         return self.status == "open"
@@ -245,7 +257,7 @@ class LiveTaskClient(BudgetedSessionClient):
             self.served_polled = None
         elif kind == "chat/usage":
             self.served.observe_usage(action.get("usage"))
-            reason = self.served.poll() or self._unchecked_usage()
+            reason = self.served.poll() or self._unchecked_usage() or self._unpriced_responses()
             if reason:
                 self._stop(reason)
         elif kind == "chat/responsePart":
@@ -275,12 +287,24 @@ class LiveTaskClient(BudgetedSessionClient):
             self._respond({"type": "chat/inputCompleted", "requestId": identifier,
                            "response": EMPTY_INPUT_RESPONSE, "answers": {}})
 
+    def _priced(self):
+        rows = self.token_ledger.tasks[self.task_id]["usage_events"]
+        return sum(not row["pricing"]["duplicate"] for row in rows)
+
     def _unchecked_usage(self):
         """Stop when priced usage runs ahead of the Sol responses the observer checked."""
-        rows = self.token_ledger.tasks[self.task_id]["usage_events"]
-        priced = sum(not row["pricing"]["duplicate"] for row in rows)
-        if priced > len(self.served.sol_responses) + UNCHECKED_USAGE_ALLOWANCE:
+        if self._priced() > len(self.served.sol_responses) + UNCHECKED_USAGE_ALLOWANCE:
             return SOL_NOT_OBSERVED
+        return None
+
+    def _unpriced_responses(self):
+        """The mirror check: Sol responses the observer saw complete but the ledger never priced."""
+        if len(self.served.sol_responses) > self._priced() + UNPRICED_RESPONSE_ALLOWANCE:
+            try:
+                self.token_ledger.fail(self.task_id, USAGE_MISSING)
+            except (Refused, OSError):
+                pass  # The stop path then records the ledger persistence failure.
+            return USAGE_MISSING
         return None
 
     # --- results ------------------------------------------------------------

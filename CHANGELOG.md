@@ -13,7 +13,7 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
-- 2026-11-29: New modules for solving the fixed five through the GitHub Copilot agent host (option 3: unpatched
+- 2026-11-30: New modules for solving the fixed five through the GitHub Copilot agent host (option 3: unpatched
   host, default policy). `ghcp_ahp_live_transport.py` is the task port: a quiet socket is idle until the 2,400 s port deadline (the host
   sends no keepalive, so the port sends AHP `ping` every 15 s), one message may be 32 MiB with no total cap, host
   logs keep draining with the last 256 KiB kept, root-channel frames are counted, and the send allowlist admits one
@@ -30,7 +30,7 @@ entries land under a fresh dated heading the day they merge to `main`.
   only. `codex_catalogs/codex-0.163.0-models-gpt56-sol-1m.json` is Codex 0.163.0's bundled catalog with only Sol's
   window set to 1,050,000 at 100%, the same edit as #796's 0.147.0 catalog; without it Sol stops at 872,000.
 
-- 2026-11-29: The controller and dispatch-only workflow that run those modules on the fixed five.
+- 2026-11-30: The controller and dispatch-only workflow that run those modules on the fixed five.
   `.github/workflows/ghcp-ahp-live-fixed5.yml` takes `mode` (`rehearsal`, the default, authenticates and opens one
   session per task but never sends a turn; `paid` sends one Sol turn per task, only from `main` on run attempt 1),
   `task_ids` (a checked subset of the five; 02aa1805 always runs last) and `catalog` (`held-1m`, the default, or
@@ -51,7 +51,7 @@ entries land under a fresh dated heading the day they merge to `main`.
   `uncached_input`, which reserves the possible write surcharge on input minus cache reads; existing receipts and
   the default are unchanged.
 
-- 2026-11-29: Review fixes to the live fixed-five path before its first run. The task jobs no longer refuse at
+- 2026-11-30: Review fixes to the live fixed-five path before its first run. The task jobs no longer refuse at
   the userns step: the new `ghcp_ahp_live_userns.py` runs `ghcp_ahp_runner_userns.py` unchanged with an identity
   check bound to `ghcp-ahp-live-fixed5.yml` on `main`, and the gate's own check is not widened. Host broadcast
   notifications such as `root/sessionSummaryChanged`, which the host sends to every client, are counted and never
@@ -59,19 +59,27 @@ entries land under a fresh dated heading the day they merge to `main`.
   stopped a second after it starts. Before any turn, at no cost, the controller now waits up to 60 s for the
   background-prewarmed native thread and requires its policy to match the default (approval on request,
   workspace write, no network, the `vscode-workspace` profile, approvals reviewed by the user, web search off),
-  requires the resolved session preset to be `default`, and requires the codex agent to advertise
-  `gpt-5.6-sol`; a rehearsal is clean only when all of these hold. While the turn runs, the client stops at once
-  on a thread or turn policy change, an observer error or unreadable request, a Sol request the observer did not
-  see, more than one priced usage report without a checked Sol response, or more than 32 host-side calls. The
-  observer also reads data-only server-sent events by their payload type and skips non-2xx bodies. Ledger issues
+  requires the resolved session preset to be `default`, requires Copilot's model list to offer `gpt-5.6-sol` to
+  this token as the first catalog entry with that id (the codex agent lists Sol a second time from its own
+  catalog under the same id, which is ignored, and a listing from that catalog alone is refused), and refuses
+  if the observer has seen any model request yet; a rehearsal is clean only when all of these hold and no model
+  request was seen. While the turn runs, the client stops at once on a thread or turn policy change (including
+  the `thread/resume` the host sends before the first paid turn), an observer error or unreadable request, a Sol
+  request the observer did not see, more than one priced usage report without a checked Sol response, more than
+  one checked Sol response without a priced usage report (recorded as unknown spend), or more than 32 host-side
+  calls. The observer also reads data-only server-sent events by their payload type, ends lines at CRLF, LF or
+  CR even when a chunk splits a CRLF, and skips non-2xx bodies. Ledger issues
   are now systemic even when the client's stop reason is task-specific, and a later task refuses to start after
   an earlier systemic stop or unknown spend. The usage gap is 1,200 s, so one long max-effort response is not
-  missing usage. A lone UTF-16 surrogate in host output no longer stops a task. In the workflow, every command
-  after the unpinned `requirements.txt` install is called by absolute path, the mode, paid flag and job start
-  reach the controller only through its own step, the controller's `--mode` is the literal input, a changed
-  `sudo`, `timeout` or other sensitive command in `/usr/local` fails the job at no cost, the install record reads
-  package metadata without running installed code, and the toolchain probe uses the host's HOME layout and also
-  records a bare LibreOffice conversion. Deliverables are now decided by Foundry's own
+  missing usage. A lone UTF-16 surrogate in host output no longer stops a task. In the workflow, every step of the
+  task job runs `/usr/bin/bash` by absolute path, so a `bash` that a wheel puts in `/usr/local/bin` never runs a
+  step; every command after the unpinned `requirements.txt` install is called by absolute path, the mode, paid
+  flag and job start reach the controller only through its own step, the controller's `--mode` is the literal
+  input, and a changed `bash`, `sudo`, `timeout` or other sensitive command in `/usr/local` fails the job at no
+  cost, checked in the install step's own shell right after pip and again later. The install record reads
+  package metadata without running installed code and names the install path taken (`srt` has no wheel, so the
+  `--prefer-binary` fallback builds it from source) and every package built from source, and the toolchain probe
+  uses the host's HOME layout and also records a bare LibreOffice conversion. Deliverables are now decided by Foundry's own
   `CodexWorkspace.is_deliverable`.
 
 - 2026-11-30: Grades from GitHub Copilot (GHCP) experiments show `GITHUB COPILOT ROUTE — not an Azure AI deployment`
