@@ -430,7 +430,8 @@ def test_readme_is_english_with_canary_authorization_and_no_usd(runs, tmp_path):
                    "`VSCODE_AGENT_HOST_CODEX_APP_SERVER_ARGS`, which sets model gpt-5.6-sol, reasoning effort max "
                    "and model_context_window 1,000,000; it also passes the held catalog as model_catalog_json.",
                    "A summary observer is preloaded inside the host",
-                   "a sub-agent spawn stops the task", "The host runs unpatched, with its default policy"):
+                   "a sub-agent spawn stops the task", "The host runs unpatched, with its default policy",
+                   "LibreOffice is installed but cannot start inside the product's default sandbox"):
         assert needle in deviations, needle
     assert "is not a bill and is not published" in text
 

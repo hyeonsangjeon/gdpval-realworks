@@ -555,6 +555,10 @@ def readme(payload):
         "- One turn per task, limited to 1,800 s and 256 tool calls, with no retry or resume inside a run. "
         "Each task ran in its own job; tasks may come from different runs (listed under Source).",
         "- The agent's commands ran with Python 3.12 on ubuntu-24.04; the Foundry runs used Python 3.11.",
+        "- LibreOffice is installed but cannot start inside the product's default sandbox: /tmp is read-only "
+        "there and LibreOffice needs a writable /tmp or /var/tmp for its pipe (\"no valid pipe path found\"). "
+        "The Python document libraries (python-docx, reportlab, fpdf, matplotlib and others) work. The Foundry "
+        "runs could use LibreOffice.",
     ]
     if errors:
         lines.append("- Error rows: " + ", ".join(f"`{task}`" for task in errors)
