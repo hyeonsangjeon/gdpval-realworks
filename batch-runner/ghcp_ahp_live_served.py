@@ -23,9 +23,22 @@ Fail-closed rules while the turn runs (``poll``), not only at completion:
   must carry the default policy EXPECTED (ghcp_ahp_default_policy.py) with
   approvals reviewer ``user`` (and web search ``disabled`` on thread/start).
   A mismatch is ``live_thread_policy_mismatch`` at once. The first paid send
-  on the pinned host resumes the prewarmed thread (thread/unsubscribe, then
-  thread/resume, codexAgent.ts:7104-7114 and :7447-7530), so the resumed
-  thread is the one the paid turn runs on.
+  on the pinned host may resume the prewarmed thread (thread/unsubscribe, then
+  thread/resume, codexAgent.ts:7104-7114 and :7447-7530), or it may start a
+  fresh thread (thread/start with the Sol model) instead, as run 46418344555
+  did. Either way the paid turn must run on a thread whose start or resume
+  result passed.
+- One exception on turn/start: when native skill resources or enabled plugin
+  packages add read roots, the host builds a skill permission profile
+  (``_buildCustomizationLaunch``, codexAgent.ts:2146-2205, profile at
+  :2158-2166), sends it as thread/start ``permissions`` (:6170), and then
+  omits ``permissions`` on turn/start (:6633) so the thread keeps that
+  profile. The observer writes an absent field as ``not_reported``. That value
+  passes only when the turn's ``thread_id`` is a thread whose thread/start or
+  thread/resume request carried the expected profile and whose result
+  (matched by method, process, stream and id) passed the policy check. Any
+  other value (``[NON_SCALAR]``, ``[VALUE_TOO_LONG]``, null, another profile)
+  and any unbound or unreadable thread id is still a mismatch.
 - ``request_count`` counts every model request the observer saw; the
   controller refuses a turn, and a clean rehearsal, when any happened before
   the turn (``live_model_request_before_turn``).
@@ -78,21 +91,37 @@ def check_response(request, response):
 def policy_reasons(report, *, require_observed):
     """Native thread and turn policy against the default-policy EXPECTED.
 
-    ``report`` is ServedSettings.report() (or the same three keys). Model
+    ``report`` is ServedSettings.report() (or the same four keys). Model
     and effort are checked per Sol request by the served check; the turn may
     set them, so here only the policy fields are compared.
     """
     from ghcp_ahp_default_policy import EXPECTED
+    profile = EXPECTED["permission_profile"]
     results = report.get("thread_start_results") or []
+    # The permissions each thread/start and thread/resume request carried, by (method, process, stream, id):
+    # the preload records a resume's result as ipc_thread_start_result with method "thread/resume".
+    requested = {}
+    for method, key in (("thread/start", "thread_starts"), ("thread/resume", "thread_resumes")):
+        for row in report.get(key) or []:
+            requested.setdefault((method, row.get("process"), row.get("stream"), row.get("id")), []).append(
+                row.get("permissions"))
+    # Threads whose start or resume request and result both carry the expected permission profile.
+    verified_threads = set()
     reasons = []
     for row in results:
         sandbox = row.get("sandbox") if isinstance(row.get("sandbox"), dict) else {}
         observed = (row.get("model_provider"), row.get("approval"), sandbox.get("type"), sandbox.get("network"),
                     row.get("permission_profile"))
         expected = (EXPECTED["model_provider"], EXPECTED["approval"], EXPECTED["sandbox"], EXPECTED["network"],
-                    EXPECTED["permission_profile"])
+                    profile)
         if row.get("error") or observed != expected:
             reasons.append(POLICY_MISMATCH)
+            continue
+        sent = requested.get((row.get("method"), row.get("process"), row.get("stream"), row.get("id")))
+        thread_id = row.get("thread_id")
+        if (sent and all(value == profile for value in sent) and isinstance(thread_id, str)
+                and thread_id and thread_id not in UNREAD_VALUES):
+            verified_threads.add(thread_id)
     for row in report.get("thread_starts") or []:
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
                 or row.get("web_search") != WEB_SEARCH):
@@ -100,12 +129,17 @@ def policy_reasons(report, *, require_observed):
     for row in report.get("thread_resumes") or []:
         # codexAgent.ts:7519-7521: approvalPolicy, approvalsReviewer and the permission profile id.
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
-                or row.get("permissions") != EXPECTED["permission_profile"]
+                or row.get("permissions") != profile
                 or row.get("model_provider") != EXPECTED["model_provider"]):
             reasons.append(POLICY_MISMATCH)
     for row in report.get("turn_starts") or []:
-        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start.
-        if (row.get("approval") != EXPECTED["approval"] or row.get("permissions") != EXPECTED["permission_profile"]
+        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start, except that
+        # :6633 omits permissions when a skill profile was set at thread/start (:2158-2166, :6170). Absent
+        # permissions pass only on a thread whose start or resume request and result carried the profile.
+        permissions, thread_id = row.get("permissions"), row.get("thread_id")
+        permissions_ok = permissions == profile or (permissions == NOT_REPORTED and isinstance(thread_id, str)
+                                                    and thread_id in verified_threads)
+        if (row.get("approval") != EXPECTED["approval"] or not permissions_ok
                 or row.get("approvals_reviewer") != REVIEWER):
             reasons.append(POLICY_MISMATCH)
     if require_observed and not results:
