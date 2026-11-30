@@ -13,6 +13,11 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-30: When LibreOffice cannot start in the live job's sandbox probe because of the product's read-only
+  `/tmp`, the probe now runs the same check once more with only `:slash_tmp` made writable and records the result as
+  `ab_slash_tmp_write`. It never gates and never changes the agent's own policy, which keeps `/tmp` read-only. The
+  receipt then shows whether the host's Linux-only read-only `/tmp` (`codexLaunchConfig.ts:30`) alone stops
+  LibreOffice, as evidence for a product report.
 - 2026-11-30: The GHCP live fixed-five toolchain probe no longer refuses a task because LibreOffice cannot start
   inside the product's default sandbox. That sandbox leaves `/tmp` read-only, and LibreOffice puts its pipe only in
   `/tmp` or `/var/tmp`, so `soffice` stops with "no valid pipe path found"; the first rehearsal (run 46398656135)

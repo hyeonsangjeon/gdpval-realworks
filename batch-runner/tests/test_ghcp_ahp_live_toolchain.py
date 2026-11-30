@@ -254,3 +254,47 @@ def test_a_working_conversion_is_recorded_as_converted(tmp_path):
     value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
     assert value["passed"] is True and value["soffice_in_sandbox"] == "converted"
     assert toolchain.soffice_in_sandbox(None) == "failed" and toolchain.soffice_in_sandbox({}) == "failed"
+
+
+def sequenced_run(*stdouts):
+    calls = []
+
+    def run(command, *, cwd=None, env=None, timeout):
+        calls.append({"command": command, "cwd": cwd, "env": env})
+        return {"returncode": 0, "stdout": stdouts[len(calls) - 1], "stderr": ""}
+    return run, calls
+
+
+def test_the_pipe_limit_triggers_a_recorded_ab_with_only_tmp_writable(tmp_path):
+    blocked = {**GOOD, "soffice": REHEARSAL_SOFFICE}
+    run, calls = sequenced_run(json.dumps(blocked) + "\n", json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is True and value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
+    ab = value["ab_slash_tmp_write"]
+    assert ab["slash_tmp"] == "write" and ab["soffice_in_sandbox"] == "converted" and ab["returncode"] == 0
+    first, second = (" ".join(call["command"]) for call in calls)
+    assert '":slash_tmp" = "read"' in first and '":slash_tmp" = "write"' not in first
+    assert '":slash_tmp" = "write"' in second and '":slash_tmp" = "read"' not in second
+    # Only /tmp differs between the two runs; the environment and the probe are the same.
+    assert first.replace('":slash_tmp" = "read"', '":slash_tmp" = "write"') == second
+    assert calls[0]["env"] == calls[1]["env"] and calls[1]["cwd"].endswith("/workspace-ab")
+    # The agent's own policy keeps /tmp read-only.
+    assert '":slash_tmp" = "read"' in " ".join(toolchain.host_permission_overrides(Path(BINARY)))
+
+
+def test_a_failing_ab_is_recorded_and_still_never_gates(tmp_path):
+    blocked = {**GOOD, "soffice": REHEARSAL_SOFFICE}
+    run, calls = sequenced_run(json.dumps(blocked) + "\n", "")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is True and value["ab_slash_tmp_write"]["soffice"] == "not_reported"
+    assert value["ab_slash_tmp_write"]["soffice_in_sandbox"] == "failed"
+
+
+def test_no_ab_runs_when_the_conversion_works_or_fails_otherwise(tmp_path):
+    run, calls = sequenced_run(json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["ab_slash_tmp_write"] == "not_run" and len(calls) == 1
+    other = {**GOOD, "soffice": {"returncode": 1, "pdf": False, "stderr_tail": "Error: source file could not be loaded\n"}}
+    run, calls = sequenced_run(json.dumps(other) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "t")
+    assert value["passed"] is False and value["ab_slash_tmp_write"] == "not_run" and len(calls) == 1
