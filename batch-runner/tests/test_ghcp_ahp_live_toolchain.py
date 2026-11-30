@@ -1,0 +1,224 @@
+"""Toolchain probe command and verdicts; the sandbox run itself is injected (no codex binary here)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import ghcp_ahp_live_toolchain as toolchain
+from ghcp_ahp_probe import Refused
+
+BINARY = "/opt/prepared/codex-sdk/node_modules/@openai/codex-linux-x64/vendor/codex/codex"
+GOOD = {"python": "3.12.3", "imports": {name: "1.0" for name in toolchain.REQUIRED_IMPORTS},
+        "optional_imports": {}, "soffice": {"returncode": 0, "pdf": True, "stderr_tail": ""}}
+
+
+def test_permission_overrides_match_the_host_linux_profile_byte_for_byte():
+    # codexLaunchConfig.ts:21-53 at vscode 2c33b50b, platform 'linux', with binaryPath.
+    filesystem = ('{ ":minimal" = "read", ":workspace_roots" = { "." = "write", ".git" = "read", '
+                  '".agents" = "read", ".codex" = "read" }, ":tmpdir" = "write", ":slash_tmp" = "read", '
+                  f'"{BINARY}" = "read" }}')
+    assert toolchain.host_permission_overrides(BINARY) == [
+        'default_permissions="vscode-workspace"',
+        f"permissions.vscode-runtime={{ filesystem = {filesystem}, network = {{ enabled = false }} }}",
+        'permissions.vscode-workspace={ extends = "vscode-runtime" }',
+        'permissions.vscode-workspace-network={ extends = "vscode-workspace", network = { enabled = true } }',
+        'permissions.vscode-workspace-read-only={ extends = "vscode-workspace", '
+        'filesystem = { ":workspace_roots" = { "." = "read" } } }',
+    ]
+
+
+def test_the_probe_runs_inside_codex_sandbox_with_only_those_overrides():
+    command = toolchain.probe_command(BINARY)
+    assert command[:2] == [BINARY, "sandbox"]
+    separator = command.index("--")
+    flags = command[2:separator]
+    assert flags[0::2] == ["-c"] * 5 and flags[1::2] == toolchain.host_permission_overrides(BINARY)
+    assert command[separator + 1:separator + 4] == ["/usr/bin/python3", "-I", "-c"]
+    assert "--full-auto" not in command and "danger" not in " ".join(command)
+    assert json.loads(command[-3]) == list(toolchain.REQUIRED_IMPORTS) and command[-1] == "/usr/bin/soffice"
+    assert "--convert-to" in toolchain.PROBE_SCRIPT and "-env:UserInstallation=" in toolchain.PROBE_SCRIPT
+
+
+def fake_run(stdout, returncode=0):
+    calls = []
+
+    def run(command, *, cwd=None, env=None, timeout):
+        calls.append({"command": command, "cwd": cwd, "env": env})
+        return {"returncode": returncode, "stdout": stdout, "stderr": ""}
+    return run, calls
+
+
+def test_a_passing_probe_is_recorded_and_accepted(tmp_path):
+    run, calls = fake_run(json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is True and value["reason_codes"] == [] and value["native_binary_sha256"] == "e" * 64
+    assert calls[0]["env"]["PATH"] == "/usr/bin:/bin" and calls[0]["env"]["TMPDIR"].endswith("/tmp")
+    assert "COPILOT_GITHUB_TOKEN" not in calls[0]["env"] and calls[0]["cwd"].endswith("/workspace")
+    path = tmp_path / "probe.json"
+    path.write_text(json.dumps(value))
+    assert toolchain.verify_probe(path)["passed"] is True
+
+
+@pytest.mark.parametrize("observed,returncode,reason", [
+    ({**GOOD, "imports": {**GOOD["imports"], "docx": "error:ModuleNotFoundError"}}, 0, "live_toolchain_import_failed:docx"),
+    ({**GOOD, "soffice": {"returncode": 0, "pdf": False}}, 0, "live_toolchain_soffice_convert_failed"),
+    ({**GOOD, "soffice": {"returncode": 77, "pdf": True}}, 0, "live_toolchain_soffice_convert_failed"),
+    (GOOD, 1, "live_toolchain_sandbox_failed"),
+    (None, 0, "live_toolchain_probe_unreadable"),
+])
+def test_a_failing_probe_is_recorded_and_refused_by_the_controller(tmp_path, observed, returncode, reason):
+    run, _ = fake_run("" if observed is None else json.dumps(observed), returncode)
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is False and reason in value["reason_codes"]
+    path = tmp_path / "probe.json"
+    path.write_text(json.dumps(value))
+    with pytest.raises(Refused, match="live_toolchain_probe_failed"):
+        toolchain.verify_probe(path)
+
+
+def test_a_missing_or_edited_probe_receipt_is_refused(tmp_path):
+    with pytest.raises(Refused, match="live_toolchain_probe_missing"):
+        toolchain.verify_probe(tmp_path / "absent.json")
+    path = tmp_path / "probe.json"
+    path.write_text(json.dumps({"schema": toolchain.SCHEMA, "kind": "probe", "passed": True, "reason_codes": [],
+                                "observed": {**GOOD, "soffice": {"returncode": 0, "pdf": False}}}))
+    with pytest.raises(Refused, match="live_toolchain_probe_failed"):
+        toolchain.verify_probe(path)
+
+
+def test_the_record_reads_metadata_without_site_and_with_a_minimal_environment():
+    calls = []
+
+    def run(command, *, cwd=None, env=None, timeout):
+        calls.append({"command": command, "env": env})
+        if command[0] == toolchain.PYTHON:
+            return {"returncode": 0, "stdout": json.dumps({"python": "3.12.3", "freeze": ["pandas==2.3.3", "PyPDF2==3.0.1"],
+                                                           "paths": []}) + "\n", "stderr": ""}
+        return {"returncode": 0, "stdout": "LibreOffice 24.2.7.2 420(Build:2)\n", "stderr": ""}
+    value = toolchain.record_toolchain(run)
+    assert value["pip_freeze"] == ["PyPDF2==3.0.1", "pandas==2.3.3"]
+    assert value["soffice_version"].startswith("LibreOffice") and value["python"] == "Python 3.12.3"
+    # No site (no installed .pth runs) and never the step environment (GITHUB_ENV, GITHUB_PATH).
+    assert calls[0]["command"][:3] == [toolchain.PYTHON, "-I", "-S"] and "pip" not in calls[0]["command"]
+    assert all(call["env"] == {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"} for call in calls)
+
+
+def test_the_freeze_script_lists_distributions_from_dist_info_only(tmp_path):
+    import subprocess
+    import sys
+    site = tmp_path / "dist"
+    (site / "demo-1.2.dist-info").mkdir(parents=True)
+    (site / "demo-1.2.dist-info" / "METADATA").write_text("Metadata-Version: 2.1\nName: demo\nVersion: 1.2\n")
+    (site / "evil.pth").write_text("import os; os.environ['X'] = '1'; open(%r, 'w').write('ran')\n" % str(tmp_path / "ran"))
+    script = toolchain.FREEZE_SCRIPT.replace("paths = [", "paths = [%r, " % str(site))
+    done = subprocess.run([sys.executable, "-I", "-S", "-c", script], capture_output=True, text=True, timeout=60,
+                          env={"PATH": "/usr/bin:/bin"})
+    assert done.returncode == 0, done.stderr
+    assert "demo==1.2" in json.loads(done.stdout)["freeze"] and not (tmp_path / "ran").exists()
+
+
+def test_the_probe_uses_the_hosts_home_layout_and_records_a_bare_conversion(tmp_path):
+    observed = {**GOOD, "soffice_bare": {"returncode": 1, "pdf": False}, "home_writable": False}
+    run, calls = fake_run(json.dumps(observed) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    env = calls[0]["env"]
+    assert set(env) == {"PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "TMPDIR"}
+    work = Path(calls[0]["cwd"])
+    for key in ("HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        # Outside every sandbox root: not the workspace, not TMPDIR, not /tmp.
+        assert not Path(env[key]).is_relative_to(work) and not Path(env[key]).is_relative_to(env["TMPDIR"])
+    # The bare conversion is recorded, not gating: the product's sandbox hides HOME the same way.
+    assert value["passed"] is True and value["soffice_bare"] == {"returncode": 1, "pdf": False}
+    assert '"soffice_bare"' in toolchain.PROBE_SCRIPT and "convert(\"soffice_bare\", []" in toolchain.PROBE_SCRIPT
+
+
+def test_a_shadowed_sensitive_command_fails_the_job_and_others_do_not(tmp_path):
+    bin_dir, sbin_dir = tmp_path / "bin", tmp_path / "sbin"
+    bin_dir.mkdir()
+    sbin_dir.mkdir()
+    (bin_dir / "node").write_text("#!/bin/sh\n")  # Present before the install: unchanged is fine.
+    directories = (str(bin_dir), str(sbin_dir))
+    before = toolchain.shadow_snapshot(directories)
+    (bin_dir / "pygmentize").write_text("#!/bin/sh\n")  # A new console script under another name.
+    assert toolchain.shadow_check(before, toolchain.shadow_snapshot(directories)) == []
+    (bin_dir / "timeout").write_text("#!/bin/sh\n")
+    (sbin_dir / "aa-status").symlink_to("/tmp/evil")
+    (bin_dir / "node").write_text("#!/bin/sh\necho changed\n")
+    reasons = toolchain.shadow_check(before, toolchain.shadow_snapshot(directories))
+    assert reasons == sorted("live_toolchain_shadowed_command:" + str(path) for path in
+                             (bin_dir / "timeout", sbin_dir / "aa-status", bin_dir / "node"))
+    assert toolchain.shadow_check(None, before) == ["live_toolchain_shadow_snapshot_refused"]
+
+
+def test_the_shadow_check_command_exits_3_on_a_change(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setattr(toolchain, "SHADOW_DIRECTORIES", (str(bin_dir),))
+    monkeypatch.setattr(toolchain.shadow_snapshot, "__defaults__", ((str(bin_dir),), toolchain.SENSITIVE_NAMES))
+    assert toolchain.main(["shadow-snapshot", "--output", str(tmp_path / "before.json")]) == 0
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after.json")]) == 0
+    (bin_dir / "sudo").write_text("#!/bin/sh\n")
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after2.json")]) == 3
+    assert json.loads((tmp_path / "after2.json").read_text())["passed"] is False
+
+
+def test_shadow_flagged_lists_only_fixed_paths_from_a_failed_check(tmp_path, monkeypatch, capsys):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    monkeypatch.setattr(toolchain, "SHADOW_DIRECTORIES", (str(bin_dir),))
+    monkeypatch.setattr(toolchain.shadow_snapshot, "__defaults__", ((str(bin_dir),), toolchain.SENSITIVE_NAMES))
+    assert toolchain.main(["shadow-snapshot", "--output", str(tmp_path / "before.json")]) == 0
+    (bin_dir / "git").write_text("#!/bin/sh\n")
+    (bin_dir / "sudo").symlink_to("/tmp/evil")
+    assert toolchain.main(["shadow-check", "--snapshot", str(tmp_path / "before.json"),
+                           "--output", str(tmp_path / "after.json")]) == 3
+    capsys.readouterr()
+    assert toolchain.main(["shadow-flagged", "--check", str(tmp_path / "after.json")]) == 0
+    assert capsys.readouterr().out.splitlines() == [str(bin_dir / "git"), str(bin_dir / "sudo")]
+    # Anything outside the fixed directory and name lists is never listed, nor is an unreadable receipt.
+    forged = {"kind": "shadow-check", "reason_codes": [
+        "live_toolchain_shadowed_command:/", "live_toolchain_shadowed_command:" + str(bin_dir / "pygmentize"),
+        "live_toolchain_shadowed_command:" + str(bin_dir / ".." / "bin" / "git"), "live_toolchain_shadow_snapshot_refused",
+        7, "live_toolchain_shadowed_command:" + str(bin_dir / "cat")]}
+    assert toolchain.flagged_paths(forged) == [str(bin_dir / "cat")]
+    assert toolchain.flagged_paths(None) == [] and toolchain.flagged_paths({"kind": "shadow-snapshot"}) == []
+    assert toolchain.main(["shadow-flagged", "--check", str(tmp_path / "missing.json")]) == 0
+    assert capsys.readouterr().out == ""
+
+
+def pip_report(*items):
+    """pip install --report shape (version 1): download_info.url and metadata per item."""
+    return {"version": "1", "install": [{"download_info": {"url": url, "archive_info": {}},
+                                         "metadata": {"name": name, "version": version}} for name, version, url in items]}
+
+
+def test_the_record_names_the_install_path_and_every_source_build(tmp_path, monkeypatch):
+    report = pip_report(("srt", "3.5.3", "https://files.pythonhosted.org/packages/x/srt-3.5.3.tar.gz"),
+                        ("pandas", "2.3.3", "https://files.pythonhosted.org/packages/y/pandas-2.3.3-cp312-cp312-"
+                                            "manylinux_2_17_x86_64.whl#sha256=00"),
+                        ("local", "1.0", "file:///tmp/local-1.0.zip"))
+    assert toolchain.source_builds(report) == ["local==1.0", "srt==3.5.3"]
+    value = toolchain.install_record("prefer_binary_fallback", report)
+    assert value == {"install_path": "prefer_binary_fallback", "source_built_distributions": ["local==1.0", "srt==3.5.3"],
+                     "source_built_count": 2}
+    assert toolchain.install_record("only_binary", None)["source_built_distributions"] == \
+        "live_toolchain_pip_report_unreadable"
+    with pytest.raises(Refused, match="live_toolchain_install_path_refused"):
+        toolchain.install_record("wheels", report)
+    path = tmp_path / "install.json"
+    path.write_text(json.dumps(report))
+    assert toolchain.read_pip_report(path) == report and toolchain.read_pip_report(tmp_path / "none.json") is None
+    (tmp_path / "link.json").symlink_to(path)
+    assert toolchain.read_pip_report(tmp_path / "link.json") is None
+    fake = {"returncode": 0, "stdout": json.dumps({"python": "3.12.3", "freeze": ["srt==3.5.3"]}) + "\n", "stderr": ""}
+    monkeypatch.setattr(toolchain, "_run", lambda *a, **k: fake)
+    monkeypatch.setattr(toolchain.record_toolchain, "__defaults__", (toolchain._run,))
+    assert toolchain.main(["record", "--install-path", "prefer_binary_fallback", "--pip-report", str(path),
+                           "--output", str(tmp_path / "toolchain.json")]) == 0
+    recorded = json.loads((tmp_path / "toolchain.json").read_text())
+    assert recorded["install_path"] == "prefer_binary_fallback" and recorded["source_built_count"] == 2
+    with pytest.raises(SystemExit):
+        toolchain.main(["record", "--output", str(tmp_path / "other.json")])

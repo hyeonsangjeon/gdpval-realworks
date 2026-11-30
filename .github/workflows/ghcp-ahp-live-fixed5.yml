@@ -1,0 +1,403 @@
+name: GHCP AHP live fixed-five tasks
+
+# Dispatch only. One job per task, one at a time, 02aa1805 last.
+# mode=rehearsal (default) authenticates and opens one session per task but
+# never sends a turn. mode=paid sends one GPT-5.6 Sol turn per task, and only
+# from main on run attempt 1. A systemic stop (controller exit 3) fails the
+# job, and fail-fast cancels the remaining tasks. Shares the gate's
+# concurrency group, so it never overlaps a gate run.
+#
+# The task job installs the unpinned requirements.txt as root before the
+# credential step. So every run step starts /usr/bin/bash by absolute path
+# (the task job's defaults; the runner otherwise finds bash on PATH, where a
+# wheel's /usr/local/bin/bash would come first), every later step calls its
+# commands by absolute path (the userns step's names for sudo resolve through
+# secure_path, whose only /usr/local entries are the two checked directories),
+# the mode, paid flag and job-start epoch reach the
+# controller only through the controller step's own env (never job env or
+# GITHUB_ENV, which a later process could write), the controller's --mode is
+# the literal choice input, and a shadowed sensitive command in /usr/local/bin
+# or /usr/local/sbin fails the job at $0, checked in the install step's own
+# shell right after pip and again in a later step; a failed check deletes the
+# flagged paths before exit 3. The checkout's git metadata is removed before
+# the install: actions/checkout's post step runs even after a failed step and
+# looks up git on PATH unless .git/config is missing. The other steps that still
+# run after a failure start no process by name: setup-python's post step acts
+# only with a cache input, and the artifact actions have no post step.
+#
+# Artifacts (30 days), per task:
+#   ghcp-ahp-live-capture-<run_id>-<task_id>: capture.json, final.md,
+#     deliverable_files/**, transcript.json (layout: batch-runner/ghcp_ahp_live.py)
+#   ghcp-ahp-live-receipt-<run_id>-<task_id>: receipt-<task_id>.json, read by
+#     the next task's per-dispatch cap
+#   ghcp-ahp-live-evidence-<run_id>-<task_id>: toolchain and probe receipts,
+#     runner and userns evidence
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: rehearsal never sends a turn; paid sends one Sol turn per task (main only)
+        type: choice
+        options: [rehearsal, paid]
+        default: rehearsal
+        required: true
+      task_ids:
+        description: Comma-separated subset of the fixed five (02aa1805 always runs last)
+        type: string
+        default: 02aa1805-c658-4069-8a6a-02dec146063a,0112fc9b-c3b2-4084-8993-5a4abb1f54f1,2ea2e5b5-257f-42e6-a7dc-93763f28b19d,3baa0009-5a60-4ae8-ae99-4955cb328ff3,0818571f-5ff7-4d39-9d2c-ced5ae44299e
+        required: true
+      catalog:
+        description: held-1m passes the held 1M Sol catalog; bundled keeps the pinned Codex catalog (872K)
+        type: choice
+        options: [held-1m, bundled]
+        default: held-1m
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentic-v2-ghcp-sol-gate
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    name: Live tests and input validation (no model, no credential)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Refuse unknown inputs and a paid run outside main or attempt 1
+        env:
+          MODE: ${{ inputs.mode }}
+          CATALOG: ${{ inputs.catalog }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" != rehearsal && "$MODE" != paid ]] || [[ "$CATALOG" != held-1m && "$CATALOG" != bundled ]]; then
+            echo "::error::Unknown mode or catalog."
+            exit 2
+          fi
+          if [[ "$MODE" == paid && ( "$GITHUB_REF" != refs/heads/main || "$GITHUB_RUN_ATTEMPT" != 1 ) ]]; then
+            echo "::error::A paid run starts only from main on run attempt 1."
+            exit 2
+          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12.11'
+      - name: Install only the pinned model-free test dependencies
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: python -m pip install --disable-pip-version-check -r batch-runner/requirements-ghcp-sol-gate.txt
+      - name: Run the live controller, transport, outputs, ledger and workflow tests
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python -m pytest -m "not integration" --tb=short -q -rs -p no:cacheprovider tests/test_ghcp_ahp_live_*.py
+      - name: Validate the task list
+        env:
+          TASK_IDS: ${{ inputs.task_ids }}
+          MODE: ${{ inputs.mode }}
+          CATALOG: ${{ inputs.catalog }}
+        run: python -B batch-runner/ghcp_ahp_live.py plan --task-ids "$TASK_IDS" --mode "$MODE" --catalog "$CATALOG"
+
+  plan:
+    name: Plan the task matrix
+    needs: offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      order: ${{ steps.plan.outputs.order }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12.11'
+      - id: plan
+        name: Emit the matrix in run order
+        env:
+          TASK_IDS: ${{ inputs.task_ids }}
+          MODE: ${{ inputs.mode }}
+          CATALOG: ${{ inputs.catalog }}
+        run: |
+          set -euo pipefail
+          value="$(python -B batch-runner/ghcp_ahp_live.py plan --task-ids "$TASK_IDS" --mode "$MODE" --catalog "$CATALOG")"
+          python -B - "$value" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          value = json.loads(sys.argv[1])
+          print("matrix=" + json.dumps(value["matrix"], separators=(",", ":")))
+          print("order=" + json.dumps(value["order"], separators=(",", ":")))
+          PY
+
+  task:
+    name: Task ${{ matrix.task_id }} - ${{ inputs.mode }}
+    needs: plan
+    if: ${{ github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && github.run_attempt == '1' && (inputs.mode == 'rehearsal' || (inputs.mode == 'paid' && github.ref == 'refs/heads/main')) }}
+    environment: ghcp-sol-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    # An absolute shell: the runner returns a fully qualified path as is and
+    # never searches PATH for it (actions/runner ScriptHandler, WhichUtil).
+    defaults:
+      run:
+        shell: /usr/bin/bash --noprofile --norc -eo pipefail {0}
+    steps:
+      - id: job-start
+        name: Record the job start for the 2,100-second start guard
+        run: printf 'epoch=%s\n' "$(/usr/bin/date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Refuse a paid task outside main or past run attempt 1
+        env:
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [[ "$GHCP_LIVE_MODE" == paid && ( "$GITHUB_REF" != refs/heads/main || "$GITHUB_RUN_ATTEMPT" != 1 || "$GITHUB_EVENT_NAME" != workflow_dispatch ) ]]; then
+            echo "::error::A paid task starts only from main on run attempt 1."
+            exit 2
+          fi
+          if [[ "$GHCP_LIVE_MODE" != paid && ( "$GHCP_LIVE_MODE" != rehearsal || "$GHCP_PAID_EXECUTION" != false ) ]]; then
+            echo "::error::Unknown mode."
+            exit 2
+          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # checkout's post step (post-if always()) returns before io.which('git')
+      # only when .git/config is missing (dist/index.js cleanup). No later step
+      # runs git: the modules read GITHUB_SHA from the environment.
+      - name: Remove the checkout's git metadata so its post step never looks up git
+        run: |
+          set -euo pipefail
+          /usr/bin/rm -rf -- "$GITHUB_WORKSPACE/.git"
+          if [[ -e "$GITHUB_WORKSPACE/.git" ]]; then
+            echo "::error::The checkout's git metadata is still present."
+            exit 2
+          fi
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        id: python
+        with:
+          python-version: '3.12.11'
+      - name: Verify and record the hosted runner before any install
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ghcp-live/evidence"
+          python batch-runner/ghcp_sol_runner_environment.py > "$RUNNER_TEMP/ghcp-live/evidence/runner.json"
+      - name: Install the controller's pinned dependencies without credentials
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: python -m pip install --disable-pip-version-check -r batch-runner/requirements-ghcp-sol-gate.txt
+      # Same package list as batch-run.yml's Foundry run (Install LibreOffice & Noto Sans fonts).
+      - name: Install LibreOffice, fonts and system libraries for the agent
+        run: |
+          set -euo pipefail
+          APT_OPTS=(
+            -o Acquire::Retries=3
+            -o Acquire::http::Timeout=30
+            -o Acquire::https::Timeout=30
+            -o DPkg::Lock::Timeout=60
+          )
+          install_office_deps() {
+            sudo timeout 240 apt-get "${APT_OPTS[@]}" update -qq || return 1
+            sudo timeout 900 apt-get "${APT_OPTS[@]}" install -y \
+              --no-install-recommends \
+              libreoffice-core \
+              libreoffice-calc \
+              libreoffice-impress \
+              libreoffice-writer \
+              fonts-noto-core \
+              fonts-noto-cjk \
+              ffmpeg \
+              libsndfile1 \
+              tesseract-ocr \
+              poppler-utils \
+              wkhtmltopdf \
+              ghostscript \
+              graphviz libgraphviz-dev \
+              libzbar0 \
+              libcairo2 libpango-1.0-0 libpangocairo-1.0-0 \
+              libgdk-pixbuf-2.0-0 libffi-dev \
+              libgl1 libglib2.0-0 || return 1
+          }
+          for attempt in 1 2 3; do
+            if install_office_deps; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::apt could not install LibreOffice after 3 attempts"
+              exit 1
+            fi
+            echo "::warning::apt attempt $attempt failed; retrying in $((attempt * 60))s"
+            sleep "$((attempt * 60))"
+          done
+          fc-cache -f
+      # The agent's commands run /usr/bin/python3 (host PATH /usr/bin:/bin).
+      # requirements.txt is installed as is and never edited.
+      - name: Snapshot the sensitive command names in /usr/local before the unpinned install
+        run: |
+          set -euo pipefail
+          umask 077
+          python -B batch-runner/ghcp_ahp_live_toolchain.py shadow-snapshot \
+            --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-shadow-before.json"
+      # srt has no wheel on PyPI, so the wheels-only attempt is expected to fail
+      # and the --prefer-binary install builds srt's sdist as root. The record
+      # names the install path taken and every distribution built from an sdist.
+      - name: Install requirements.txt for /usr/bin/python3, preferring wheels, and record it
+        run: |
+          set -euo pipefail
+          umask 077
+          evidence="$RUNNER_TEMP/ghcp-live/evidence"
+          report="$RUNNER_TEMP/ghcp-live/pip-report"
+          /usr/bin/mkdir -p "$report"
+          install_path=only_binary
+          if ! /usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --only-binary=:all: --report "$report/install.json" -r batch-runner/requirements.txt; then
+            echo "::warning::A distribution has no wheel; installing with --prefer-binary, which builds sdists."
+            install_path=prefer_binary_fallback
+            /usr/bin/sudo /usr/bin/python3 -m pip install --break-system-packages --ignore-installed --prefer-binary --report "$report/install.json" -r batch-runner/requirements.txt
+          fi
+          # Same shell process as before the install: a planted bash cannot run this check.
+          if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
+              --snapshot "$evidence/toolchain-shadow-before.json" --output "$evidence/toolchain-shadow-install.json"; then
+            echo "::error::The install shadowed a sensitive command."
+            # Defense in depth: delete each flagged path (fixed names in /usr/local) before failing.
+            while IFS= read -r flagged; do
+              /usr/bin/sudo /usr/bin/rm -rf -- "$flagged" || true
+            done < <('${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-flagged \
+              --check "$evidence/toolchain-shadow-install.json" || true)
+            exit 3
+          fi
+          # The record reads pip's report as data; a missing report is recorded as unreadable.
+          if [[ -f "$report/install.json" ]]; then
+            /usr/bin/sudo /usr/bin/chown "$(/usr/bin/id -u):$(/usr/bin/id -g)" "$report/install.json"
+          fi
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py record \
+            --install-path "$install_path" --pip-report "$report/install.json" --output "$evidence/toolchain.json"
+      - name: Fail at $0 if anything shadowed a command a later step runs by name since the install
+        run: |
+          set -euo pipefail
+          umask 077
+          evidence="$RUNNER_TEMP/ghcp-live/evidence"
+          if ! '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-check \
+              --snapshot "$evidence/toolchain-shadow-before.json" --output "$evidence/toolchain-shadow.json"; then
+            echo "::error::A sensitive command was shadowed after the install."
+            while IFS= read -r flagged; do
+              /usr/bin/sudo /usr/bin/rm -rf -- "$flagged" || true
+            done < <('${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py shadow-flagged \
+              --check "$evidence/toolchain-shadow.json" || true)
+            exit 3
+          fi
+      - name: Prepare only the unchanged pinned vendor release and SDK, no overlay
+        run: |
+          set -euo pipefail
+          umask 077
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_probe.py prepare \
+            --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
+            --evidence "$RUNNER_TEMP/ghcp-live/evidence"
+      # ghcp_ahp_live_userns.py runs ghcp_ahp_runner_userns.py's prepare and
+      # restore unchanged, with this workflow's identity check in place of the gate's.
+      - id: runner-userns
+        name: Preserve the sandbox and prepare only its exact bwrap userns permission
+        run: |
+          set -euo pipefail
+          umask 077
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_userns.py prepare \
+            --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
+            --evidence "$RUNNER_TEMP/ghcp-live/evidence"
+      - name: Probe the toolchain inside the pinned codex sandbox with the host's permissions
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/timeout --signal=TERM --kill-after=10s 300s \
+            '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \
+              --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
+              --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"
+      - name: Prepare only hash-pinned public original inputs without authentication
+        env:
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/timeout --signal=TERM --kill-after=5s 300s \
+            '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live.py prepare-inputs --mode '${{ inputs.mode }}' \
+              --output "$RUNNER_TEMP/ghcp-live/inputs"
+      - name: Fetch this run's earlier task receipts for the per-dispatch cap
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: ghcp-ahp-live-receipt-${{ github.run_id }}-*
+          path: ${{ runner.temp }}/ghcp-live/receipts
+          merge-multiple: true
+      - name: Run one task in its own PID namespace (paid sends one turn, rehearsal none)
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          TASK_ID: ${{ matrix.task_id }}
+          RUN_ORDER: ${{ needs.plan.outputs.order }}
+          CATALOG: ${{ inputs.catalog }}
+          # Step env, not job env or GITHUB_ENV: no earlier process can change these.
+          GHCP_LIVE_MODE: ${{ inputs.mode }}
+          GHCP_PAID_EXECUTION: ${{ inputs.mode == 'paid' && 'true' || 'false' }}
+          GHCP_LIVE_JOB_STARTED: ${{ steps.job-start.outputs.epoch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          live_uid="$(/usr/bin/id -u)"
+          live_gid="$(/usr/bin/id -g)"
+          root="$RUNNER_TEMP/ghcp-live"
+          export GHCP_CONNECTION_OUTSIDE_PIDNS="$(/usr/bin/readlink /proc/self/ns/pid)"
+          # Only named environment entries survive sudo; no token in argv or a file.
+          # Absolute paths: sudo runs an absolute command without searching secure_path.
+          /usr/bin/timeout --signal=TERM --kill-after=10s 2700s \
+            /usr/bin/sudo --preserve-env=COPILOT_GITHUB_TOKEN,GHCP_PAID_EXECUTION,GHCP_LIVE_MODE,GHCP_LIVE_JOB_STARTED,GHCP_CONNECTION_OUTSIDE_PIDNS,GITHUB_ACTIONS,GITHUB_EVENT_NAME,GITHUB_REF,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,GITHUB_SHA,RUNNER_ENVIRONMENT,RUNNER_NAME,RUNNER_OS,RUNNER_ARCH,ImageOS,ImageVersion \
+            /usr/bin/unshare --mount --pid --fork --mount-proc --kill-child=KILL \
+            /usr/bin/setpriv --reuid="$live_uid" --regid="$live_gid" --init-groups \
+              --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs \
+            '${{ steps.python.outputs.python-path }}' -B "$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live.py" run \
+              --mode '${{ inputs.mode }}' --task-id "$TASK_ID" --run-order "$RUN_ORDER" --catalog "$CATALOG" \
+              --prepared "$root/prepared" --evidence "$root/evidence" --bundle "$root/inputs/bundle" \
+              --state "$root/state" --private "$root/private" --output "$root/export" \
+              --receipts "$root/receipts" --toolchain-probe "$root/evidence/toolchain-probe.json"
+      - name: Restore only this job's AppArmor profile or original userns sysctl
+        if: ${{ always() && steps.runner-userns.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_userns.py restore \
+            --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
+            --evidence "$RUNNER_TEMP/ghcp-live/evidence"
+      - name: Retain the task capture, final answer, deliverables and transcript
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-live-capture-${{ github.run_id }}-${{ matrix.task_id }}
+          path: ${{ runner.temp }}/ghcp-live/export/${{ matrix.task_id }}
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: false
+      - name: Retain the task receipt for the next task's dispatch cap
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-live-receipt-${{ github.run_id }}-${{ matrix.task_id }}
+          path: ${{ runner.temp }}/ghcp-live/export/receipt
+          if-no-files-found: error
+          retention-days: 30
+          include-hidden-files: false
+      - name: Retain the toolchain, probe, runner and userns evidence, never runtime state
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-live-evidence-${{ github.run_id }}-${{ matrix.task_id }}
+          path: ${{ runner.temp }}/ghcp-live/evidence/*.json
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: false

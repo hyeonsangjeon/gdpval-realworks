@@ -5,6 +5,13 @@ Codex mapper reports the last call plus turn-cumulative totals. Repeated totals
 are not another call; gaps are not priced at an invented average context tier.
 Cache-write counts are optional in AHP: reserve a possible write surcharge on
 ALL input tokens when absent, explicitly recording null rather than zero.
+
+Opt-in basis "uncached_input" (live fixed-five ledger only): when the write
+count is absent, reserve the surcharge on input minus cache reads instead.
+A cache read cannot also be a write in the same request. Each priced row
+records its basis, and a receipt that uses it declares it, so
+verify_task_receipt reprices every row by the basis the row recorded. The
+default basis and every existing receipt are unchanged.
 """
 
 from __future__ import annotations
@@ -34,6 +41,9 @@ MICRO = 1_000_000
 MAX_TOKENS = 2**53 - 1
 MAX_BYTES = 16 * 1024 * 1024
 MAX_EVENTS = 4096
+DEFAULT_CACHE_WRITE_BASIS = "all_input"
+CACHE_WRITE_BASES = {"all_input": "all_input_possible_write_surcharge",
+                     "uncached_input": "uncached_input_possible_write_surcharge"}
 
 
 def require(value, reason):
@@ -84,8 +94,9 @@ def _tokens(value):
     return value
 
 
-def price_usage(usage, previous=None):
+def price_usage(usage, previous=None, *, cache_write_basis=DEFAULT_CACHE_WRITE_BASIS):
     """Return a deduplicated conservative estimate; never infer a missing count."""
+    require(cache_write_basis in CACHE_WRITE_BASES, "token_ledger_basis_refused")
     require(type(usage) is dict and usage.get("model") == DESIRED_MODEL["id"], "token_ledger_invalid_usage")
     current = {key: _tokens(usage.get(key)) for key in ("inputTokens", "outputTokens", "cacheReadTokens")}
     require(current["cacheReadTokens"] <= current["inputTokens"], "token_ledger_invalid_usage")
@@ -120,13 +131,19 @@ def price_usage(usage, previous=None):
     prices = TARIFF[tier]
     reported = ((current["inputTokens"] - current["cacheReadTokens"]) * prices["input"]
                 + current["cacheReadTokens"] * prices["cache_read"] + current["outputTokens"] * prices["output"])
-    reserve = (current["inputTokens"] if write is None else write) * prices["cache_write"]
+    if write is not None:
+        reserve_tokens = write
+    elif cache_write_basis == "uncached_input":
+        reserve_tokens = current["inputTokens"] - current["cacheReadTokens"]
+    else:
+        reserve_tokens = current["inputTokens"]
+    reserve = reserve_tokens * prices["cache_write"]
     # Integer microcredits: prices are per 1M tokens, so no binary float rounding.
     charge = 0 if duplicate else reported + reserve
     return {"last": last, "cumulative": cumulative, "duplicate": duplicate, "tier": tier,
             "reported_component_microcredits": 0 if duplicate else reported,
             "cache_write_reserve_microcredits": 0 if duplicate else reserve,
-            "cache_write_basis": "all_input_possible_write_surcharge" if write is None else "reported_additive_write_reserve",
+            "cache_write_basis": CACHE_WRITE_BASES[cache_write_basis] if write is None else "reported_additive_write_reserve",
             "estimated_microcredits": charge, "estimated_credits": credits(charge),
             "token_envelope_exceeded": current["inputTokens"] > 1_000_000 or current["outputTokens"] > 128000}
 
@@ -137,6 +154,11 @@ def verify_task_receipt(value):
             and value.get("execution_allowed") is False and value.get("tariff") == TARIFF,
             "token_ledger_receipt_refused")
     budget = Budget.parse(value.get("budget"))
+    # Absent means the default basis; a receipt that opts in must say so.
+    declared = value.get("cache_write_basis", DEFAULT_CACHE_WRITE_BASIS)
+    require(declared in CACHE_WRITE_BASES and ("cache_write_basis" not in value or declared != DEFAULT_CACHE_WRITE_BASIS),
+            "token_ledger_receipt_refused")
+    labels = {label: basis for basis, label in CACHE_WRITE_BASES.items()}
     rows = value.get("usage_events")
     require(type(rows) is list and len(rows) <= MAX_EVENTS, "token_ledger_receipt_refused")
     previous, seen_seq, total, seen = {}, set(), 0, False
@@ -145,7 +167,10 @@ def verify_task_receipt(value):
                 and row["server_seq"] not in seen_seq and row.get("turn_id") in value.get("admitted_turns", []),
                 "token_ledger_receipt_refused")
         seen_seq.add(row["server_seq"])
-        priced = price_usage(row["usage"], previous.get(row["turn_id"]))
+        recorded = row.get("pricing", {}).get("cache_write_basis") if type(row.get("pricing")) is dict else None
+        basis = labels.get(recorded, DEFAULT_CACHE_WRITE_BASIS)
+        require(basis in {DEFAULT_CACHE_WRITE_BASIS, declared}, "token_ledger_receipt_refused")
+        priced = price_usage(row["usage"], previous.get(row["turn_id"]), cache_write_basis=basis)
         require(row["pricing"] == priced, "token_ledger_receipt_refused")
         previous[row["turn_id"]] = priced
         total += priced["estimated_microcredits"]
@@ -168,8 +193,10 @@ class TokenLedger:
     the aggregate unknown and blocks subsequent tasks, not just the next turn.
     """
 
-    def __init__(self, path, budget, task_ids, *, profile, synthetic):
+    def __init__(self, path, budget, task_ids, *, profile, synthetic, cache_write_basis=DEFAULT_CACHE_WRITE_BASIS):
         self.budget = Budget.parse(budget)
+        require(cache_write_basis in CACHE_WRITE_BASES, "token_ledger_binding_refused")
+        self.cache_write_basis = cache_write_basis
         require(type(synthetic) is bool and profile in {"choice1_job_tmpdir", "default_policy_unpatched"},
                 "token_ledger_binding_refused")
         require(type(task_ids) in {list, tuple} and 1 <= len(task_ids) <= 5 and len(set(task_ids)) == len(task_ids)
@@ -214,6 +241,10 @@ class TokenLedger:
         values = [self._known(task) for task in self.tasks]
         return sum(value for value in values if value is not None) if any(value is not None for value in values) else None
 
+    def _basis_record(self):
+        # Only an opted-in ledger carries the key, so default receipts are unchanged.
+        return {} if self.cache_write_basis == DEFAULT_CACHE_WRITE_BASIS else {"cache_write_basis": self.cache_write_basis}
+
     def task_receipt(self, task):
         require(task in self.tasks, "token_ledger_binding_refused")
         known = self._known(task)
@@ -222,7 +253,7 @@ class TokenLedger:
                 "tariff": copy.deepcopy(TARIFF), "known_estimated_microcredits": known,
                 "known_estimated_credits": credits(known) if known is not None else None,
                 "billing_complete": False, "unseen_provider_work_bound": "no_finite_bound_proven",
-                **copy.deepcopy(self.tasks[task])}
+                **self._basis_record(), **copy.deepcopy(self.tasks[task])}
 
     def snapshot(self):
         with self.lock:
@@ -230,7 +261,7 @@ class TokenLedger:
             return {"schema": SCHEMA, "soft_guard": True, "execution_allowed": False, "synthetic": self.synthetic,
                     "budget": self.budget.record(), "output_profile": self.profile, "tariff": copy.deepcopy(TARIFF),
                     "known_estimated_credits": credits(total) if total is not None else None,
-                    "unknown_usage": self.unknown, "global_stop_reason": self.global_stop,
+                    "unknown_usage": self.unknown, "global_stop_reason": self.global_stop, **self._basis_record(),
                     "tasks": {task: self.task_receipt(task) for task in self.tasks}}
 
     def _persist(self):
@@ -336,7 +367,7 @@ class TokenLedger:
                 rows = self.tasks[task]["usage_events"]
                 require(len(rows) < MAX_EVENTS and all(row["server_seq"] < sequence for row in rows),
                         "token_ledger_sequence_refused")
-                priced = price_usage(usage, self.previous.get((task, turn)))
+                priced = price_usage(usage, self.previous.get((task, turn)), cache_write_basis=self.cache_write_basis)
                 # Retain numerical fields ONLY, not arbitrary metadata or secrets.
                 safe = {"model": usage["model"], **{key: usage[key] for key in ("inputTokens", "outputTokens", "cacheReadTokens")},
                         "_meta": {"turnTokenTotals": [{"model": DESIRED_MODEL["id"], "inputTokens": priced["cumulative"]["inputTokens"],
