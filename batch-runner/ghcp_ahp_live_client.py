@@ -235,6 +235,16 @@ class LiveTaskClient(BudgetedSessionClient):
                     if reasons:
                         self._stop(ServedSettings.stop_code(reasons))
                         return
+                    # By turn completion codex has reported usage for every response
+                    # (thread/tokenUsage/updated comes before turn/completed), so the
+                    # in-turn allowance of one unpriced response no longer applies.
+                    if len(self.served.sol_responses) > self._priced():
+                        try:
+                            self.token_ledger.fail(self.task_id, USAGE_MISSING)
+                        except (Refused, OSError):
+                            pass  # The stop path then records the ledger persistence failure.
+                        self._stop(USAGE_MISSING)
+                        return
                 self._stop("completed" if complete else "incomplete_transcript", completed=complete)
 
     # --- events -------------------------------------------------------------

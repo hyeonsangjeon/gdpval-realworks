@@ -488,6 +488,31 @@ def test_sol_responses_without_any_usage_report_stop_before_the_third_as_unknown
         budget.verify_receipt(receipt, TASK, record["run"])
 
 
+def test_a_last_sol_response_with_no_usage_report_is_systemic_at_turn_end(tmp_path, monkeypatch):
+    # Three Sol responses complete; codex reports usage for the first two only, then the turn completes.
+    def frames(turn):
+        stream = Stream(turn).add("chat/turnStarted", turnId=turn, message={"text": "x"})
+        out = list(stream.frames)
+        for number in (1, 2):
+            out.append({OBSERVE: sol_rows(number)})
+            stream.frames = []
+            stream.usage(number)
+            out += stream.frames
+        out.append({OBSERVE: sol_rows(3)})
+        stream.frames = []
+        stream.add("chat/responsePart", turnId=turn, part={"kind": "markdown", "id": "final", "content": "Done."})
+        stream.add("chat/turnComplete", turnId=turn, duration=60_000)
+        return out + stream.frames
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"frames": frames})
+    assert code == live.EXIT_SYSTEMIC and record["outcome"] == "systemic_stop"
+    assert "token_ledger_usage_missing" in record["reason_codes"], record["reason_codes"]
+    assert record["served_settings"]["sol_responses_checked"] == 3 and len(record["usage_rows"]) == 2
+    assert "token_ledger_usage_missing" in record["receipt"]["issues"]
+    receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
+    with pytest.raises(Exception, match="live_budget_(earlier_systemic_stop|unknown_spend)"):
+        budget.verify_receipt(receipt, TASK, record["run"])
+
+
 @pytest.mark.parametrize("mode", ["paid", "rehearsal"])
 def test_a_model_request_before_any_turn_refuses_at_no_cost(tmp_path, monkeypatch, mode):
     # Two completed Sol requests observed before any turn: the ledger cannot see them.

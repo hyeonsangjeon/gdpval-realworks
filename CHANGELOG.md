@@ -75,11 +75,14 @@ entries land under a fresh dated heading the day they merge to `main`.
   task job runs `/usr/bin/bash` by absolute path, so a `bash` that a wheel puts in `/usr/local/bin` never runs a
   step; every command after the unpinned `requirements.txt` install is called by absolute path, the mode, paid
   flag and job start reach the controller only through its own step, the controller's `--mode` is the literal
-  input, and a changed `bash`, `sudo`, `timeout` or other sensitive command in `/usr/local` fails the job at no
-  cost, checked in the install step's own shell right after pip and again later; a failed check deletes the
+  input, and a changed `bash`, `sudo`, `timeout` or other sensitive command in `/usr/local/bin` or
+  `/usr/local/sbin` fails the job at no cost, checked in the install step's own shell right after pip and again later; a failed check deletes the
   flagged files before failing. The task job removes the checkout's `.git` right after the checkout, so the
-  checkout's post step, which runs even after a failed step, never looks up `git` on PATH, and after the install
-  no step or post step runs a command by name. The install record reads
+  checkout's post step, which runs even after a failed step, never looks up `git` on PATH. After the install
+  nothing looks a command up on the job's PATH: run steps use absolute paths, the modules start subprocesses with
+  `PATH=/usr/bin:/bin`, and the names the userns step passes to `sudo` resolve through `secure_path`, whose only
+  `/usr/local` entries are the two checked directories. At turn completion every Sol response the observer saw
+  must have a priced usage report; one without is unknown spend and a systemic stop. The install record reads
   package metadata without running installed code and names the install path taken (`srt` has no wheel, so the
   `--prefer-binary` fallback builds it from source) and every package built from source, and the toolchain probe
   uses the host's HOME layout and also records a bare LibreOffice conversion. Deliverables are now decided by Foundry's own

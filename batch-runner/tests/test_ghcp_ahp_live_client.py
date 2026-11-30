@@ -446,6 +446,37 @@ class PacedPort(Port):
         return super().receive(timeout)
 
 
+def test_a_last_sol_response_with_no_usage_report_stops_at_turn_completion(tmp_path):
+    """The in-turn allowance of one unpriced response ends when the turn completes.
+
+    Codex reports usage for each response before turn/completed, so a completed
+    turn with one Sol response the ledger never priced is unknown spend, not a
+    recorded task.
+    """
+    client, port, book, clock = setup(tmp_path, rows=observer_rows(3, host_side=False))
+    stream = Stream().add("chat/turnStarted", turnId=TURN, message={"text": "x"})
+    stream.usage(1).usage(2)
+    stream.add("chat/responsePart", turnId=TURN, part={"kind": "markdown", "id": "final", "content": "Done."})
+    stream.add("chat/turnComplete", turnId=TURN, duration=60_000)
+    run(client, port, stream)
+    assert client.status == "stopped" and client.reason == live.USAGE_MISSING, client.reason
+    assert len(client.served.sol_responses) == 3 and priced(book) == 2
+    receipt = book.task_receipt(TASK)
+    assert live.USAGE_MISSING in receipt["issues"] and book.unknown is True
+
+
+def test_a_completed_turn_with_every_sol_response_priced_is_recorded(tmp_path):
+    client, port, book, clock = setup(tmp_path, rows=observer_rows(3, host_side=False))
+    stream = Stream().add("chat/turnStarted", turnId=TURN, message={"text": "x"})
+    stream.usage(1).usage(2).usage(3)
+    stream.add("chat/responsePart", turnId=TURN, part={"kind": "markdown", "id": "final", "content": "Done."})
+    stream.add("chat/turnComplete", turnId=TURN, duration=60_000)
+    run(client, port, stream)
+    assert client.status == "completed" and client.reason == "completed", client.reason
+    assert len(client.served.sol_responses) == 3 and priced(book) == 3
+    assert book.task_receipt(TASK)["issues"] == []
+
+
 def test_sol_responses_the_ledger_never_priced_stop_the_turn_before_the_third(tmp_path):
     """The mirror of served_sol_response_not_observed: usage never reaches chat/usage."""
     client, _, book, clock = setup(tmp_path, rows=observer_rows(3, host_side=False))

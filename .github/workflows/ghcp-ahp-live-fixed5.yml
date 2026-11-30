@@ -11,7 +11,9 @@ name: GHCP AHP live fixed-five tasks
 # credential step. So every run step starts /usr/bin/bash by absolute path
 # (the task job's defaults; the runner otherwise finds bash on PATH, where a
 # wheel's /usr/local/bin/bash would come first), every later step calls its
-# commands by absolute path, the mode, paid flag and job-start epoch reach the
+# commands by absolute path (the userns step's names for sudo resolve through
+# secure_path, whose only /usr/local entries are the two checked directories),
+# the mode, paid flag and job-start epoch reach the
 # controller only through the controller step's own env (never job env or
 # GITHUB_ENV, which a later process could write), the controller's --mode is
 # the literal choice input, and a shadowed sensitive command in /usr/local/bin
@@ -19,8 +21,9 @@ name: GHCP AHP live fixed-five tasks
 # shell right after pip and again in a later step; a failed check deletes the
 # flagged paths before exit 3. The checkout's git metadata is removed before
 # the install: actions/checkout's post step runs even after a failed step and
-# looks up git on PATH unless .git/config is missing, and the job's other post
-# steps (setup-python without cache, the artifact actions) run nothing by name.
+# looks up git on PATH unless .git/config is missing. The other steps that still
+# run after a failure start no process by name: setup-python's post step acts
+# only with a cache input, and the artifact actions have no post step.
 #
 # Artifacts (30 days), per task:
 #   ghcp-ahp-live-capture-<run_id>-<task_id>: capture.json, final.md,
