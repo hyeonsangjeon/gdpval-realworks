@@ -13,6 +13,25 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-30: New dispatch-only workflow `ghcp-ahp-live-publish.yml` and `batch-runner/ghcp_ahp_live_publish.py`
+  publish the GHCP live fixed-five captures to the Hugging Face dataset `HyeonSang/exp043_ghcp_fixed5` (name
+  hard-coded). For each task it takes the latest completed capture across the given `ghcp-ahp-live-fixed5.yml` run
+  ids, or writes an error row, in exp036_sol_fixed5 task order. A credential-stop capture that holds only its reason
+  codes becomes an error row for that task, not a refused build. It uploads `step2_inference_results.json`,
+  `deliverable_files/<task>/**`, the redacted `transcripts/<task>.json` and an English README (owner authorization
+  2026-11-29, deviations from the product setup, not a performance comparison, the GDPval canary line, USD not
+  available). Each published transcript drops the internal soft-cap ledger (its spend estimate, pricing, tariff and
+  caps) and keeps the token counts GitHub Copilot reported; `build.json` records the source and published hashes.
+  The build is checked with the unchanged step8 loaders and scanned for token-shaped strings; the upload refuses a
+  dataset that holds anything but `.gitattributes` and writes one commit; the last step downloads the revision
+  anonymously through `download_inference_from_hf.py` with allow_legacy_missing_provenance and prints the revision.
+  The workflow has `actions: read` and `contents: read`, no environment, installs only the pinned
+  `requirements-ghcp-sol-gate.txt` wheels, and only the upload step sees `HF_TOKEN`.
+  2026-11-29, deviations, not a performance comparison, the GDPval canary line, USD not available). The build is
+  checked with the unchanged step8 loaders and scanned for token-shaped strings; the upload refuses a dataset that
+  holds anything but `.gitattributes` and writes one commit; the last step downloads the revision anonymously
+  through `download_inference_from_hf.py` with allow_legacy_missing_provenance and prints the revision. The
+  workflow has `actions: read` and `contents: read`, no environment, and only the upload step sees `HF_TOKEN`.
 - 2026-11-30: When LibreOffice cannot start in the live job's sandbox probe because of the product's read-only
   `/tmp`, the probe now runs the same check once more with only `:slash_tmp` made writable and records the result as
   `ab_slash_tmp_write`. It never gates and never changes the agent's own policy, which keeps `/tmp` read-only. The
