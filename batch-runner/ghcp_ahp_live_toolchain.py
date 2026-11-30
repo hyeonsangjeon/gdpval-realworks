@@ -23,6 +23,13 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   --convert-to pdf`` (no UserInstallation, profile under HOME, as a model
   would usually type it) is run too and recorded as ``soffice_bare``; it does
   not gate, because the product's sandbox hides HOME the same way.
+  The product's default sandbox also leaves /tmp read-only (``:slash_tmp`` =
+  read), and LibreOffice puts its pipe only in /tmp or /var/tmp, so inside it
+  ``soffice`` stops with "no valid pipe path found". That is a limit of the
+  product as shipped (option 3), not of this job: the first rehearsal (run
+  46398656135) hit it with every library import passing. That one failure is
+  recorded as ``soffice_in_sandbox: "sandbox_pipe_unavailable"`` and does not
+  gate; any other conversion failure still does.
 - ``shadow-snapshot`` / ``shadow-check``: before and after the unpinned
   requirements install, the executables in /usr/local/bin and /usr/local/sbin
   under every name a later step of the job, or sudo's secure_path, resolves
@@ -164,6 +171,24 @@ def _run(command, *, cwd=None, env=None, timeout):
         return {"returncode": None, "stdout": "", "stderr": "", "error": type(error).__name__}
 
 
+# LibreOffice's message when neither /tmp nor /var/tmp is writable for its pipe
+# (sal/osl/unx/pipe.cxx). The product's default sandbox makes /tmp read-only.
+SANDBOX_PIPE_LIMIT = "no valid pipe path found"
+
+
+def soffice_in_sandbox(office):
+    """``converted``, ``sandbox_pipe_unavailable`` (the product's read-only /tmp), or ``failed``."""
+    if type(office) is not dict:
+        return "failed"
+    if office.get("returncode") == 0 and office.get("pdf") is True:
+        return "converted"
+    stderr = office.get("stderr_tail")
+    if (office.get("returncode") not in (0, None) and office.get("pdf") is False
+            and isinstance(stderr, str) and SANDBOX_PIPE_LIMIT in stderr):
+        return "sandbox_pipe_unavailable"
+    return "failed"
+
+
 def verdict(observed):
     """Reasons the probe output fails; empty means it passed."""
     reasons = []
@@ -172,8 +197,7 @@ def verdict(observed):
     imports = observed.get("imports") or {}
     reasons += [f"live_toolchain_import_failed:{name}" for name in REQUIRED_IMPORTS
                 if not isinstance(imports.get(name), str) or imports[name].startswith("error:")]
-    office = observed.get("soffice") or {}
-    if office.get("returncode") != 0 or office.get("pdf") is not True:
+    if soffice_in_sandbox(observed.get("soffice")) == "failed":
         reasons.append("live_toolchain_soffice_convert_failed")
     return reasons
 
@@ -217,6 +241,8 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
                 "required_imports": list(REQUIRED_IMPORTS), "observed": observed,
                 "environment_layout": "child_environment: HOME/XDG outside the sandbox roots, TMPDIR writable",
                 "soffice_bare": (observed or {}).get("soffice_bare", "not_reported") if isinstance(observed, dict)
+                else "not_reported",
+                "soffice_in_sandbox": soffice_in_sandbox(observed.get("soffice")) if isinstance(observed, dict)
                 else "not_reported",
                 "returncode": row.get("returncode"), "error": row.get("error"),
                 "stdout_tail": _tail(row["stdout"]), "stderr_tail": _tail(row["stderr"])}

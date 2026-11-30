@@ -64,6 +64,13 @@ def test_a_passing_probe_is_recorded_and_accepted(tmp_path):
     ({**GOOD, "imports": {**GOOD["imports"], "docx": "error:ModuleNotFoundError"}}, 0, "live_toolchain_import_failed:docx"),
     ({**GOOD, "soffice": {"returncode": 0, "pdf": False}}, 0, "live_toolchain_soffice_convert_failed"),
     ({**GOOD, "soffice": {"returncode": 77, "pdf": True}}, 0, "live_toolchain_soffice_convert_failed"),
+    # Another LibreOffice failure still gates; only the pipe-directory limit does not.
+    ({**GOOD, "soffice": {"returncode": 1, "pdf": False, "stderr_tail": "Error: source file could not be loaded\n"}},
+     0, "live_toolchain_soffice_convert_failed"),
+    ({**GOOD, "soffice": {"returncode": 1, "pdf": True, "stderr_tail": "ERROR: no valid pipe path found.\n"}},
+     0, "live_toolchain_soffice_convert_failed"),
+    ({**GOOD, "soffice": {"returncode": 0, "pdf": False, "stderr_tail": "ERROR: no valid pipe path found.\n"}},
+     0, "live_toolchain_soffice_convert_failed"),
     (GOOD, 1, "live_toolchain_sandbox_failed"),
     (None, 0, "live_toolchain_probe_unreadable"),
 ])
@@ -222,3 +229,28 @@ def test_the_record_names_the_install_path_and_every_source_build(tmp_path, monk
     assert recorded["install_path"] == "prefer_binary_fallback" and recorded["source_built_count"] == 2
     with pytest.raises(SystemExit):
         toolchain.main(["record", "--output", str(tmp_path / "other.json")])
+
+
+# The first rehearsal (run 46398656135), observed inside the product's default sandbox:
+# every library import passed and LibreOffice could not create its pipe (/tmp read-only).
+REHEARSAL_SOFFICE = {"pdf": False, "returncode": 1, "stderr_tail": "ERROR: no valid pipe path found.\n"}
+
+
+def test_the_products_read_only_tmp_is_recorded_not_gating(tmp_path):
+    observed = {**GOOD, "soffice": REHEARSAL_SOFFICE, "soffice_bare": REHEARSAL_SOFFICE}
+    assert toolchain.verdict(observed) == []
+    assert toolchain.soffice_in_sandbox(REHEARSAL_SOFFICE) == "sandbox_pipe_unavailable"
+    run, calls = fake_run(json.dumps(observed) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is True and value["reason_codes"] == []
+    assert value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
+    path = tmp_path / "probe.json"
+    path.write_text(json.dumps(value))
+    assert toolchain.verify_probe(path)["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
+
+
+def test_a_working_conversion_is_recorded_as_converted(tmp_path):
+    run, calls = fake_run(json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    assert value["passed"] is True and value["soffice_in_sandbox"] == "converted"
+    assert toolchain.soffice_in_sandbox(None) == "failed" and toolchain.soffice_in_sandbox({}) == "failed"

@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-30: The GHCP live fixed-five toolchain probe no longer refuses a task because LibreOffice cannot start
+  inside the product's default sandbox. That sandbox leaves `/tmp` read-only, and LibreOffice puts its pipe only in
+  `/tmp` or `/var/tmp`, so `soffice` stops with "no valid pipe path found"; the first rehearsal (run 46398656135)
+  hit exactly that with every library import passing. This is a limit of the product as shipped (option 3), so the
+  probe now records it as `soffice_in_sandbox: "sandbox_pipe_unavailable"`; any other conversion failure still
+  refuses at no cost. The agent keeps the Python document libraries (python-docx, reportlab, fpdf, matplotlib and
+  the rest).
 - 2026-11-30: New modules for solving the fixed five through the GitHub Copilot agent host (option 3: unpatched
   host, default policy). `ghcp_ahp_live_transport.py` is the task port: a quiet socket is idle until the 2,400 s port deadline (the host
   sends no keepalive, so the port sends AHP `ping` every 15 s), one message may be 32 MiB with no total cap, host
