@@ -14,8 +14,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { isPublishableGrade, processGradesFile } from '../aggregate-grades.mjs';
 import {
+  GHCP_EXPERIMENT_IDS,
+  GHCP_ROUTE_PROVENANCE_DESCRIPTION,
+  GHCP_ROUTE_PROVENANCE_HEADLINE,
+  GHCP_ROUTE_PROVENANCE_LABEL,
   hasUnverifiedRouteProvenance,
+  isGhcpRouteExperiment,
   LEGACY_MISSING_PROVENANCE,
+  routeProvenanceNotice,
   UNVERIFIED_PROVENANCE_DESCRIPTION,
   UNVERIFIED_PROVENANCE_LABEL,
 } from '../../src/lib/gradeProvenance.js';
@@ -123,4 +129,161 @@ test('every grade render site reads the shared predicate, not a bare literal', a
       `${site} hardcodes the status literal instead of using gradeProvenance`,
     );
   }
+});
+
+// GitHub Copilot (GHCP) experiments. Their solve ran through GitHub Copilot's
+// agent host, so the grade reaches step 8 as `legacy-missing`, but the stock
+// copy ("which Azure AI deployments produced these deliverables") asks a
+// question that does not apply. They get a curated label instead.
+
+test('GHCP experiment ids are recognised by allowlist and by naming convention', () => {
+  assert.ok(GHCP_EXPERIMENT_IDS.includes('exp043_ghcp_fixed5'));
+  for (const id of ['exp043_ghcp_fixed5', 'exp050_ghcp_full220']) {
+    assert.equal(isGhcpRouteExperiment(id), true, id);
+  }
+  for (const id of [
+    'exp036_sol_fixed5',
+    'exp042_sol_full220',
+    'exp003_GPT52Chat_baseline_runner_exec',
+    'ghcp_fixed5',
+    'exp043ghcpfixed5',
+    // The convention is anchored: `_ghcp_` in the middle of an id is not GHCP.
+    'exp051_codex_ghcp_retry',
+    'exp044_foundry_vs_ghcp_fixed5',
+    'xexp043_ghcp_fixed5',
+    'expA_ghcp_fixed5',
+    '',
+    null,
+    undefined,
+  ]) {
+    assert.equal(isGhcpRouteExperiment(id), false, String(id));
+  }
+});
+
+test('a GHCP grade gets the GitHub Copilot notice, never the Azure AI one', () => {
+  for (const status of [LEGACY_MISSING_PROVENANCE, null, undefined]) {
+    const notice = routeProvenanceNotice(status, 'exp043_ghcp_fixed5');
+    assert.deepEqual(notice, {
+      kind: 'ghcp-route',
+      label: GHCP_ROUTE_PROVENANCE_LABEL,
+      description: GHCP_ROUTE_PROVENANCE_DESCRIPTION,
+    });
+    assert.notEqual(notice.description, UNVERIFIED_PROVENANCE_DESCRIPTION);
+  }
+});
+
+test('a verified status on a GHCP-named experiment keeps its verified treatment', () => {
+  // A proven Azure AI route is never relabelled as a GitHub Copilot route:
+  // verified statuses render no notice, exactly as for any other experiment.
+  for (const status of ['runtime-verified', 'verified-sidecar', 'local-runtime']) {
+    for (const id of ['exp043_ghcp_fixed5', 'exp050_ghcp_full220']) {
+      assert.equal(routeProvenanceNotice(status, id), null, `${status} ${id}`);
+      assert.equal(
+        routeProvenanceNotice(status, id),
+        routeProvenanceNotice(status, 'exp036_sol_fixed5'),
+        `${status} ${id}`,
+      );
+    }
+  }
+  // A mid-string `_ghcp_` id with legacy-missing gets the stock Azure AI copy.
+  assert.equal(
+    routeProvenanceNotice(LEGACY_MISSING_PROVENANCE, 'exp044_foundry_vs_ghcp_fixed5').kind,
+    'unverified',
+  );
+});
+
+test('non-GHCP grades keep the existing notice behaviour', () => {
+  assert.deepEqual(routeProvenanceNotice(LEGACY_MISSING_PROVENANCE, 'exp003_x'), {
+    kind: 'unverified',
+    label: UNVERIFIED_PROVENANCE_LABEL,
+    description: UNVERIFIED_PROVENANCE_DESCRIPTION,
+  });
+  for (const status of ['runtime-verified', 'verified-sidecar', 'local-runtime', null, undefined]) {
+    assert.equal(routeProvenanceNotice(status, 'exp036_sol_fixed5'), null);
+  }
+  // A grade with no experiment id falls back to the status alone.
+  assert.equal(routeProvenanceNotice(LEGACY_MISSING_PROVENANCE, null).kind, 'unverified');
+  assert.equal(routeProvenanceNotice(null, undefined), null);
+});
+
+test('GHCP copy is English and says what the route is and that USD is not available', () => {
+  assert.equal(
+    GHCP_ROUTE_PROVENANCE_LABEL,
+    'GITHUB COPILOT ROUTE — not an Azure AI deployment',
+  );
+  assert.match(GHCP_ROUTE_PROVENANCE_DESCRIPTION, /GitHub Copilot's agent host/);
+  assert.match(
+    GHCP_ROUTE_PROVENANCE_DESCRIPTION,
+    /The solve's USD cost is not available; only the tokens GitHub Copilot reported for the solve were recorded\./,
+  );
+  assert.doesNotMatch(GHCP_ROUTE_PROVENANCE_DESCRIPTION, /this run/);
+  // The detail banner leads with a sentence, not the uppercase badge text.
+  assert.equal(
+    GHCP_ROUTE_PROVENANCE_HEADLINE,
+    'Solved through GitHub Copilot, not an Azure AI deployment.',
+  );
+  assert.notEqual(GHCP_ROUTE_PROVENANCE_HEADLINE, GHCP_ROUTE_PROVENANCE_LABEL);
+  assert.doesNotMatch(GHCP_ROUTE_PROVENANCE_DESCRIPTION, /which Azure AI deployments/);
+  for (const copy of [
+    GHCP_ROUTE_PROVENANCE_LABEL,
+    GHCP_ROUTE_PROVENANCE_HEADLINE,
+    GHCP_ROUTE_PROVENANCE_DESCRIPTION,
+  ]) {
+    assert.doesNotMatch(copy, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/);
+  }
+});
+
+test('a published GHCP grade reaches the GHCP notice through the aggregator', () => {
+  const projected = processGradesFile(
+    'exp043.json',
+    gradePayload({
+      experiment_id: 'exp043_ghcp_fixed5',
+      source_azure_ai_provenance_status: 'legacy-missing',
+    }),
+  );
+
+  assert.equal(isPublishableGrade(projected), true);
+  assert.equal(projected.experiment_id, 'exp043_ghcp_fixed5');
+  assert.equal(
+    routeProvenanceNotice(
+      projected.source_azure_ai_provenance_status,
+      projected.experiment_id,
+    ).kind,
+    'ghcp-route',
+  );
+});
+
+test('every grade render site passes the experiment id to the notice', async () => {
+  // The badge picks the GHCP copy from the experiment id; a site that forgets
+  // to pass it would show the Azure AI copy on a GitHub Copilot row.
+  const badgeSites = [
+    'src/components/GradesSummary.tsx',
+    'src/components/dashboard/GradingAnalysisView.tsx',
+  ];
+  for (const site of badgeSites) {
+    const source = await readFile(new URL(`../../${site}`, import.meta.url), 'utf8');
+    assert.match(
+      source,
+      /<ProvenanceBadge[^>]*experimentId=\{grade\.experiment_id\}/s,
+      `${site} does not pass experimentId to ProvenanceBadge`,
+    );
+  }
+
+  const detail = await readFile(
+    new URL('../../src/pages/GradeDetail.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    detail,
+    /routeProvenanceNotice\(\s*grade\.source_azure_ai_provenance_status,\s*grade\.experiment_id,?\s*\)/,
+    'GradeDetail.tsx does not resolve the notice from the experiment id',
+  );
+  assert.match(detail, /\{GHCP_ROUTE_PROVENANCE_HEADLINE\}/);
+  assert.doesNotMatch(detail, /\{provenanceNotice\.label\}\./);
+
+  const badge = await readFile(
+    new URL('../../src/components/ProvenanceBadge.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(badge, /routeProvenanceNotice\(status, experimentId\)/);
 });

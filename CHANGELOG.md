@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-11-30: Grades from GitHub Copilot (GHCP) experiments show `GITHUB COPILOT ROUTE — not an Azure AI deployment`
+  instead of `UNVERIFIED PROVENANCE`. A GHCP solve runs through GitHub Copilot's agent host, so its grade reaches
+  step 8 as `legacy-missing`, and the old copy (which Azure AI deployments produced the deliverables) did not apply.
+  The new badge and detail-page banner say the solve ran through GitHub Copilot and that the solve's USD cost is not
+  available. An experiment counts as GHCP when its id is in `GHCP_EXPERIMENT_IDS` (`exp043_ghcp_fixed5`) or starts
+  with `exp<number>_ghcp_`, and only while its status is `legacy-missing` or missing; a verified status keeps its
+  usual treatment. See `routeProvenanceNotice` in `src/lib/gradeProvenance.js`. Every other grade is labelled as before.
 - 2026-11-30: The GHCP fixed-five gate no longer runs a paid task through the `copilot-cli` adapter.
   `ghcp_sol_paid_gate.py --task-id … --adapter copilot-cli` prints `copilot_cli_paid_disabled` and exits 2 before it
   reads the Copilot token or creates task state. That route had no enforced cost cap, and with a fresh

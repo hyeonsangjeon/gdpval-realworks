@@ -16,6 +16,7 @@ import {
   TrendingUp,
   AlertTriangle,
   ShieldAlert,
+  Info,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import {
@@ -63,8 +64,8 @@ import {
   formatTaskScorePct,
 } from '../data/scoreBands'
 import {
-  hasUnverifiedRouteProvenance,
-  UNVERIFIED_PROVENANCE_DESCRIPTION,
+  GHCP_ROUTE_PROVENANCE_HEADLINE,
+  routeProvenanceNotice,
 } from '../lib/gradeProvenance.js'
 
 type TaskFilter =
@@ -146,6 +147,12 @@ function GradeDetail() {
   const { grades, loading } = useGrades()
   const grade = grades.find((g) => g.id === gradeId)
   const [taskFilter, setTaskFilter] = useState<TaskFilter>('all')
+  const provenanceNotice = grade
+    ? routeProvenanceNotice(
+        grade.source_azure_ai_provenance_status,
+        grade.experiment_id,
+      )
+    : null
 
   // Score distribution data for bar chart
   const scoreDistribution = useMemo(() => {
@@ -319,12 +326,19 @@ function GradeDetail() {
               Legacy demo grades — this card shows demonstration data, not a real LLM-judge run.
             </div>
           )}
-          {hasUnverifiedRouteProvenance(
-            grade.source_azure_ai_provenance_status,
-          ) && (
+          {provenanceNotice?.kind === 'ghcp-route' && (
+            <div className="mb-3 flex items-start gap-2 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
+              <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <span>
+                <span className="font-bold">{GHCP_ROUTE_PROVENANCE_HEADLINE}</span>{' '}
+                {provenanceNotice.description}
+              </span>
+            </div>
+          )}
+          {provenanceNotice?.kind === 'unverified' && (
             <div className="mb-3 flex items-start gap-2 bg-amber-500/10 text-amber-700 dark:text-amber-200 border border-amber-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <ShieldAlert className="h-4 w-4 mt-0.5 flex-shrink-0" />
-              <span>{UNVERIFIED_PROVENANCE_DESCRIPTION}</span>
+              <span>{provenanceNotice.description}</span>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3 mb-1">

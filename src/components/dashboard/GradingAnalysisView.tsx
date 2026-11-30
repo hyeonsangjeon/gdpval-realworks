@@ -423,6 +423,7 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
               )}
               <ProvenanceBadge
                 status={grade.source_azure_ai_provenance_status}
+                experimentId={grade.experiment_id}
                 size="xs"
               />
             </div>
