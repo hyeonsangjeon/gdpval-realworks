@@ -1,0 +1,110 @@
+# GitHub Copilot agent host — GPT-5.6 Sol on the fixed five
+# =========================================================
+#
+# exp036's five tasks in exp036's order, solved by GPT-5.6 Sol at reasoning
+# effort max through the GitHub Copilot (GHCP) agent host, option 3: the
+# unpatched host under its default policy. The held 1M-token Sol catalog was
+# requested. One fresh agent session per task, one turn each.
+#
+# This is not a performance comparison. exp036 ran Codex against an Azure AI
+# Foundry deployment; this run used GitHub Copilot's own route, its own agent
+# host and its own billing. The route, the harness, the prompt framing and the
+# cost basis all differ, so a score difference between the two says nothing
+# about the model alone.
+#
+# What this file is for
+# ---------------------
+#
+# Grading only. The solve did not run through batch-run.yml:
+#
+#   solve      .github/workflows/ghcp-ahp-live-fixed5.yml, one job per task
+#              (batch-runner/ghcp_ahp_live.py). The prompt is the frozen task
+#              bundle from ghcp_sol_paid_gate.task_materials(), not a prompt
+#              block in this file, so this file has none.
+#   publish    .github/workflows/ghcp-ahp-live-publish.yml
+#              (batch-runner/ghcp_ahp_live_publish.py) uploads
+#              step2_inference_results.json, deliverable_files/<task>/**,
+#              transcripts/<task>.json and README.md to data.source below, in
+#              one commit. Grading downloads only the first two.
+#   grade      .github/workflows/grade-run.yml with
+#              experiment_yaml exp043_ghcp_fixed5 and
+#              grading_config exp043_v2_sol_max.yaml.
+#
+# grade-run.yml reads two things from this file. data.source names the Hugging
+# Face dataset scripts/download_inference_from_hf.py downloads from; that and
+# the grading config's pinned rerun_identity.inference_revision bind the
+# dataset. experiment.id is compared with the grading config's
+# rerun_identity.experiment_id (by the downloader's legacy-provenance
+# allowance and by step 8). Nothing compares it with the published manifest's
+# own experiment_id on this route, and grade-run does not read
+# data.filter.task_ids: step 8 enforces the grading config's pinned
+# rerun_identity.task_ids (filter_tasks_for_config and
+# _validate_pinned_rerun_identity). data.filter.task_ids below is the record of
+# the solve's task list, kept equal to that pin by a test.
+#
+# No execution block, on purpose
+# ------------------------------
+#
+# core/experiment_config.py's validate() accepts only the execution modes in
+# its enum, and none of them is the GHCP agent host. Grading never calls
+# validate(). The provider below is also outside validate()'s provider list, so
+# batch-run.yml's "Validate full experiment config" step refuses this file
+# before any credential is used: it cannot be dispatched by mistake through the
+# Foundry path.
+#
+# The published dataset has no inference_provenance.json, because no Azure AI
+# deployment produced the deliverables. The grading config therefore sets
+# rerun_identity.allow_legacy_missing_provenance, and the grade records the
+# route as legacy-missing; the dashboard labels GHCP rows separately
+# (src/lib/gradeProvenance.js).
+
+experiment:
+  id: "exp043_ghcp_fixed5"
+  name: "GitHub Copilot agent host — GPT-5.6 Sol, five tasks"
+  description: >-
+    GPT-5.6 Sol at max reasoning effort on exp036's five fixed tasks, solved
+    through the GitHub Copilot agent host (option 3: the unpatched host under
+    its default policy) with the held 1M-token catalog requested. One fresh
+    agent session per task. This is not a performance comparison with exp036
+    or any Azure AI Foundry run: the route, the harness, the prompt framing and
+    the billing all differ.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-11-30"
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. ghcp_ahp_live_publish.py
+  # hard-codes the same repository (REPO_ID), and grade-run.yml downloads from
+  # it.
+  source: "HyeonSang/exp043_ghcp_fixed5"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # exp036's list, in exp036's order (sol_batch_controls.FIXED_TASK_IDS and
+    # ghcp_sol_actions_gate.TASK_IDS). The publisher writes its rows in this
+    # order, so grading_configs/exp043_v2_sol_max.yaml pins them the same way.
+    task_ids:
+      - "02aa1805-c658-4069-8a6a-02dec146063a"
+      - "0112fc9b-c3b2-4084-8993-5a4abb1f54f1"
+      - "2ea2e5b5-257f-42e6-a7dc-93763f28b19d"
+      - "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
+      - "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+
+condition_a:
+  name: "GitHub Copilot agent host, default policy"
+  model:
+    # Not one of validate()'s providers; see "No execution block" above.
+    provider: "github_copilot"
+    # The model the agent host was asked for. The host reports no served
+    # model. The harness's observer checks every Sol response's model, effort
+    # and context window and records them per task in the published
+    # transcripts/<task>.json (capture.served_settings); the manifest keeps
+    # only the served context window (results[].live_capture.context_windows).
+    deployment: "gpt-5.6-sol"
+    reasoning_effort: "max"
+
+output:
+  # Nothing in batch-run reads this for exp043; ghcp_ahp_live_publish.py
+  # uploads the result. Written false so the file claims no batch-run upload.
+  publish_to_hf: false
+  submit_to_evals: false

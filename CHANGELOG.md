@@ -13,6 +13,24 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-01: `exp043_ghcp_fixed5` has an experiment file and a grading config, so `grade-run.yml` can grade the GHCP
+  fixed-five solve published to `HyeonSang/exp043_ghcp_fixed5` at revision `059429fa2dda7d1be909140bad4d83096344d520`
+  (publish run 46472388740, from solve runs 46418344555, 46440087303 and 46442104272). The solve is GPT-5.6 Sol at max
+  effort on exp036's five tasks through the GitHub Copilot agent host (option 3: unpatched host, default policy), with
+  the held 1M catalog requested; it is not a performance comparison with exp036. No person answered the host's approval
+  requests, so all were denied; 02aa1805 asked twice for network access and completed with no file.
+  `grading_configs/exp043_v2_sol_max.yaml` copies exp036's judge, rubric, grader, tpm_guard, prompt and output blocks,
+  pins the five task ids in exp036's order and that revision, and sets `allow_legacy_missing_provenance` because the
+  publisher writes no `inference_provenance.json`. `validate_grading_config`, the downloader and the shipped-config
+  sweep refuse any revision that is not a full lowercase SHA, before any download or model call. The experiment file
+  has no `execution` block and names the `github_copilot` provider, so batch-run's "Validate full experiment config"
+  step refuses it. A grade records a completed text-only task and a publisher error row alike as `no_deliverables`, so
+  the gate counts failures from `results[].status` in `step2_inference_results.json`. The dashboard's
+  prompt-architecture panel still shows exp043 as a subprocess codegen run; that is left to a dashboard change.
+  `tests/test_exp043_grading_config_waits_for_its_revision.py` covers the refusal of a malformed revision, the filled-in
+  config, the comments' claims and the download of a publisher-shaped dataset;
+  `tests/test_exp043_grades_what_the_publisher_uploads.py` drives the publisher's own build and upload through
+  grade-run's download and step 8's loaders.
 - 2026-11-30: The GHCP live thread-policy check now accepts a turn/start with no `permissions` field on one
   condition. The first paid canary (run 46418344555) stopped 1.4 s into its turn with `live_thread_policy_mismatch`
   because the pinned host omits `permissions` on turn/start whenever the thread's current launch set a skill
