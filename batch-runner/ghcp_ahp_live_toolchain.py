@@ -23,6 +23,16 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   --convert-to pdf`` (no UserInstallation, profile under HOME, as a model
   would usually type it) is run too and recorded as ``soffice_bare``; it does
   not gate, because the product's sandbox hides HOME the same way.
+  The product's default sandbox also leaves /tmp read-only (``:slash_tmp`` =
+  read), and LibreOffice puts its pipe only in /tmp or /var/tmp, so inside it
+  ``soffice`` stops with "no valid pipe path found". That is a limit of the
+  product as shipped (option 3), not of this job: the first rehearsal (run
+  46398656135) hit it with every library import passing. That one failure is
+  recorded as ``soffice_in_sandbox: "sandbox_pipe_unavailable"`` and does not
+  gate; any other conversion failure still does. When that happens the same
+  probe runs once more with only ``:slash_tmp`` set to "write" and the result
+  is recorded as ``ab_slash_tmp_write`` (never gating, never the agent's
+  policy), so the receipt shows whether the read-only /tmp alone is the cause.
 - ``shadow-snapshot`` / ``shadow-check``: before and after the unpinned
   requirements install, the executables in /usr/local/bin and /usr/local/sbin
   under every name a later step of the job, or sudo's secure_path, resolves
@@ -119,10 +129,14 @@ print(json.dumps(result, sort_keys=True))
 '''
 
 
-def _filesystem_permissions(binary):
-    """codexWorkspaceFileSystemPermissions('linux', binaryPath)."""
+def _filesystem_permissions(binary, slash_tmp="read"):
+    """codexWorkspaceFileSystemPermissions('linux', binaryPath).
+
+    ``slash_tmp`` is "read" as the host sets it on Linux (codexLaunchConfig.ts:30);
+    only the recorded A/B comparison below passes "write".
+    """
     return {":minimal": "read", ":workspace_roots": {".": "write", ".git": "read", ".agents": "read", ".codex": "read"},
-            ":tmpdir": "write", ":slash_tmp": "read", str(binary): "read"}
+            ":tmpdir": "write", ":slash_tmp": slash_tmp, str(binary): "read"}
 
 
 def _serialize(permissions):
@@ -131,9 +145,9 @@ def _serialize(permissions):
                             for path, access in permissions.items()) + " }"
 
 
-def host_permission_overrides(binary):
+def host_permission_overrides(binary, slash_tmp="read"):
     """codexPermissionProfileOverrides(binaryPath, 'linux'), the host's -c values."""
-    base = f"filesystem = {_serialize(_filesystem_permissions(binary))}"
+    base = f"filesystem = {_serialize(_filesystem_permissions(binary, slash_tmp))}"
     return [
         f'default_permissions="{PERMISSION_PROFILE}"',
         f"permissions.{RUNTIME_PROFILE}={{ {base}, network = {{ enabled = false }} }}",
@@ -144,9 +158,9 @@ def host_permission_overrides(binary):
     ]
 
 
-def probe_command(binary):
+def probe_command(binary, slash_tmp="read"):
     command = [str(binary), "sandbox"]
-    for value in host_permission_overrides(binary):
+    for value in host_permission_overrides(binary, slash_tmp):
         command += ["-c", value]
     return command + ["--", PYTHON, "-I", "-c", PROBE_SCRIPT, json.dumps(list(REQUIRED_IMPORTS)),
                       json.dumps(list(OPTIONAL_IMPORTS)), SOFFICE]
@@ -164,6 +178,24 @@ def _run(command, *, cwd=None, env=None, timeout):
         return {"returncode": None, "stdout": "", "stderr": "", "error": type(error).__name__}
 
 
+# LibreOffice's message when neither /tmp nor /var/tmp is writable for its pipe
+# (sal/osl/unx/pipe.cxx). The product's default sandbox makes /tmp read-only.
+SANDBOX_PIPE_LIMIT = "no valid pipe path found"
+
+
+def soffice_in_sandbox(office):
+    """``converted``, ``sandbox_pipe_unavailable`` (the product's read-only /tmp), or ``failed``."""
+    if type(office) is not dict:
+        return "failed"
+    if office.get("returncode") == 0 and office.get("pdf") is True:
+        return "converted"
+    stderr = office.get("stderr_tail")
+    if (office.get("returncode") not in (0, None) and office.get("pdf") is False
+            and isinstance(stderr, str) and SANDBOX_PIPE_LIMIT in stderr):
+        return "sandbox_pipe_unavailable"
+    return "failed"
+
+
 def verdict(observed):
     """Reasons the probe output fails; empty means it passed."""
     reasons = []
@@ -172,8 +204,7 @@ def verdict(observed):
     imports = observed.get("imports") or {}
     reasons += [f"live_toolchain_import_failed:{name}" for name in REQUIRED_IMPORTS
                 if not isinstance(imports.get(name), str) or imports[name].startswith("error:")]
-    office = observed.get("soffice") or {}
-    if office.get("returncode") != 0 or office.get("pdf") is not True:
+    if soffice_in_sandbox(observed.get("soffice")) == "failed":
         reasons.append("live_toolchain_soffice_convert_failed")
     return reasons
 
@@ -211,6 +242,22 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
         reasons = verdict(observed)
         if row.get("returncode") != 0:
             reasons.insert(0, "live_toolchain_sandbox_failed")
+        # Recorded A/B, never gating: the same probe with only /tmp made writable.
+        # It shows whether the host's read-only /tmp alone stops LibreOffice.
+        ab = "not_run"
+        if isinstance(observed, dict) and soffice_in_sandbox(observed.get("soffice")) == "sandbox_pipe_unavailable":
+            ab_work = root / "workspace-ab"
+            ab_work.mkdir(mode=0o700, parents=True, exist_ok=True)
+            ab_row = run(probe_command(binary, slash_tmp="write"), cwd=str(ab_work), env=env, timeout=PROBE_SECONDS)
+            try:
+                ab_observed = (strict_json(ab_row["stdout"].strip().splitlines()[-1])
+                               if ab_row["stdout"].strip() else None)
+            except (ValueError, Refused, IndexError):
+                ab_observed = None
+            ab_office = ab_observed.get("soffice") if isinstance(ab_observed, dict) else None
+            ab = {"slash_tmp": "write", "returncode": ab_row.get("returncode"), "error": ab_row.get("error"),
+                  "soffice": ab_office if isinstance(ab_office, dict) else "not_reported",
+                  "soffice_in_sandbox": soffice_in_sandbox(ab_office), "stderr_tail": _tail(ab_row["stderr"])}
         return {"schema": SCHEMA, "kind": "probe", "passed": not reasons, "reason_codes": reasons,
                 "native_binary_sha256": expected, "permission_overrides": host_permission_overrides(binary),
                 "sandbox_subcommand": "codex sandbox -c <host permission overrides> -- /usr/bin/python3 -I -c <probe>",
@@ -218,6 +265,9 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
                 "environment_layout": "child_environment: HOME/XDG outside the sandbox roots, TMPDIR writable",
                 "soffice_bare": (observed or {}).get("soffice_bare", "not_reported") if isinstance(observed, dict)
                 else "not_reported",
+                "soffice_in_sandbox": soffice_in_sandbox(observed.get("soffice")) if isinstance(observed, dict)
+                else "not_reported",
+                "ab_slash_tmp_write": ab,
                 "returncode": row.get("returncode"), "error": row.get("error"),
                 "stdout_tail": _tail(row["stdout"]), "stderr_tail": _tail(row["stderr"])}
     finally:
