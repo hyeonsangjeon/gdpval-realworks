@@ -173,8 +173,11 @@ async function main() {
       modelProvider: 'vscode-proxy', ...policy, permissions: process.argv[3] || 'vscode-workspace',
       config: { model_context_window: 1000000 }, developerInstructions: 'PRIVATE' } }) + '\n');
     child.stdout.emit('data', Buffer.from(result(3, process.argv[4] || 'vscode-workspace') + '\n'));
+    // argv[5]: 'absent' omits permissions (codexAgent.ts:6633); 'sandbox' also sets a sandboxPolicy.
+    const turn = { absent: {}, sandbox: { sandboxPolicy: { type: 'dangerFullAccess' } } }[process.argv[5]]
+      ?? { permissions: 'vscode-workspace' };
     child.stdin.write(JSON.stringify({ id: 4, method: 'turn/start', params: { threadId: 't1', model: 'gpt-5.6-sol', effort: 'max',
-      ...policy, permissions: 'vscode-workspace', input: [{ text: 'PRIVATE' }] } }) + '\n');
+      ...policy, ...turn, input: [{ text: 'PRIVATE' }] } }) + '\n');
   } else if (mode === 'fork') {
     let received;
     const wrapped = make({ fork: (modulePath, args, settings) => { received = settings; return {}; } });

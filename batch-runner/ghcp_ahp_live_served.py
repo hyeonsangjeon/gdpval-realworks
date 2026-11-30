@@ -18,14 +18,55 @@ Fail-closed rules while the turn runs (``poll``), not only at completion:
   read, is ``served_settings_unreadable``.
 - A Sol request that reached its end with a 2xx status and no response row is
   ``served_sol_response_not_observed`` (the observer did not see it).
-- The native thread policy (``policy_reasons``): every thread/start request
-  and result, every thread/resume request and result, and every turn/start,
-  must carry the default policy EXPECTED (ghcp_ahp_default_policy.py) with
-  approvals reviewer ``user`` (and web search ``disabled`` on thread/start).
-  A mismatch is ``live_thread_policy_mismatch`` at once. The first paid send
-  on the pinned host resumes the prewarmed thread (thread/unsubscribe, then
-  thread/resume, codexAgent.ts:7104-7114 and :7447-7530), so the resumed
-  thread is the one the paid turn runs on.
+- The native thread policy (``policy_reasons``) against the default policy
+  EXPECTED (ghcp_ahp_default_policy.py), with approvals reviewer ``user``:
+  each thread/start request (approval, reviewer, web search ``disabled``),
+  each thread/resume request (approval, reviewer, permission profile,
+  provider), each thread/start or thread/resume result (no error; provider,
+  approval, sandbox type, network, permission profile) and each turn/start
+  (approval, reviewer, permissions, and no ``sandboxPolicy``). A mismatch is
+  ``live_thread_policy_mismatch`` at once.
+- The first paid send on the pinned host may resume the prewarmed thread
+  (thread/unsubscribe, then thread/resume, codexAgent.ts:7104-7114 and
+  :7447-7530). It may instead start a fresh thread with the Sol model, as run
+  46418344555 did: before the first turn, a changed tools, MCP,
+  customization or hook-trust signature makes
+  ``_restartThreadWithCurrentTools`` (:6216-6241, called at :6520-6535 or
+  :6727-6732) unsubscribe the prewarmed thread and send a new thread/start
+  (:6162-6175). One way the signature differs: the prewarm thread/start in
+  ``_startChatBacking`` (:5524-5555) never sets the customization signature.
+- turn/start without ``permissions``: when native skill resources or enabled
+  plugin packages add read roots, ``_buildCustomizationLaunch``
+  (codexAgent.ts:2146-2205) computes the session's profile id as
+  ``skillPermissionProfile`` (:2158-2166) and adds the roots, read-only, to
+  the ``vscode-workspace`` filesystem table in the thread config
+  (codexLaunchConfig.ts:66-73; thread/start :6129, thread/resume :7502). The
+  id is the one the session sends anyway (``vscode-workspace`` under the
+  default policy), so an id match does not by itself prove that table.
+  thread/start sends the id as ``permissions`` (:6170), thread/resume sends
+  the same id (:7492, :7527), and turn/start then omits ``permissions``
+  (:6633). The omission follows the turn's current launch, which
+  ``_ensureCurrentLaunchBeforeTurn`` (:6697-6738) returns only when its
+  signature, skill profile included (:2189-2197), equals the one the
+  thread's own thread/start (:6194) or thread/resume (:7579) set. Codex keeps
+  a thread's profile for later turns unless a turn sets ``permissions`` or
+  ``sandboxPolicy``, and refuses the two together (openai/codex
+  rust-v0.163.0, 83086188: app-server-protocol v2/turn.rs:238-245,
+  app-server turn_processor.rs:820-890, core session/session.rs:450-540).
+- The observer writes the absent field as ``not_reported``. That value passes
+  only when the thread's latest launch before the turn (lower observer
+  sequence) on the same app-server child (same process and stream: a turn
+  finds only threads loaded in its own process, turn_processor.rs@83086188:
+  377-391) is verified: a thread/start or thread/resume result that passed
+  and pairs, by method, process, stream and id, with requests that all
+  carried the expected profile. A thread/resume request is itself a launch,
+  unverified until its own result lands. Any other value (``[NON_SCALAR]``,
+  ``[VALUE_TOO_LONG]``, null, another profile) and any unbound or unreadable
+  thread id is still a mismatch. A turn/start that names the profile itself
+  is not bound to a thread. ``sandbox_policy`` (preload, any turn/start)
+  must be ``not_reported``; a row without the key, from an observer before
+  it, counts as not reported, and the controller verifies the observer's
+  sha256 before the turn.
 - ``request_count`` counts every model request the observer saw; the
   controller refuses a turn, and a clean rehearsal, when any happened before
   the turn (``live_model_request_before_turn``).
@@ -78,21 +119,42 @@ def check_response(request, response):
 def policy_reasons(report, *, require_observed):
     """Native thread and turn policy against the default-policy EXPECTED.
 
-    ``report`` is ServedSettings.report() (or the same three keys). Model
+    ``report`` is ServedSettings.report() (or the same four keys). Model
     and effort are checked per Sol request by the served check; the turn may
     set them, so here only the policy fields are compared.
     """
     from ghcp_ahp_default_policy import EXPECTED
+    profile = EXPECTED["permission_profile"]
     results = report.get("thread_start_results") or []
+    # The permissions each thread/start and thread/resume request carried, by (method, process, stream, id):
+    # the preload records a resume's result as ipc_thread_start_result with method "thread/resume".
+    requested = {}
+    for method, key in (("thread/start", "thread_starts"), ("thread/resume", "thread_resumes")):
+        for row in report.get(key) or []:
+            requested.setdefault((method, row.get("process"), row.get("stream"), row.get("id")), []).append(
+                row.get("permissions"))
+    # Launches of each thread on one app-server child, by (process, stream, thread_id): (sequence, verified).
+    # A result is verified when it passed and every request paired with it carried the profile; a
+    # thread/resume request relaunches the thread, unverified until its own result lands.
+    launches = {}
+
+    def launched(row, thread_id, verified):
+        if isinstance(thread_id, str) and thread_id and thread_id not in UNREAD_VALUES:
+            launches.setdefault((row.get("process"), row.get("stream"), thread_id), []).append(
+                (row.get("sequence"), verified))
+
     reasons = []
     for row in results:
         sandbox = row.get("sandbox") if isinstance(row.get("sandbox"), dict) else {}
         observed = (row.get("model_provider"), row.get("approval"), sandbox.get("type"), sandbox.get("network"),
                     row.get("permission_profile"))
         expected = (EXPECTED["model_provider"], EXPECTED["approval"], EXPECTED["sandbox"], EXPECTED["network"],
-                    EXPECTED["permission_profile"])
-        if row.get("error") or observed != expected:
+                    profile)
+        passed = not row.get("error") and observed == expected
+        if not passed:
             reasons.append(POLICY_MISMATCH)
+        sent = requested.get((row.get("method"), row.get("process"), row.get("stream"), row.get("id")))
+        launched(row, row.get("thread_id"), passed and bool(sent) and all(value == profile for value in sent))
     for row in report.get("thread_starts") or []:
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
                 or row.get("web_search") != WEB_SEARCH):
@@ -100,12 +162,24 @@ def policy_reasons(report, *, require_observed):
     for row in report.get("thread_resumes") or []:
         # codexAgent.ts:7519-7521: approvalPolicy, approvalsReviewer and the permission profile id.
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
-                or row.get("permissions") != EXPECTED["permission_profile"]
+                or row.get("permissions") != profile
                 or row.get("model_provider") != EXPECTED["model_provider"]):
             reasons.append(POLICY_MISMATCH)
+        launched(row, row.get("thread_id"), False)
     for row in report.get("turn_starts") or []:
-        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start.
-        if (row.get("approval") != EXPECTED["approval"] or row.get("permissions") != EXPECTED["permission_profile"]
+        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start, except that
+        # :6633 omits permissions when the thread's current launch set the skill profile (:2158-2166, :6170,
+        # :7492). Absent permissions pass only when the thread's latest launch before this turn, on this
+        # child, is verified; codex would otherwise take the profile from wherever the thread last got it.
+        permissions, thread_id, sequence = row.get("permissions"), row.get("thread_id"), row.get("sequence")
+        key = (row.get("process"), row.get("stream"), thread_id) if isinstance(thread_id, str) else None
+        earlier = sorted(launch for launch in launches.get(key, [])
+                         if type(launch[0]) is int and type(sequence) is int and launch[0] < sequence)
+        latest_verified = bool(earlier) and all(verified for at, verified in earlier if at == earlier[-1][0])
+        permissions_ok = permissions == profile or (permissions == NOT_REPORTED and latest_verified)
+        # sandboxPolicy replaces the thread's profile and cannot come with permissions (turn.rs@83086188:238-245).
+        if (row.get("approval") != EXPECTED["approval"] or not permissions_ok
+                or row.get("sandbox_policy", NOT_REPORTED) != NOT_REPORTED
                 or row.get("approvals_reviewer") != REVIEWER):
             reasons.append(POLICY_MISMATCH)
     if require_observed and not results:

@@ -1,5 +1,6 @@
 """Served-settings decisions on synthetic observer rows and chat/usage reports."""
 
+import copy
 import json
 
 import pytest
@@ -153,6 +154,185 @@ def test_any_policy_drift_stops_at_the_next_poll(change):
     assert value.poll() == served.POLICY_MISMATCH
     assert served.POLICY_MISMATCH in value.final_reasons()
     assert served.ServedSettings.stop_code(value.final_reasons()) == served.POLICY_MISMATCH
+
+
+# --- turn/start without permissions (codexAgent.ts:6633) ---------------------------
+PREWARM_THREAD = "01a22c72-f588-7cf0-b3bc-1f68395b1b74"
+SOL_THREAD = "01a22c72-f9b2-70f1-af51-4565063bbc3d"
+SANDBOX = {"exclude_slash_tmp": True, "exclude_tmpdir_env_var": False, "network": False, "type": "workspaceWrite",
+           "writable_roots": 0}
+# Run 46418344555 (task 3baa0009) served_settings, as recorded: two thread/start requests and results, one
+# turn/start on the Sol thread with no permissions, no thread/resume.
+CANARY = {
+    "thread_starts": [
+        {"approval": "on-request", "approvals_reviewer": "user", "context_window": "not_reported", "id": 9,
+         "kind": "ipc_thread_start", "model": "gpt-5.3-codex", "model_provider": "vscode-proxy",
+         "permissions": "vscode-workspace", "pid": 51, "process": "live-51.jsonl", "reasoning_effort": "not_reported",
+         "sandbox": "not_reported", "schema": "ghcp-ahp-live-observer-v1", "sequence": 3, "stream": "ipc-1",
+         "web_search": "disabled"},
+        {"approval": "on-request", "approvals_reviewer": "user", "context_window": "not_reported", "id": 21,
+         "kind": "ipc_thread_start", "model": "gpt-5.6-sol", "model_provider": "vscode-proxy",
+         "permissions": "vscode-workspace", "pid": 51, "process": "live-51.jsonl", "reasoning_effort": "not_reported",
+         "sandbox": "not_reported", "schema": "ghcp-ahp-live-observer-v1", "sequence": 6, "stream": "ipc-1",
+         "web_search": "disabled"}],
+    "thread_start_results": [
+        {"approval": "on-request", "error": False, "id": 9, "kind": "ipc_thread_start_result",
+         "method": "thread/start", "model": "gpt-5.3-codex", "model_provider": "vscode-proxy",
+         "permission_profile": "vscode-workspace", "pid": 51, "process": "live-51.jsonl", "reasoning_effort": "max",
+         "sandbox": SANDBOX, "schema": "ghcp-ahp-live-observer-v1", "sequence": 4, "stream": "ipc-1",
+         "thread_id": PREWARM_THREAD},
+        {"approval": "on-request", "error": False, "id": 21, "kind": "ipc_thread_start_result",
+         "method": "thread/start", "model": "gpt-5.6-sol", "model_provider": "vscode-proxy",
+         "permission_profile": "vscode-workspace", "pid": 51, "process": "live-51.jsonl", "reasoning_effort": "max",
+         "sandbox": SANDBOX, "schema": "ghcp-ahp-live-observer-v1", "sequence": 7, "stream": "ipc-1",
+         "thread_id": SOL_THREAD}],
+    "thread_resumes": [],
+    "turn_starts": [
+        {"approval": "on-request", "approvals_reviewer": "user", "collaboration_effort": "max",
+         "collaboration_mode": "default", "effort": "max", "id": 26, "kind": "ipc_turn_start", "model": "gpt-5.6-sol",
+         "permissions": "not_reported", "pid": 51, "process": "live-51.jsonl", "schema": "ghcp-ahp-live-observer-v1",
+         "sequence": 8, "service_tier": "not_reported", "stream": "ipc-1", "thread_id": SOL_THREAD}],
+}
+
+
+def canary(**changes):
+    """The canary rows with ``<list>__<index>__<field>`` changes applied to a deep copy."""
+    report = copy.deepcopy(CANARY)
+    for key, value in changes.items():
+        rows, index, field = key.split("__")
+        report[rows][int(index)][field] = value
+    return report
+
+
+def canary_settings(report):
+    """Feed the rows through ServedSettings in the order the observer wrote them (unreadable sequences last)."""
+    rows = [row for key in ("thread_starts", "thread_start_results", "thread_resumes", "turn_starts")
+            for row in report[key]]
+    value = served.ServedSettings()
+    value.observe_records(sorted(rows, key=lambda row: row["sequence"] if type(row["sequence"]) is int else 1 << 30))
+    return value
+
+
+def test_the_canary_turn_without_permissions_on_its_verified_thread_passes():
+    assert served.policy_reasons(canary(), require_observed=True) == []
+    value = canary_settings(canary())
+    assert value.poll() is None and value.policy_reasons(require_observed=True) == []
+
+
+@pytest.mark.parametrize("change", [
+    # (2) The turn's thread matches no thread/start or thread/resume result.
+    {"turn_starts__0__thread_id": "01a22c72-0000-7000-8000-000000000000"},
+    # (3) The matching result reports another permission profile.
+    {"thread_start_results__1__permission_profile": "vscode-workspace-network"},
+    # (4) The matching thread/start request (id 21) carried another permissions value; the prewarm (id 9) did not.
+    {"thread_starts__1__permissions": "vscode-workspace-network"},
+    {"thread_starts__1__permissions": "not_reported"},
+    # The result pairs with no request: another id, stream, process or method.
+    {"thread_start_results__1__id": 22}, {"thread_start_results__1__stream": "ipc-2"},
+    {"thread_start_results__1__process": "live-52.jsonl"}, {"thread_start_results__1__method": "thread/resume"},
+    {"thread_start_results__1__error": True},
+    # (7) The turn's thread id is unreadable, even when the result's is too.
+    {"turn_starts__0__thread_id": "not_reported"},
+    {"turn_starts__0__thread_id": "not_reported", "thread_start_results__1__thread_id": "not_reported"},
+    {"turn_starts__0__thread_id": "[NON_SCALAR]", "thread_start_results__1__thread_id": "[NON_SCALAR]"},
+    {"turn_starts__0__thread_id": None}, {"turn_starts__0__thread_id": ""},
+    {"turn_starts__0__thread_id": "", "thread_start_results__1__thread_id": ""},
+    # The turn runs on another app-server child than the result that verified the thread.
+    {"turn_starts__0__stream": "ipc-2"}, {"turn_starts__0__process": "live-52.jsonl"},
+    # The turn comes before the verifying result (Sol result sequence 7), or either sequence is unreadable.
+    {"turn_starts__0__sequence": 5}, {"turn_starts__0__sequence": 7}, {"turn_starts__0__sequence": "8"},
+    {"turn_starts__0__sequence": None}, {"turn_starts__0__sequence": True},
+    {"thread_start_results__1__sequence": None}, {"thread_start_results__1__sequence": 9},
+])
+def test_absent_turn_permissions_need_a_verified_thread(change):
+    assert served.policy_reasons(canary(**change), require_observed=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(canary(**change)).poll() == served.POLICY_MISMATCH
+
+
+@pytest.mark.parametrize("permissions", ["[NON_SCALAR]", "[VALUE_TOO_LONG]", None, "vscode-workspace-network", ""])
+def test_any_other_turn_permissions_value_is_a_mismatch_even_on_the_verified_thread(permissions):
+    # (5)
+    report = canary(turn_starts__0__permissions=permissions)
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+@pytest.mark.parametrize("thread_id", [SOL_THREAD, "01a22c72-0000-7000-8000-000000000000", "not_reported"])
+def test_explicit_turn_permissions_still_pass(thread_id):
+    # (6)
+    report = canary(turn_starts__0__permissions="vscode-workspace", turn_starts__0__thread_id=thread_id)
+    assert served.policy_reasons(report, require_observed=True) == []
+
+
+@pytest.mark.parametrize("change", [{"turn_starts__0__approval": "never"},
+                                    {"turn_starts__0__approvals_reviewer": "auto_review"},
+                                    {"turn_starts__0__approvals_reviewer": "not_reported"}])
+def test_the_turn_approval_checks_are_unchanged_on_the_verified_thread(change):
+    assert served.policy_reasons(canary(**change), require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def test_absent_turn_permissions_may_follow_a_verified_thread_resume():
+    resume = {"kind": "ipc_thread_resume", "process": "live-51.jsonl", "stream": "ipc-1", "id": 23,
+              "thread_id": PREWARM_THREAD, "model": "gpt-5.6-sol", "model_provider": "vscode-proxy",
+              "approval": "on-request", "approvals_reviewer": "user", "sandbox": "not_reported",
+              "permissions": "vscode-workspace", "context_window": "not_reported", "sequence": 9}
+    result = {**CANARY["thread_start_results"][0], "method": "thread/resume", "id": 23, "sequence": 10}
+    report = canary(turn_starts__0__thread_id=PREWARM_THREAD)
+    report["thread_starts"], report["thread_start_results"] = report["thread_starts"][:1], [
+        report["thread_start_results"][0], result]
+    report["turn_starts"][0]["sequence"] = 11
+    # The prewarm thread/start already bound PREWARM_THREAD; bind it only through the resume here.
+    report["thread_start_results"][0]["thread_id"] = "01a22c72-1111-7000-8000-000000000000"
+    report["thread_resumes"] = [resume]
+    assert served.policy_reasons(report, require_observed=True) == []
+    assert canary_settings(report).poll() is None
+    # A resume result that pairs with a thread/start request (same id), not a resume, does not bind.
+    report["thread_resumes"] = []
+    report["thread_starts"].append({**CANARY["thread_starts"][1], "id": 23})
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def test_every_request_paired_with_the_verifying_result_must_carry_the_profile():
+    # A second thread/start request with the Sol request's process, stream and id (21) but another profile.
+    report = canary()
+    report["thread_starts"].append({**CANARY["thread_starts"][1], "permissions": "vscode-workspace-network"})
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def resume_of_the_sol_thread(sequence):
+    return {"kind": "ipc_thread_resume", "process": "live-51.jsonl", "stream": "ipc-1", "id": 30,
+            "thread_id": SOL_THREAD, "model": "gpt-5.6-sol", "model_provider": "vscode-proxy",
+            "approval": "on-request", "approvals_reviewer": "user", "sandbox": "not_reported",
+            "permissions": "vscode-workspace", "context_window": "not_reported", "sequence": sequence}
+
+
+def test_a_thread_resume_before_the_turn_needs_its_own_verified_result_first():
+    # The Sol thread is verified at sequence 7; a thread/resume of it at 8 relaunches it before the turn at 10.
+    report = canary(turn_starts__0__sequence=10)
+    report["thread_resumes"] = [resume_of_the_sol_thread(8)]
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(report).poll() == served.POLICY_MISMATCH
+    # Its passing result before the turn verifies the thread again; the same result after the turn does not.
+    result = {**CANARY["thread_start_results"][1], "method": "thread/resume", "id": 30, "sequence": 9}
+    report["thread_start_results"].append(result)
+    assert served.policy_reasons(report, require_observed=True) == []
+    result["sequence"] = 11
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+    # A thread/resume after the turn (sequence 8) does not change the launch the turn ran on.
+    later = canary()
+    later["thread_resumes"] = [resume_of_the_sol_thread(9)]
+    assert served.policy_reasons(later, require_observed=True) == []
+
+
+@pytest.mark.parametrize("permissions", ["not_reported", "vscode-workspace"])
+@pytest.mark.parametrize("sandbox_policy", ["[NON_SCALAR]", "[VALUE_TOO_LONG]", None, "dangerFullAccess", ""])
+def test_a_turn_that_carries_a_sandbox_policy_is_a_mismatch(permissions, sandbox_policy):
+    # sandboxPolicy replaces the thread's profile when permissions is absent (turn.rs@83086188:238-245).
+    report = canary(turn_starts__0__permissions=permissions, turn_starts__0__sandbox_policy=sandbox_policy)
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def test_a_turn_whose_sandbox_policy_is_not_reported_passes():
+    assert served.policy_reasons(canary(turn_starts__0__sandbox_policy="not_reported"), require_observed=True) == []
 
 
 # --- fail-closed observer ---------------------------------------------------------

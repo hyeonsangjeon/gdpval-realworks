@@ -110,7 +110,7 @@ EARLY_REQUEST_REASON = "live_model_request_before_turn"
 PR_SET_DUMPABLE, PR_GET_DUMPABLE = 4, 3
 POLICY_FIELDS = ("model_provider", "approval", "sandbox", "network", "permission_profile",
                  "thread_start.approvals_reviewer", "thread_start.web_search", "turn_start.approval",
-                 "turn_start.permissions", "turn_start.approvals_reviewer")
+                 "turn_start.permissions", "turn_start.sandbox_policy", "turn_start.approvals_reviewer")
 LEDGER_TASK_CAP = "token_ledger_task_limit"
 # Task-specific: the task is recorded and the dispatch goes on. Everything
 # else is systemic. Kept in step with ghcp_ahp_live_client.TASK_SPECIFIC_REASONS.
