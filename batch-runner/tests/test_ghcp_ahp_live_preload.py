@@ -155,3 +155,20 @@ def test_the_reload_before_the_first_paid_send_records_the_resumed_thread_policy
         settings = served.ServedSettings()
         settings.observe_records(drive_args(*args)["records"])
         assert settings.policy_reasons() == [served.POLICY_MISMATCH] and settings.poll() == served.POLICY_MISMATCH
+
+
+def test_a_turn_without_permissions_passes_on_the_resumed_thread_unless_it_sets_a_sandbox_policy():
+    import ghcp_ahp_live_served as served
+    # codexAgent.ts:6633 omits permissions on turn/start; codex refuses sandboxPolicy with permissions, so
+    # only a turn without permissions can carry one (turn.rs@83086188:238-245).
+    for shape, recorded, expected in (("absent", "not_reported", []),
+                                      ("sandbox", "[NON_SCALAR]", [served.POLICY_MISMATCH])):
+        value = drive_args("resume", "vscode-workspace", "vscode-workspace", shape)
+        [turn] = kinds(value, "ipc_turn_start")
+        assert turn["permissions"] == "not_reported" and turn["sandbox_policy"] == recorded
+        settings = served.ServedSettings()
+        settings.observe_records(value["records"])
+        assert settings.policy_reasons(require_observed=True) == expected
+        assert settings.poll() == (expected[0] if expected else None)
+    [turn] = kinds(drive_args("resume"), "ipc_turn_start")
+    assert turn["permissions"] == "vscode-workspace" and turn["sandbox_policy"] == "not_reported"

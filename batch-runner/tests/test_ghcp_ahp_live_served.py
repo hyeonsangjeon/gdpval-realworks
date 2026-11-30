@@ -205,11 +205,11 @@ def canary(**changes):
 
 
 def canary_settings(report):
-    """Feed the rows through ServedSettings in the order the observer wrote them."""
+    """Feed the rows through ServedSettings in the order the observer wrote them (unreadable sequences last)."""
     rows = [row for key in ("thread_starts", "thread_start_results", "thread_resumes", "turn_starts")
             for row in report[key]]
     value = served.ServedSettings()
-    value.observe_records(sorted(rows, key=lambda row: row["sequence"]))
+    value.observe_records(sorted(rows, key=lambda row: row["sequence"] if type(row["sequence"]) is int else 1 << 30))
     return value
 
 
@@ -236,6 +236,13 @@ def test_the_canary_turn_without_permissions_on_its_verified_thread_passes():
     {"turn_starts__0__thread_id": "not_reported", "thread_start_results__1__thread_id": "not_reported"},
     {"turn_starts__0__thread_id": "[NON_SCALAR]", "thread_start_results__1__thread_id": "[NON_SCALAR]"},
     {"turn_starts__0__thread_id": None}, {"turn_starts__0__thread_id": ""},
+    {"turn_starts__0__thread_id": "", "thread_start_results__1__thread_id": ""},
+    # The turn runs on another app-server child than the result that verified the thread.
+    {"turn_starts__0__stream": "ipc-2"}, {"turn_starts__0__process": "live-52.jsonl"},
+    # The turn comes before the verifying result (Sol result sequence 7), or either sequence is unreadable.
+    {"turn_starts__0__sequence": 5}, {"turn_starts__0__sequence": 7}, {"turn_starts__0__sequence": "8"},
+    {"turn_starts__0__sequence": None}, {"turn_starts__0__sequence": True},
+    {"thread_start_results__1__sequence": None}, {"thread_start_results__1__sequence": 9},
 ])
 def test_absent_turn_permissions_need_a_verified_thread(change):
     assert served.policy_reasons(canary(**change), require_observed=True) == [served.POLICY_MISMATCH]
@@ -282,6 +289,50 @@ def test_absent_turn_permissions_may_follow_a_verified_thread_resume():
     report["thread_resumes"] = []
     report["thread_starts"].append({**CANARY["thread_starts"][1], "id": 23})
     assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def test_every_request_paired_with_the_verifying_result_must_carry_the_profile():
+    # A second thread/start request with the Sol request's process, stream and id (21) but another profile.
+    report = canary()
+    report["thread_starts"].append({**CANARY["thread_starts"][1], "permissions": "vscode-workspace-network"})
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def resume_of_the_sol_thread(sequence):
+    return {"kind": "ipc_thread_resume", "process": "live-51.jsonl", "stream": "ipc-1", "id": 30,
+            "thread_id": SOL_THREAD, "model": "gpt-5.6-sol", "model_provider": "vscode-proxy",
+            "approval": "on-request", "approvals_reviewer": "user", "sandbox": "not_reported",
+            "permissions": "vscode-workspace", "context_window": "not_reported", "sequence": sequence}
+
+
+def test_a_thread_resume_before_the_turn_needs_its_own_verified_result_first():
+    # The Sol thread is verified at sequence 7; a thread/resume of it at 8 relaunches it before the turn at 10.
+    report = canary(turn_starts__0__sequence=10)
+    report["thread_resumes"] = [resume_of_the_sol_thread(8)]
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(report).poll() == served.POLICY_MISMATCH
+    # Its passing result before the turn verifies the thread again; the same result after the turn does not.
+    result = {**CANARY["thread_start_results"][1], "method": "thread/resume", "id": 30, "sequence": 9}
+    report["thread_start_results"].append(result)
+    assert served.policy_reasons(report, require_observed=True) == []
+    result["sequence"] = 11
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+    # A thread/resume after the turn (sequence 8) does not change the launch the turn ran on.
+    later = canary()
+    later["thread_resumes"] = [resume_of_the_sol_thread(9)]
+    assert served.policy_reasons(later, require_observed=True) == []
+
+
+@pytest.mark.parametrize("permissions", ["not_reported", "vscode-workspace"])
+@pytest.mark.parametrize("sandbox_policy", ["[NON_SCALAR]", "[VALUE_TOO_LONG]", None, "dangerFullAccess", ""])
+def test_a_turn_that_carries_a_sandbox_policy_is_a_mismatch(permissions, sandbox_policy):
+    # sandboxPolicy replaces the thread's profile when permissions is absent (turn.rs@83086188:238-245).
+    report = canary(turn_starts__0__permissions=permissions, turn_starts__0__sandbox_policy=sandbox_policy)
+    assert served.policy_reasons(report, require_observed=True) == [served.POLICY_MISMATCH]
+
+
+def test_a_turn_whose_sandbox_policy_is_not_reported_passes():
+    assert served.policy_reasons(canary(turn_starts__0__sandbox_policy="not_reported"), require_observed=True) == []
 
 
 # --- fail-closed observer ---------------------------------------------------------

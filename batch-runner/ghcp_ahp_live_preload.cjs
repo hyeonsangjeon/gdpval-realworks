@@ -272,10 +272,12 @@ function instrument(original, options) {
           reasoning_effort: scalar(p.config?.model_reasoning_effort), web_search: scalar(p.config?.web_search),
           approvals_reviewer: scalar(p.approvalsReviewer) });
       } else {
-        // TurnStartParams from codexAgent.ts:2028-2058 and :6628-6638.
+        // TurnStartParams from codexAgent.ts:2028-2058 and :6628-6638. sandboxPolicy is never sent there;
+        // recorded because it replaces the thread's profile when permissions is absent.
         record('ipc_turn_start', { stream, id: scalar(value.id), thread_id: scalar(p.threadId),
           model: scalar(p.model), effort: scalar(p.effort), approval: scalar(p.approvalPolicy),
-          permissions: scalar(p.permissions), approvals_reviewer: scalar(p.approvalsReviewer),
+          permissions: scalar(p.permissions), sandbox_policy: scalar(p.sandboxPolicy),
+          approvals_reviewer: scalar(p.approvalsReviewer),
           collaboration_mode: scalar(p.collaborationMode?.mode),
           collaboration_effort: scalar(p.collaborationMode?.settings?.reasoning_effort),
           service_tier: scalar(p.serviceTier) });

@@ -15,12 +15,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 - 2026-11-30: The GHCP live thread-policy check now accepts a turn/start with no `permissions` field on one
   condition. The first paid canary (run 46418344555) stopped 1.4 s into its turn with `live_thread_policy_mismatch`
-  because the pinned host omits `permissions` on turn/start whenever it set a skill permission profile at
-  thread/start (`codexAgent.ts:2158-2166`, `:6170`, `:6633`), so the observer wrote `not_reported`. That value now
-  passes only when the turn runs on a thread whose thread/start or thread/resume request carried
-  `vscode-workspace` and whose result (paired by method, process, stream and id) passed the policy check. Any other
-  value, an unknown thread, or an unreadable thread id still stops the task. The canary also showed that the first
-  paid send may start a fresh Sol thread instead of resuming the prewarmed one; the docstring now says so.
+  because the pinned host omits `permissions` on turn/start whenever the thread's current launch set a skill
+  permission profile at thread/start or thread/resume (`codexAgent.ts:2158-2166`, `:6170`, `:7492`, `:6633`), so
+  the observer wrote `not_reported`. That value now passes only when the thread's latest launch before the turn, on
+  the same app-server child (process and stream), is a thread/start or thread/resume result that passed and pairs
+  (by method, process, stream and id) with requests that all carried `vscode-workspace`. A thread/resume request
+  with no such result yet leaves the thread unverified. Any other value, an unknown or unreadable thread id, a
+  launch only after the turn, or a turn/start that carries `sandboxPolicy` still stops the task; the observer now
+  records `sandbox_policy`, because codex lets it replace the thread's profile when `permissions` is absent. The
+  docstring also cites why the first paid send may start a fresh Sol thread instead of resuming the prewarmed one
+  (`_restartThreadWithCurrentTools`, `codexAgent.ts:6216-6241`), as the canary did.
 - 2026-11-30: New dispatch-only workflow `ghcp-ahp-live-publish.yml` and `batch-runner/ghcp_ahp_live_publish.py`
   publish the GHCP live fixed-five captures to the Hugging Face dataset `HyeonSang/exp043_ghcp_fixed5` (name
   hard-coded). For each task it takes the latest completed capture across the given `ghcp-ahp-live-fixed5.yml` run
