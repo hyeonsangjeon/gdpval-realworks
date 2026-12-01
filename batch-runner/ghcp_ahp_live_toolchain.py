@@ -178,8 +178,10 @@ def _run(command, *, cwd=None, env=None, timeout):
         return {"returncode": None, "stdout": "", "stderr": "", "error": type(error).__name__}
 
 
-# LibreOffice's message when neither /tmp nor /var/tmp is writable for its pipe
-# (sal/osl/unx/pipe.cxx). The product's default sandbox makes /tmp read-only.
+# What LibreOffice's launcher (oosplash, desktop/unx/source/start.c) prints when
+# neither /tmp nor /var/tmp is writable for its pipe. The product's default
+# sandbox makes /tmp read-only. That is only the first failure: with /tmp made
+# writable (ab_slash_tmp_write), soffice still exits 1 with no PDF.
 SANDBOX_PIPE_LIMIT = "no valid pipe path found"
 
 

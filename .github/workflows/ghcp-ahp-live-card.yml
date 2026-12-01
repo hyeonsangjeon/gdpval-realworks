@@ -1,0 +1,94 @@
+name: GHCP AHP live fixed-five dataset card correction
+
+# Dispatch only, from main, once. Corrects one line of README.md in the
+# hard-coded Hugging Face dataset HyeonSang/exp043_ghcp_fixed5: the
+# LibreOffice deviation published at CARD_BASE_REVISION (059429fa) named the
+# read-only /tmp as the whole cause, and the probe's /tmp-writable arm showed
+# that conversion still fails with /tmp writable. The card step downloads that
+# revision's README.md anonymously and refuses unless the published line
+# appears exactly once. The upload refuses unless the dataset's main is still
+# that revision, then writes one commit, with that parent, that changes
+# README.md only. The last step downloads both revisions anonymously and
+# refuses unless every other file is byte-identical and README.md is the card.
+# Grading stays pinned to 059429fa, whose files this never changes.
+# No environment and no paid call: the only secret is HF_TOKEN, and only the
+# upload step sees it. Dependencies: only
+# batch-runner/requirements-ghcp-sol-gate.txt (exact pins, wheels only).
+# Module: batch-runner/ghcp_ahp_live_publish.py (card, upload-card,
+# verify-card).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcp-ahp-live-publish
+  cancel-in-progress: false
+
+jobs:
+  card:
+    name: Correct the exp043_ghcp_fixed5 dataset card once
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Refuse a dispatch outside main
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::The card correction runs only as a dispatch from main."
+            exit 2
+          fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12.11'
+      - name: Install only the pinned publisher dependencies
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: >-
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r batch-runner/requirements-ghcp-sol-gate.txt
+      - name: Build the corrected card from the published one (anonymous, no token)
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-card"
+          mkdir -p "$root"
+          export HF_HOME="$root/hf-anonymous-card"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/ghcp_ahp_live_publish.py card --output "$root/card"
+      - name: Upload the card in one commit to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-card"
+          python -B batch-runner/ghcp_ahp_live_publish.py upload-card --card "$root/card" --receipt "$root/upload.json"
+      - name: Download both revisions anonymously and check that only README.md changed
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-card"
+          export HF_HOME="$root/hf-anonymous-verify"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/ghcp_ahp_live_publish.py verify-card --card "$root/card" \
+            --upload-receipt "$root/upload.json" --output "$root/verify"
+          revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify/verify.json")"
+          echo "Corrected the card of HyeonSang/exp043_ghcp_fixed5 at revision $revision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the card and the upload and verify receipts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-live-card-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ghcp-live-card/card/card.json
+            ${{ runner.temp }}/ghcp-live-card/card/README.md
+            ${{ runner.temp }}/ghcp-live-card/upload.json
+            ${{ runner.temp }}/ghcp-live-card/verify/verify.json
+          if-no-files-found: warn
+          retention-days: 90
+          include-hidden-files: false

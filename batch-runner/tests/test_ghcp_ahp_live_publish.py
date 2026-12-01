@@ -152,6 +152,9 @@ def _http(status):
 class FakeHub:
     def __init__(self, tmp_path):
         self.repos, self.calls, self.cache = {}, [], tmp_path / "fake-hub-cache"
+        #: True: a download without local_dir returns what huggingface_hub 1.24.0 returns on Linux, the
+        #: cache's snapshots/<revision>/<file>, a relative symlink into blobs/.
+        self.links = False
 
     def seed(self, repo_id, files=None, private=False):
         self.repos[repo_id] = {"private": private, "revisions": []}
@@ -220,11 +223,25 @@ class FakeHub:
                 _write(root / name, raw)
         return str(root)
 
-    def download(self, repo_id, repo_type, filename, revision, token=None):
+    def download(self, repo_id, repo_type, filename, revision, token=None, local_dir=None):
         self.calls.append(("download", repo_id, filename, revision, token))
         files = self.files(repo_id, revision)
         if filename not in files:
             raise RemoteEntryNotFoundError("missing", response=_http(404))
+        if local_dir is not None:
+            target = Path(local_dir) / filename
+            _write(target, files[filename])
+            _write(Path(local_dir) / ".cache/huggingface/download" / (filename + ".metadata"), b"synthetic\n")
+            return str(target)
+        if self.links:
+            blob = self.cache / "blobs" / _sha(files[filename])
+            target = self.cache / "snapshots" / revision / filename
+            if not blob.exists():
+                _write(blob, files[filename])
+            if not target.is_symlink():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(os.path.relpath(blob, target.parent), target)
+            return str(target)
         target = self.cache / revision / filename
         if not target.exists():
             _write(target, files[filename])
@@ -431,8 +448,11 @@ def test_readme_is_english_with_canary_authorization_and_no_usd(runs, tmp_path):
                    "and model_context_window 1,000,000; it also passes the held catalog as model_catalog_json.",
                    "A summary observer is preloaded inside the host",
                    "a sub-agent spawn stops the task", "The host runs unpatched, with its default policy",
-                   "LibreOffice is installed but cannot start inside the product's default sandbox"):
+                   "LibreOffice is installed, but no conversion tried with it in the agent host's default sandbox "
+                   "produced a file"):
         assert needle in deviations, needle
+    assert publish.LIBREOFFICE_DEVIATION in deviations.splitlines()
+    assert publish.LIBREOFFICE_DEVIATION_AT_BASE not in deviations and "cannot start" not in deviations
     assert "is not a bill and is not published" in text
 
 
@@ -788,3 +808,252 @@ def test_cli_build_and_refusals_print_reason_codes(runs, tmp_path, capsys, monke
     with pytest.raises(SystemExit) as exit_info:
         publish.main(["upload"])
     assert exit_info.value.code == 2
+
+
+# --- card correction ---------------------------------------------------------
+ANONYMOUS = {"HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"}
+PUBLISHED_CARD = ("# exp043_ghcp_fixed5\n\n## Deviations from exp036_sol_fixed5\n\n- Route: synthetic.\n"
+                  + publish.LIBREOFFICE_DEVIATION_AT_BASE + "\n- Error rows: `synthetic`.\n\n## Files\n").encode()
+#: One file of each kind the dataset at CARD_BASE_REVISION holds, including a nested README.md
+#: (059429fa has deliverable_files/0818571f-.../deliverables/README.md) that is data, not the card.
+PUBLISHED_FILES = {".gitattributes": b"*.docx filter=lfs\n", publish.MANIFEST: b'{"results": []}\n',
+                   f"deliverable_files/{T_3BAA}/report.docx": b"PK-synthetic-docx",
+                   f"deliverable_files/{T_0818}/deliverables/README.md": b"# synthetic deliverable notes\n",
+                   f"transcripts/{T_3BAA}.json": b'{"schema": "synthetic"}\n'}
+
+
+def _seed_published(hub, card=PUBLISHED_CARD, private=False):
+    hub.links = True
+    hub.repos[publish.REPO_ID] = {"private": private, "revisions": [
+        (publish.CARD_BASE_REVISION, {**PUBLISHED_FILES, publish.README: card})]}
+
+
+def _card(tmp_path, hub):
+    return publish.card(tmp_path / "card", environ=ANONYMOUS, download=hub.download)
+
+
+def _upload_card(tmp_path, hub, token="fake-test-token"):
+    return publish.upload_card(tmp_path / "card", tmp_path / "card-upload.json", token=token, hub=hub.hub())
+
+
+def _verify_card(tmp_path, hub, environ=ANONYMOUS):
+    return publish.verify_card(tmp_path / "card", tmp_path / "card-upload.json", tmp_path / "card-verify",
+                               environ=environ, snapshot=hub.snapshot)
+
+
+def test_the_corrected_line_keeps_the_second_cause_open():
+    line = publish.LIBREOFFICE_DEVIATION
+    assert line.startswith("- LibreOffice is installed") and "\n" not in line
+    assert "no valid pipe path found" in line and "for a reason not yet identified" in line
+    assert "(runs 46440087303 and 46442104272)" in line and "cannot start" not in line
+    assert "could use LibreOffice" not in line and line.endswith("whether it could convert files there is not known.")
+    assert "cannot start" in publish.LIBREOFFICE_DEVIATION_AT_BASE
+    assert publish.FULL_SHA.fullmatch(publish.CARD_BASE_REVISION)
+
+
+def test_card_replaces_only_the_libreoffice_line_after_an_anonymous_download(tmp_path, hub):
+    _seed_published(hub)
+    record = _card(tmp_path, hub)
+    old = PUBLISHED_CARD.decode().split("\n")
+    new = (tmp_path / "card" / publish.README).read_text(encoding="utf-8").split("\n")
+    changed = [index for index, (a, b) in enumerate(zip(old, new)) if a != b]
+    assert len(old) == len(new) and changed == [record["line"] - 1]
+    assert new[changed[0]] == publish.LIBREOFFICE_DEVIATION
+    assert record["base_revision"] == publish.CARD_BASE_REVISION
+    assert record["base_sha256"] == _sha(PUBLISHED_CARD)
+    assert record["card_sha256"] == _sha((tmp_path / "card" / publish.README).read_bytes())
+    assert json.loads((tmp_path / "card/card.json").read_text()) == record
+    assert hub.calls == [("download", publish.REPO_ID, publish.README, publish.CARD_BASE_REVISION, False)]
+    base = tmp_path / "card-base" / publish.README
+    assert base.is_file() and not base.is_symlink() and base.read_bytes() == PUBLISHED_CARD
+
+
+def test_the_fake_cache_download_is_a_link_that_the_reader_refuses(tmp_path, hub):
+    _seed_published(hub)
+    source = Path(hub.download(publish.REPO_ID, "dataset", publish.README, publish.CARD_BASE_REVISION, token=False))
+    assert source.is_symlink() and source.read_bytes() == PUBLISHED_CARD
+    with pytest.raises(OSError):
+        publish._read(source)
+
+
+@pytest.mark.parametrize("card", [
+    PUBLISHED_CARD.replace(publish.LIBREOFFICE_DEVIATION_AT_BASE.encode(), b"- LibreOffice is fine."),
+    PUBLISHED_CARD + publish.LIBREOFFICE_DEVIATION_AT_BASE.encode() + b"\n",
+    PUBLISHED_CARD + publish.LIBREOFFICE_DEVIATION.encode() + b"\n",
+    PUBLISHED_CARD.replace(publish.LIBREOFFICE_DEVIATION_AT_BASE.encode(),
+                           b"  " + publish.LIBREOFFICE_DEVIATION_AT_BASE.encode())])
+def test_card_refuses_unless_the_published_line_appears_once(tmp_path, hub, card):
+    _seed_published(hub, card=card)
+    with pytest.raises(publish.Refused, match="live_publish_card_line_not_found"):
+        _card(tmp_path, hub)
+    assert not (tmp_path / "card").exists()
+
+
+@pytest.mark.parametrize("environ", [{"HF_TOKEN": "fake-test-token", "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"},
+                                     {"HUGGING_FACE_HUB_TOKEN": "fake-test-token",
+                                      "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"}, {}])
+def test_card_refuses_a_token_in_the_environment(tmp_path, hub, environ):
+    _seed_published(hub)
+    with pytest.raises(publish.Refused, match="live_publish_card_not_anonymous"):
+        publish.card(tmp_path / "card", environ=environ, download=hub.download)
+    assert hub.calls == [] and not (tmp_path / "card").exists()
+
+
+def test_upload_card_writes_one_commit_on_the_base_that_changes_readme_only(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    result = _upload_card(tmp_path, hub)
+    commits = [call for call in hub.calls if call[0] == "create_commit"]
+    assert commits == [("create_commit", publish.REPO_ID, publish.CARD_BASE_REVISION, 1)]
+    oid, files = hub.head(publish.REPO_ID)
+    assert result["revision"] == oid != publish.CARD_BASE_REVISION
+    assert files == {**PUBLISHED_FILES, publish.README: (tmp_path / "card" / publish.README).read_bytes()}
+    assert json.loads((tmp_path / "card-upload.json").read_text()) == result
+    assert result["parent_head"] == publish.CARD_BASE_REVISION
+
+
+@pytest.mark.parametrize("change, code", [("moved", "live_publish_card_head_moved"),
+                                          ("private", "live_publish_repo_private")])
+def test_upload_card_refuses_a_moved_head_or_a_private_dataset(tmp_path, hub, change, code):
+    _seed_published(hub, private=change == "private")
+    _card(tmp_path, hub)
+    if change == "moved":
+        hub._commit(publish.REPO_ID, {**PUBLISHED_FILES, publish.README: b"someone else's card"})
+    with pytest.raises(publish.Refused, match=code):
+        _upload_card(tmp_path, hub)
+    assert not any(call[0] == "create_commit" for call in hub.calls)
+    assert not (tmp_path / "card-upload.json").exists()
+
+
+def test_upload_card_refuses_an_edited_card_or_no_token_before_any_hub_call(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    hub.calls.clear()
+    with pytest.raises(publish.Refused, match="live_publish_token_missing"):
+        _upload_card(tmp_path, hub, token="")
+    (tmp_path / "card" / publish.README).write_bytes(PUBLISHED_CARD)
+    with pytest.raises(publish.Refused, match="live_publish_card_changed"):
+        _upload_card(tmp_path, hub)
+    assert hub.calls == []
+
+
+def test_verify_card_downloads_both_revisions_anonymously(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    upload = _upload_card(tmp_path, hub)
+    result = _verify_card(tmp_path, hub)
+    assert result["revision"] == upload["revision"] and result["changed"] == [publish.README]
+    assert result["anonymous"] is True and result["files"] == len(PUBLISHED_FILES) + 1
+    snapshots = [call for call in hub.calls if call[0] == "snapshot"]
+    assert [call[2] for call in snapshots] == [publish.CARD_BASE_REVISION, upload["revision"]]
+    assert all(call[3] is False for call in snapshots)
+    assert json.loads((tmp_path / "card-verify/verify.json").read_text()) == result
+
+
+@pytest.mark.parametrize("change", [*sorted(PUBLISHED_FILES), "readme", "extra", "missing"])
+def test_verify_card_refuses_any_other_remote_difference(tmp_path, hub, change):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    _upload_card(tmp_path, hub)
+    oid, files = hub.head(publish.REPO_ID)
+    if change == "readme":
+        files[publish.README] = PUBLISHED_CARD
+    elif change == "extra":
+        files["extra.txt"] = b"extra"
+    elif change == "missing":
+        del files[f"transcripts/{T_3BAA}.json"]
+    else:
+        files[change] = files[change] + b"swapped"
+    code = ("live_publish_verify_file_set_mismatch" if change in ("extra", "missing")
+            else "live_publish_verify_bytes_mismatch")
+    with pytest.raises(publish.Refused, match=code):
+        _verify_card(tmp_path, hub)
+    assert not (tmp_path / "card-verify/verify.json").exists()
+
+
+def test_verify_card_refuses_a_base_readme_that_is_not_the_one_the_card_was_built_from(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    _upload_card(tmp_path, hub)
+    hub.files(publish.REPO_ID, publish.CARD_BASE_REVISION)[publish.README] = PUBLISHED_CARD + b"\n"
+    with pytest.raises(publish.Refused, match="live_publish_verify_bytes_mismatch"):
+        _verify_card(tmp_path, hub)
+    assert not (tmp_path / "card-verify/verify.json").exists()
+
+
+def test_upload_card_refuses_when_main_is_not_its_commit_afterwards(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+
+    def racing_api(token=None):
+        api = hub.api(token)
+        create_commit = api.create_commit
+
+        def create_then_race(**kwargs):
+            commit = create_commit(**kwargs)
+            hub._commit(publish.REPO_ID, {**hub.head(publish.REPO_ID)[1], publish.README: b"a later card"})
+            return commit
+
+        api.create_commit = create_then_race
+        return api
+
+    with pytest.raises(publish.Refused, match="live_publish_head_moved"):
+        publish.upload_card(tmp_path / "card", tmp_path / "card-upload.json", token="fake-test-token",
+                            hub=lambda: (racing_api, CommitOperationAdd, RepositoryNotFoundError))
+    assert not (tmp_path / "card-upload.json").exists()
+
+
+def test_verify_card_refuses_a_token_or_a_receipt_for_another_card(tmp_path, hub):
+    _seed_published(hub)
+    _card(tmp_path, hub)
+    _upload_card(tmp_path, hub)
+    with pytest.raises(publish.Refused, match="live_publish_verify_not_anonymous"):
+        _verify_card(tmp_path, hub, environ={"HF_TOKEN": "fake-test-token", "HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"})
+    receipt = json.loads((tmp_path / "card-upload.json").read_text())
+    receipt["card_sha256"] = "0" * 64
+    (tmp_path / "card-upload.json").unlink()
+    (tmp_path / "card-upload.json").write_text(json.dumps(receipt))
+    with pytest.raises(publish.Refused, match="live_publish_card_receipt_refused"):
+        _verify_card(tmp_path, hub)
+    assert not (tmp_path / "card-verify").exists()
+
+
+def test_cli_card_commands_print_reason_codes(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    for name in publish.TOKEN_ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("HF_HUB_DISABLE_IMPLICIT_TOKEN", raising=False)
+    assert publish.main(["card", "--output", str(tmp_path / "card")]) == 2
+    assert json.loads(capsys.readouterr().out) == {"status": "refused",
+                                                   "reason_codes": ["live_publish_card_not_anonymous"]}
+    assert publish.main(["upload-card", "--card", str(tmp_path / "card"), "--receipt", str(tmp_path / "u.json")]) == 2
+    assert json.loads(capsys.readouterr().out) == {"status": "refused", "reason_codes": ["live_publish_token_missing"]}
+    assert publish.main(["verify-card", "--card", str(tmp_path / "card"), "--upload-receipt", str(tmp_path / "u.json"),
+                         "--output", str(tmp_path / "v")]) == 2
+    assert json.loads(capsys.readouterr().out) == {"status": "refused",
+                                                   "reason_codes": ["live_publish_verify_not_anonymous"]}
+
+
+def test_cli_card_commands_succeed_in_workflow_order(tmp_path, hub, capsys, monkeypatch):
+    _seed_published(hub)
+    monkeypatch.setattr(publish, "_hf_download", lambda: hub.download)
+    monkeypatch.setattr(publish, "_snapshot", lambda: hub.snapshot)
+    monkeypatch.setitem(publish.upload_card.__kwdefaults__, "hub", hub.hub())
+    for name in publish.TOKEN_ENV:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+    assert publish.main(["card", "--output", str(tmp_path / "card")]) == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "card_built", "repo_id": publish.REPO_ID,
+                                                   "base_revision": publish.CARD_BASE_REVISION, "line": 6}
+    monkeypatch.setenv("HF_TOKEN", "fake-test-token")
+    assert publish.main(["upload-card", "--card", str(tmp_path / "card"),
+                         "--receipt", str(tmp_path / "upload.json")]) == 0
+    uploaded = json.loads(capsys.readouterr().out)
+    assert uploaded == {"status": "card_uploaded", "repo_id": publish.REPO_ID,
+                        "revision": hub.head(publish.REPO_ID)[0]}
+    assert ("init", "fake-test-token") in hub.calls
+    monkeypatch.delenv("HF_TOKEN")
+    assert publish.main(["verify-card", "--card", str(tmp_path / "card"), "--upload-receipt",
+                         str(tmp_path / "upload.json"), "--output", str(tmp_path / "verify")]) == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "card_verified", "repo_id": publish.REPO_ID,
+                                                   "revision": uploaded["revision"]}

@@ -13,6 +13,20 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-01: `ghcp_ahp_live_publish.py` now writes a LibreOffice line (`LIBREOFFICE_DEVIATION`) for the
+  `exp043_ghcp_fixed5` dataset card that no longer names the read-only `/tmp` as the whole reason LibreOffice fails in
+  the agent host's default sandbox. Before every task of the dataset's runs (46440087303 and 46442104272), the probe's
+  `/tmp`-writable arm (`ab_slash_tmp_write`) removed the "no valid pipe path found" error, but `soffice` still exited
+  1 with no PDF; the line says that and leaves the second cause open. It also no longer says the Foundry runs could
+  use LibreOffice: they had it installed, and whether it converted files there was never checked. New commands
+  `card`, `upload-card` and `verify-card`, run once by the new dispatch-only `.github/workflows/ghcp-ahp-live-card.yml`,
+  correct the card already published at `059429fa`: `card` downloads its README.md anonymously and refuses unless the
+  published line appears exactly once; `upload-card`, the only step with `HF_TOKEN`, refuses unless the dataset's main
+  is still `059429fa` and writes one commit with that parent that changes README.md only; `verify-card` downloads both
+  revisions anonymously and refuses unless every other file is byte-identical and README.md is the card. Merging this
+  uploads nothing; the published card changes when that workflow is dispatched from main. Grading stays pinned to
+  `059429fa`. The toolchain comment now names the launcher (`desktop/unx/source/start.c`), not
+  `sal/osl/unx/pipe.cxx`, as the source of the message.
 - 2026-12-01: `exp043_ghcp_fixed5` has an experiment file and a grading config, so `grade-run.yml` can grade the GHCP
   fixed-five solve published to `HyeonSang/exp043_ghcp_fixed5` at revision `059429fa2dda7d1be909140bad4d83096344d520`
   (publish run 46472388740, from solve runs 46418344555, 46440087303 and 46442104272). The solve is GPT-5.6 Sol at max
