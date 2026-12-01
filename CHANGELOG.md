@@ -13,6 +13,14 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-01: The eight evidence artifacts behind the `exp043_ghcp_fixed5` card's LibreOffice line are kept in
+  `batch-runner/docs/ghcp_live_probe_records_20261130/`, byte for byte as the Actions API served them, because GitHub
+  deletes them on 2026-12-30. They come from runs 46398656135, 46417124300, 46418344555, 46440087303 and 46442104272 of
+  `ghcp-ahp-live-fixed5.yml`; each zip's sha256 equals the digest GitHub recorded. `manifest.json` lists, for each
+  artifact, its run, commit, task, member hashes, runner image and both probe arms (`/tmp` read-only and `/tmp`
+  writable). `tests/test_the_ghcp_live_probe_records_match_their_artifacts.py` recomputes the manifest from the zips
+  and checks that the two runs the card cites show the pipe error with `/tmp` read-only and rc 1 with no PDF with
+  `/tmp` writable, for all five tasks.
 - 2026-12-01: `ghcp_ahp_live_publish.py` now writes a LibreOffice line (`LIBREOFFICE_DEVIATION`) for the
   `exp043_ghcp_fixed5` dataset card that no longer names the read-only `/tmp` as the whole reason LibreOffice fails in
   the agent host's default sandbox. Before every task of the dataset's runs (46440087303 and 46442104272), the probe's

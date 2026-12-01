@@ -1,0 +1,348 @@
+{
+  "schema": "ghcp-live-probe-records-v1",
+  "repository": "hyeonsangjeon/gdpval-realworks",
+  "workflow": ".github/workflows/ghcp-ahp-live-fixed5.yml",
+  "copied_on": "2026-12-01",
+  "note": "Each file is a GitHub Actions evidence artifact, byte for byte as the Actions API served it; its sha256 equals artifact_digest. probe.slash_tmp_read is toolchain-probe.json observed.soffice; probe.slash_tmp_write is ab_slash_tmp_write.soffice.",
+  "records": [
+    {
+      "artifact_id": 15369602752,
+      "artifact_name": "ghcp-ahp-live-evidence-46398656135-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "file": "ghcp-ahp-live-evidence-46398656135-3baa0009-5a60-4ae8-ae99-4955cb328ff3.zip",
+      "artifact_digest": "sha256:30e02ff36c5614461ea3b4616a382b837e115d85d289362fdbbe215252d1e285",
+      "zip_bytes": 23799,
+      "created_at": "2026-11-30T10:24:41Z",
+      "expires_at": "2026-12-30T10:24:39Z",
+      "run_id": "46398656135",
+      "run_head_sha": "583caacfc6bc14529a5feebc842d2e633457ccfe",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000021932"
+      },
+      "probe": {
+        "passed": false,
+        "soffice_in_sandbox": null,
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": "not_run"
+      },
+      "members": {
+        "prepared.json": "4ddc86b42f56917c1c0e1045dc9b8b8f677ed5925cdb4e10631f3c99938a1417",
+        "runner-userns-cleanup.json": "031a91fe16a8ddb8ac1f78d01173cddaf44f3f0b5a59b4523e0dcc2a0978f822",
+        "runner-userns.json": "414208ddd61f77cf79d8e1ab83082ab379f63304fd1ab572712e7a72c606f5b1",
+        "runner.json": "33788a6393f13068c19469c0a810fb044e45eb59319957489c3899b829a4abf4",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "99bf6c4ef3dcd8a70e13a9da227a35e5838f210c3eb2fd29424864cfb407a990",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "df2e1b22abb88ed0a46970e4c65e3709a79b64787b07326bc889a467e82c0000"
+      }
+    },
+    {
+      "artifact_id": 15377757428,
+      "artifact_name": "ghcp-ahp-live-evidence-46417124300-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "file": "ghcp-ahp-live-evidence-46417124300-3baa0009-5a60-4ae8-ae99-4955cb328ff3.zip",
+      "artifact_digest": "sha256:210730305eef71d02da2058f375e7c971c1628f055764e32354dd8445a4d29ab",
+      "zip_bytes": 23894,
+      "created_at": "2026-11-30T12:23:17Z",
+      "expires_at": "2026-12-30T12:23:15Z",
+      "run_id": "46417124300",
+      "run_head_sha": "7d419def5fe3d9d7425b117b040e50b6b0499b5a",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022064"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "d04917cc2e3f19e830de3a058bfdcddbf722a0954c70baebafa88d39852f7cc6",
+        "runner-userns-cleanup.json": "a7f2a0cbf98cdd5177d02d6d79205d5be75fd442ca8a3e532895d179d92ee9b6",
+        "runner-userns.json": "3c404915975f24d59a49f61af88b0d9c8e1102dccf9dad65ba7df1a75d0b3158",
+        "runner.json": "2db76493babed723f368638bfe0738efdfa31e4673e91282170c8be5652cc696",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "5aa4c6cf6b47598411ea8ffd7535cb738e714ebde80cbd183ff113069382bbd9"
+      }
+    },
+    {
+      "artifact_id": 15377624661,
+      "artifact_name": "ghcp-ahp-live-evidence-46418344555-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "file": "ghcp-ahp-live-evidence-46418344555-3baa0009-5a60-4ae8-ae99-4955cb328ff3.zip",
+      "artifact_digest": "sha256:f4febbd2046e17c80b8fc79deda8ebbf660ad4cca369b34e25fd2c99d3ba7908",
+      "zip_bytes": 23894,
+      "created_at": "2026-11-30T12:34:28Z",
+      "expires_at": "2026-12-30T12:34:26Z",
+      "run_id": "46418344555",
+      "run_head_sha": "7d419def5fe3d9d7425b117b040e50b6b0499b5a",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022084"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "fe48431535f512d6997fe5f7abd57a47ba0c913898d797fca04f1230530d2ab7",
+        "runner-userns-cleanup.json": "ebb77d19230b342259e6cb720b9fc9155f6f57acdac605ef50dc055f411b24aa",
+        "runner-userns.json": "83dad74f9e4f764f29295a4696eab0a02d97410a8a174bdb81e95c6041c41083",
+        "runner.json": "8298e72c76a37dbcf23c1e632912135ea6cfd9a2e6489cb2ec54acc74fcd72b3",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "5aa4c6cf6b47598411ea8ffd7535cb738e714ebde80cbd183ff113069382bbd9"
+      }
+    },
+    {
+      "artifact_id": 15388524634,
+      "artifact_name": "ghcp-ahp-live-evidence-46440087303-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "file": "ghcp-ahp-live-evidence-46440087303-3baa0009-5a60-4ae8-ae99-4955cb328ff3.zip",
+      "artifact_digest": "sha256:a1b712d9b60b35fd47c35d06b5056cb307ab07f59d420214fbc543bf680a8da4",
+      "zip_bytes": 23881,
+      "created_at": "2026-11-30T14:42:17Z",
+      "expires_at": "2026-12-30T14:42:17Z",
+      "run_id": "46440087303",
+      "run_head_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022155"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "c6d961b32be1cf15b97856d9e7aa23294ac734ea74c529c814355e5d9589eada",
+        "runner-userns-cleanup.json": "21377431a8a64cc6b31800ebd0b012635b80c5ca85e89f594f16182c1eb23bbb",
+        "runner-userns.json": "1c7b400fa30053210025a8216f00f2cf6dd236beeb623b76db58068049b8f1d4",
+        "runner.json": "2cd4efe0ee0a0cdc612ebf858cd61e6ce997c263000d1e64be1ef900ebd0835c",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "993aa0ff7e5dd44d1d900bfaa4bb8c5f4cc2c85586fcae218803930c8d5c4672"
+      }
+    },
+    {
+      "artifact_id": 15391197931,
+      "artifact_name": "ghcp-ahp-live-evidence-46442104272-0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+      "file": "ghcp-ahp-live-evidence-46442104272-0112fc9b-c3b2-4084-8993-5a4abb1f54f1.zip",
+      "artifact_digest": "sha256:7268aedace506438008026deac814b301208ed123e53d502f3555b88c6af6308",
+      "zip_bytes": 23888,
+      "created_at": "2026-11-30T15:01:00Z",
+      "expires_at": "2026-12-30T15:00:59Z",
+      "run_id": "46442104272",
+      "run_head_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022162"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "a463e7d11e1a897da7be3e31c681d5723e69f4d290d79751ed2f75479ed531d7",
+        "runner-userns-cleanup.json": "e04ab399b8c884d4cbe7bd7296f96216cba76b87018ac3be2ca5faf5ad28f4f5",
+        "runner-userns.json": "2af096c8407f5e209170676a67fd1eacf2685dc7b75fdbea5302edece926af67",
+        "runner.json": "7efda73351c0803314bc1b1fc65b0ec82e4f11945c49a694ad57fa5aaef97441",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "d7872f221768547a8d5282e9ac93925d778c198438a39bef1923659e3e1405d9"
+      }
+    },
+    {
+      "artifact_id": 15394747939,
+      "artifact_name": "ghcp-ahp-live-evidence-46442104272-02aa1805-c658-4069-8a6a-02dec146063a",
+      "file": "ghcp-ahp-live-evidence-46442104272-02aa1805-c658-4069-8a6a-02dec146063a.zip",
+      "artifact_digest": "sha256:99063ebbe88079208b7c21af1cf961f72a1de150dc3aca1bfc0d3b27d1321fac",
+      "zip_bytes": 23889,
+      "created_at": "2026-11-30T15:39:52Z",
+      "expires_at": "2026-12-30T15:39:50Z",
+      "run_id": "46442104272",
+      "run_head_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "02aa1805-c658-4069-8a6a-02dec146063a",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022169"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "975d9bf833be5bf4e25ff97ad82b8f43f1935fb7367a8c763e6d2d89156db6ff",
+        "runner-userns-cleanup.json": "e04ab399b8c884d4cbe7bd7296f96216cba76b87018ac3be2ca5faf5ad28f4f5",
+        "runner-userns.json": "2af096c8407f5e209170676a67fd1eacf2685dc7b75fdbea5302edece926af67",
+        "runner.json": "ea04c32019ed1759a1d7b65609e93f3c116836e062b0ef5896287f747b0386db",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "d7872f221768547a8d5282e9ac93925d778c198438a39bef1923659e3e1405d9"
+      }
+    },
+    {
+      "artifact_id": 15392053953,
+      "artifact_name": "ghcp-ahp-live-evidence-46442104272-0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "file": "ghcp-ahp-live-evidence-46442104272-0818571f-5ff7-4d39-9d2c-ced5ae44299e.zip",
+      "artifact_digest": "sha256:ceba9947a08e6401621ebbf7f5a9f224189a133a6d24644ddf58fc49e7294ac6",
+      "zip_bytes": 23888,
+      "created_at": "2026-11-30T15:31:13Z",
+      "expires_at": "2026-12-30T15:31:13Z",
+      "run_id": "46442104272",
+      "run_head_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022164"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "1421c2c51d78e05540fd3499c8037ae2be01ccd4cd0e91a23377ac9c854f2a82",
+        "runner-userns-cleanup.json": "e04ab399b8c884d4cbe7bd7296f96216cba76b87018ac3be2ca5faf5ad28f4f5",
+        "runner-userns.json": "2af096c8407f5e209170676a67fd1eacf2685dc7b75fdbea5302edece926af67",
+        "runner.json": "e6e7482c7820052f682e4cb53e127f94f9c217559386f55cfc31a64fb54f3828",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "d7872f221768547a8d5282e9ac93925d778c198438a39bef1923659e3e1405d9"
+      }
+    },
+    {
+      "artifact_id": 15392747919,
+      "artifact_name": "ghcp-ahp-live-evidence-46442104272-2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+      "file": "ghcp-ahp-live-evidence-46442104272-2ea2e5b5-257f-42e6-a7dc-93763f28b19d.zip",
+      "artifact_digest": "sha256:37eec66a2dfbe54e1ce61e5588287f0d41005890698a01f33045d1cae1a9c374",
+      "zip_bytes": 23892,
+      "created_at": "2026-11-30T15:18:47Z",
+      "expires_at": "2026-12-30T15:18:46Z",
+      "run_id": "46442104272",
+      "run_head_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+      "runner": {
+        "image_version": "20261122.23.1",
+        "runner_name": "GitHub Actions 1000022163"
+      },
+      "probe": {
+        "passed": true,
+        "soffice_in_sandbox": "sandbox_pipe_unavailable",
+        "slash_tmp_read": {
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "slash_tmp_write": {
+          "soffice_in_sandbox": "failed",
+          "returncode": 1,
+          "pdf": false,
+          "stderr_tail": "Warning: failed to launch javaldx - java may not function correctly\n"
+        }
+      },
+      "members": {
+        "prepared.json": "05fc7c867ae61eb29a9be9bf4dd2d9ee4d59df6e15e4683e6ea9d669420843a2",
+        "runner-userns-cleanup.json": "6944c2c1e84f2d521f3c144460cfecac5e9d6b4273e1a131abc784afbe0ab646",
+        "runner-userns.json": "cc5ef8dbd68942dde9831b7e9950d55a1df29da58a27f7491992437ab6f46a63",
+        "runner.json": "c4f20dc0accbcecdd089193f4ccb32ddfce17110c0ac1eeb6b4f242c52aedc2f",
+        "source-evidence.json": "4e4cee70990b8fb469be5a842b7216e1c1940372301a469c2f6e317d1571483f",
+        "toolchain-probe.json": "4e26b75709d357539b1d0c00f8221308a8eadb3ceef2e2b74e472041bf40f8e6",
+        "toolchain-shadow-before.json": "04807644a8e2629dfc0522ad9e9d022d7e0b2415d71b47af5755a98d3c55ddf4",
+        "toolchain-shadow-install.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain-shadow.json": "8fe929083dabdf40f3dec21e493627bbeeb194b57f712d50742c68c16af8d01e",
+        "toolchain.json": "d7872f221768547a8d5282e9ac93925d778c198438a39bef1923659e3e1405d9"
+      }
+    }
+  ]
+}

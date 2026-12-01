@@ -126,7 +126,8 @@ LIBREOFFICE_DEVIATION_AT_BASE = (
 #: Before every task of this dataset (runs 46440087303 and 46442104272), as in runs 46417124300 and 46418344555,
 #: the probe's second arm (ab_slash_tmp_write, ghcp_ahp_live_toolchain.py) changed only :slash_tmp to "write":
 #: the pipe error went away and soffice still exited 1 with no PDF. The Foundry runs had LibreOffice installed;
-#: whether it converted files there was never checked.
+#: whether it converted files there was never checked. Copies of those runs' probe artifacts, which GitHub deletes
+#: on 2026-12-30: batch-runner/docs/ghcp_live_probe_records_20261130/.
 LIBREOFFICE_DEVIATION = (
     "- LibreOffice is installed, but no conversion tried with it in the agent host's default sandbox produced a "
     "file. In that sandbox, /tmp is read-only. LibreOffice's launcher needs a writable /tmp or /var/tmp for its "
