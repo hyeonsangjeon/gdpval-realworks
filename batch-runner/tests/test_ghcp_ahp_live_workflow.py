@@ -387,3 +387,116 @@ def test_a_failed_shadow_check_deletes_the_flagged_paths_before_exit_3(tmp_path)
     import json
     receipt = json.loads((evidence / "toolchain-shadow.json").read_text())
     assert receipt["reason_codes"] == ["live_toolchain_shadowed_command:" + str(directory / "git")]
+
+
+LO_DIAG_STEP = "Record the LibreOffice sandbox diagnostics (rehearsal only; never fails the job)"
+STRACE_STEP = "Install strace for the rehearsal diagnostics (rehearsal only)"
+APT_STEP = "Install LibreOffice, fonts and system libraries for the agent"
+SNAPSHOT_STEP = "Snapshot the sensitive command names in /usr/local before the unpinned install"
+RESTORE_STEP = "Restore only this job's AppArmor profile or original userns sysctl"
+PROBE_STEP = "Probe the toolchain inside the pinned codex sandbox with the host's permissions"
+
+
+def test_lo_diag_step_rehearsal_only_after_controller_before_restore():
+    task = load()["jobs"]["task"]["steps"]
+    names = [step.get("name") for step in task]
+    step = task[names.index(LO_DIAG_STEP)]
+    assert step["if"] == ("${{ !cancelled() && inputs.mode == 'rehearsal' "
+                          "&& steps.runner-userns.outcome == 'success' }}")
+    # After the controller, before the restore, so the bwrap userns permission still holds.
+    assert names.index(CONTROLLER_STEP) + 1 == names.index(LO_DIAG_STEP) == names.index(RESTORE_STEP) - 1
+    assert set(step) == {"name", "if", "env", "run"}
+    assert step["env"] == {"GHCP_LIVE_JOB_STARTED": "${{ steps.job-start.outputs.epoch }}",
+                           "TASK_ID": "${{ matrix.task_id }}"}
+    run = step["run"]
+    assert "secrets." not in str(step) and "sudo" not in run and "uses" not in step
+    assert "'${{ steps.python.outputs.python-path }}' -B \"$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live_lo_diag.py\" " \
+           "measure" in run
+    # The verb is measure and the mode the literal choice input, never an environment value.
+    assert "--mode '${{ inputs.mode }}'" in run and '--mode "$' not in run and "--mode paid" not in run
+    assert "ghcp_ahp_live.py" not in run and "toolchain-probe.json" not in run
+    assert '--prepared "$RUNNER_TEMP/ghcp-live/prepared" --evidence "$RUNNER_TEMP/ghcp-live/evidence"' in run
+    # Under bash -eo pipefail every fallible command sits in an if or elif, so the step cannot fail.
+    assert 'elif ! /usr/bin/timeout --signal=TERM --kill-after=10s "${left}s" \\\n' in run
+    assert "if (( left < 90 )); then" in run
+
+
+def _diag_step_script(tmp_path, name, python_body):
+    fake = tmp_path / f"{name}-python"
+    fake.write_text("#!/usr/bin/bash\n" + python_body)
+    fake.chmod(0o755)
+    run = steps("task")[LO_DIAG_STEP]["run"]
+    command = run.replace("'${{ steps.python.outputs.python-path }}'", str(fake)).replace(
+        "'${{ inputs.mode }}'", "'rehearsal'")
+    assert "${{" not in command
+    script = tmp_path / f"{name}-step.sh"
+    script.write_text(command)
+    return script
+
+
+def test_the_lo_diag_step_never_fails_the_job(tmp_path):
+    """The step itself, under the job's own shell, with a stand-in for the module."""
+    if not (Path("/usr/bin/date").exists() and Path("/usr/bin/timeout").exists()):
+        import pytest
+        pytest.skip("needs /usr/bin/date and /usr/bin/timeout")
+    shell = TASK_SHELL.replace(" {0}", "").split()
+    now = int(subprocess.run(["/usr/bin/date", "+%s"], capture_output=True, text=True, check=True).stdout)
+    env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": str(tmp_path), "GITHUB_WORKSPACE": str(ROOT), "TASK_ID": "t1",
+           "GHCP_LIVE_JOB_STARTED": str(now)}
+    log = tmp_path / "args.txt"
+    ok = _diag_step_script(tmp_path, "ok", 'printf "%s\\n" "$@" > ' + str(log) + "\nexit 0\n")
+    result = subprocess.run([*shell, str(ok)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    args = log.read_text().splitlines()
+    assert args[:3] == ["-B", str(ROOT / "batch-runner/ghcp_ahp_live_lo_diag.py"), "measure"]
+    assert args[3:] == ["--mode", "rehearsal", "--task-id", "t1", "--job-started", str(now),
+                        "--prepared", str(tmp_path / "ghcp-live/prepared"),
+                        "--evidence", str(tmp_path / "ghcp-live/evidence")]
+    failing = _diag_step_script(tmp_path, "failing", "exit 3\n")
+    result = subprocess.run([*shell, str(failing)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0 and "::warning::LibreOffice diagnostics ended early" in result.stdout
+    late = dict(env, GHCP_LIVE_JOB_STARTED=str(now - 3600 + 420 + 60))
+    log.unlink()
+    result = subprocess.run([*shell, str(ok)], env=late, capture_output=True, text=True, check=False)
+    assert result.returncode == 0 and "::notice::LibreOffice diagnostics skipped" in result.stdout
+    assert not log.exists()
+
+
+def test_strace_step_rehearsal_only_between_apt_and_snapshot():
+    task = load()["jobs"]["task"]["steps"]
+    names = [step.get("name") for step in task]
+    step = task[names.index(STRACE_STEP)]
+    assert step["if"] == "${{ inputs.mode == 'rehearsal' }}"
+    assert names.index(APT_STEP) + 1 == names.index(STRACE_STEP) == names.index(SNAPSHOT_STEP) - 1
+    assert set(step) == {"name", "if", "run"}
+    assert step["run"] == (
+        "if ! /usr/bin/sudo /usr/bin/timeout 60 /usr/bin/apt-get -o DPkg::Lock::Timeout=30 install -y "
+        "--no-install-recommends strace; then\n"
+        '  echo "::warning::strace not installed; the strace arms record strace_missing"\n'
+        "fi\n")
+    installed = step["run"].split("--no-install-recommends", 1)[1].split(";", 1)[0].split()
+    assert installed == ["strace"]
+    # The agent's package set stays batch-run.yml's: the apt step itself does not name strace.
+    assert "strace" not in task[names.index(APT_STEP)]["run"]
+
+
+def test_paid_jobs_never_run_the_diagnostics_steps():
+    found = []
+    for job_name, job in load()["jobs"].items():
+        for step in job["steps"]:
+            text = step.get("run", "")
+            if "lo_diag" in text or "strace" in text:
+                found.append(step["name"])
+                condition = step["if"]
+                assert "inputs.mode == 'rehearsal'" in condition and "||" not in condition, step["name"]
+                assert "paid" not in condition
+    assert found == [STRACE_STEP, LO_DIAG_STEP]
+    # The paid path's probe step is unchanged: same command, no mode, no new argument.
+    probe = steps("task")[PROBE_STEP]
+    assert "if" not in probe and probe["run"] == (
+        "set -euo pipefail\n"
+        "umask 077\n"
+        "/usr/bin/timeout --signal=TERM --kill-after=10s 300s \\\n"
+        "  '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \\\n"
+        '    --prepared "$RUNNER_TEMP/ghcp-live/prepared" \\\n'
+        '    --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"\n')

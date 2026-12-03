@@ -74,6 +74,10 @@ REQUIRED_IMPORTS = ("docx", "reportlab", "matplotlib", "pandas", "numpy", "PyPDF
 OPTIONAL_IMPORTS = ("openpyxl", "pptx", "xlsxwriter", "scipy")
 PERMISSION_PROFILE = "vscode-workspace"
 RUNTIME_PROFILE = "vscode-runtime"
+# The two profiles the first -c value (default_permissions) may name: the host's default
+# and its network profile, which the fourth -c value defines. The LibreOffice diagnostics
+# (ghcp_ahp_live_lo_diag.py) use the second; the default output below is unchanged.
+PROFILE_NAMES = (PERMISSION_PROFILE, "vscode-workspace-network")
 MINIMAL_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 SHADOW_DIRECTORIES = ("/usr/local/bin", "/usr/local/sbin")
 INSTALL_PATHS = ("only_binary", "prefer_binary_fallback")
@@ -145,11 +149,16 @@ def _serialize(permissions):
                             for path, access in permissions.items()) + " }"
 
 
-def host_permission_overrides(binary, slash_tmp="read"):
-    """codexPermissionProfileOverrides(binaryPath, 'linux'), the host's -c values."""
+def host_permission_overrides(binary, slash_tmp="read", profile=PERMISSION_PROFILE):
+    """codexPermissionProfileOverrides(binaryPath, 'linux'), the host's -c values.
+
+    ``profile`` changes only the first value, ``default_permissions``; the other four stay as they are.
+    """
+    if profile not in PROFILE_NAMES:
+        raise Refused("live_toolchain_profile_refused")
     base = f"filesystem = {_serialize(_filesystem_permissions(binary, slash_tmp))}"
     return [
-        f'default_permissions="{PERMISSION_PROFILE}"',
+        f'default_permissions="{profile}"',
         f"permissions.{RUNTIME_PROFILE}={{ {base}, network = {{ enabled = false }} }}",
         f'permissions.{PERMISSION_PROFILE}={{ extends = "{RUNTIME_PROFILE}" }}',
         f'permissions.vscode-workspace-network={{ extends = "{PERMISSION_PROFILE}", network = {{ enabled = true }} }}',
@@ -158,9 +167,9 @@ def host_permission_overrides(binary, slash_tmp="read"):
     ]
 
 
-def probe_command(binary, slash_tmp="read"):
+def probe_command(binary, slash_tmp="read", profile=PERMISSION_PROFILE):
     command = [str(binary), "sandbox"]
-    for value in host_permission_overrides(binary, slash_tmp):
+    for value in host_permission_overrides(binary, slash_tmp, profile):
         command += ["-c", value]
     return command + ["--", PYTHON, "-I", "-c", PROBE_SCRIPT, json.dumps(list(REQUIRED_IMPORTS)),
                       json.dumps(list(OPTIONAL_IMPORTS)), SOFFICE]

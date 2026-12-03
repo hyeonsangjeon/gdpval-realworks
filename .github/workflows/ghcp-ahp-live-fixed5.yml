@@ -6,6 +6,7 @@ name: GHCP AHP live fixed-five tasks
 # from main on run attempt 1. A systemic stop (controller exit 3) fails the
 # job, and fail-fast cancels the remaining tasks. Shares the gate's
 # concurrency group, so it never overlaps a gate run.
+# mode=rehearsal also records LibreOffice sandbox diagnostics in evidence/lo-diag.json (the step never fails the job; batch-runner/ghcp_ahp_live_lo_diag.py)
 #
 # The task job installs the unpinned requirements.txt as root before the
 # credential step. So every run step starts /usr/bin/bash by absolute path
@@ -241,6 +242,12 @@ jobs:
             sleep "$((attempt * 60))"
           done
           fc-cache -f
+      - name: Install strace for the rehearsal diagnostics (rehearsal only)
+        if: ${{ inputs.mode == 'rehearsal' }}
+        run: |
+          if ! /usr/bin/sudo /usr/bin/timeout 60 /usr/bin/apt-get -o DPkg::Lock::Timeout=30 install -y --no-install-recommends strace; then
+            echo "::warning::strace not installed; the strace arms record strace_missing"
+          fi
       # The agent's commands run /usr/bin/python3 (host PATH /usr/bin:/bin).
       # requirements.txt is installed as is and never edited.
       - name: Snapshot the sensitive command names in /usr/local before the unpinned install
@@ -366,6 +373,23 @@ jobs:
               --prepared "$root/prepared" --evidence "$root/evidence" --bundle "$root/inputs/bundle" \
               --state "$root/state" --private "$root/private" --output "$root/export" \
               --receipts "$root/receipts" --toolchain-probe "$root/evidence/toolchain-probe.json"
+      - name: Record the LibreOffice sandbox diagnostics (rehearsal only; never fails the job)
+        if: ${{ !cancelled() && inputs.mode == 'rehearsal' && steps.runner-userns.outcome == 'success' }}
+        env:
+          GHCP_LIVE_JOB_STARTED: ${{ steps.job-start.outputs.epoch }}
+          TASK_ID: ${{ matrix.task_id }}
+        run: |
+          umask 077
+          now="$(/usr/bin/date +%s)"
+          left=$(( GHCP_LIVE_JOB_STARTED + 3600 - 420 - now ))
+          if (( left < 90 )); then
+            echo "::notice::LibreOffice diagnostics skipped: ${left}s left before the upload reserve"
+          elif ! /usr/bin/timeout --signal=TERM --kill-after=10s "${left}s" \
+              '${{ steps.python.outputs.python-path }}' -B "$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live_lo_diag.py" measure \
+                --mode '${{ inputs.mode }}' --task-id "$TASK_ID" --job-started "$GHCP_LIVE_JOB_STARTED" \
+                --prepared "$RUNNER_TEMP/ghcp-live/prepared" --evidence "$RUNNER_TEMP/ghcp-live/evidence"; then
+            echo "::warning::LibreOffice diagnostics ended early; lo-diag.json keeps every finished arm"
+          fi
       - name: Restore only this job's AppArmor profile or original userns sysctl
         if: ${{ always() && steps.runner-userns.outcome != 'skipped' }}
         run: |
