@@ -24,10 +24,14 @@ entries land under a fresh dated heading the day they merge to `main`.
   Every UUID except the task id becomes an alias such as `thread-1`. Each extract carries its artifact's id and
   digest and the sha256 of its `capture.json`, so it can be rebuilt from the artifact until 2026-12-30.
   `artifact_digests.json` lists the id, name, size, digest and expiry of the nine artifacts that no other record in
-  this repository holds: the eight receipts and the 459-byte capture of run 46398656135. The receipts and the full
-  captures stay private. `tests/test_ghcp_capture_extracts_are_allowlisted.py` checks each extract against the
-  allowlist and for unaliased UUIDs, token shapes and ledger keys, checks the digest list against the nine
-  artifacts, and checks the module on made-up captures.
+  this repository holds: the eight receipts and the 459-byte capture of run 46398656135. The folder does not copy
+  the full captures or the receipts. Until 2026-12-30 GitHub serves those artifacts to anyone signed in; after that,
+  only the owner's private copies remain. The README's rebuild steps keep the downloaded zips in a new folder outside
+  the repository, and `.gitignore` ignores `ghcp-ahp-live-capture-*.zip` and `ghcp-ahp-live-receipt-*.zip`.
+  `tests/test_ghcp_capture_extracts_are_allowlisted.py` pins each extract's sha256 and checks it against the
+  allowlist and for unaliased ids, ledger keys and token shapes, including every shape the dataset publisher
+  refuses. It checks the README's run table against the extracts and the digest list against the nine artifacts and
+  their expiry times, and it checks the module on made-up captures.
 - 2026-12-03: The `exp043_ghcp_fixed5` sessions ran VS Code agent host 1.148.0 (`661626d0`), not the 1.144.0
   build (`2c33b50b`) their jobs prepared. When `code agent host` starts, the pinned 1.144.0 CLI downloads the latest
   stable server and prefers it over the cached one, and 1.148.0 was the latest stable build from 2026-11-24 to

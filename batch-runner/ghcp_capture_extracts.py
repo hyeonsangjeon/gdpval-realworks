@@ -2,28 +2,31 @@
 
 `.github/workflows/ghcp-ahp-live-fixed5.yml` uploads one capture artifact per task,
 `ghcp-ahp-live-capture-<run>-<task>`, and GitHub deletes it after 30 days. Its
-`capture.json` also holds what this repository never publishes: the run's budget and
-soft-cap ledger fields (`budget`, `receipt`, `ledger_reasons`, `usage_rows`), the agent
-host's handshake frames and initialize response, client and instance ids, and channel
-URIs.
+`capture.json` also holds what these extracts leave out: the run's budget and soft-cap
+ledger fields (`budget`, `receipt`, `ledger_reasons`, `usage_rows`), the agent host's
+handshake frames and initialize response, client and instance ids, and channel URIs.
 
 The extract keeps only the key paths in ALLOWLIST: the task's status and reason codes,
 the run and input identity, timing, the toolchain probe, the thread policy, the
-served-settings rows that show the sandbox and approval policy, the handshake and
+served-settings rows that show the sandbox and approval policy, the named handshake and
 client counts, and the size and sha256 of the final answer, the transcript and the
 outputs. It also drops, wherever they are:
 
 - every key that `INTERNAL_KEY` in `ghcp_ahp_live_publish.py` matches, and every key
-  that names usage, tokens, cost, credits, a ledger, a price, a quota, billing, a tenant
-  or a subscription (LEDGER_KEY);
+  that names usage, tokens, cost, credits, premium requests, a ledger, a price, a
+  quota, billing, a tenant or a subscription (LEDGER_KEY);
 - client ids, instance ids, URI and URL keys, frames and channels (DROP_KEY);
 - every string that holds a URI (URI).
 
-Every UUID except the task id becomes an alias (`thread-1`, `turn-1`, `call-1`, ...),
-numbered in the order the sorted extract first shows it, so the same capture always
-gives the same bytes. The extract carries the sha256 of the capture's `capture.json`
-and the artifact's digest, so it can be checked against the artifact while GitHub
-still serves it.
+Every UUID except the task id becomes an alias. A UUID under `thread_id`, `turn_id`,
+`tool_call_id`, `request_id` or `session_id` becomes `thread-1`, `turn-1`, `call-1`,
+`request-1` or `session-1`, and any other UUID becomes `id-1`. Each kind is numbered in
+the order the sorted extract first shows it, so the same capture always gives the same
+bytes. The extract carries the sha256 of the capture's `capture.json` and the
+artifact's digest, so it can be checked against the artifact while GitHub still serves
+it.
+
+A capture zip holds the soft-cap ledger figures. Keep it outside the repository.
 
 Usage, from a capture zip (only `capture.json` is read; nothing is extracted):
 
@@ -50,6 +53,7 @@ from pathlib import Path
 import re
 import sys
 import zipfile
+import zlib
 
 SCHEMA = "ghcp-capture-extract-v1"
 CAPTURE_SCHEMA = "ghcp-ahp-live-task-capture-v1"
@@ -60,16 +64,34 @@ UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-
 URI = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*:/")
 #: The words of INTERNAL_KEY in ghcp_ahp_live_publish.py, plus the other words of a usage or billing figure.
 LEDGER_KEY = re.compile(r"token_ledger|pricing|tariff|budget|estimat|credit"
-                        r"|usage|token|cost|ledger|price|quota|billing|tenant|subscription", re.IGNORECASE)
+                        r"|usage|token|cost|ledger|price|premium|quota|billing|tenant|subscription", re.IGNORECASE)
 DROP_KEY = re.compile(r"client_?id|instance_?id|ur[il]s?$|^frames$|^channels?$", re.IGNORECASE)
-#: Token, key and cloud-account shapes that must never appear in an extract.
-SECRET = re.compile(r"gh[opsu]_|github_pat_|Bearer |-----BEGIN|/subscriptions/|tenant", re.IGNORECASE)
+#: Token, key and cloud-account shapes that must never appear in an extract: the shapes the dataset publisher
+#: refuses (TOKEN in ghcp_ahp_auth_publication.py, and hf_ tokens), a Bearer word, a private key, a subscription
+#: path, a tenant, and the assignment form of ASSIGNMENT in ghcp_ahp_auth_publication.py. They are copied here so
+#: that the module runs on the standard library alone.
+SECRET = re.compile(r"gh[opsur]_|github_pat_|\bsk-[A-Za-z0-9_-]{8,}|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
+                    r"|\bhf_[A-Za-z0-9]{30,}|\bBearer\b|-----BEGIN|/subscriptions/|tenant"
+                    r"|\b(?:authorization|[a-z_]*token|[a-z_]*api_key|[a-z_]*password|client_secret)\s*[:=]",
+                    re.IGNORECASE)
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 RUN_ID = re.compile(r"[1-9][0-9]{0,19}")
 ARTIFACT_NAME = re.compile(r"ghcp-ahp-live-capture-([1-9][0-9]{0,19})-(" + UUID.pattern + r")")
 #: The alias prefix of a UUID, by the key it sits under; any other key gives "id".
 ALIAS_KIND = {"thread_id": "thread", "turn_id": "turn", "tool_call_id": "call", "request_id": "request",
               "session_id": "session"}
+#: What a key in ALIAS_KIND may hold besides None: an alias of its kind, or a marker the capture writes in place
+#: of a value (`not_reported`, `[NON_SCALAR]`, ...).
+ALIAS_VALUE = {key: re.compile(kind + r"-[1-9][0-9]*|not_reported|\[[A-Z_]+\]") for key, kind in ALIAS_KIND.items()}
+#: The named counters and limits the extract keeps: the ones the exp043 captures hold. A new one is dropped
+#: until it is added here.
+HANDSHAKE_COUNTS = ("denials_sent", "events", "host_notifications", "input_answers_sent", "max_queue_depth",
+                    "ping_errors", "ping_replies", "pings_sent", "reverse_request_errors", "reverse_requests",
+                    "root_frames")
+HANDSHAKE_LIMITS = ("event_queue", "host_log_tail_bytes", "message_bytes", "ping_seconds", "port_seconds",
+                    "startup_seconds", "task_seconds")
+CLIENT_COUNTS = ("admitted_or_observed_turns", "answered_inputs", "denied_approvals", "frames_with_lone_surrogates",
+                 "model_requests", "observed_tool_calls", "observed_turns", "wire_bytes_unredacted", "wire_frames")
 
 #: Key paths of capture.json the extract keeps. "[]" is any list item, "*" any key.
 ALLOWLIST = (
@@ -103,17 +125,19 @@ ALLOWLIST = (
     "served_settings.thread_start_results[].sequence", "served_settings.thread_start_results[].error",
     "served_settings.thread_start_results[].thread_id",
     "served_settings.thread_resumes[].approval", "served_settings.thread_resumes[].approvals_reviewer",
-    "served_settings.thread_resumes[].permissions", "served_settings.thread_resumes[].sequence",
-    "served_settings.thread_resumes[].thread_id",
+    "served_settings.thread_resumes[].permissions", "served_settings.thread_resumes[].sandbox",
+    "served_settings.thread_resumes[].sequence", "served_settings.thread_resumes[].thread_id",
     "served_settings.turn_starts[].approval", "served_settings.turn_starts[].approvals_reviewer",
     "served_settings.turn_starts[].permissions", "served_settings.turn_starts[].sandbox_policy",
     "served_settings.turn_starts[].sequence", "served_settings.turn_starts[].thread_id",
     "served_settings.native_launches[].kind", "served_settings.native_launches[].sequence",
     "served_settings.native_launches[].override_keys[]",
-    "handshake.counts.*", "handshake.host_notification_methods.*", "handshake.limits.*",
+    *(f"handshake.counts.{key}" for key in HANDSHAKE_COUNTS), "handshake.host_notification_methods.*",
+    *(f"handshake.limits.{key}" for key in HANDSHAKE_LIMITS),
     "handshake.requested_session_policy.*", "handshake.resolved_session_config.values.*",
     "handshake.client_turns_sent", "handshake.idle_read_timeouts",
-    "client.counts.*", "client.approvals_denied.count", "client.inputs_answered.count",
+    *(f"client.counts.{key}" for key in CLIENT_COUNTS),
+    "client.approvals_denied.count", "client.inputs_answered.count",
     "client.inputs_answered.questions", "client.reason_codes[]", "client.status", "client.elapsed_seconds",
     "final_answer.bytes", "final_answer.sha256", "transcript.bytes", "transcript.sha256",
     "outputs.bytes", "outputs.files", "outputs.phase",
@@ -241,6 +265,18 @@ class _Aliases:
         self.names = {}
         self.counts = {}
 
+    def kinds(self, value, kind="id"):
+        """Name the UUIDs under an ALIAS_KIND key first, so a thread id is a thread alias wherever else it shows."""
+        if type(value) is dict:
+            for key in sorted(value):
+                self.kinds(value[key], ALIAS_KIND.get(key, "id"))
+        elif type(value) is list:
+            for item in value:
+                self.kinds(item, kind)
+        elif type(value) is str and kind != "id":
+            for found in UUID.findall(value):
+                self.name(found, kind)
+
     def name(self, found, kind):
         key = found.lower()
         if key == self.task_id:
@@ -298,7 +334,9 @@ def build(capture, *, capture_json_sha256, artifact_digest, artifact_id):
         source["client"] = _counted(source["client"])
     _, kept = _keep(source, TRIE)
     kept = _drop(kept)
-    kept = _Aliases(task_id).apply(kept)
+    aliases = _Aliases(task_id)
+    aliases.kinds(kept)
+    kept = aliases.apply(kept)
     extract = {"schema": SCHEMA, "source_artifact_id": artifact_id, "source_artifact_digest": artifact_digest,
                "source_capture_json_sha256": capture_json_sha256, "capture": kept}
     check(extract)
@@ -334,6 +372,9 @@ def _check_keys(value):
             require(not LEDGER_KEY.search(key), "capture_extract_ledger_key")
             require(not DROP_KEY.search(key), "capture_extract_dropped_key")
             require(not URI.search(key), "capture_extract_uri")
+            if key in ALIAS_VALUE:
+                require(item is None or (type(item) is str and ALIAS_VALUE[key].fullmatch(item) is not None),
+                        "capture_extract_id_not_aliased")
             _check_keys(item)
     elif type(value) is list:
         for item in value:
@@ -357,8 +398,29 @@ def parse(raw):
         return json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_constant)
     except Refused:
         raise
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         raise Refused("capture_extract_not_json") from None
+
+
+def _read_member(raw):
+    """The bytes of the zip's one capture.json member, read in memory."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            members = [info for info in archive.infolist() if info.filename == "capture.json"]
+            require(len(members) == 1, "capture_extract_capture_missing")
+            member = members[0]
+            require(member.file_size <= MAX_CAPTURE_BYTES, "capture_extract_capture_too_large")
+            # Stored or deflated, as actions/upload-artifact writes it.
+            require(member.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                    "capture_extract_capture_unreadable")
+            data = archive.read(member)
+    except Refused:
+        raise
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, zlib.error, EOFError, OSError, ValueError, RuntimeError,
+            NotImplementedError):
+        raise Refused("capture_extract_capture_unreadable") from None
+    require(len(data) == member.file_size, "capture_extract_capture_size")
+    return data
 
 
 def read_source(path, artifact_digest=None):
@@ -372,12 +434,7 @@ def read_source(path, artifact_digest=None):
         return raw, artifact_digest
     digest = "sha256:" + hashlib.sha256(raw).hexdigest()
     require(artifact_digest is None or artifact_digest == digest, "capture_extract_artifact_digest_mismatch")
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        members = [info for info in archive.infolist() if info.filename == "capture.json"]
-        require(len(members) == 1, "capture_extract_capture_missing")
-        require(members[0].file_size <= MAX_CAPTURE_BYTES, "capture_extract_capture_too_large")
-        data = archive.read(members[0])
-    require(len(data) == members[0].file_size, "capture_extract_capture_size")
+    data = _read_member(raw)
     match = ARTIFACT_NAME.fullmatch(path.name[:-4]) if path.name.endswith(".zip") else None
     if match:
         capture = parse(data)
