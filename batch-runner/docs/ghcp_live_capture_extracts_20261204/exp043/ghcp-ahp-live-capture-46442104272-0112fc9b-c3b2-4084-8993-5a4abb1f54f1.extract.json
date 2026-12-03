@@ -1,0 +1,267 @@
+{
+  "capture": {
+    "catalog": "held-1m",
+    "client": {
+      "approvals_denied": {
+        "count": 0
+      },
+      "counts": {
+        "admitted_or_observed_turns": 1,
+        "answered_inputs": 0,
+        "denied_approvals": 0,
+        "frames_with_lone_surrogates": 0,
+        "model_requests": "not_reported",
+        "observed_tool_calls": 19,
+        "observed_turns": 1,
+        "wire_bytes_unredacted": 881815,
+        "wire_frames": 2508
+      },
+      "elapsed_seconds": 252.06175954700007,
+      "inputs_answered": {
+        "count": 0,
+        "questions": 0
+      },
+      "reason_codes": [
+        "completed"
+      ],
+      "status": "completed"
+    },
+    "final_answer": {
+      "bytes": 468,
+      "sha256": "e3bf65fcc0eabd3d4a2351fc432e249268eb2c6e44ca6d065a3cdb1ca70fe7cc"
+    },
+    "handshake": {
+      "client_turns_sent": 1,
+      "counts": {
+        "denials_sent": 0,
+        "events": 2507,
+        "host_notifications": 2,
+        "input_answers_sent": 0,
+        "max_queue_depth": 41,
+        "ping_errors": 0,
+        "ping_replies": 16,
+        "pings_sent": 16,
+        "reverse_request_errors": 0,
+        "reverse_requests": 17,
+        "root_frames": 4
+      },
+      "host_notification_methods": {
+        "ping": 17,
+        "root/sessionAdded": 1,
+        "root/sessionSummaryChanged": 1
+      },
+      "idle_read_timeouts": 188,
+      "limits": {
+        "event_queue": 4096,
+        "host_log_tail_bytes": 262144,
+        "message_bytes": 33554432,
+        "ping_seconds": 15,
+        "port_seconds": 2400,
+        "startup_seconds": 120,
+        "task_seconds": 1800
+      },
+      "requested_session_policy": {},
+      "resolved_session_config": {
+        "values": {
+          "codex.permissionsPreset": "default",
+          "isolation": "folder",
+          "mode": "interactive"
+        }
+      }
+    },
+    "input_identity": {
+      "bundle_sha256": "f962e09d42b86fd68fe199850582092b3c2d252e5fbb1f1a521cdc5cf1bd174b",
+      "developer_instructions_sha256": "f8300fb85d3bd1231d9dd548817a941aa938fb42d6c8c7a1cd8dea7abece97a4",
+      "plan_sha256": "d7f8fac2a5dba701160026b07dd7a1fb6962008add5c332c4637be5a8d024870",
+      "prompt_delivery": "exact_developer_then_newline_then_exact_original_prompt",
+      "prompt_sha256": "b20e140c0169184998ae2c506e8aad04e1f51772527c8d2ffe10b0c32f042df5",
+      "reference_sha256": {},
+      "task_id": "0112fc9b-c3b2-4084-8993-5a4abb1f54f1"
+    },
+    "mode": "paid",
+    "outcome": "task_recorded",
+    "outputs": {
+      "bytes": 75179,
+      "files": 3,
+      "phase": "complete"
+    },
+    "reason_codes": [
+      "completed"
+    ],
+    "run": {
+      "github_sha": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "run_attempt": "1",
+      "run_id": "46442104272"
+    },
+    "schema": "ghcp-ahp-live-task-capture-v1",
+    "served_settings": {
+      "mismatches": [],
+      "native_launches": [
+        {
+          "kind": "native_started",
+          "override_keys": [
+            "model_providers.vscode-proxy.name",
+            "model_providers.vscode-proxy.base_url",
+            "model_providers.vscode-proxy.wire_api",
+            "model_providers.vscode-proxy.env_key",
+            "model_providers.vscode-proxy.requires_openai_auth",
+            "model_providers.vscode-proxy.supports_websockets",
+            "shell_environment_policy.set.AI_AGENT",
+            "features.tool_call_mcp_elicitation",
+            "features.image_generation",
+            "model",
+            "model_provider",
+            "model_reasoning_effort",
+            "model_context_window",
+            "model_catalog_json",
+            "features.cwd_relative_turn_diffs",
+            "default_permissions",
+            "permissions.vscode-runtime",
+            "permissions.vscode-workspace",
+            "permissions.vscode-workspace-network",
+            "permissions.vscode-workspace-read-only",
+            "analytics.enabled",
+            "feedback.enabled",
+            "otel.log_user_prompt",
+            "otel.trace_exporter",
+            "otel.exporter",
+            "otel.metrics_exporter"
+          ],
+          "sequence": 2
+        }
+      ],
+      "reason_codes": [],
+      "request_count": 22,
+      "thread_resumes": [],
+      "thread_start_results": [
+        {
+          "approval": "on-request",
+          "error": false,
+          "method": "thread/start",
+          "permission_profile": "vscode-workspace",
+          "sandbox": {
+            "exclude_slash_tmp": true,
+            "exclude_tmpdir_env_var": false,
+            "network": false,
+            "type": "workspaceWrite",
+            "writable_roots": 0
+          },
+          "sequence": 4,
+          "thread_id": "thread-1"
+        },
+        {
+          "approval": "on-request",
+          "error": false,
+          "method": "thread/start",
+          "permission_profile": "vscode-workspace",
+          "sandbox": {
+            "exclude_slash_tmp": true,
+            "exclude_tmpdir_env_var": false,
+            "network": false,
+            "type": "workspaceWrite",
+            "writable_roots": 0
+          },
+          "sequence": 7,
+          "thread_id": "thread-2"
+        }
+      ],
+      "thread_starts": [
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "vscode-workspace",
+          "sandbox": "not_reported",
+          "sequence": 3
+        },
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "vscode-workspace",
+          "sandbox": "not_reported",
+          "sequence": 6
+        }
+      ],
+      "turn_starts": [
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "not_reported",
+          "sandbox_policy": "not_reported",
+          "sequence": 8,
+          "thread_id": "thread-2"
+        }
+      ],
+      "verified": true
+    },
+    "status": "completed",
+    "task_id": "0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+    "thread_policy": {
+      "fields": [
+        "model_provider",
+        "approval",
+        "sandbox",
+        "network",
+        "permission_profile",
+        "thread_start.approvals_reviewer",
+        "thread_start.web_search",
+        "turn_start.approval",
+        "turn_start.permissions",
+        "turn_start.sandbox_policy",
+        "turn_start.approvals_reviewer"
+      ],
+      "reasons": [],
+      "results_observed": 2,
+      "turn_starts_observed": 1
+    },
+    "timing": {
+      "controller_started_epoch": 1796050594.4724116,
+      "host_ready_monotonic": 1533.288395781,
+      "host_stopped_monotonic": 1785.322766091,
+      "job_seconds_left_at_start": 2905.4687445163727,
+      "job_seconds_left_at_turn": 2895.152963399887
+    },
+    "toolchain": {
+      "native_binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+      "observed": {
+        "home_writable": true,
+        "imports": {
+          "PIL": "13.0.0",
+          "PyPDF2": "3.0.1",
+          "docx": "1.2.0",
+          "fpdf": "2.9.0",
+          "matplotlib": "3.11.2",
+          "numpy": "2.5.5",
+          "pandas": "3.1.1",
+          "pdfplumber": "0.11.11",
+          "reportlab": "5.1.2"
+        },
+        "optional_imports": {
+          "openpyxl": "3.1.5",
+          "pptx": "1.0.2",
+          "scipy": "1.18.1",
+          "xlsxwriter": "3.3.5"
+        },
+        "python": "3.12.3",
+        "soffice": {
+          "pdf": false,
+          "returncode": 1,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "soffice_bare": {
+          "pdf": false,
+          "returncode": 1,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        }
+      },
+      "probe_passed": true
+    },
+    "transcript": {
+      "bytes": 1349709,
+      "sha256": "84fc02a1bdfcbe6ab94d47b4bd4ece7240b2a4efe5e062533d7764145baa287f"
+    }
+  },
+  "schema": "ghcp-capture-extract-v1",
+  "source_artifact_digest": "sha256:7aae489023f6b4f8069b4f43e073f70581aca7b67c2137196dfbea8d0f82794a",
+  "source_artifact_id": 15391377634,
+  "source_capture_json_sha256": "9d98b875806e6249f08a4a74458ca6f8c3d76bfc532e65533c02434906fd584d"
+}

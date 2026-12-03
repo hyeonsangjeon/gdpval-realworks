@@ -13,6 +13,21 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-04: The exp043 capture artifacts of `ghcp-ahp-live-fixed5.yml` now have public extracts in
+  `batch-runner/docs/ghcp_live_capture_extracts_20261204/exp043/`, because GitHub deletes the artifacts on
+  2026-12-30. The new `batch-runner/ghcp_capture_extracts.py` wrote one extract from each of the seven capture zips
+  that hold a handshake: runs 46417124300, 46418344555, 46440087303 and the four tasks of 46442104272. An extract
+  keeps only the key paths on the module's allowlist: status and reason codes, the run and input identity, timing,
+  the toolchain probe, the thread policy, the served sandbox and approval fields, the handshake and client counts,
+  and the size and sha256 of the final answer, the transcript and the outputs. It drops the budget, the receipt, the
+  ledger reasons, the usage rows, the handshake frames and initialize response, client and instance ids, and URIs.
+  Every UUID except the task id becomes an alias such as `thread-1`. Each extract carries its artifact's id and
+  digest and the sha256 of its `capture.json`, so it can be rebuilt from the artifact until 2026-12-30.
+  `artifact_digests.json` lists the id, name, size, digest and expiry of the nine artifacts that no other record in
+  this repository holds: the eight receipts and the 459-byte capture of run 46398656135. The receipts and the full
+  captures stay private. `tests/test_ghcp_capture_extracts_are_allowlisted.py` checks each extract against the
+  allowlist and for unaliased UUIDs, token shapes and ledger keys, checks the digest list against the nine
+  artifacts, and checks the module on made-up captures.
 - 2026-12-03: The `exp043_ghcp_fixed5` sessions ran VS Code agent host 1.148.0 (`661626d0`), not the 1.144.0
   build (`2c33b50b`) their jobs prepared. When `code agent host` starts, the pinned 1.144.0 CLI downloads the latest
   stable server and prefers it over the cached one, and 1.148.0 was the latest stable build from 2026-11-24 to

@@ -1,0 +1,69 @@
+{
+  "artifacts": [
+    {
+      "artifact_id": 15369237988,
+      "artifact_name": "ghcp-ahp-live-capture-46398656135-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "digest": "sha256:8cb0bab7d2f6f0db24d83eb39f36a14797097076af66707d326716d3b3bfb97b",
+      "expires_at": "2026-12-30T10:24:36Z",
+      "size_in_bytes": 459
+    },
+    {
+      "artifact_id": 15369272865,
+      "artifact_name": "ghcp-ahp-live-receipt-46398656135-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "digest": "sha256:ff8dae6d7d0b8668225103fce427622ab191f35d79b2187c03639fceb8a590bf",
+      "expires_at": "2026-12-30T10:24:38Z",
+      "size_in_bytes": 463
+    },
+    {
+      "artifact_id": 15376933358,
+      "artifact_name": "ghcp-ahp-live-receipt-46417124300-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "digest": "sha256:538a39f7ca8dd5aa71e8468857489fe19827498912a9b3f5fd5fc92511570a28",
+      "expires_at": "2026-12-30T12:23:14Z",
+      "size_in_bytes": 886
+    },
+    {
+      "artifact_id": 15377854271,
+      "artifact_name": "ghcp-ahp-live-receipt-46418344555-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "digest": "sha256:39f39a818e2e0bb7c5e6fe01f063074768d20c100587577ed76689a49ecc8503",
+      "expires_at": "2026-12-30T12:34:25Z",
+      "size_in_bytes": 921
+    },
+    {
+      "artifact_id": 15388009899,
+      "artifact_name": "ghcp-ahp-live-receipt-46440087303-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "digest": "sha256:ffa24705e427a699d1b5526491d25cccfdce99e2e89e4f153d1f651acb9eb096",
+      "expires_at": "2026-12-30T14:42:16Z",
+      "size_in_bytes": 2205
+    },
+    {
+      "artifact_id": 15391257866,
+      "artifact_name": "ghcp-ahp-live-receipt-46442104272-0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+      "digest": "sha256:65d0056af406243c243ff4593e202ba74778245a5ca0e0f31927ecbd385317e9",
+      "expires_at": "2026-12-30T15:00:58Z",
+      "size_in_bytes": 2647
+    },
+    {
+      "artifact_id": 15394373630,
+      "artifact_name": "ghcp-ahp-live-receipt-46442104272-02aa1805-c658-4069-8a6a-02dec146063a",
+      "digest": "sha256:76b368884a378c7e02a00e1ce1b1b1c11922c8ff932fff91f4db14da4ec1e973",
+      "expires_at": "2026-12-30T15:39:49Z",
+      "size_in_bytes": 2203
+    },
+    {
+      "artifact_id": 15392318749,
+      "artifact_name": "ghcp-ahp-live-receipt-46442104272-0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "digest": "sha256:86fc0eba5ab5b6f3acb56ae1701d73104438c684c096faf6fe35de31c25f13fe",
+      "expires_at": "2026-12-30T15:31:12Z",
+      "size_in_bytes": 3761
+    },
+    {
+      "artifact_id": 15392242059,
+      "artifact_name": "ghcp-ahp-live-receipt-46442104272-2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+      "digest": "sha256:333f196cc682aedee4bc2252ac089ce975e6473ef7b1502fad459bfd004301f4",
+      "expires_at": "2026-12-30T15:18:45Z",
+      "size_in_bytes": 3135
+    }
+  ],
+  "repository": "hyeonsangjeon/gdpval-realworks",
+  "schema": "ghcp-live-artifact-digests-v1"
+}
