@@ -1,0 +1,336 @@
+{
+  "schema": "ghcp-live-host-build-records-v1",
+  "repository": "hyeonsangjeon/gdpval-realworks",
+  "workflow": ".github/workflows/ghcp-ahp-live-fixed5.yml",
+  "copied_on": "2026-12-03",
+  "source": "capture.json and transcript.json in each ghcp-ahp-live-capture artifact of .github/workflows/ghcp-ahp-live-fixed5.yml, as the GitHub Actions API served the zip",
+  "fields": {
+    "mode": "capture.json mode (rehearsal: $0 checks and no model request; paid: one model turn)",
+    "status": "capture.json status",
+    "outcome": "capture.json outcome",
+    "controller_started_utc": "capture.json timing.controller_started_epoch, in UTC, to the second",
+    "artifact": "GitHub Actions API: id, name, digest, size_in_bytes, created_at, expires_at",
+    "capture_json_sha256": "sha256 of capture.json as extracted from the artifact zip",
+    "server_info": "handshake.initialize_response.serverInfo (name and version; the capture redacted part of its title)",
+    "protocol_version": "handshake.initialize_response.protocolVersion",
+    "vscode_build": "handshake.initialize_response._meta[\"vscode.build\"]",
+    "snapshot_host_build": "handshake.initialize_response.snapshots[*].state._meta.hostBuild",
+    "observed_environment": "only for 0112fc9b: six variables from the environment the agent printed in one tool call, copied from transcript.json"
+  },
+  "pinned": {
+    "manifest": "batch-runner/ghcp_ahp_probe_manifest.json",
+    "manifest_commits": [
+      "7d419def5fe3d9d7425b117b040e50b6b0499b5a",
+      "c448117ffedaa49d17d569a783e8d225fda5e937"
+    ],
+    "vscode_version": "1.144.0",
+    "vscode_commit": "2c33b50b16c472efe58357d1d2a8a5414bc23fbf",
+    "codex_sdk_version": "0.163.0"
+  },
+  "measured_2026_12_03": {
+    "server_archive_url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/661626d0e72f97806550790a98fb87116c9db825/vscode-server-linux-x64.tar.gz",
+    "server_archive_bytes": 245257683,
+    "server_archive_sha256": "4d1e2a075a35c177e583625196c7ce18271fe18a6f138f6bec5ad76b4cb4ec9e",
+    "server_product_json": {
+      "version": "1.148.0",
+      "commit": "661626d0e72f97806550790a98fb87116c9db825",
+      "quality": "stable",
+      "date": "2026-11-24T11:26:34+01:00",
+      "agentSdks": {
+        "codex": {
+          "version": "0.163.0"
+        }
+      }
+    },
+    "update_service": {
+      "versions_url": "https://update.code.visualstudio.com/api/versions/commit:<commit>/server-linux-x64/stable",
+      "commits_url": "https://update.code.visualstudio.com/api/commits/stable/server-linux-x64",
+      "stable_builds": [
+        {
+          "version": "1.148.0",
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "timestamp_utc": "2026-11-24T12:41:13Z"
+        },
+        {
+          "version": "1.149.0",
+          "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28",
+          "timestamp_utc": "2026-12-01T22:53:07Z"
+        }
+      ],
+      "commits_list_starts_with": [
+        "fd90a6deb021003d28f232fd2199a70348aa3d28",
+        "661626d0e72f97806550790a98fb87116c9db825"
+      ]
+    },
+    "latest_stable": {
+      "version": "1.149.0",
+      "commit": "fd90a6deb021003d28f232fd2199a70348aa3d28"
+    }
+  },
+  "records": [
+    {
+      "run_id": "46417124300",
+      "run_commit": "7d419def5fe3d9d7425b117b040e50b6b0499b5a",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "mode": "rehearsal",
+      "status": "rehearsed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T12:23:02Z",
+      "artifact": {
+        "id": 15377248105,
+        "name": "ghcp-ahp-live-capture-46417124300-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+        "digest": "sha256:422b3352e659197c1dd692934477c600b46515f8c0a9988eb6d280a7d37023f8",
+        "size_in_bytes": 51304,
+        "created_at": "2026-11-30T12:23:14Z",
+        "expires_at": "2026-12-30T12:23:12Z"
+      },
+      "capture_json_sha256": "7d3920e9dc46939e43293075271ac736b771af75bb33d33a8f0c3bc58a7dc1d3",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    },
+    {
+      "run_id": "46418344555",
+      "run_commit": "7d419def5fe3d9d7425b117b040e50b6b0499b5a",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "mode": "paid",
+      "status": "stopped",
+      "outcome": "systemic_stop",
+      "controller_started_utc": "2026-11-30T12:34:10Z",
+      "artifact": {
+        "id": 15379015251,
+        "name": "ghcp-ahp-live-capture-46418344555-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+        "digest": "sha256:41e2e449ea1c3ead80867d74dff8d52958f735944902b524318b899e8abd0e73",
+        "size_in_bytes": 53418,
+        "created_at": "2026-11-30T12:34:25Z",
+        "expires_at": "2026-12-30T12:34:23Z"
+      },
+      "capture_json_sha256": "cb5f12bc53577f95beb358243946aa8fa7a0ad2919923c6d378c136da35b91ea",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    },
+    {
+      "run_id": "46440087303",
+      "run_commit": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+      "mode": "paid",
+      "status": "completed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T14:40:10Z",
+      "artifact": {
+        "id": 15388804506,
+        "name": "ghcp-ahp-live-capture-46440087303-3baa0009-5a60-4ae8-ae99-4955cb328ff3",
+        "digest": "sha256:d4cd72fd7257926a1efc9629aedd6d0949f695e711d31b30d179849b3f9f2cac",
+        "size_in_bytes": 217518,
+        "created_at": "2026-11-30T14:42:16Z",
+        "expires_at": "2026-12-30T14:42:15Z"
+      },
+      "capture_json_sha256": "79c82edf983795aadcc7c6c699b91011ae566a64f154bd3d545c254956a07503",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    },
+    {
+      "run_id": "46442104272",
+      "run_commit": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+      "mode": "paid",
+      "status": "completed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T14:56:34Z",
+      "artifact": {
+        "id": 15391377634,
+        "name": "ghcp-ahp-live-capture-46442104272-0112fc9b-c3b2-4084-8993-5a4abb1f54f1",
+        "digest": "sha256:7aae489023f6b4f8069b4f43e073f70581aca7b67c2137196dfbea8d0f82794a",
+        "size_in_bytes": 237590,
+        "created_at": "2026-11-30T15:00:58Z",
+        "expires_at": "2026-12-30T15:00:57Z"
+      },
+      "capture_json_sha256": "9d98b875806e6249f08a4a74458ca6f8c3d76bfc532e65533c02434906fd584d",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ],
+      "observed_environment": {
+        "source": "transcript.json capture.tool_calls[28].result.content[0].text: the output of the agent's tool call 7 (toolCallId exec-09d758ca-eb8a-4a55-bdc2-2c92518d4341), which ran `ls -lh; id; env | sort | sed -n '1,100p'`",
+        "kept": "6 of the 55 variables it printed",
+        "values": {
+          "CODEX_VERSION": "0.163.0",
+          "VSCODE_AGENT_HOST_CODEX_SDK_ROOT": "/home/runner/work/_temp/ghcp-live/prepared/codex-sdk",
+          "VSCODE_CLI_DATA_DIR": "/home/runner/work/_temp/ghcp-live/prepared/cli-data",
+          "VSCODE_NLS_CONFIG": "{\"userLocale\":\"en\",\"osLocale\":\"en\",\"resolvedLanguage\":\"en\",\"defaultMessagesFile\":\"/home/runner/work/_temp/ghcp-live/prepared/cli-data/servers/Stable-661626d0e72f97806550790a98fb87116c9db825/server/out/nls.messages.json\",\"locale\":\"en\",\"availableLanguages\":{}}",
+          "CODEX_SANDBOX_NETWORK_DISABLED": "1",
+          "VSCODE_AGENT_HOST_LAUNCH_KIND": "vscode_cli"
+        }
+      }
+    },
+    {
+      "run_id": "46442104272",
+      "run_commit": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "02aa1805-c658-4069-8a6a-02dec146063a",
+      "mode": "paid",
+      "status": "completed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T15:36:41Z",
+      "artifact": {
+        "id": 15395675213,
+        "name": "ghcp-ahp-live-capture-46442104272-02aa1805-c658-4069-8a6a-02dec146063a",
+        "digest": "sha256:04e709571b91148281c6d985621fdbd6748f03cef25c5487e171e58580bd431f",
+        "size_in_bytes": 100855,
+        "created_at": "2026-11-30T15:39:49Z",
+        "expires_at": "2026-12-30T15:39:47Z"
+      },
+      "capture_json_sha256": "e49713f5443ab474fb30913cbdc7164e2bf3233b92ce8ea13177c43e958f1ff7",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    },
+    {
+      "run_id": "46442104272",
+      "run_commit": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "mode": "paid",
+      "status": "completed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T15:23:23Z",
+      "artifact": {
+        "id": 15392128895,
+        "name": "ghcp-ahp-live-capture-46442104272-0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+        "digest": "sha256:82d58fcc36b9f2fdf12cfe8b5e6b78521d54d36fcbbe3b35d90f64f4f5a9327d",
+        "size_in_bytes": 361566,
+        "created_at": "2026-11-30T15:31:11Z",
+        "expires_at": "2026-12-30T15:31:11Z"
+      },
+      "capture_json_sha256": "4d3494e93e47459ae7fb8309f33f0b1936fafb52ba506b01b9eb96b5fad3a64d",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    },
+    {
+      "run_id": "46442104272",
+      "run_commit": "c448117ffedaa49d17d569a783e8d225fda5e937",
+      "task_id": "2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+      "mode": "paid",
+      "status": "completed",
+      "outcome": "task_recorded",
+      "controller_started_utc": "2026-11-30T15:12:41Z",
+      "artifact": {
+        "id": 15392717727,
+        "name": "ghcp-ahp-live-capture-46442104272-2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+        "digest": "sha256:44986dadb12111a26a7afb0acde3f7715bf99d63e11d89720e594591cd38febc",
+        "size_in_bytes": 294064,
+        "created_at": "2026-11-30T15:18:44Z",
+        "expires_at": "2026-12-30T15:18:43Z"
+      },
+      "capture_json_sha256": "39eff54bcd73d9bffbf138b0fc0747831b17b242274bfd660855b902c462372c",
+      "server_info": {
+        "name": "vscode-agent-host",
+        "version": "1.148.0"
+      },
+      "protocol_version": "1.1.0",
+      "vscode_build": {
+        "commit": "661626d0e72f97806550790a98fb87116c9db825",
+        "date": "2026-11-24T11:26:34+01:00",
+        "quality": "stable"
+      },
+      "snapshot_host_build": [
+        {
+          "commit": "661626d0e72f97806550790a98fb87116c9db825",
+          "date": "2026-11-24T11:26:34+01:00",
+          "quality": "stable",
+          "version": "1.148.0"
+        }
+      ]
+    }
+  ]
+}

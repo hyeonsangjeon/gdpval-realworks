@@ -13,6 +13,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-03: The `exp043_ghcp_fixed5` sessions ran VS Code agent host 1.148.0 (`661626d0`), not the 1.144.0
+  build (`2c33b50b`) their jobs prepared. When `code agent host` starts, the pinned 1.144.0 CLI downloads the latest
+  stable server and prefers it over the cached one, and 1.148.0 was the latest stable build from 2026-11-24 to
+  2026-12-01. Codex stayed at the pinned 0.163.0. The host build each job reported is kept in
+  `batch-runner/docs/ghcp_live_host_build_records_20261130/`, copied from the seven capture artifacts of runs
+  46417124300 (rehearsal), 46418344555 (paid canary), 46440087303 and 46442104272 before GitHub deletes them on
+  2026-12-30. `tests/test_the_exp043_sessions_ran_a_newer_host_than_the_job_prepared.py` checks those records against
+  the `prepared.json` of the evidence zips in `batch-runner/docs/ghcp_live_probe_records_20261130/`. The harness is
+  unchanged, so a new run still gets whatever stable server is latest (1.149.0 on 2026-12-03).
 - 2026-12-01: The eight evidence artifacts behind the `exp043_ghcp_fixed5` card's LibreOffice line are kept in
   `batch-runner/docs/ghcp_live_probe_records_20261130/`, byte for byte as the Actions API served them, because GitHub
   deletes them on 2026-12-30. They come from runs 46398656135, 46417124300, 46418344555, 46440087303 and 46442104272 of
