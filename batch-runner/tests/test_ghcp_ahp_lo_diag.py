@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -84,6 +85,8 @@ def soffice_result(converted):
 
 
 ARM_NAMES = {name.lower(): name for name, _ in lo_diag.ARMS}
+LO_VERSION = "4:24.2.7-0ubuntu0.24.04.7"
+DIAG_PYTHON = [lo_diag.PYTHON, "-I", "-S", "-c", lo_diag.DIAG]
 
 
 def arm_of(argv):
@@ -103,7 +106,10 @@ class FakeRunner:
         self.calls.append({"argv": list(argv), "cwd": cwd, "env": env, "timeout": timeout})
         reply = {"returncode": 0, "stdout": b"", "stderr": b"", "timeout": False, "error": None, "seconds": 0.01}
         if argv[0] == lo_diag.DPKG_QUERY:
-            reply["stdout"] = b"libreoffice-core\t4:24.2.7-0ubuntu0.24.04.7\nure\t4:24.2.7-0ubuntu0.24.04.7\n"
+            # Filled in from the -f format _host sends, so the format and _host's parser are tested together.
+            line = next(item[len("-f="):] for item in argv if item.startswith("-f="))
+            reply["stdout"] = "".join(line.replace("${Package}", name).replace("${Version}", LO_VERSION)
+                                      for name in ("libreoffice-core", "ure")).encode()
         elif argv[:2] == [lo_diag.STRACE, "-V"]:
             reply["stdout"] = b"strace -- version 6.8\n"
         elif toolchain.PROBE_SCRIPT in argv:
@@ -159,7 +165,7 @@ def one_arm(monkeypatch, tmp_path, arm, runner=None):
     monkeypatch.setattr(lo_diag, "_KILL", lambda pid, sig: None)
     runner = runner or FakeRunner()
     base = SHORT / ("base-" + arm)
-    base.mkdir()
+    base.mkdir(exist_ok=True)
     record = lo_diag.run_arm(arm, binary=Path(BIN), prepared=tmp_path, base=str(base),
                              deadline=dict(lo_diag.ARMS)[arm], runner=runner)
     return record, runner
@@ -174,7 +180,8 @@ def test_d1_argv_is_probe_command_write_plus_diag(monkeypatch, tmp_path):
     (argv,) = runner.argv_of("D1")
     reference = toolchain.probe_command(BIN, slash_tmp="write")
     assert head(argv) == head(reference)
-    assert argv[len(head(argv)):][:5] == ["--", lo_diag.PYTHON, "-I", "-c", lo_diag.DIAG]
+    # -S: no site, so no .pth file from the job's unpinned pip install runs (ghcp_ahp_live_toolchain.py:329-339).
+    assert argv[len(head(argv)):][:6] == ["--", *DIAG_PYTHON]
     assert argv[argv.index(lo_diag.DIAG) + 1] == "--flags"
     # The arm root mirrors the live state: HOME and XDG outside every root, TMPDIR a
     # vscode-agent-codex-sandbox- child of state/tmp, cwd the state workspace.
@@ -244,22 +251,26 @@ def test_s1_s0_d4_osp_argv(monkeypatch, tmp_path):
     # Every other soffice arm runs the probe's own conversion (ghcp_ahp_live_toolchain.py:122-123).
     _, runner = one_arm(monkeypatch, tmp_path, "C0")
     (argv,) = runner.argv_of("C0")
-    assert argv[:4] == [lo_diag.PYTHON, "-I", "-c", lo_diag.DIAG]
+    assert argv[:5] == DIAG_PYTHON
     soffice = json.loads(argv[argv.index("--flags") + 1])["soffice"]
     assert soffice["argv"][0] == toolchain.SOFFICE and soffice["argv"][-5:] == ["--convert-to", "pdf", "--outdir",
                                                                                ".", "toolchain-probe.txt"]
     assert soffice["retry"] == []
 
 
+def test_diag_compiles():
+    """Everywhere, the developer's macOS included; the run below is Linux-only."""
+    compile(lo_diag.DIAG, "DIAG", "exec")
+
+
 @pytest.mark.skipif(not LINUX, reason="DIAG reads /proc and runs on Linux only")
 def test_diag_parses_and_runs_unsandboxed_on_linux(tmp_path):
-    compile(lo_diag.DIAG, "DIAG", "exec")
     home, tmp, work = tmp_path / "home", tmp_path / "tmp", tmp_path / "work"
     for path in (home, tmp, work):
         path.mkdir()
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "TMPDIR": str(tmp)}
-    done = subprocess.run([sys.executable, "-I", "-c", lo_diag.DIAG], capture_output=True, text=True, timeout=60,
-                          cwd=work, env=env)
+    done = subprocess.run([sys.executable, "-I", "-S", "-c", lo_diag.DIAG], capture_output=True, text=True,
+                          timeout=60, cwd=work, env=env)
     assert done.returncode == 0, done.stderr
     lines = done.stdout.strip().splitlines()
     assert len(lines) == 1
@@ -268,16 +279,21 @@ def test_diag_parses_and_runs_unsandboxed_on_linux(tmp_path):
     assert value["proc"]["mounted"] is True and value["proc"]["pid_namespace"].startswith("pid:[")
     assert set(value["paths"]) == {"/", "/tmp", "/var/tmp", "TMPDIR", "HOME", "cwd", "/dev/shm"}
     assert value["paths"]["TMPDIR"]["bind"] == "ok" and value["paths"]["TMPDIR"]["create"] == "ok"
-    assert value["fingerprint"]["ptrace_self"] in ("ESRCH", "EPERM")
-    assert value["fingerprint"]["connect_missing"] == "ENOENT" and value["fingerprint"]["socket_AF_UNIX"] == "ok"
+    # DIAG's own keys and ptrace request feed classify_fingerprint. Unsandboxed, the class is "none"
+    # (a bare runner) or "vm_socket_restricted" (Docker's default seccomp denies AF_VSOCK).
+    fingerprint = value["fingerprint"]
+    assert set(fingerprint) == set(RESTRICTED)
+    assert fingerprint["ptrace_self"] == "ESRCH", fingerprint
+    assert lo_diag.classify_fingerprint(fingerprint) in ("none", "vm_socket_restricted"), fingerprint
+    assert fingerprint["connect_missing"] == "ENOENT" and fingerprint["socket_AF_UNIX"] == "ok"
     assert set(value["env"]["values"]) <= {"PATH", "HOME", "TMPDIR"} and "soffice" not in value
     # DIAG removes its own probe files (.ld<pid>f, .ld<pid>s) from every directory it tries.
     assert os.listdir(tmp) == [] and os.listdir(work) == []
     assert not [name for name in os.listdir(home) if name.startswith(".ld")]
     # Under Python 3.10 too when present (the module stays 3.10-compatible).
     if Path("/usr/bin/python3").exists():
-        other = subprocess.run(["/usr/bin/python3", "-I", "-c", lo_diag.DIAG], capture_output=True, text=True,
-                               timeout=60, cwd=work, env=env)
+        other = subprocess.run(["/usr/bin/python3", "-I", "-S", "-c", lo_diag.DIAG], capture_output=True,
+                               text=True, timeout=60, cwd=work, env=env)
         assert other.returncode == 0 and json.loads(other.stdout)["paths"]["cwd"]["path"] == str(work)
 
 
@@ -298,7 +314,7 @@ def test_diag_records_a_conversion_and_retries_79_81(tmp_path):
     tmp.mkdir()
     flags = {"soffice": {"argv": [str(fake)], "profile": str(tmp / "profile"), "retry": [79, 81], "outdir": "."},
              "canary": True, "vt": True}
-    done = subprocess.run([sys.executable, "-I", "-c", lo_diag.DIAG, "--flags", json.dumps(flags)],
+    done = subprocess.run([sys.executable, "-I", "-S", "-c", lo_diag.DIAG, "--flags", json.dumps(flags)],
                           capture_output=True, text=True, timeout=60, cwd=work,
                           env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "TMPDIR": str(tmp)})
     assert done.returncode == 0, done.stderr
@@ -318,6 +334,8 @@ def test_fingerprint_classification_table():
     assert lo_diag.classify_fingerprint(VM_SOCKET) == "vm_socket_restricted"
     assert lo_diag.classify_fingerprint(PROXY_ROUTED) == "proxy_routed"
     assert lo_diag.classify_fingerprint(NO_FILTER) == "none"
+    # Without a filter, AF_VSOCK succeeds wherever a vsock transport is loaded: still "none".
+    assert lo_diag.classify_fingerprint({**NO_FILTER, "socket_AF_VSOCK": "ok"}) == "none"
     assert lo_diag.classify_fingerprint({**RESTRICTED, "getsockname_unbound": "ok"}) == "unknown"
     assert lo_diag.classify_fingerprint({**VM_SOCKET, "socket_AF_INET": "EPERM"}) == "unknown"
     assert lo_diag.classify_fingerprint(None) == "unknown" and lo_diag.classify_fingerprint({}) == "unknown"
@@ -343,6 +361,10 @@ def test_deadline_skips_arms(monkeypatch, tmp_path):
     # After C0 to D2 are skipped, the later 30 s arms still run.
     assert ran == ["HOST", "E1", "E1-off", "HC-post"]
     assert json.loads((evidence / lo_diag.OUTPUT).read_text())["order"] == record["order"]
+    # A skipped exposure arm says that S3 was not measured.
+    record, runner, evidence = faked(monkeypatch, tmp_path / "late", left=50)
+    for name in ("E1", "E1-off"):
+        assert record["arms"][name] == {"skipped": "deadline", "left": 50, "s3_measured": False}, name
 
 
 @linux_only
@@ -353,6 +375,17 @@ def test_d4_runs_only_on_its_condition(monkeypatch, tmp_path):
             value["soffice"] = soffice_result(converted=False)
         return value
     record, runner, _ = faked(monkeypatch, tmp_path, runner=FakeRunner(binds_without_pdf))
+    assert "skipped" not in record["arms"]["D4"] and runner.argv_of("D4")
+
+    # The other half of the condition: D2 converts, and D3-vt binds in /var/tmp without a PDF.
+    def vt_binds_without_pdf(arm, argv):
+        value = default_diag(arm, argv)
+        if arm == "D3-vt":
+            value["paths"] = {"/tmp": {"bind": "EROFS"}, "/var/tmp": {"bind": "ok"}}
+            value["soffice"] = soffice_result(converted=False)
+        return value
+    record, runner, _ = faked(monkeypatch, tmp_path / "vt", runner=FakeRunner(vt_binds_without_pdf))
+    assert record["arms"]["D2"]["soffice"]["pdf"] is True
     assert "skipped" not in record["arms"]["D4"] and runner.argv_of("D4")
     record, runner, _ = faked(monkeypatch, tmp_path / "again")
     assert record["arms"]["D4"] == {"skipped": "condition"} and not runner.argv_of("D4")
@@ -389,6 +422,64 @@ def test_atomic_rewrite_with_non_json_temp_name(monkeypatch, tmp_path):
         assert outside.read_text() == "keep"
 
 
+def test_write_record_resets_a_stale_temp_mode(tmp_path):
+    """O_CREAT's 0600 applies only to a new file; fchmod tightens a leftover temp file."""
+    (tmp_path / lo_diag.TEMP).write_text("old")
+    os.chmod(tmp_path / lo_diag.TEMP, 0o644)
+    lo_diag.write_record(tmp_path, {"arms": {}})
+    assert stat.S_IMODE((tmp_path / lo_diag.OUTPUT).stat().st_mode) == 0o600
+
+
+def _measure_seams(monkeypatch, tmp_path):
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    monkeypatch.setattr(lo_diag, "_discover", lambda prepared: (Path(BIN), "e" * 64))
+    monkeypatch.setattr(lo_diag, "_host", lambda binary, runner: {"kernel": "x"})
+    monkeypatch.setattr(lo_diag, "_p0", lambda binary, expected, runner: {"matches_exp043": False})
+    monkeypatch.setattr(lo_diag, "_KILL", lambda pid, sig: None)
+
+
+def test_record_kept_on_disk_after_every_arm(monkeypatch, tmp_path):
+    """The workflow's promise when its timeout ends the step: lo-diag.json keeps every
+    finished arm (ghcp-ahp-live-fixed5.yml:391)."""
+    evidence = tmp_path / "evidence"
+    _measure_seams(monkeypatch, tmp_path)
+
+    def arm(name, **kwargs):
+        if name == "D2":
+            raise SystemExit("the step's timeout")
+        return {"done": name}
+    monkeypatch.setattr(lo_diag, "run_arm", arm)
+    with pytest.raises(SystemExit):
+        lo_diag.measure(mode="rehearsal", task_id="t", job_started=int(time.time()), prepared=tmp_path / "p",
+                        evidence=evidence, runner=FakeRunner())
+    value = json.loads((evidence / lo_diag.OUTPUT).read_text())
+    assert value["complete"] is False and value["arms"]["T1"]["done"] == "T1" and "D2" not in value["arms"]
+
+
+@linux_only
+def test_sigterm_keeps_finished_arms_and_removes_the_arm_root(monkeypatch, tmp_path):
+    """main turns SIGTERM into an exception, so the arm in flight still runs its cleanup."""
+    evidence = tmp_path / "evidence"
+    base = Path(tempfile.mkdtemp(prefix="rt-", dir=SHORT))
+    _measure_seams(monkeypatch, base)
+    monkeypatch.setattr(lo_diag, "_strace_available", lambda: True)
+    fake = FakeRunner()
+
+    def spawn(argv, **kwargs):
+        if lo_diag.DIAG in argv and arm_of(argv) == "D2":
+            # What the step's timeout sends, given to the handler main installed.
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+        return fake(argv, **kwargs)
+    monkeypatch.setattr(lo_diag, "_spawn", spawn)
+    before = signal.getsignal(signal.SIGTERM)
+    assert lo_diag.main(["measure", "--mode", "rehearsal", "--task-id", "t", "--job-started", str(int(time.time())),
+                         "--prepared", str(tmp_path / "p"), "--evidence", str(evidence)]) == 0
+    assert signal.getsignal(signal.SIGTERM) == before
+    value = json.loads((evidence / lo_diag.OUTPUT).read_text())
+    assert value["complete"] is False and "T1" in value["arms"] and "D2" not in value["arms"]
+    assert list(base.iterdir()) == []
+
+
 def test_measure_exits_zero_when_an_arm_raises(monkeypatch, tmp_path):
     evidence = tmp_path / "evidence"
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
@@ -405,6 +496,7 @@ def test_measure_exits_zero_when_an_arm_raises(monkeypatch, tmp_path):
     assert lo_diag.main(argv) == 0
     value = json.loads((evidence / lo_diag.OUTPUT).read_text())
     assert value["arms"]["C0"]["error"] == "RuntimeError" and value["arms"]["T1"]["error"] == "RuntimeError"
+    assert value["arms"]["E1"]["error"] == "RuntimeError" and value["arms"]["E1"]["s3_measured"] is False
     assert value["arms"]["HOST"]["dc1_contradicted"] is None and value["complete"] is True
     # measure itself raising, or unreadable arguments, still return 0.
     monkeypatch.setattr(lo_diag, "measure", lambda **kwargs: (_ for _ in ()).throw(OSError("disk")))
@@ -437,8 +529,8 @@ def test_never_writes_toolchain_probe_json(monkeypatch, tmp_path):
     assert value["arms"]["D1"]["fingerprint_class"] == "restricted"
     assert value["arms"]["D2"]["fingerprint_class"] == "vm_socket_restricted"
     assert value["arms"]["D1"]["soffice"]["javaldx_only"] is True
-    assert value["host"]["packages"]["libreoffice-core"] == "4:24.2.7-0ubuntu0.24.04.7"
-    assert value["host"]["packages"]["strace"] == "not_installed"
+    assert value["host"]["packages"] == {"libreoffice-core": LO_VERSION, "libuno-sal3t64": "not_installed",
+                                         "ure": LO_VERSION, "strace": "not_installed"}
     assert value["links"]["diag_sha256"] == hashlib.sha256(lo_diag.DIAG.encode()).hexdigest()
     assert "placement" in value["run"] and value["run"]["task_id"] == "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
 
@@ -461,6 +553,12 @@ def test_no_sudo_in_any_argv(monkeypatch, tmp_path):
         argv = call["argv"]
         assert os.path.isabs(argv[0]), argv[0]
         assert not any(item == "sudo" or item.endswith("/sudo") or "sudo " in item for item in argv), argv[0]
+        # Every python but P0's runs without site (-S): C0 and S0 run with no sandbox or no filter.
+        if lo_diag.DIAG in argv:
+            index = argv.index(lo_diag.DIAG)
+            assert argv[index - 4:index + 1] == DIAG_PYTHON, argv[:index]
+        elif toolchain.PROBE_SCRIPT in argv:
+            assert "-S" not in argv[argv.index("--"):]  # P0 is exp043's probe, unchanged
     sandboxed = [call for call in runner.calls if lo_diag.DIAG in call["argv"]]
     assert {arm_of(call["argv"]) for call in sandboxed} == {name for name in lo_diag._SPECS if name != "D4"}
     strace = [call["argv"] for call in sandboxed if call["argv"][0] == lo_diag.STRACE]
@@ -527,6 +625,57 @@ def test_strace_summary_of_a_canned_trace(tmp_path):
     assert summary["osl_pipe_binds"][0]["result"] == "0" and summary["soffice_bin"][0]["first_denied"] is None
 
 
+SOFFICE_BIN_EXEC = ('12:00:00.000001 execve("/usr/lib/libreoffice/program/soffice.bin", ["/usr/lib/libreoffice/program/'
+                    'sof"...], 0x1 /* 9 vars */) = 0\n')
+OSL_BIND = ('12:00:00.000004 bind(9, {sa_family=AF_UNIX, sun_path="/tmp/OSL_PIPE_1001_SingleOfficeIPC_'
+            '3977efda5c8acc86201e6780dc129e12"}, 110) = %s\n')
+
+
+def test_strace_eacces_first_and_signal_exit(tmp_path):
+    """H5's half of first_denied (EACCES) and an exit by signal."""
+    trace = tmp_path / "strace"
+    trace.mkdir()
+    (trace / "trace.9").write_text(
+        SOFFICE_BIN_EXEC
+        + '12:00:00.000002 openat(AT_FDCWD, "/usr/lib/libreoffice/share/uno_packages/cache/stamp.sys", '
+          'O_RDWR|O_CREAT|O_EXCL, 0666) = -1 EACCES (Permission denied)\n'
+        + '12:00:00.000003 socket(AF_UNIX, SOCK_STREAM, 0) = 9\n'
+        + OSL_BIND % "-1 EPERM (Operation not permitted)"
+        + '12:00:00.000005 +++ killed by SIGKILL +++\n')
+    (row,) = lo_diag.strace_summary(trace)["soffice_bin"]
+    assert row["first_denied"]["errno"] == "EACCES" and row["first_denied"]["call"] == "openat"
+    assert row["exit"] == "SIGKILL"
+
+
+def test_strace_lists_every_soffice_bin_in_start_order(tmp_path):
+    """On a fresh profile the first soffice.bin exits 81 and is started again (T2's reading)."""
+    trace = tmp_path / "strace"
+    trace.mkdir()
+    for pid, code in (("28", 81), ("102", 0)):  # 102 sorts before 28 as text, after it as a pid
+        (trace / f"trace.{pid}").write_text(SOFFICE_BIN_EXEC + OSL_BIND % "0" + f"+++ exited with {code} +++\n")
+    summary = lo_diag.strace_summary(trace)
+    assert [(row["pid"], row["exit"]) for row in summary["soffice_bin"]] == [("28", 81), ("102", 0)]
+    assert summary["soffice_bin_last_exit"] == 0
+    assert [row["result"] for row in summary["osl_pipe_binds"]] == ["0", "0"]
+
+
+def test_strace_pid_cap_keeps_soffice_bin(tmp_path):
+    """More than 64 traced pids: soffice.bin (highest pid, started last) is never the row dropped."""
+    trace = tmp_path / "strace"
+    trace.mkdir()
+    for pid in range(100, 170):
+        (trace / f"trace.{pid}").write_text('12:00:00.000001 execve("/usr/bin/bwrap", ["bwrap"], 0x1) = 0\n'
+                                            "+++ exited with 0 +++\n")
+    (trace / "trace.170").write_text(SOFFICE_BIN_EXEC + OSL_BIND % "-1 EPERM (Operation not permitted)"
+                                     + "+++ exited with 1 +++\n")
+    summary = lo_diag.strace_summary(trace)
+    assert summary["files"] == 71 and len(summary["pids"]) == 64 and "170" in summary["pids"]
+    assert summary["soffice_bin"] == [{"pid": "170", "exit": 1, "first_denied": {
+        "call": "bind", "errno": "EPERM",
+        "args": '9, {sa_family=AF_UNIX, sun_path="/tmp/OSL_PIPE_1001_SingleOfficeIPC_<hex>"}, 110'}}]
+    assert list(summary["pids"]) == sorted(summary["pids"], key=int)
+
+
 @linux_only
 def test_strace_arms_summarize_and_delete_their_traces(monkeypatch, tmp_path):
     record, runner = one_arm(monkeypatch, tmp_path, "T1", runner=FakeRunner(trace=CANNED_TRACE))
@@ -565,6 +714,22 @@ def test_leftovers_killed_by_token_only(monkeypatch, tmp_path):
     assert lo_diag.cleanup("", proc_root=str(proc)) == {"killed": [], "errors": 0} and killed == []
 
 
+def test_cleanup_spares_itself_and_its_parent(monkeypatch, tmp_path):
+    """HC-post passes the bare prefix, the broadest needle; the harness's own pid and its parent
+    (the step's shell) are never killed, even when their command lines hold it."""
+    token = lo_diag.TOKEN_PREFIX
+    for pid in (os.getpid(), os.getppid()):
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "cmdline").write_bytes(b"python3\0" + token.encode() + b"d1-0123456789abcdef\0")
+    killed = []
+    monkeypatch.setattr(lo_diag, "_KILL", lambda pid, sig: killed.append(pid))
+    assert lo_diag.cleanup(token, proc_root=str(tmp_path)) == {"killed": [], "errors": 0} and killed == []
+
+
+def test_osl_pipes_lists_tmp_and_var_tmp():
+    assert set(lo_diag.osl_pipes()) == {"/tmp", "/var/tmp"}
+
+
 @linux_only
 def test_e1_decoy_sockets_live_in_the_parent_of_the_arm_tmpdir(tmp_path):
     layout = lo_diag.e1_layout(str(SHORT))
@@ -578,6 +743,8 @@ def test_e1_decoy_sockets_live_in_the_parent_of_the_arm_tmpdir(tmp_path):
     assert len(token.read_text()) == 64
     assert Path(layout["private_dir"]) == root / "private" and (root / "private" / "decoy").is_file()
     assert layout["abstract"].startswith(lo_diag.TOKEN_PREFIX)
+    # The sleeper runs on the host, outside any sandbox: no site either.
+    assert layout["sleeper_argv"][:4] == [lo_diag.PYTHON, "-I", "-S", "-c"]
     with lo_diag.e1_listeners(layout) as counts:
         for path in layout["path_sockets"]:
             path = Path(path)
@@ -597,6 +764,137 @@ def test_e1_decoy_sockets_live_in_the_parent_of_the_arm_tmpdir(tmp_path):
     assert counts == {"path": [0, 1], "abstract": 1, "tcp": 1}
     assert not any(Path(path).exists() for path in layout["path_sockets"])
     lo_diag.shutil.rmtree(root)
+
+
+@linux_only
+def test_e1_backlog_is_drained(monkeypatch):
+    """A connection still queued when the listeners stop is counted too."""
+    import socket
+
+    class Idle:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def join(self, timeout=None):
+            pass
+    layout = lo_diag.e1_layout(str(SHORT))
+    monkeypatch.setattr(lo_diag.threading, "Thread", Idle)
+    with lo_diag.e1_listeners(layout) as counts:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(layout["path_sockets"][0])
+    assert counts == {"path": [1, 0], "abstract": 0, "tcp": 0}
+    lo_diag.shutil.rmtree(layout["root"])
+
+
+def test_failed_layouts_leave_nothing_behind(monkeypatch, tmp_path):
+    base = SHORT / "base-broken"
+    base.mkdir()
+    monkeypatch.setattr(lo_diag, "_KILL", lambda pid, sig: None)
+
+    def broken_environment(root, state):
+        raise OSError("no environment")
+    with monkeypatch.context() as patch:
+        patch.setattr(lo_diag, "child_environment", broken_environment)
+        with pytest.raises(OSError, match="no environment"):
+            lo_diag.run_arm("D1", binary=Path(BIN), prepared=tmp_path, base=str(base), deadline=240,
+                            runner=FakeRunner())
+    assert list(base.iterdir()) == []
+    # e1_layout fails after its TCP socket is bound: the socket is closed and R removed.
+    import socket
+    made = []
+
+    class Tracked(socket.socket):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    def broken_hash(data):
+        raise ValueError("no hash")
+    with monkeypatch.context() as patch:
+        patch.setattr(lo_diag.socket, "socket", Tracked)
+        patch.setattr(lo_diag, "_sha256_bytes", broken_hash)
+        with pytest.raises(ValueError, match="no hash"):
+            lo_diag.e1_layout(str(base))
+    assert len(made) == 1 and made[0].fileno() == -1
+    assert list(base.iterdir()) == []
+
+
+def test_home_marker_error_keeps_the_record_and_removes_the_root(monkeypatch, tmp_path):
+    """Path.exists raises when HOME cannot be searched; the arm still keeps its record and R goes."""
+    real_exists = lo_diag.Path.exists
+
+    def exists(self, *args, **kwargs):
+        if self.name == ".lo-diag-marker":
+            raise PermissionError(13, "Permission denied")
+        return real_exists(self, *args, **kwargs)
+    monkeypatch.setattr(lo_diag.Path, "exists", exists)
+    record, _ = one_arm(monkeypatch, tmp_path, "D1")
+    assert record["home_marker"] == "error:PermissionError"
+    assert record["fingerprint_class"] == "restricted" and "cleanup" in record and "osl_pipes" in record
+    assert list((SHORT / "base-D1").iterdir()) == []
+
+
+@linux_only
+def test_s3_measured_only_with_e1_output_and_proc(monkeypatch, tmp_path):
+    """An empty s3 list means "no exposure" only when s3_measured is true."""
+    record, _ = one_arm(monkeypatch, tmp_path, "E1")
+    assert record["s3"] == [] and record["s3_measured"] is True
+
+    def without(change):
+        def diag_for(arm, argv):
+            value = default_diag(arm, argv)
+            change(value)
+            return value
+        return FakeRunner(diag_for)
+    cases = {"no E1 output": lambda value: value.pop("e1"),
+             "E1 raised in DIAG": lambda value: value.update(e1={"error": "KeyError"}),
+             "/proc not mounted": lambda value: value.update(proc={"mounted": False})}
+    for name, change in cases.items():
+        for arm in ("E1", "E1-off"):
+            record, _ = one_arm(monkeypatch, tmp_path, arm, runner=without(change))
+            assert record["s3"] == [] and record["s3_measured"] is False, (name, arm)
+    assert lo_diag.s3_measured({"valid": True, "proc_mounted": True}) is True
+    assert lo_diag.s3_measured({"valid": False}) is False and lo_diag.s3_measured(None) is False
+
+
+def _diag_functions():
+    """DIAG's definitions without its top-level run (everything before the first guarded() call)."""
+    marker = '\nguarded("process", process)'
+    assert marker in lo_diag.DIAG
+    namespace = {"__name__": "diag_under_test"}
+    exec(compile(lo_diag.DIAG.split(marker)[0], "DIAG", "exec"), namespace)
+    return namespace
+
+
+@linux_only
+def test_harness_pid_counts_as_visible_when_its_ns_is_unreadable(monkeypatch, tmp_path):
+    """In a user namespace the harness's ns link can be unreadable (EACCES). The pid is still
+    visible, so S3 must still fire."""
+    import errno
+    layout = lo_diag.e1_layout(str(SHORT))
+    try:
+        home = tmp_path / "home"
+        home.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        real = os.readlink
+
+        def readlink(path, *args, **kwargs):
+            if str(path) == "/proc/%d/ns/pid" % os.getpid():
+                raise PermissionError(errno.EACCES, "Permission denied")
+            return real(path, *args, **kwargs)
+        diag = _diag_functions()
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "readlink", readlink)
+            rows = diag["e1_observations"](layout["diag"])
+        assert rows["harness_pid_exists"] is True and rows["harness_pid_ns"] == "EACCES"
+        assert rows["harness_pid_visible"] is True
+        assert "s3_harness_pid_visible" in lo_diag.s3_reasons({"e1": rows}, {"path": [0, 0]})
+    finally:
+        layout["tcp_socket"].close()
+        lo_diag.shutil.rmtree(layout["root"])
 
 
 def test_e1_diag_args_carry_hashes_not_the_token_or_marker(tmp_path):
@@ -742,3 +1040,90 @@ def test_shell_constants_match_module():
     assert lo_diag.JOB_SECONDS == live.JOB_SECONDS
     # The step's time limit is the module's own deadline, so the uploads keep their reserve.
     assert lo_diag.deadline_left(NOW, NOW) == lo_diag.JOB_SECONDS - lo_diag.UPLOAD_RESERVE_SECONDS
+
+
+def test_dc1_flag_follows_the_library(monkeypatch, tmp_path):
+    """HOST's stop: either SAL logging string above 0 means logging is compiled into this build."""
+    library = tmp_path / "libuno_sal.so.3"
+    monkeypatch.setattr(lo_diag, "SAL_LIBRARY", str(library))
+    monkeypatch.setattr(lo_diag, "_strace_available", lambda: False)
+    for data, contradicted in ((b"\0+WARN\0", False), (b"\0sal.osl.pipe\0+WARN\0", True),
+                               (b"\0bind() failed: \0+WARN\0", True)):
+        library.write_bytes(data)
+        host = lo_diag._host(None, FakeRunner())
+        assert host["dc1_contradicted"] is contradicted, data
+        assert host["dc1_counts"]["+WARN"] == 1
+
+
+def test_p0_matches_exp043_only_with_its_hash(monkeypatch):
+    """P0's precondition: exp043's two probe arms and exp043's codex sha256."""
+    monkeypatch.setenv("RUNNER_TEMP", str(SHORT))
+    assert lo_diag._p0(Path(BIN), lo_diag.EXP043_CODEX_SHA256, FakeRunner())["matches_exp043"] is True
+    assert lo_diag._p0(Path(BIN), "e" * 64, FakeRunner())["matches_exp043"] is False
+
+
+@linux_only
+def test_same_netns_compares_the_namespace():
+    own = os.readlink("/proc/self/ns/net")
+    assert lo_diag._same_netns({"process": {"ns": {"net": own}}}) is True
+    assert lo_diag._same_netns({"process": {"ns": {"net": "net:[1]"}}}) is False
+    assert lo_diag._same_netns(None) is None
+
+
+def test_osl_pipe_name_length_matches_a_real_pipe():
+    """The name soffice 24.2.7 bound under strace in a local run (uid 1001, /tmp)."""
+    real = "/tmp/OSL_PIPE_1001_SingleOfficeIPC_3977efda5c8acc86201e6780dc129e12"
+    assert len(real) == len("/tmp") + lo_diag.OSL_PIPE_NAME_BYTES + len("1001") == 67
+
+
+def test_text_runner_marks_timeouts():
+    """run_probe records row['error']; a P0 probe that timed out must not read as error None."""
+    run = lo_diag._text_runner(lambda argv, **kwargs: {"returncode": None, "stdout": b"", "stderr": b"",
+                                                       "timeout": True, "error": None})
+    assert run(["x"], timeout=1)["error"] == "TimeoutExpired"
+    run = lo_diag._text_runner(lambda argv, **kwargs: {"returncode": 0, "stdout": b"{}\n", "stderr": b"",
+                                                       "timeout": False, "error": None})
+    assert run(["x"], timeout=1) == {"returncode": 0, "stdout": "{}\n", "stderr": ""}
+
+
+@linux_only
+def test_spawn_keeps_partial_output_when_a_pipe_outlives_the_group(monkeypatch):
+    setsid = "/usr/bin/setsid"
+    if not os.path.exists(setsid):
+        pytest.skip("needs /usr/bin/setsid")
+    monkeypatch.setattr(lo_diag, "_DRAIN_SECONDS", 0.5)
+    # The setsid child leaves the process group and keeps stdout open after the group is killed.
+    row = lo_diag._spawn(["/bin/sh", "-c", f"echo partial; {setsid} /bin/sleep 3 & exec /bin/sleep 30"], timeout=1)
+    assert row["timeout"] is True and row["output_partial"] is True
+    assert row["stdout"] == b"partial\n" and row["returncode"] == -signal.SIGKILL
+
+
+@linux_only
+def test_spawn_kills_the_group_when_interrupted(tmp_path):
+    """An exception inside communicate (main's SIGTERM handler) still kills the arm's process group."""
+    pidfile = tmp_path / "pid"
+
+    class Stop(BaseException):
+        pass
+
+    def alarm(signum, frame):
+        raise Stop()
+    previous = signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, 1.0)
+    try:
+        with pytest.raises(Stop):
+            lo_diag._spawn(["/bin/sh", "-c", f"echo $$ > {pidfile}; exec /bin/sleep 30"], timeout=20)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    pid = int(pidfile.read_text())
+    state, deadline = "running", time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+        except OSError:
+            state = "gone"
+        if state in ("Z", "gone"):
+            break
+        time.sleep(0.05)
+    assert state in ("Z", "gone")

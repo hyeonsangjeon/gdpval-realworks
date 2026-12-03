@@ -491,12 +491,8 @@ def test_paid_jobs_never_run_the_diagnostics_steps():
                 assert "inputs.mode == 'rehearsal'" in condition and "||" not in condition, step["name"]
                 assert "paid" not in condition
     assert found == [STRACE_STEP, LO_DIAG_STEP]
-    # The paid path's probe step is unchanged: same command, no mode, no new argument.
+    # The paid path's probe step runs in every mode and never starts the diagnostics. Its exact
+    # text is not pinned here: a later change adds its --mode and --network literals.
     probe = steps("task")[PROBE_STEP]
-    assert "if" not in probe and probe["run"] == (
-        "set -euo pipefail\n"
-        "umask 077\n"
-        "/usr/bin/timeout --signal=TERM --kill-after=10s 300s \\\n"
-        "  '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \\\n"
-        '    --prepared "$RUNNER_TEMP/ghcp-live/prepared" \\\n'
-        '    --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"\n')
+    assert "if" not in probe and "ghcp_ahp_live_toolchain.py probe" in probe["run"]
+    assert "lo_diag" not in probe["run"] and "strace" not in probe["run"]

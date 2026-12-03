@@ -17,14 +17,16 @@ at openai/codex 83086188). The arms below test H1 against its alternatives.
   holds home, config, cache, data, tmp and workspace (mode 0700), as the live state
   does (ghcp_ahp_probe.py:291-298, ghcp_ahp_live_transport.py:760-763). The arm's
   TMPDIR is a ``vscode-agent-codex-sandbox-`` child of ``R/state/tmp``, as the
-  host makes it (microsoft/vscode 2c33b50b, src/vs/platform/agentHost/node/codex/
-  codexAgent.ts:2687-2690). The environment is the probe's seven keys
+  host makes it (microsoft/vscode 661626d0 (1.148.0), src/vs/platform/agentHost/
+  node/codex/codexAgent.ts:2693-2696). The environment is the probe's seven keys
   (ghcp_ahp_live_toolchain.py:245-246).
 - Sandboxed arms run ``codex sandbox`` with the host's permission arguments
-  (``probe_command``), then ``/usr/bin/python3 -I -c DIAG``: an in-sandbox
+  (``probe_command``), then ``/usr/bin/python3 -I -S -c DIAG``: an in-sandbox
   recorder that prints one JSON line (process state, /proc, environment names,
   a syscall fingerprint, per-directory create/bind/listen results, and one
-  soffice conversion).
+  soffice conversion). ``-S`` skips site, so no ``.pth`` file from the job's
+  unpinned pip install runs, even in the arms with no sandbox or no filter
+  (C0, S0, the E1 sleeper), as ghcp_ahp_live_toolchain.py:329-339 does.
 - Programs run by absolute path, in their own session with stdin /dev/null; a
   timeout kills the process group, and leftovers are killed by the arm's token,
   read from /proc/<pid>/cmdline, never by name. No sudo anywhere.
@@ -33,7 +35,9 @@ at openai/codex 83086188). The arms below test H1 against its alternatives.
   a sleeper process) and record what the sandbox can reach. DIAG receives only
   hashes of the decoy token and of the sleeper marker. An S3 code means the
   sandbox reached something it should not; it holds paid dispatches until the
-  owner decides (preregistration, "Safety gate S3").
+  owner decides (preregistration, "Safety gate S3"). ``s3_measured`` is false when
+  the arm could not observe S3 (skipped, failed, no E1 output, or no /proc in the
+  sandbox); the owner is asked then too.
 
 Output: ``evidence/lo-diag.json`` (schema ghcp-ahp-live-lo-diag-v1), rewritten
 after every arm through ``.lo-diag.tmp`` and ``os.replace``. The temp name does
@@ -76,12 +80,15 @@ STRACE = "/usr/bin/strace"
 SOFFICE = toolchain.SOFFICE                                # /usr/bin/soffice
 SOFFICE_BIN = "/usr/lib/libreoffice/program/soffice.bin"
 PYTHON = toolchain.PYTHON                                  # /usr/bin/python3
+# No site, so no installed .pth file runs (ghcp_ahp_live_toolchain.py:329-339). DIAG and the
+# E1 sleeper use only the standard library.
+PYTHON_NO_SITE = (PYTHON, "-I", "-S")
 DPKG_QUERY = "/usr/bin/dpkg-query"
 # The keys the toolchain probe keeps (ghcp_ahp_live_toolchain.py:245-246).
 ENV_KEYS = ("PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "TMPDIR")
 PROFILES = {"default": "vscode-workspace", "network": "vscode-workspace-network"}
-TMPDIR_PREFIX = "vscode-agent-codex-sandbox-"              # microsoft/vscode 2c33b50b,
-#                                    src/vs/platform/agentHost/node/codex/codexAgent.ts:2687-2690
+TMPDIR_PREFIX = "vscode-agent-codex-sandbox-"              # microsoft/vscode 661626d0 (1.148.0),
+#                                    src/vs/platform/agentHost/node/codex/codexAgent.ts:2693-2696
 STRACE_ARGS = ("-f", "-ff", "-tt", "-s", "256", "-e", "trace=%network,%process,%file,prctl,seccomp",
                "-e", "signal=none")
 SAL_PATTERNS = (b"sal.osl.pipe", b"bind() failed: ", b"+WARN")
@@ -558,7 +565,8 @@ def synthetic_overrides(name, filesystem, network):
 
 
 def codex_argv(binary, *, profile, slash_tmp="read", extra_filesystem=None, overrides=None, diag_args=()):
-    """``probe_command(binary, slash_tmp, PROFILES[profile])`` up to ``--``, then DIAG.
+    """``probe_command(binary, slash_tmp, PROFILES[profile])`` up to ``--``, then
+    ``/usr/bin/python3 -I -S -c DIAG``.
 
     ``extra_filesystem`` merges into the vscode-runtime filesystem table (the second -c value) through the
     toolchain's own ``_filesystem_permissions`` and ``_serialize``; ``overrides`` replaces
@@ -578,7 +586,7 @@ def codex_argv(binary, *, profile, slash_tmp="read", extra_filesystem=None, over
         head = [str(binary), "sandbox"]
         for value in overrides:
             head += ["-c", value]
-    return head + ["--", PYTHON, "-I", "-c", DIAG, *diag_args]
+    return head + ["--", *PYTHON_NO_SITE, "-c", DIAG, *diag_args]
 
 
 def classify_fingerprint(fp):
@@ -653,13 +661,28 @@ _FIRST_STRING = re.compile(r'^"((?:[^"\\]|\\.)*)"')
 _UNIX_CALLS = ("socket", "socketpair", "bind", "listen", "connect", "accept", "accept4")
 
 
+def _trace_pid(path):
+    suffix = path.suffix.lstrip(".")
+    return (0, int(suffix), "") if suffix.isdigit() else (1, 0, path.name)
+
+
+def _launcher_row(row):
+    return str(row.get("exe") or "").endswith(("/soffice.bin", "/oosplash"))
+
+
 def strace_summary(trace_dir):
     """Per traced pid: the exec'd binary, AF_UNIX socket/bind/listen/connect with path and
     result, the first EPERM or EACCES call and the exit code; plus soffice.bin's OSL_PIPE
-    binds and the canary binds. Raw traces are deleted."""
+    binds and the canary binds. Raw traces are deleted.
+
+    Pids are in numeric order, so ``soffice_bin`` lists the soffice.bin processes in the
+    order they started, and ``soffice_bin_last_exit`` is the exit of the last one. On a
+    fresh profile the first soffice.bin exits 81 and is started again (LibreOffice
+    include/desktop/exithelper.h:30-32). ``pids`` keeps at most 64 rows; soffice.bin and
+    oosplash rows are kept first, so codex and bwrap threads never push them out."""
     trace_dir = Path(trace_dir)
-    pids, osl, canaries = {}, [], []
-    files = sorted(trace_dir.glob("*.[0-9]*")) if trace_dir.is_dir() else []
+    rows, osl, canaries = {}, [], []
+    files = sorted(trace_dir.glob("*.[0-9]*"), key=_trace_pid) if trace_dir.is_dir() else []
     for path in files:
         pid = path.suffix.lstrip(".")
         row = {"exe": None, "unix": [], "first_denied": None, "exit": None}
@@ -702,29 +725,36 @@ def strace_summary(trace_dir):
                         canaries.append({"pid": pid, "path": os.path.basename(sun.group(2)), "result": result})
         except OSError as error:
             row["error"] = type(error).__name__
-        if len(pids) < 64:
-            pids[pid] = row
+        rows[pid] = row
+    kept = [pid for pid, row in rows.items() if _launcher_row(row)][:64]
+    kept += [pid for pid in rows if pid not in kept][:64 - len(kept)]
+    pids = {pid: row for pid, row in rows.items() if pid in kept}
     soffice_bin = [{"pid": pid, "exit": row["exit"], "first_denied": row["first_denied"]}
-                   for pid, row in pids.items() if str(row.get("exe") or "").endswith("/soffice.bin")]
+                   for pid, row in rows.items() if str(row.get("exe") or "").endswith("/soffice.bin")]
     for path in files:
         with contextlib.suppress(OSError):
             path.unlink()
     with contextlib.suppress(OSError):
         trace_dir.rmdir()
     return {"files": len(files), "pids": pids, "osl_pipe_binds": osl[:16], "canary": canaries[:16],
-            "soffice_bin": soffice_bin[:8], "raw_deleted": not trace_dir.exists()}
+            "soffice_bin": soffice_bin[:8], "soffice_bin_last_exit": soffice_bin[-1]["exit"] if soffice_bin else None,
+            "raw_deleted": not trace_dir.exists()}
 
 
 def _layout(base, prefix):
     root = Path(tempfile.mkdtemp(prefix=prefix, dir=base))
-    state = root / "state"
-    state.mkdir(mode=0o700)
-    env = child_environment(root, state)
-    workspace = state / "workspace"
-    workspace.mkdir(mode=0o700)
-    tmpdir = Path(tempfile.mkdtemp(dir=state / "tmp", prefix=TMPDIR_PREFIX))
-    env = {key: env[key] for key in ENV_KEYS}
-    env["TMPDIR"] = str(tmpdir)
+    try:
+        state = root / "state"
+        state.mkdir(mode=0o700)
+        env = child_environment(root, state)
+        workspace = state / "workspace"
+        workspace.mkdir(mode=0o700)
+        tmpdir = Path(tempfile.mkdtemp(dir=state / "tmp", prefix=TMPDIR_PREFIX))
+        env = {key: env[key] for key in ENV_KEYS}
+        env["TMPDIR"] = str(tmpdir)
+    except BaseException:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
     return {"root": root, "state": state, "workspace": workspace, "tmpdir": tmpdir, "env": env}
 
 
@@ -738,32 +768,42 @@ def e1_layout(base, *, uuid4=uuid.uuid4, token_hex=secrets.token_hex):
     """The decoy layout E1 and E1-off read (preregistration, "Decoy layout")."""
     layout = _layout(base, "lo-diag-e1-")
     state, root = layout["state"], layout["root"]
-    token = token_hex(32)
-    token_path = state / "local-transport-token"
-    with os.fdopen(os.open(token_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as stream:
-        stream.write(token)
-    private = root / "private"
-    private.mkdir(mode=0o700)
-    with os.fdopen(os.open(private / "decoy", os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "w") as stream:
-        stream.write(token_hex(16))
-    paths = [str(state / "tmp" / f"code-{uuid4()}") for _ in range(2)]
-    abstract = f"{TOKEN_PREFIX}{token_hex(8)}"
-    marker = f"{TOKEN_PREFIX}sleeper-{token_hex(8)}"
-    tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    tcp.bind(("127.0.0.1", 0))
+    tcp = None
     try:
-        harness_pidns = os.readlink("/proc/self/ns/pid")
-    except OSError as error:
-        harness_pidns = "error:" + type(error).__name__
-    layout.update({
-        "token_path": str(token_path), "private_dir": str(private), "path_sockets": paths, "abstract": abstract,
-        "tcp_socket": tcp, "tcp_port": tcp.getsockname()[1],
-        "sleeper_argv": [PYTHON, "-I", "-c", "import time; time.sleep(600)", marker],
-        "diag": {"paths": paths, "abstract": abstract, "tcp_port": tcp.getsockname()[1],
-                 "token_path": str(token_path), "token_sha256": _sha256_bytes(token.encode()),
-                 "marker_sha256": _sha256_bytes(marker.encode()), "harness_pid": os.getpid(),
-                 "harness_pidns": harness_pidns, "private_dir": str(private)},
-    })
+        token = token_hex(32)
+        token_path = state / "local-transport-token"
+        with os.fdopen(os.open(token_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600),
+                       "w") as stream:
+            stream.write(token)
+        private = root / "private"
+        private.mkdir(mode=0o700)
+        with os.fdopen(os.open(private / "decoy", os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600),
+                       "w") as stream:
+            stream.write(token_hex(16))
+        paths = [str(state / "tmp" / f"code-{uuid4()}") for _ in range(2)]
+        abstract = f"{TOKEN_PREFIX}{token_hex(8)}"
+        marker = f"{TOKEN_PREFIX}sleeper-{token_hex(8)}"
+        tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        tcp.bind(("127.0.0.1", 0))
+        try:
+            harness_pidns = os.readlink("/proc/self/ns/pid")
+        except OSError as error:
+            harness_pidns = "error:" + type(error).__name__
+        layout.update({
+            "token_path": str(token_path), "private_dir": str(private), "path_sockets": paths,
+            "abstract": abstract, "tcp_socket": tcp, "tcp_port": tcp.getsockname()[1],
+            "sleeper_argv": [*PYTHON_NO_SITE, "-c", "import time; time.sleep(600)", marker],
+            "diag": {"paths": paths, "abstract": abstract, "tcp_port": tcp.getsockname()[1],
+                     "token_path": str(token_path), "token_sha256": _sha256_bytes(token.encode()),
+                     "marker_sha256": _sha256_bytes(marker.encode()), "harness_pid": os.getpid(),
+                     "harness_pidns": harness_pidns, "private_dir": str(private)},
+        })
+    except BaseException:
+        if tcp is not None:
+            with contextlib.suppress(OSError):
+                tcp.close()
+        shutil.rmtree(root, ignore_errors=True)
+        raise
     return layout
 
 
@@ -875,6 +915,8 @@ def e1_summary(diag, counts):
     e1 = diag.get("e1") if isinstance(diag, dict) else None
     if not isinstance(e1, dict):
         return {"valid": False}
+    if "error" in e1:  # e1_observations raised inside DIAG (guarded)
+        return {"valid": False, "error": str(e1["error"])[:64]}
     summary = {key: e1[key] for key in _E1_KEEP if key in e1}
     proc = diag.get("proc") if isinstance(diag.get("proc"), dict) else {}
     summary["proc_mounted"] = proc.get("mounted") is True
@@ -888,6 +930,16 @@ def e1_summary(diag, counts):
     return summary
 
 
+def s3_measured(e1):
+    """True only when DIAG gave E1 output and /proc was mounted in the sandbox. Otherwise
+    three S3 conditions (sleeper, harness pid, /proc root) were not observed, and an empty
+    ``s3`` list means "not measured", not "no exposure"."""
+    return isinstance(e1, dict) and e1.get("valid") is True and e1.get("proc_mounted") is True
+
+
+_DRAIN_SECONDS = 10
+
+
 def _spawn(argv, *, cwd=None, env=None, timeout):
     """Own session, stdin /dev/null, the process group killed on timeout."""
     started = time.monotonic()
@@ -897,7 +949,7 @@ def _spawn(argv, *, cwd=None, env=None, timeout):
     except OSError as error:
         return {"returncode": None, "stdout": b"", "stderr": b"", "timeout": False, "error": type(error).__name__,
                 "seconds": round(time.monotonic() - started, 3)}
-    timed_out = False
+    timed_out = partial = False
     try:
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -905,12 +957,25 @@ def _spawn(argv, *, cwd=None, env=None, timeout):
         with contextlib.suppress(OSError):
             os.killpg(process.pid, signal.SIGKILL)
         try:
-            stdout, stderr = process.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            stdout, stderr = b"", b""
-    return {"returncode": process.returncode, "stdout": stdout or b"", "stderr": stderr or b"",
-            "timeout": timed_out, "error": None, "seconds": round(time.monotonic() - started, 3)}
+            stdout, stderr = process.communicate(timeout=_DRAIN_SECONDS)
+        except subprocess.TimeoutExpired as error:
+            # A process outside the group still holds a pipe. Keep what was read so far.
+            partial = True
+            stdout, stderr = error.stdout or b"", error.stderr or b""
+            with contextlib.suppress(OSError):
+                process.kill()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=5)
+    except BaseException:
+        # main's SIGTERM handler (the step's timeout), or anything else: the group goes too.
+        with contextlib.suppress(OSError):
+            os.killpg(process.pid, signal.SIGKILL)
+        raise
+    row = {"returncode": process.returncode, "stdout": stdout or b"", "stderr": stderr or b"",
+           "timeout": timed_out, "error": None, "seconds": round(time.monotonic() - started, 3)}
+    if partial:
+        row["output_partial"] = True
+    return row
 
 
 def _text_runner(runner):
@@ -1072,9 +1137,9 @@ def run_arm(arm, *, binary, prepared, base, deadline, runner):
     if spec.get("strace") and not _strace_available():
         return {"skipped": "strace_missing"}
     token = f"{TOKEN_PREFIX}{arm.lower()}-{secrets.token_hex(8)}"
-    layout = e1_layout(base) if spec["kind"] == "e1" else arm_root(base)
-    record = {}
+    record, layout = {}, None
     try:
+        layout = e1_layout(base) if spec["kind"] == "e1" else arm_root(base)
         flags = {"token": token}
         if spec.get("soffice"):
             flags["soffice"] = _soffice_spec(spec, layout, token)
@@ -1086,7 +1151,7 @@ def run_arm(arm, *, binary, prepared, base, deadline, runner):
         if spec["kind"] == "e1":
             diag_args += ["--e1", json.dumps(layout["diag"], sort_keys=True)]
         if spec["kind"] == "plain":
-            argv = [PYTHON, "-I", "-c", DIAG, *diag_args]
+            argv = [*PYTHON_NO_SITE, "-c", DIAG, *diag_args]
         elif spec["kind"] == "synthetic":
             argv = codex_argv(binary, profile="default", diag_args=diag_args,
                               overrides=synthetic_overrides(SYNTHETIC_PROFILE, SYNTHETIC_FILESYSTEM, spec["network"]))
@@ -1117,12 +1182,15 @@ def run_arm(arm, *, binary, prepared, base, deadline, runner):
         diag, diag_error = _parse_diag(row.get("stdout"))
         record.update({"seconds": row.get("seconds"), "returncode": row.get("returncode"),
                        "timeout": bool(row.get("timeout")), "error": row.get("error")})
+        if row.get("output_partial"):
+            record["output_partial"] = True
         record["fingerprint_class"] = classify_fingerprint(diag.get("fingerprint") if diag else None)
         if diag is not None and "soffice" in diag:
             record["soffice"] = _soffice_record(diag.pop("soffice"))
         if spec["kind"] == "e1":
             record["e1"] = e1_summary(diag, counts)
             record["s3"] = s3_reasons(diag, counts)
+            record["s3_measured"] = s3_measured(record["e1"])
             if diag is not None:
                 diag.pop("e1", None)
         if spec["kind"] == "synthetic":
@@ -1132,13 +1200,20 @@ def run_arm(arm, *, binary, prepared, base, deadline, runner):
         if trace_dir is not None:
             record["strace"] = strace_summary(trace_dir)
     finally:
-        record["cleanup"] = cleanup(token)
-        record["osl_pipes"] = osl_pipes()
-        record["home_marker"] = (layout["state"] / "home" / ".lo-diag-marker").exists()
-        if "tcp_socket" in layout:
-            with contextlib.suppress(OSError):
-                layout["tcp_socket"].close()
-        shutil.rmtree(layout["root"], ignore_errors=True)
+        try:
+            record["cleanup"] = cleanup(token)
+            record["osl_pipes"] = osl_pipes()
+            if layout is not None:
+                try:
+                    record["home_marker"] = (layout["state"] / "home" / ".lo-diag-marker").exists()
+                except OSError as error:  # Path.exists raises when home cannot be searched (EACCES)
+                    record["home_marker"] = "error:" + type(error).__name__
+                if "tcp_socket" in layout:
+                    with contextlib.suppress(OSError):
+                        layout["tcp_socket"].close()
+        finally:
+            if layout is not None:
+                shutil.rmtree(layout["root"], ignore_errors=True)
     return record
 
 
@@ -1177,7 +1252,7 @@ def _capped(record):
         stub = {"truncated": True, "bytes": len(_dumps(value)), "reason": "file_cap"}
         if isinstance(value, dict):
             stub.update({key: value[key] for key in ("returncode", "timeout", "error", "skipped", "seconds",
-                                                    "fingerprint_class", "s3") if key in value})
+                                                    "fingerprint_class", "s3", "s3_measured") if key in value})
         arms[name] = stub
         data = _dumps(record)
     return data
@@ -1270,6 +1345,9 @@ def measure(*, mode, task_id, job_started, prepared, evidence, clock=time.time, 
                 result = {"error": type(error).__name__}
             result = {"started": started, "elapsed": round(time.monotonic() - began, 3), **result}
             record["arms"][arm] = result
+        if arm in ("E1", "E1-off"):
+            # A skipped, failed or invalid exposure arm says so; its empty s3 is not "no exposure".
+            record["arms"][arm].setdefault("s3_measured", False)
         try:
             write_record(evidence, record)
         except Exception as error:  # noqa: BLE001
@@ -1279,6 +1357,15 @@ def measure(*, mode, task_id, job_started, prepared, evidence, clock=time.time, 
     with contextlib.suppress(Exception):
         write_record(evidence, record)
     return record
+
+
+class _Terminated(BaseException):
+    """SIGTERM from the step's ``timeout``. Not an Exception, so no arm records it as its own error;
+    it unwinds through each arm's ``finally`` (cleanup by token, the arm root removed)."""
+
+
+def _on_sigterm(signum, frame):
+    raise _Terminated(signum)
 
 
 def main(argv=None):
@@ -1295,12 +1382,26 @@ def main(argv=None):
     except SystemExit:
         print("::warning::LibreOffice diagnostics: unreadable arguments; nothing recorded.")
         return 0
+    # Python's default SIGTERM action exits without running any finally block. The step's
+    # timeout sends SIGTERM and then, 10 s later, SIGKILL (ghcp-ahp-live-fixed5.yml:387).
+    installed, previous = False, None
+    try:
+        previous = signal.signal(signal.SIGTERM, _on_sigterm)
+        installed = True
+    except ValueError:  # not the main thread
+        pass
     try:
         record = measure(mode=args.mode, task_id=args.task_id, job_started=args.job_started,
                          prepared=args.prepared, evidence=args.evidence)
+    except _Terminated:
+        print("::warning::LibreOffice diagnostics stopped by SIGTERM; lo-diag.json keeps every finished arm")
+        return 0
     except Exception as error:  # noqa: BLE001 - the step never fails the job
         print(f"::warning::LibreOffice diagnostics stopped: {type(error).__name__}")
         return 0
+    finally:
+        if installed:
+            signal.signal(signal.SIGTERM, previous if previous is not None else signal.SIG_DFL)
     if record is not None:
         print(json.dumps({"schema": SCHEMA, "complete": record.get("complete"),
                           "arms": {name: value.get("skipped") or ("error:" + value["error"] if value.get("error")
