@@ -22,6 +22,7 @@ import pytest
 import ghcp_ahp_live as live
 import ghcp_ahp_live_budget as budget
 import ghcp_ahp_live_client as lc
+import ghcp_ahp_live_host_pin as host_pin
 import ghcp_ahp_live_preload as preload
 import ghcp_ahp_live_served as served
 import ghcp_ahp_live_toolchain as toolchain
@@ -37,6 +38,11 @@ INPUT = b"SYNTHETIC staged reference\n"
 SESSION, CHAT = "ahp-session:/fixture", "ahp-chat:/fixture"
 TOOLCHAIN_OK = {"python": "3.12.3", "imports": {name: "1" for name in toolchain.REQUIRED_IMPORTS},
                 "optional_imports": {}, "soffice": {"returncode": 0, "pdf": True}}
+PIN = host_pin.load_pin()["server"]
+#: What the transport's check_handshake returns for the pinned server.
+HOST_BUILD = {"server_version": PIN["version"], "build_commit": PIN["commit"], "build_quality": "stable",
+              "root_host_build": {"commit": PIN["commit"], "version": PIN["version"], "quality": "stable"}}
+NATIVE_SHA256 = "c" * 64
 
 
 @pytest.fixture(autouse=True)
@@ -153,6 +159,7 @@ class FakePort:
         if not scenario.get("prewarm_after_sleeps"):
             rows += self.prewarm
         self._observe(rows)
+        self.host_build = copy.deepcopy(HOST_BUILD)
 
     def sol_advertised(self):
         return self.scenario.get("advertised", True)
@@ -206,7 +213,8 @@ class FakePort:
         return True
 
     def handshake_capture(self):
-        return {"schema_version": "ghcp-ahp-live-handshake-v1", "mode": self.mode, "client_turns_sent": self.turns_sent}
+        return {"schema_version": "ghcp-ahp-live-handshake-v1", "mode": self.mode, "client_turns_sent": self.turns_sent,
+                "network": self.options.get("network"), "host_build": self.host_build}
 
 
 def opener(scenario, opened):
@@ -225,16 +233,21 @@ def opener(scenario, opened):
     return open_port
 
 
-def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, env=None, receipts=None):
+def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, env=None, receipts=None,
+          network="disabled", profile=None):
     root = tmp_path / "run"
     root.mkdir(parents=True)
     probe_path = root / "toolchain-probe.json"
+    # The receipt run_probe writes: the profile of the job's --network and the host's -c values for it.
+    profile = toolchain.NETWORK_PROFILES.get(network, toolchain.PERMISSION_PROFILE) if profile is None else profile
+    overrides = toolchain.host_permission_overrides(root / "prepared/codex-sdk/codex", profile=profile)
     probe_path.write_text(json.dumps({"schema": toolchain.SCHEMA, "kind": "probe", "passed": toolchain.verdict(probe) == [],
-                                      "reason_codes": toolchain.verdict(probe), "observed": probe}))
+                                      "reason_codes": toolchain.verdict(probe), "native_binary_sha256": NATIVE_SHA256,
+                                      "profile": profile, "permission_overrides": overrides, "observed": probe}))
     args = argparse.Namespace(mode=mode, task_id=task, run_order=json.dumps(order or [task]), catalog="bundled",
                               prepared=root / "prepared", evidence=root / "evidence", bundle=root / "bundle",
                               state=root / "state", private=root / "private", output=root / "export",
-                              receipts=receipts or root / "receipts", toolchain_probe=probe_path)
+                              receipts=receipts or root / "receipts", toolchain_probe=probe_path, network=network)
     environ = {"GHCP_LIVE_MODE": mode, "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
                "GITHUB_RUN_ID": "4242", "GITHUB_SHA": "a" * 40, "GITHUB_REF": "refs/heads/main",
                "GHCP_PAID_EXECUTION": "true" if mode == "paid" else "false",
@@ -245,8 +258,16 @@ def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, e
 
 def execute(tmp_path, monkeypatch, mode="paid", scenario=None, **kwargs):
     monkeypatch.setattr(paid_gate, "require_dispatch", lambda: None)
-    args, environ = setup(tmp_path, mode, **{k: v for k, v in kwargs.items() if k in {"task", "order", "probe", "env", "receipts"}})
+    args, environ = setup(tmp_path, mode, **{k: v for k, v in kwargs.items()
+                                             if k in {"task", "order", "probe", "env", "receipts", "network", "profile"}})
     opened, reads = [], []
+    codex = (scenario or {}).get("codex_rows", [])
+
+    def codex_processes(proc_root=None, *, sdk_root, expected_sha256, limit=host_pin.MAX_PROCESSES):
+        # No real /proc: the scenario's rows per call (a list), or a callable for each call.
+        assert Path(sdk_root) == args.prepared / live.CODEX_SDK and expected_sha256 == NATIVE_SHA256
+        return copy.deepcopy(codex(len(opened)) if callable(codex) else codex)
+    monkeypatch.setattr(host_pin, "codex_processes", codex_processes)
 
     def credential():
         reads.append(1)
@@ -306,7 +327,7 @@ def test_rehearsal_opens_one_session_and_never_sends_a_turn(tmp_path, monkeypatc
     assert record["reason_codes"] == [live.REHEARSAL_REASON]
     port = opened[0]
     assert turn_messages(port) == [] and port.turns_sent == 0
-    assert port.options == {"mode": "rehearsal", "catalog": None}  # No prompt, no turn id.
+    assert port.options == {"mode": "rehearsal", "catalog": None, "network": False}  # No prompt, no turn id.
     assert reads == [1] and port.operations[:3] == ["hold", "dispose", "terminate"]
     receipt = json.loads((args.output / "receipt" / budget.receipt_name(TASK)).read_text())
     assert receipt["turn_sent"] is False and receipt["token_ledger"]["admitted_turns"] == []
@@ -595,6 +616,154 @@ def test_the_task_specific_list_covers_the_client_list_and_no_systemic_reason():
     for reason in live.SYSTEMIC_EXAMPLES + (served.STOP_REASON, "token_ledger_task_limit_x", "live_observer_not_ready"):
         assert not live.is_task_specific(reason), reason
     assert live.is_task_specific("token_ledger_task_limit")
+
+
+# --- the network setting and the pinned host ------------------------------------------
+#: The network sequence on one thread: the prewarm already on the network tuple, then the turn.
+NETWORK_PROFILE = "vscode-workspace-network"
+NETWORK_SCENARIO = {
+    "thread_results": [thread_start(permissions=NETWORK_PROFILE),
+                       thread_result(method="thread/start", sandbox={"type": EXPECTED["sandbox"], "network": True},
+                                     permission_profile=NETWORK_PROFILE)],
+    "at_turn_rows": [turn_start(permissions=NETWORK_PROFILE)]}
+
+
+def run_argv(tmp_path, *extra):
+    argv = ["run", "--mode", "rehearsal", "--task-id", TASK, "--run-order", json.dumps([TASK]), "--catalog", "bundled"]
+    for name in ("prepared", "evidence", "bundle", "state", "private", "output", "receipts", "toolchain-probe"):
+        argv += ["--" + name, str(tmp_path / name)]
+    return argv + list(extra)
+
+
+def test_network_is_required_with_two_choices(tmp_path, monkeypatch, capsys):
+    assert live.NETWORKS == ("disabled", "enabled")
+    monkeypatch.setattr(live, "execute", lambda args, **kwargs: pytest.fail("execute reached"))
+    for extra in ((), ("--network", "on"), ("--network", "")):
+        with pytest.raises(SystemExit) as raised:
+            live.main(run_argv(tmp_path, *extra))
+        assert raised.value.code == 2
+    assert "live_controller_arguments_refused" in capsys.readouterr().err
+    seen = []
+    monkeypatch.setattr(live, "execute", lambda args, **kwargs: (seen.append(args.network), (0, {}))[1])
+    for value in live.NETWORKS:
+        assert live.main(run_argv(tmp_path, "--network", value)) == 0
+    assert seen == list(live.NETWORKS)
+
+
+def test_enabled_reaches_open_port_served_settings_probe_check_and_record(tmp_path, monkeypatch):
+    profiles, built = [], []
+    verify = toolchain.verify_probe
+    monkeypatch.setattr(toolchain, "verify_probe", lambda path, **kwargs: (profiles.append(kwargs), verify(path, **kwargs))[1])
+
+    class Settings(served.ServedSettings):
+        def __init__(self, *args, **kwargs):
+            built.append(kwargs)
+            super().__init__(*args, **kwargs)
+    monkeypatch.setattr(served, "ServedSettings", Settings)
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, network="enabled", scenario=NETWORK_SCENARIO)
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
+    assert opened[0].options["network"] is True and opened[0].options["mode"] == "paid"
+    assert built == [{"network": True}] and profiles == [{"profile": NETWORK_PROFILE}]
+    assert record["network"] == "enabled" and record["thread_policy"]["reasons"] == []
+    capture = json.loads((args.output / TASK / "capture.json").read_text())
+    assert capture["network"] == "enabled" and capture["handshake"]["network"] is True
+
+
+def test_disabled_keeps_the_default_profile_everywhere(tmp_path, monkeypatch):
+    profiles = []
+    verify = toolchain.verify_probe
+    monkeypatch.setattr(toolchain, "verify_probe", lambda path, **kwargs: (profiles.append(kwargs), verify(path, **kwargs))[1])
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch)
+    assert code == live.EXIT_RECORDED and record["network"] == "disabled"
+    assert opened[0].options["network"] is False and profiles == [{"profile": "vscode-workspace"}]
+    # The network sequence is a mismatch when the job asked for the default sandbox.
+    code, record, *_ = execute(tmp_path / "net-rows", monkeypatch, scenario=NETWORK_SCENARIO)
+    assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
+
+
+def test_an_unknown_network_value_stops_before_the_credential(tmp_path, monkeypatch):
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, network="on")
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_network_refused"]
+    assert reads == [] and opened == []
+
+
+def test_classify_passes_the_network_flag(tmp_path, monkeypatch):
+    calls = []
+    wrapper = live.policy_reasons
+
+    def spy(report, **kwargs):
+        calls.append(kwargs)
+        return wrapper(report, **kwargs)
+    monkeypatch.setattr(live, "policy_reasons", spy)
+    code, record, *_ = execute(tmp_path, monkeypatch, network="enabled", scenario=NETWORK_SCENARIO)
+    assert code == live.EXIT_RECORDED, record["reason_codes"]
+    assert calls == [{"require_observed": True, "network": True}]
+    seen = []
+    monkeypatch.setattr(served, "policy_reasons", lambda report, **kwargs: (seen.append(kwargs), [])[1])
+    assert live.policy_reasons({}, require_observed=True, network=True) == []
+    assert seen == [{"require_observed": True, "network": True}]
+
+
+def test_capture_records_network_and_host_build(tmp_path, monkeypatch):
+    for mode in ("paid", "rehearsal"):
+        code, record, args, opened, _ = execute(tmp_path / mode, monkeypatch, mode=mode)
+        capture = json.loads((args.output / TASK / "capture.json").read_text())
+        assert capture["network"] == "disabled" and capture["host_build"] == HOST_BUILD
+        assert capture["handshake"]["host_build"] == HOST_BUILD and capture["handshake"]["network"] is False
+        assert set(capture["codex_binary"]) == {"pre_turn", "post_turn"}
+
+
+def test_probe_profile_mismatch_refused_at_zero(tmp_path, monkeypatch):
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, network="enabled", profile="vscode-workspace")
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_toolchain_probe_profile_mismatch"]
+    assert reads == [] and opened == []
+    code, record, args, opened, reads = execute(tmp_path / "other", monkeypatch, profile=NETWORK_PROFILE)
+    assert record["reason_codes"] == ["live_toolchain_probe_profile_mismatch"] and reads == [] and opened == []
+
+
+def codex_row(sha256, matches):
+    return {"kind": "codex", "pid": 77, "comm": "codex", "argv0": "/x/codex", "exe": "/x/codex", "source": "exe",
+            "sha256": sha256, "matches": matches}
+
+
+def test_codex_binary_positive_mismatch_stops_paid_before_the_turn(tmp_path, monkeypatch):
+    rows = [codex_row(NATIVE_SHA256, True), codex_row("d" * 64, False)]
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"codex_rows": rows})
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_codex_binary_mismatch"]
+    assert turn_messages(opened[0]) == [] and opened[0].turns_sent == 0 and record["usage_rows"] == []
+    assert record["codex_binary"]["pre_turn"] == {"rows": rows, "reasons": ["live_codex_binary_mismatch"]}
+    assert record["codex_binary"]["post_turn"]["reasons"] == ["live_codex_binary_mismatch"]
+
+
+def test_codex_binary_unobserved_never_stops(tmp_path, monkeypatch):
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"codex_rows": []})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
+    assert len(turn_messages(opened[0])) == 1
+    assert record["codex_binary"]["pre_turn"] == {"rows": [], "reasons": ["live_codex_binary_unobserved"]}
+    code, record, *_ = execute(tmp_path / "match", monkeypatch, scenario={"codex_rows": [codex_row(NATIVE_SHA256, True)]})
+    assert code == live.EXIT_RECORDED and record["codex_binary"]["pre_turn"]["reasons"] == []
+
+
+def test_rehearsal_records_codex_binary_and_never_stops(tmp_path, monkeypatch):
+    rows = [codex_row("d" * 64, False)]
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, mode="rehearsal", scenario={"codex_rows": rows})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == [live.REHEARSAL_REASON]
+    assert record["codex_binary"]["pre_turn"]["reasons"] == ["live_codex_binary_mismatch"]
+    assert record["codex_binary"]["post_turn"]["reasons"] == ["live_codex_binary_mismatch"]
+
+
+def test_post_turn_codex_record_never_raises(tmp_path, monkeypatch):
+    calls = []
+
+    def rows(_):
+        calls.append(1)
+        if len(calls) > 1:
+            raise RuntimeError("proc vanished")
+        return [codex_row(NATIVE_SHA256, True)]
+    code, record, args, opened, _ = execute(tmp_path, monkeypatch, scenario={"codex_rows": rows})
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
+    assert record["codex_binary"]["pre_turn"]["reasons"] == []
+    assert record["codex_binary"]["post_turn"] == "error:RuntimeError" and len(calls) == 2
 
 
 # --- inputs ---------------------------------------------------------------------

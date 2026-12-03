@@ -1102,7 +1102,7 @@ def _host(binary, runner):
 
 
 def _p0(binary, expected, runner):
-    value = toolchain.run_probe(None, discover=lambda: (binary, expected), run=_text_runner(runner))
+    value = toolchain.run_probe(None, discover=lambda: (binary, expected), run=_text_runner(runner), mode="rehearsal")
     observed = value.get("observed") if isinstance(value.get("observed"), dict) else {}
     ab = value.get("ab_slash_tmp_write")
     ab_office = ab.get("soffice") if isinstance(ab, dict) else None

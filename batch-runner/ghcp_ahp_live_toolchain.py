@@ -33,6 +33,13 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   probe runs once more with only ``:slash_tmp`` set to "write" and the result
   is recorded as ``ab_slash_tmp_write`` (never gating, never the agent's
   policy), so the receipt shows whether the read-only /tmp alone is the cause.
+  That second arm runs only with ``--mode rehearsal``, which also records the
+  top-level /tmp names before and after it (``slash_tmp_entries``): its
+  soffice writes to the runner's real /tmp, which a paid agent can read. With
+  ``--mode paid`` it never runs and is recorded as ``skipped_paid``.
+  ``--network`` picks the host's permission profile for both arms
+  (``NETWORK_PROFILES``); the receipt records it, and the controller refuses
+  a receipt for another profile (``live_toolchain_probe_profile_mismatch``).
 - ``shadow-snapshot`` / ``shadow-check``: before and after the unpinned
   requirements install, the executables in /usr/local/bin and /usr/local/sbin
   under every name a later step of the job, or sudo's secure_path, resolves
@@ -58,6 +65,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -78,6 +86,11 @@ RUNTIME_PROFILE = "vscode-runtime"
 # and its network profile, which the fourth -c value defines. The LibreOffice diagnostics
 # (ghcp_ahp_live_lo_diag.py) use the second; the default output below is unchanged.
 PROFILE_NAMES = (PERMISSION_PROFILE, "vscode-workspace-network")
+# The live job's --network choice and the profile the host selects for it.
+NETWORK_PROFILES = {"disabled": PERMISSION_PROFILE, "enabled": "vscode-workspace-network"}
+MODES = ("rehearsal", "paid")
+SLASH_TMP = "/tmp"
+MAX_SLASH_TMP_NAMES = 64
 MINIMAL_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
 SHADOW_DIRECTORIES = ("/usr/local/bin", "/usr/local/sbin")
 INSTALL_PATHS = ("only_binary", "prefer_binary_fallback")
@@ -192,6 +205,7 @@ def _run(command, *, cwd=None, env=None, timeout):
 # sandbox makes /tmp read-only. That is only the first failure: with /tmp made
 # writable (ab_slash_tmp_write), soffice still exits 1 with no PDF.
 SANDBOX_PIPE_LIMIT = "no valid pipe path found"
+_HEX_RUN = re.compile(r"[0-9a-fA-F]{16,}")
 
 
 def soffice_in_sandbox(office):
@@ -220,8 +234,29 @@ def verdict(observed):
     return reasons
 
 
-def run_probe(prepared, *, discover=None, run=_run, scratch=None):
-    """One sandboxed probe with the host's permission arguments."""
+def _slash_tmp_names():
+    """Sorted top-level names in /tmp, or "error:<type>"."""
+    try:
+        return sorted(os.listdir(SLASH_TMP))
+    except OSError as error:
+        return "error:" + type(error).__name__
+
+
+def _sanitized(names):
+    """At most 64 names, each cut to 80 characters, hex runs of 16 or more replaced by ``<hex>``."""
+    if not isinstance(names, list):
+        return names
+    return [_HEX_RUN.sub("<hex>", str(name))[:80] for name in names[:MAX_SLASH_TMP_NAMES]]
+
+
+def run_probe(prepared, *, discover=None, run=_run, scratch=None, profile=PERMISSION_PROFILE, mode):
+    """One sandboxed probe with the host's permission arguments for ``profile``.
+
+    ``mode`` "paid" never runs the A/B arm; "rehearsal" runs it as before and
+    records the /tmp names around it.
+    """
+    if mode not in MODES:
+        raise Refused("live_toolchain_mode_refused")
     if discover is None:
         import ghcp_ahp_probe as probe
         import ghcp_ahp_wire_capture as wire
@@ -244,7 +279,7 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
         env = child_environment(root, state)
         env = {key: env[key] for key in ("PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
                                          "XDG_DATA_HOME", "TMPDIR")}
-        command = probe_command(binary)
+        command = probe_command(binary, profile=profile)
         row = run(command, cwd=str(work), env=env, timeout=PROBE_SECONDS)
         try:
             observed = strict_json(row["stdout"].strip().splitlines()[-1]) if row["stdout"].strip() else None
@@ -255,11 +290,23 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
             reasons.insert(0, "live_toolchain_sandbox_failed")
         # Recorded A/B, never gating: the same probe with only /tmp made writable.
         # It shows whether the host's read-only /tmp alone stops LibreOffice.
-        ab = "not_run"
-        if isinstance(observed, dict) and soffice_in_sandbox(observed.get("soffice")) == "sandbox_pipe_unavailable":
+        # Rehearsals only: its soffice writes to the runner's real /tmp.
+        ab = slash_tmp_entries = "not_run"
+        if mode == "paid":
+            ab = slash_tmp_entries = "skipped_paid"
+        elif (isinstance(observed, dict)
+              and soffice_in_sandbox(observed.get("soffice")) == "sandbox_pipe_unavailable"):
             ab_work = root / "workspace-ab"
             ab_work.mkdir(mode=0o700, parents=True, exist_ok=True)
-            ab_row = run(probe_command(binary, slash_tmp="write"), cwd=str(ab_work), env=env, timeout=PROBE_SECONDS)
+            before = _slash_tmp_names()
+            ab_row = run(probe_command(binary, slash_tmp="write", profile=profile), cwd=str(ab_work), env=env,
+                         timeout=PROBE_SECONDS)
+            after = _slash_tmp_names()
+            both = isinstance(before, list) and isinstance(after, list)
+            slash_tmp_entries = {
+                "before": _sanitized(before), "after": _sanitized(after),
+                "added": _sanitized(sorted(set(after) - set(before))) if both else "not_reported",
+                "removed": _sanitized(sorted(set(before) - set(after))) if both else "not_reported"}
             try:
                 ab_observed = (strict_json(ab_row["stdout"].strip().splitlines()[-1])
                                if ab_row["stdout"].strip() else None)
@@ -270,7 +317,8 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
                   "soffice": ab_office if isinstance(ab_office, dict) else "not_reported",
                   "soffice_in_sandbox": soffice_in_sandbox(ab_office), "stderr_tail": _tail(ab_row["stderr"])}
         return {"schema": SCHEMA, "kind": "probe", "passed": not reasons, "reason_codes": reasons,
-                "native_binary_sha256": expected, "permission_overrides": host_permission_overrides(binary),
+                "native_binary_sha256": expected, "profile": profile,
+                "permission_overrides": host_permission_overrides(binary, profile=profile),
                 "sandbox_subcommand": "codex sandbox -c <host permission overrides> -- /usr/bin/python3 -I -c <probe>",
                 "required_imports": list(REQUIRED_IMPORTS), "observed": observed,
                 "environment_layout": "child_environment: HOME/XDG outside the sandbox roots, TMPDIR writable",
@@ -278,7 +326,7 @@ def run_probe(prepared, *, discover=None, run=_run, scratch=None):
                 else "not_reported",
                 "soffice_in_sandbox": soffice_in_sandbox(observed.get("soffice")) if isinstance(observed, dict)
                 else "not_reported",
-                "ab_slash_tmp_write": ab,
+                "ab_slash_tmp_write": ab, "slash_tmp_entries": slash_tmp_entries,
                 "returncode": row.get("returncode"), "error": row.get("error"),
                 "stdout_tail": _tail(row["stdout"]), "stderr_tail": _tail(row["stderr"])}
     finally:
@@ -382,8 +430,8 @@ def flagged_paths(check):
     return sorted(set(path for path in found if path in allowed))
 
 
-def verify_probe(path):
-    """The controller's check: a passed probe receipt, or a refusal at $0."""
+def verify_probe(path, *, profile=PERMISSION_PROFILE):
+    """The controller's check: a passed probe receipt for ``profile``, or a refusal at $0."""
     path = Path(path)
     if not path.is_absolute() or path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
         raise Refused("live_toolchain_probe_missing")
@@ -394,6 +442,10 @@ def verify_probe(path):
     if (type(value) is not dict or value.get("schema") != SCHEMA or value.get("kind") != "probe"
             or value.get("passed") is not True or value.get("reason_codes") != [] or verdict(value.get("observed"))):
         raise Refused("live_toolchain_probe_failed")
+    overrides = value.get("permission_overrides")
+    if (value.get("profile") != profile or type(overrides) is not list or not overrides
+            or overrides[0] != f'default_permissions="{profile}"'):
+        raise Refused("live_toolchain_probe_profile_mismatch")
     return value
 
 
@@ -415,6 +467,8 @@ def main(argv=None):
     probe = sub.add_parser("probe")
     probe.add_argument("--prepared", type=Path, required=True)
     probe.add_argument("--output", type=Path, required=True)
+    probe.add_argument("--network", choices=tuple(NETWORK_PROFILES), required=True)
+    probe.add_argument("--mode", choices=MODES, required=True)
     snapshot = sub.add_parser("shadow-snapshot")
     snapshot.add_argument("--output", type=Path, required=True)
     check = sub.add_parser("shadow-check")
@@ -449,7 +503,7 @@ def main(argv=None):
         value = record_toolchain(install=install_record(args.install_path, read_pip_report(args.pip_report)))
     else:
         try:
-            value = run_probe(args.prepared)
+            value = run_probe(args.prepared, profile=NETWORK_PROFILES[args.network], mode=args.mode)
         except Exception as error:
             code = str(error) if isinstance(error, Refused) else "live_toolchain_probe_error"
             value = {"schema": SCHEMA, "kind": "probe", "passed": False, "reason_codes": [code]}

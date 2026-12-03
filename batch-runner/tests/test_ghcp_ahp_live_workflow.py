@@ -46,12 +46,15 @@ def contexts(value, *, bare=False):
     return found - {"fromJSON", "toJSON", "contains", "startsWith", "always", "success", "failure", "cancelled"}
 
 
-def test_dispatch_only_with_the_three_validated_inputs():
+def test_dispatch_only_with_the_four_validated_inputs():
     value = load()
     assert set(value) == {"name", "on", "permissions", "concurrency", "jobs"}
     assert set(value["on"]) == {"workflow_dispatch"}
     inputs = value["on"]["workflow_dispatch"]["inputs"]
-    assert set(inputs) == {"mode", "task_ids", "catalog"}
+    assert set(inputs) == {"mode", "task_ids", "catalog", "network"}
+    assert inputs["network"]["type"] == "choice" and inputs["network"]["required"] == "true"
+    assert inputs["network"]["options"] == ["disabled", "enabled"] == list(live.NETWORKS)
+    assert inputs["network"]["default"] == "disabled"
     assert inputs["mode"]["options"] == ["rehearsal", "paid"] and inputs["mode"]["default"] == "rehearsal"
     assert inputs["catalog"]["options"] == list(live.CATALOGS) and inputs["catalog"]["default"] == "held-1m"
     assert inputs["task_ids"]["default"] == ",".join(gate.TASK_IDS)
@@ -480,6 +483,70 @@ def test_strace_step_rehearsal_only_between_apt_and_snapshot():
     assert "strace" not in task[names.index(APT_STEP)]["run"]
 
 
+OFFLINE_STEP = "Refuse unknown inputs and a paid run outside main or attempt 1"
+PRESEED_STEP = "Preseed and verify the pinned agent host server 1.148.0 beside the pinned 1.144.0 CLI"
+PREPARE_STEP = "Prepare only the unchanged pinned vendor release and SDK, no overlay"
+
+
+def test_the_offline_refusal_names_network():
+    step = steps("offline")[OFFLINE_STEP]
+    assert step["env"] == {"MODE": "${{ inputs.mode }}", "CATALOG": "${{ inputs.catalog }}",
+                           "NETWORK": "${{ inputs.network }}"}
+    assert '[[ "$NETWORK" != disabled && "$NETWORK" != enabled ]]' in step["run"]
+    if not Path("/usr/bin/bash").exists():
+        import pytest
+        pytest.skip("needs /usr/bin/bash")
+    base = {"PATH": "/usr/bin:/bin", "MODE": "rehearsal", "CATALOG": "bundled", "GITHUB_REF": "refs/heads/main",
+            "GITHUB_RUN_ATTEMPT": "1"}
+    for network in live.NETWORKS:
+        done = subprocess.run(["/usr/bin/bash", "-c", step["run"]], env={**base, "NETWORK": network},
+                              capture_output=True, text=True, check=False)
+        assert done.returncode == 0, (network, done.stdout)
+    for network in ("", "on", "Enabled", "disabled ", "true"):
+        done = subprocess.run(["/usr/bin/bash", "-c", step["run"]], env={**base, "NETWORK": network},
+                              capture_output=True, text=True, check=False)
+        assert done.returncode == 2 and "::error::Unknown mode, catalog or network." in done.stdout, network
+
+
+def test_the_network_literal_reaches_the_probe_and_the_controller():
+    task = steps("task")
+    for name in (PROBE_STEP, CONTROLLER_STEP):
+        run = task[name]["run"]
+        assert run.count("--network '${{ inputs.network }}'") == 1 and '--network "$' not in run, name
+    using = sorted(step.get("name") for job in load()["jobs"].values() for step in job["steps"]
+                   if "inputs.network" in str(step))
+    assert using == sorted([OFFLINE_STEP, PROBE_STEP, CONTROLLER_STEP])
+    assert "--network" not in task[CONTROLLER_STEP]["run"].split("--preserve-env=", 1)[1].split()[0]
+
+
+def test_the_mode_literal_reaches_the_probe():
+    run = steps("task")[PROBE_STEP]["run"]
+    assert run.count("--mode '${{ inputs.mode }}'") == 1
+    assert '--mode "$' not in run and "--mode paid" not in run and "--mode rehearsal" not in run
+
+
+def test_host_pin_step_runs_between_prepare_and_userns_in_every_mode():
+    import ghcp_ahp_live_host_pin as host_pin
+    task = load()["jobs"]["task"]["steps"]
+    names = [step.get("name") for step in task]
+    index = names.index(PRESEED_STEP)
+    step = task[index]
+    assert names.count(PRESEED_STEP) == 1 and names[index - 1] == PREPARE_STEP
+    assert task[index + 1].get("id") == "runner-userns"
+    assert set(step) == {"name", "run"}  # No if: rehearsal and paid both preseed; no env, no secret.
+    assert "secrets." not in str(step) and "sudo" not in step["run"]
+    assert step["run"] == (
+        "set -euo pipefail\n"
+        "umask 077\n"
+        f"/usr/bin/timeout --signal=TERM --kill-after=10s {host_pin.PRESEED_SECONDS}s \\\n"
+        "  '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_host_pin.py preseed \\\n"
+        '    --prepared "$RUNNER_TEMP/ghcp-live/prepared" \\\n'
+        '    --evidence "$RUNNER_TEMP/ghcp-live/evidence"\n')
+    assert "240s" in step["run"] and host_pin.PRESEED_SECONDS == 240
+    # Before the probe and the controller, which both start the prepared tree.
+    assert index < names.index(PROBE_STEP) < names.index(CONTROLLER_STEP)
+
+
 def test_paid_jobs_never_run_the_diagnostics_steps():
     found = []
     for job_name, job in load()["jobs"].items():
@@ -491,8 +558,15 @@ def test_paid_jobs_never_run_the_diagnostics_steps():
                 assert "inputs.mode == 'rehearsal'" in condition and "||" not in condition, step["name"]
                 assert "paid" not in condition
     assert found == [STRACE_STEP, LO_DIAG_STEP]
-    # The paid path's probe step runs in every mode and never starts the diagnostics. Its exact
-    # text is not pinned here: a later change adds its --mode and --network literals.
+    # The probe step runs in every mode; it gains only the literal network and mode inputs, and with
+    # --mode paid it never runs the A/B arm (ghcp_ahp_live_toolchain.run_probe).
     probe = steps("task")[PROBE_STEP]
-    assert "if" not in probe and "ghcp_ahp_live_toolchain.py probe" in probe["run"]
+    assert "if" not in probe and probe["run"] == (
+        "set -euo pipefail\n"
+        "umask 077\n"
+        "/usr/bin/timeout --signal=TERM --kill-after=10s 300s \\\n"
+        "  '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \\\n"
+        "    --network '${{ inputs.network }}' --mode '${{ inputs.mode }}' \\\n"
+        '    --prepared "$RUNNER_TEMP/ghcp-live/prepared" \\\n'
+        '    --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"\n')
     assert "lo_diag" not in probe["run"] and "strace" not in probe["run"]

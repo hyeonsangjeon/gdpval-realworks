@@ -14,7 +14,7 @@ GOOD = {"python": "3.12.3", "imports": {name: "1.0" for name in toolchain.REQUIR
 
 
 def test_permission_overrides_match_the_host_linux_profile_byte_for_byte():
-    # codexLaunchConfig.ts:21-53 at vscode 2c33b50b, platform 'linux', with binaryPath.
+    # codexLaunchConfig.ts:21-53 at vscode 2c33b50b (identical at 661626d0), platform 'linux', with binaryPath.
     filesystem = ('{ ":minimal" = "read", ":workspace_roots" = { "." = "write", ".git" = "read", '
                   '".agents" = "read", ".codex" = "read" }, ":tmpdir" = "write", ":slash_tmp" = "read", '
                   f'"{BINARY}" = "read" }}')
@@ -51,7 +51,8 @@ def fake_run(stdout, returncode=0):
 
 def test_a_passing_probe_is_recorded_and_accepted(tmp_path):
     run, calls = fake_run(json.dumps(GOOD) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is True and value["reason_codes"] == [] and value["native_binary_sha256"] == "e" * 64
     assert calls[0]["env"]["PATH"] == "/usr/bin:/bin" and calls[0]["env"]["TMPDIR"].endswith("/tmp")
     assert "COPILOT_GITHUB_TOKEN" not in calls[0]["env"] and calls[0]["cwd"].endswith("/workspace")
@@ -76,7 +77,8 @@ def test_a_passing_probe_is_recorded_and_accepted(tmp_path):
 ])
 def test_a_failing_probe_is_recorded_and_refused_by_the_controller(tmp_path, observed, returncode, reason):
     run, _ = fake_run("" if observed is None else json.dumps(observed), returncode)
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is False and reason in value["reason_codes"]
     path = tmp_path / "probe.json"
     path.write_text(json.dumps(value))
@@ -128,7 +130,8 @@ def test_the_freeze_script_lists_distributions_from_dist_info_only(tmp_path):
 def test_the_probe_uses_the_hosts_home_layout_and_records_a_bare_conversion(tmp_path):
     observed = {**GOOD, "soffice_bare": {"returncode": 1, "pdf": False}, "home_writable": False}
     run, calls = fake_run(json.dumps(observed) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     env = calls[0]["env"]
     assert set(env) == {"PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "TMPDIR"}
     work = Path(calls[0]["cwd"])
@@ -241,7 +244,8 @@ def test_the_products_read_only_tmp_is_recorded_not_gating(tmp_path):
     assert toolchain.verdict(observed) == []
     assert toolchain.soffice_in_sandbox(REHEARSAL_SOFFICE) == "sandbox_pipe_unavailable"
     run, calls = fake_run(json.dumps(observed) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is True and value["reason_codes"] == []
     assert value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
     path = tmp_path / "probe.json"
@@ -251,7 +255,8 @@ def test_the_products_read_only_tmp_is_recorded_not_gating(tmp_path):
 
 def test_a_working_conversion_is_recorded_as_converted(tmp_path):
     run, calls = fake_run(json.dumps(GOOD) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is True and value["soffice_in_sandbox"] == "converted"
     assert toolchain.soffice_in_sandbox(None) == "failed" and toolchain.soffice_in_sandbox({}) == "failed"
 
@@ -268,7 +273,8 @@ def sequenced_run(*stdouts):
 def test_the_pipe_limit_triggers_a_recorded_ab_with_only_tmp_writable(tmp_path):
     blocked = {**GOOD, "soffice": REHEARSAL_SOFFICE}
     run, calls = sequenced_run(json.dumps(blocked) + "\n", json.dumps(GOOD) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is True and value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
     ab = value["ab_slash_tmp_write"]
     assert ab["slash_tmp"] == "write" and ab["soffice_in_sandbox"] == "converted" and ab["returncode"] == 0
@@ -285,18 +291,21 @@ def test_the_pipe_limit_triggers_a_recorded_ab_with_only_tmp_writable(tmp_path):
 def test_a_failing_ab_is_recorded_and_still_never_gates(tmp_path):
     blocked = {**GOOD, "soffice": REHEARSAL_SOFFICE}
     run, calls = sequenced_run(json.dumps(blocked) + "\n", "")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["passed"] is True and value["ab_slash_tmp_write"]["soffice"] == "not_reported"
     assert value["ab_slash_tmp_write"]["soffice_in_sandbox"] == "failed"
 
 
 def test_no_ab_runs_when_the_conversion_works_or_fails_otherwise(tmp_path):
     run, calls = sequenced_run(json.dumps(GOOD) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                 mode="rehearsal")
     assert value["ab_slash_tmp_write"] == "not_run" and len(calls) == 1
     other = {**GOOD, "soffice": {"returncode": 1, "pdf": False, "stderr_tail": "Error: source file could not be loaded\n"}}
     run, calls = sequenced_run(json.dumps(other) + "\n")
-    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "t")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "t",
+                                 mode="rehearsal")
     assert value["passed"] is False and value["ab_slash_tmp_write"] == "not_run" and len(calls) == 1
 
 
@@ -341,3 +350,132 @@ def test_unknown_profile_refused():
             toolchain.host_permission_overrides(BINARY, profile=profile)
         with pytest.raises(Refused, match="live_toolchain_profile_refused"):
             toolchain.probe_command(BINARY, "write", profile)
+
+
+# --- --network and --mode ------------------------------------------------------------
+BLOCKED = {**GOOD, "soffice": REHEARSAL_SOFFICE}
+
+
+def probe_argv(tmp_path, *extra):
+    return ["probe", "--prepared", str(tmp_path / "prepared"), "--output", str(tmp_path / "probe.json"), *extra]
+
+
+def test_probe_cli_requires_network_and_maps_the_profile(tmp_path, monkeypatch):
+    seen = []
+
+    def run_probe(prepared, **kwargs):
+        seen.append(kwargs)
+        return {"schema": toolchain.SCHEMA, "kind": "probe", "passed": True, "reason_codes": []}
+    monkeypatch.setattr(toolchain, "run_probe", run_probe)
+    for extra in ((), ("--mode", "rehearsal"), ("--network", "on", "--mode", "rehearsal")):
+        with pytest.raises(SystemExit) as raised:
+            toolchain.main(probe_argv(tmp_path, *extra))
+        assert raised.value.code == 2
+    assert seen == []
+    for network, profile in (("enabled", "vscode-workspace-network"), ("disabled", "vscode-workspace")):
+        assert toolchain.main(probe_argv(tmp_path / network, "--network", network, "--mode", "rehearsal")) == 0
+        assert seen[-1] == {"profile": profile, "mode": "rehearsal"}
+    assert toolchain.NETWORK_PROFILES == {"disabled": "vscode-workspace", "enabled": "vscode-workspace-network"}
+
+
+def test_paid_mode_skips_the_ab_arm(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(toolchain, "run_probe", lambda prepared, **kwargs: (seen.append(kwargs), {
+        "schema": toolchain.SCHEMA, "kind": "probe", "passed": True, "reason_codes": []})[1])
+    with pytest.raises(SystemExit) as raised:
+        toolchain.main(probe_argv(tmp_path, "--network", "disabled"))
+    assert raised.value.code == 2 and seen == []
+    assert toolchain.main(probe_argv(tmp_path, "--network", "enabled", "--mode", "paid")) == 0
+    assert seen == [{"profile": "vscode-workspace-network", "mode": "paid"}]
+    monkeypatch.undo()
+    for network, profile in toolchain.NETWORK_PROFILES.items():
+        run, calls = sequenced_run(json.dumps(BLOCKED) + "\n", json.dumps(GOOD) + "\n")
+        value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run,
+                                    scratch=tmp_path / network, profile=profile, mode="paid")
+        assert len(calls) == 1 and value["passed"] is True and value["profile"] == profile
+        assert value["ab_slash_tmp_write"] == value["slash_tmp_entries"] == "skipped_paid"
+        assert value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
+    for mode in ("free", None, "Paid"):
+        with pytest.raises(Refused, match="^live_toolchain_mode_refused$"):
+            toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "x",
+                                mode=mode)
+    with pytest.raises(TypeError):
+        toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "y")
+
+
+def test_rehearsal_records_slash_tmp_entries_around_the_ab_arm(tmp_path, monkeypatch):
+    slash = tmp_path / "slash"
+    slash.mkdir()
+    (slash / "gone").write_text("x")
+    for number in range(70):
+        (slash / f"keep-{number:02d}").write_text("x")
+    monkeypatch.setattr(toolchain, "SLASH_TMP", str(slash))
+    calls = []
+
+    def run(command, *, cwd=None, env=None, timeout):
+        calls.append(command)
+        if len(calls) == 2:  # The A/B arm's soffice writes to the real /tmp.
+            (slash / "gone").unlink()
+            (slash / ("lu" + "0123456789abcdef" * 2 + ".tmp")).write_text("x")
+            (slash / ("OSL_PIPE_1000_" + "x" * 100)).write_text("x")
+        return {"returncode": 0, "stdout": json.dumps(BLOCKED if len(calls) == 1 else GOOD) + "\n", "stderr": ""}
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "s",
+                                mode="rehearsal")
+    entries = value["slash_tmp_entries"]
+    assert len(calls) == 2 and value["ab_slash_tmp_write"]["soffice_in_sandbox"] == "converted"
+    assert entries["added"] == [("OSL_PIPE_1000_" + "x" * 100)[:80], "lu<hex>.tmp"]
+    assert entries["removed"] == ["gone"]
+    assert len(entries["before"]) == len(entries["after"]) == toolchain.MAX_SLASH_TMP_NAMES == 64
+    assert all(len(name) <= 80 for name in entries["after"])
+    # No A/B arm, no listing; an unreadable /tmp is recorded, not raised.
+    run, calls = sequenced_run(json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "t",
+                                mode="rehearsal")
+    assert value["slash_tmp_entries"] == "not_run" and len(calls) == 1
+    monkeypatch.setattr(toolchain, "SLASH_TMP", str(tmp_path / "missing"))
+    run, calls = sequenced_run(json.dumps(BLOCKED) + "\n", json.dumps(GOOD) + "\n")
+    value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "u",
+                                mode="rehearsal")
+    entries = value["slash_tmp_entries"]
+    assert entries["before"] == entries["after"] == "error:FileNotFoundError"
+    assert entries["added"] == entries["removed"] == "not_reported" and value["passed"] is True
+
+
+def test_run_probe_records_the_profile_and_its_overrides(tmp_path):
+    for profile in toolchain.PROFILE_NAMES:
+        run, calls = sequenced_run(json.dumps(BLOCKED) + "\n", json.dumps(GOOD) + "\n")
+        value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run,
+                                    scratch=tmp_path / profile, profile=profile, mode="rehearsal")
+        assert value["profile"] == profile
+        assert value["permission_overrides"] == toolchain.host_permission_overrides(Path(BINARY), profile=profile)
+        assert value["permission_overrides"][0] == f'default_permissions="{profile}"'
+        assert len(calls) == 2 and all(call["command"][3] == f'default_permissions="{profile}"' for call in calls)
+    with pytest.raises(Refused, match="^live_toolchain_profile_refused$"):
+        toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "x",
+                            profile="vscode-workspace-read-only", mode="rehearsal")
+
+
+def test_verify_probe_refuses_a_profile_mismatch(tmp_path):
+    receipts = {}
+    for profile in toolchain.PROFILE_NAMES:
+        run, _ = fake_run(json.dumps(GOOD) + "\n")
+        value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run,
+                                    scratch=tmp_path / profile, profile=profile, mode="paid")
+        receipts[profile] = path = tmp_path / f"{profile}.json"
+        path.write_text(json.dumps(value))
+        assert toolchain.verify_probe(path, profile=profile)["profile"] == profile
+    with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
+        toolchain.verify_probe(receipts["vscode-workspace-network"])
+    with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
+        toolchain.verify_probe(receipts["vscode-workspace"], profile="vscode-workspace-network")
+    base = json.loads(receipts["vscode-workspace"].read_text())
+    for change in ({"profile": None}, {"permission_overrides": None}, {"permission_overrides": []},
+                   {"permission_overrides": toolchain.host_permission_overrides(BINARY, profile="vscode-workspace-network")},
+                   {"permission_overrides": "default_permissions=\"vscode-workspace\""}):
+        edited = {**base, **change}
+        if change.get("profile", "") is None:
+            del edited["profile"]
+        path = tmp_path / "edited.json"
+        path.write_text(json.dumps(edited))
+        with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
+            toolchain.verify_probe(path)

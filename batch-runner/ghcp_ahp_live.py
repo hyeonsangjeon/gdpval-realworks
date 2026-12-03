@@ -8,21 +8,26 @@ Order of work (plan Step 3 item i):
     1, GHCP_LIVE_MODE equal to --mode; paid also needs refs/heads/main and
     ghcp_sol_paid_gate.require_dispatch(); rehearsal refuses the paid flag.
  2. require_runner() and require_namespace(); the start guard (at least
-    2,100 s left in the 60-minute job); the toolchain probe receipt; the
-    carry-over budget from this run's earlier receipts. All before the
-    credential is read, so each refusal costs $0.
+    2,100 s left in the 60-minute job); the toolchain probe receipt, which
+    must name the permission profile of ``--network``; the carry-over budget
+    from this run's earlier receipts. All before the credential is read, so
+    each refusal costs $0.
  3. Inputs: ghcp_sol_paid_gate.task_materials() and stage_task() (the frozen
     bundle; prompt = developer + "\\n" + original).
  4. One host (ghcp_ahp_live_transport.open_live_port), then, all at $0
     before any turn: the observer check; the native thread policy, waited
     for up to POLICY_READY_SECONDS until the prewarmed thread/start result
-    is observed and matches (codexAgent.ts:5225-5227 and :6274-6294 start
+    is observed and matches (codexAgent.ts:5250-5252 and :6299-6319 start
     the thread in the background after createSession has replied); the
     codex agent advertising DESIRED_MODEL from CAPI; a readable,
     mismatch-free observer; no model request observed yet
-    (``live_model_request_before_turn``); the start guard again. Then one
-    turn, during which the client keeps checking the policy and the served
-    settings, then collect, seal, kill (LiveTaskClient.run and its stop path).
+    (``live_model_request_before_turn``); the running Codex binary against
+    the probe's ``native_binary_sha256`` (a positive mismatch stops a paid
+    task, ``live_codex_binary_mismatch``; rehearsal only records it); the
+    start guard again. Then one turn, during which the client keeps checking
+    the policy and the served settings, then collect, seal, kill
+    (LiveTaskClient.run and its stop path), and the Codex binary record once
+    more (record-only).
  5. Export with CredentialGuard on every byte, then the receipt.
 
 A rehearsal runs the same $0 checks (observer, observed thread policy, Sol
@@ -50,7 +55,10 @@ CAPTURE ARTIFACT LAYOUT (the publisher depends on it; one directory per task):
                          status ("completed" | "stopped" | "refused" |
                          "rehearsed"), outcome ("task_recorded" |
                          "systemic_stop"), reason_codes, run {run_id,
-                         run_attempt, github_sha}, catalog, input_identity,
+                         run_attempt, github_sha}, catalog, network
+                         ("disabled" | "enabled"), host_build (the served
+                         build the transport checked), codex_binary
+                         {pre_turn, post_turn}, input_identity,
                          served_settings (ghcp_ahp_live_served report),
                          thread_policy, usage_rows (priced ledger rows),
                          receipt (the TokenLedger task receipt), budget
@@ -93,6 +101,10 @@ CAPTURE_SCHEMA = "ghcp-ahp-live-task-capture-v1"
 TRANSCRIPT_SCHEMA = "ghcp-ahp-live-transcript-v1"
 MODES = ("rehearsal", "paid")
 CATALOGS = ("held-1m", "bundled")
+# disabled: the host's default sandbox; enabled: codex.networkAccessEnabled (vscode-workspace-network).
+NETWORKS = ("disabled", "enabled")
+CODEX_SDK = "codex-sdk"
+CODEX_BINARY_MISMATCH = "live_codex_binary_mismatch"
 CATALOG_FILE = "codex_catalogs/codex-0.163.0-models-gpt56-sol-1m.json"
 CATALOG_SHA256 = "c48c24152c7aade98eab4b0d038e95f7fc9683ecb0c049b47e2aa9fc3a910d41"
 LAST_TASK = "02aa1805-c658-4069-8a6a-02dec146063a"
@@ -105,7 +117,7 @@ INITIAL_FRAME_SECONDS = 10.0
 EXIT_RECORDED, EXIT_SYSTEMIC = 0, 3
 REHEARSAL_REASON = "rehearsal_no_turn"
 # Any model request the observer saw before the turn: the ledger cannot price it
-# (the host drops usage with no current turn, codexAgent.ts:3926-3928).
+# (the host drops usage with no current turn, codexAgent.ts:3932-3934).
 EARLY_REQUEST_REASON = "live_model_request_before_turn"
 PR_SET_DUMPABLE, PR_GET_DUMPABLE = 4, 3
 POLICY_FIELDS = ("model_provider", "approval", "sandbox", "network", "permission_profile",
@@ -216,10 +228,33 @@ def catalog_path(choice):
     return path
 
 
-def policy_reasons(report, *, require_observed):
+def policy_reasons(report, *, require_observed, network=False):
     """Native thread and turn policy against the default-policy EXPECTED (ghcp_ahp_live_served)."""
     from ghcp_ahp_live_served import policy_reasons as served_policy_reasons
-    return served_policy_reasons(report, require_observed=require_observed)
+    return served_policy_reasons(report, require_observed=require_observed, network=network)
+
+
+def _codex_binary_check(record, prepared, mode, phase):
+    """record["codex_binary"][phase] = {"rows", "reasons"}; never raises.
+
+    Returns live_codex_binary_mismatch only in paid mode on a positive mismatch
+    (a selected Codex process hashed to another value than the probe's
+    native_binary_sha256). "Unobserved" never stops a task; an error is recorded
+    as a string.
+    """
+    try:
+        import ghcp_ahp_live_host_pin as host_pin
+        expected = (record.get("toolchain") or {}).get("native_binary_sha256")
+        rows = host_pin.codex_processes(sdk_root=Path(prepared) / CODEX_SDK, expected_sha256=expected)
+        reasons = host_pin.codex_binary_reasons(rows)
+        record.setdefault("codex_binary", {})[phase] = {"rows": rows, "reasons": reasons}
+    except Exception as error:  # noqa: BLE001 - record-only
+        try:
+            record.setdefault("codex_binary", {})[phase] = "error:" + type(error).__name__
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+    return CODEX_BINARY_MISMATCH if mode == "paid" and CODEX_BINARY_MISMATCH in reasons else None
 
 
 def run_identity(environ):
@@ -408,7 +443,9 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
     environ = os.environ if environ is None else environ
     mode, task_id = args.mode, args.task_id
     record = {"schema": CAPTURE_SCHEMA, "task_id": task_id if task_id in gate.TASK_IDS else None, "mode": mode,
-              "status": "refused", "outcome": "systemic_stop", "reason_codes": [], "catalog": args.catalog}
+              "status": "refused", "outcome": "systemic_stop", "reason_codes": [], "catalog": args.catalog,
+              "network": args.network}
+    network = args.network == "enabled"
     reasons = record["reason_codes"]
     exporter = guard = ledger_obj = client = port = settings = outputs = carry = None
     run = credential = None
@@ -436,8 +473,10 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
         record["run_order"] = order
         timing["job_seconds_left_at_start"] = start_guard(environ, clock())
         catalog = catalog_path(args.catalog)
+        if args.network not in NETWORKS:
+            raise Stop("live_network_refused")
         import ghcp_ahp_live_toolchain as toolchain
-        probe = toolchain.verify_probe(args.toolchain_probe)
+        probe = toolchain.verify_probe(args.toolchain_probe, profile=toolchain.NETWORK_PROFILES[args.network])
         record["toolchain"] = {"probe_passed": True, "native_binary_sha256": probe.get("native_binary_sha256"),
                                "observed": probe.get("observed")}
         import ghcp_ahp_live_budget as budget
@@ -469,7 +508,7 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
         prompt = materials["prompt"]
         if open_port is None:
             from ghcp_ahp_live_transport import open_live_port as open_port
-        options = {"mode": mode, "catalog": catalog}
+        options = {"mode": mode, "catalog": catalog, "network": network}
         if mode == "paid":
             options.update(prompt=prompt, turn_id=turn_id)
         def drive(port):
@@ -477,7 +516,7 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
             try:
                 timing["host_ready_monotonic"] = monotonic()
                 paid_gate.stage_task(state / "workspace", materials)
-                settings = ServedSettings(ObserverReader(state / "live-observer"))
+                settings = ServedSettings(ObserverReader(state / "live-observer"), network=network)
                 outputs = LiveOutputs(state, private / "outputs", materials["identity"]["reference_sha256"])
                 factory = LiveTaskClient if mode == "paid" else rehearsal_client_class()
                 client = factory(port, port.session, port.chat, authenticated=True, spool=private / "client",
@@ -495,6 +534,8 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
                     _stop_client(client, served_code)
                 elif settings.request_count:
                     _stop_client(client, EARLY_REQUEST_REASON)
+                elif (codex_code := _codex_binary_check(record, Path(args.prepared), mode, "pre_turn")):
+                    _stop_client(client, codex_code)
                 elif mode == "rehearsal":
                     _drain_initial(client, port)
                     settings.poll()
@@ -510,6 +551,8 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
                             _stop_client(client, EARLY_REQUEST_REASON)
                         elif client.send_turn(turn_id, prompt):
                             client.run()
+                # Record-only after the turn (or the stop): never changes the outcome.
+                _codex_binary_check(record, Path(args.prepared), "rehearsal", "post_turn")
                 _stop_client(client, "client_interrupted")
             except Exception:
                 # Collect, seal and kill through the client's own stop path.
@@ -518,9 +561,10 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
                 raise
 
         with open_port(Path(args.prepared), Path(args.evidence), state, credential, **options) as port:
+            record["host_build"] = port.host_build
             drive(port)
         timing["host_stopped_monotonic"] = monotonic()
-        _classify(record, client, settings, outputs, mode, ledger_obj, task_id)
+        _classify(record, client, settings, outputs, mode, ledger_obj, task_id, network=network)
     except Exception as error:
         code = _code(error)
         if code not in reasons:
@@ -555,10 +599,10 @@ def ledger_reasons(ledger_obj, task_id):
     return list(dict.fromkeys(reasons))
 
 
-def _classify(record, client, settings, outputs, mode, ledger_obj=None, task_id=None):
+def _classify(record, client, settings, outputs, mode, ledger_obj=None, task_id=None, *, network=False):
     reasons = record["reason_codes"]
     report = settings.report()
-    end_policy = policy_reasons(report, require_observed=True)
+    end_policy = policy_reasons(report, require_observed=True, network=network)
     reasons.append(client.reason)
     record["thread_policy"] = {"fields": list(POLICY_FIELDS), "reasons": end_policy,
                                "results_observed": len(report.get("thread_start_results") or []),
@@ -694,6 +738,7 @@ def main(argv=None, **kwargs):
     run.add_argument("--task-id", choices=gate.TASK_IDS, required=True)
     run.add_argument("--run-order", required=True)
     run.add_argument("--catalog", choices=CATALOGS, required=True)
+    run.add_argument("--network", choices=NETWORKS, required=True)
     for name in ("prepared", "evidence", "bundle", "state", "private", "output", "receipts", "toolchain-probe"):
         run.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args(argv)
