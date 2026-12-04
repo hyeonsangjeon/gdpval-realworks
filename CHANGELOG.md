@@ -32,6 +32,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   allowlist and for unaliased ids, ledger keys and token shapes, including every shape the dataset publisher
   refuses. It checks the README's run table against the extracts and the digest list against the nine artifacts and
   their expiry times, and it checks the module on made-up captures.
+- 2026-12-03: GHCP live rehearsals record LibreOffice sandbox diagnostics in evidence/lo-diag.json. The step
+  never fails a job and paid jobs do not run it; an S3 exposure finding holds paid runs until the owner decides
+  (pre-registered in batch-runner/docs/ghcp-lo-diag-preregistration.md).
 - 2026-12-03: The `exp043_ghcp_fixed5` sessions ran VS Code agent host 1.148.0 (`661626d0`), not the 1.144.0
   build (`2c33b50b`) their jobs prepared. When `code agent host` starts, the pinned 1.144.0 CLI downloads the latest
   stable server and prefers it over the cached one, and 1.148.0 was the latest stable build from 2026-11-24 to

@@ -298,3 +298,46 @@ def test_no_ab_runs_when_the_conversion_works_or_fails_otherwise(tmp_path):
     run, calls = sequenced_run(json.dumps(other) + "\n")
     value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run, scratch=tmp_path / "t")
     assert value["passed"] is False and value["ab_slash_tmp_write"] == "not_run" and len(calls) == 1
+
+
+# sha256 of json.dumps(...) of each function's default output at main 8ed1b7dc, before the
+# profile keyword existed (computed from that checkout with BINARY above).
+MAIN_8ED1B7DC_SHA256 = {
+    ("probe_command", "read"): "96b659f6b7a7673859a72083067066f2db6f72b34f233c7dd668c211b28cb616",
+    ("probe_command", "write"): "52f96cecde938c6aa2b2ab414aac1d572bf95f8cc239ccb4f9fb8fd68caf341e",
+    ("host_permission_overrides", "read"): "1fc6dcf4728bbe7a6cd9fa8504b3b5bc7e872cb7b462514419260f3d16bbd5cb",
+    ("host_permission_overrides", "write"): "18aa9767067c99cd0f3e2ef1f4a6b8a5c8ea3f11a852cdc767b03ceafe4f3425",
+}
+
+
+def test_the_default_output_is_byte_identical_to_main():
+    import hashlib
+    for (name, slash_tmp), expected in MAIN_8ED1B7DC_SHA256.items():
+        function = getattr(toolchain, name)
+        for value in (function(BINARY, slash_tmp), function(BINARY, slash_tmp, toolchain.PERMISSION_PROFILE),
+                      function(BINARY, slash_tmp=slash_tmp, profile="vscode-workspace")):
+            assert hashlib.sha256(json.dumps(value).encode()).hexdigest() == expected, (name, slash_tmp)
+    assert toolchain.probe_command(BINARY) == toolchain.probe_command(BINARY, "read", "vscode-workspace")
+
+
+def test_profile_changes_only_o1():
+    for slash_tmp in ("read", "write"):
+        default = toolchain.host_permission_overrides(BINARY, slash_tmp)
+        network = toolchain.host_permission_overrides(BINARY, slash_tmp, profile="vscode-workspace-network")
+        assert [index for index, (a, b) in enumerate(zip(default, network)) if a != b] == [0]
+        assert len(default) == len(network) == 5
+        assert network[0] == 'default_permissions="vscode-workspace-network"'
+        assert default[0] == 'default_permissions="vscode-workspace"'
+        command = toolchain.probe_command(BINARY, slash_tmp, "vscode-workspace-network")
+        reference = toolchain.probe_command(BINARY, slash_tmp)
+        assert [index for index, (a, b) in enumerate(zip(command, reference)) if a != b] == [3]
+        assert len(command) == len(reference)
+    assert toolchain.PROFILE_NAMES == ("vscode-workspace", "vscode-workspace-network")
+
+
+def test_unknown_profile_refused():
+    for profile in ("vscode-workspace-read-only", "vscode-runtime", "", "vscode-workspace-network ", None):
+        with pytest.raises(Refused, match="live_toolchain_profile_refused"):
+            toolchain.host_permission_overrides(BINARY, profile=profile)
+        with pytest.raises(Refused, match="live_toolchain_profile_refused"):
+            toolchain.probe_command(BINARY, "write", profile)
