@@ -773,3 +773,10 @@ batch-runner/data/
 # carries belong in the dated artefact that cites them, not in a tracked file
 # that changes under the record pointing at it.
 infra/dev-host/last-deployment.json
+
+# GHCP live capture and receipt zips hold the soft-cap ledger figures. Keep them
+# outside the repository (see batch-runner/docs/ghcp_live_capture_extracts_20261204/).
+# These lines only catch a copy left in the tree. The committed evidence zips are
+# named ghcp-ahp-live-evidence-*, so these lines do not touch them.
+ghcp-ahp-live-capture-*.zip
+ghcp-ahp-live-receipt-*.zip
