@@ -787,7 +787,7 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
     Paid mode requires the paid dispatch; rehearsal still authenticates and
     creates the session but its port refuses every turn. The pinned server is
     verified on disk before launch; after the port closes, the cache is
-    recorded again (record-only).
+    recorded again (record-only), also in a refused handshake's capture.
     """
     if type(network) is not bool:
         raise Refused("live_network_refused")
@@ -820,7 +820,7 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
     startup_deadline, port_deadline = opened + STARTUP_SECONDS, opened + PORT_SECONDS
     processes = ProcessTable()
     processes.pids()  # Refuse before launch unless /proc is this namespace's.
-    process = wire = port = None
+    process = wire = port = refused = None
     try:
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
@@ -852,7 +852,10 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
         except Exception as error:
             from ghcp_ahp_connection_transport import HandshakeRefused
             code = str(error) if isinstance(error, Refused) else "connection_execution_refused"
-            raise HandshakeRefused(code, port.handshake_capture()) from None
+            # Record-only, as on success below. The capture is a copy, so the finally adds host_cache.after to it.
+            port.override_logged = host_pin.override_logged(process.buffers)
+            refused = HandshakeRefused(code, port.handshake_capture())
+            raise refused from None
         # Record-only: copies each log tail and never raises.
         port.override_logged = host_pin.override_logged(process.buffers)
         yield port
@@ -871,5 +874,8 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
         if port is not None:
             try:
                 port.host_cache["after"] = host_pin.after(prepared, prepared_record)
+                if refused is not None:
+                    # The refusal still propagates; its capture now holds the cache after the host stopped.
+                    refused.handshake["host_cache"] = port._safe(port.host_cache)
             except Exception:  # noqa: BLE001 - record-only; never hides the port's own outcome
                 pass

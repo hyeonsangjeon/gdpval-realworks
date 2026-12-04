@@ -1184,9 +1184,14 @@ def test_exp044_build_upload_verify_against_the_fake_hub(runs, tmp_path, hub, do
     loaded = json.loads((grader / publish.MANIFEST).read_text())
     assert loaded["source_repo_id"] == "HyeonSang/exp044_ghcp_net5" and loaded["experiment_id"] == "exp044_ghcp_net5"
     assert loaded["results"][0]["live_capture"]["host_build"] == PUBLISHED_BUILD
-    # The step8 reload compares the identity with this build's profile, not exp043's.
+    # The step8 reload compares the identity with this build's profile, not exp043's: the repo and the experiment.
+    grader_root, exp044 = tmp_path / "verify/grader", "HyeonSang/exp044_ghcp_net5"
     with pytest.raises(publish.Refused, match="live_publish_verify_identity_mismatch"):
-        publish._step8_reload(tmp_path / "verify/grader", upload["revision"])
+        publish._step8_reload(grader_root, upload["revision"])
+    with pytest.raises(publish.Refused, match="live_publish_verify_identity_mismatch"):
+        publish._step8_reload(grader_root, upload["revision"], repo_id=exp044, experiment="exp046_ghcp_net5b")
+    assert publish._step8_reload(grader_root, upload["revision"], repo_id=exp044,
+                                 experiment="exp044_ghcp_net5")["experiment_id"] == "exp044_ghcp_net5"
 
 
 @pytest.mark.parametrize("experiment, network", [("exp044_ghcp_net5", "disabled"), ("exp045_ghcp_off5", "enabled"),
@@ -1199,12 +1204,20 @@ def test_network_mismatch_refused_both_ways(runs, tmp_path, hub, experiment, net
         build_profile(runs, tmp_path, hub, experiment, ("300", "400"))
 
 
-@pytest.mark.parametrize("case", ["no_network_key", "default_launch_only", "served_refused", "stopped_other"])
+@pytest.mark.parametrize("case", ["no_network_key", "default_launch_only", "served_refused", "stopped_other",
+                                  "network_not_bool"])
 def test_a_network_capture_must_show_its_own_launch(runs, tmp_path, hub, case):
     pinned_five(runs)
     add_run(runs, "400")
     if case == "no_network_key":
         add_capture(runs, "400", T_3BAA, host_build=SERVED_BUILD, served=served_rows("enabled"))
+    elif case == "network_not_bool":
+        # The served check compares the tuple with == (1 == True); only the launch check needs the bool itself.
+        import ghcp_ahp_live_served as live_served
+        rows = served_rows("enabled")
+        rows["thread_start_results"][0]["sandbox"]["network"] = 1
+        assert live_served.policy_reasons(rows, require_observed=True, network=True) == []
+        add_pinned(runs, "400", T_3BAA, served=rows)
     elif case == "default_launch_only":
         # The prewarm on the default tuple passes the served check, but no launch showed the network profile.
         rows = served_rows("disabled")
@@ -1434,6 +1447,22 @@ def test_build_refuses_a_run_id_already_published(runs, tmp_path, hub, capsys):
     assert publish.main(["build", "--experiment", "exp045_ghcp_off5", "--runs", str(runs), "--run-ids-file",
                          str(tmp_path / "ids.txt"), "--output", str(tmp_path / "cli")]) == 2
     assert json.loads(capsys.readouterr().out)["reason_codes"] == ["live_publish_published_run_ids_missing"]
+
+
+@pytest.mark.parametrize("edit", [
+    # A dataset under another repo than its profile names.
+    lambda value: value["datasets"][0].update(repo_id="HyeonSang/not_the_profile_repo"),
+    # A file read for another experiment, with the same datasets listed.
+    lambda value: value.update(experiment_id="exp045_ghcp_off5")])
+def test_build_refuses_an_edited_published_run_ids_file(runs, tmp_path, hub, edit):
+    pinned_five(runs)
+    path = published_file(tmp_path, hub, "exp046_ghcp_net5b", "edited.json")
+    value = json.loads(path.read_text())
+    edit(value)
+    path.write_text(json.dumps(value))
+    with pytest.raises(publish.Refused, match="live_publish_published_run_ids_refused"):
+        publish.build(runs, ["300"], tmp_path / "edited", experiment="exp046_ghcp_net5b", published_run_ids=path)
+    assert not (tmp_path / "edited").exists()
 
 
 def test_cli_published_run_ids_then_build(runs, tmp_path, hub, capsys, monkeypatch):

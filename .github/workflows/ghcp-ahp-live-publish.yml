@@ -144,6 +144,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ghcp-live-publish/run-ids.txt
             ${{ runner.temp }}/ghcp-live-publish/names-*.txt
+            ${{ runner.temp }}/ghcp-live-publish/published-run-ids.json
             ${{ runner.temp }}/ghcp-live-publish/build/build.json
             ${{ runner.temp }}/ghcp-live-publish/upload.json
             ${{ runner.temp }}/ghcp-live-publish/verify/verify.json

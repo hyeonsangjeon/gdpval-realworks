@@ -334,6 +334,104 @@ def test_preseed_refuses_a_cache_that_is_not_fresh_and_an_existing_record(tmp_pa
     assert evidence_record(evidence)["refused"] == "live_host_pin_cache_not_fresh"
 
 
+@pytest.mark.parametrize("lru", [[], ["Stable-other"]])
+def test_preseed_refuses_an_lru_json_that_is_not_fresh(tmp_path, runner, lru):
+    archive = make_archive()
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    (prepared / host_pin.SERVERS / host_pin.LRU_FILE).write_text(json.dumps(lru))  # the listing stays fresh
+    with pytest.raises(Refused, match="^live_host_pin_cache_not_fresh$"):
+        host_pin.preseed(prepared, evidence, pin=synthetic_pin(archive), download=fake_download(archive))
+
+
+@pytest.mark.parametrize("change", [lambda pin: pin.update(codex_sdk_version="0.164.0"),
+                                    lambda pin: pin["cli"].update(version="1.145.0")])
+def test_preseed_refuses_a_pin_for_another_cli_or_codex_before_any_download(tmp_path, runner, change):
+    archive = make_archive()
+    pin = synthetic_pin(archive)
+    change(pin)
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    calls = []
+    with pytest.raises(Refused, match="^live_host_pin_manifest_mismatch$"):
+        host_pin.preseed(prepared, evidence, pin=pin,
+                         download=lambda artifact, target: calls.append(target))
+    assert calls == [] and evidence_record(evidence)["failed_phase"] == "identity"
+
+
+def test_preseed_maps_a_download_error_to_its_own_code(tmp_path, runner):
+    def broken(artifact, target):
+        raise OSError("synthetic network failure")
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    with pytest.raises(Refused, match="^live_host_pin_download_failed$"):
+        host_pin.preseed(prepared, evidence, pin=synthetic_pin(make_archive()), download=broken)
+    value = evidence_record(evidence)
+    assert value["refused"] == "live_host_pin_download_failed" and value["failed_phase"] == "download"
+
+
+@pytest.mark.parametrize("case", ["stale_archive", "symlinked_downloads"])
+def test_preseed_refuses_a_downloads_folder_it_cannot_trust(tmp_path, runner, case):
+    archive = make_archive()
+    pin = synthetic_pin(archive)
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    downloads = prepared / "downloads"
+    if case == "stale_archive":
+        (downloads / host_pin.ARCHIVE_NAME.format(short=PIN_COMMIT[:8])).write_bytes(b"stale")
+    else:
+        downloads.rename(tmp_path / "elsewhere")
+        downloads.symlink_to(tmp_path / "elsewhere")
+    calls = []
+    with pytest.raises(Refused, match="^live_host_pin_download_refused$"):
+        host_pin.preseed(prepared, evidence, pin=pin, download=lambda artifact, target: calls.append(target))
+    assert calls == [] and evidence_record(evidence)["failed_phase"] == "download"
+
+
+def test_preseed_refuses_an_archive_that_is_not_a_tar(tmp_path, runner):
+    raw = b"not a gzip stream at all" * 4  # the pin matches its size and sha256
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    with pytest.raises(Refused, match="^live_host_pin_archive_refused$"):
+        host_pin.preseed(prepared, evidence, pin=synthetic_pin(raw), download=fake_download(raw))
+    assert evidence_record(evidence)["failed_phase"] == "extract"
+    assert not (prepared / host_pin.SERVERS / f"Stable-{PIN_COMMIT}").exists()
+
+
+def test_preseed_refuses_an_extra_top_level_archive_member(tmp_path, runner):
+    def extra(tar):
+        info = tarfile.TarInfo("top-level-extra.txt")
+        info.size = 1
+        tar.addfile(info, io.BytesIO(b"x"))
+    archive = make_archive(extra=extra)
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    with pytest.raises(Refused, match="^live_host_pin_archive_layout_refused$"):
+        host_pin.preseed(prepared, evidence, pin=synthetic_pin(archive), download=fake_download(archive))
+    assert evidence_record(evidence)["failed_phase"] == "extract"
+
+
+def test_preseed_refuses_an_lru_json_other_than_the_one_it_wrote(tmp_path, runner, monkeypatch):
+    archive = make_archive()
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+    original = host_pin._write_json
+
+    def short_lru(path, value):
+        return original(path, value[:1] if Path(path).name == host_pin.LRU_FILE else value)
+    monkeypatch.setattr(host_pin, "_write_json", short_lru)
+    with pytest.raises(Refused, match="^live_host_cache_lru_refused$"):
+        host_pin.preseed(prepared, evidence, pin=synthetic_pin(archive), download=fake_download(archive))
+    value = evidence_record(evidence)
+    assert value["refused"] == "live_host_cache_lru_refused" and value["failed_phase"] == "record"
+
+
+def test_any_other_preseed_error_exits_3_with_the_reason_code_only(tmp_path, runner, monkeypatch, capsys):
+    archive = make_archive()
+    prepared, evidence, _ = synthetic_prepared(tmp_path)
+
+    def full_disk(path, destination):
+        raise OSError(errno.ENOSPC, "No space left on device", str(destination))
+    code, out = run_main(monkeypatch, capsys, prepared, evidence, pin=synthetic_pin(archive),
+                         download=fake_download(archive), extract=full_disk)
+    assert (code, out) == (3, {"refused": "live_host_pin_preseed_failed"})
+    value = evidence_record(evidence)
+    assert value["refused"] == "live_host_pin_preseed_failed" and value["failed_phase"] == "extract"
+
+
 def test_preseed_seconds_matches_the_workflow_timeout():
     steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["task"]["steps"]
     names = [step.get("name", "") for step in steps]
@@ -369,11 +467,28 @@ def _missing(prepared):
     path.unlink()
 
 
+def _symlinked_entry(prepared):
+    entry = prepared / host_pin.SERVERS / f"Stable-{PIN_COMMIT}"
+    moved = prepared.parent / "entry-elsewhere"
+    entry.rename(moved)
+    entry.symlink_to(moved)
+
+
+def _symlinked_member(prepared):
+    # A relative link to a copy inside server/: resolve() stays inside, so only the link walk sees it.
+    server = prepared / host_pin.SERVERS / f"Stable-{PIN_COMMIT}/server"
+    (server / "node").rename(server / "node.real")
+    (server / "node").symlink_to("node.real")
+
+
 @pytest.mark.parametrize("drift, code", [
     (_extra_stable, "live_host_cache_extra_entry"), (_locks, "live_host_cache_download"),
     (_staging, "live_host_cache_download"), (_member, "live_host_pin_member_mismatch"),
-    (_missing, "live_host_pin_member_mismatch"), ("record", "live_host_pin_record_refused"),
-    ("refused", "live_host_pin_record_refused"), ("pin", "live_host_pin_record_refused")])
+    (_missing, "live_host_pin_member_mismatch"), (_symlinked_entry, "live_host_pin_member_mismatch"),
+    (_symlinked_member, "live_host_pin_member_mismatch"), ("record", "live_host_pin_record_refused"),
+    ("refused", "live_host_pin_record_refused"), ("server_commit", "live_host_pin_record_refused"),
+    ("cli_commit", "live_host_pin_record_refused"), ("pin", "live_host_pin_record_refused"),
+    ("pin_cli", "live_host_pin_manifest_mismatch")])
 def test_verify_refuses_drift_after_preseed(tmp_path, runner, drift, code):
     prepared, evidence, _, pin = preseeded(tmp_path)
     if drift == "record":
@@ -384,6 +499,13 @@ def test_verify_refuses_drift_after_preseed(tmp_path, runner, drift, code):
         value = evidence_record(evidence)
         value["refused"] = "live_host_pin_download_failed"
         (evidence / host_pin.EVIDENCE_FILE).write_text(json.dumps(value))
+    elif drift in ("server_commit", "cli_commit"):
+        value = evidence_record(evidence)
+        value[drift] = "e" * 40
+        (evidence / host_pin.EVIDENCE_FILE).write_text(json.dumps(value))
+    elif drift == "pin_cli":
+        pin = copy.deepcopy(pin)
+        pin["cli"]["commit"] = "e" * 40
     elif drift == "pin":
         pin = copy.deepcopy(pin)
         pin["server"]["hash_source"] = "another measurement"
@@ -540,6 +662,13 @@ def test_after_records_each_field_on_its_own(tmp_path, runner, monkeypatch):
     assert host_pin.after(prepared, {})["cli_sha256_matches"] == "error:KeyError"
 
 
+def test_after_checks_the_cli_entry_by_its_path(tmp_path, runner):
+    prepared, evidence, record, _ = preseeded(tmp_path)
+    moved = copy.deepcopy(record)
+    moved["binary_sha256"]["cli"] = dict(moved["binary_sha256"]["node"])  # another file, its own correct hash
+    assert host_pin.after(prepared, moved)["cli_sha256_matches"] is False
+
+
 # --- the running Codex binary ------------------------------------------------------
 class FakeProcFs:
     """A fake /proc: <pid>/comm, <pid>/cmdline and an exe symlink (or none)."""
@@ -613,6 +742,19 @@ def test_other_sdk_executables_are_listed_without_a_verdict(tmp_path):
     proc.add(22, "codex", str(stray), exe=stray)
     rows = host_pin.codex_processes(tmp_path / "proc", sdk_root=sdk, expected_sha256=_sha(b"codex binary"))
     assert host_pin.codex_binary_reasons(rows) == ["live_codex_binary_mismatch"]
+
+
+def test_codex_is_selected_by_argv0_or_by_an_sdk_exe_named_codex(tmp_path):
+    sdk = tmp_path / "prepared/codex-sdk"
+    codex = _binary(sdk / "vendor/codex/codex", b"codex binary")
+    outside = _binary(tmp_path / "elsewhere/codex", b"codex binary")
+    proc = FakeProcFs(tmp_path / "proc")
+    proc.add(30, "tokio-runtime-w", str(outside), exe=outside)  # only argv[0]'s basename says codex
+    proc.add(31, "node", "node", exe=codex)                      # only the exe under the SDK root is codex
+    rows = host_pin.codex_processes(tmp_path / "proc", sdk_root=sdk, expected_sha256=_sha(b"codex binary"))
+    assert [(row["kind"], row["pid"], row["source"], row["matches"]) for row in rows] == [
+        ("codex", 30, "exe", True), ("codex", 31, "exe", True)]
+    assert host_pin.codex_binary_reasons(rows) == []
 
 
 def test_codex_processes_never_raises_and_stops_at_the_limit(tmp_path):

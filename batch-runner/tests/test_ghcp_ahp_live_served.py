@@ -396,6 +396,16 @@ def test_network_mismatches(change):
     assert canary_settings(report, network=True).poll() == served.POLICY_MISMATCH
 
 
+@pytest.mark.parametrize("change", [
+    # The network-tuple result pairs with no request: another id, stream, process or method.
+    {"thread_start_results__1__id": 22}, {"thread_start_results__1__stream": "ipc-2"},
+    {"thread_start_results__1__process": "live-52.jsonl"}, {"thread_start_results__1__method": "thread/resume"}])
+def test_a_network_result_without_a_paired_request_never_verifies(change):
+    report = network_canary(**change)
+    assert served.policy_reasons(report, require_observed=True, network=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(report, network=True).poll() == served.POLICY_MISMATCH
+
+
 def test_network_resume_with_the_network_profile_and_its_own_result_passes():
     report = network_canary(turn_starts__0__sequence=11)
     report["thread_resumes"] = [network_resume(served.NETWORK_PROFILE)]

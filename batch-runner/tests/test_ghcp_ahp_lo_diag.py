@@ -248,7 +248,7 @@ def test_s1_s0_d4_osp_argv(monkeypatch, tmp_path):
         assert soffice["profile"].startswith(tmpdir + "/lo-profile-osp-" + lo_diag.TOKEN_PREFIX)
         # The pipe name must fit sockaddr_un.sun_path; the record says whether it does.
         assert record["settings"]["osl_pipe_path_fits"] is (record["settings"]["osl_pipe_path_bytes"] < 108)
-    # Every other soffice arm runs the probe's own conversion (ghcp_ahp_live_toolchain.py:122-123).
+    # Every other soffice arm runs the probe's own conversion (ghcp_ahp_live_toolchain.py:136-137).
     _, runner = one_arm(monkeypatch, tmp_path, "C0")
     (argv,) = runner.argv_of("C0")
     assert argv[:5] == DIAG_PYTHON

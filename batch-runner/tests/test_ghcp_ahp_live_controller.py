@@ -43,6 +43,12 @@ PIN = host_pin.load_pin()["server"]
 HOST_BUILD = {"server_version": PIN["version"], "build_commit": PIN["commit"], "build_quality": "stable",
               "root_host_build": {"commit": PIN["commit"], "version": PIN["version"], "quality": "stable"}}
 NATIVE_SHA256 = "c" * 64
+#: The probe's A/B arm as a rehearsal that ran it records it (ghcp_ahp_live_toolchain.run_probe).
+AB_ARM = ({"slash_tmp": "write", "returncode": 1, "error": None, "soffice": {"returncode": 1, "pdf": False},
+           "soffice_in_sandbox": "failed", "stderr_tail": ""},
+          {"before": [], "after": ["lu123.tmp"], "added": ["lu123.tmp"], "removed": []})
+#: (ab_slash_tmp_write, slash_tmp_entries) per probe mode; "ab" is a rehearsal whose A/B arm ran.
+PROBE_ARMS = {"paid": ("skipped_paid", "skipped_paid"), "rehearsal": ("not_run", "not_run"), "ab": AB_ARM}
 
 
 @pytest.fixture(autouse=True)
@@ -234,16 +240,19 @@ def opener(scenario, opened):
 
 
 def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, env=None, receipts=None,
-          network="disabled", profile=None):
+          network="disabled", profile=None, probe_mode=None):
     root = tmp_path / "run"
     root.mkdir(parents=True)
     probe_path = root / "toolchain-probe.json"
     # The receipt run_probe writes: the profile of the job's --network and the host's -c values for it.
     profile = toolchain.NETWORK_PROFILES.get(network, toolchain.PERMISSION_PROFILE) if profile is None else profile
     overrides = toolchain.host_permission_overrides(root / "prepared/codex-sdk/codex", profile=profile)
+    # The probe step's --mode is the job's mode unless a test says otherwise.
+    ab, entries = PROBE_ARMS["paid" if mode == "paid" else "rehearsal"] if probe_mode is None else PROBE_ARMS[probe_mode]
     probe_path.write_text(json.dumps({"schema": toolchain.SCHEMA, "kind": "probe", "passed": toolchain.verdict(probe) == [],
                                       "reason_codes": toolchain.verdict(probe), "native_binary_sha256": NATIVE_SHA256,
-                                      "profile": profile, "permission_overrides": overrides, "observed": probe}))
+                                      "profile": profile, "permission_overrides": overrides, "observed": probe,
+                                      "ab_slash_tmp_write": ab, "slash_tmp_entries": entries}))
     args = argparse.Namespace(mode=mode, task_id=task, run_order=json.dumps(order or [task]), catalog="bundled",
                               prepared=root / "prepared", evidence=root / "evidence", bundle=root / "bundle",
                               state=root / "state", private=root / "private", output=root / "export",
@@ -259,7 +268,8 @@ def setup(tmp_path, mode="paid", *, task=TASK, order=None, probe=TOOLCHAIN_OK, e
 def execute(tmp_path, monkeypatch, mode="paid", scenario=None, **kwargs):
     monkeypatch.setattr(paid_gate, "require_dispatch", lambda: None)
     args, environ = setup(tmp_path, mode, **{k: v for k, v in kwargs.items()
-                                             if k in {"task", "order", "probe", "env", "receipts", "network", "profile"}})
+                                             if k in {"task", "order", "probe", "env", "receipts", "network", "profile",
+                                                      "probe_mode"}})
     opened, reads = [], []
     codex = (scenario or {}).get("codex_rows", [])
 
@@ -663,7 +673,7 @@ def test_enabled_reaches_open_port_served_settings_probe_check_and_record(tmp_pa
     code, record, args, opened, _ = execute(tmp_path, monkeypatch, network="enabled", scenario=NETWORK_SCENARIO)
     assert code == live.EXIT_RECORDED and record["reason_codes"] == ["completed"], record["reason_codes"]
     assert opened[0].options["network"] is True and opened[0].options["mode"] == "paid"
-    assert built == [{"network": True}] and profiles == [{"profile": NETWORK_PROFILE}]
+    assert built == [{"network": True}] and profiles == [{"profile": NETWORK_PROFILE, "mode": "paid"}]
     assert record["network"] == "enabled" and record["thread_policy"]["reasons"] == []
     capture = json.loads((args.output / TASK / "capture.json").read_text())
     assert capture["network"] == "enabled" and capture["handshake"]["network"] is True
@@ -675,7 +685,7 @@ def test_disabled_keeps_the_default_profile_everywhere(tmp_path, monkeypatch):
     monkeypatch.setattr(toolchain, "verify_probe", lambda path, **kwargs: (profiles.append(kwargs), verify(path, **kwargs))[1])
     code, record, args, opened, _ = execute(tmp_path, monkeypatch)
     assert code == live.EXIT_RECORDED and record["network"] == "disabled"
-    assert opened[0].options["network"] is False and profiles == [{"profile": "vscode-workspace"}]
+    assert opened[0].options["network"] is False and profiles == [{"profile": "vscode-workspace", "mode": "paid"}]
     # The network sequence is a mismatch when the job asked for the default sandbox.
     code, record, *_ = execute(tmp_path / "net-rows", monkeypatch, scenario=NETWORK_SCENARIO)
     assert code == live.EXIT_SYSTEMIC and "live_thread_policy_mismatch" in record["reason_codes"]
@@ -719,6 +729,28 @@ def test_probe_profile_mismatch_refused_at_zero(tmp_path, monkeypatch):
     assert reads == [] and opened == []
     code, record, args, opened, reads = execute(tmp_path / "other", monkeypatch, profile=NETWORK_PROFILE)
     assert record["reason_codes"] == ["live_toolchain_probe_profile_mismatch"] and reads == [] and opened == []
+
+
+def test_a_paid_task_needs_a_probe_receipt_whose_ab_arm_was_skipped(tmp_path, monkeypatch):
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch)
+    assert code == live.EXIT_RECORDED and record["toolchain"]["ab_slash_tmp_write"] == "skipped_paid"
+    capture = json.loads((args.output / TASK / "capture.json").read_text())
+    assert capture["toolchain"]["ab_slash_tmp_write"] == "skipped_paid"
+    # A receipt from the rehearsal probe, with or without its A/B arm, stops the paid task before the credential.
+    for probe_mode in ("ab", "rehearsal"):
+        code, record, args, opened, reads = execute(tmp_path / probe_mode, monkeypatch, probe_mode=probe_mode)
+        assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_toolchain_probe_mode_mismatch"]
+        assert reads == [] and opened == [] and "handshake" not in record
+    assert not live.is_task_specific("live_toolchain_probe_mode_mismatch")
+
+
+def test_a_rehearsal_accepts_its_ab_arm_and_refuses_a_paid_receipt(tmp_path, monkeypatch):
+    code, record, args, opened, reads = execute(tmp_path, monkeypatch, mode="rehearsal", probe_mode="ab")
+    assert code == live.EXIT_RECORDED and record["reason_codes"] == [live.REHEARSAL_REASON]
+    assert record["toolchain"]["ab_slash_tmp_write"] == AB_ARM[0]
+    code, record, args, opened, reads = execute(tmp_path / "paid", monkeypatch, mode="rehearsal", probe_mode="paid")
+    assert code == live.EXIT_SYSTEMIC and record["reason_codes"] == ["live_toolchain_probe_mode_mismatch"]
+    assert reads == [] and opened == []
 
 
 def codex_row(sha256, matches):

@@ -802,7 +802,21 @@ def test_open_live_port_verifies_the_pin_before_launch(hosted, tmp_path, drift, 
     assert hosted.launched == [] and hosted.wire.sent == [] and not (tmp_path / "state").exists()
 
 
+OVERRIDE_STDERR = host_pin.OVERRIDE_LOG + PIN_COMMIT.encode() + b"\n"
+
+
+def _refused_capture_keeps_the_pin_records(hosted, capture):
+    # A refusal's capture is a copy taken at initialize; the cache after the host stopped and the
+    # override line reach it too, so the record still shows whether anything was downloaded or switched.
+    assert capture["override_logged"] is True
+    assert capture["host_cache"]["before"]["entries"] and CANARY not in json.dumps(capture)
+    after = capture["host_cache"]["after"]
+    assert after["reasons"] == [] and after["cli_sha256_matches"] is True
+    assert after["lru"] == ["Stable-" + hosted.record["vscode_commit"], "Stable-" + PIN_COMMIT]
+
+
 def test_host_build_mismatch_is_refused_before_authenticate(hosted):
+    hosted.buffers["stderr"] += OVERRIDE_STDERR
     hosted.wire = FakeWire(snapshot_replies(host_build={"version": "1.149.0"}))
     with pytest.raises(HandshakeRefused, match="^live_host_build_mismatch$") as refused:
         with hosted.open():
@@ -810,7 +824,29 @@ def test_host_build_mismatch_is_refused_before_authenticate(hosted):
     assert [row["method"] for row in hosted.wire.sent] == ["initialize"]
     capture = refused.value.handshake
     assert capture["observed_build"]["server_version"] == "1.149.0" and capture["host_build"] is None
-    assert capture["host_cache"]["before"]["entries"] and CANARY not in json.dumps(capture)
+    _refused_capture_keeps_the_pin_records(hosted, capture)
+
+
+def test_a_network_readback_refusal_keeps_the_pin_records(hosted):
+    hosted.buffers["stderr"] += OVERRIDE_STDERR
+    hosted.wire = FakeWire(network_replies({"codex.permissionsPreset": "default", "codex.networkAccessEnabled": False}))
+    with pytest.raises(HandshakeRefused, match="^live_network_policy_readback_refused$") as refused:
+        with hosted.open(network=True):
+            pass
+    capture = refused.value.handshake
+    assert capture["network"] is True and capture["host_build"]["build_commit"] == PIN_COMMIT
+    _refused_capture_keeps_the_pin_records(hosted, capture)
+
+
+def test_a_failing_after_never_hides_the_refusal(hosted, monkeypatch):
+    def broken(prepared, record):
+        raise RuntimeError("after failed")
+    monkeypatch.setattr(host_pin, "after", broken)
+    hosted.wire = FakeWire(snapshot_replies(host_build={"version": "1.149.0"}))
+    with pytest.raises(HandshakeRefused, match="^live_host_build_mismatch$") as refused:
+        with hosted.open():
+            pass
+    assert "after" not in refused.value.handshake["host_cache"]
 
 
 @pytest.mark.parametrize("commit, version", [("e" * 40, "1.148.0"), (PIN_COMMIT, "1.144.0")])

@@ -9,7 +9,8 @@ Order of work (plan Step 3 item i):
     ghcp_sol_paid_gate.require_dispatch(); rehearsal refuses the paid flag.
  2. require_runner() and require_namespace(); the start guard (at least
     2,100 s left in the 60-minute job); the toolchain probe receipt, which
-    must name the permission profile of ``--network``; the carry-over budget
+    must name the permission profile of ``--network`` and, for a paid task,
+    show its A/B arm skipped (``skipped_paid``); the carry-over budget
     from this run's earlier receipts. All before the credential is read, so
     each refusal costs $0.
  3. Inputs: ghcp_sol_paid_gate.task_materials() and stage_task() (the frozen
@@ -476,9 +477,10 @@ def execute(args, *, open_port=None, environ=None, clock=time.time, monotonic=ti
         if args.network not in NETWORKS:
             raise Stop("live_network_refused")
         import ghcp_ahp_live_toolchain as toolchain
-        probe = toolchain.verify_probe(args.toolchain_probe, profile=toolchain.NETWORK_PROFILES[args.network])
+        probe = toolchain.verify_probe(args.toolchain_probe, profile=toolchain.NETWORK_PROFILES[args.network],
+                                       mode=mode)
         record["toolchain"] = {"probe_passed": True, "native_binary_sha256": probe.get("native_binary_sha256"),
-                               "observed": probe.get("observed")}
+                               "observed": probe.get("observed"), "ab_slash_tmp_write": probe.get("ab_slash_tmp_write")}
         import ghcp_ahp_live_budget as budget
         carry = budget.carry_over(args.receipts, earlier, run)
         record["budget"] = carry

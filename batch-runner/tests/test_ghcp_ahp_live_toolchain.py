@@ -58,7 +58,7 @@ def test_a_passing_probe_is_recorded_and_accepted(tmp_path):
     assert "COPILOT_GITHUB_TOKEN" not in calls[0]["env"] and calls[0]["cwd"].endswith("/workspace")
     path = tmp_path / "probe.json"
     path.write_text(json.dumps(value))
-    assert toolchain.verify_probe(path)["passed"] is True
+    assert toolchain.verify_probe(path, mode="rehearsal")["passed"] is True
 
 
 @pytest.mark.parametrize("observed,returncode,reason", [
@@ -83,17 +83,17 @@ def test_a_failing_probe_is_recorded_and_refused_by_the_controller(tmp_path, obs
     path = tmp_path / "probe.json"
     path.write_text(json.dumps(value))
     with pytest.raises(Refused, match="live_toolchain_probe_failed"):
-        toolchain.verify_probe(path)
+        toolchain.verify_probe(path, mode="rehearsal")
 
 
 def test_a_missing_or_edited_probe_receipt_is_refused(tmp_path):
     with pytest.raises(Refused, match="live_toolchain_probe_missing"):
-        toolchain.verify_probe(tmp_path / "absent.json")
+        toolchain.verify_probe(tmp_path / "absent.json", mode="rehearsal")
     path = tmp_path / "probe.json"
     path.write_text(json.dumps({"schema": toolchain.SCHEMA, "kind": "probe", "passed": True, "reason_codes": [],
                                 "observed": {**GOOD, "soffice": {"returncode": 0, "pdf": False}}}))
     with pytest.raises(Refused, match="live_toolchain_probe_failed"):
-        toolchain.verify_probe(path)
+        toolchain.verify_probe(path, mode="rehearsal")
 
 
 def test_the_record_reads_metadata_without_site_and_with_a_minimal_environment():
@@ -250,7 +250,7 @@ def test_the_products_read_only_tmp_is_recorded_not_gating(tmp_path):
     assert value["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
     path = tmp_path / "probe.json"
     path.write_text(json.dumps(value))
-    assert toolchain.verify_probe(path)["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
+    assert toolchain.verify_probe(path, mode="rehearsal")["soffice_in_sandbox"] == "sandbox_pipe_unavailable"
 
 
 def test_a_working_conversion_is_recorded_as_converted(tmp_path):
@@ -463,11 +463,11 @@ def test_verify_probe_refuses_a_profile_mismatch(tmp_path):
                                     scratch=tmp_path / profile, profile=profile, mode="paid")
         receipts[profile] = path = tmp_path / f"{profile}.json"
         path.write_text(json.dumps(value))
-        assert toolchain.verify_probe(path, profile=profile)["profile"] == profile
+        assert toolchain.verify_probe(path, profile=profile, mode="paid")["profile"] == profile
     with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
-        toolchain.verify_probe(receipts["vscode-workspace-network"])
+        toolchain.verify_probe(receipts["vscode-workspace-network"], mode="paid")
     with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
-        toolchain.verify_probe(receipts["vscode-workspace"], profile="vscode-workspace-network")
+        toolchain.verify_probe(receipts["vscode-workspace"], profile="vscode-workspace-network", mode="paid")
     base = json.loads(receipts["vscode-workspace"].read_text())
     for change in ({"profile": None}, {"permission_overrides": None}, {"permission_overrides": []},
                    {"permission_overrides": toolchain.host_permission_overrides(BINARY, profile="vscode-workspace-network")},
@@ -478,4 +478,37 @@ def test_verify_probe_refuses_a_profile_mismatch(tmp_path):
         path = tmp_path / "edited.json"
         path.write_text(json.dumps(edited))
         with pytest.raises(Refused, match="^live_toolchain_probe_profile_mismatch$"):
-            toolchain.verify_probe(path)
+            toolchain.verify_probe(path, mode="paid")
+
+
+def test_verify_probe_refuses_a_receipt_for_another_mode(tmp_path):
+    receipts = {}
+    for name, observed, mode in (("paid", BLOCKED, "paid"), ("ab", BLOCKED, "rehearsal"), ("no_ab", GOOD, "rehearsal")):
+        run, _ = sequenced_run(json.dumps(observed) + "\n", json.dumps(GOOD) + "\n")
+        value = toolchain.run_probe(tmp_path, discover=lambda: (Path(BINARY), "e" * 64), run=run,
+                                    scratch=tmp_path / name, mode=mode)
+        receipts[name] = path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(value))
+        assert toolchain.verify_probe(path, mode=mode)["passed"] is True
+    assert type(json.loads(receipts["ab"].read_text())["ab_slash_tmp_write"]) is dict
+    # A paid task never accepts a receipt whose A/B arm ran, or could have run; a rehearsal never takes a paid one.
+    for name, mode in (("ab", "paid"), ("no_ab", "paid"), ("paid", "rehearsal")):
+        with pytest.raises(Refused, match="^live_toolchain_probe_mode_mismatch$"):
+            toolchain.verify_probe(receipts[name], mode=mode)
+    paid = json.loads(receipts["paid"].read_text())
+    for change in ({"ab_slash_tmp_write": "not_run"}, {"slash_tmp_entries": "not_run"},
+                   {"ab_slash_tmp_write": None, "slash_tmp_entries": None}):
+        edited = {**paid, **change}
+        path = tmp_path / "edited.json"
+        path.write_text(json.dumps(edited))
+        with pytest.raises(Refused, match="^live_toolchain_probe_mode_mismatch$"):
+            toolchain.verify_probe(path, mode="paid")
+        if "skipped_paid" in (edited["ab_slash_tmp_write"], edited["slash_tmp_entries"]):
+            # One arm still says skipped_paid: not a rehearsal receipt either.
+            with pytest.raises(Refused, match="^live_toolchain_probe_mode_mismatch$"):
+                toolchain.verify_probe(path, mode="rehearsal")
+    for mode in ("free", None, "Paid"):
+        with pytest.raises(Refused, match="^live_toolchain_mode_refused$"):
+            toolchain.verify_probe(receipts["paid"], mode=mode)
+    with pytest.raises(TypeError):
+        toolchain.verify_probe(receipts["paid"])

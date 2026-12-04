@@ -35,6 +35,7 @@ the files this change adds or edits; those lines are on this branch.
   There is no unpinned fallback.
 - 2026-12-04: run exp045 (network disabled) and exp046 (network enabled) on the same pinned build, and publish
   both as new datasets.
+- 2026-12-04: grade exp044 a second time (run ordinal 2) to measure judge noise.
 
 ## 1. Experiments and datasets
 
@@ -78,12 +79,22 @@ keeping its condition in the name, and that needs a new owner yes, because the n
 Each experiment is published once with `ghcp-ahp-live-publish.yml` and graded from its published revision.
 
 **The live path does not change between a rehearsal and the paid dispatches it gates.** Before each paid
-dispatch, `git diff --quiet` from the gating rehearsal's commit to the dispatch's commit must show no change in
-`.github/workflows/ghcp-ahp-live-fixed5.yml`, `batch-runner/ghcp_ahp_*` (except the publisher),
-`batch-runner/ghcp_sol_*`, the catalogs, the requirements files or `batch-runner/core`. On a difference, the
-rehearsal runs again at $0 first; a fix to the live path made for either rehearsal reruns both. exp045 and
-exp046 also run the same check from the exp044 canary's commit; a difference there stops and asks the owner,
-because exp044 and its controls would then have run different code.
+dispatch, this command, from the gating rehearsal's commit to the dispatch's commit, must exit 0 (no change).
+The gating rehearsal is R2 for every exp044 dispatch and retry and for exp046, and R1 for exp045.
+
+```bash
+git diff --quiet <gating rehearsal sha> <dispatch sha> -- .github/workflows/ghcp-ahp-live-fixed5.yml \
+  'batch-runner/ghcp_ahp_*' 'batch-runner/ghcp_sol_*' 'batch-runner/ghcp_vm_*' 'batch-runner/gpt54_*' \
+  'batch-runner/gpt56_*' batch-runner/codex_catalogs batch-runner/requirements.txt \
+  batch-runner/requirements-ghcp-sol-gate.txt batch-runner/core batch-runner/sol_batch_controls.py \
+  batch-runner/dev_host_boundary.py batch-runner/fill_parquet.py batch-runner/prepare_dataset.py \
+  batch-runner/step1_prepare_tasks.py batch-runner/step2_run_inference.py batch-runner/step8_grade.py \
+  ':(exclude)batch-runner/ghcp_ahp_live_publish.py'
+```
+
+On a difference, the rehearsal runs again at $0 first; a fix to the live path made for either rehearsal reruns
+both. exp045 and exp046 also run the same command from the exp044 canary's commit; a difference there stops and
+asks the owner, because exp044 and its controls would then have run different code.
 
 ## 3. The rehearsal gate (R1 and R2, every one of the five jobs)
 
@@ -163,7 +174,9 @@ Each comparison is per task and descriptive: n = 1 per condition and task, and n
 - network commands and their domains; pip installs;
 - LibreOffice attempts and their outcomes;
 - the toolchain probe's first arm. The paid jobs skip the probe's second, /tmp-writable arm (`ab_slash_tmp_write`
-  is `"skipped_paid"`), because its soffice writes to the runner's real /tmp, which a paid agent can read;
+  is `"skipped_paid"`), because its soffice writes to the runner's real /tmp, which a paid agent can read. The
+  controller stops a paid task at $0 whose probe receipt shows anything else (`live_toolchain_probe_mode_mismatch`),
+  and copies `ab_slash_tmp_write` into the capture's `toolchain` record;
 - `host_build`, the Codex binary record and `placement`;
 - flags (section 5.3).
 
@@ -175,8 +188,8 @@ Each comparison is per task and descriptive: n = 1 per condition and task, and n
 - **Placement:** the readout groups by `placement.cloud`. A task whose compared runs sat on different clouds is
   reported with that note, and any "moves with the network" claim names it. exp043 has no placement record
   ("not recorded").
-- **Judge noise:** exp044 graded twice, run ordinal 1 against run ordinal 2, if that second grade runs;
-  otherwise judge noise is reported as not measured.
+- **Judge noise:** exp044 graded twice, run ordinal 1 against run ordinal 2. If the second grade fails, judge
+  noise is reported as not measured.
 - **Procedure:** each of exp043's paid turns followed the probe's second arm, a soffice run with /tmp writable.
   exp044-exp046's turns do not. Every comparison with exp043, the off spread included, names this difference.
   R1's `slash_tmp_entries` shows what that arm leaves in /tmp for an agent to read.
@@ -210,13 +223,18 @@ A flagged task is reported both with and without itself.
 
 ### 5.4 If exp045 or exp046 does not run
 
-exp044 is compared with exp043 descriptively, and these differences are named:
+**If neither runs,** exp044 is compared with exp043 descriptively, and these differences are named:
 
 - the Copilot backend and the time since 2026-11-30;
 - the commit of the live code;
 - the pin: explicit for exp044, implicit for exp043 (the same build, per the host build records);
 - placement, not recorded for exp043;
 - the probe's second arm before each exp043 turn (section 5.2, Procedure).
+
+**If only one of them runs,** its per-task values are reported next to exp043's and exp044's. Only the spread
+that run allows is computed: off = |exp043 − exp045| if exp045 ran, or on = |exp044 − exp046| if exp046 ran.
+No task is said to move with the network, because that rule needs both spreads. The same differences are
+named as when neither runs.
 
 ## 6. VS Code citations in the live modules: CLI build to server build
 

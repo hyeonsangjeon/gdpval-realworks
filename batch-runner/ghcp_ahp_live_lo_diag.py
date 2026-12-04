@@ -8,18 +8,18 @@ batch-runner/docs/ghcp-lo-diag-preregistration.md.
 
 What is known: with the product's read-only /tmp, soffice stops at LibreOffice's
 pipe-path check ("no valid pipe path found"). With only /tmp made writable (the
-probe's A/B arm, ghcp_ahp_live_toolchain.py:256-271), soffice still exits 1 with
+probe's A/B arm, ghcp_ahp_live_toolchain.py:292-319), soffice still exits 1 with
 no PDF. H1 says the network-off Restricted seccomp filter returns EPERM to the
 AF_UNIX bind of LibreOffice's IPC pipe (codex-rs/linux-sandbox/src/seccomp.rs:204-234
 at openai/codex 83086188). The arms below test H1 against its alternatives.
 
 - Every arm runs in a fresh root ``R`` under $RUNNER_TEMP, never /tmp. ``R/state``
   holds home, config, cache, data, tmp and workspace (mode 0700), as the live state
-  does (ghcp_ahp_probe.py:291-298, ghcp_ahp_live_transport.py:760-763). The arm's
+  does (ghcp_ahp_probe.py:291-298, ghcp_ahp_live_transport.py:809-812). The arm's
   TMPDIR is a ``vscode-agent-codex-sandbox-`` child of ``R/state/tmp``, as the
   host makes it (microsoft/vscode 661626d0 (1.148.0), src/vs/platform/agentHost/
   node/codex/codexAgent.ts:2693-2696). The environment is the probe's seven keys
-  (ghcp_ahp_live_toolchain.py:245-246).
+  (ghcp_ahp_live_toolchain.py:281-282).
 - Sandboxed arms run ``codex sandbox`` with the host's permission arguments
   (``probe_command``), then ``/usr/bin/python3 -I -S -c DIAG``: an in-sandbox
   recorder that prints one JSON line (process state, /proc, environment names,
@@ -70,8 +70,8 @@ from ghcp_ahp_probe import Refused, child_environment
 
 SCHEMA = "ghcp-ahp-live-lo-diag-v1"
 OUTPUT, TEMP = "lo-diag.json", ".lo-diag.tmp"            # TEMP does not match the upload glob evidence/*.json
-#                                                          (.github/workflows/ghcp-ahp-live-fixed5.yml:424)
-JOB_SECONDS = 3600                                         # == ghcp_ahp_live.JOB_SECONDS (ghcp_ahp_live.py:99), tested
+#                                                          (.github/workflows/ghcp-ahp-live-fixed5.yml:449)
+JOB_SECONDS = 3600                                         # == ghcp_ahp_live.JOB_SECONDS (ghcp_ahp_live.py:112), tested
 UPLOAD_RESERVE_SECONDS = 420                               # restore plus the three uploads
 MIN_START_SECONDS = 90
 ARM_SLACK_SECONDS = 30
@@ -84,7 +84,7 @@ PYTHON = toolchain.PYTHON                                  # /usr/bin/python3
 # E1 sleeper use only the standard library.
 PYTHON_NO_SITE = (PYTHON, "-I", "-S")
 DPKG_QUERY = "/usr/bin/dpkg-query"
-# The keys the toolchain probe keeps (ghcp_ahp_live_toolchain.py:245-246).
+# The keys the toolchain probe keeps (ghcp_ahp_live_toolchain.py:281-282).
 ENV_KEYS = ("PATH", "LANG", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "TMPDIR")
 PROFILES = {"default": "vscode-workspace", "network": "vscode-workspace-network"}
 TMPDIR_PREFIX = "vscode-agent-codex-sandbox-"              # microsoft/vscode 661626d0 (1.148.0),
@@ -995,7 +995,7 @@ def _strace_available():
 
 
 def _discover(prepared):
-    """The native codex binary and its sha256, as the probe finds it (ghcp_ahp_live_toolchain.py:225-232)."""
+    """The native codex binary and its sha256, as the probe finds it (ghcp_ahp_live_toolchain.py:261-268)."""
     import ghcp_ahp_probe as probe
     import ghcp_ahp_wire_capture as wire
     binary, expected, _ = wire.discover_native_binary(Path(prepared), probe.load_manifest())
@@ -1035,7 +1035,7 @@ def _soffice_spec(spec, layout, token):
                 "-env:OSL_SOCKET_PATH=" + tmpdir, "--convert-to", "pdf", "--outdir", ".", "toolchain-probe.txt"]
         return {"argv": argv, "profile": profile, "retry": [79, 81], "outdir": "."}
     profile = f"{tmpdir}/lo-profile-{token}"
-    # The probe's own conversion (ghcp_ahp_live_toolchain.py:122-123), with a per-arm profile.
+    # The probe's own conversion (ghcp_ahp_live_toolchain.py:136-137), with a per-arm profile.
     argv = [SOFFICE, "--headless", "-env:UserInstallation=file://" + profile, "--convert-to", "pdf",
             "--outdir", ".", "toolchain-probe.txt"]
     return {"argv": argv, "profile": profile, "retry": [], "outdir": "."}

@@ -39,7 +39,8 @@ permission arguments (codexLaunchConfig.ts:39-53, Linux branch):
   ``--mode paid`` it never runs and is recorded as ``skipped_paid``.
   ``--network`` picks the host's permission profile for both arms
   (``NETWORK_PROFILES``); the receipt records it, and the controller refuses
-  a receipt for another profile (``live_toolchain_probe_profile_mismatch``).
+  a receipt for another profile (``live_toolchain_probe_profile_mismatch``)
+  or another mode (``live_toolchain_probe_mode_mismatch``).
 - ``shadow-snapshot`` / ``shadow-check``: before and after the unpinned
   requirements install, the executables in /usr/local/bin and /usr/local/sbin
   under every name a later step of the job, or sudo's secure_path, resolves
@@ -430,8 +431,15 @@ def flagged_paths(check):
     return sorted(set(path for path in found if path in allowed))
 
 
-def verify_probe(path, *, profile=PERMISSION_PROFILE):
-    """The controller's check: a passed probe receipt for ``profile``, or a refusal at $0."""
+def verify_probe(path, *, profile=PERMISSION_PROFILE, mode):
+    """The controller's check: a passed probe receipt for ``profile`` and ``mode``, or a refusal at $0.
+
+    A paid task needs a receipt whose A/B arm was skipped ("skipped_paid"), so no
+    soffice run with a writable /tmp came before its turn; a rehearsal needs one
+    that was not.
+    """
+    if mode not in MODES:
+        raise Refused("live_toolchain_mode_refused")
     path = Path(path)
     if not path.is_absolute() or path.is_symlink() or not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
         raise Refused("live_toolchain_probe_missing")
@@ -446,6 +454,10 @@ def verify_probe(path, *, profile=PERMISSION_PROFILE):
     if (value.get("profile") != profile or type(overrides) is not list or not overrides
             or overrides[0] != f'default_permissions="{profile}"'):
         raise Refused("live_toolchain_probe_profile_mismatch")
+    arms = (value.get("ab_slash_tmp_write"), value.get("slash_tmp_entries"))
+    matches = arms == ("skipped_paid", "skipped_paid") if mode == "paid" else "skipped_paid" not in arms
+    if not matches:
+        raise Refused("live_toolchain_probe_mode_mismatch")
     return value
 
 
