@@ -34,11 +34,18 @@ def _step(steps, needle):
     return found[0]
 
 
-def test_dispatch_only_with_one_run_ids_input(workflow):
+def test_dispatch_only_with_run_ids_and_an_experiment_choice(workflow):
     trigger = workflow.get("on", workflow.get(True))
     assert list(trigger) == ["workflow_dispatch"]
-    assert trigger["workflow_dispatch"]["inputs"].keys() == {"run_ids"}
-    assert trigger["workflow_dispatch"]["inputs"]["run_ids"]["required"] is True
+    inputs = trigger["workflow_dispatch"]["inputs"]
+    assert inputs.keys() == {"run_ids", "experiment"}
+    assert inputs["run_ids"]["required"] is True
+    experiment = inputs["experiment"]
+    assert experiment["type"] == "choice" and experiment["required"] is True and "default" not in experiment
+    assert experiment["options"] == list(publish.PUBLISHABLE)
+    # exp043_ghcp_fixed5 is already published and is never offered again.
+    assert publish.EXPERIMENT_ID not in experiment["options"]
+    assert workflow["jobs"]["publish"]["name"] == "Publish ${{ inputs.experiment }} once"
 
 
 def test_read_only_permissions_and_no_environment(workflow):
@@ -71,14 +78,27 @@ def test_the_github_token_only_reads_runs_and_artifacts(steps):
 
 
 def test_the_steps_run_in_order_and_verify_is_anonymous(steps):
-    order = [command for step in steps for command in ("run-ids", "artifacts", "build", "upload", "verify")
-             if f"ghcp_ahp_live_publish.py {command}" in step.get("run", "")]
-    assert order == ["run-ids", "artifacts", "build", "upload", "verify"]
-    verify = _step(steps, "Download the revision anonymously")
-    assert "env" not in verify
-    assert "export HF_HUB_DISABLE_IMPLICIT_TOKEN=1" in verify["run"] and "export HF_HOME=" in verify["run"]
+    # Whole subcommand words: "published-run-ids" also contains "run-ids".
+    order = [match for step in steps
+             for match in re.findall(r"ghcp_ahp_live_publish\.py ([a-z-]+)", step.get("run", ""))]
+    assert order == ["run-ids", "published-run-ids", "artifacts", "build", "upload", "verify"]
+    for needle in ("Read the run ids already published", "Download the revision anonymously"):
+        step = _step(steps, needle)
+        assert "env" not in step
+        assert "export HF_HUB_DISABLE_IMPLICIT_TOKEN=1" in step["run"] and "export HF_HOME=" in step["run"]
+    published = _step(steps, "Read the run ids already published")
+    assert ("published-run-ids --experiment '${{ inputs.experiment }}'" in published["run"]
+            and '--output "$root/published-run-ids.json"' in published["run"])
+    homes = re.findall(r'export HF_HOME="([^"]+)"', "\n".join(step.get("run", "") for step in steps))
+    assert len(homes) == len(set(homes)) == 2
     build = _step(steps, "Build the dataset")
     assert "env" not in build
+    assert "build --experiment '${{ inputs.experiment }}'" in build["run"]
+    assert '--published-run-ids "$root/published-run-ids.json"' in build["run"]
+    verify = _step(steps, "Download the revision anonymously")
+    assert 'print(json.load(open(sys.argv[1]))["repo_id"])' in verify["run"]
+    assert 'echo "Published $repo at revision $revision"' in verify["run"]
+    assert "exp043_ghcp_fixed5" not in verify["run"]
 
 
 def test_actions_are_pinned_to_the_gate_shas(text):
@@ -91,8 +111,11 @@ def test_actions_are_pinned_to_the_gate_shas(text):
         assert f"uses: {item}" in gate, item
 
 
-def test_the_dataset_name_is_hard_coded_not_an_input(text):
+def test_the_dataset_name_comes_from_the_profile_not_an_input(text, workflow):
     assert publish.REPO_ID == "HyeonSang/exp043_ghcp_fixed5"
+    options = workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"]["experiment"]["options"]
+    for option in options:
+        assert publish.PROFILES[option]["repo_id"] == f"HyeonSang/{option}"
     assert "inputs.repo" not in text and "--repo-id" not in text
     assert "--run-ids \"$RUN_IDS\"" in text
 
@@ -121,6 +144,7 @@ def test_a_refused_run_ids_or_artifacts_check_is_shown_and_kept(steps):
     paths = kept["with"]["path"].splitlines()
     assert paths == ["${{ runner.temp }}/ghcp-live-publish/run-ids.txt",
                      "${{ runner.temp }}/ghcp-live-publish/names-*.txt",
+                     "${{ runner.temp }}/ghcp-live-publish/published-run-ids.json",
                      "${{ runner.temp }}/ghcp-live-publish/build/build.json",
                      "${{ runner.temp }}/ghcp-live-publish/upload.json",
                      "${{ runner.temp }}/ghcp-live-publish/verify/verify.json"]

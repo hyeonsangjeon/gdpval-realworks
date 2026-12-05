@@ -33,7 +33,7 @@ the files this change adds or edits; those lines are on this branch.
 - **First cause, known.** A read-only /tmp gives `ERROR: no valid pipe path found.` (arm D0). The check is the
   launcher's pipe-path check, LibreOffice `desktop/unx/source/start.c:292-304`.
 - **The open question.** With only /tmp made writable (the toolchain probe's A/B arm,
-  `batch-runner/ghcp_ahp_live_toolchain.py:256-271`), soffice still exits 1 with no PDF. Its stderr is only the
+  `batch-runner/ghcp_ahp_live_toolchain.py:292-319`), soffice still exits 1 with no PDF. Its stderr is only the
   68-byte javaldx warning.
 - **H1.** With the network off, codex installs its Restricted seccomp filter. It returns EPERM for AF_UNIX
   `bind`, `listen` and `connect` (codex `seccomp.rs:117-129`, `:203-234`, `:284-287`). So soffice.bin cannot

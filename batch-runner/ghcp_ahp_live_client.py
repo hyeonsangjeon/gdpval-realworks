@@ -10,12 +10,17 @@ What changes against BudgetedSessionClient:
   denied approvals and 3 answered input requests.
 - Capture: 32 MiB per event and 512 MiB in all, streamed to a private spool
   file instead of held in memory.
+- VS Code citations are at 661626d0, the agent host server 1.148.0 the live
+  job pins (ghcp_ahp_live_host_pin.json).
 - Approvals: deny only a chat/toolCallReady that carries confirmationTitle
-  and no ``confirmed`` (codexAgent.ts:4279-4291). Auto-run tools carry
-  ``confirmed: 'not-needed'`` and are left alone. A denial is terminal for
-  that tool call (agentSideEffects.ts:1863-1877).
+  and no ``confirmed`` (codexAgent.ts:4295-4316; 1.148.0 also sends ``_meta``
+  and working-directory and environment display fields, which the check
+  ignores). Auto-run tools carry ``confirmed: 'not-needed'`` and are left
+  alone. A denial is terminal for that tool call
+  (agentSideEffects.ts:1914-1928).
 - chat/inputRequested is answered with an empty chat/inputCompleted
-  (agentSideEffects.ts:1899-1905).
+  (agentSideEffects.ts:1950-1956; 1.148.0 passes the chat channel and the
+  response's ``_meta`` along, and still calls ``respondToUserInputRequest``).
 - The ledger binding accepts the live outputs object (duck-typed, below).
 - The final answer is markdown response parts only, never reasoning.
 - The served check also runs while the turn runs: every poll stops on a
@@ -263,7 +268,7 @@ class LiveTaskClient(BudgetedSessionClient):
             return
         if kind == "chat/turnStarted":
             # Poll at the next check, not a second later: the host may restart the
-            # native thread at the first send (codexAgent.ts:6527-6534).
+            # native thread at the first send (codexAgent.ts:6552-6559).
             self.served_polled = None
         elif kind == "chat/usage":
             self.served.observe_usage(action.get("usage"))

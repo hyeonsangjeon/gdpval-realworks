@@ -266,6 +266,21 @@ def test_only_confirmation_prompts_without_confirmed_are_denied(tmp_path):
     assert client.denied == [{"turn_id": TURN, "tool_call_id": "t2", "confirmation_title": "Run shell command"}]
 
 
+def test_a_1_148_0_command_prompt_with_terminal_meta_is_still_denied(tmp_path):
+    # codexAgent.ts:4295-4316 at 661626d0: the same prompt plus display fields and `_meta`.
+    client, port, _, _ = setup(tmp_path)
+    assert client.send_turn(TURN, "SYNTHETIC staged prompt")
+    stream = prompt_stream({"confirmationTitle": "Run shell command", "toolInput": "cmd",
+                            "workingDirectory": "file:///workspace", "environment": "remote-1",
+                            "_meta": {"toolKind": "terminal", "vscode.terminalWorkingDirectory": "file:///workspace",
+                                      "vscode.terminalEnvironment": "remote-1"}})
+    for frame in stream.frames:
+        assert client.accept(frame)
+    assert denials(port) == [{"type": "chat/toolCallConfirmed", "turnId": TURN, "toolCallId": "t1",
+                              "approved": False, "reason": "denied"}]
+    assert client.denied == [{"turn_id": TURN, "tool_call_id": "t1", "confirmation_title": "Run shell command"}]
+
+
 def test_ninth_confirmation_prompt_stops_the_task_without_answering(tmp_path):
     client, port, _, _ = setup(tmp_path)
     assert client.send_turn(TURN, "SYNTHETIC staged prompt")

@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-04: GHCP live host build: `ghcp-ahp-live-fixed5.yml` ran five times before this change, all on 2026-11-30.
+  Runs 46417124300 (rehearsal), 46418344555, 46440087303 and 46442104272 were served by agent host server 1.148.0
+  (661626d0), launched by the pinned CLI 1.144.0 (2c33b50b), per their handshakes
+  (`batch-runner/docs/ghcp_live_host_build_records_20261130/`). Run 46398656135 recorded no handshake; its toolchain
+  probe failed. Jobs of other workflows that started the host with outbound network (the ahp-connection job of
+  `agentic-v2-ghcp-sol-gate.yml`) have no host-build record and may have been served by the then-latest stable.
+  From this change the live workflow pins the server to 1.148.0 and refuses any other build before `authenticate`.
 - 2026-12-04: The exp043 capture artifacts of `ghcp-ahp-live-fixed5.yml` now have public extracts in
   `batch-runner/docs/ghcp_live_capture_extracts_20261204/exp043/`, because GitHub deletes the artifacts on
   2026-12-30. The new `batch-runner/ghcp_capture_extracts.py` wrote one extract from each of the seven capture zips

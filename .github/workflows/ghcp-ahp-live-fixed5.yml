@@ -7,6 +7,14 @@ name: GHCP AHP live fixed-five tasks
 # job, and fail-fast cancels the remaining tasks. Shares the gate's
 # concurrency group, so it never overlaps a gate run.
 # mode=rehearsal also records LibreOffice sandbox diagnostics in evidence/lo-diag.json (the step never fails the job; batch-runner/ghcp_ahp_live_lo_diag.py)
+# network=disabled (default) keeps the host's default sandbox; network=enabled
+# sends the session setting codex.networkAccessEnabled=true, which selects the
+# host's vscode-workspace-network sandbox profile. The toolchain probe and the
+# controller both get it as a literal.
+# The agent host server is pinned to 1.148.0 (661626d0) beside the pinned CLI
+# 1.144.0 (batch-runner/ghcp_ahp_live_host_pin.json): every mode preseeds and
+# checks it at $0 before the userns step, and the controller refuses any other
+# served build before authenticate.
 #
 # The task job installs the unpinned requirements.txt as root before the
 # credential step. So every run step starts /usr/bin/bash by absolute path
@@ -32,7 +40,7 @@ name: GHCP AHP live fixed-five tasks
 #   ghcp-ahp-live-receipt-<run_id>-<task_id>: receipt-<task_id>.json, read by
 #     the next task's per-dispatch cap
 #   ghcp-ahp-live-evidence-<run_id>-<task_id>: toolchain and probe receipts,
-#     runner and userns evidence
+#     runner and userns evidence, host-pin.json (the pinned server's preseed)
 on:
   workflow_dispatch:
     inputs:
@@ -53,6 +61,12 @@ on:
         options: [held-1m, bundled]
         default: held-1m
         required: true
+      network:
+        description: disabled keeps the host's default sandbox; enabled sends codex.networkAccessEnabled=true (vscode-workspace-network)
+        type: choice
+        options: [disabled, enabled]
+        default: disabled
+        required: true
 
 permissions:
   contents: read
@@ -71,10 +85,11 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
           CATALOG: ${{ inputs.catalog }}
+          NETWORK: ${{ inputs.network }}
         run: |
           set -euo pipefail
-          if [[ "$MODE" != rehearsal && "$MODE" != paid ]] || [[ "$CATALOG" != held-1m && "$CATALOG" != bundled ]]; then
-            echo "::error::Unknown mode or catalog."
+          if [[ "$MODE" != rehearsal && "$MODE" != paid ]] || [[ "$CATALOG" != held-1m && "$CATALOG" != bundled ]] || [[ "$NETWORK" != disabled && "$NETWORK" != enabled ]]; then
+            echo "::error::Unknown mode, catalog or network."
             exit 2
           fi
           if [[ "$MODE" == paid && ( "$GITHUB_REF" != refs/heads/main || "$GITHUB_RUN_ATTEMPT" != 1 ) ]]; then
@@ -310,6 +325,14 @@ jobs:
           '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_probe.py prepare \
             --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
             --evidence "$RUNNER_TEMP/ghcp-live/evidence"
+      - name: Preseed and verify the pinned agent host server 1.148.0 beside the pinned 1.144.0 CLI
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/bin/timeout --signal=TERM --kill-after=10s 240s \
+            '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_host_pin.py preseed \
+              --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
+              --evidence "$RUNNER_TEMP/ghcp-live/evidence"
       # ghcp_ahp_live_userns.py runs ghcp_ahp_runner_userns.py's prepare and
       # restore unchanged, with this workflow's identity check in place of the gate's.
       - id: runner-userns
@@ -326,6 +349,7 @@ jobs:
           umask 077
           /usr/bin/timeout --signal=TERM --kill-after=10s 300s \
             '${{ steps.python.outputs.python-path }}' -B batch-runner/ghcp_ahp_live_toolchain.py probe \
+              --network '${{ inputs.network }}' --mode '${{ inputs.mode }}' \
               --prepared "$RUNNER_TEMP/ghcp-live/prepared" \
               --output "$RUNNER_TEMP/ghcp-live/evidence/toolchain-probe.json"
       - name: Prepare only hash-pinned public original inputs without authentication
@@ -370,6 +394,7 @@ jobs:
               --bounding-set=-all --inh-caps=-all --ambient-caps=-all --no-new-privs \
             '${{ steps.python.outputs.python-path }}' -B "$GITHUB_WORKSPACE/batch-runner/ghcp_ahp_live.py" run \
               --mode '${{ inputs.mode }}' --task-id "$TASK_ID" --run-order "$RUN_ORDER" --catalog "$CATALOG" \
+              --network '${{ inputs.network }}' \
               --prepared "$root/prepared" --evidence "$root/evidence" --bundle "$root/inputs/bundle" \
               --state "$root/state" --private "$root/private" --output "$root/export" \
               --receipts "$root/receipts" --toolchain-probe "$root/evidence/toolchain-probe.json"

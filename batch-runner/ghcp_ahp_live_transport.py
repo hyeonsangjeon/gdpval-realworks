@@ -3,9 +3,17 @@
 This is the transport for the live solve path (option 3: unpatched host, no
 policy override). It differs from the connection-only port in these ways:
 
+- The agent host server is pinned to 1.148.0 (ghcp_ahp_live_host_pin.json),
+  beside the pinned CLI 1.144.0: the host gets
+  ``VSCODE_CLI_INITIAL_AH_VERSION``, ``host_pin.verify`` checks the preseeded
+  server on disk before launch, and initialize refuses any other served build
+  (``live_host_build_mismatch``) before ``authenticate``. VS Code citations
+  below are at that server's commit, 661626d0.
 - A quiet socket is idle, not lost: reads wait until the port deadline.
-  The pinned host sends no keepalive (webSocketTransport.ts has no ping or
-  timer), so the client sends AHP ``ping`` (protocolServerHandler.ts:805-811).
+  The server pings every 10 s and closes a client that is silent for 20 s
+  (protocolServerHandler.ts:153-154, :859-872); any inbound data resets that
+  timer (:873-875). The client sends its own AHP ``ping`` every 15 s
+  (answered at :896-902), and its METHOD_NOT_FOUND replies count as data too.
 - One message may be up to 32 MiB; there is no total wire cap.
 - Deadlines are split: startup 120 s, task 1,800 s from the turn, port 2,400 s.
 - Host logs keep draining; only the last 256 KiB per stream is kept.
@@ -16,15 +24,16 @@ policy override). It differs from the connection-only port in these ways:
   agent lists Sol twice with the same id: once from CAPI /models (group
   ``copilot``) and once from the native model/list (group ``vscode-proxy``,
   from the bundled or held catalog, whatever the token may use;
-  codexAgent.ts:2295, :2365, :2385, :2430-2467). So the check
+  codexAgent.ts:2303, :2372, :2392, :2437-2474). So the check
   (``sol_catalog_entry``) requires exactly one ``copilot`` entry with that id
   and requires it to be the first entry with that id, the one the host's
-  ``.find`` uses (codexAgent.ts:1890-1905, :1969-1977); the native duplicate
+  ``.find`` uses (codexAgent.ts:1898-1913, :1977-1985); the native duplicate
   is ignored, and a native-only listing is refused.
 - Host broadcast traffic never reaches the client: every top-level
   notification (``method`` other than ``action``, for example root/sessionAdded
-  or root/sessionSummaryChanged, which protocolServerHandler.ts:4113-4131
-  sends to every client) is counted per method with a small redacted sample.
+  or root/sessionSummaryChanged, which protocolServerHandler.ts:4816-4834
+  sends to every client through ``client.channels``) is counted per method
+  with a small redacted sample.
   A server-to-client request (``method`` and ``id``) gets a JSON-RPC -32601
   error and is counted; it is never enqueued.
 - initialize also checks the resolved session config with the zero-turn
@@ -32,6 +41,12 @@ policy override). It differs from the connection-only port in these ways:
   ``default`` and the resolver defaults, refused at $0 otherwise (an
   ``auto-review`` preset has the same approval and sandbox but routes
   approvals to a model reviewer).
+- ``network=True`` sends the one session setting ``codex.networkAccessEnabled``
+  = true in resolveSessionConfig and createSession, in place of ``{}``. The
+  resolved value must read back exactly true
+  (``live_network_policy_readback_refused``); the rest of the resolved
+  values still go through validate_resolved. With ``network=False`` both
+  frames are the ones exp043 sent.
 - The send allowlist is exact: one staged turn, denials only for prompts the
   host really asked for, empty answers only for real input requests, cancel,
   dispose, and the port's own pings. Rehearsal mode never sends a turn.
@@ -62,11 +77,12 @@ import uuid
 
 from ghcp_ahp_connection_transport import ConnectionPort, RESOURCE, require_namespace
 from ghcp_ahp_diagnostics import NOT_REPORTED, advertised_models
+import ghcp_ahp_live_host_pin as host_pin
 from ghcp_ahp_probe import (DESIRED_MODEL, ROOT_CHANNEL, CapturedProcess, Refused, WebSocket, child_environment,
                             encode_frame, load_manifest, require_runner, save_json, strict_json, verify_prepared)
 
 SCHEMA = "ghcp-ahp-live-transport-v1"
-COPILOT_MODEL_GROUP = "copilot"  # codexAgent.ts:292 CODEX_COPILOT_MODEL_GROUP; agentModelSource.ts modelGroupId
+COPILOT_MODEL_GROUP = "copilot"  # codexAgent.ts:295 CODEX_COPILOT_MODEL_GROUP; agentModelSource.ts modelGroupId
 MODES = ("paid", "rehearsal")
 STARTUP_SECONDS = 120
 TASK_SECONDS = 1800
@@ -81,6 +97,10 @@ HOLD_SECONDS = 5.0
 KILL_SECONDS = 5.0
 # Default policy (choice 3): no preset, approval, sandbox, network or web key.
 POLICY = {}
+# The network profile: one session setting, no preset. The host maps workspace-write plus
+# this key to its vscode-workspace-network sandbox profile (codexLaunchConfig.ts:56-64).
+NETWORK_KEY = "codex.networkAccessEnabled"
+NETWORK_POLICY = {NETWORK_KEY: True}
 CLIENT_INFO = {"name": "ghcp-ahp-live-task", "version": "1"}
 HOST_CONFIG = {"githubMcpServerEnabled": False, "artifactTools": False, "mcpServers": {}}
 # Stopped (T/t), zombie (Z) and dead (X) processes cannot write any more.
@@ -110,9 +130,10 @@ def native_args(catalog=None):
 
 
 def live_environment(prepared, state, *, catalog=None):
-    """child_environment plus the native launch arguments; no credential seeds."""
+    """child_environment, the native launch arguments and the pinned server; no credential seeds."""
     environment = child_environment(prepared, state)
     environment["VSCODE_AGENT_HOST_CODEX_APP_SERVER_ARGS"] = json.dumps(native_args(catalog))
+    environment.update(host_pin.env())
     return environment
 
 
@@ -409,9 +430,12 @@ class LivePort(ConnectionPort):
     """
 
     def __init__(self, wire, process, credential, *, mode, prompt, turn_id, startup_deadline, port_deadline,
-                 observer_state=None, processes=None, clock=time.monotonic, ping_seconds=PING_SECONDS):
+                 observer_state=None, processes=None, clock=time.monotonic, ping_seconds=PING_SECONDS,
+                 network=False):
         if mode not in MODES:
             raise Refused("live_mode_refused")
+        if type(network) is not bool:
+            raise Refused("live_network_refused")
         if mode == "paid" and (not isinstance(prompt, str) or not prompt
                                or not isinstance(turn_id, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,160}", turn_id)):
             raise Refused("live_turn_binding_refused")
@@ -439,6 +463,11 @@ class LivePort(ConnectionPort):
         self.kill_report = None
         self.pinger = None
         self.stop_event = threading.Event()
+        self.network = network
+        self.requested_policy = NETWORK_POLICY if network else POLICY
+        # The pinned server (ghcp_ahp_live_host_pin): set by initialize and open_live_port.
+        self.host_build = self.observed_build = self.host_cache = self.host_pin_sha256 = None
+        self.override_logged = None
 
     def _remaining(self):
         remaining = self.deadline - self.clock()
@@ -447,7 +476,7 @@ class LivePort(ConnectionPort):
         return remaining
 
     def initialize(self, workspace):
-        """The connection handshake with POLICY {} and an MCP-off check."""
+        """The connection handshake: the pinned build, the requested policy and an MCP-off check."""
         self.workspace_uri = workspace
         client_id = str(uuid.uuid4())
         initialized = self.rpc("initialize", {"channel": ROOT_CHANNEL, "protocolVersions": ["1.1.0"],
@@ -456,6 +485,9 @@ class LivePort(ConnectionPort):
         self.initialize_response = self._safe(initialized)
         if initialized.get("protocolVersion") != "1.1.0":
             raise Refused("connection_protocol_refused")
+        # The served build, from the raw result, before anything else is checked or sent.
+        self.observed_build = host_pin.observed_build(initialized)
+        self.host_build = host_pin.check_handshake(initialized)
         roots = [s for s in initialized.get("snapshots", []) if s.get("resource") == ROOT_CHANNEL]
         agents = [a for s in roots for a in s.get("state", {}).get("agents", []) if a.get("provider") == "codex"]
         if len(agents) != 1 or RESOURCE not in {r.get("resource") for r in agents[0].get("protectedResources", [])}:
@@ -466,15 +498,22 @@ class LivePort(ConnectionPort):
             raise Refused("live_mcp_not_disabled")
         self.rpc("authenticate", {"channel": ROOT_CHANNEL, "resource": RESOURCE, "token": self.credential})
         resolved = self.rpc("resolveSessionConfig", {"channel": ROOT_CHANNEL, "provider": "codex",
-                            "workingDirectory": workspace, "config": copy.deepcopy(POLICY)})
+                            "workingDirectory": workspace, "config": copy.deepcopy(self.requested_policy)})
         self.resolved_session_config = self._safe(resolved)
-        # Nothing is requested, but the resolved preset must still be the
+        # No preset is requested, but the resolved preset must still be the
         # zero-turn default (ghcp_ahp_default_policy.py:78-83), before createSession.
         from ghcp_ahp_default_policy import validate_resolved
-        validate_resolved(resolved.get("values") if isinstance(resolved, dict) else None)
+        values = resolved.get("values") if isinstance(resolved, dict) else None
+        if self.network:
+            # The one requested key must read back exactly true; the rest is the zero-turn default.
+            values = dict(values) if isinstance(values, dict) else {}
+            if values.pop(NETWORK_KEY, None) is not True:
+                raise Refused("live_network_policy_readback_refused")
+        validate_resolved(values)
         self.policy_verified = True
         self.rpc("createSession", {"channel": self.session, "provider": "codex", "workingDirectories": [workspace],
-            "config": copy.deepcopy(POLICY), "activeClient": {"clientId": client_id, "tools": [], "customizations": []}})
+            "config": copy.deepcopy(self.requested_policy),
+            "activeClient": {"clientId": client_id, "tools": [], "customizations": []}})
         subscribed = self.rpc("subscribe", {"channel": self.session})
         snapshot = subscribed.get("snapshot", {})
         state = snapshot.get("state", {})
@@ -511,8 +550,9 @@ class LivePort(ConnectionPort):
         kind = action.get("type")
         if kind == "chat/toolCallReady":
             # A real prompt carries confirmationTitle and no `confirmed`
-            # (codexAgent.ts:4279-4291); auto-run tools carry confirmed:
-            # 'not-needed' (codexMapAppServerEvents.ts:676-684).
+            # (codexAgent.ts:4295-4316; 1.148.0 adds `_meta` and working-directory
+            # and environment display fields, which this check ignores); auto-run
+            # tools carry confirmed: 'not-needed' (codexMapAppServerEvents.ts:678-686).
             if "confirmationTitle" in action and "confirmed" not in action:
                 key = (action.get("turnId"), action.get("toolCallId"))
                 if key not in self.answered:
@@ -722,7 +762,10 @@ class LivePort(ConnectionPort):
                                                                    if self.latest_agents_frame else [])),
                 "sol_catalog_entry": sol_catalog_entry(advertised_models(
                     self.handshake + ([self.latest_agents_frame] if self.latest_agents_frame else []))["models"]),
-                "requested_session_policy": POLICY,
+                "requested_session_policy": self.requested_policy, "network": self.network,
+                "host_build": self.host_build, "observed_build": self.observed_build,
+                "host_cache": self.host_cache, "host_pin_sha256": self.host_pin_sha256,
+                "override_logged": self.override_logged,
                 "host_notification_methods": dict(sorted(self.notification_methods.items())),
                 "host_notification_samples": list(self.notification_samples),
                 "mode": self.mode, "client_turns_sent": self.turns_sent,
@@ -738,12 +781,16 @@ class LivePort(ConnectionPort):
 
 @contextmanager
 def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, turn_id=None, catalog=None,
-                   ping_seconds=PING_SECONDS):
+                   ping_seconds=PING_SECONDS, network=False):
     """Protected hosted entry: one host, one session, one chat; killed on exit.
 
     Paid mode requires the paid dispatch; rehearsal still authenticates and
-    creates the session but its port refuses every turn.
+    creates the session but its port refuses every turn. The pinned server is
+    verified on disk before launch; after the port closes, the cache is
+    recorded again (record-only), also in a refused handshake's capture.
     """
+    if type(network) is not bool:
+        raise Refused("live_network_refused")
     from ghcp_ahp_live_preload import install as install_observer
     if mode not in MODES:
         raise Refused("live_mode_refused")
@@ -753,7 +800,9 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
     identity = require_runner()
     require_namespace()
     manifest = load_manifest()
-    verify_prepared(manifest, prepared, evidence, identity)
+    # Element 0 is the prepared.json dict (ghcp_ahp_probe.verify_prepared returns a tuple).
+    prepared_record, _ = verify_prepared(manifest, prepared, evidence, identity)
+    host_cache = {"before": host_pin.verify(prepared, evidence)}
     if (not state.is_absolute() or state.exists() or ".." in state.parts
             or any(p.is_symlink() for p in (state, *state.parents))):
         raise Refused("connection_state_refused")
@@ -771,7 +820,7 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
     startup_deadline, port_deadline = opened + STARTUP_SECONDS, opened + PORT_SECONDS
     processes = ProcessTable()
     processes.pids()  # Refuse before launch unless /proc is this namespace's.
-    process = wire = port = None
+    process = wire = port = refused = None
     try:
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
@@ -795,13 +844,20 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
             raise Refused("connection_startup_deadline")
         port = LivePort(wire, process, credential, mode=mode, prompt=prompt, turn_id=turn_id,
                         startup_deadline=startup_deadline, port_deadline=port_deadline,
-                        observer_state=state, processes=processes, ping_seconds=ping_seconds)
+                        observer_state=state, processes=processes, ping_seconds=ping_seconds, network=network)
+        port.host_cache = host_cache
+        port.host_pin_sha256 = host_pin.pin_sha256()
         try:
             port.initialize(workspace.as_uri())
         except Exception as error:
             from ghcp_ahp_connection_transport import HandshakeRefused
             code = str(error) if isinstance(error, Refused) else "connection_execution_refused"
-            raise HandshakeRefused(code, port.handshake_capture()) from None
+            # Record-only, as on success below. The capture is a copy, so the finally adds host_cache.after to it.
+            port.override_logged = host_pin.override_logged(process.buffers)
+            refused = HandshakeRefused(code, port.handshake_capture())
+            raise refused from None
+        # Record-only: copies each log tail and never raises.
+        port.override_logged = host_pin.override_logged(process.buffers)
         yield port
     finally:
         if port is not None:
@@ -815,3 +871,11 @@ def open_live_port(prepared, evidence, state, credential, *, mode, prompt=None, 
                 pass
             if process is not None:
                 process.stop()
+        if port is not None:
+            try:
+                port.host_cache["after"] = host_pin.after(prepared, prepared_record)
+                if refused is not None:
+                    # The refusal still propagates; its capture now holds the cache after the host stopped.
+                    refused.handshake["host_cache"] = port._safe(port.host_cache)
+            except Exception:  # noqa: BLE001 - record-only; never hides the port's own outcome
+                pass

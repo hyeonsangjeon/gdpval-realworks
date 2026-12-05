@@ -26,29 +26,31 @@ Fail-closed rules while the turn runs (``poll``), not only at completion:
   approval, sandbox type, network, permission profile) and each turn/start
   (approval, reviewer, permissions, and no ``sandboxPolicy``). A mismatch is
   ``live_thread_policy_mismatch`` at once.
+- VS Code citations are at 661626d0, the agent host server 1.148.0 the live
+  job pins (ghcp_ahp_live_host_pin.json).
 - The first paid send on the pinned host may resume the prewarmed thread
-  (thread/unsubscribe, then thread/resume, codexAgent.ts:7104-7114 and
-  :7447-7530). It may instead start a fresh thread with the Sol model, as run
+  (thread/unsubscribe, then thread/resume, codexAgent.ts:7129-7139 and
+  :7473-7556). It may instead start a fresh thread with the Sol model, as run
   46418344555 did: before the first turn, a changed tools, MCP,
   customization or hook-trust signature makes
-  ``_restartThreadWithCurrentTools`` (:6216-6241, called at :6520-6535 or
-  :6727-6732) unsubscribe the prewarmed thread and send a new thread/start
-  (:6162-6175). One way the signature differs: the prewarm thread/start in
-  ``_startChatBacking`` (:5524-5555) never sets the customization signature.
+  ``_restartThreadWithCurrentTools`` (:6241-6266, called at :6545-6560 or
+  :6752-6757) unsubscribe the prewarmed thread and send a new thread/start
+  (:6187-6200). One way the signature differs: the prewarm thread/start in
+  ``_startChatBacking`` (:5549-5580) never sets the customization signature.
 - turn/start without ``permissions``: when native skill resources or enabled
   plugin packages add read roots, ``_buildCustomizationLaunch``
-  (codexAgent.ts:2146-2205) computes the session's profile id as
-  ``skillPermissionProfile`` (:2158-2166) and adds the roots, read-only, to
+  (codexAgent.ts:2154-2213) computes the session's profile id as
+  ``skillPermissionProfile`` (:2166-2174) and adds the roots, read-only, to
   the ``vscode-workspace`` filesystem table in the thread config
-  (codexLaunchConfig.ts:66-73; thread/start :6129, thread/resume :7502). The
+  (codexLaunchConfig.ts:66-73; thread/start :6154, thread/resume :7528). The
   id is the one the session sends anyway (``vscode-workspace`` under the
   default policy), so an id match does not by itself prove that table.
-  thread/start sends the id as ``permissions`` (:6170), thread/resume sends
-  the same id (:7492, :7527), and turn/start then omits ``permissions``
-  (:6633). The omission follows the turn's current launch, which
-  ``_ensureCurrentLaunchBeforeTurn`` (:6697-6738) returns only when its
-  signature, skill profile included (:2189-2197), equals the one the
-  thread's own thread/start (:6194) or thread/resume (:7579) set. Codex keeps
+  thread/start sends the id as ``permissions`` (:6195), thread/resume sends
+  the same id (:7518, :7553), and turn/start then omits ``permissions``
+  (:6658). The omission follows the turn's current launch, which
+  ``_ensureCurrentLaunchBeforeTurn`` (:6722-6763) returns only when its
+  signature, skill profile included (:2197-2205), equals the one the
+  thread's own thread/start (:6219) or thread/resume (:7605) set. Codex keeps
   a thread's profile for later turns unless a turn sets ``permissions`` or
   ``sandboxPolicy``, and refuses the two together (openai/codex
   rust-v0.163.0, 83086188: app-server-protocol v2/turn.rs:238-245,
@@ -67,6 +69,19 @@ Fail-closed rules while the turn runs (``poll``), not only at completion:
   must be ``not_reported``; a row without the key, from an observer before
   it, counts as not reported, and the controller verifies the observer's
   sha256 before the turn.
+- ``network=True`` (the live job's ``--network enabled``, which sends the
+  session setting ``codex.networkAccessEnabled`` = true): the expected
+  launch is the network tuple, sandbox network true and permission profile
+  ``vscode-workspace-network`` (NETWORK_PROFILE; codexLaunchConfig.ts:56-64).
+  A thread/start result on the default tuple still passes when every
+  request paired with it carried ``vscode-workspace``: the prewarm thread
+  starts before the session config is published (agentService.ts:6619-6737),
+  and the thread restarts on the network profile before the turn. Only a
+  network-tuple result with at least one paired request, all carrying
+  NETWORK_PROFILE, is a verified launch. thread/resume and turn/start must
+  name NETWORK_PROFILE, or turn/start may omit it after a verified launch,
+  so a turn on the prewarm thread is a mismatch. The reason codes are the
+  same; with ``network=False`` every rule is the default-policy one above.
 - ``request_count`` counts every model request the observer saw; the
   controller refuses a turn, and a clean rehearsal, when any happened before
   the turn (``live_model_request_before_turn``).
@@ -99,6 +114,7 @@ REQUIRED_EFFORT = "max"
 BUNDLED_CONTEXT_WINDOW = 272_000  # Codex 0.163.0 bundled context_window for Sol.
 MAX_ROWS = 4096
 AGENT_ENTRY = "vs/platform/agentHost/node/agentHostMain"
+NETWORK_PROFILE = "vscode-workspace-network"
 
 
 def check_response(request, response):
@@ -116,15 +132,19 @@ def check_response(request, response):
     return reasons
 
 
-def policy_reasons(report, *, require_observed):
+def policy_reasons(report, *, require_observed, network=False):
     """Native thread and turn policy against the default-policy EXPECTED.
 
     ``report`` is ServedSettings.report() (or the same four keys). Model
     and effort are checked per Sol request by the served check; the turn may
-    set them, so here only the policy fields are compared.
+    set them, so here only the policy fields are compared. ``network=True``
+    expects the network tuple (module docstring); with ``network=False`` the
+    network tuple is never read.
     """
     from ghcp_ahp_default_policy import EXPECTED
-    profile = EXPECTED["permission_profile"]
+    network_expected = {**EXPECTED, "network": True, "permission_profile": NETWORK_PROFILE}
+    default_profile = EXPECTED["permission_profile"]
+    profile = network_expected["permission_profile"] if network else default_profile
     results = report.get("thread_start_results") or []
     # The permissions each thread/start and thread/resume request carried, by (method, process, stream, id):
     # the preload records a resume's result as ipc_thread_start_result with method "thread/resume".
@@ -149,27 +169,38 @@ def policy_reasons(report, *, require_observed):
         observed = (row.get("model_provider"), row.get("approval"), sandbox.get("type"), sandbox.get("network"),
                     row.get("permission_profile"))
         expected = (EXPECTED["model_provider"], EXPECTED["approval"], EXPECTED["sandbox"], EXPECTED["network"],
-                    profile)
-        passed = not row.get("error") and observed == expected
+                    default_profile)
+        sent = requested.get((row.get("method"), row.get("process"), row.get("stream"), row.get("id")))
+        if not network:
+            passed = not row.get("error") and observed == expected
+            verified = passed and bool(sent) and all(value == profile for value in sent)
+        else:
+            # The network tuple with network requests, or the prewarm on the default tuple with default
+            # requests; only the network tuple, with at least one paired request, verifies a launch.
+            on_network = observed == (network_expected["model_provider"], network_expected["approval"],
+                                      network_expected["sandbox"], network_expected["network"], profile)
+            passed = not row.get("error") and (
+                (on_network and all(value == profile for value in sent or []))
+                or (observed == expected and all(value == default_profile for value in sent or [])))
+            verified = passed and on_network and bool(sent)
         if not passed:
             reasons.append(POLICY_MISMATCH)
-        sent = requested.get((row.get("method"), row.get("process"), row.get("stream"), row.get("id")))
-        launched(row, row.get("thread_id"), passed and bool(sent) and all(value == profile for value in sent))
+        launched(row, row.get("thread_id"), verified)
     for row in report.get("thread_starts") or []:
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
                 or row.get("web_search") != WEB_SEARCH):
             reasons.append(POLICY_MISMATCH)
     for row in report.get("thread_resumes") or []:
-        # codexAgent.ts:7519-7521: approvalPolicy, approvalsReviewer and the permission profile id.
+        # codexAgent.ts:7545-7547: approvalPolicy, approvalsReviewer and the permission profile id.
         if (row.get("approval") != EXPECTED["approval"] or row.get("approvals_reviewer") != REVIEWER
                 or row.get("permissions") != profile
                 or row.get("model_provider") != EXPECTED["model_provider"]):
             reasons.append(POLICY_MISMATCH)
         launched(row, row.get("thread_id"), False)
     for row in report.get("turn_starts") or []:
-        # codexAgent.ts:2028-2058 resends approval, permissions and reviewer on every turn/start, except that
-        # :6633 omits permissions when the thread's current launch set the skill profile (:2158-2166, :6170,
-        # :7492). Absent permissions pass only when the thread's latest launch before this turn, on this
+        # codexAgent.ts:2036-2066 resends approval, permissions and reviewer on every turn/start, except that
+        # :6658 omits permissions when the thread's current launch set the skill profile (:2166-2174, :6195,
+        # :7518). Absent permissions pass only when the thread's latest launch before this turn, on this
         # child, is verified; codex would otherwise take the profile from wherever the thread last got it.
         permissions, thread_id, sequence = row.get("permissions"), row.get("thread_id"), row.get("sequence")
         key = (row.get("process"), row.get("stream"), thread_id) if isinstance(thread_id, str) else None
@@ -198,8 +229,9 @@ def check_context(value):
 class ServedSettings:
     """Accumulates observer rows and chat/usage reports; never resets."""
 
-    def __init__(self, reader=None):
+    def __init__(self, reader=None, *, network=False):
         self.reader = reader
+        self.network = network
         self.requests = {}
         self.sol_responses, self.host_side_calls, self.other_responses = [], [], []
         self.context_windows, self.native_context_windows = [], []
@@ -311,7 +343,7 @@ class ServedSettings:
     def policy_reasons(self, *, require_observed=False):
         return policy_reasons({"thread_start_results": self.thread_results, "thread_starts": self.thread_starts,
                                "thread_resumes": self.thread_resumes, "turn_starts": self.turn_starts},
-                              require_observed=require_observed)
+                              require_observed=require_observed, network=self.network)
 
     def poll(self):
         """Read new observer rows; return the stop reason or None (checked while the turn runs)."""

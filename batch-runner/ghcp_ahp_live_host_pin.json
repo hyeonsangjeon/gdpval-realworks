@@ -1,0 +1,39 @@
+{
+  "schema": "ghcp-ahp-live-host-pin-v1",
+  "server": {
+    "version": "1.148.0",
+    "commit": "661626d0e72f97806550790a98fb87116c9db825",
+    "quality": "stable",
+    "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/661626d0e72f97806550790a98fb87116c9db825/vscode-server-linux-x64.tar.gz",
+    "bytes": 245257683,
+    "sha256": "4d1e2a075a35c177e583625196c7ce18271fe18a6f138f6bec5ad76b4cb4ec9e",
+    "maximum_bytes": 272629760,
+    "hash_source": "measured 2026-12-03",
+    "files": {
+      "product.json": {
+        "bytes": 68062,
+        "sha256": "c4a883f6ceb0b8242bb77f58cb5a54c6a6c6a6b89301025ec0a509f663b0810d"
+      },
+      "node": {
+        "bytes": 126879696,
+        "sha256": "568c51430d6597b3d379f6b886082abe7e05cef0bbf9fda2f34ddcf0f8c8154d"
+      },
+      "bin/code-server": {
+        "bytes": 911,
+        "sha256": "ee2d5f97c1dbc39fc28f66383e173ffae55420512ec0f420ff46758e2f1111c9"
+      },
+      "out/vs/platform/agentHost/node/agentHostMain.js": {
+        "bytes": 5827243,
+        "sha256": "1a8ec8314838354f4c6abf5ff5f8161683e3cbdeadc735ff3d04041a4409d6df"
+      }
+    }
+  },
+  "cli": {
+    "version": "1.144.0",
+    "commit": "2c33b50b16c472efe58357d1d2a8a5414bc23fbf"
+  },
+  "codex_sdk_version": "0.163.0",
+  "env": {
+    "VSCODE_CLI_INITIAL_AH_VERSION": "661626d0e72f97806550790a98fb87116c9db825"
+  }
+}

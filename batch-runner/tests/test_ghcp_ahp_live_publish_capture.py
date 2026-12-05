@@ -40,14 +40,17 @@ def offline(monkeypatch):
     monkeypatch.setattr(paid_gate, "task_materials", harness.fake_materials)
 
 
-def _capture(tmp_path, monkeypatch, runs, task, scenario, name):
-    code, record, args, _, _ = harness.execute(tmp_path / name, monkeypatch, scenario=scenario, task=task)
+def _capture(tmp_path, monkeypatch, runs, task, scenario, name, network="disabled"):
+    if network == "enabled":
+        scenario = {**harness.NETWORK_SCENARIO, **scenario}
+    code, record, args, _, _ = harness.execute(tmp_path / name, monkeypatch, scenario=scenario, task=task,
+                                               network=network)
     target = runs / RUN / publish.CAPTURE_ARTIFACT.format(run_id=RUN, task_id=task)
     shutil.copytree(args.output / task, target)
     return code, record
 
 
-def _five(tmp_path, monkeypatch, scenarios=None):
+def _five(tmp_path, monkeypatch, scenarios=None, network="disabled"):
     runs = tmp_path / "runs"
     runs.mkdir()
     chosen = {T_02AA: {}, T_0112: {}, T_2EA2: {},
@@ -55,7 +58,7 @@ def _five(tmp_path, monkeypatch, scenarios=None):
               T_0818: {"files": {}}}
     chosen.update(scenarios or {})
     ptests.add_run(runs, RUN, sha="a" * 40)
-    results = {task: _capture(tmp_path, monkeypatch, runs, task, chosen[task], f"t{index}")
+    results = {task: _capture(tmp_path, monkeypatch, runs, task, chosen[task], f"t{index}", network)
                for index, task in enumerate(publish.TASK_IDS)}
     ptests._list_artifacts(runs, RUN)
     return runs, results
@@ -164,3 +167,33 @@ def test_a_minimal_credential_stop_capture_from_the_controller_is_an_error_row(t
     assert not (dataset / f"transcripts/{T_2EA2}.json").exists()
     assert [rows[task]["status"] for task in publish.TASK_IDS if task != T_2EA2] == ["success"] * 4
     assert [item["minimal_capture"] for item in build["tasks"]] == [task == T_2EA2 for task in publish.TASK_IDS]
+
+
+def _published_none(tmp_path, experiment):
+    """published-run-ids for ``experiment`` when no other dataset exists yet."""
+    path = tmp_path / f"published-{experiment}.json"
+    value = publish.published_run_ids(experiment, downloader=ptests.FakeHub(tmp_path / "hub").download,
+                                      environ={"HF_HUB_DISABLE_IMPLICIT_TOKEN": "1"})
+    path.write_text(json.dumps(value))
+    return path
+
+
+@pytest.mark.parametrize("network, experiment, other", [("enabled", "exp044_ghcp_net5", "exp045_ghcp_off5"),
+                                                        ("disabled", "exp045_ghcp_off5", "exp046_ghcp_net5b")])
+def test_pinned_controller_captures_publish_under_their_own_profile_only(tmp_path, monkeypatch, network, experiment,
+                                                                         other):
+    runs, results = _five(tmp_path, monkeypatch, network=network)
+    assert all(code == live.EXIT_RECORDED for code, _ in results.values())
+    publish.build(runs, [RUN], tmp_path / "build", experiment=experiment,
+                  published_run_ids=_published_none(tmp_path, experiment))
+    dataset = tmp_path / "build/dataset"
+    payload = json.loads((dataset / publish.MANIFEST).read_text())
+    assert payload["experiment_id"] == experiment and [row["status"] for row in payload["results"]] == ["success"] * 5
+    for row in payload["results"]:
+        assert row["live_capture"]["network"] == network
+        assert row["live_capture"]["host_build"] == {"server_version": "1.148.0",
+                                                     "build_commit": "661626d0e72f97806550790a98fb87116c9db825"}
+    assert _internal_hits(dataset) == []
+    with pytest.raises(publish.Refused, match="live_publish_capture_network_mismatch"):
+        publish.build(runs, [RUN], tmp_path / "other", experiment=other,
+                      published_run_ids=_published_none(tmp_path, other))

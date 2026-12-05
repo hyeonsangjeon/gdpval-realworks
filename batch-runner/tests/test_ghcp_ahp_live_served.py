@@ -204,11 +204,11 @@ def canary(**changes):
     return report
 
 
-def canary_settings(report):
+def canary_settings(report, network=False):
     """Feed the rows through ServedSettings in the order the observer wrote them (unreadable sequences last)."""
     rows = [row for key in ("thread_starts", "thread_start_results", "thread_resumes", "turn_starts")
             for row in report[key]]
-    value = served.ServedSettings()
+    value = served.ServedSettings(network=network)
     value.observe_records(sorted(rows, key=lambda row: row["sequence"] if type(row["sequence"]) is int else 1 << 30))
     return value
 
@@ -333,6 +333,98 @@ def test_a_turn_that_carries_a_sandbox_policy_is_a_mismatch(permissions, sandbox
 
 def test_a_turn_whose_sandbox_policy_is_not_reported_passes():
     assert served.policy_reasons(canary(turn_starts__0__sandbox_policy="not_reported"), require_observed=True) == []
+
+
+# --- the network setting (codex.networkAccessEnabled) -------------------------------
+NETWORK_SANDBOX = {**SANDBOX, "network": True}
+
+
+def network_canary(**changes):
+    """The expected network sequence: the default prewarm, the Sol thread started again on the network
+    tuple under a new id (codexLaunchConfig.ts:56-64 at 661626d0), then a turn with no permissions."""
+    report = canary()
+    report["thread_starts"][1]["permissions"] = served.NETWORK_PROFILE
+    report["thread_start_results"][1].update(permission_profile=served.NETWORK_PROFILE, sandbox=NETWORK_SANDBOX)
+    for key, value in changes.items():
+        rows, index, field = key.split("__")
+        report[rows][int(index)][field] = value
+    return report
+
+
+def test_network_canary_default_prewarm_then_network_restart_then_unreported_turn_passes():
+    assert served.NETWORK_PROFILE == "vscode-workspace-network"
+    assert served.policy_reasons(network_canary(), require_observed=True, network=True) == []
+    value = canary_settings(network_canary(), network=True)
+    assert value.poll() is None and value.policy_reasons(require_observed=True) == []
+    assert served.policy_reasons(network_canary(turn_starts__0__permissions=served.NETWORK_PROFILE),
+                                 require_observed=True, network=True) == []
+
+
+def test_network_prewarm_on_the_network_tuple_passes():
+    report = network_canary(thread_starts__0__permissions=served.NETWORK_PROFILE,
+                            thread_start_results__0__permission_profile=served.NETWORK_PROFILE,
+                            thread_start_results__0__sandbox=NETWORK_SANDBOX)
+    assert served.policy_reasons(report, require_observed=True, network=True) == []
+    # Verified on the network tuple, the prewarm thread may carry the turn too.
+    report["turn_starts"][0]["thread_id"] = PREWARM_THREAD
+    assert served.policy_reasons(report, require_observed=True, network=True) == []
+    assert canary_settings(report, network=True).poll() is None
+
+
+def network_resume(permissions):
+    return {**resume_of_the_sol_thread(9), "permissions": permissions}
+
+
+@pytest.mark.parametrize("change", [
+    # A turn on the prewarm thread, which ran on the default tuple.
+    lambda report: report["turn_starts"][0].update(thread_id=PREWARM_THREAD),
+    # A resume without the network profile.
+    lambda report: report["thread_resumes"].append(network_resume("vscode-workspace")),
+    lambda report: report["thread_resumes"].append(network_resume("not_reported")),
+    # A network-tuple result paired with a default request.
+    lambda report: report["thread_starts"][1].update(permissions="vscode-workspace"),
+    # A turn/start naming the default profile.
+    lambda report: report["turn_starts"][0].update(permissions="vscode-workspace"),
+    # The prewarm's default tuple paired with a network request, or the Sol result on the default tuple.
+    lambda report: report["thread_starts"][0].update(permissions=served.NETWORK_PROFILE),
+    lambda report: report["thread_start_results"][1].update(sandbox=SANDBOX),
+])
+def test_network_mismatches(change):
+    report = network_canary()
+    change(report)
+    assert served.policy_reasons(report, require_observed=True, network=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(report, network=True).poll() == served.POLICY_MISMATCH
+
+
+@pytest.mark.parametrize("change", [
+    # The network-tuple result pairs with no request: another id, stream, process or method.
+    {"thread_start_results__1__id": 22}, {"thread_start_results__1__stream": "ipc-2"},
+    {"thread_start_results__1__process": "live-52.jsonl"}, {"thread_start_results__1__method": "thread/resume"}])
+def test_a_network_result_without_a_paired_request_never_verifies(change):
+    report = network_canary(**change)
+    assert served.policy_reasons(report, require_observed=True, network=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(report, network=True).poll() == served.POLICY_MISMATCH
+
+
+def test_network_resume_with_the_network_profile_and_its_own_result_passes():
+    report = network_canary(turn_starts__0__sequence=11)
+    report["thread_resumes"] = [network_resume(served.NETWORK_PROFILE)]
+    report["thread_start_results"].append({**report["thread_start_results"][1], "method": "thread/resume", "id": 30,
+                                           "sequence": 10})
+    assert served.policy_reasons(report, require_observed=True, network=True) == []
+
+
+def test_report_verified_only_with_network_flag():
+    assert served.policy_reasons(network_canary(), require_observed=True) == [served.POLICY_MISMATCH]
+    assert canary_settings(network_canary()).poll() == served.POLICY_MISMATCH
+    # And exp043's network-off rows never verify a launch under the network flag.
+    assert served.policy_reasons(canary(), require_observed=True, network=True) == [served.POLICY_MISMATCH]
+
+
+def test_exp043_network_off_sequence_unchanged():
+    assert served.policy_reasons(canary(), require_observed=True) == []
+    assert served.policy_reasons(canary(), require_observed=True, network=False) == []
+    assert canary_settings(canary()).poll() is None and served.ServedSettings().network is False
 
 
 # --- fail-closed observer ---------------------------------------------------------

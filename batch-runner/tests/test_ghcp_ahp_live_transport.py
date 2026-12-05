@@ -14,17 +14,26 @@ import socket
 import struct
 import sys
 import threading
+import types
 
 import pytest
 
+from ghcp_ahp_connection_transport import HandshakeRefused
+import ghcp_ahp_live_host_pin as host_pin
 import ghcp_ahp_live_preload as preload
 import ghcp_ahp_live_transport as live
 from ghcp_ahp_probe import DESIRED_MODEL, ROOT_CHANNEL, Refused
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_ghcp_ahp_live_host_pin as pin_fixtures  # noqa: E402
 
 CANARY = "SYNTHETIC_LIVE_TRANSPORT_CREDENTIAL_0123456789"
 CHAT = "ahp-chat:/fixture"
 PROMPT = "SYNTHETIC staged prompt; never sent to a model."
 TURN = "task-turn"
+PIN_COMMIT = "661626d0e72f97806550790a98fb87116c9db825"
+#: The pinned build as the 1.148.0 host reports it (run 46442104272's initialize result).
+PINNED_BUILD = {"commit": PIN_COMMIT, "version": "1.148.0", "quality": "stable"}
 
 
 class Clock:
@@ -186,11 +195,11 @@ class FakeWire:
         self.closed = True
 
 
-def make_port(wire=None, *, mode="paid", clock=None, processes=None, ping_seconds=None):
+def make_port(wire=None, *, mode="paid", clock=None, processes=None, ping_seconds=None, network=False):
     clock = clock or Clock()
     port = live.LivePort(wire or FakeWire(), FakeProcess(), CANARY, mode=mode, prompt=PROMPT, turn_id=TURN,
                          startup_deadline=120.0, port_deadline=2400.0, processes=processes, clock=clock,
-                         ping_seconds=ping_seconds)
+                         ping_seconds=ping_seconds, network=network)
     return port, clock
 
 
@@ -215,12 +224,17 @@ def server(action, seq=5, channel=CHAT):
     return {"jsonrpc": "2.0", "method": "action", "params": {"channel": channel, "serverSeq": seq, "action": action}}
 
 
-def snapshot_replies(mcp_disabled=True):
-    root = {"resource": ROOT_CHANNEL, "state": {"agents": [{"provider": "codex",
-            "protectedResources": [{"resource": "https://api.github.com"}]}],
+def snapshot_replies(mcp_disabled=True, host_build=None):
+    """The host's handshake replies; ``host_build`` changes the served build's fields (pinned by default)."""
+    build = {**PINNED_BUILD, **(host_build or {})}
+    root = {"resource": ROOT_CHANNEL, "state": {"_meta": {"hostBuild": dict(build, date="2026-11-24T11:26:34+01:00")},
+            "agents": [{"provider": "codex", "protectedResources": [{"resource": "https://api.github.com"}]}],
             "config": {"values": {"githubMcpServerEnabled": False if mcp_disabled else True}}}}
     return {
-        "initialize": {"protocolVersion": "1.1.0", "snapshots": [root]},
+        "initialize": {"protocolVersion": "1.1.0",
+                       "serverInfo": {"name": "vscode-agent-host", "version": build["version"]},
+                       "_meta": {"vscode.build": {"commit": build["commit"], "quality": build["quality"]}},
+                       "snapshots": [root]},
         "authenticate": {},
         "resolveSessionConfig": {"values": {"codex.permissionsPreset": "default"}},
         "createSession": {},
@@ -682,6 +696,330 @@ def test_a_resolved_auto_review_preset_is_refused_before_create_session(tmp_path
     port, _ = make_port(FakeWire(replies))
     with pytest.raises(Refused, match="^management_default_policy_readback_refused$"):
         port.initialize(tmp_path.as_uri())
+
+
+# --- the pinned server at the handshake and around the port -------------------------
+def test_live_environment_sets_the_initial_agent_host_version(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    environment = live.live_environment(tmp_path / "prepared", state)
+    assert environment["VSCODE_CLI_INITIAL_AH_VERSION"] == PIN_COMMIT == host_pin.load_pin()["server"]["commit"]
+    assert environment["VSCODE_CLI_DATA_DIR"] == str(tmp_path / "prepared/cli-data")
+
+
+class FakeTable:
+    """ProcessTable's surface for open_live_port: an empty namespace, every kill confirmed."""
+
+    def __init__(self):
+        self.reaped = {}
+
+    def pids(self):
+        return []
+
+    def kill_all(self, timeout=None):
+        return True
+
+
+class FakeTail:
+    def __init__(self, buffers):
+        self.buffers = buffers
+        self.process = type("Popen", (), {"pid": 4343, "returncode": None, "poll": lambda self: self.returncode})()
+
+    def check(self):
+        return None
+
+    def stop(self):
+        self.process.returncode = -9
+
+
+@pytest.fixture
+def hosted(tmp_path, monkeypatch):
+    """open_live_port with the real verify_prepared and host-pin checks on a preseeded synthetic tree.
+
+    The pin file is the real one with the synthetic archive's hashes; the host,
+    its socket, /proc and the observer are fakes.
+    """
+    prepared, evidence, record = pin_fixtures.synthetic_prepared(tmp_path / "run")
+    files = pin_fixtures.members()
+    archive = pin_fixtures.make_archive(files)
+    pin_file = tmp_path / "host-pin-pin.json"
+    pin_file.write_text(json.dumps(pin_fixtures.synthetic_pin(archive, files), indent=2) + "\n")
+    monkeypatch.setattr(host_pin, "PIN_FILE", pin_file)
+    monkeypatch.setattr(host_pin, "require_runner", lambda: dict(pin_fixtures.IDENTITY))
+    host_pin.preseed(prepared, evidence, download=pin_fixtures.fake_download(archive),
+                     placement_reader=lambda: {"cloud": "synthetic"})
+    host = types.SimpleNamespace(prepared=prepared, evidence=evidence, record=record, launched=[], runner_calls=[],
+                                 wire=FakeWire(snapshot_replies()),
+                                 buffers={"stdout": bytearray(), "stderr": bytearray()})
+
+    def runner():
+        host.runner_calls.append(1)
+        return dict(pin_fixtures.IDENTITY)
+
+    def tail(command, environment, cwd=None):
+        host.launched.append({"command": command, "environment": environment})
+        return FakeTail(host.buffers)
+    monkeypatch.setattr(live, "require_runner", runner)
+    monkeypatch.setattr(live, "require_namespace", lambda: None)
+    monkeypatch.setattr(live, "ProcessTable", FakeTable)
+    monkeypatch.setattr(live, "TailProcess", tail)
+    monkeypatch.setattr(live, "LiveWebSocket", lambda number, deadline, connection_token=None: host.wire)
+    monkeypatch.setattr(preload, "install", lambda state, environment: environment)
+    host.open = lambda name="state", **kwargs: live.open_live_port(
+        prepared, evidence, tmp_path / name, CANARY, mode="rehearsal", ping_seconds=None, **kwargs)
+    return host
+
+
+def test_open_live_port_launches_the_pinned_server_through_the_fakes(hosted):
+    with hosted.open() as port:
+        assert port.chat == CHAT and port.network is False
+    assert len(hosted.launched) == 1
+    launched = hosted.launched[0]
+    assert launched["command"][1:3] == ["agent", "host"]
+    assert launched["environment"]["VSCODE_CLI_INITIAL_AH_VERSION"] == PIN_COMMIT
+
+
+def _locks(prepared):
+    (prepared / host_pin.SERVERS / ".locks").mkdir()
+
+
+def _record(evidence):
+    path = evidence / host_pin.EVIDENCE_FILE
+    value = json.loads(path.read_text())
+    value["pin_sha256"] = "0" * 64
+    path.write_text(json.dumps(value))
+
+
+@pytest.mark.parametrize("drift, code", [
+    (lambda host: _locks(host.prepared), "live_host_cache_download"),
+    (lambda host: pin_fixtures._member(host.prepared), "live_host_pin_member_mismatch"),
+    (lambda host: _record(host.evidence), "live_host_pin_record_refused")])
+def test_open_live_port_verifies_the_pin_before_launch(hosted, tmp_path, drift, code):
+    drift(hosted)
+    with pytest.raises(Refused, match=f"^{code}$"):
+        with hosted.open():
+            pass
+    assert hosted.launched == [] and hosted.wire.sent == [] and not (tmp_path / "state").exists()
+
+
+OVERRIDE_STDERR = host_pin.OVERRIDE_LOG + PIN_COMMIT.encode() + b"\n"
+
+
+def _refused_capture_keeps_the_pin_records(hosted, capture):
+    # A refusal's capture is a copy taken at initialize; the cache after the host stopped and the
+    # override line reach it too, so the record still shows whether anything was downloaded or switched.
+    assert capture["override_logged"] is True
+    assert capture["host_cache"]["before"]["entries"] and CANARY not in json.dumps(capture)
+    after = capture["host_cache"]["after"]
+    assert after["reasons"] == [] and after["cli_sha256_matches"] is True
+    assert after["lru"] == ["Stable-" + hosted.record["vscode_commit"], "Stable-" + PIN_COMMIT]
+
+
+def test_host_build_mismatch_is_refused_before_authenticate(hosted):
+    hosted.buffers["stderr"] += OVERRIDE_STDERR
+    hosted.wire = FakeWire(snapshot_replies(host_build={"version": "1.149.0"}))
+    with pytest.raises(HandshakeRefused, match="^live_host_build_mismatch$") as refused:
+        with hosted.open():
+            pass
+    assert [row["method"] for row in hosted.wire.sent] == ["initialize"]
+    capture = refused.value.handshake
+    assert capture["observed_build"]["server_version"] == "1.149.0" and capture["host_build"] is None
+    _refused_capture_keeps_the_pin_records(hosted, capture)
+
+
+def test_a_network_readback_refusal_keeps_the_pin_records(hosted):
+    hosted.buffers["stderr"] += OVERRIDE_STDERR
+    hosted.wire = FakeWire(network_replies({"codex.permissionsPreset": "default", "codex.networkAccessEnabled": False}))
+    with pytest.raises(HandshakeRefused, match="^live_network_policy_readback_refused$") as refused:
+        with hosted.open(network=True):
+            pass
+    capture = refused.value.handshake
+    assert capture["network"] is True and capture["host_build"]["build_commit"] == PIN_COMMIT
+    _refused_capture_keeps_the_pin_records(hosted, capture)
+
+
+def test_a_failing_after_never_hides_the_refusal(hosted, monkeypatch):
+    def broken(prepared, record):
+        raise RuntimeError("after failed")
+    monkeypatch.setattr(host_pin, "after", broken)
+    hosted.wire = FakeWire(snapshot_replies(host_build={"version": "1.149.0"}))
+    with pytest.raises(HandshakeRefused, match="^live_host_build_mismatch$") as refused:
+        with hosted.open():
+            pass
+    assert "after" not in refused.value.handshake["host_cache"]
+
+
+@pytest.mark.parametrize("commit, version", [("e" * 40, "1.148.0"), (PIN_COMMIT, "1.144.0")])
+def test_another_served_build_is_refused_on_the_port_before_authenticate(tmp_path, commit, version):
+    wire = FakeWire(snapshot_replies(host_build={"commit": commit, "version": version}))
+    port, _ = make_port(wire)
+    with pytest.raises(Refused, match="^live_host_build_mismatch$"):
+        port.initialize(tmp_path.as_uri())
+    assert [row["method"] for row in wire.sent] == ["initialize"] and port.policy_verified is False
+
+
+@pytest.mark.parametrize("logs, logged", [
+    ({"stdout": bytearray(), "stderr": bytearray(host_pin.OVERRIDE_LOG + PIN_COMMIT.encode() + b"\n")}, True),
+    ({"stdout": bytearray(b"other log lines"), "stderr": bytearray()}, False),
+    ({"stdout": pin_fixtures._Unreadable(), "stderr": bytearray()}, "error:RuntimeError")])
+def test_handshake_capture_records_host_build_cache_and_override(hosted, logs, logged):
+    hosted.buffers = logs
+    with hosted.open() as port:
+        capture = port.handshake_capture()
+        assert capture["host_build"] == {"server_version": "1.148.0", "build_commit": PIN_COMMIT,
+                                         "build_quality": "stable", "root_host_build": {
+                                             **PINNED_BUILD, "date": "2026-11-24T11:26:34+01:00"}}
+        assert capture["observed_build"] == capture["host_build"]
+        assert capture["host_cache"]["before"]["entries"] == sorted(
+            ["Stable-" + hosted.record["vscode_commit"], "Stable-" + PIN_COMMIT, "lru.json"])
+        assert "after" not in capture["host_cache"]
+        assert capture["host_pin_sha256"] == host_pin.pin_sha256() and capture["override_logged"] == logged
+        assert capture["network"] is False and capture["requested_session_policy"] == {}
+    after = port.handshake_capture()["host_cache"]["after"]
+    assert after["reasons"] == [] and after["cli_sha256_matches"] is True
+    assert after["lru"] == ["Stable-" + hosted.record["vscode_commit"], "Stable-" + PIN_COMMIT]
+
+
+def test_after_gets_the_prepared_json_dict_from_the_real_verify_prepared(hosted, monkeypatch):
+    seen, original = [], host_pin.after
+    monkeypatch.setattr(host_pin, "after", lambda prepared, record: (seen.append(record), original(prepared, record))[1])
+    with hosted.open("one") as port:
+        pass
+    assert seen == [json.loads((hosted.evidence / "prepared.json").read_text())] and type(seen[0]) is dict
+    assert port.host_cache["after"]["cli_sha256_matches"] is True
+
+    def broken(prepared):
+        raise OSError("listing failed")
+    hosted.wire = FakeWire(snapshot_replies())  # The first port closed its wire.
+    with hosted.open("two") as port:
+        monkeypatch.setattr(host_pin, "cache_listing", broken)
+    after = port.host_cache["after"]
+    assert after["listing"] == after["reasons"] == "error:OSError"
+    assert after["cli_sha256_matches"] is True and after["lru"][-1] == "Stable-" + PIN_COMMIT
+
+
+# --- the network setting ----------------------------------------------------------
+#: run 46442104272's recorded frames (capture.json handshake.frames 4 and 6).
+RECORDED_RESOLVE = '{"channel":"ahp-root://","config":{},"provider":"codex","workingDirectory":"[REDACTED]"}'
+RECORDED_CLIENT = "21771523-47b8-4085-a5b3-49b67490508b"
+RECORDED_SESSION = "ahp-session:/1caa9992-bf65-4022-bb58-f47fe8cd73d5"
+RECORDED_CREATE = ('{"activeClient":{"clientId":"' + RECORDED_CLIENT + '","customizations":[],"tools":[]},'
+                   '"channel":"' + RECORDED_SESSION + '","config":{},"provider":"codex",'
+                   '"workingDirectories":"[REDACTED]"}')
+
+
+def _as_recorded(params):
+    """The capture's form: the working directory redacted, this run's ids swapped for the recorded ones."""
+    value = copy.deepcopy(params)
+    for key in ("workingDirectory", "workingDirectories"):
+        if key in value:
+            value[key] = "[REDACTED]"
+    if "activeClient" in value:
+        value["activeClient"]["clientId"], value["channel"] = RECORDED_CLIENT, RECORDED_SESSION
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _sent(wire, method):
+    rows = [row["params"] for row in wire.sent if row.get("method") == method]
+    assert len(rows) == 1
+    return rows[0]
+
+
+def test_disabled_frames_are_byte_identical_to_exp043(tmp_path):
+    wire = FakeWire(snapshot_replies())
+    port, _ = make_port(wire)
+    port.initialize(tmp_path.as_uri())
+    try:
+        resolve, create = _sent(wire, "resolveSessionConfig"), _sent(wire, "createSession")
+        assert _as_recorded(resolve) == RECORDED_RESOLVE and _as_recorded(create) == RECORDED_CREATE
+        assert resolve["workingDirectory"] == tmp_path.as_uri() and create["workingDirectories"] == [tmp_path.as_uri()]
+        assert create["activeClient"]["clientId"] == _sent(wire, "initialize")["clientId"]
+        assert create["channel"] == port.session
+    finally:
+        port.terminate(timeout=1)
+
+
+def network_replies(values):
+    replies = snapshot_replies()
+    replies["resolveSessionConfig"] = {"values": values}
+    return replies
+
+
+def test_enabled_sends_the_network_key_in_both_rpcs(tmp_path):
+    wire = FakeWire(network_replies({"codex.permissionsPreset": "default", "codex.networkAccessEnabled": True}))
+    port, _ = make_port(wire, network=True)
+    port.initialize(tmp_path.as_uri())
+    try:
+        expected = {"codex.networkAccessEnabled": True}
+        assert _sent(wire, "resolveSessionConfig")["config"] == expected == _sent(wire, "createSession")["config"]
+        assert live.NETWORK_POLICY == expected and live.POLICY == {}  # Neither constant was changed by a send.
+        capture = port.handshake_capture()
+        assert capture["network"] is True and capture["requested_session_policy"] == expected
+        assert port.policy_verified is True
+    finally:
+        port.terminate(timeout=1)
+
+
+@pytest.mark.parametrize("values", [
+    {"codex.permissionsPreset": "default", "codex.networkAccessEnabled": False},
+    {"codex.permissionsPreset": "default", "codex.networkAccessEnabled": "true"},
+    {"codex.permissionsPreset": "default", "codex.networkAccessEnabled": 1},
+    {"codex.permissionsPreset": "default"}])
+def test_enabled_readback_requires_exactly_true(tmp_path, values):
+    wire = FakeWire(network_replies(values))
+    port, _ = make_port(wire, network=True)
+    with pytest.raises(Refused, match="^live_network_policy_readback_refused$"):
+        port.initialize(tmp_path.as_uri())
+    assert [row["method"] for row in wire.sent] == ["initialize", "authenticate", "resolveSessionConfig"]
+
+
+def test_enabled_readback_rest_goes_through_validate_resolved(tmp_path):
+    wire = FakeWire(network_replies({"codex.permissionsPreset": "auto-review", "codex.networkAccessEnabled": True}))
+    port, _ = make_port(wire, network=True)
+    with pytest.raises(Refused, match="^management_default_policy_readback_refused$"):
+        port.initialize(tmp_path.as_uri())
+    assert [row["method"] for row in wire.sent] == ["initialize", "authenticate", "resolveSessionConfig"]
+
+
+def test_disabled_readback_still_refuses_the_network_key(tmp_path):
+    wire = FakeWire(network_replies({"codex.permissionsPreset": "default", "codex.networkAccessEnabled": True}))
+    port, _ = make_port(wire)
+    with pytest.raises(Refused, match="^management_default_policy_readback_refused$"):
+        port.initialize(tmp_path.as_uri())
+
+
+def test_non_bool_network_refused(hosted, tmp_path):
+    for value in ("enabled", 1, None):
+        with pytest.raises(Refused, match="^live_network_refused$"):
+            make_port(network=value)
+        with pytest.raises(Refused, match="^live_network_refused$"):
+            with hosted.open(network=value):
+                pass
+    assert hosted.runner_calls == [] and hosted.launched == [] and not (tmp_path / "state").exists()
+
+
+# --- 1.148.0 tool-call frames ---------------------------------------------------------
+def vs6_tool_call_ready(tool="tool-148"):
+    """codexAgent.ts:4295-4316 at 661626d0: the prompt now carries display fields and ``_meta``."""
+    return server({"type": "chat/toolCallReady", "turnId": TURN, "toolCallId": tool,
+                   "invocationMessage": "rm -rf x", "toolInput": "rm -rf x", "confirmationTitle": "Run shell command",
+                   "workingDirectory": "file:///workspace", "environment": "remote-1",
+                   "_meta": {"toolKind": "terminal", "vscode.terminalWorkingDirectory": "file:///workspace",
+                             "vscode.terminalEnvironment": "remote-1"}})
+
+
+def test_a_1_148_0_tool_call_ready_with_meta_is_tracked_and_denied_once():
+    port, _ = bound_port()
+    port.send(turn(), timeout=1)
+    port._track(vs6_tool_call_ready())
+    port._track(vs6_tool_call_ready())
+    assert port.pending_confirmations == {(TURN, "tool-148")}
+    port.send(denial("tool-148"), timeout=1)
+    assert port.counts["denials_sent"] == 1 and port.pending_confirmations == set()
+    port._track(vs6_tool_call_ready())
+    assert port.pending_confirmations == set()
+    with pytest.raises(Refused, match="^live_confirmation_refused$"):
+        port.send(denial("tool-148"), timeout=1)
 
 
 def capi_entry(slug):

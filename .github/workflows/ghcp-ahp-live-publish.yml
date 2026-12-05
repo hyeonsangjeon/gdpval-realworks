@@ -3,7 +3,10 @@ name: GHCP AHP live fixed-five publish
 # Dispatch only, from main. Reads the capture artifacts of the given
 # ghcp-ahp-live-fixed5.yml runs (canary, main run and any retries), takes the
 # latest completed capture per task (else an error row), and publishes one
-# commit to the hard-coded Hugging Face dataset HyeonSang/exp043_ghcp_fixed5.
+# commit to the Hugging Face dataset HyeonSang/<experiment>, where
+# <experiment> is the choice input (the publisher's PROFILES; exp043_ghcp_fixed5,
+# already published, is not offered). A run id already published in another
+# profile's dataset is refused, read anonymously before the build.
 # A dataset that already holds anything but .gitattributes is refused.
 # No environment and no paid call: the only secret is HF_TOKEN, and only the
 # upload step sees it. The last step downloads the revision again anonymously
@@ -23,6 +26,11 @@ on:
         description: Space- or comma-separated ghcp-ahp-live-fixed5.yml run ids (canary, main and any retries)
         type: string
         required: true
+      experiment:
+        description: The dataset this dispatch publishes once (HyeonSang/<experiment>)
+        type: choice
+        options: [exp044_ghcp_net5, exp045_ghcp_off5, exp046_ghcp_net5b]
+        required: true
 
 permissions:
   actions: read
@@ -34,7 +42,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish exp043_ghcp_fixed5 once
+    name: Publish ${{ inputs.experiment }} once
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -69,6 +77,15 @@ jobs:
             cat "$RUNNER_TEMP/ghcp-live-publish/run-ids.txt" >&2
             exit 2
           fi
+      - name: Read the run ids already published in the other profiles' datasets (anonymous)
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-published-run-ids"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/ghcp_ahp_live_publish.py published-run-ids --experiment '${{ inputs.experiment }}' \
+            --output "$root/published-run-ids.json"
       - name: Fetch the run records and capture artifacts (read-only Actions API)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -96,8 +113,9 @@ jobs:
           set -euo pipefail
           umask 077
           root="$RUNNER_TEMP/ghcp-live-publish"
-          python -B batch-runner/ghcp_ahp_live_publish.py build --runs "$root/runs" \
-            --run-ids-file "$root/run-ids.txt" --output "$root/build"
+          python -B batch-runner/ghcp_ahp_live_publish.py build --experiment '${{ inputs.experiment }}' \
+            --runs "$root/runs" --run-ids-file "$root/run-ids.txt" \
+            --published-run-ids "$root/published-run-ids.json" --output "$root/build"
       - name: Upload one commit to Hugging Face
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -116,7 +134,8 @@ jobs:
           python -B batch-runner/ghcp_ahp_live_publish.py verify --build "$root/build" \
             --upload-receipt "$root/upload.json" --output "$root/verify"
           revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify/verify.json")"
-          echo "Published HyeonSang/exp043_ghcp_fixed5 at revision $revision" >> "$GITHUB_STEP_SUMMARY"
+          repo="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["repo_id"])' "$root/verify/verify.json")"
+          echo "Published $repo at revision $revision" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the run-id and artifact checks and the build, upload and verify receipts
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -125,6 +144,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ghcp-live-publish/run-ids.txt
             ${{ runner.temp }}/ghcp-live-publish/names-*.txt
+            ${{ runner.temp }}/ghcp-live-publish/published-run-ids.json
             ${{ runner.temp }}/ghcp-live-publish/build/build.json
             ${{ runner.temp }}/ghcp-live-publish/upload.json
             ${{ runner.temp }}/ghcp-live-publish/verify/verify.json
