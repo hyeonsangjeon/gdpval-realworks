@@ -9,8 +9,15 @@ name: GHCP AHP live fixed-five publish
 # profile's dataset is refused, read anonymously before the build.
 # A dataset that already holds anything but .gitattributes is refused.
 # No environment and no paid call: the only secret is HF_TOKEN, and only the
-# upload step sees it. The last step downloads the revision again anonymously
-# and runs the grader's own downloader and the step8 loaders on it.
+# upload steps (and a private graded copy's check) see it. The check step
+# downloads the revision again anonymously and runs the grader's own
+# downloader and the step8 loaders on it.
+# A profile with a private grading route (exp044_ghcp_net5; the publisher's
+# PRIVATE GRADING ROUTE) publishes twice: the graded copy, every file as
+# recorded, to a private dataset, checked with the token after an anonymous
+# read of it is refused; then the public copy without the withheld tasks'
+# files, transcripts and answer text to HyeonSang/<experiment>, checked
+# anonymously.
 # Dependencies: only batch-runner/requirements-ghcp-sol-gate.txt (exact pins,
 # wheels only, no pip config, no cache), the set the live job uses. Every
 # publisher path (build with the step8 loaders, upload, verify with the
@@ -65,6 +72,16 @@ jobs:
           PIP_CONFIG_FILE: /dev/null
         run: >-
           python -m pip install --disable-pip-version-check --only-binary=:all: -r batch-runner/requirements-ghcp-sol-gate.txt
+      - name: Read the publication route (private grading or not)
+        id: route
+        run: |
+          set -euo pipefail
+          private="$(python -B batch-runner/ghcp_ahp_live_publish.py route --experiment '${{ inputs.experiment }}')"
+          if [[ "$private" != true && "$private" != false ]]; then
+            echo "::error::The publication route is neither true nor false."
+            exit 2
+          fi
+          echo "private=$private" >> "$GITHUB_OUTPUT"
       - name: Check the run ids
         env:
           RUN_IDS: ${{ inputs.run_ids }}
@@ -125,6 +142,7 @@ jobs:
           root="$RUNNER_TEMP/ghcp-live-publish"
           python -B batch-runner/ghcp_ahp_live_publish.py upload --build "$root/build" --receipt "$root/upload.json"
       - name: Download the revision anonymously and check it again
+        if: ${{ steps.route.outputs.private == 'false' }}
         run: |
           set -euo pipefail
           umask 077
@@ -136,6 +154,43 @@ jobs:
           revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify/verify.json")"
           repo="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["repo_id"])' "$root/verify/verify.json")"
           echo "Published $repo at revision $revision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the private graded copy with the token after an anonymous read is refused
+        if: ${{ steps.route.outputs.private == 'true' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-private"
+          python -B batch-runner/ghcp_ahp_live_publish.py verify --build "$root/build" \
+            --upload-receipt "$root/upload.json" --output "$root/verify"
+          revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify/verify.json")"
+          repo="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["repo_id"])' "$root/verify/verify.json")"
+          echo "Published the private graded copy $repo at revision $revision" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the public copy without the withheld tasks
+        if: ${{ steps.route.outputs.private == 'true' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          python -B batch-runner/ghcp_ahp_live_publish.py upload --build "$root/build" \
+            --public-after "$root/verify/verify.json" --receipt "$root/upload-public.json"
+      - name: Download the public copy anonymously and check it
+        if: ${{ steps.route.outputs.private == 'true' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-public"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/ghcp_ahp_live_publish.py verify --build "$root/build" \
+            --upload-receipt "$root/upload-public.json" --output "$root/verify-public"
+          revision="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["revision"])' "$root/verify-public/verify.json")"
+          repo="$(python -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["repo_id"])' "$root/verify-public/verify.json")"
+          echo "Published the public copy $repo at revision $revision" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain the run-id and artifact checks and the build, upload and verify receipts
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -148,6 +203,8 @@ jobs:
             ${{ runner.temp }}/ghcp-live-publish/build/build.json
             ${{ runner.temp }}/ghcp-live-publish/upload.json
             ${{ runner.temp }}/ghcp-live-publish/verify/verify.json
+            ${{ runner.temp }}/ghcp-live-publish/upload-public.json
+            ${{ runner.temp }}/ghcp-live-publish/verify-public/verify.json
           if-no-files-found: warn
           retention-days: 90
           include-hidden-files: false

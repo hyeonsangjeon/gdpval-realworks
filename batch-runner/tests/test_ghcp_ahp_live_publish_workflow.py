@@ -58,13 +58,48 @@ def test_read_only_permissions_and_no_environment(workflow):
     assert workflow["concurrency"] == {"group": "ghcp-ahp-live-publish", "cancel-in-progress": False}
 
 
-def test_hf_token_is_the_only_secret_and_only_the_upload_step_has_it(text, steps):
-    assert re.findall(r"secrets\.[A-Za-z_]+", text) == ["secrets.HF_TOKEN"]
+PRIVATE = "${{ steps.route.outputs.private == 'true' }}"
+PUBLIC = "${{ steps.route.outputs.private == 'false' }}"
+
+
+def test_hf_token_is_the_only_secret_and_only_the_upload_steps_and_the_private_check_have_it(text, steps):
+    assert re.findall(r"secrets\.[A-Za-z_]+", text) == ["secrets.HF_TOKEN"] * 3
     holders = [step["name"] for step in steps if "HF_TOKEN" in yaml.safe_dump(step)]
-    assert holders == ["Upload one commit to Hugging Face"]
+    assert holders == ["Upload one commit to Hugging Face",
+                       "Check the private graded copy with the token after an anonymous read is refused",
+                       "Upload the public copy without the withheld tasks"]
+    for name in holders:
+        assert _step(steps, name)["env"] == {"HF_TOKEN": "${{ secrets.HF_TOKEN }}"}
     upload = _step(steps, "Upload one commit")
-    assert upload["env"] == {"HF_TOKEN": "${{ secrets.HF_TOKEN }}"}
-    assert "ghcp_ahp_live_publish.py upload" in upload["run"]
+    assert "ghcp_ahp_live_publish.py upload" in upload["run"] and "if" not in upload
+    # Only a private grading route's steps besides the first upload see the token.
+    for name in holders[1:]:
+        assert _step(steps, name)["if"] == PRIVATE
+        assert "HF_HUB_DISABLE_IMPLICIT_TOKEN" not in _step(steps, name)["run"]
+
+
+def test_the_route_step_reads_the_profile_and_gates_both_routes(steps):
+    route = _step(steps, "Read the publication route")
+    assert route["id"] == "route" and "env" not in route
+    assert "ghcp_ahp_live_publish.py route --experiment '${{ inputs.experiment }}'" in route["run"]
+    assert '"$private" != true && "$private" != false' in route["run"] and "exit 2" in route["run"]
+    assert 'echo "private=$private" >> "$GITHUB_OUTPUT"' in route["run"]
+    assert steps.index(route) < steps.index(_step(steps, "Check the run ids"))
+    assert _step(steps, "Download the revision anonymously")["if"] == PUBLIC
+    gated = [step["name"] for step in steps if "if" in step]
+    assert gated == ["Download the revision anonymously and check it again",
+                     "Check the private graded copy with the token after an anonymous read is refused",
+                     "Upload the public copy without the withheld tasks",
+                     "Download the public copy anonymously and check it",
+                     "Retain the run-id and artifact checks and the build, upload and verify receipts"]
+    assert _step(steps, "Download the public copy anonymously")["if"] == PRIVATE
+    public = _step(steps, "Upload the public copy")["run"]
+    assert 'upload --build "$root/build"' in public
+    assert '--public-after "$root/verify/verify.json" --receipt "$root/upload-public.json"' in public
+    private = _step(steps, "Check the private graded copy")["run"]
+    assert '--upload-receipt "$root/upload.json" --output "$root/verify"' in private
+    anonymous = _step(steps, "Download the public copy anonymously")["run"]
+    assert '--upload-receipt "$root/upload-public.json" --output "$root/verify-public"' in anonymous
 
 
 def test_the_github_token_only_reads_runs_and_artifacts(steps):
@@ -81,8 +116,10 @@ def test_the_steps_run_in_order_and_verify_is_anonymous(steps):
     # Whole subcommand words: "published-run-ids" also contains "run-ids".
     order = [match for step in steps
              for match in re.findall(r"ghcp_ahp_live_publish\.py ([a-z-]+)", step.get("run", ""))]
-    assert order == ["run-ids", "published-run-ids", "artifacts", "build", "upload", "verify"]
-    for needle in ("Read the run ids already published", "Download the revision anonymously"):
+    assert order == ["route", "run-ids", "published-run-ids", "artifacts", "build", "upload", "verify", "verify",
+                     "upload", "verify"]
+    for needle in ("Read the run ids already published", "Download the revision anonymously",
+                   "Download the public copy anonymously"):
         step = _step(steps, needle)
         assert "env" not in step
         assert "export HF_HUB_DISABLE_IMPLICIT_TOKEN=1" in step["run"] and "export HF_HOME=" in step["run"]
@@ -90,7 +127,7 @@ def test_the_steps_run_in_order_and_verify_is_anonymous(steps):
     assert ("published-run-ids --experiment '${{ inputs.experiment }}'" in published["run"]
             and '--output "$root/published-run-ids.json"' in published["run"])
     homes = re.findall(r'export HF_HOME="([^"]+)"', "\n".join(step.get("run", "") for step in steps))
-    assert len(homes) == len(set(homes)) == 2
+    assert len(homes) == len(set(homes)) == 4
     build = _step(steps, "Build the dataset")
     assert "env" not in build
     assert "build --experiment '${{ inputs.experiment }}'" in build["run"]
@@ -147,4 +184,6 @@ def test_a_refused_run_ids_or_artifacts_check_is_shown_and_kept(steps):
                      "${{ runner.temp }}/ghcp-live-publish/published-run-ids.json",
                      "${{ runner.temp }}/ghcp-live-publish/build/build.json",
                      "${{ runner.temp }}/ghcp-live-publish/upload.json",
-                     "${{ runner.temp }}/ghcp-live-publish/verify/verify.json"]
+                     "${{ runner.temp }}/ghcp-live-publish/verify/verify.json",
+                     "${{ runner.temp }}/ghcp-live-publish/upload-public.json",
+                     "${{ runner.temp }}/ghcp-live-publish/verify-public/verify.json"]
