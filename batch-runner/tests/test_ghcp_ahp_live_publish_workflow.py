@@ -127,7 +127,7 @@ def test_the_steps_run_in_order_and_verify_is_anonymous(steps):
     assert ("published-run-ids --experiment '${{ inputs.experiment }}'" in published["run"]
             and '--output "$root/published-run-ids.json"' in published["run"])
     homes = re.findall(r'export HF_HOME="([^"]+)"', "\n".join(step.get("run", "") for step in steps))
-    assert len(homes) == len(set(homes)) == 4
+    assert len(homes) == len(set(homes)) == 6
     build = _step(steps, "Build the dataset")
     assert "env" not in build
     assert "build --experiment '${{ inputs.experiment }}'" in build["run"]
@@ -187,3 +187,15 @@ def test_a_refused_run_ids_or_artifacts_check_is_shown_and_kept(steps):
                      "${{ runner.temp }}/ghcp-live-publish/verify/verify.json",
                      "${{ runner.temp }}/ghcp-live-publish/upload-public.json",
                      "${{ runner.temp }}/ghcp-live-publish/verify-public/verify.json"]
+
+
+def test_the_hub_client_is_quiet_and_every_hub_step_has_its_own_cache(workflow, steps):
+    # Progress bars and retry warnings print repository paths, and this repository's job logs are public.
+    assert workflow["jobs"]["publish"]["env"] == {"HF_HUB_DISABLE_PROGRESS_BARS": "1", "HF_HUB_VERBOSITY": "error"}
+    homes = {step.get("name"): re.findall(r'export HF_HOME="([^"]+)"', step.get("run", "")) for step in steps}
+    # The public copy's upload must not reuse the cache the graded copy's upload filled.
+    assert homes["Upload one commit to Hugging Face"] == ["$root/hf-upload"]
+    assert homes["Upload the public copy without the withheld tasks"] == ["$root/hf-upload-public"]
+    for step in steps:
+        if re.search(r"ghcp_ahp_live_publish\.py (published-run-ids|upload|verify)\b", step.get("run", "")):
+            assert len(homes[step["name"]]) == 1, step["name"]

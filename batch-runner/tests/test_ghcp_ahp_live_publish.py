@@ -4,6 +4,7 @@ import ast
 import fnmatch
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -153,6 +154,12 @@ def _manifest(tmp_path):
 
 
 # --- fake hub ----------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def unpinned_exp044(monkeypatch):
+    """Fixture captures are not the audited exp044 build: its manifest pin is off here (tested on its own)."""
+    monkeypatch.setitem(publish.EXP044_PRIVATE_GRADING, "audited_manifest_sha256", None)
+
+
 def _http(status):
     return httpx.Response(status, request=httpx.Request("GET", "https://huggingface.invalid/fake"))
 
@@ -165,6 +172,13 @@ class FakeHub:
         #: True: a download without local_dir returns what huggingface_hub 1.24.0 returns on Linux, the
         #: cache's snapshots/<revision>/<file>, a relative symlink into blobs/.
         self.links = False
+        #: (call, progress bars off, hub log level at ERROR or above) for every upload and download.
+        self.quiet = []
+
+    def _quiet(self, call):
+        from huggingface_hub.utils import are_progress_bars_disabled
+        from huggingface_hub.utils import logging as hub_logging
+        self.quiet.append((call, are_progress_bars_disabled(), hub_logging.get_verbosity() >= logging.ERROR))
 
     def seed(self, repo_id, files=None, private=False):
         self.repos[repo_id] = {"private": private, "revisions": []}
@@ -215,9 +229,17 @@ class FakeHub:
                 hub.calls.append(("list_repo_files", repo_id, revision))
                 return sorted(hub.files(repo_id, revision))
 
+            def preupload_lfs_files(self, repo_id, additions, repo_type, revision, free_memory):
+                hub.calls.append(("preupload", repo_id, tuple(op.path_in_repo for op in additions)))
+                hub._quiet("preupload")
+                # free_memory=False: the commit that follows still reads every file.
+                assert repo_type == "dataset" and revision == "main" and free_memory is False
+                assert all(Path(op.path_or_fileobj).is_file() for op in additions)
+
             def create_commit(self, repo_id, repo_type, revision, parent_commit, operations, commit_message,
                               commit_description):
                 hub.calls.append(("create_commit", repo_id, parent_commit, len(operations)))
+                hub._quiet("create_commit")
                 hub.commits.append((repo_id, commit_message, commit_description))
                 assert repo_type == "dataset" and revision == "main"
                 assert parent_commit == hub.head(repo_id)[0]
@@ -234,6 +256,7 @@ class FakeHub:
 
     def snapshot(self, repo_id, repo_type, revision, local_dir, token=None, allow_patterns=None):
         self.calls.append(("snapshot", repo_id, revision, token))
+        self._quiet("snapshot")
         assert repo_type == "dataset"
         self.readable(repo_id, token)
         root = Path(local_dir)
@@ -245,6 +268,7 @@ class FakeHub:
 
     def download(self, repo_id, repo_type, filename, revision, token=None, local_dir=None):
         self.calls.append(("download", repo_id, filename, revision, token))
+        self._quiet("download")
         self.readable(repo_id, token)
         files = self.files(repo_id, revision)
         if filename not in files:
@@ -1499,3 +1523,39 @@ def test_exp046_profile_matches_exp044_but_its_own_repo_and_date():
     assert set(exp046) == set(exp044) - {"private_grading"}
     assert (exp046["repo_id"], exp046["run_authorized_on"], exp046["authorized_on"]) == (
         "HyeonSang/exp046_ghcp_net5b", "2026-12-04", "2026-12-04")
+
+
+@pytest.mark.parametrize("experiment", ["exp045_ghcp_off5", "exp046_ghcp_net5b"])
+def test_public_route_build_upload_verify_against_the_fake_hub(runs, tmp_path, hub, downloader, experiment):
+    """A profile without a private grading route: one public dataset, checked anonymously end to end."""
+    profile = publish.PROFILES[experiment]
+    repo = profile["repo_id"]
+    pinned_five(runs, network=profile["network"])
+    record = build_profile(runs, tmp_path, hub, experiment)
+    assert record["repo_id"] == repo and record["experiment_id"] == experiment and "public" not in record
+    payload = _manifest(tmp_path)
+    assert (payload["experiment_id"], payload["source"], payload["owner_authorized_on"]) == (
+        experiment, repo, profile["authorized_on"])
+    assert [row["status"] for row in payload["results"]] == ["success"] * 5
+    assert published_internal_words(tmp_path / "build/dataset") == []
+    upload = _upload(tmp_path, hub)
+    assert upload["repo_id"] == repo and upload["created"] is True and upload["private"] is False
+    assert publish.REPO_ID not in hub.repos and not [call for call in hub.calls if call[0] == "preupload"]
+    result = _verify(tmp_path, hub, downloader)
+    assert result["repo_id"] == repo and result["revision"] == upload["revision"] and result["anonymous"] is True
+    assert [task["status"] for task in result["tasks"]] == ["success"] * 5
+    reads = [call for call in hub.calls if call[0] in {"snapshot", "download"}]
+    assert reads and all(call[-1] in (None, False) for call in reads)
+    assert {call[1] for call in reads if call[0] == "snapshot"} == {repo}
+    grader_root = tmp_path / "verify/grader"
+    loaded = json.loads((grader_root / "workspace" / publish.MANIFEST).read_text())
+    assert loaded["source_repo_id"] == repo and loaded["experiment_id"] == experiment
+    assert loaded["results"][0]["live_capture"]["host_build"] == PUBLISHED_BUILD
+    # The step8 reload compares the identity with this build's profile: the repo and the experiment.
+    other = "exp046_ghcp_net5b" if experiment == "exp045_ghcp_off5" else "exp045_ghcp_off5"
+    with pytest.raises(publish.Refused, match="live_publish_verify_identity_mismatch"):
+        publish._step8_reload(grader_root, upload["revision"])
+    with pytest.raises(publish.Refused, match="live_publish_verify_identity_mismatch"):
+        publish._step8_reload(grader_root, upload["revision"], repo_id=repo, experiment=other)
+    assert publish._step8_reload(grader_root, upload["revision"], repo_id=repo,
+                                 experiment=experiment)["experiment_id"] == experiment

@@ -25,9 +25,12 @@ name: GHCP AHP live fixed-five publish
 # happens later in grade-run.yml with the grader's full requirements.
 # A refused run-ids or artifacts check prints its reason codes to stderr, and
 # its output files are kept in the receipts artifact.
-# This repository is public, so its artifacts are too: the build record is kept
-# as build/retained.json, which names no withheld file (on other routes it
-# equals build.json).
+# This repository is public, so its artifacts and job logs are too: the build
+# record is kept as build/retained.json, which names no withheld file (on other
+# routes it equals build.json); the hub client draws no progress bars and logs
+# errors only (both would print repository paths); and each upload uses its
+# own HF_HOME, so the public copy's upload reuses no cache the graded copy's
+# upload filled.
 # Module and file layout: batch-runner/ghcp_ahp_live_publish.py.
 on:
   workflow_dispatch:
@@ -56,6 +59,9 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      HF_HUB_VERBOSITY: error
     steps:
       - name: Refuse a dispatch outside main
         run: |
@@ -143,6 +149,7 @@ jobs:
           set -euo pipefail
           umask 077
           root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-upload"
           python -B batch-runner/ghcp_ahp_live_publish.py upload --build "$root/build" --receipt "$root/upload.json"
       - name: Download the revision anonymously and check it again
         if: ${{ steps.route.outputs.private == 'false' }}
@@ -179,6 +186,7 @@ jobs:
           set -euo pipefail
           umask 077
           root="$RUNNER_TEMP/ghcp-live-publish"
+          export HF_HOME="$root/hf-upload-public"
           python -B batch-runner/ghcp_ahp_live_publish.py upload --build "$root/build" \
             --public-after "$root/verify/verify.json" --receipt "$root/upload-public.json"
       - name: Download the public copy anonymously and check it
