@@ -163,8 +163,88 @@ def test_withheld_json_lists_every_withheld_file_and_the_graded_row_by_sha256(ru
         "graded_manifest_sha256": hashlib.sha256(manifest).hexdigest(),
         "tasks": [{"task_id": T_0818, "reason": publish.EXP044_PRIVATE_GRADING["withheld"][T_0818],
                    "status": "success", "row_sha256": hashlib.sha256(publish._encoded(row)).hexdigest(),
-                   "files": [{"path": path, "sha256": hashlib.sha256((dataset / path).read_bytes()).hexdigest(),
-                              "bytes": (dataset / path).stat().st_size} for path in paths]}]}
+                   "files": [{"sha256": hashlib.sha256((dataset / path).read_bytes()).hexdigest(),
+                              "bytes": (dataset / path).stat().st_size} for path in sorted(paths)]}]}
+    # No file name: the agent named its files, and a name can carry an address.
+    raw = (tmp_path / "build/public" / publish.WITHHELD).read_bytes()
+    assert not [path for path in paths if path.encode() in raw or Path(path).name.encode() in raw]
+
+
+def _relist(tmp_path, **public_changes):
+    """build.json with its public listing and manifest hash recomputed from the public tree as it now is."""
+    path = tmp_path / "build/build.json"
+    record = json.loads(path.read_bytes())
+    tree = tmp_path / "build/public"
+    record["public"] = {**record["public"], "files": publish._listing(tree),
+                        "manifest_sha256": hashlib.sha256((tree / publish.PUBLIC_MANIFEST).read_bytes()).hexdigest(),
+                        **public_changes}
+    path.write_bytes(publish._encoded(record))
+
+
+def test_a_withheld_file_listed_in_build_json_is_still_refused(runs, tmp_path, hub):
+    """build.json is not the authority on what is withheld: the profile is."""
+    build(runs, tmp_path, hub)
+    name = f"deliverable_files/{T_0818}/Acquisition Package.docx"
+    target = tmp_path / "build/public" / name
+    target.parent.mkdir(parents=True)
+    target.write_bytes((tmp_path / "build/dataset" / name).read_bytes())
+    _relist(tmp_path, withheld=[])
+    calls = len(hub.calls)
+    for copy in ("graded", "public"):
+        with pytest.raises(publish.Refused, match="live_publish_build_changed"):
+            publish.load_build(tmp_path / "build", copy=copy)
+    with pytest.raises(publish.Refused, match="live_publish_build_changed"):
+        upload_graded(tmp_path, hub)
+    assert len(hub.calls) == calls and PRIVATE_REPO not in hub.repos
+
+
+@pytest.mark.parametrize("change", ["answer_text", "extra_file", "dropped_row_file", "withheld_names"])
+def test_a_public_copy_that_is_not_the_graded_copy_minus_the_withheld_task_is_refused(runs, tmp_path, hub, change):
+    build(runs, tmp_path, hub)
+    public = tmp_path / "build/public"
+    manifest = json.loads((public / publish.PUBLIC_MANIFEST).read_bytes())
+    if change == "answer_text":
+        for row in manifest["results"]:
+            if row["task_id"] == T_0818:
+                row["deliverable_text"] = "Listing contact: " + MARKER.decode()
+        (public / publish.PUBLIC_MANIFEST).write_bytes(publish._encoded(manifest))
+    elif change == "extra_file":
+        (public / "notes.txt").write_bytes(b"x")
+    elif change == "dropped_row_file":
+        kept = next(row for row in manifest["results"] if row["deliverable_files"])
+        (public / kept["deliverable_files"][0]).unlink()
+    else:
+        listed = json.loads((public / publish.WITHHELD).read_bytes())
+        listed["tasks"][0]["files"][0]["path"] = "deliverable_files/x/name.jpg"
+        (public / publish.WITHHELD).write_bytes(publish._encoded(listed))
+    _relist(tmp_path)
+    with pytest.raises(publish.Refused, match="live_publish_build_changed"):
+        publish.load_build(tmp_path / "build", copy="public")
+
+
+def test_retained_json_is_build_json_without_the_withheld_file_names(runs, tmp_path, hub):
+    record = build(runs, tmp_path, hub)
+    retained = json.loads((tmp_path / "build" / publish.RETAINED).read_bytes())
+    raw = (tmp_path / "build" / publish.RETAINED).read_bytes()
+    assert {key: value for key, value in retained.items() if key != "files"} == \
+        {key: value for key, value in record.items() if key != "files"}
+    hidden = [item for item in record["files"] if item["path"].startswith(f"deliverable_files/{T_0818}/")
+              or item["path"] == f"transcripts/{T_0818}.json"]
+    assert len(hidden) == len(WITHHELD_FILES) + 1
+    for item in hidden:
+        assert item["path"].encode() not in raw or item["path"] == f"transcripts/{T_0818}.json"
+        assert item["path"].startswith("transcripts/") or Path(item["path"]).name.encode() not in raw
+        assert {"withheld_task": T_0818, "sha256": item["sha256"], "bytes": item["bytes"]} in retained["files"]
+    assert [item for item in retained["files"] if "path" in item] == \
+        [item for item in record["files"] if item not in hidden]
+
+
+def test_retained_json_equals_build_json_without_a_private_route(runs, tmp_path, hub):
+    fx.add_run(runs, "300")
+    for task in publish.TASK_IDS:
+        fx.add_pinned(runs, "300", task, network="disabled")
+    fx.build_profile(runs, tmp_path, hub, "exp045_ghcp_off5")
+    assert (tmp_path / "build" / publish.RETAINED).read_bytes() == (tmp_path / "build/build.json").read_bytes()
 
 
 def test_both_cards_say_which_copy_they_are(runs, tmp_path, hub):
@@ -321,6 +401,21 @@ def test_the_public_upload_needs_this_builds_private_check(runs, tmp_path, hub, 
     (tmp_path / "edited.json").write_text(json.dumps(value))
     with pytest.raises(publish.Refused, match="live_publish_graded_verify_refused"):
         upload_public(tmp_path, hub, after="edited.json")
+    assert PUBLIC_REPO not in hub.repos
+
+
+@pytest.mark.parametrize("change", ["made_public", "new_commit"])
+def test_the_public_upload_needs_the_private_copy_unchanged_since_its_check(runs, tmp_path, hub, downloader,
+                                                                          monkeypatch, change):
+    build(runs, tmp_path, hub)
+    upload_graded(tmp_path, hub)
+    verify_graded(tmp_path, hub, downloader, monkeypatch)
+    if change == "made_public":
+        hub.repos[PRIVATE_REPO]["private"] = False
+    else:
+        hub._commit(PRIVATE_REPO, {**hub.head(PRIVATE_REPO)[1], "extra.txt": b"x"})
+    with pytest.raises(publish.Refused, match="live_publish_graded_copy_changed"):
+        upload_public(tmp_path, hub)
     assert PUBLIC_REPO not in hub.repos
 
 

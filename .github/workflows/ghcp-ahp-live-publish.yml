@@ -25,6 +25,9 @@ name: GHCP AHP live fixed-five publish
 # happens later in grade-run.yml with the grader's full requirements.
 # A refused run-ids or artifacts check prints its reason codes to stderr, and
 # its output files are kept in the receipts artifact.
+# This repository is public, so its artifacts are too: the build record is kept
+# as build/retained.json, which names no withheld file (on other routes it
+# equals build.json).
 # Module and file layout: batch-runner/ghcp_ahp_live_publish.py.
 on:
   workflow_dispatch:
@@ -200,7 +203,7 @@ jobs:
             ${{ runner.temp }}/ghcp-live-publish/run-ids.txt
             ${{ runner.temp }}/ghcp-live-publish/names-*.txt
             ${{ runner.temp }}/ghcp-live-publish/published-run-ids.json
-            ${{ runner.temp }}/ghcp-live-publish/build/build.json
+            ${{ runner.temp }}/ghcp-live-publish/build/retained.json
             ${{ runner.temp }}/ghcp-live-publish/upload.json
             ${{ runner.temp }}/ghcp-live-publish/verify/verify.json
             ${{ runner.temp }}/ghcp-live-publish/upload-public.json

@@ -182,7 +182,7 @@ def test_a_refused_run_ids_or_artifacts_check_is_shown_and_kept(steps):
     assert paths == ["${{ runner.temp }}/ghcp-live-publish/run-ids.txt",
                      "${{ runner.temp }}/ghcp-live-publish/names-*.txt",
                      "${{ runner.temp }}/ghcp-live-publish/published-run-ids.json",
-                     "${{ runner.temp }}/ghcp-live-publish/build/build.json",
+                     "${{ runner.temp }}/ghcp-live-publish/build/retained.json",
                      "${{ runner.temp }}/ghcp-live-publish/upload.json",
                      "${{ runner.temp }}/ghcp-live-publish/verify/verify.json",
                      "${{ runner.temp }}/ghcp-live-publish/upload-public.json",
