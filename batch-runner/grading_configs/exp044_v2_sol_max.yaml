@@ -1,0 +1,134 @@
+schema_version: "2.0"
+config_name: "exp044_v2_sol_max"
+description: |
+  Grading identity for exp044_ghcp_net5: GPT-5.6 Sol at max on the fixed five
+  tasks, solved through the GitHub Copilot agent host pinned to server 1.148.0
+  with network access enabled (codex.networkAccessEnabled = true) and the held
+  1M catalog requested. Not a performance comparison with exp036 or exp043.
+  The judge, rubric, grader, tpm_guard, prompt and output blocks are
+  exp043_v2_sol_max.yaml's, copied byte-for-byte (which are exp036's and
+  exp035's v2.2 Sol Max blocks), so the judge, its prompt and the rubric
+  revision are the ones exp036 and exp043 were graded with.
+  rerun_identity pins the experiment, the five task ids in exp036's order, the
+  rubric commit and the Hugging Face inference revision of the private graded
+  copy, HyeonSang/exp044_ghcp_net5_private. Only grade-run's paid job can read
+  that dataset (its download step has the HF_TOKEN secret), so this config is
+  graded without a dry run. The published dataset has no
+  inference_provenance.json, so allow_legacy_missing_provenance is true. The
+  downloader honours it only when the dispatched and resolved revision equal
+  the pinned one, the experiment ids match and a pinned task list is present;
+  step 8 enforces that list's membership and order.
+  No sol_batch_grading.APPROVALS entry names this config, so step 8 runs
+  without the combined solve and grade USD ceiling.
+
+judge:
+  provider: "azure_openai"
+  api: "responses"
+  model: "gpt-5.6-sol"
+  deployment: "gpt-5.6-sol"
+  api_version: "2025-04-01-preview"
+  timeout_sec: 600
+  reasoning:
+    effort: "max"
+  generation:
+    temperature: 0
+    seed: 42
+    max_output_tokens: 2400
+    finalization_reasoning_effort: "max"
+
+  tools:
+    read_deliverable:
+      env: "exp011_subprocess"
+      ops:
+        - inspect_structure
+        - read_content
+        - inspect_formatting
+        - probe_audio
+        - probe_video
+      read_only: true
+      per_item_call_cap: 8
+      max_iterations: 10
+
+  perception:
+    visual:
+      model: "gpt-5.6-sol"
+      deployment: "gpt-5.6-sol"
+      reasoning_effort: "max"
+      vision: true
+      call_cap_per_task: 112  # 185-task gold run, measured: irreducible max 102 + one item (file_cap_per_item 10)
+    audio:
+      model: "gpt-audio-1.5"
+      deployment: "gpt-audio-1.5"
+      call_cap_per_task: 32  # checked-in 220 inventory: max 32 listening criteria
+      trim_seconds: 30
+
+  critical:
+    rule: "abs_max_score_threshold"
+    threshold: 4
+    sign_aware: true
+
+  scoring:
+    sign_aware_pct: true
+    handle_nonpositive_total_max: "explicit"
+
+rubric:
+  source: "huggingface"
+  repo_id: "openai/gdpval"
+  revision: "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+  cache_dir: "data/gdpval-local"
+
+grader:
+  precheck_patterns_version: "v2"
+  evidence_max_chars: 200
+  judge_max_retries: 1
+  per_item_max_output_tokens: 2400
+  save_raw_responses: false
+  fail_on_missing_evidence: true
+  task_prompt_truncate_chars: 500
+
+tpm_guard:
+  max_concurrent: 1
+  min_delay_ms_between_calls: 500
+  retry_on_429:
+    enabled: true
+    max_retries: 3
+    initial_backoff_sec: 2
+    exponential_factor: 2.0
+
+prompt:
+  template: "prompts/grader_judge.md"
+  tool_template: "prompts/grader_judge_v2.md"
+  version: "v2.2"
+
+output:
+  directory: "../data/grades"
+  filename_template: "{exp_id}__judge_{judge_slug}__{config_name}__cfg_{config_hash}__rubric_{rubric_sha}__inference_{inference_sha}__src_{grader_source_hash_short}__{prompt_v}.json"
+
+rerun_identity:
+  experiment_id: "exp044_ghcp_net5"
+  # Pinned before any result was read: all five, whatever the solve produced.
+  # Step 8 grades every task with no deliverable file as error
+  # no_deliverables, with no judge call, and leaves it out of the mean. That
+  # covers a publisher error row and a completed task that answered in text
+  # only, so the grade's error field cannot tell a failure from a completion.
+  # The gate verdict counts failures from step2_inference_results.json
+  # instead: rows whose results[].status is "error".
+  expected_task_count: 5
+  rubric_commit_sha: "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+  # The commit ghcp_ahp_live_publish.py's "upload" step printed for the
+  # private graded copy (target "graded" in its upload.json receipt) in the
+  # exp044 publish run; grade-run.yml is dispatched with the same value as
+  # inference_revision. Any value here that is not a full 40-character
+  # lowercase SHA is refused before a download or a model call.
+  inference_revision: "b37fef6c29076a7a089a53b50a79c63da7584a9a"
+  # The publisher writes no inference_provenance.json, so without this the
+  # download refuses with "inference route provenance sidecar is missing".
+  allow_legacy_missing_provenance: true
+  # experiments/exp044_ghcp_net5.yaml's data.filter.task_ids, in that order,
+  # which is the publisher's row order (ghcp_sol_actions_gate.TASK_IDS).
+  task_ids:
+    - "02aa1805-c658-4069-8a6a-02dec146063a"
+    - "0112fc9b-c3b2-4084-8993-5a4abb1f54f1"
+    - "2ea2e5b5-257f-42e6-a7dc-93763f28b19d"
+    - "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
+    - "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
