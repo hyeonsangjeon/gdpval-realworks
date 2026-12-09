@@ -1088,6 +1088,21 @@ jobs:
           # outside the grader hash.
           pip install -r requirements.txt -c grading_constraints/exp037_grade_environment.txt
 
+      # Which tasks' content this run must keep out of everything it publishes:
+      # the job log, the committed grade and checkpoint, and the artifacts.
+      # exp044_ghcp_net5's task 0818571f fetched third-party web pages; on
+      # 2026-12-09 the owner chose private grading (ghcp_ahp_live_publish.py,
+      # EXP044_PRIVATE_GRADING). Model-free and before any credential. Every
+      # experiment that scripts/withheld_tasks.py's registry does not name gets
+      # active=false, and the withheld steps below skip or pass through. For a
+      # named one it refuses a sharded, limited, task-scoped or third run, and
+      # any file already on main that publishes a withheld row unredacted or a
+      # withheld task's checkpoint.
+      - name: Resolve withheld tasks
+        id: withheld
+        run: |
+          python batch-runner/scripts/withheld_tasks.py resolve
+
       - name: Determine renderer requirement
         id: renderer
         run: |
@@ -1250,13 +1265,41 @@ jobs:
         id: inference
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          WITHHELD_ACTIVE: ${{ steps.withheld.outputs.active }}
         run: |
           cd batch-runner
-          python scripts/download_inference_from_hf.py \
-            --experiment "$GRADE_EXPERIMENT_YAML" \
-            --output workspace/step2_inference_results.json \
-            --grading-config "grading_configs/$GRADE_CONFIG" \
-            --revision "$GRADE_INFERENCE_REVISION"
+          DOWNLOAD=(python scripts/download_inference_from_hf.py
+            --experiment "$GRADE_EXPERIMENT_YAML"
+            --output workspace/step2_inference_results.json
+            --grading-config "grading_configs/$GRADE_CONFIG"
+            --revision "$GRADE_INFERENCE_REVISION")
+          if [[ "$WITHHELD_ACTIVE" == "false" ]]; then
+            "${DOWNLOAD[@]}"
+          else
+            # A withheld task's file names are agent-chosen, and hub progress
+            # bars, retry warnings, a traceback's URL and a failed tree check
+            # print them. This run only: quiet the hub, keep the raw output on
+            # the runner, print an allowlisted copy.
+            export HF_HUB_DISABLE_PROGRESS_BARS=1 HF_HUB_VERBOSITY=error
+            WITHHELD_RAW_LOG="$RUNNER_TEMP/withheld-download.log"
+            set +e
+            # bash carries on with the old stdout when the file cannot be
+            # opened, so a failed capture must stop here.
+            if ! exec 3>&1 4>&2 >"$WITHHELD_RAW_LOG" 2>&1; then
+              echo "::error::[withheld] cannot capture the download's output; nothing is downloaded"
+              exit 1
+            fi
+            "${DOWNLOAD[@]}"
+            DOWNLOAD_RC=$?
+            exec 1>&3 2>&4 3>&- 4>&-
+            set -e
+            timeout 60 python scripts/withheld_tasks.py filter-log --stage download --log "$WITHHELD_RAW_LOG" \
+              || echo "::warning::[withheld] the download log filter did not finish; its raw log stays on the runner and is not published"
+            if [[ "$DOWNLOAD_RC" != "0" ]]; then
+              echo "::error::[withheld] the inference download failed (exit $DOWNLOAD_RC); its log is withheld"
+              exit "$DOWNLOAD_RC"
+            fi
+          fi
           python - <<'PY'
           import json
           import os
@@ -1328,6 +1371,9 @@ jobs:
           # 'true' only for an approved pair; see "Resolve combined
           # solve+grade USD admission" above.
           SOL_COMBINED_USD: ${{ steps.sol_usd.outputs.enabled }}
+          # Anything but 'false' (see "Resolve withheld tasks") keeps step 8's
+          # output on the runner and prints an allowlisted copy after it exits.
+          WITHHELD_ACTIVE: ${{ steps.withheld.outputs.active }}
         run: |
           cd batch-runner
           ARGS=(
@@ -1370,14 +1416,35 @@ jobs:
           fi
 
           set +e
+          if [[ "$WITHHELD_ACTIVE" != "false" ]]; then
+            # A withheld task's evidence, file names and target ids reach
+            # stdout and stderr through tracebacks, deadline notes and schema
+            # errors. The two log filters and the redaction add up to four
+            # minutes of `timeout` (60 + 60 + 120 s) that the 358.3-minute
+            # worst case in the job's timeout note has no room for, so this
+            # run's budget is four minutes shorter: 20040 s, not 20280.
+            export GRADER_TIME_BUDGET_SEC=20040
+            WITHHELD_RAW_LOG="$RUNNER_TEMP/withheld-step8.log"
+            if ! exec 3>&1 4>&2 >"$WITHHELD_RAW_LOG" 2>&1; then
+              echo "::error::[withheld] cannot capture step 8's output; grading does not start"
+              exit 1
+            fi
+          fi
           if [[ "$SOL_COMBINED_USD" == "true" ]]; then
             python sol_batch_grading.py run --inference-revision "$GRADE_INFERENCE_REVISION" -- "${ARGS[@]}"
           else
             python step8_grade.py "${ARGS[@]}"
           fi
           RC=$?
+          if [[ "$WITHHELD_ACTIVE" != "false" ]]; then
+            exec 1>&3 2>&4 3>&- 4>&-
+          fi
           set -e
           echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          if [[ "$WITHHELD_ACTIVE" != "false" ]]; then
+            timeout 60 python scripts/withheld_tasks.py filter-log --stage step8 --log "$WITHHELD_RAW_LOG" \
+              || echo "::warning::[withheld] the step 8 log filter did not finish; its raw log stays on the runner and is not published"
+          fi
           echo "[grade-step] step8_grade.py exited with rc=$RC"
           # Treat 0 (done) and 7 (chunk-resume) as success at the step
           # level so subsequent commit/retrigger steps always run. Any
@@ -1452,20 +1519,59 @@ jobs:
             exit 1
           fi
 
+      # Rewrites the grade step 8 saved before anything commits or uploads it.
+      # Each withheld task's row keeps its scores, verdicts, counts and status
+      # and loses every string derived from its content: judge, child and
+      # vision evidence and reasoning, file names, paths and target ids,
+      # selected deliverables, error detail. The result is checked against the
+      # original and validated against grade.schema.json. A withheld task's
+      # checkpoint holds its finished items' evidence, so it is deleted, and
+      # the auto-retrigger below is held. always(), because the grade artifact
+      # below is uploaded whatever step 8 did. Every later step that publishes
+      # the grade requires this step's success on a withheld run, so a refusal
+      # here publishes nothing.
+      #
+      # It first stops any step 8 process still alive in the container. A
+      # cancel or the job timeout kills only the `docker exec` client of "Run
+      # grading", and an orphaned step 8 could save its unredacted rows over
+      # the redacted file. For the same reason the grade artifact is not
+      # uploaded from a withheld run whose grading step was cancelled.
+      - name: Withhold task content from the grade
+        id: redact
+        if: always() && inputs.dry_run == false && steps.withheld.outputs.active == 'true'
+        env:
+          WITHHELD_TASK_IDS: ${{ steps.withheld.outputs.task_ids }}
+          REDACT_GRADE_FILE: ${{ steps.grade.outputs.grade_file }}
+          REDACT_PROGRESS_FILE: ${{ steps.grade.outputs.grade_progress_file }}
+          REDACT_INFERENCE_REVISION: ${{ steps.inference.outputs.revision }}
+          GRADE_RC: ${{ steps.grade.outputs.rc }}
+        run: |
+          timeout 120 python batch-runner/scripts/withheld_tasks.py redact \
+            --task-ids "$WITHHELD_TASK_IDS" \
+            --grade-file "$REDACT_GRADE_FILE" \
+            --progress-file "$REDACT_PROGRESS_FILE"
+
       - name: Commit grade result
         id: commit_grade
-        if: always() && steps.grade.conclusion == 'success' && (steps.grade.outputs.rc == '0' || steps.grade.outputs.rc == '7') && inputs.dry_run == false
+        if: always() && steps.grade.conclusion == 'success' && (steps.grade.outputs.rc == '0' || steps.grade.outputs.rc == '7') && inputs.dry_run == false && (steps.withheld.outputs.active == 'false' || steps.redact.outcome == 'success')
         env:
           EXPECTED_GRADE_STATUS: ${{ steps.grade.outputs.rc == '7' && 'partial' || steps.grade.outputs.grade_status }}
           COST_LEDGER_FILE: ${{ steps.grade.outputs.cost_ledger_file }}
           COST_LEDGER_SHA256: ${{ steps.grade.outputs.cost_ledger_sha256 }}
           GRADE_PROGRESS_FILE: ${{ steps.grade.outputs.grade_progress_file }}
           GRADE_PROGRESS_SHA256: ${{ steps.grade.outputs.grade_progress_sha256 }}
+          WITHHELD_CHECKPOINT_DROPPED: ${{ steps.redact.outputs.checkpoint_dropped }}
         run: |
           GRADE_FILE="${{ steps.grade.outputs.grade_file }}"
           if [[ -z "$GRADE_FILE" || ! -f "$GRADE_FILE" ]]; then
             echo "::error::resolved grade file is missing: $GRADE_FILE"
             exit 1
+          fi
+          # "Withhold task content from the grade" deleted a withheld task's
+          # checkpoint, so the progress block below has nothing to commit. The
+          # finished tasks and the ledger are committed as usual.
+          if [[ "$WITHHELD_CHECKPOINT_DROPPED" == "true" ]]; then
+            GRADE_PROGRESS_FILE=""
           fi
           python - "$GRADE_FILE" <<'PY'
           import json
@@ -1714,7 +1820,7 @@ jobs:
       # dispatched by hand is refused by its own preflight instead
       # (sol_batch_grading.check_grade_writers).
       - name: Auto-retrigger next chunk (time budget hit)
-        if: steps.grade.outputs.rc == '7' && steps.commit_grade.outputs.committed == 'true' && inputs.dry_run == false && (steps.sol_usd.outputs.enabled != 'true' || steps.usd_journal.outcome == 'success')
+        if: steps.grade.outputs.rc == '7' && steps.commit_grade.outputs.committed == 'true' && inputs.dry_run == false && (steps.sol_usd.outputs.enabled != 'true' || steps.usd_journal.outcome == 'success') && steps.redact.outputs.checkpoint_dropped != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RESOLVED_INFERENCE_REVISION: ${{ steps.inference.outputs.revision }}
@@ -1990,6 +2096,7 @@ jobs:
         # the corpus. Wait for the merge to declare the whole run complete.
         if: >-
           inputs.dry_run == false &&
+          (steps.withheld.outputs.active == 'false' || steps.redact.outcome == 'success') &&
           ((inputs.shard_count == 1 && steps.grade.outputs.rc == '0') ||
           steps.merge_shards.outputs.merged == 'true')
         env:
@@ -2112,7 +2219,7 @@ jobs:
           retention-days: 90
 
       - name: Upload grade artifact
-        if: always() && inputs.dry_run == false && steps.grade.outputs.grade_file != ''
+        if: always() && inputs.dry_run == false && steps.grade.outputs.grade_file != '' && (steps.withheld.outputs.active == 'false' || (steps.redact.outcome == 'success' && steps.grade.conclusion != 'cancelled'))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           # Shards are separate workflow runs, so the names cannot collide --

@@ -1,0 +1,265 @@
+{
+  "schema_version": "1.2",
+  "experiment_id": "exp-withheld-row",
+  "inference_model": "gpt-5.2-chat",
+  "judge": {
+    "model": "gpt-5.4"
+  },
+  "tasks": [
+    {
+      "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 10,
+          "verdict": "pass",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "The file Listing Summary.xlsx shows the asking price for r-1.",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ]
+        },
+        {
+          "rubric_item_id": "r-2",
+          "criterion": "Criterion r-2",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "No map of 12 Example Street appears in map export.png.",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ]
+        },
+        {
+          "rubric_item_id": "r-3",
+          "criterion": "Criterion r-3",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "judge_error",
+          "decided_by": "judge",
+          "score_excluded": true,
+          "evidence": "listing_photo_3: required_visual_render_failed",
+          "tools_used": [
+            "harness_render_to_image",
+            "open_listing_page"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ],
+          "visual_provenance": [
+            {
+              "path": "deliverable_files/0818571f/photo_3.jpg",
+              "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "vision": {
+                "verdict": "fail",
+                "confidence": 0.4,
+                "evidence": "photo shows a storefront",
+                "reasoning": "no interior"
+              }
+            }
+          ]
+        }
+      ],
+      "total_awarded": 10,
+      "total_max": 20,
+      "pct": 50.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "ok",
+      "selection_error": null,
+      "selected_deliverables": {
+        "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+        "selection_status": "ok",
+        "selection_rule": "set_diff_single+rendition_copies",
+        "selection_error": null,
+        "task_class": "single_primary",
+        "primary_targets": [
+          {
+            "target_id": "listing_summary",
+            "paths": [
+              "deliverable_files/0818571f/Listing Summary.xlsx"
+            ],
+            "kind": "xlsx",
+            "role": "primary",
+            "evidence_rule": "set_diff_single"
+          }
+        ],
+        "support_artifacts": [
+          "deliverable_files/0818571f/photo_3.jpg",
+          "deliverable_files/0818571f/map export.png"
+        ],
+        "reference_files_excluded": [
+          "reference_files/brief.pdf"
+        ]
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000001",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "The file Listing Summary.xlsx shows the asking price for r-1.",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 10,
+      "pct": 0.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "wrong_format_primary",
+      "selection_error": "generated files exist but none match requested primary formats: .docx, .pdf",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000001",
+        "selection_status": "wrong_format_primary",
+        "selection_error": "generated files exist but none match requested primary formats: .docx, .pdf",
+        "primary_targets": [],
+        "support_artifacts": [
+          "deliverable_files/b/notes on Example Street.md"
+        ],
+        "reference_files_excluded": []
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000002",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "The file Listing Summary.xlsx shows the asking price for r-1.",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 10,
+      "pct": 0.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "wrong_format_primary",
+      "selection_error": "generated files exist but none match requested primary formats: .xlsx",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000002",
+        "selection_status": "wrong_format_primary",
+        "selection_error": "generated files exist but none match requested primary formats: .xlsx",
+        "primary_targets": [],
+        "support_artifacts": [
+          "deliverable_files/c/failed_to_generate.txt"
+        ],
+        "reference_files_excluded": []
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000003",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "judge_error",
+          "decided_by": "judge",
+          "score_excluded": true,
+          "evidence": "selection_error: two workbooks",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "listing_summary"
+          ],
+          "selected_paths": [
+            "deliverable_files/0818571f/Listing Summary.xlsx"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 0,
+      "pct": null,
+      "critical_fail": false,
+      "error": "selection_error",
+      "selection_status": "selection_error",
+      "selection_error": "could not identify separate primary deliverables",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000003",
+        "selection_status": "selection_error",
+        "selection_error": "could not identify separate primary deliverables",
+        "primary_targets": [],
+        "support_artifacts": [
+          "deliverable_files/d/a.xlsx",
+          "deliverable_files/d/b.xlsx"
+        ],
+        "reference_files_excluded": []
+      }
+    }
+  ],
+  "summary": {
+    "total_tasks": 4,
+    "graded_tasks": 3,
+    "error_tasks": 1,
+    "openai_compat": {
+      "avg_score_pct": 16.67,
+      "ci_pct": 1.5,
+      "perfect_count": 0,
+      "partial_count": 1,
+      "zero_count": 2,
+      "inconsistent_count": 0
+    },
+    "wow": {
+      "judge_error_rate": 0.333333
+    }
+  }
+}

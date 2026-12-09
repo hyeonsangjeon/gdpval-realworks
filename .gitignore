@@ -141,6 +141,10 @@ batch-runner/scripts/*
 # have -- the exact failure this whole path exists to stop, reproduced one
 # level up. Held by tests/test_verify_published_grades.py.
 !batch-runner/scripts/verify_published_grades.py
+# Keeps an owner-withheld task's content out of what grade-run.yml publishes:
+# the grade job's resolve, log-filter and redact steps call it, and
+# verify_published_grades.py imports it. Held by tests/test_withheld_tasks.py.
+!batch-runner/scripts/withheld_tasks.py
 # The check for 344 §6's four verdicts, written before the run it judges so
 # the bar is the plan's and not the result's. Same reason it has to be named
 # as the two above: the directory rule hides it, `git add -A` skips it in

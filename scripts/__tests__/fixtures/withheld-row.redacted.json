@@ -1,0 +1,297 @@
+{
+  "schema_version": "1.2",
+  "experiment_id": "exp-withheld-row",
+  "inference_model": "gpt-5.2-chat",
+  "judge": {
+    "model": "gpt-5.4"
+  },
+  "tasks": [
+    {
+      "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 10,
+          "verdict": "pass",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "withheld",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-01"
+          ]
+        },
+        {
+          "rubric_item_id": "r-2",
+          "criterion": "Criterion r-2",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "withheld",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-01"
+          ]
+        },
+        {
+          "rubric_item_id": "r-3",
+          "criterion": "Criterion r-3",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "judge_error",
+          "decided_by": "judge",
+          "score_excluded": true,
+          "evidence": "withheld",
+          "tools_used": [
+            "harness_render_to_image",
+            "withheld"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-01"
+          ],
+          "visual_provenance": [
+            {
+              "path": "withheld-file-02",
+              "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+              "vision": {
+                "verdict": "fail",
+                "confidence": 0.4,
+                "evidence": "withheld",
+                "reasoning": "withheld"
+              }
+            }
+          ]
+        }
+      ],
+      "total_awarded": 10,
+      "total_max": 20,
+      "pct": 50.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "ok",
+      "selection_error": null,
+      "selected_deliverables": {
+        "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e",
+        "selection_status": "ok",
+        "selection_rule": "set_diff_single+rendition_copies",
+        "selection_error": null,
+        "task_class": "single_primary",
+        "primary_targets": [
+          {
+            "target_id": "withheld-target-01",
+            "paths": [
+              "withheld-file-01"
+            ],
+            "kind": "withheld",
+            "role": "primary",
+            "evidence_rule": "set_diff_single"
+          }
+        ],
+        "support_artifacts": [
+          "withheld-file-02",
+          "withheld-file-03"
+        ],
+        "reference_files_excluded": [
+          "withheld-file-04"
+        ]
+      },
+      "public_redaction": {
+        "schema": "withheld-task-content-v1",
+        "decided_on": "2026-12-09",
+        "text": "withheld",
+        "file_names": "withheld-file-NN",
+        "target_ids": "withheld-target-NN",
+        "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000001",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "withheld",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-02"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 10,
+      "pct": 0.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "wrong_format_primary",
+      "selection_error": "generated files exist but none match requested primary formats: .docx, .pdf",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000001",
+        "selection_status": "wrong_format_primary",
+        "selection_error": "generated files exist but none match requested primary formats: .docx, .pdf",
+        "primary_targets": [],
+        "support_artifacts": [
+          "withheld-file-01"
+        ],
+        "reference_files_excluded": []
+      },
+      "public_redaction": {
+        "schema": "withheld-task-content-v1",
+        "decided_on": "2026-12-09",
+        "text": "withheld",
+        "file_names": "withheld-file-NN",
+        "target_ids": "withheld-target-NN",
+        "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000002",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "fail",
+          "decided_by": "judge",
+          "score_excluded": false,
+          "evidence": "withheld",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-02"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 10,
+      "pct": 0.0,
+      "critical_fail": false,
+      "error": null,
+      "selection_status": "wrong_format_primary",
+      "selection_error": "generated files exist but none match requested primary formats: .xlsx",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000002",
+        "selection_status": "wrong_format_primary",
+        "selection_error": "generated files exist but none match requested primary formats: .xlsx",
+        "primary_targets": [],
+        "support_artifacts": [
+          "failed_to_generate-withheld-file-01"
+        ],
+        "reference_files_excluded": []
+      },
+      "public_redaction": {
+        "schema": "withheld-task-content-v1",
+        "decided_on": "2026-12-09",
+        "text": "withheld",
+        "file_names": "withheld-file-NN",
+        "target_ids": "withheld-target-NN",
+        "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "task_id": "00000000-0000-4000-8000-000000000003",
+      "sector": "Real Estate",
+      "occupation": "Real Estate Brokers",
+      "items": [
+        {
+          "rubric_item_id": "r-1",
+          "criterion": "Criterion r-1",
+          "max_score": 10,
+          "awarded_score": 0,
+          "verdict": "judge_error",
+          "decided_by": "judge",
+          "score_excluded": true,
+          "evidence": "selection_error",
+          "tools_used": [
+            "read_deliverable"
+          ],
+          "target_ids": [
+            "withheld-target-01"
+          ],
+          "selected_paths": [
+            "withheld-file-03"
+          ]
+        }
+      ],
+      "total_awarded": 0,
+      "total_max": 0,
+      "pct": null,
+      "critical_fail": false,
+      "error": "selection_error",
+      "selection_status": "selection_error",
+      "selection_error": "could not identify separate primary deliverables",
+      "selected_deliverables": {
+        "task_id": "00000000-0000-4000-8000-000000000003",
+        "selection_status": "selection_error",
+        "selection_error": "could not identify separate primary deliverables",
+        "primary_targets": [],
+        "support_artifacts": [
+          "withheld-file-01",
+          "withheld-file-02"
+        ],
+        "reference_files_excluded": []
+      },
+      "public_redaction": {
+        "schema": "withheld-task-content-v1",
+        "decided_on": "2026-12-09",
+        "text": "withheld",
+        "file_names": "withheld-file-NN",
+        "target_ids": "withheld-target-NN",
+        "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  ],
+  "summary": {
+    "total_tasks": 4,
+    "graded_tasks": 3,
+    "error_tasks": 1,
+    "openai_compat": {
+      "avg_score_pct": 16.67,
+      "ci_pct": 1.5,
+      "perfect_count": 0,
+      "partial_count": 1,
+      "zero_count": 2,
+      "inconsistent_count": 0
+    },
+    "wow": {
+      "judge_error_rate": 0.333333
+    }
+  }
+}

@@ -317,11 +317,19 @@ def check_schema(repo: Path, rel: Path, payload: dict) -> Finding:
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         validate_grade_payload(payload, schema)
     except Exception as exc:
+        # A schema error quotes the instance that failed. For a grade with a
+        # withheld task (scripts/withheld_tasks.py) that can be the task's
+        # content, and this detail lands in a public job summary: name the
+        # error type only.
+        reason = (
+            type(exc).__name__
+            if _withheld_ids(payload)
+            else f"{type(exc).__name__}: {exc}"
+        )
         return Finding(
             "schema",
             False,
-            f"{rel} does not satisfy grade.schema.json: "
-            f"{type(exc).__name__}: {exc}",
+            f"{rel} does not satisfy grade.schema.json: {reason}",
             {"file": str(rel)},
         )
     return Finding(
@@ -331,6 +339,65 @@ def check_schema(repo: Path, rel: Path, payload: dict) -> Finding:
         f"(schema_version={payload.get('schema_version')!r})",
         {"file": str(rel)},
     )
+
+
+def _withheld_ids(payload: dict) -> tuple[str, ...]:
+    from scripts import withheld_tasks
+
+    return withheld_tasks.withheld_for_payload(payload)
+
+
+def check_withheld(rel: Path, payload: dict) -> Finding | None:
+    """A task the owner withheld is published redacted, or the run failed.
+
+    scripts/withheld_tasks.py rewrites a withheld task's row before grade-run
+    commits it. This re-derives that rewrite from the file that landed and
+    compares, so a row that reached main some other way is named. ``None`` for
+    every grade whose experiment the registry does not name: their check list
+    is unchanged.
+    """
+    from scripts import withheld_tasks
+
+    ids = withheld_tasks.withheld_for_payload(payload)
+    if not ids:
+        return None
+    problems = withheld_tasks.row_problems(payload, ids)
+    if problems:
+        return Finding(
+            "withheld",
+            False,
+            f"{rel} publishes withheld task(s) {', '.join(problems)} without the "
+            "redaction scripts/withheld_tasks.py applies",
+            {"file": str(rel), "unredacted": problems},
+        )
+    return Finding(
+        "withheld",
+        True,
+        f"{rel}: withheld task(s) {', '.join(ids)} are published redacted",
+        {"file": str(rel), "withheld": list(ids)},
+    )
+
+
+def withheld_checkpoints_in(repo: Path, commits: list[str]) -> list[str]:
+    """Checkpoints of a withheld task that these commits added or changed.
+
+    grade_files_in() skips _progress files on purpose; a withheld task's
+    checkpoint holds its finished items' evidence, so it must never land.
+    """
+    from scripts import withheld_tasks
+
+    found: list[str] = []
+    for sha in commits:
+        out = _git(repo, "show", "--no-renames", "--name-status", "--format=", sha, "--", "data/grades")
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2 or parts[0].startswith("D"):
+                continue
+            candidate = Path(parts[-1])
+            if "_progress" in candidate.parts and withheld_tasks.is_withheld_checkpoint(candidate.name):
+                if str(candidate) not in found:
+                    found.append(str(candidate))
+    return found
 
 
 def check_ledger(repo: Path, rel: Path, payload: dict) -> Finding:
@@ -498,6 +565,21 @@ def verify(
             continue
         findings.append(check_schema(repo, rel, payload))
         findings.append(check_ledger(repo, rel, payload))
+        withheld = check_withheld(rel, payload)
+        if withheld is not None:
+            findings.append(withheld)
+
+    leaked = withheld_checkpoints_in(repo, resolved)
+    if leaked:
+        findings.append(
+            Finding(
+                "withheld",
+                False,
+                f"{len(leaked)} checkpoint(s) of a withheld task were published: "
+                f"{', '.join(leaked)}",
+                {"checkpoints": leaked},
+            )
+        )
 
     findings.append(check_aggregation(repo, published, aggregate_cmd))
     return findings, context
