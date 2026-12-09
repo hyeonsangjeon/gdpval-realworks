@@ -839,3 +839,59 @@ def test_deleting_a_real_grade_is_still_reported_next_to_a_checkpoint(repo: Path
     (repo / rel).unlink()
     sha = publish(repo, "remove a grade")
     assert verdict(repo, [sha])["no_deletions"] is False
+
+
+# --------------------------------------------------------------------------
+# a task the owner withheld (scripts/withheld_tasks.py)
+# --------------------------------------------------------------------------
+#
+# exp044_ghcp_net5's task 0818571f is graded from a private dataset and
+# published with its content replaced. A row that reached main without that
+# replacement, or the task's checkpoint, fails the check and names the file,
+# never the content.
+
+WITHHELD = "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+
+
+def _as_withheld(payload: dict) -> None:
+    payload["experiment_id"] = payload["experiment_yaml_name"] = "exp044_ghcp_net5"
+    payload["source_inference_repo_id"] = "HyeonSang/exp044_ghcp_net5_private"
+    payload["tasks"][0]["task_id"] = WITHHELD
+    for item in payload["tasks"][0].get("items") or []:
+        item["evidence"] = "SECRET evidence"
+
+
+def test_a_withheld_row_published_unredacted_fails_without_quoting_it(repo: Path):
+    rel = place(repo, "data/grades")
+    rewrite(repo, rel, _as_withheld)
+    sha = publish(repo, "chore(grades): grade exp044")
+    findings, _ = vpg.verify(repo, [sha], ref="origin/main", aggregate_cmd=OK_CMD)
+    withheld = [f for f in findings if f.check == "withheld"]
+    assert withheld and not withheld[0].ok
+    assert "SECRET" not in json.dumps([f.as_dict() for f in findings])
+
+
+def test_a_withheld_row_published_redacted_passes_one_more_check(repo: Path):
+    from scripts import withheld_tasks
+
+    rel = place(repo, "data/grades")
+
+    def redacted(payload):
+        _as_withheld(payload)
+        withheld_tasks.redact_payload(payload, (WITHHELD,))
+
+    rewrite(repo, rel, redacted)
+    sha = publish(repo, "chore(grades): grade exp044")
+    result = verdict(repo, [sha])
+    assert result.get("withheld") is True, result
+    assert set(result) - {"ledger"} == {"published", "payload", "schema", "withheld", "aggregation"}
+
+
+def test_a_withheld_tasks_checkpoint_on_main_fails(repo: Path):
+    rel = Path("data/grades/_progress") / f"exp044_ghcp_net5__judge_x__{WITHHELD}.json"
+    (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / rel).write_text('{"evidence": "SECRET"}', encoding="utf-8")
+    sha = publish(repo, "chore(grades): partial chunk 0 for exp044")
+    findings, _ = vpg.verify(repo, [sha], ref="origin/main", aggregate_cmd=OK_CMD)
+    assert [f.ok for f in findings if f.check == "withheld"] == [False]
+    assert "SECRET" not in json.dumps([f.as_dict() for f in findings])
