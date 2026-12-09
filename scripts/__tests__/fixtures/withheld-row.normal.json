@@ -38,7 +38,7 @@
           "verdict": "fail",
           "decided_by": "judge",
           "score_excluded": false,
-          "evidence": "No map of 12 Harbour Road appears in map export.png.",
+          "evidence": "No map of 12 Example Street appears in map export.png.",
           "tools_used": [
             "read_deliverable"
           ],
@@ -153,7 +153,7 @@
         "selection_error": "generated files exist but none match requested primary formats: .docx, .pdf",
         "primary_targets": [],
         "support_artifacts": [
-          "deliverable_files/b/notes on Harbour Road.md"
+          "deliverable_files/b/notes on Example Street.md"
         ],
         "reference_files_excluded": []
       }

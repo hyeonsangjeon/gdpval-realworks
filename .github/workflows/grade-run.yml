@@ -1530,6 +1530,12 @@ jobs:
       # below is uploaded whatever step 8 did. Every later step that publishes
       # the grade requires this step's success on a withheld run, so a refusal
       # here publishes nothing.
+      #
+      # It first stops any step 8 process still alive in the container. A
+      # cancel or the job timeout kills only the `docker exec` client of "Run
+      # grading", and an orphaned step 8 could save its unredacted rows over
+      # the redacted file. For the same reason the grade artifact is not
+      # uploaded from a withheld run whose grading step was cancelled.
       - name: Withhold task content from the grade
         id: redact
         if: always() && inputs.dry_run == false && steps.withheld.outputs.active == 'true'
@@ -1538,6 +1544,7 @@ jobs:
           REDACT_GRADE_FILE: ${{ steps.grade.outputs.grade_file }}
           REDACT_PROGRESS_FILE: ${{ steps.grade.outputs.grade_progress_file }}
           REDACT_INFERENCE_REVISION: ${{ steps.inference.outputs.revision }}
+          GRADE_RC: ${{ steps.grade.outputs.rc }}
         run: |
           timeout 120 python batch-runner/scripts/withheld_tasks.py redact \
             --task-ids "$WITHHELD_TASK_IDS" \
@@ -2212,7 +2219,7 @@ jobs:
           retention-days: 90
 
       - name: Upload grade artifact
-        if: always() && inputs.dry_run == false && steps.grade.outputs.grade_file != '' && (steps.withheld.outputs.active == 'false' || steps.redact.outcome == 'success')
+        if: always() && inputs.dry_run == false && steps.grade.outputs.grade_file != '' && (steps.withheld.outputs.active == 'false' || (steps.redact.outcome == 'success' && steps.grade.conclusion != 'cancelled'))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           # Shards are separate workflow runs, so the names cannot collide --

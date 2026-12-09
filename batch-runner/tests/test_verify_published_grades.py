@@ -858,7 +858,7 @@ def _as_withheld(payload: dict) -> None:
     payload["source_inference_repo_id"] = "HyeonSang/exp044_ghcp_net5_private"
     payload["tasks"][0]["task_id"] = WITHHELD
     for item in payload["tasks"][0].get("items") or []:
-        item["evidence"] = "SECRET evidence"
+        item["evidence"] = "SECRET evidence " * 20  # past the schema's maxLength, so check_schema fails on it too
 
 
 def test_a_withheld_row_published_unredacted_fails_without_quoting_it(repo: Path):
@@ -868,6 +868,7 @@ def test_a_withheld_row_published_unredacted_fails_without_quoting_it(repo: Path
     findings, _ = vpg.verify(repo, [sha], ref="origin/main", aggregate_cmd=OK_CMD)
     withheld = [f for f in findings if f.check == "withheld"]
     assert withheld and not withheld[0].ok
+    assert [f.ok for f in findings if f.check == "schema"] == [False]
     assert "SECRET" not in json.dumps([f.as_dict() for f in findings])
 
 

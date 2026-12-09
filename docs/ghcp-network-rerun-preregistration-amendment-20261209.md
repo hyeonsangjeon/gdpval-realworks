@@ -60,18 +60,26 @@ runs. The rules:
   example `required_visual_render_failed` or `provider_error:RateLimitError`.
 - **Names.** Each deliverable path becomes `withheld-file-NN` and each target id `withheld-target-NN`, numbered
   within the row, so counts and repeats are kept. A path to step 2's `failed_to_generate` placeholder keeps that
-  prefix, so the dashboard reports the same outcome. Source file hashes become 64 zeros, and the file kind is
-  withheld.
+  prefix, so the dashboard reports the same outcome. Source file hashes become 64 zeros. A selected target's
+  file kind (its raw extension) is withheld; each rendered file keeps its source kind (pdf, xlsx, pptx, docx,
+  image, video) and render scope, because the grade schema requires them.
 - **Kept as recorded:** task id, sector and occupation, every number, flag and list length, verdicts and who
   decided them, status and error codes, selector rules made only of the selector's own words, declared tool
   names, the rubric's criterion text, renderer and coverage metadata, and the cost receipt.
 - The row carries a `public_redaction` marker. Before anything is committed or uploaded, the job checks that only
   0818571f's row changed and only in its strings, and that the result passes the grade schema. If either check
-  fails, nothing from that run is committed or uploaded.
+  fails, nothing from that run's grade is committed or uploaded; the cost-ledger artifact, which holds no text, still
+  is.
+- **Cancelled runs.** Before redacting, the job stops any grading process still running in its container, because
+  a cancel or the job timeout does not stop it there. The grade artifact of a run whose grading step was cancelled
+  is not uploaded.
 - **Logs.** The job log shows only allowlisted lines from the dataset download and from step 8; a traceback is
   reduced to its exception type. The full logs stay on the runner and are deleted with it.
 - **Checkpoints.** If a time-budget chunk stops inside 0818571f, its checkpoint is deleted, not committed, and the
-  next chunk is dispatched by hand. That task is then graded again from its first item.
+  next chunk is dispatched by hand. That task is then graded again from its first item. The committed cost ledger
+  keeps the stopped chunk's calls for 0818571f, so the post-publish ledger check stays red for that chunk's run and
+  the run that finishes the grade, and the judge repeat then waits for the owner's explicit go-ahead. exp043 graded
+  each task in 7 to 13 minutes against a 334-minute budget, so this is not expected.
 - **Before each grade**, the job refuses a sharded, task-limited or task-scoped dispatch, any run ordinal other
   than 1 or 2, and any grade or checkpoint already on `main` that shows 0818571f unredacted. After publishing, the
   verify job derives the redaction again from the committed file and fails if the two differ.
@@ -82,9 +90,9 @@ runs. The rules:
 
 - **Means and comparisons** are unchanged: 0818571f is graded in exp044 and stays in every mean and per-task
   comparison that the pre-registration defines.
-- **Checking 0818571f's grade.** Its per-item evidence can be read only with the private copy. A public reader
-  can check that the graded files are the ones the public copy lists in `withheld.json` (sha256 and size), not
-  what the judge quoted from them.
+- **Checking 0818571f's grade.** Its per-item evidence can be read only with the private copy. The public grade
+  names the graded revision (section 1), but it cannot be matched to the public copy's `withheld.json` file by
+  file, because its file names and source hashes are withheld.
 - **Prose.** Readouts, notes and run records name 0818571f only with numbers: scores, counts, status, cost. They
   carry no quote, file name, vision note or link into its item block.
 - **Scans (section 5.3)** of 0818571f's transcript run on the private copy. Only counts are published.
@@ -95,14 +103,14 @@ These were seen while checking the captures (pre-registration section 4.2 and th
 grade:
 
 - In every exp044 job, the session's network setting read back true and the turn ran on the
-  `vscode-workspace-network` profile. Even so, every task that ran a network command (3baa0009, 02aa1805 and
-  0818571f) found that host names did not resolve inside the sandbox. In 02aa1805's own checks, `/etc/hosts` was
+  `vscode-workspace-network` profile. Even so, 3baa0009 and 02aa1805, the published tasks that ran a network
+  command, found that host names did not resolve inside the sandbox. In 02aa1805's own checks, `/etc/hosts` was
   readable there but `/etc/resolv.conf` and the two `/run/systemd/resolve` files were not. Outbound connections
   to IP addresses did work. Every readout describes exp044's condition as "network setting enabled, name
   resolution unavailable in the sandbox", never as plain "network on". This file claims no cause beyond those
   observations.
-- 0818571f got past name resolution with hard-coded addresses and DNS over HTTPS, reached the sites named in
-  "Why", and returned 31 files.
+- 0818571f returned 31 files. How it worked is in its withheld transcript and is described here only by counts
+  and status.
 - 3baa0009's fetches all failed or came back empty.
 - 02aa1805 asked twice for access to its data site, and the harness denied both requests as designed. It returned
   no deliverable files.

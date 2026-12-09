@@ -17,10 +17,12 @@ Subcommands, all run by .github/workflows/grade-run.yml's paid ``grade`` job:
               withheld row unredacted or a withheld task's checkpoint.
   filter-log  Prints the allowlisted lines of a captured log and counts the
               rest. Always exits 0.
-  redact      Rewrites the grade file in place and deletes a withheld task's
+  redact      Stops any grader process still alive in the container, then
+              rewrites the grade file in place and deletes a withheld task's
               checkpoint. Writes checkpoint_dropped= and redacted= to
-              GITHUB_OUTPUT. Exit 1 means nothing from this run may be
-              committed or uploaded.
+              GITHUB_OUTPUT. Exit 1 means nothing from this run's grade may be
+              committed or uploaded; the cost-ledger artifact, which holds no
+              text, still is.
 
 scripts/verify_published_grades.py imports withheld_for_payload() and
 row_problems() for its post-publish check.
@@ -42,8 +44,10 @@ import functools
 import json
 import os
 import re
+import signal
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BATCH_RUNNER_ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +120,7 @@ TOOL_NAMES = frozenset({
 })
 #: judge_error evidence heads the harness writes. A head outside this set (for
 #: instance a target id before a colon, core/grader.py:1130-1134) is withheld.
+#: tests/test_withheld_tasks.py checks that every literal label in core/ is here.
 JUDGE_ERROR_LABELS = frozenset({
     "selection_error", "wrong_format_primary", "task_visual_budget_exceeded",
     "required_visual_bad_path", "required_visual_cap_preflight_failed",
@@ -126,6 +131,9 @@ JUDGE_ERROR_LABELS = frozenset({
     "audio_perception_failed", "audio_unavailable", "audio_payload_too_large", "audio_call_cap",
     "final_json_parse_failed", "empty_final_text", "invalid_final_envelope",
     "unexpected_tool_call_during_finalization", "perception_exception",
+    "max_iterations_exceeded", "tool_cap_exceeded",  # core/tool_calling_judge.py:644, 1061
+    "cap_exceeded", "bad_image", "invalid_vision_envelope",  # core/perception/vision.py:293, 312, 382
+    "format_error", "sub_judge_declined",  # core/perception/audio.py:974 (format_error:<kind>), 948
     "RateLimitError", "BadRequestError",
 })
 
@@ -390,7 +398,7 @@ def redact_row(row: dict) -> dict:
     def target(obj):
         rules = {"target_id": targets_of, "paths": files_of,
                  "role": lambda v: _vocab(v, ROLES), "evidence_rule": lambda v: _vocab(v, selector_value)}
-        return walk(obj, rules, "target")  # kind: withheld (owner decision O-2)
+        return walk(obj, rules, "target")  # kind is the raw file extension (deliverable_selector._kind): withheld
 
     def selected(obj):
         rules = {"task_id": keep, "selection_status": lambda v: _vocab(v, SELECTION_STATUSES),
@@ -610,10 +618,102 @@ def _progress_path_ok(value: str) -> bool:  # the path test "Commit grade result
             and value.startswith("data/grades/") and "/_progress/" in value and value.endswith(".json"))
 
 
-def redact(grade_file: str, progress_file: str, ids, environ=os.environ) -> int:
+#: What a refusal leaves public. "Upload cost ledger" does not wait on the
+#: redaction; its rows hold ids, counts, cost and request hashes, no text.
+REFUSED_TAIL = ("nothing from this run's grade is committed or uploaded; the cost-ledger artifact, "
+                "which holds no text, still is")
+
+#: The processes that write the grade file: step 8, or sol_batch_grading.py
+#: running it (grade-run.yml "Run grading").
+GRADER_SCRIPTS = frozenset({"step8_grade.py", "sol_batch_grading.py"})
+
+
+def _grader_pids(proc: Path) -> list[int]:
+    me = os.getpid()
+    pids = []
+    for entry in proc.iterdir():
+        if not entry.name.isdigit() or int(entry.name) == me:
+            continue
+        try:
+            argv = (entry / "cmdline").read_bytes().split(b"\0")
+            state = (entry / "stat").read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()[0]
+        except (OSError, IndexError):
+            continue  # gone since the listing
+        if state in {"Z", "X", "x"}:
+            continue  # a zombie runs nothing
+        if any(os.path.basename(arg.decode("utf-8", "replace")) in GRADER_SCRIPTS for arg in argv):
+            pids.append(int(entry.name))
+    return pids
+
+
+def stop_graders(proc: Path = Path("/proc"), wait_sec: float = 30.0) -> int:
+    """SIGKILL every grader process still alive in this container; returns how many there were.
+
+    The grade job runs in a container, so each step is a `docker exec` client.
+    A cancel or the job timeout kills that client, not the processes inside the
+    container, and step 8 can outlive its step and save its unredacted rows
+    over the redacted file. Raises Refused if one outlives wait_sec.
+    """
+    if not proc.is_dir():
+        raise Refused("no /proc")
+    found: set[int] = set()
+    deadline = time.monotonic() + wait_sec
+    while True:
+        pids = _grader_pids(proc)
+        if not pids:
+            return len(found)
+        found.update(pids)
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            except PermissionError as exc:
+                raise Refused("a grader process cannot be stopped") from exc
+        if time.monotonic() > deadline:
+            raise Refused("a grader process outlived SIGKILL")
+        time.sleep(0.2)
+
+
+def _dropped_note(task_id: str, environ, redacted: bool) -> None:
+    """Says what deleting a withheld task's checkpoint means for this run, once its outcome is known."""
+    rc = environ.get("GRADE_RC", "")
+    print(f"::warning::[withheld] step 8 stopped inside withheld task {task_id}. Its checkpoint was deleted, "
+          "not committed, and the next chunk is not dispatched.")
+    lines = [
+        "### Withheld task: checkpoint deleted",
+        "",
+        f"Step 8 stopped inside `{task_id}`. Its checkpoint holds that task's judge evidence, so it was deleted "
+        "and not committed, and the next chunk was not dispatched.",
+        "",
+    ]
+    if redacted and rc == "7":
+        chunk = environ.get("GRADE_RESUME_CHUNK", "")
+        next_chunk = str(int(chunk) + 1) if chunk.isdigit() else "this run's resume_chunk + 1"
+        lines.append(
+            "Once \"Commit grade result\" has pushed this chunk, continue by dispatching grade-run.yml with this "
+            f"run's inputs and: `resume=true`, `resume_chunk={next_chunk}`, `force=false`, "
+            f"`inference_revision={environ.get('REDACT_INFERENCE_REVISION', '')}`, "
+            f"`run_ordinal={environ.get('GRADE_RUN_ORDINAL', '')}`, `placement_attempt=1`. "
+            "The task is graded again from its first item.")
+    else:
+        lines.append(f"Step 8 exited with rc={rc or 'unknown'}"
+                     f"{'' if redacted else ' and the redaction refused'}, so this run leaves no chunk to resume.")
+    _summary("\n".join(lines))
+
+
+def redact(grade_file: str, progress_file: str, ids, environ=os.environ, proc: Path = Path("/proc")) -> int:
     if not ids:
-        print("::error::[withheld] redact was called with no task ids; nothing is committed or uploaded")
+        print(f"::error::[withheld] redact was called with no task ids; {REFUSED_TAIL}")
         return 1
+    # 0. Nothing may write the grade file after it is read.
+    try:
+        stopped = stop_graders(proc)
+    except Refused as exc:
+        print(f"::error::[withheld] {exc}; {REFUSED_TAIL}")
+        return 1
+    if stopped:
+        print(f"::warning::[withheld] {stopped} grader process(es) outlived the grading step; stopped before redacting")
     # 1. The checkpoint first. A withheld task's checkpoint holds its finished
     #    items' evidence, so it is deleted, never committed, and the next chunk
     #    is not dispatched (the task would restart at item one every chunk).
@@ -624,28 +724,17 @@ def redact(grade_file: str, progress_file: str, ids, environ=os.environ) -> int:
     if dropped:
         path = Path(progress_file)
         if not _progress_path_ok(progress_file) or path.is_symlink() or (path.exists() and not path.is_file()):
-            print("::error::[withheld] the checkpoint path step 8 published is not a progress file; nothing is committed or uploaded")
+            print(f"::error::[withheld] the checkpoint path step 8 published is not a progress file; {REFUSED_TAIL}")
             return 1
         path.unlink(missing_ok=True)
-        chunk = environ.get("GRADE_RESUME_CHUNK", "")
-        next_chunk = str(int(chunk) + 1) if chunk.isdigit() else "this run's resume_chunk + 1"
-        print(f"::warning::[withheld] this chunk stopped inside withheld task {dropped}. Its checkpoint was "
-              "deleted, not committed, and the next chunk is not dispatched. Finished tasks and the cost "
-              "ledger are still committed.")
-        _summary("\n".join([
-            "### Withheld task: next chunk held",
-            "",
-            f"This chunk stopped inside `{dropped}`. Its checkpoint holds that task's judge evidence, so it was "
-            "deleted and not committed, and the next chunk was not dispatched.",
-            "",
-            "To continue, dispatch grade-run.yml with this run's inputs and: "
-            f"`resume=true`, `resume_chunk={next_chunk}`, `force=false`, "
-            f"`inference_revision={environ.get('REDACT_INFERENCE_REVISION', '')}`, "
-            f"`run_ordinal={environ.get('GRADE_RUN_ORDINAL', '')}`, `placement_attempt=1`. "
-            "The task is graded again from its first item.",
-        ]))
     _output(checkpoint_dropped="true" if dropped else "false")
-    # 2. The grade file.
+    rc = _redact_grade_file(grade_file, ids)
+    if dropped:
+        _dropped_note(dropped, environ, redacted=rc == 0)
+    return rc
+
+
+def _redact_grade_file(grade_file: str, ids) -> int:
     if not grade_file:
         print("[withheld] step 8 published no grade file; nothing to redact")
         _output(redacted="0")
@@ -658,7 +747,7 @@ def redact(grade_file: str, progress_file: str, ids, environ=os.environ) -> int:
         _output(redacted="0")
         return 0
     if path.is_symlink() or not path.is_file():
-        print("::error::[withheld] the grade file step 8 named is not a regular file; nothing is committed or uploaded")
+        print(f"::error::[withheld] the grade file step 8 named is not a regular file; {REFUSED_TAIL}")
         return 1
     try:
         raw = path.read_bytes()
@@ -668,8 +757,7 @@ def redact(grade_file: str, progress_file: str, ids, environ=os.environ) -> int:
         check(before, payload, ids)
         _validate(payload)
     except Exception as exc:  # noqa: BLE001 - the type name only; the text can quote the task
-        print(f"::error::[withheld] redaction refused ({type(exc).__name__}); nothing from this run is "
-              "committed or uploaded")
+        print(f"::error::[withheld] redaction refused ({type(exc).__name__}); {REFUSED_TAIL}")
         return 1
     text = json.dumps(payload, indent=2, ensure_ascii=False)  # step8_grade._save_json's format
     if text.encode("utf-8") != raw:

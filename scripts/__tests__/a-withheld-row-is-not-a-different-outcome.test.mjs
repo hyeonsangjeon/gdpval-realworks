@@ -57,7 +57,7 @@ test('the headline and the outcome summary do not move', () => {
 
 test('no name from the original row reaches the dashboard', () => {
   const published = JSON.stringify(redacted.tasks_v1);
-  for (const name of ['Listing Summary', 'photo_3', 'map export', 'Harbour Road', 'listing_photo_3',
+  for (const name of ['Listing Summary', 'photo_3', 'map export', 'Example Street', 'listing_photo_3',
     'listing_summary', 'open_listing_page', 'storefront', 'brief.pdf', 'two workbooks']) {
     assert.ok(!published.includes(name), name);
   }

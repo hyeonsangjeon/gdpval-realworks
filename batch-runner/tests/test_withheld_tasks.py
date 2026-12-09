@@ -16,6 +16,7 @@ reading anything private. Secrets are planted into the copy as SECRET markers.
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import os
@@ -44,6 +45,20 @@ EXP043 = REPO_ROOT / "data" / "grades" / (
     "__inference_059429fa2dda7d1be909140bad4d83096344d520__src_6f17ba3c310b5a82__v2.2.json"
 )
 needs_exp043 = pytest.mark.skipif(not EXP043.is_file(), reason="the published exp043 grade is absent")
+
+
+@pytest.fixture
+def real_stop():
+    """Requested by the tests that use the real stop_graders()."""
+
+
+@pytest.fixture(autouse=True)
+def _no_process_scan(request, monkeypatch):
+    """redact() stops every grader process in its container. In a test that
+    would be any step8_grade.py on the machine, so only the tests that start
+    their own grader use the real stop_graders()."""
+    if "real_stop" not in request.fixturenames:
+        monkeypatch.setattr(wt, "stop_graders", lambda proc=None, wait_sec=0: 0)
 
 
 def _as_exp044(payload: dict) -> dict:
@@ -116,6 +131,15 @@ def test_the_registry_is_the_owners_decision():
         assert route["repo_id"] in entry["source_repo_ids"]
         assert set(route["withheld"]) == set(entry["task_ids"])
         assert route["authorized_on"] == entry["decided_on"]
+    # ...and nothing the publisher has no route for.
+    for entry in wt.REGISTRY:
+        for experiment in entry["experiment_ids"]:
+            route = routes.get(experiment)
+            assert route, f"{experiment} is withheld here but has no publisher route"
+            assert tuple(entry["source_repo_ids"]) == (route["repo_id"],)
+            assert set(entry["task_ids"]) == set(route["withheld"])
+            assert entry["decided_on"] == route["authorized_on"]
+    assert sum(len(e["experiment_ids"]) for e in wt.REGISTRY) == len(routes)
 
 
 # --- the committed grade ----------------------------------------------------------------------------
@@ -172,10 +196,58 @@ def test_harness_labels_survive_and_model_text_does_not():
     ("task_execution_error:ValueError", "task_execution_error:ValueError"),
     ("selection_error: SECRET", "selection_error"),
     ("task_visual_budget_exceeded:required_calls=120,cap=112", "task_visual_budget_exceeded"),
+    ("max_iterations_exceeded", "max_iterations_exceeded"),
+    ("empty_final_text:max_output_tokens", "empty_final_text"),
+    ("format_error:SECRET", "format_error"),
     ("SECRET", "withheld"),
 ])
 def test_a_judge_error_keeps_only_its_label(value, expected):
     assert wt.error_label(value) == expected
+
+
+def _literal_results(expr):
+    """The string literals expr can evaluate to (an f-string by its literal head); not its operands."""
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        yield expr.value
+    elif isinstance(expr, ast.JoinedStr):
+        if expr.values and isinstance(expr.values[0], ast.Constant):
+            yield expr.values[0].value
+    elif isinstance(expr, ast.IfExp):
+        yield from _literal_results(expr.body)
+        yield from _literal_results(expr.orelse)
+    elif isinstance(expr, ast.BoolOp):
+        for value in expr.values:
+            yield from _literal_results(value)
+
+
+def _judge_error_literals():
+    """(head, where) for every literal label in a judge_error value the grader writes."""
+    for path in sorted((BATCH_RUNNER_ROOT / "core").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            values = []
+            if isinstance(node, ast.keyword) and node.arg == "judge_error":
+                values.append(node.value)
+            elif isinstance(node, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "judge_error" for t in node.targets):
+                values.append(node.value)
+            elif isinstance(node, ast.Dict):
+                values += [v for k, v in zip(node.keys, node.values)
+                           if isinstance(k, ast.Constant) and k.value == "judge_error"]
+            for value in values:
+                for literal in _literal_results(value):
+                    yield literal.split(":", 1)[0], f"{path.name}:{value.lineno}"
+
+
+def test_every_label_the_grader_writes_is_kept():
+    """A label missing here publishes as 'withheld': safe, but the readout loses why the item failed."""
+    found = {}
+    for head, where in _judge_error_literals():
+        if head:
+            found.setdefault(head, where)
+    assert "max_iterations_exceeded" in found and "sub_judge_declined" in found
+    missing = {head: where for head, where in found.items() if head not in wt.JUDGE_ERROR_LABELS}
+    assert not missing, missing
 
 
 def test_a_class_or_rule_the_selector_never_spells_is_withheld():
@@ -222,6 +294,7 @@ def test_an_unknown_key_refuses_without_echoing_it(tmp_path, monkeypatch, capsys
     out = capsys.readouterr()
     assert "SECRET" not in out.out + out.err
     assert "::error::[withheld] redaction refused (Refused)" in out.out
+    assert wt.REFUSED_TAIL in out.out and "cost-ledger artifact" in wt.REFUSED_TAIL
     assert grade.read_bytes() == before
 
 
@@ -236,9 +309,7 @@ def test_a_run_that_saved_no_grade_has_nothing_to_redact(tmp_path, monkeypatch):
 @needs_exp043
 def test_a_withheld_checkpoint_is_deleted_and_the_next_chunk_held(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    for name, value in {"GITHUB_OUTPUT": "out.txt", "GITHUB_STEP_SUMMARY": "summary.md", "GRADE_RESUME_CHUNK": "1",
-                        "GRADE_RUN_ORDINAL": "1", "REDACT_INFERENCE_REVISION": "b" * 40}.items():
-        monkeypatch.setenv(name, str(tmp_path / value) if value.endswith((".txt", ".md")) else value)
+    _checkpoint_env(tmp_path, monkeypatch, rc="7")
     grade = Path("data/grades/exp044_ghcp_net5__x.json")
     checkpoint = Path(f"data/grades/_progress/exp044_ghcp_net5__x__{W}.json")
     checkpoint.parent.mkdir(parents=True)
@@ -251,6 +322,97 @@ def test_a_withheld_checkpoint_is_deleted_and_the_next_chunk_held(tmp_path, monk
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "resume_chunk=2" in summary and f"inference_revision={'b' * 40}" in summary
     assert wt.row_problems(json.loads(grade.read_text(encoding="utf-8")), (W,)) == []
+
+
+def _checkpoint_env(tmp_path, monkeypatch, rc: str) -> None:
+    for name, value in {"GITHUB_OUTPUT": "out.txt", "GITHUB_STEP_SUMMARY": "summary.md", "GRADE_RESUME_CHUNK": "1",
+                        "GRADE_RUN_ORDINAL": "1", "REDACT_INFERENCE_REVISION": "b" * 40, "GRADE_RC": rc}.items():
+        monkeypatch.setenv(name, str(tmp_path / value) if value.endswith((".txt", ".md")) else value)
+
+
+@pytest.mark.parametrize("rc", ["5", ""])
+def test_a_deleted_checkpoint_offers_no_resume_unless_the_chunk_stopped_cleanly(tmp_path, monkeypatch, capsys, rc):
+    """rc 5 (the partial save failed) or no rc (cancelled): nothing is committed, so there is no next chunk."""
+    monkeypatch.chdir(tmp_path)
+    _checkpoint_env(tmp_path, monkeypatch, rc=rc)
+    checkpoint = Path(f"data/grades/_progress/exp044_ghcp_net5__x__{W}.json")
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_text('{"evidence": "SECRET"}', encoding="utf-8")
+    assert wt.main(["redact", "--task-ids", W, "--grade-file", "data/grades/never-saved.json",
+                    "--progress-file", str(checkpoint)]) == 0
+    assert not checkpoint.exists()
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "resume_chunk" not in summary and "leaves no chunk to resume" in summary
+    out = capsys.readouterr().out
+    assert "still committed" not in out and "SECRET" not in out + summary
+
+
+@needs_exp043
+def test_a_refused_redaction_after_a_deleted_checkpoint_offers_no_resume(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    _checkpoint_env(tmp_path, monkeypatch, rc="7")
+    payload = _grade()
+    _row(payload)["SECRET Name.pdf"] = 1
+    grade = Path("data/grades/exp044_ghcp_net5__x.json")
+    checkpoint = Path(f"data/grades/_progress/exp044_ghcp_net5__x__{W}.json")
+    checkpoint.parent.mkdir(parents=True)
+    grade.write_text(json.dumps(payload), encoding="utf-8")
+    checkpoint.write_text("{}", encoding="utf-8")
+    assert wt.main(["redact", "--task-ids", W, "--grade-file", str(grade), "--progress-file", str(checkpoint)]) == 1
+    assert not checkpoint.exists()
+    summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
+    assert "resume_chunk" not in summary and "the redaction refused" in summary
+    assert "SECRET" not in capsys.readouterr().out + summary
+
+
+# --- a grader that outlived its step ----------------------------------------------------------------
+def _fake_proc(root: Path, pid: int, argv: list[str], state: str = "S") -> None:
+    entry = root / str(pid)
+    entry.mkdir(parents=True)
+    (entry / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+    (entry / "stat").write_text(f"{pid} (python (x)) {state} 1 1 1 0 -1", encoding="utf-8")
+
+
+def test_only_live_grader_processes_are_found(tmp_path):
+    _fake_proc(tmp_path, 101, ["python", "step8_grade.py", "--experiment", "x"])
+    _fake_proc(tmp_path, 102, ["python", "batch-runner/sol_batch_grading.py", "run"])
+    _fake_proc(tmp_path, 103, ["python", "step8_grade.py"], state="Z")
+    _fake_proc(tmp_path, 104, ["python", "-m", "pytest", "tests/test_step8_grade.py"])
+    _fake_proc(tmp_path, 105, ["bash", "-e", "/__w/_temp/run.sh"])
+    (tmp_path / "self").mkdir()
+    assert sorted(wt._grader_pids(tmp_path)) == [101, 102]
+
+
+def test_without_proc_nothing_is_redacted(tmp_path, real_stop):
+    with pytest.raises(wt.Refused):
+        wt.stop_graders(tmp_path / "absent")
+
+
+def test_a_grader_that_cannot_be_stopped_refuses(tmp_path, monkeypatch, capsys):
+    def refuse(proc=None, wait_sec=0):
+        raise wt.Refused("a grader process outlived SIGKILL")
+    monkeypatch.setattr(wt, "stop_graders", refuse)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    grade = Path("data/grades/g.json")
+    grade.parent.mkdir(parents=True)
+    grade.write_text("{}", encoding="utf-8")
+    assert wt.main(["redact", "--task-ids", W, "--grade-file", str(grade)]) == 1
+    assert wt.REFUSED_TAIL in capsys.readouterr().out
+    assert not (tmp_path / "out.txt").exists()  # no redacted= or checkpoint_dropped= line
+
+
+@pytest.mark.skipif(not Path("/proc/self/cmdline").is_file(), reason="needs Linux /proc, as the grading image has")
+def test_a_grader_still_running_is_stopped_before_the_redaction(tmp_path, real_stop):
+    """What a cancel leaves behind: step 8 alive in the container after its step ended."""
+    orphan = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "step8_grade.py"])
+    try:
+        assert wt.stop_graders(Path("/proc"), wait_sec=10) >= 1
+        assert orphan.wait(timeout=10) == -9
+    finally:
+        if orphan.poll() is None:
+            orphan.kill()
+            orphan.wait()
 
 
 def test_another_tasks_checkpoint_is_left_for_the_commit_step(tmp_path, monkeypatch):
@@ -361,6 +523,7 @@ def test_resolve_refuses_when_main_already_publishes_a_checkpoint(tmp_path, monk
 # --- the job log ------------------------------------------------------------------------------------
 STEP8_LOG = "\n".join([
     "[1/5] 02aa1805 -> 61.5% (16.0/26)",
+    f"[2/5] {W[:8]} -> 50.0% (5.0/10)SECRET_photo.png:  40%",
     f"[time-guard] grading deadline reached during {W} while starting child SECRET_listing_photo",
     f"[time-guard] grading deadline reached during {W} while starting item r-12",
     f"[progress] {W}: 3/32 items kept (+3 this chunk) → exp044_ghcp_net5__judge_x__v2.2__{W}.json",
@@ -413,6 +576,7 @@ def test_the_download_log_shows_only_allowlisted_lines(tmp_path, capsys):
     log = tmp_path / "raw.log"
     log.write_text("\n".join([
         "Resolved inference revision: " + "b" * 40,
+        "Resolved inference revision: " + "b" * 40 + " SECRET_listing.png",
         "deliverable_files snapshot: HfHubHTTPError -- retry 1/5 in 2.0s",
         "Fetching 12 files: SECRET_photo.png",
         "Traceback (most recent call last):",
@@ -513,7 +677,9 @@ def test_the_resolver_holds_no_secret_and_always_runs(grade_job):
 
 
 def test_the_download_is_quiet_only_on_a_withheld_run(grade_job):
-    run = _step(grade_job, "Download inference results from HF")["run"]
+    step = _step(grade_job, "Download inference results from HF")
+    assert step["env"]["WITHHELD_ACTIVE"] == "${{ steps.withheld.outputs.active }}"
+    run = step["run"]
     branch = run.index('if [[ "$WITHHELD_ACTIVE" == "false" ]]; then')
     assert branch < run.index("export HF_HUB_DISABLE_PROGRESS_BARS=1 HF_HUB_VERBOSITY=error")
     assert "HF_HUB" not in json.dumps(grade_job.get("env", {}))
@@ -556,6 +722,7 @@ def test_the_redaction_runs_whatever_step8_did(grade_job):
         "REDACT_GRADE_FILE": "${{ steps.grade.outputs.grade_file }}",
         "REDACT_PROGRESS_FILE": "${{ steps.grade.outputs.grade_progress_file }}",
         "REDACT_INFERENCE_REVISION": "${{ steps.inference.outputs.revision }}",
+        "GRADE_RC": "${{ steps.grade.outputs.rc }}",
     }
     assert step["run"].lstrip().startswith("timeout 120 python batch-runner/scripts/withheld_tasks.py redact")
 
@@ -567,7 +734,10 @@ def test_nothing_publishes_the_grade_unless_the_redaction_passed(grade_job):
     run = commit["run"]
     assert run.index('GRADE_PROGRESS_FILE=""') < run.index("PROGRESS_DIR=")
     assert GATE in _step(grade_job, "Auto-analyze (final chunk only)")["if"]
-    assert _step(grade_job, "Upload grade artifact")["if"].endswith(f"&& {GATE}")
+    # A cancelled grading step can leave step 8 alive in the container; its file is not uploaded.
+    assert _step(grade_job, "Upload grade artifact")["if"].endswith(
+        "&& (steps.withheld.outputs.active == 'false' || "
+        "(steps.redact.outcome == 'success' && steps.grade.conclusion != 'cancelled'))")
     retrigger = _step(grade_job, "Auto-retrigger next chunk (time budget hit)")
     assert retrigger["if"].endswith("&& steps.redact.outputs.checkpoint_dropped != 'true'")
     # The ledger upload is the record of what was spent; it stays ungated.
