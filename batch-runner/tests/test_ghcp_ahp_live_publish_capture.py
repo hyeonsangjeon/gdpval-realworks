@@ -38,6 +38,8 @@ def offline(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(paid_gate, "task_materials", harness.fake_materials)
+    # Fixture captures are not the audited exp044 build: its manifest pin is off here.
+    monkeypatch.setitem(publish.EXP044_PRIVATE_GRADING, "audited_manifest_sha256", None)
 
 
 def _capture(tmp_path, monkeypatch, runs, task, scenario, name, network="disabled"):
