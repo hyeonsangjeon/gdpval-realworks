@@ -10,9 +10,11 @@ is made by the judge and rubric exp043 and exp036 were graded with.
 exp044 is published on the private grading route
 (``ghcp_ahp_live_publish.EXP044_PRIVATE_GRADING``): its ``data.source`` is the
 private graded copy, which only grade-run's paid job can read (its download
-step has the HF_TOKEN secret; the dry-run job has none). The last test drives
-the publisher's build and upload into grade-run's download step with a token,
-then into step 8's loaders, and shows the same download without a token is
+step has the HF_TOKEN secret; the dry-run job has none). exp045 and exp046 are
+published as recorded to their public datasets, which grade-run's dry-run job
+can read too, and withhold nothing. One test drives the publisher's build and
+upload into grade-run's download step with a token, then into step 8's
+loaders, and for a private route shows the same download without a token is
 refused.
 
 No network: every hub call goes to the publisher tests' fake hub.
@@ -40,6 +42,8 @@ import test_ghcp_ahp_live_publish as fx  # noqa: E402
 #: (experiment id, grading config file name, the dataset grade-run downloads from).
 ROWS = [
     ("exp044_ghcp_net5", "exp044_v2_sol_max.yaml", "HyeonSang/exp044_ghcp_net5_private"),
+    ("exp045_ghcp_off5", "exp045_v2_sol_max.yaml", "HyeonSang/exp045_ghcp_off5"),
+    ("exp046_ghcp_net5b", "exp046_v2_sol_max.yaml", "HyeonSang/exp046_ghcp_net5b"),
 ]
 BASE_EXPERIMENT = BATCH / "experiments" / "exp043_ghcp_fixed5.yaml"
 BASE_CONFIG = BATCH / "grading_configs" / "exp043_v2_sol_max.yaml"
@@ -187,7 +191,7 @@ def test_the_grader_reads_what_the_publisher_builds(row, monkeypatch, tmp_path):
     runs.mkdir()
     fx.add_run(runs, "300")
     for task in publish.TASK_IDS:
-        fx.add_pinned(runs, "300", task)
+        fx.add_pinned(runs, "300", task, network=publish.PROFILES[experiment]["network"])
     hub = fx.FakeHub(tmp_path)
     fx.build_profile(runs, tmp_path, hub, experiment)
     receipt = publish.upload(tmp_path / "build", tmp_path / "upload.json", token="fake-test-token", hub=hub.hub())
@@ -235,12 +239,17 @@ def test_the_grader_reads_what_the_publisher_builds(row, monkeypatch, tmp_path):
         config, experiment_id=experiment, task_ids=[task["task_id"] for task in tasks],
         rubric_commit_sha=RUBRIC_SHA, inference_revision=revision)
 
-    # The dry-run job's download step has no token: a private graded copy is refused before any file is read.
+    # The dry-run job's download step has no token: a private graded copy is refused before any file is read,
+    # and a public one is read as the paid job reads it.
+    module, root = download({})
     if publish.private_grading(publish.PROFILES[experiment]):
-        module, root = download({})
         with pytest.raises(fx.RepositoryNotFoundError):
             module.main()
         assert not (root / "workspace/upload").exists()
+    else:
+        assert module.main() == 0
+        anonymous = json.loads((root / "workspace/step2_inference_results.json").read_text(encoding="utf-8"))
+        assert anonymous == payload
 
 
 def test_the_grade_withholds_what_the_publisher_withheld(row):
@@ -255,7 +264,12 @@ def test_the_grade_withholds_what_the_publisher_withheld(row):
 
     experiment, config_name, repo_id = row
     names, ids = withheld_tasks.withheld_for_dispatch(experiment, config_name)
-    private = publish.PROFILES[experiment]["private_grading"]
-    assert repo_id == private["repo_id"]
     assert repo_id in names
-    assert ids == tuple(private["withheld"])
+    private = publish.private_grading(publish.PROFILES[experiment])
+    if private:
+        assert repo_id == private["repo_id"]
+        assert ids == tuple(private["withheld"])
+    else:
+        # Published as recorded: grade-run's withheld steps stay inactive.
+        assert repo_id == publish.PROFILES[experiment]["repo_id"]
+        assert ids == ()
