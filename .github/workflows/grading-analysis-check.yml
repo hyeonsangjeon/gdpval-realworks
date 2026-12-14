@@ -1,0 +1,77 @@
+name: Grading Analysis check (warn only)
+
+# A warn-only audit of what the Grading Analysis tab shows and of the files
+# behind it (scripts/check-grading-analysis.mjs lists the checks). The owner
+# decided on 2026-12-15 that this check may warn but must never turn a deploy
+# red. So it is a workflow of its own that deploy.yml does not wait for, every
+# step continues on error, and the check script itself always exits 0. Read the
+# warnings in the run's annotations and job summary.
+#
+# It reads no secrets and needs no network beyond the checkout.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/grades/**'
+      - 'batch-runner/results/**'
+      - 'src/lib/officialExperimentScope.js'
+      - 'src/lib/officialFilter.ts'
+      - 'src/pages/ExperimentDetail.tsx'
+      - 'scripts/aggregate-grades.mjs'
+      - 'scripts/aggregate-reports.mjs'
+      - 'scripts/check-grading-analysis.mjs'
+      - 'scripts/__tests__/grading-analysis-check.test.mjs'
+      - '.github/workflows/grading-analysis-check.yml'
+  pull_request:
+    paths:
+      - 'data/grades/**'
+      - 'batch-runner/results/**'
+      - 'src/lib/officialExperimentScope.js'
+      - 'src/lib/officialFilter.ts'
+      - 'src/pages/ExperimentDetail.tsx'
+      - 'scripts/aggregate-grades.mjs'
+      - 'scripts/aggregate-reports.mjs'
+      - 'scripts/check-grading-analysis.mjs'
+      - 'scripts/__tests__/grading-analysis-check.test.mjs'
+      - '.github/workflows/grading-analysis-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grading-analysis-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Grading Analysis check (warn only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+
+      # The check imports src/lib/officialFilter.ts, so it reads the same hide
+      # rules as the dashboard. Node 24 strips the types; no npm install needed.
+      - name: Test the check itself
+        continue-on-error: true
+        run: node --test scripts/__tests__/grading-analysis-check.test.mjs
+
+      - name: Build the grade index the dashboard reads
+        continue-on-error: true
+        run: |
+          node scripts/aggregate-reports.mjs
+          node scripts/aggregate-grades.mjs
+
+      - name: Check what the Grading Analysis tab shows (warn only)
+        continue-on-error: true
+        run: node scripts/check-grading-analysis.mjs

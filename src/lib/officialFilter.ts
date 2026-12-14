@@ -11,7 +11,7 @@
  *
  * Phase 2 extends this: superseded / partial exp003 cards (old `__<sha>__v*`
  * naming + the 10-task `_tight` subset) are also hidden by default, while the
- * two curated clean-220 runs are pinned OFFICIAL (allowlist) and never hidden.
+ * curated clean-220 runs are pinned OFFICIAL (allowlist) and never hidden.
  *
  * Phase 3 replaces the name-matching half of that with a measured one: any
  * grade covering fewer tasks than the inference run it graded is a preflight
@@ -33,6 +33,10 @@
  * Phase 6 folds the four Sol stage cards into the composed exp042 card
  * (`COMPOSED_PART_GRADE_IDS`): the 220-task score is that card's, and each
  * stage card stays one `?debug=1` away and at its own URL.
+ *
+ * Phase 7 (2026-12-15) retires the exp003 comparator. Both exp003 cards had the
+ * same title and the same OFFICIAL badge and read as one result shown twice, so
+ * the predecessor joins `SUPERSEDED_GRADE_IDS` and exp003 shows one card.
  */
 import type { GradeResult } from '../hooks/useGrades'
 import type { ExperimentEntry } from '../types/report'

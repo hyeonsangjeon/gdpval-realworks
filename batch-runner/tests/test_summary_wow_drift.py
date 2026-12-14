@@ -13,9 +13,11 @@ turns "these numbers disagree" into "these numbers were produced by a rule we
 can name". A companion test proves that reconstruction is not vacuous by
 showing it disagrees with the current summariser on the same input.
 
-``test_the_official_sol_220_run_still_reproduces`` is the one that decides
-whether any of this matters to a reader of the dashboard. It does not: the
-badged run was graded after the change and recomputes to the digit.
+``test_the_official_sol_220_run_still_reproduces`` is the one that decided
+whether any of this mattered to a reader of the dashboard. It did not: the
+run then badged OFFICIAL was graded after the change and recomputes to the
+digit. That run was retired from the default view on 2026-12-15; the test
+still pins it.
 
 The corpus-wide guard is ``test_no_published_payload_has_unexplained_drift``.
 Two known causes, four payloads under the second, nothing left over. If a
@@ -43,8 +45,9 @@ MINI = (
     "__judge_gpt-5_4-mini__rubric_v2_tools_mini.json"
 )
 
-# The sol-220 run badged OFFICIAL, matched by its source-hash segment because
-# the full stem also carries config, rubric and inference hashes.
+# The sol-220 run of 2026-08-19, badged OFFICIAL from #205 until it was retired
+# as the A/B comparator on 2026-12-15. Matched by its source-hash segment
+# because the full stem also carries config, rubric and inference hashes.
 OFFICIAL_SRC = "src_1c967673eb8081a6"
 
 # Left column is what the file says; right column is what today's summariser

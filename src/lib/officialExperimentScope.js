@@ -49,14 +49,12 @@ export function isPartialCorpusGrade(grade) {
  * rule. Add an id here when a run is promoted.
  */
 export const OFFICIAL_GRADE_IDS = new Set([
-  // gpt-5.6-sol judge, 220 tasks, grader src_595c7254caf8fbd7 — current primary
-  // result. Same judge and same rubric as the run below; what changed is the
+  // gpt-5.6-sol judge, 220 tasks, grader src_595c7254caf8fbd7 — the exp003
+  // result. Same judge and same rubric as its retired predecessor
+  // src_1c967673eb8081a6 (see SUPERSEDED_GRADE_IDS); what changed is the
   // harness that decides what the judge is shown, which took judge_error from
   // 3.19% to 0.31% (311 harness-caused failures down to 8).
   'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2',
-  // gpt-5.6-sol judge, 220 tasks, grader src_1c967673eb8081a6 — retained A/B
-  // comparator for the run above
-  'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_1c967673eb8081a6__v2.2',
 ])
 
 /**
@@ -64,16 +62,18 @@ export const OFFICIAL_GRADE_IDS = new Set([
  * partial-corpus rule — each covered its whole inference run — but a results
  * page that keeps every generation becomes a changelog, and readers compare
  * whatever is on screen. For exp003 the dashboard therefore shows the current
- * result plus exactly one older run as an A/B comparator, and retires the rest.
+ * result only, and retires every older run.
  *
- * Which older run earns that slot is decided by how many things it varies at
- * once. The two exp003 `gpt-5.6-sol` runs share a judge, a rubric, and an
- * inference corpus, and differ only in `grader_source_hash` — so the gap
- * between them is attributable to the harness and to nothing else. Both
- * `gpt-5.4` runs vary the judge as well, which makes them a worse comparator
- * for the same question: `gpt-5.4-mini` varies judge size and version together,
- * and full-size `gpt-5.4` varies judge version on top of the harness change.
- * Neither can isolate anything the sol-vs-sol pair does not isolate better.
+ * Until 2026-12-15 it also kept one older run on screen as an A/B comparator
+ * (#205). The slot went to the run that varied the fewest things at once: the
+ * two exp003 `gpt-5.6-sol` runs share a judge, a rubric, and an inference
+ * corpus, and differ only in `grader_source_hash`, so the gap between them is
+ * attributable to the harness and to nothing else. Both `gpt-5.4` runs vary
+ * the judge as well and were retired first. The sol-vs-sol comparator was
+ * retired too, at the owner's request, because the two cards carried the same
+ * title and the same OFFICIAL badge and read as one result shown twice. Its
+ * 0.19pp headline gap is inside judge re-run noise; the harness facts it
+ * showed are recorded in CHANGELOG.md.
  *
  * A grade can also be retired because a regrade with the same judge, rubric,
  * config and inference replaced it after a grader-side fix; its own entry
@@ -88,6 +88,12 @@ export const SUPERSEDED_GRADE_IDS = new Set([
   // gpt-5.4 judge, 220 tasks — was the A/B comparator until a same-judge
   // predecessor existed to take the slot
   'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4__rubric_v2_tools',
+  // gpt-5.6-sol judge, 220 tasks, grader src_1c967673eb8081a6 (2026-08-19).
+  // Was the A/B comparator for the OFFICIAL exp003 result from #205 until
+  // 2026-12-15. Same judge, rubric, config and inference as that result; the
+  // grader fixes #189/#190/#195 that followed scored the 5 tasks this run
+  // refused (215/220). Retired like exp036's pre-fix grade below.
+  'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_1c967673eb8081a6__v2.2',
   // gpt-5.6-sol judge, exp036's 5 tasks, graded with the pre-fix deliverable
   // selector: two of the five (02aa1805, 0112fc9b) were refused before the
   // judge saw them. Superseded by the complete regrade with the same judge,
