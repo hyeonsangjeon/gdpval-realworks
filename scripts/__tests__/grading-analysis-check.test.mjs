@@ -16,7 +16,7 @@ import {
   hideRulesOf,
   renderSummary,
 } from '../check-grading-analysis.mjs'
-import { isHiddenGrade } from '../../src/lib/officialFilter.ts'
+import { experimentGradeFor, isHiddenGrade } from '../../src/lib/officialFilter.ts'
 
 const OFFICIAL_EXP003 =
   'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2'
@@ -65,19 +65,36 @@ test('two visible cards for one experiment are a warning, a retired one is not',
     grade('exp050_x__judge_a', { label: 'A' }),
     grade('exp050_x__judge_b', { label: 'B' }),
   ])
-  assert.deepEqual(twoVisible.warnings.map((w) => w.check), ['B'])
-  assert.match(twoVisible.warnings[0].message, /share the experiment "exp050_x"/)
+  const b = twoVisible.warnings.filter((w) => w.check === 'B')
+  assert.equal(b.length, 1)
+  assert.match(b[0].message, /share the experiment "exp050_x"/)
 
   const oneRetired = checkIndex([grade(OFFICIAL_EXP003), grade(RETIRED_EXP003)])
   assert.deepEqual(oneRetired.warnings.filter((w) => w.check === 'B'), [])
 })
 
-test('an experiment page that would read a hidden grade is a warning', () => {
-  const { warnings } = checkIndex([grade(RETIRED_EXP003), grade(OFFICIAL_EXP003)])
-  assert.deepEqual(warnings.map((w) => w.check), ['F'])
-  assert.match(warnings[0].message, /src_1c967673eb8081a6/)
-  // The visible card first in file order reads correctly: nothing to say.
+test('the experiment page reads the visible grade, wherever it sits in file order', () => {
+  // A hidden grade first in file order used to be what the page read (F).
+  assert.deepEqual(checkIndex([grade(RETIRED_EXP003), grade(OFFICIAL_EXP003)]).warnings, [])
   assert.deepEqual(checkIndex([grade(OFFICIAL_EXP003), grade(RETIRED_EXP003)]).warnings, [])
+  // Two visible grades for one experiment: the page can read only one of them.
+  const { warnings } = checkIndex([
+    grade('exp050_x__judge_a', { label: 'A' }),
+    grade('exp050_x__judge_b', { label: 'B' }),
+  ])
+  assert.deepEqual(warnings.map((w) => w.check), ['B', 'F'])
+  assert.match(warnings[1].message, /reads exp050_x__judge_a, not the card the tab shows, exp050_x__judge_b/)
+})
+
+test('experimentGradeFor prefers a visible grade and falls back to the first hidden one', () => {
+  const hiddenFirst = [grade(RETIRED_EXP003), grade('exp999_smoke__a'), grade(OFFICIAL_EXP003)]
+  assert.equal(experimentGradeFor(hiddenFirst, EXP003)?.id, OFFICIAL_EXP003)
+  // Every grade of the experiment hidden: the first one in file order, as before.
+  assert.equal(experimentGradeFor([grade(RETIRED_EXP003)], EXP003)?.id, RETIRED_EXP003)
+  // Exact experiment id, never a prefix.
+  assert.equal(experimentGradeFor(hiddenFirst, 'exp003'), undefined)
+  assert.equal(experimentGradeFor(hiddenFirst, undefined), undefined)
+  assert.equal(experimentGradeFor([], EXP003), undefined)
 })
 
 test('analyses and ledgers must belong to a grade, by stem or by the sha256 fallback', () => {

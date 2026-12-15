@@ -27,8 +27,10 @@
  *   D. Only the known subfolders of data/grades/.
  *   E. Evidence files that some tests skip, rather than fail, without. Deleting
  *      one turns nothing red, so this is the only place it shows.
- *   F. The experiment page reads the first grade of its experiment in index
- *      (file) order. Warn when that grade is hidden from the default view.
+ *   F. The experiment page reads one grade per experiment, picked by
+ *      experimentGradeFor (officialFilter.ts). Warn when that is not the card
+ *      the tab shows. Until 2026-12-15 the page took the first match in file
+ *      order, which put a hidden calibration grade behind the exp003 page.
  */
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -36,6 +38,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  experimentGradeFor,
   isComposedPartGrade,
   isDemoGrade,
   isHiddenGrade,
@@ -149,16 +152,13 @@ export function checkIndex(entries) {
     }
   }
 
-  const firstByExperiment = new Map()
-  for (const g of entries) {
-    if (g.experiment_id && !firstByExperiment.has(g.experiment_id)) firstByExperiment.set(g.experiment_id, g)
-  }
   for (const g of visible) {
-    const first = firstByExperiment.get(g.experiment_id)
-    if (first && first.id !== g.id && isHiddenGrade(first)) {
+    const read = experimentGradeFor(entries, g.experiment_id)
+    if (read && read.id !== g.id) {
+      const why = isHiddenGrade(read) ? `, which is hidden (${hideRulesOf(read).join(', ')})` : ''
       warnings.push({
         check: 'F',
-        message: `the experiment page for ${g.experiment_id} reads the first grade in file order, ${first.id}, which is hidden (${hideRulesOf(first).join(', ')}). It should read the visible card ${g.id}. See resolveScope and gradeRow in src/pages/ExperimentDetail.tsx.`,
+        message: `the experiment page for ${g.experiment_id} reads ${read.id}${why}, not the card the tab shows, ${g.id}. See experimentGradeFor in src/lib/officialFilter.ts.`,
       })
     }
   }

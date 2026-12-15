@@ -1275,6 +1275,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-15: An experiment page reads the grade the Grading Analysis tab shows. `resolveScope` and `gradeRow` in
+  `src/pages/ExperimentDetail.tsx` took the first grade of the experiment in file order, which for exp003 was a
+  hidden `gpt-5.4` hybrid calibration grade (`__gpt-5_4-hybrid__11e7900__v1`) instead of the 2026-08-23
+  `gpt-5.6-sol` result. Both now go through `experimentGradeFor` in `src/lib/officialFilter.ts`, which takes the
+  first default-visible grade and falls back to the first match only when every grade of the experiment is hidden.
+  exp003 is the only page whose grade changes, and nothing on it looks different today: both grades are
+  `graded_v1`, cover the same 220 tasks and carry no cost receipts, ledger or composite. The fix keeps the two from
+  drifting apart once they would. Audit item C4; `grading-analysis-check.yml` check F now mirrors the same function
+  and no longer warns, and `official-filter.test.mjs` pins that the page uses it.
+
 - 2026-11-28: A grading reply that reports zero input tokens is no longer
   booked as a free call in the Sol combined USD journal, and the cost-ledger
   checker names it for what it is. exp041's grade (run 45980082026) got one:

@@ -30,6 +30,7 @@ import {
   shortPartId,
 } from '../lib/composedReport'
 import type { PartLike } from '../lib/composedReport'
+import { experimentGradeFor } from '../lib/officialFilter'
 import PromptArchitectureView, { PromptArchitectureNotice } from '../components/dashboard/PromptArchitectureView'
 import { readPromptArchitecture } from '../components/dashboard/promptArchitectureReading'
 import { readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from '../components/dashboard/fileGenerationReading'
@@ -152,13 +153,14 @@ function secondsOrDash(ms: number | null | undefined, digits: number) {
 }
 
 // Grade-derived scope wins over the meta-recorded scope when a grade row
-// exists for this experiment (match by exact experiment_id, never startsWith).
+// exists for this experiment. experimentGradeFor matches the exact
+// experiment_id and prefers the grade the Grading Analysis tab shows.
 function resolveScope(
   meta: ReportMeta | undefined,
   grades: GradeResult[],
 ): 'self_assessed_pre_grading' | 'graded' | 'graded_v1' | 'legacy_demo' {
   if (!meta) return 'self_assessed_pre_grading'
-  const match = grades.find((g) => g.experiment_id === meta.experiment_id)
+  const match = experimentGradeFor(grades, meta.experiment_id)
   if (match?.grade_status === 'graded_v1') return 'graded_v1'
   if (match?.grade_status === 'legacy_dummy') return 'legacy_demo'
   if (meta.report_scope === 'graded') return 'graded'
@@ -235,7 +237,7 @@ function ExperimentDetail() {
   // Problem-solving cost rides on the report's own task rows; grading cost
   // lives on the grade row for the same experiment and is joined by task_id.
   const gradeRow = useMemo(
-    () => grades.find((g) => g.experiment_id === meta?.experiment_id),
+    () => experimentGradeFor(grades, meta?.experiment_id),
     [grades, meta],
   )
   const gradingCosts = useMemo(() => {
