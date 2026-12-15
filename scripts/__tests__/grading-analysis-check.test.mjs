@@ -16,7 +16,13 @@ import {
   hideRulesOf,
   renderSummary,
 } from '../check-grading-analysis.mjs'
-import { experimentGradeFor, isHiddenGrade } from '../../src/lib/officialFilter.ts'
+import {
+  derivedSourceFor,
+  experimentGradeFor,
+  hiddenGradeReason,
+  isHiddenGrade,
+  successorGradeFor,
+} from '../../src/lib/officialFilter.ts'
 
 const OFFICIAL_EXP003 =
   'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2'
@@ -95,6 +101,38 @@ test('experimentGradeFor prefers a visible grade and falls back to the first hid
   assert.equal(experimentGradeFor(hiddenFirst, 'exp003'), undefined)
   assert.equal(experimentGradeFor(hiddenFirst, undefined), undefined)
   assert.equal(experimentGradeFor([], EXP003), undefined)
+})
+
+test('the grade page names the rule that hides a grade, and only for hidden grades', () => {
+  const V1 = `${EXP003}__gpt-5_4-hybrid__11e7900__v1`
+  const entries = [
+    grade('dummy_gpt5_baseline', { is_dummy: true, grade_status: 'legacy_dummy' }),
+    grade('exp998_smoke_baseline_sample__judge_gpt-5_4__rubric_v2_tools'),
+    grade(RETIRED_EXP003),
+    grade('exp037_sol_first25__judge_gpt-5_6-sol__exp037_v2_sol_max__cfg_762dc4040b4b5ba8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_a996421bd618fbc3ccb200b9486423c6be91de4f__src_87edec6c804a433a__v2.2'),
+    grade('exp050_x__judge_y', { coverage: { grade_tasks: 3, corpus_tasks: 220, is_partial_corpus: true } }),
+    grade(V1),
+    grade(`${V1}__v2sm`),
+    grade(OFFICIAL_EXP003),
+    grade('exp050_x__judge_y__complete'),
+  ]
+  assert.deepEqual(entries.map(hiddenGradeReason), [
+    'demo', 'smoke', 'superseded', 'composed_part', 'partial', 'legacy', 'derived', null, null,
+  ])
+  for (const g of entries) assert.equal(hiddenGradeReason(g) !== null, isHiddenGrade(g), g.id)
+})
+
+test('a superseded grade links its visible successor; a derived one its source', () => {
+  const V1 = `${EXP003}__gpt-5_4-hybrid__11e7900__v1`
+  const entries = [grade(RETIRED_EXP003), grade(OFFICIAL_EXP003), grade(V1), grade(`${V1}__v2sm`)]
+  assert.equal(successorGradeFor(entries[0], entries)?.id, OFFICIAL_EXP003)
+  // Only a visible grade can be the successor, and a grade is not its own.
+  assert.equal(successorGradeFor(entries[0], [entries[0]]), undefined)
+  assert.equal(successorGradeFor(entries[1], entries), undefined)
+  // No `__src_` part, no same-run successor.
+  assert.equal(successorGradeFor(entries[2], entries), undefined)
+  assert.equal(derivedSourceFor(entries[3], entries)?.id, V1)
+  assert.equal(derivedSourceFor(entries[2], entries), undefined)
 })
 
 test('analyses and ledgers must belong to a grade, by stem or by the sha256 fallback', () => {

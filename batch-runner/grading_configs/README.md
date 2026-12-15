@@ -91,6 +91,10 @@ The read-only baseline analysis used tracked payload
 `data/grades/exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4-mini__rubric_v2_tools_mini.json`
 (SHA-256
 `b5cbb6a80c776b458f99f007841a946c1c5f9ec8bf60be052500713dd6f13570`).
+That hash is the file as it was analysed. #188 (2026-08-21) later backfilled
+`summary.wow` in it, so the tracked file now hashes to
+`eb046f77548779dcffdf100cff553fc3b365bbf899a9575a03abbdd7c8e01394`; no task,
+item or verdict field moved, so the counts below still hold.
 It contains 355 `judge_error` items. Of those, 100 were score-included zeros
 across 53 tasks: 61 `final_json_parse_failed`, 31 `empty_final_text`, five
 `RateLimitError`, and three content-policy `BadRequestError` items. The other
@@ -189,7 +193,8 @@ The tasks were selected by targetable score-included mini errors, not by score.
 The baseline payload is
 `data/grades/exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4-mini__rubric_v2_tools_mini.json`
 (SHA-256
-`b5cbb6a80c776b458f99f007841a946c1c5f9ec8bf60be052500713dd6f13570`).
+`b5cbb6a80c776b458f99f007841a946c1c5f9ec8bf60be052500713dd6f13570`, the
+content before #188; `eb046f77…` since, with the same task rows).
 
 | task | final JSON parse | empty final text | targetable | visual | audio | main calls | main latency |
 |---|---:|---:|---:|---:|---:|---:|---:|

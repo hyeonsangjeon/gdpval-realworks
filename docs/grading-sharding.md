@@ -527,10 +527,13 @@ nothing, the sharding code does not run at all.** If you do need to roll back:
 # (a) revert the whole feature
 git revert -m 1 a42414aea3c569f00c62e8b083aa67724bcbf093
 
-# (b) clear out only the slices in the warehouse (leaves the final file alone)
-git rm -r data/grades/_shards/
-git commit -m "chore(grading): drop shard partials"
 ```
+
+Do **not** delete `data/grades/_shards/`. The slices are published evidence:
+tests in `batch-runner/tests/` and `scripts/__tests__/` read them (ledger
+pointers, cost receipts, shard merge round trips), so removing them turns CI
+red, and a published grade and its parts are never deleted or moved. Reverting
+the feature (a) leaves them where they are.
 
 ---
 

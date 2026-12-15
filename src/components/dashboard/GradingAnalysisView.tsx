@@ -17,6 +17,7 @@ import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
 import { fmtPct } from '../../lib/format'
 import { gradesForAggregate, isHiddenGrade, isOfficialGrade } from '../../lib/officialFilter'
 import { roleLabel, shortPartId } from '../../lib/composedReport'
+import { scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -59,6 +60,9 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
     () => (debug ? allGrades : allGrades.filter((g) => !isHiddenGrade(g))),
     [allGrades, debug],
   )
+  // Cards that grade the same tasks but count different ones read as a
+  // ranking unless they say otherwise.
+  const subsetNotes = useMemo(() => sharedTaskSetNotes(grades), [grades])
 
   const chartTooltip = {
     contentStyle: {
@@ -208,7 +212,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       {/* ─── 0. Summary Cards per experiment ─── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {grades.map((g, i) => (
-          <GradeOverviewCard key={g.id} grade={g} color={GRADE_EXP_COLORS[i % GRADE_EXP_COLORS.length]} onNavigate={() => navigate(`/grades/${g.id}`)} />
+          <GradeOverviewCard key={g.id} grade={g} color={GRADE_EXP_COLORS[i % GRADE_EXP_COLORS.length]} subsetNote={subsetNotes.get(g.id)} onNavigate={() => navigate(`/grades/${g.id}`)} />
         ))}
       </div>
 
@@ -351,8 +355,15 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 }
 
 /* ─── GradeOverviewCard ─── */
-function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; color: string; onNavigate: () => void }) {
+function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: GradeResult; color: string; subsetNote?: string; onNavigate: () => void }) {
   const s = grade.summary
+  const basisNote = scoreBasisNote(grade)
+  // A partial grade's own rows are all it has, so `graded/total` read 1/1,
+  // 3/3, 10/10 on runs that covered 1, 3 and 10 of 220 tasks.
+  const gradedOf =
+    grade.coverage?.is_partial_corpus && grade.coverage.corpus_tasks
+      ? grade.coverage.corpus_tasks
+      : s.total_tasks
   const isLegacyDummy = grade.grade_status === 'legacy_dummy'
   const isOfficial = isOfficialGrade(grade)
   const wow = grade.summary_v1?.wow
@@ -376,7 +387,7 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
     wow?.item_counts?.judge_items,
   )
   const stats = [
-    { icon: Target, label: 'Graded', value: `${s.graded_tasks}/${s.total_tasks}`, color: 'text-blue-400 bg-blue-500/10' },
+    { icon: Target, label: 'Graded', value: `${s.graded_tasks}/${gradedOf}`, color: 'text-blue-400 bg-blue-500/10' },
     { icon: Award, label: NEAR_PERFECT_SHORT, value: s.perfect_score, color: 'text-emerald-400 bg-emerald-500/10' },
     { icon: BarChart3, label: 'Partial', value: s.partial_score, color: 'text-amber-400 bg-amber-500/10' },
     { icon: XCircle, label: NEAR_ZERO_SHORT, value: s.zero_score, color: 'text-red-400 bg-red-500/10' },
@@ -472,6 +483,17 @@ function GradeOverviewCard({ grade, color, onNavigate }: { grade: GradeResult; c
             {s.ci_pct && <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end">± {s.ci_pct}% CI <InfoTooltip content={tooltipTexts.grading.ci} position="left" /></p>}
           </div>
         </div>
+
+        {(basisNote || subsetNote) && (
+          <div className="text-[10px] leading-snug mb-2 space-y-0.5">
+            {basisNote && (
+              <p className="text-dash-text-faint" data-testid="grade-card-score-basis">{basisNote}</p>
+            )}
+            {subsetNote && (
+              <p className="text-amber-600 dark:text-amber-300/80" data-testid="grade-card-subset-note">{subsetNote}</p>
+            )}
+          </div>
+        )}
 
         {/* Mini-health pills (graded_v1 only) */}
         {grade.grade_status === 'graded_v1' && wow && (

@@ -1163,6 +1163,24 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-15: Each Grading Analysis card says how its score was counted (audit item C2). The headline averages the
+  rows without an error, and that differs by run: exp003's 57.30 averages all 220 tasks with 23 the judge never saw
+  counted as 0, while exp035's 81.07 averages 142 of 220 and leaves 78 out (52.32 on exp003's base, so the order
+  reverses). A second line marks cards that grade the same tasks but do not all count the same ones: exp003, exp035
+  and exp042 over 220 tasks, and the five 5-task cards (exp036, exp043-exp046), where each leaves out
+  02aa1805 or 0818571f. Both lines come from `src/lib/scoreBasis.js` and are tested in the deploy gate
+  (`score-basis.test.mjs`). Wording only; no score changes.
+- 2026-12-15: A grade page that the Grading Analysis tab leaves out says why (audit item C3): superseded, with a
+  link to the visible grade of the same run where there is one; partial, as tasks covered of the corpus (1/220,
+  3/220, 10/220); derived (`__v2sm`), with a link to its source and a note that its judge-call and cost figures are
+  the source's; legacy exp003 naming; smoke; diagnostic. The reason comes from `hiddenGradeReason` in
+  `src/lib/officialFilter.ts`, which applies the rules of `isHiddenGrade` in the same order; a deploy-gate test
+  checks that every rule `isHiddenGrade` calls appears in it, and that `isHiddenGrade` still calls `isDemoGrade`,
+  `isPartialCorpusGrade`, `isLegacyExp003`, `isSupersededGrade` and `isComposedPartGrade` (C8). The demo sample
+  and the Sol stage parts keep their existing banners.
+- 2026-12-15: `data/grades/README.md`: what writes and reads each subfolder, the `grade__<sha256>.analysis.md`
+  filename fallback, why the smoke, legacy and demo grades stay, the rule that a published grade is never deleted or
+  moved, and the source and MIT licence of `dummy_gpt5_baseline.json` (audit item C7).
 - 2026-12-15: `grading-analysis-check.yml` and `scripts/check-grading-analysis.mjs`, a warn-only audit of the
   Grading Analysis tab. On every change to `data/grades/` or the hide rules it prints which rule hides each index
   entry and warns when two default-visible cards share a label or an experiment, when a top-level analysis or ledger
@@ -1273,7 +1291,28 @@ entries land under a fresh dated heading the day they merge to `main`.
   separate log/JUnit hashes and synthetic limits. Task3 remains uncertain and
   nonretryable; no prior receipt or finite right is reset.
 
+### Removed
+
+- 2026-12-15: `src/components/GradesSummary.tsx`, which nothing imported (C10). `grade-provenance.test.mjs` no
+  longer lists it as a render site.
+
 ### Fixed
+
+- 2026-12-15: Under `?debug=1`, partial grade cards read `1/1`, `3/3` and `10/10` in their Graded box, the grade's
+  own rows over themselves. They now read `1/220`, `3/220` and `10/220`, the tasks graded of the corpus (C3).
+- 2026-12-15: `docs/grading-sharding.md` and its Korean twin no longer tell readers to `git rm -r
+  data/grades/_shards/`. Tests read those slices, so deleting them turns CI red, and published grades and their
+  parts are never deleted or moved (C5).
+- 2026-12-15: Stale comments and docs (C6). The "nineteen" grade-file counts in `src/types/grade.ts`,
+  `src/components/wow/rateReading.ts` and `src/components/grades/consistencyReading.ts` are recounted (sixteen of
+  thirty files are schema 1.0 or 1.1; thirty of the thirty-one indexed grades print 100.0% agreement).
+  `batch-runner/grading_configs/README.md` notes that the `gpt-5.4-mini` payload it analysed (`b5cbb6a8…`) has
+  hashed to `eb046f77…` since #188 backfilled `summary.wow`. `PR3_EXP003_REVALIDATION.md` names the 2026-08-19
+  Sol grade by its `src_1c967673…` part, because the pattern it gave now matches the 2026-08-23 regrade too.
+  Correction to the 2026-08 entry on the "Perfect (100%)" band below: the two rows it cites are not in a
+  `…judge_gpt-5_4-hybrid` grade. Task `476db143` scored 99.77% in the 2026-08-19 `gpt-5.6-sol` grade
+  (`src_1c967673eb8081a6`) and task `0e386e32` scored 0.9% in the 2026-08-23 one (`src_595c7254caf8fbd7`); the
+  `gpt-5.4-hybrid` grade holds 100.0% and 1.28% for them. The entry is left as written.
 
 - 2026-12-15: An experiment page reads the grade the Grading Analysis tab shows. `resolveScope` and `gradeRow` in
   `src/pages/ExperimentDetail.tsx` took the first grade of the experiment in file order, which for exp003 was a

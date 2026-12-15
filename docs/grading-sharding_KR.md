@@ -422,10 +422,12 @@ GitHub Actions에서는 항상 `$GITHUB_WORKSPACE/batch-runner`로 고정되므�
 # (가) 기능 전체를 되돌리기
 git revert -m 1 a42414aea3c569f00c62e8b083aa67724bcbf093
 
-# (나) 창고에 쌓인 조각만 치우기 (최종본은 그대로 둡니다)
-git rm -r data/grades/_shards/
-git commit -m "chore(grading): drop shard partials"
 ```
+
+`data/grades/_shards/`는 **지우지 마세요.** 이 조각들은 발행된 근거 자료입니다.
+`batch-runner/tests/`와 `scripts/__tests__/`의 테스트가 이 파일들을 읽기 때문에
+(원장 포인터, 비용 영수증, 샤드 병합 왕복 검사) 지우면 CI가 실패합니다. 발행된
+채점과 그 조각은 지우거나 옮기지 않습니다. 기능을 되돌려도(가) 조각은 그대로 둡니다.
 
 ---
 

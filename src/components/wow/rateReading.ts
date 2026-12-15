@@ -208,8 +208,8 @@ export interface ErrorRateReading {
  * correctly printed `—`. The aggregator does emit that state: schema 1.0–1.2 is
  * checked by `validateHistoricalHeadline`, which reads six `openai_compat` keys
  * and never looks at `wow` at all, and `aggregate-grades.mjs` then publishes
- * `summary.wow || {}`. Sixteen of the nineteen published grade files are 1.0 or
- * 1.1. All sixteen carry a numeric rate today, so no page renders the green
+ * `summary.wow || {}`. Sixteen of the thirty published grade files (2026-12-15)
+ * are 1.0 or 1.1. All sixteen carry a numeric rate today, so no page renders the green
  * pill right now; the guard that keeps it that way did not exist for them.
  *
  * An error rate inverts the polarity that makes `readWowRate` safe to reuse.
