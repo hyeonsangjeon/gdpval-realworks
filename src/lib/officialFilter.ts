@@ -147,6 +147,76 @@ export function isHiddenGrade(g: GradeResult): boolean {
   )
 }
 
+/** Why the default view hides a grade. See `hiddenGradeReason`. */
+export type HiddenGradeReason =
+  | 'demo'
+  | 'smoke'
+  | 'diagnostic'
+  | 'superseded'
+  | 'composed_part'
+  | 'partial'
+  | 'derived'
+  | 'legacy'
+
+/**
+ * True for a grade recomputed from another grade's rows without new judge
+ * calls (`…__v2sm`). Its judge-call and cost figures are copies of the
+ * source's, so they are never its own and never belong in a total.
+ */
+export function isDerivedGrade(g: Pick<GradeResult, 'id'>): boolean {
+  return g.id.endsWith('__v2sm')
+}
+
+/**
+ * The first rule that hides `g`, in the order `isHiddenGrade` applies them, or
+ * `null` when the default view shows it. The grade page names this rule, so a
+ * reader who lands on a hidden grade by link learns why the tab leaves it out.
+ * It must call every rule `isHiddenGrade` calls; official-filter.test.mjs
+ * compares the two bodies.
+ */
+export function hiddenGradeReason(g: GradeResult): HiddenGradeReason | null {
+  if (isOfficialGrade(g)) return null
+  if (isDemoGrade(g)) return 'demo'
+  if (isSmokeId(g.experiment_id) || isSmokeId(g.id)) return 'smoke'
+  if (isHiddenDiagnosticExperimentId(g.experiment_id) || isHiddenDiagnosticExperimentId(g.id)) {
+    return 'diagnostic'
+  }
+  if (isSupersededGrade(g)) return 'superseded'
+  if (isComposedPartGrade(g)) return 'composed_part'
+  if (isPartialCorpusGrade(g)) return 'partial'
+  if (isLegacyExp003(g)) return isDerivedGrade(g) ? 'derived' : 'legacy'
+  return null
+}
+
+/**
+ * The visible grade that replaced a superseded one: same experiment, judge,
+ * config, rubric and inference, differing only in the `__src_<hash>` part of
+ * the id (the grader source). `undefined` when no such grade is on screen, as
+ * for the `gpt-5.4` grades retired in favour of a different judge.
+ */
+export function successorGradeFor<T extends GradeResult>(
+  g: Pick<GradeResult, 'id'>,
+  grades: readonly T[],
+): T | undefined {
+  const key = g.id.replace(/__src_[0-9a-f]+/i, '')
+  if (key === g.id) return undefined
+  return grades.find(
+    (o) => o.id !== g.id && o.id.replace(/__src_[0-9a-f]+/i, '') === key && !isHiddenGrade(o),
+  )
+}
+
+/**
+ * The grade a derived (`…__v2sm`) grade was recomputed from, if published.
+ */
+export function derivedSourceFor<T extends GradeResult>(
+  g: Pick<GradeResult, 'id'>,
+  grades: readonly T[],
+): T | undefined {
+  if (!isDerivedGrade(g)) return undefined
+  const sourceId = g.id.slice(0, -'__v2sm'.length)
+  return grades.find((o) => o.id === sourceId)
+}
+
 /**
  * The one grade an experiment page reads for its experiment: the first grade
  * of that experiment the default view shows, or, when every grade of it is

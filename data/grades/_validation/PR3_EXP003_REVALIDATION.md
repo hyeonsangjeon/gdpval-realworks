@@ -32,15 +32,19 @@ Only the grader differs.
 
 | label | file |
 |---|---|
-| v2 sol | `exp003_…__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325ee…__v2.2.json` |
+| v2 sol | `exp003_…__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325ee…__src_1c967673…__v2.2.json` |
 | v1 mini | `exp003_…__gpt-5_4-mini__11e7900__v1.json` |
 | v1 hybrid | `exp003_…__gpt-5_4-hybrid__11e7900__v1.json` |
+
+This report was written on 2026-08-22, so "v2 sol" is the 2026-08-19 grade
+(`src_1c967673…`). The 2026-08-23 regrade (`src_595c7254…`) has the same name up
+to the `src_` part; a pattern without it now matches both files.
 
 Regenerate the raw stratification with:
 
 ```bash
 python3 scripts/stratify_critical_gap_v2.py \
-  data/grades/exp003_…__judge_gpt-5_6-sol__…__v2.2.json \
+  data/grades/exp003_…__judge_gpt-5_6-sol__…__src_1c967673…__v2.2.json \
   data/grades/exp003_…__gpt-5_4-mini__11e7900__v1.json \
   --out-md /tmp/strat.md --out-json /tmp/strat.json
 ```

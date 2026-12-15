@@ -107,12 +107,12 @@ test('a sidecar-backed grade reaches the dashboard unbadged', () => {
 });
 
 test('every grade render site reads the shared predicate, not a bare literal', async () => {
-  // Three components surface `legacy_dummy` today; each must surface this too,
-  // and none may re-spell the status string, or a future rename to the enum
-  // would silently stop badging one of them.
+  // Two components surface `legacy_dummy` today (a third, GradesSummary.tsx,
+  // was deleted as unused on 2026-12-15); each must surface this too, and none
+  // may re-spell the status string, or a future rename to the enum would
+  // silently stop badging one of them.
   const sites = [
     'src/pages/GradeDetail.tsx',
-    'src/components/GradesSummary.tsx',
     'src/components/dashboard/GradingAnalysisView.tsx',
   ];
 
@@ -257,7 +257,6 @@ test('every grade render site passes the experiment id to the notice', async () 
   // The badge picks the GHCP copy from the experiment id; a site that forgets
   // to pass it would show the Azure AI copy on a GitHub Copilot row.
   const badgeSites = [
-    'src/components/GradesSummary.tsx',
     'src/components/dashboard/GradingAnalysisView.tsx',
   ];
   for (const site of badgeSites) {

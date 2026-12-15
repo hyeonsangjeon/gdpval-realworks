@@ -284,7 +284,7 @@ export interface RubricSeverityPoint {
  * than a hedge. `aggregate-grades.mjs` publishes `summary.wow || {}`, and only
  * schema 1.3+ is checked for the block at all: `validateHistoricalHeadline`,
  * which guards 1.0–1.2, reads six `openai_compat` keys and never looks at `wow`.
- * Sixteen of the nineteen published grade files are 1.0 or 1.1. Declaring these
+ * Sixteen of the thirty published grade files (2026-12-15) are 1.0 or 1.1. Declaring these
  * `number` told every reader the fields were always there, and that is how a
  * `(rate ?? 0) > 0.05` comparison came to paint an unmeasured error rate the
  * green this dashboard uses for a healthy run. Read them through

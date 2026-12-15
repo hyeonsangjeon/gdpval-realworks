@@ -14,8 +14,11 @@
  * every task was judged exactly once, every graded task landed in `agree` and
  * the panel announced **100.0% Agree / 0.0% Disagree** — a unanimity among
  * graders who were never asked the same question. Measured over this
- * repository's own published grades: **eighteen of nineteen runs** print
- * `100.0%` today, and in all eighteen not one task carries a second score.
+ * repository's own published grades: **thirty of the thirty-one grades** the
+ * dashboard indexes print `100.0%` (recounted 2026-12-15; it was eighteen of
+ * nineteen when this was written), and in all thirty not one task carries a
+ * second score. The exception is the demo sample, the one payload with several
+ * judgements per task.
  *
  * The producer says so itself. `scripts/aggregate-grades.mjs` writes
  * `num_grades: 1, scores: [avgScore]` for every scored task, and documents
@@ -24,7 +27,8 @@
  * in this repository yet.
  *
  * Three sibling surfaces already got this right — `GradingAnalysisView` and
- * `GradesSummary` were guarded behind `inconsistent_grades > 0` by an earlier
+ * `GradesSummary` (a component since deleted as unused) were guarded behind
+ * `inconsistent_grades > 0` by an earlier
  * change that `CHANGELOG.md` records as *"(i.e., Phase B multi-judge runs)"*,
  * and `GradeDetail` itself requires `scores.length > 1` in both its task filter
  * and its per-row badge. This panel, twenty-two lines above the first of those,

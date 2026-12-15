@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   ShieldAlert,
   Info,
+  EyeOff,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import {
@@ -36,6 +37,7 @@ import ZeroReasonBreakdown from '../components/ZeroReasonBreakdown'
 import { useGrades, TaskGrade } from '../hooks/useGrades'
 import type { CompositeGrade } from '../hooks/useGrades'
 import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
+import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../lib/officialFilter'
 import { REPO_BLOB_MAIN, roleLabel, shortPartId } from '../lib/composedReport'
 import type { GradeSummaryV1, TaskGradeV1, SelectionOutcome } from '../types/grade'
 import {
@@ -273,6 +275,11 @@ function GradeDetail() {
   // one: each says what it is, and links the other.
   const composite = grade.composite
   const owner = composedEntryOfGradeId(grade.id)
+  // Why the Grading Analysis tab leaves this grade out. The demo and
+  // composed-part cases already have their own banners above and below.
+  const hiddenReason = hiddenGradeReason(grade)
+  const successor = hiddenReason === 'superseded' ? successorGradeFor(grade, grades) : undefined
+  const derivedSource = hiddenReason === 'derived' ? derivedSourceFor(grade, grades) : undefined
   const selection = grade.summary_v1?.selection ?? composite?.selection
   // Why the unevaluated tasks are unevaluated, from each error row's outcome.
   // Null unless every error row names one, so the sentence never claims a
@@ -324,6 +331,48 @@ function GradeDetail() {
             <div className="mb-3 inline-flex items-center gap-2 bg-zinc-500/10 text-zinc-300 border border-zinc-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <BookOpen className="h-4 w-4" />
               Legacy demo grades — this card shows demonstration data, not a real LLM-judge run.
+            </div>
+          )}
+          {hiddenReason && hiddenReason !== 'demo' && hiddenReason !== 'composed_part' && (
+            <div
+              className="mb-3 flex items-start gap-2 bg-zinc-500/10 text-zinc-700 dark:text-zinc-200 border border-zinc-500/30 px-3 py-1.5 rounded-md text-sm"
+              data-testid="grade-hidden-reason"
+              data-reason={hiddenReason}
+            >
+              <EyeOff className="h-4 w-4 mt-0.5 flex-shrink-0" />
+              <span>
+                <span className="font-semibold">Not on the Grading Analysis tab.</span>{' '}
+                {hiddenReason === 'superseded' && (successor ? (
+                  <>
+                    A later grade of the same run, with the same judge and rubric, replaced this one:{' '}
+                    <Link to={`/grades/${successor.id}`} className="underline font-mono break-all">{successor.id}</Link>.
+                  </>
+                ) : (
+                  <>A later grade replaced this one. It stays here as a record.</>
+                ))}
+                {hiddenReason === 'partial' && (
+                  <>
+                    This grade covers {grade.coverage?.grade_tasks ?? grade.tasks.length} of{' '}
+                    {grade.coverage?.corpus_tasks ?? '?'} tasks, so it is a partial run, not a result.
+                  </>
+                )}
+                {hiddenReason === 'derived' && (
+                  <>
+                    This grade was recomputed from{' '}
+                    {derivedSource ? (
+                      <Link to={`/grades/${derivedSource.id}`} className="underline font-mono break-all">{derivedSource.id}</Link>
+                    ) : (
+                      'an earlier grade'
+                    )}{' '}
+                    without new judge calls. Its judge-call and cost figures are that grade's, not its own.
+                  </>
+                )}
+                {hiddenReason === 'legacy' && (
+                  <>An early exp003 grade under the old file naming, kept as a record.</>
+                )}
+                {hiddenReason === 'smoke' && <>A smoke test, not a result.</>}
+                {hiddenReason === 'diagnostic' && <>A diagnostic run, not a result.</>}
+              </span>
             </div>
           )}
           {provenanceNotice?.kind === 'ghcp-route' && (

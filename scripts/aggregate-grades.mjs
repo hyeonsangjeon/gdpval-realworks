@@ -1258,7 +1258,7 @@ function processV1GradesFile(
       // in practice only a real number arrives here. The fall-through is still
       // written as null rather than 0 because it is the last thing between a
       // missing value and the dashboard, and every consumer of this field —
-      // GradesSummary, GradingAnalysisView, GradeDetail — already renders null
+      // GradingAnalysisView, GradeDetail — already renders null
       // as an em dash. A zero would be indistinguishable from a run that
       // genuinely scored nothing.
       avg_score_pct: typeof openaiCompat.avg_score_pct === 'number'

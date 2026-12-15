@@ -354,6 +354,48 @@ test('isHiddenGrade applies the composed-part list', () => {
   assert.match(body, /isComposedPartGrade\(g\)/)
 })
 
+test('isHiddenGrade keeps every hide rule, and hiddenGradeReason names each one', () => {
+  // idx 1-4 of the index (the exp003 gpt-5.4 v1 grades) stay hidden by
+  // isLegacyExp003's name pattern alone, the demo sample by isDemoGrade alone,
+  // and the 1-, 3- and 10-task preflights by isPartialCorpusGrade alone.
+  // Dropping one of those calls would put the grade back on the default tab
+  // with nothing else to catch it. The grade page names the rule through
+  // hiddenGradeReason, which has to apply the same rules, so every predicate
+  // call in isHiddenGrade must also appear there.
+  const source = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'lib', 'officialFilter.ts'),
+    'utf8',
+  )
+  const bodyOf = (signature) => {
+    const start = source.indexOf(signature)
+    assert.ok(start >= 0, `${signature} is gone from officialFilter.ts`)
+    // From the opening brace, so the signature's own name is not a "call".
+    return source.slice(source.indexOf('{', start), source.indexOf('\n}\n', start))
+  }
+  const hidden = bodyOf('export function isHiddenGrade(')
+  for (const rule of [
+    'isDemoGrade(g)',
+    'isPartialCorpusGrade(g)',
+    'isLegacyExp003(g)',
+    'isSupersededGrade(g)',
+    'isComposedPartGrade(g)',
+  ]) {
+    assert.ok(hidden.includes(rule), `isHiddenGrade no longer calls ${rule}`)
+  }
+  const reason = bodyOf('export function hiddenGradeReason(')
+  const calls = new Set(hidden.match(/\bis[A-Z]\w*\([^)]*\)/g))
+  assert.ok(calls.size >= 9, `expected the nine hide-rule calls, found ${calls.size}`)
+  for (const call of calls) {
+    assert.ok(reason.includes(call), `hiddenGradeReason does not apply ${call}`)
+  }
+
+  const page = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'pages', 'GradeDetail.tsx'),
+    'utf8',
+  )
+  assert.match(page, /hiddenGradeReason\(grade\)/)
+})
+
 test('the composed-entry test runs in CI', () => {
   const pkg = JSON.parse(readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'package.json'),
