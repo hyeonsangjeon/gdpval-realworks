@@ -206,8 +206,16 @@ export interface GradeResult {
   composite?: CompositeGrade
 }
 
+/**
+ * One row of `grades-index.json`: a grade without its item rows (`tasks_v1`),
+ * which only the grade's own page reads — from `generated/grades/<id>.json`,
+ * through useGradeDetail. Reading `.tasks_v1` off a row is a type error, so
+ * nothing can quietly depend on a field the index no longer carries.
+ */
+export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>
+
 export function useGrades() {
-  const [grades, setGrades] = useState<GradeResult[]>([])
+  const [grades, setGrades] = useState<GradeIndexRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -215,7 +223,7 @@ export function useGrades() {
     fetch(`${import.meta.env.BASE_URL}generated/grades-index.json?t=${Date.now()}`)
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to fetch grades: ${res.status}`)
-        return res.json() as Promise<GradeResult[]>
+        return res.json() as Promise<GradeIndexRow[]>
       })
       .then((data) => {
         setGrades(data)

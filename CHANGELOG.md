@@ -13,6 +13,20 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-16: `grades-index.json` no longer carries `tasks_v1`, the per-item rubric rows, which were
+  97% of it: 157 MB (14.1 MB gzipped), fetched uncached by the Grading Analysis tab, every experiment
+  page and every grade page. It is now about 3 MB (0.2 MB gzipped). Each grade's whole record was
+  already written to `generated/grades/<id>.json` and read by nothing; `/grades/:gradeId` now reads
+  it (`src/hooks/useGradeDetail.ts`), after the index says the grade exists. The tab and the
+  experiment page never read `tasks_v1` and are unchanged. `indexRowOf` in
+  `scripts/aggregate-grades.mjs` makes a row from a record; the gated
+  `an-index-row-is-not-the-whole-grade.test.mjs` checks every row equals its file without
+  `tasks_v1`, field for field, and that the index stays under 16 MiB. Audit item C9.
+- 2026-12-16: OFFICIAL now marks the current grade of every run that attempted all 220 tasks (owner,
+  2026-12-15): exp035 (Codex on Foundry, gpt-5.4; 142 of 220 scored, 81.07%) and the composed
+  GPT-5.6 Sol card exp042 (213 of 220, 86.46%) join exp003 in `OFFICIAL_GRADE_IDS`. Official is not
+  a ranking: the three cards count different sets of tasks, and each says how. The gated index test
+  checks every official id is a visible 220-task grade. Audit question Q4.
 - 2026-12-15: The Grading Analysis tab shows one exp003 card. The 2026-08-19 `gpt-5.6-sol` grade
   (`src_1c967673eb8081a6`, 215/220, 57.49%) moved from `OFFICIAL_GRADE_IDS` to `SUPERSEDED_GRADE_IDS` in
   `src/lib/officialExperimentScope.js`. It had been kept on screen as the A/B comparator of the 2026-08-23 grade

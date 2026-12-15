@@ -367,6 +367,23 @@ async function composedEntry(browser, base) {
     assert.ok(footnote.includes('1 task counts toward the headline average'), footnote)
     assert.ok(footnote.includes('A further 7 are left out of the average'), footnote)
 
+    // 3b. C9: a grade page reads its item rows from its own file. The index
+    //     row (as lightCard serves it) has none, so "across ~N items" can only
+    //     come from generated/grades/<id>.json.
+    grades.list = [composite, ...exp036Cards]
+    const itemsOf = (record) => record.tasks_v1.reduce((n, t) => n + (Array.isArray(t.items) ? t.items.length : 0), 0)
+    const exp036Full = await readGenerated('grades', `${exp036Cards[0].id}.json`)
+    assert.equal('tasks_v1' in exp036Cards[0], false)
+    const expectedItems = itemsOf(exp036Full)
+    assert.ok(expectedItems > 0, 'the exp036 grade file has no item rows')
+    await page.goto(`${base}/grades/${exp036Cards[0].id}`)
+    await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} items`).first().waitFor()
+    await assertNoHangul(page, '/grades/<exp036>')
+    // Only the index says a grade exists: an id it does not list is not found,
+    // even before any grade file is asked for.
+    await page.goto(`${base}/grades/no-such-grade`)
+    await page.getByText('Grade result not found').waitFor()
+
     // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
     grades.list = [composite, ...partCards, ...exp036Cards]
     const titles = async (url) => {
