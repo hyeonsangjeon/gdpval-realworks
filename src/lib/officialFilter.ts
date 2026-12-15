@@ -37,6 +37,9 @@
  * Phase 7 (2026-12-15) retires the exp003 comparator. Both exp003 cards had the
  * same title and the same OFFICIAL badge and read as one result shown twice, so
  * the predecessor joins `SUPERSEDED_GRADE_IDS` and exp003 shows one card.
+ *
+ * The experiment page reads one grade per experiment through
+ * `experimentGradeFor`, so it reads the card this filter leaves on screen.
  */
 import type { GradeResult } from '../hooks/useGrades'
 import type { ExperimentEntry } from '../types/report'
@@ -142,6 +145,31 @@ export function isHiddenGrade(g: GradeResult): boolean {
     isPartialCorpusGrade(g) ||
     isLegacyExp003(g)
   )
+}
+
+/**
+ * The one grade an experiment page reads for its experiment: the first grade
+ * of that experiment the default view shows, or, when every grade of it is
+ * hidden (smoke runs, demo rows), the first one in index order.
+ *
+ * Index order is file order, and one experiment can have many grades: exp003
+ * has twelve, eleven of them hidden calibrations and retired runs. Taking the
+ * first match put a hidden `gpt-5.4` calibration grade behind the exp003 page
+ * while the Grading Analysis tab showed the `gpt-5.6-sol` result. Matching is on
+ * the exact experiment_id, never a prefix.
+ */
+export function experimentGradeFor<T extends GradeResult>(
+  grades: readonly T[],
+  experimentId: string | undefined,
+): T | undefined {
+  if (!experimentId) return undefined
+  let firstHidden: T | undefined
+  for (const g of grades) {
+    if (g.experiment_id !== experimentId) continue
+    if (!isHiddenGrade(g)) return g
+    firstHidden ??= g
+  }
+  return firstHidden
 }
 
 /**
