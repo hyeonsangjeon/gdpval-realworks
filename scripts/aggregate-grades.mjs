@@ -1317,6 +1317,24 @@ function processV1GradesFile(
   };
 }
 
+/**
+ * Fields only a grade's own page reads. `tasks_v1` (one row per rubric item)
+ * was 97% of `grades-index.json` — 157 MB that every tab, experiment page and
+ * grade page downloaded uncached to read summary fields. The index row drops
+ * them; `generated/grades/<id>.json` keeps the whole record, and
+ * `/grades/:gradeId` reads that file (src/hooks/useGradeDetail.ts).
+ */
+export const DETAIL_ONLY_FIELDS = Object.freeze(['tasks_v1']);
+
+/** The index row of a grade record: every field but DETAIL_ONLY_FIELDS, in order. */
+export function indexRowOf(record) {
+  const row = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!DETAIL_ONLY_FIELDS.includes(key)) row[key] = value;
+  }
+  return row;
+}
+
 export function processGradesFile(
   filePath,
   raw,
@@ -1855,10 +1873,10 @@ async function main() {
   await mkdir(PER_GRADE_DIR, { recursive: true });
   await writeFile(
     join(OUTPUT_DIR, 'grades-index.json'),
-    JSON.stringify(index, null, 2),
+    JSON.stringify(index.map(indexRowOf), null, 2),
   );
-  // Per-experiment full payloads (incl. tasks_v1 / summary_v1) — optional
-  // companion files for future detail routes; index file remains the contract.
+  // The whole record of each grade, `tasks_v1` included. The index row is this
+  // record without DETAIL_ONLY_FIELDS; `/grades/:gradeId` reads this file.
   for (const r of index) {
     await writeFile(
       join(PER_GRADE_DIR, `${r.id}.json`),

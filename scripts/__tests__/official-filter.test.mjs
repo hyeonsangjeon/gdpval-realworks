@@ -177,8 +177,26 @@ test('the former A/B comparator is retired, not deleted', () => {
   // `?debug=1` away and its page still resolves by URL.
   assert.equal(isSupersededGradeId(SOL_220_LEGACY), true)
   assert.equal(isOfficialGradeId(SOL_220_LEGACY), false)
-  // One official id: the current result, with no comparator beside it.
-  assert.equal(OFFICIAL_GRADE_IDS.size, 1)
+  // exp003 has one official id: the current result, with no comparator.
+  assert.deepEqual(
+    [...OFFICIAL_GRADE_IDS].filter((id) => id.startsWith('exp003_')),
+    [SOL_220_R1],
+  )
+})
+
+// ── what OFFICIAL means (owner, 2026-12-15) ────────────────────────────────
+// The current grade of each run that attempted all 220 tasks, and nothing
+// else. The built index checks each id is a visible 220-task grade
+// (an-index-row-is-not-the-whole-grade.test.mjs); this pins the list itself.
+
+const EXP035_FULL220 =
+  'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2'
+
+test('OFFICIAL is the three full-220 runs, and no 5-task comparison', () => {
+  assert.deepEqual([...OFFICIAL_GRADE_IDS], [SOL_220_R1, EXP035_FULL220, 'exp042_sol_full220'])
+  for (const id of OFFICIAL_GRADE_IDS) {
+    assert.doesNotMatch(id, /fixed5|_net5|_off5/, `${id} is a 5-task comparison`)
+  }
 })
 
 test('the retired comparator differs from the result in one variable only', () => {

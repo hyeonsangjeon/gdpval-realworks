@@ -98,6 +98,7 @@ src/
 ├── hooks/
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useGrades.ts               # Fetch grades-index.json
+│   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # Fetch prompt-architecture.json
 │   ├── useExperiments.ts          # Fetch experiments-index.json
 │   └── useIsMobile.ts             # Responsive breakpoint

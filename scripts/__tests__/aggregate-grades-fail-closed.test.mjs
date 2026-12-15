@@ -447,6 +447,16 @@ test('the real script still exits 0 and publishes when every file is readable', 
       ['exp-1.0', 'exp-second'],
     );
     assert.deepEqual(index.map((r) => r.summary.avg_score_pct), [61.5, 61.5]);
+    // C9: the index row leaves the item rows to the grade's own file.
+    for (const row of index) {
+      assert.equal('tasks_v1' in row, false, `${row.id}: the index row carries tasks_v1`);
+      const detail = JSON.parse(
+        await readFile(join(root, 'public', 'generated', 'grades', `${row.id}.json`), 'utf-8'),
+      );
+      assert.ok(Array.isArray(detail.tasks_v1) && detail.tasks_v1.length > 0, `${row.id}: no tasks_v1 in its file`);
+      const { tasks_v1: _items, ...rest } = detail;
+      assert.deepEqual(row, rest);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

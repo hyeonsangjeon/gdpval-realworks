@@ -98,6 +98,7 @@ src/
 ├── hooks/
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useGrades.ts               # grades-index.json 패치
+│   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # prompt-architecture.json 패치
 │   ├── useExperiments.ts          # experiments-index.json 패치
 │   └── useIsMobile.ts             # 반응형 브레이크포인트

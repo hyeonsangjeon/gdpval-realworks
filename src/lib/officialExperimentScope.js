@@ -46,7 +46,15 @@ export function isPartialCorpusGrade(grade) {
 
 /**
  * Grade ids published as official baselines — badged, and never hidden by any
- * rule. Add an id here when a run is promoted.
+ * rule.
+ *
+ * The rule (owner, 2026-12-15): OFFICIAL marks the current grade of a run that
+ * attempted all 220 benchmark tasks, and nothing else. A 5-task comparison, a
+ * partial cohort or a retired grade is never official. Official is not a
+ * ranking: each card says how its score was counted (src/lib/scoreBasis.js),
+ * and the three below count different sets of tasks. Add an id here when a
+ * new full-220 run is graded; the index test checks each one is a visible
+ * 220-task grade.
  */
 export const OFFICIAL_GRADE_IDS = new Set([
   // gpt-5.6-sol judge, 220 tasks, grader src_595c7254caf8fbd7 — the exp003
@@ -55,6 +63,15 @@ export const OFFICIAL_GRADE_IDS = new Set([
   // harness that decides what the judge is shown, which took judge_error from
   // 3.19% to 0.31% (311 harness-caused failures down to 8).
   'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2',
+  // gpt-5.6-sol judge, 220 tasks — exp035, gpt-5.4 through the Codex
+  // command-line tool on Foundry. Graded in nine shards (data/grades/_shards/);
+  // 142 of 220 tasks have a scored result. Official since 2026-12-15.
+  'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2',
+  // the composed GPT-5.6 Sol card: exp037 + exp039 + exp040, with exp041's
+  // retry of 10 tasks, read as one 220-task measurement (see
+  // COMPOSED_PART_GRADE_IDS below). 213 of 220 scored. Official since
+  // 2026-12-15.
+  'exp042_sol_full220',
 ])
 
 /**

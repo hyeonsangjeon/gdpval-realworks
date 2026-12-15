@@ -35,6 +35,7 @@ import {
 import Header from '../components/Header'
 import ZeroReasonBreakdown from '../components/ZeroReasonBreakdown'
 import { useGrades, TaskGrade } from '../hooks/useGrades'
+import { useGradeDetail } from '../hooks/useGradeDetail'
 import type { CompositeGrade } from '../hooks/useGrades'
 import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
 import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../lib/officialFilter'
@@ -147,7 +148,12 @@ function TermTooltip({ term, definition, className }: { term: string; definition
 function GradeDetail() {
   const { gradeId } = useParams()
   const { grades, loading } = useGrades()
-  const grade = grades.find((g) => g.id === gradeId)
+  // The index says whether the grade exists; its own file carries the item
+  // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
+  // found" meaning what it meant before: no such grade on this dashboard.
+  const indexed = grades.some((g) => g.id === gradeId)
+  const detail = useGradeDetail(indexed ? gradeId : undefined)
+  const grade = detail.status === 'ready' ? detail.grade : undefined
   const [taskFilter, setTaskFilter] = useState<TaskFilter>('all')
   const provenanceNotice = grade
     ? routeProvenanceNotice(
@@ -236,7 +242,7 @@ function GradeDetail() {
     })
   }, [grade, taskFilter])
 
-  if (loading) {
+  if (loading || (indexed && (detail.status === 'idle' || detail.status === 'loading'))) {
     return (
       <motion.div
         className="min-h-screen bg-background"
@@ -246,6 +252,28 @@ function GradeDetail() {
       >
         <Header />
         <div className="container mx-auto px-4 py-8 text-center text-muted-foreground">Loading...</div>
+      </motion.div>
+    )
+  }
+
+  if (detail.status === 'error') {
+    return (
+      <motion.div
+        className="min-h-screen bg-background"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+      >
+        <Header />
+        <div className="container mx-auto px-4 py-8">
+          <Link to="/" className="text-primary hover:underline inline-flex items-center gap-2">
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </Link>
+          <p className="mt-8 text-muted-foreground" data-testid="grade-load-error">
+            Could not load this grade&apos;s data. Reload the page to try again.
+          </p>
+        </div>
       </motion.div>
     )
   }
