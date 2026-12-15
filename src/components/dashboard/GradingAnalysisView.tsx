@@ -53,7 +53,8 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 
   // Phase 1: hide legacy demo + smoke grade cards from the default view.
   // `?debug=1` (passed from Dashboard) restores them. Display filter only —
-  // the grades-index JSON is untouched. exp003 grades never match.
+  // the grades-index JSON is untouched. Retired and partial exp003 grades
+  // match too; only the OFFICIAL exp003 grade stays.
   const grades = useMemo(
     () => (debug ? allGrades : allGrades.filter((g) => !isHiddenGrade(g))),
     [allGrades, debug],

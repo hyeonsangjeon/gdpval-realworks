@@ -146,3 +146,10 @@ Option A is the recommendation. The published rates are not wrong — they are
 what the rule of the day produced over honestly-recorded items, on two runs
 that no longer back any live claim. What was missing was a way to tell that
 from an actual accounting error, and that is now checked on every CI run.
+
+## Update, 2026-12-15
+
+The sol-vs-sol predecessor named in point 3 (`src_1c967673eb8081a6`) was retired
+from the default dashboard view on 2026-12-15, so the dashboard now treats one
+exp003 id as official: the sol-220 R1 result. Point 3 still holds: both runs
+recompute to the digit, and neither number changed.

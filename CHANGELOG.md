@@ -13,6 +13,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-15: The Grading Analysis tab shows one exp003 card. The 2026-08-19 `gpt-5.6-sol` grade
+  (`src_1c967673eb8081a6`, 215/220, 57.49%) moved from `OFFICIAL_GRADE_IDS` to `SUPERSEDED_GRADE_IDS` in
+  `src/lib/officialExperimentScope.js`. It had been kept on screen as the A/B comparator of the 2026-08-23 grade
+  (`src_595c7254caf8fbd7`, 220/220, 57.30%) since #205, but both cards carried the same title and the same OFFICIAL
+  badge and read as one result shown twice. The two runs share the judge, rubric, config and inference; the grader
+  fixes #189/#190/#195 between them scored the 5 tasks the older run refused and cut judge_error from 3.19% to 0.31%,
+  and the 0.19pp headline gap is inside judge re-run noise. This reverses #205's choice and replaces the "two runs"
+  line of the #185/#186/#205 entry below. Display only: the grade JSON, its shards, its analysis, its `/grades/<id>`
+  page and its `?debug=1` card all stay, and the Overall pie and Grading Errors panel no longer count it.
 - 2026-12-04: GHCP live host build: `ghcp-ahp-live-fixed5.yml` ran five times before this change, all on 2026-11-30.
   Runs 46417124300 (rehearsal), 46418344555, 46440087303 and 46442104272 were served by agent host server 1.148.0
   (661626d0), launched by the pinned CLI 1.144.0 (2c33b50b), per their handshakes
@@ -1153,6 +1162,13 @@ entries land under a fresh dated heading the day they merge to `main`.
   grading; Task3 run `37756891578` remains uncertain, spent and nonretryable.
 
 ### Added
+
+- 2026-12-15: `grading-analysis-check.yml` and `scripts/check-grading-analysis.mjs`, a warn-only audit of the
+  Grading Analysis tab. On every change to `data/grades/` or the hide rules it prints which rule hides each index
+  entry and warns when two default-visible cards share a label or an experiment, when a top-level analysis or ledger
+  has no grade JSON, when `data/grades/` gains an unknown subfolder, when evidence that some tests skip without goes
+  missing, or when an experiment page would read a hidden grade. It never fails: the owner decided that this check
+  may warn but must never turn a deploy red, so it is not part of `deploy.yml` and every step continues on error.
 
 - Add an attempt-owned loopback observer for the five-task Foundry Sol pilot.
   Observe native HTTP forward attempts and allowlisted response-body `model`

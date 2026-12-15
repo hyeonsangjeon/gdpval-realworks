@@ -32,7 +32,8 @@ from scripts import judge_error_breakdown as jeb
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The sol-220 run that is badged OFFICIAL on the dashboard. Matched by its
+# The sol-220 run of 2026-08-19, badged OFFICIAL on the dashboard from #205
+# until it was retired as the A/B comparator on 2026-12-15. Matched by its
 # source-hash segment rather than the full stem, which also carries the config,
 # rubric and inference hashes and is 200 characters long.
 PUBLISHED_SRC = "src_1c967673eb8081a6"
