@@ -177,6 +177,10 @@ jobs:
         timeout-minutes: 8
         run: npm run test:failure-reason-browser:dist
 
+      - name: Verify trial scores in browser
+        timeout-minutes: 8
+        run: npm run test:trial-score-browser:dist
+
       - name: Verify dashboard build provenance in browser
         timeout-minutes: 8
         run: npm run test:build-provenance-browser:dist

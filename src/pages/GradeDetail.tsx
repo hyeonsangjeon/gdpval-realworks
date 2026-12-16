@@ -70,6 +70,7 @@ import {
   GHCP_ROUTE_PROVENANCE_HEADLINE,
   routeProvenanceNotice,
 } from '../lib/gradeProvenance.js'
+import { formatTrialScore, trialScoreTitle } from '../lib/trialScore.js'
 
 type TaskFilter =
   | 'all'
@@ -1240,7 +1241,9 @@ function TaskRow({ task, index, showPart = false }: { task: TaskGrade; index: nu
           {task.scores.map((score, si) => (
             <span
               key={si}
-              className={`inline-block w-6 h-6 rounded text-xs font-medium flex items-center justify-center ${
+              data-testid="trial-score"
+              title={trialScoreTitle(score, task.scores.length === 1 ? task.pct_exact : undefined)}
+              className={`inline-block min-w-6 h-6 px-1 rounded text-xs font-medium flex items-center justify-center ${
                 score === 1
                   ? 'bg-emerald-500/10 text-emerald-500'
                   : score === 0
@@ -1248,7 +1251,7 @@ function TaskRow({ task, index, showPart = false }: { task: TaskGrade; index: nu
                   : 'bg-amber-500/10 text-amber-500'
               }`}
             >
-              {score}
+              {formatTrialScore(score)}
             </span>
           ))}
           {isInconsistent && (
