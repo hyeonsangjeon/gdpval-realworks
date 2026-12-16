@@ -13,6 +13,19 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-16: The grade page's "Scores" badges show a trial score as a short number. They printed
+  the stored JavaScript number as is, which suits a legacy 0/1 grade but not an item-level grade,
+  whose trial score is its percent over 100: 97.18 arrived as 0.9718000000000001. 612 of the 3,017
+  trial-score badges on the 31 grade pages carried such noise (the exp042 composite repeats its
+  parts' rows); 159 were on screen by default, on 24 pages. `formatTrialScore` in
+  `src/lib/trialScore.js` keeps a whole score as one digit and gives a fraction two decimals,
+  rounded the way the Avg cell rounds, with more only when two would round it to 0 or 1. The hover
+  text gives the stored value and its percent; on a row the near-perfect or near-zero band
+  snapped, it gives the graded figure (`pct_exact`) instead of a 100% or 0% that never happened.
+  Display only: no grade file or generated index changes. The gated
+  `a-trial-score-is-not-float-noise.test.mjs` runs the formatter over every published trial score
+  and checks each single-trial badge against its Avg cell; a new browser step in `deploy.yml`'s
+  validate job opens every grade page and fails on any number with five or more decimals.
 - 2026-12-16: `grades-index.json` no longer carries `tasks_v1`, the per-item rubric rows, which were
   97% of it: 157 MB (14.1 MB gzipped), fetched uncached by the Grading Analysis tab, every experiment
   page and every grade page. It is now about 3 MB (0.2 MB gzipped). Each grade's whole record was
