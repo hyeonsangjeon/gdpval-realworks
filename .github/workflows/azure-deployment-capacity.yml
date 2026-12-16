@@ -41,6 +41,11 @@ on:
         required: false
         default: false
         type: boolean
+      placement_attempt:
+        description: 'Internal, set by placement-reroll: which placement of this same dispatch this is, 1 to 20; it rises each time the read lands outside Azure and is sent again. Leave 1.'
+        required: false
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -55,10 +60,79 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Read by placement-reroll below: azure, unknown or off-azure. Set by
+    # the first step, so it is there even when that step ends the job.
+    outputs:
+      placement: ${{ steps.placement.outputs.verdict }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
 
     steps:
+      # GitHub places ubuntu-24.04 jobs on AWS as well as on Azure (changelog
+      # 2026-10-28), and the Azure tenant's Conditional Access refuses an OIDC
+      # login from outside Azure (AADSTS53003), so a read placed on AWS
+      # stopped at Azure Login. This is batch-run.yml's guard (#810), its
+      # script unchanged: it runs first, before the checkout and before any
+      # credential reaches an environment. On AWS the job ends here, with
+      # nothing installed, used or written, and placement-reroll below sends
+      # the same dispatch again.
+      #
+      # Only an AWS answer stops the job: Amazon in DMI, or an AWS kernel when
+      # DMI names neither cloud. A runner that shows neither goes on, so a
+      # misreading can only end at Azure Login, as before.
+      - name: Refuse a runner outside Azure
+        id: placement
+        run: |
+          set -euo pipefail
+          # A GitHub re-run stops here, before any verdict, so placement-reroll
+          # stays skipped. Re-running a refused placement would start a second
+          # copy beside the one placement-reroll already sent, and Sol refuses
+          # re-runs anyway; every legitimate start is a fresh dispatch.
+          if [[ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]]; then
+            echo "::error::This is a re-run (attempt ${GITHUB_RUN_ATTEMPT}). Re-runs are refused. Look in the Actions list for the run placement-reroll already sent; if there is none, send a fresh dispatch with the same inputs."
+            exit 1
+          fi
+          # One line each, with any padding the firmware left trimmed.
+          dmi() {
+            local value=""
+            if [[ -r "/sys/class/dmi/id/$1" ]]; then
+              read -r value < "/sys/class/dmi/id/$1" || true
+            fi
+            printf '%s' "$value"
+          }
+          vendor="$(dmi sys_vendor)"
+          asset_tag="$(dmi chassis_asset_tag)"
+          kernel="$(uname -r)"
+          echo "[placement] sys_vendor='$vendor' chassis_asset_tag='$asset_tag' kernel='$kernel'"
+          # DMI first: it names the machine, while the kernel names the image.
+          # The kernel decides only when DMI shows neither cloud.
+          cloud=""
+          if [[ "$vendor" == "Microsoft Corporation" ||
+                "$asset_tag" == "7783-7084-3265-9085-8269-3286-77" ]]; then
+            cloud=azure
+          elif [[ "$vendor" == Amazon* || "$asset_tag" == Amazon* ]]; then
+            cloud=aws
+          elif [[ "$kernel" == *-azure* ]]; then
+            cloud=azure
+          elif [[ "$kernel" == *-aws* ]]; then
+            cloud=aws
+          fi
+          if [[ "$cloud" == azure ]]; then
+            echo "verdict=azure" >> "$GITHUB_OUTPUT"
+          elif [[ "$cloud" == aws ]]; then
+            echo "verdict=off-azure" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Runner outside Azure"
+              echo ""
+              echo "sys_vendor \`$vendor\`, kernel \`$kernel\`. Stopped before any credential was used; placement-reroll sends the same dispatch again. Do not re-run this run."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::This runner is on AWS, where the Azure login is refused. Stopped before any credential was used; placement-reroll sends the same dispatch again. Do not re-run this run."
+            exit 1
+          else
+            echo "::warning::This runner shows no Azure or AWS sign. Going on, so Azure Login decides as it did before."
+            echo "verdict=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -137,7 +211,7 @@ jobs:
       # be changed, and a denominator with no date cannot be told apart from one
       # that is still true.
       - name: Keep the redacted record
-        if: always()
+        if: always() && steps.placement.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: deployment-capacity
@@ -146,7 +220,7 @@ jobs:
           retention-days: 90
 
       - name: Confirm no model call was made
-        if: always()
+        if: always() && steps.placement.outcome == 'success'
         run: |
           set -euo pipefail
           cd batch-runner
@@ -158,3 +232,49 @@ jobs:
             exit 1
           fi
           echo "control-plane-reads-only=confirmed"
+
+  # Sends the dispatch again when measure refused its runner for being
+  # outside Azure: a fresh workflow_dispatch on main with every input
+  # unchanged and placement_attempt one higher, as batch-run.yml's
+  # placement-reroll does. Its token can dispatch workflows and nothing else,
+  # it refuses to run as a re-run itself, and it stops at twenty placements.
+  placement-reroll:
+    needs: measure
+    if: ${{ !cancelled() && needs.measure.result == 'failure' && needs.measure.outputs.placement == 'off-azure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Send the same dispatch again
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOYMENT_INPUT: ${{ inputs.deployment }}
+          EMIT_JSON_INPUT: ${{ inputs.emit_json }}
+          PLACEMENT_ATTEMPT_INPUT: ${{ inputs.placement_attempt }}
+          MAX_PLACEMENTS: '20'
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            echo "::error::This is a re-run. Only a first attempt sends the dispatch again, so one refused run cannot start two. Check the Actions list for the run it sent before dispatching by hand."
+            exit 1
+          fi
+          [[ "$PLACEMENT_ATTEMPT_INPUT" =~ ^[1-9][0-9]?$ ]]
+          ATTEMPT=$(( 10#$PLACEMENT_ATTEMPT_INPUT ))
+          NEXT_ATTEMPT=$(( ATTEMPT + 1 ))
+          if (( NEXT_ATTEMPT > MAX_PLACEMENTS )); then
+            echo "::error::measure landed outside Azure on placement $ATTEMPT of $MAX_PLACEMENTS, the last this job sends. Dispatch it by hand with the same inputs and placement_attempt 1."
+            exit 1
+          fi
+          WAIT_SECONDS=$(( (ATTEMPT * 30 < 180 ? ATTEMPT * 30 : 180) + RANDOM % 15 ))
+          echo "Placement $ATTEMPT of $MAX_PLACEMENTS was outside Azure; sending placement $NEXT_ATTEMPT in ${WAIT_SECONDS}s."
+          sleep "$WAIT_SECONDS"
+          gh workflow run azure-deployment-capacity.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f deployment="$DEPLOYMENT_INPUT" \
+            -f emit_json="$EMIT_JSON_INPUT" \
+            -f placement_attempt="$NEXT_ATTEMPT"
+          {
+            echo "### Sent again: runner was outside Azure"
+            echo ""
+            echo "azure-deployment-capacity.yml dispatched on main with the same inputs, placement $NEXT_ATTEMPT of $MAX_PLACEMENTS."
+          } >> "$GITHUB_STEP_SUMMARY"

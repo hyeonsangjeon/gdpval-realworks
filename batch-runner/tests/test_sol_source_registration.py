@@ -35,7 +35,9 @@ import gpt56_pilot_grader_seal as grader_seal
 import gpt56_sol_codex_pilot_preflight as pilot
 import step8_grade as step8
 from core import azure_ai_clients, codex_azure_token
-from .test_workflow_ubuntu_runner_pins import restore_pre_ubuntu_2404_runner_bytes
+from .test_workflow_ubuntu_runner_pins import (
+    restore_pre_diagnostic_placement_guard_bytes, restore_pre_ubuntu_2404_runner_bytes,
+)
 
 
 CANARY = "Bearer PRIVATE-source-canary-DO-NOT-PUBLISH"
@@ -65,7 +67,8 @@ def registered_source_checkout(tmp_path_factory):
 
 def _assert_current_registered_roles(root, frozen):
     # Current registered roles must still match; only the byte-pinned runner
-    # overlay is reconstructed. The runtime registration itself is untouched.
+    # overlay and the diagnostic's placement guard are reconstructed. The
+    # runtime registration itself is untouched.
     for role in ("batch-runner/gpt56_sol_codex_pilot_preflight.py",
                  "batch-runner/gpt56_pilot_grader_seal.py", "batch-runner/gpt56_pilot_grader_reseal.py"):
         assert (root / role).read_bytes() == (frozen / role).read_bytes(), role
@@ -84,6 +87,8 @@ def _assert_current_registered_roles(root, frozen):
         data = (root / role).read_bytes()
         if role == ".github/workflows/batch-run.yml":
             data = restore_pre_ubuntu_2404_runner_bytes("batch-run.yml", data)
+        elif role == ".github/workflows/codex-foundry-connection-diagnostic.yml":
+            data = restore_pre_diagnostic_placement_guard_bytes(data)
         assert data == (frozen / role).read_bytes(), role
 
 
@@ -142,6 +147,22 @@ def test_runner_overlay_does_not_authorize_current_source_registration(monkeypat
     role = ".github/workflows/batch-run.yml"
     current = (pilot.ROOT / role).read_bytes()
     historical = restore_pre_ubuntu_2404_runner_bytes("batch-run.yml", current)
+    assert hashlib.sha256(historical).hexdigest() == pilot.SOURCE_PROFILE_AUXILIARY[role]
+    assert hashlib.sha256(current).hexdigest() != pilot.SOURCE_PROFILE_AUXILIARY[role]
+    head = checkout._git(pilot.ROOT, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()
+    with pytest.raises(pilot.PilotSourceRegistrationRefused, match="^pilot_source_registration_refused$"):
+        pilot.source_plan_snapshot(expected_plan_sha256=pilot.seal(pilot.load_plan(pilot.ROOT / pilot.SOURCE_PROFILE)),
+                                   reviewed_source_sha=head)
+
+
+def test_diagnostic_overlay_does_not_authorize_current_source_registration(monkeypatch):
+    def offline(*args, **kwargs):
+        pytest.fail("source registration must not access the network")
+    monkeypatch.setattr(socket.socket, "connect", offline)
+    monkeypatch.setattr(socket, "create_connection", offline)
+    role = ".github/workflows/codex-foundry-connection-diagnostic.yml"
+    current = (pilot.ROOT / role).read_bytes()
+    historical = restore_pre_diagnostic_placement_guard_bytes(current)
     assert hashlib.sha256(historical).hexdigest() == pilot.SOURCE_PROFILE_AUXILIARY[role]
     assert hashlib.sha256(current).hexdigest() != pilot.SOURCE_PROFILE_AUXILIARY[role]
     head = checkout._git(pilot.ROOT, "rev-parse", "--verify", "HEAD^{commit}").stdout.decode().strip()

@@ -1092,6 +1092,17 @@ def _steps() -> dict:
     return {step["name"]: step for step in job["steps"] if step.get("name")}
 
 
+#: What the #810 placement guard adds right after ``always()`` in each status
+#: step, so a runner refused for being outside Azure runs none of them.
+PLACED = " && steps.placement.outcome == 'success'"
+
+
+def _unplaced(condition: str) -> str:
+    """A status step's condition without its one placement suffix, which must be there."""
+    assert condition.count(PLACED) == 1 and condition.startswith("always()" + PLACED), condition
+    return condition.replace(PLACED, "", 1)
+
+
 def test_the_workflow_exists_and_only_a_person_can_start_it():
     _text, parsed = _workflow()
     triggers = parsed.get("on", parsed.get(True))
@@ -1762,9 +1773,9 @@ def test_the_upload_still_happens_when_something_else_failed():
     still publishes the record saying so, provided that record is clean.
     """
     guard = _steps()["Confirm the record names no resource and carries no token"]
-    assert guard["if"] == "always()", guard["if"]
+    assert _unplaced(guard["if"]) == "always()", guard["if"]
     upload = _steps()["Keep the record"]
-    assert upload["if"].startswith("always()"), upload["if"]
+    assert _unplaced(upload["if"]).startswith("always()"), upload["if"]
 
 
 def test_a_redacted_failure_record_is_the_kind_that_gets_published(tmp_path):
@@ -1848,8 +1859,8 @@ def test_withholding_the_record_is_said_out_loud():
 def test_the_two_gates_cover_every_case_between_them():
     """One publishes, one explains, and no conclusion falls through both."""
     steps = _steps()
-    upload = steps["Keep the record"]["if"]
-    withheld = steps["Say that the record was withheld"]["if"]
+    upload = _unplaced(steps["Keep the record"]["if"])
+    withheld = _unplaced(steps["Say that the record was withheld"]["if"])
     assert upload.replace("==", "!=") == withheld, (
         f"the two conditions are not complements:\n  {upload}\n  {withheld}"
     )
@@ -2091,7 +2102,8 @@ def test_native_only_all_flag_combinations_route_or_refuse_before_oidc(
 ):
     steps = _steps()
     guard = steps["Reject incompatible native-only inputs"]
-    assert next(iter(steps)) == guard["name"]
+    # Only the #810 placement guard comes before it.
+    assert list(steps)[:2] == ["Refuse a runner outside Azure", guard["name"]]
     flags = dict(zip(
         ("native_only", "send_request", "send_valid_request", "send_closing_sweep"),
         (native_only, send_request, send_valid_request, send_closing_sweep),
@@ -2206,13 +2218,13 @@ def test_native_only_retains_ref_identity_runtime_timeout_and_publication_gates(
     assert describe_settings(_settings())["pinned"] == {
         "openai-codex": "0.147.0", "openai-codex-cli-bin": "0.147.0",
     }
-    assert steps["Summary"]["if"] == "always() && !inputs.native_only"
-    assert steps["Native-only summary"]["if"] == "always() && inputs.native_only"
+    assert _unplaced(steps["Summary"]["if"]) == "always() && !inputs.native_only"
+    assert _unplaced(steps["Native-only summary"]["if"]) == "always() && inputs.native_only"
     leak = steps["Confirm the record names no resource and carries no token"]
-    assert leak["if"] == "always()"
+    assert _unplaced(leak["if"]) == "always()"
     upload = steps["Keep the record"]
-    assert upload["if"] == "always() && steps.leak_check.conclusion == 'success'"
-    assert upload["if"].replace("==", "!=") == steps["Say that the record was withheld"]["if"]
+    assert _unplaced(upload["if"]) == "always() && steps.leak_check.conclusion == 'success'"
+    assert _unplaced(upload["if"]).replace("==", "!=") == _unplaced(steps["Say that the record was withheld"]["if"])
     assert upload["with"]["path"].splitlines() == [
         f"/tmp/codex-foundry-{name}.json" for name in (
             "plan", "readonly", "auth-discriminator", "transmission-sweep",

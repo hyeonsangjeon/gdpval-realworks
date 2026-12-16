@@ -27,7 +27,7 @@ from core.execution_envelope_tasks import full_run_tasks, load_task_catalog, sel
 from core.inference_manifest import _ordered_task_ids_sha256
 
 from .test_sol_batch_controls import (  # noqa: F401 - fixtures
-    _executor, _install_kwargs, fixed_auth, ledgers, unit_runner,
+    _executor, _install_kwargs, _made, _prepared, fixed_auth, ledgers, unit_runner,
 )
 
 BATCH_RUNNER = Path(__file__).resolve().parents[1]
@@ -39,7 +39,8 @@ EXP039, EXP040 = "exp039_sol_next98", "exp040_sol_last97"
 EXP041 = "exp041_sol_retry10"
 #: exp037's measured solve minutes per task: the readout's mean of the last
 #: attempts (10.4) and the legs' wall clock with retries and backoff (11.0).
-EXP037_MINUTES_PER_TASK = (10.4, 11.0)
+#: The Sol profile carries them (ModelProfile.minutes_per_task).
+EXP037_MINUTES_PER_TASK = tuple(float(minutes) for minutes in controls.SOL_PROFILE.minutes_per_task)
 INFERENCE_SHA = "b" * 40
 #: exp036's measured mean seconds per task (self_report.json at 8708d920).
 EXP036_SECONDS_PER_TASK = 390
@@ -85,6 +86,24 @@ def test_the_registry_is_well_formed_and_both_sides_name_the_same_runs():
     assert controls.NAME_BUDGET_CHARACTERS == grading.NAME_BUDGET_CHARACTERS == 36
     for run in controls.RUNS.values():
         assert len(run.experiment_id) + len(run.grading_config_name) <= controls.NAME_BUDGET_CHARACTERS
+
+
+def test_the_sizing_minutes_are_the_sol_profiles():
+    assert EXP037_MINUTES_PER_TASK == (10.4, 11.0)
+    # The relay legs of exp037 and exp038 were sized from exp036's rate, not the profile's.
+    assert EXP036_SECONDS_PER_TASK == 390
+
+
+def test_every_registered_pair_fits_the_name_budget():
+    pairs = [(run.experiment_id, run.grading_config_name) for run in controls.RUNS.values()]
+    pairs += [(approval.experiment_id, approval.config_name) for approval in grading.APPROVALS]
+    assert pairs
+    for experiment_id, config_name in pairs:
+        assert len(experiment_id) + len(config_name) <= controls.NAME_BUDGET_CHARACTERS == 36, experiment_id
+    for run in controls.RUNS.values():
+        assert run.model in controls.PROFILES, run.experiment_id
+    # The plan's Astra ids, checked before any is registered.
+    assert len("exp047_astra_fixed5") + len("exp047_v2_sol_max") == 36
 
 
 def test_exp036_is_registered_exactly_as_pr_799_ran_it():
@@ -204,7 +223,7 @@ def test_a_malformed_entry_refuses_the_solve_and_the_grade(tmp_path, monkeypatch
         controls.install(executor, **_install_kwargs(
             settings, ledger, workspace, experiment_id=EXP037, task_ids=_task_ids(EXP037)))
     assert str(refused.value) == "sol_batch_registry_invalid"
-    assert executor.runner is runner and list(workspace.iterdir()) == []
+    assert executor.runner is runner and _made(workspace) == []
     monkeypatch.chdir(BATCH_RUNNER)
     monkeypatch.setattr(grading, "published_solve", _never("a published solve read"))
     with pytest.raises(grading.CombinedUsdRefused, match="registry entry is incomplete"):
@@ -440,18 +459,144 @@ def test_every_registered_run_is_exp036s_setup_on_its_own_tasks(experiment_id):
     # exp033's prompt, byte for byte: no format hint was added anywhere.
     assert document["condition_a"]["prompt"] == exp033["condition_a"]["prompt"]
     assert document["condition_a"]["qa"]["enabled"] is False
-    assert document["condition_a"]["model"]["deployment"] == controls.SOL_MODEL
+    profile = controls.PROFILES[run.model]
+    assert document["condition_a"]["model"]["deployment"] == profile.slug == controls.SOL_MODEL
     execution = document["execution"]
     assert execution["mode"] == "codex_foundry"
     assert {key: execution["codex"][key] for key in (
         "model", "reasoning_effort", "model_context_window", "request_max_retries", "stream_max_retries")} == {
-        "model": controls.SOL_MODEL, "reasoning_effort": controls.REASONING_EFFORT,
-        "model_context_window": controls.CONTEXT_WINDOW, "request_max_retries": 0, "stream_max_retries": 0}
+        "model": profile.slug, "reasoning_effort": controls.REASONING_EFFORT,
+        "model_context_window": profile.requested_window, "request_max_retries": 0, "stream_max_retries": 0}
     assert execution["timeout"] == controls.ATTEMPT_TIMEOUT_SECONDS
     assert execution["max_retries"] == controls.MAX_RETRIES and execution["resume_max_rounds"] == 0
     assert execution["install_libreoffice"] is True
     assert execution["wall_timeout"] == run.wall_timeout_minutes == 170
     assert 0 <= execution["relay_max_runs"] <= 10
+
+
+#: Every (execution.mode, model.provider, model.deployment, execution.codex.model)
+#: an experiment file names today, at the top level of experiments/ or one
+#: directory down (batch-run.yml dispatches a name of either depth), other
+#: than the registered Sol batch runs. Step 2 calls install() for
+#: codex_foundry only; the other modes never meet the gate, so a profiled
+#: model may not appear here without a review.
+PINNED_MODEL_TUPLES = frozenset({
+    ("code_interpreter", "azure", "gpt-5.2-chat", None),
+    (None, "azure", "gpt-5.2-chat", None),
+    ("subprocess", "azure", "gpt-5.2-chat", None),
+    ("subprocess", "azure", "gpt-5.4", None),
+    ("subprocess", "azure", "gpt-5.4-mini", None),
+    ("sandbox", "azure", "gpt-5.4", None),
+    ("none", "azure", "gold-deliverable", None),
+    # execution_envelope/exp032_envelope_azure_code_interpreter.yaml.
+    ("code_interpreter", "azure", "gpt-5.4", None),
+    # exp033 to exp035: the legacy carve-out (UNGATED_LEGACY_MODELS).
+    ("codex_foundry", "azure", "gpt-5.4", "gpt-5.4"),
+    # exp043 to exp046: GitHub Copilot, outside the Foundry gate by design.
+    (None, "github_copilot", "gpt-5.6-sol", None),
+})
+#: Every (execution.mode, preprocessor type, model.provider, model.deployment)
+#: an experiment file's preprocessors name today. Step 2 runs them on clients
+#: of their own, outside any USD gate, so a deployment may not appear here
+#: without a review; in codex_foundry install() refuses every preprocessor.
+PINNED_PREPROCESSOR_TUPLES = frozenset({
+    ("sandbox", "audio_analyzer", "azure", "gpt-audio-1.5"),
+    ("sandbox", "video_analyzer", "azure", "gpt-5.4"),
+    ("subprocess", "audio_analyzer", "azure", "gpt-audio-1.5"),
+    ("subprocess", "video_analyzer", "azure", "gpt-5.4"),
+})
+
+
+def _experiment_files() -> list[Path]:
+    """Every YAML batch-run.yml can dispatch: experiments/<name> or experiments/<dir>/<name>."""
+    return sorted([*EXPERIMENTS.glob("*.yaml"), *EXPERIMENTS.glob("*/*.yaml")])
+
+
+def test_no_experiment_yaml_names_an_unprofiled_or_ungated_model():
+    seen, seen_preprocessors = set(), set()
+    files = _experiment_files()
+    assert any(path.parent != EXPERIMENTS for path in files)
+    for path in files:
+        name = path.relative_to(EXPERIMENTS).as_posix()
+        assert "gpt-6" not in path.read_text(encoding="utf-8").lower(), name
+        document = _yaml(path)
+        if not isinstance(document, dict):
+            continue
+        execution = document.get("execution") or {}
+        mode, codex = execution.get("mode"), (execution.get("codex") or {}).get("model")
+        for key, condition in document.items():
+            if not (key.startswith("condition_") and isinstance(condition, dict)):
+                continue
+            preprocessors = condition.get("preprocessors") or []
+            # install() refuses these (sol_batch_preprocessors_refused); none is written down.
+            assert not (mode == "codex_foundry" and preprocessors), (name, key)
+            for preprocessor in preprocessors:
+                pp_model = preprocessor.get("model") or {}
+                found_pp = (mode, preprocessor.get("type"), pp_model.get("provider"), pp_model.get("deployment"))
+                seen_preprocessors.add(found_pp)
+                assert found_pp in PINNED_PREPROCESSOR_TUPLES, (name, key, found_pp)
+            model = condition.get("model") or {}
+            found = (mode, model.get("provider"), model.get("deployment"), codex)
+            seen.add(found)
+            if found in PINNED_MODEL_TUPLES:
+                continue
+            # Anything else is a registered codex_foundry run of a runnable profile, at the top level.
+            profile = controls.profile_for_model(codex)
+            assert (path.parent == EXPERIMENTS and mode == "codex_foundry" and profile is not None
+                    and profile.runnable and codex == profile.slug == model.get("deployment")
+                    and path.stem in controls.RUNS and controls.RUNS[path.stem].model == profile.slug), (
+                name, key, found)
+    assert PINNED_MODEL_TUPLES < seen
+    assert seen - PINNED_MODEL_TUPLES == {("codex_foundry", "azure", "gpt-5.6-sol", "gpt-5.6-sol")}
+    assert seen_preprocessors == PINNED_PREPROCESSOR_TUPLES
+
+
+def _copied_experiments(tmp_path: Path, monkeypatch) -> Path:
+    """Today's experiment files under tmp_path, which the guard then scans instead."""
+    root = tmp_path / "experiments"
+    for path in _experiment_files():
+        target = root / path.relative_to(EXPERIMENTS)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    monkeypatch.setitem(globals(), "EXPERIMENTS", root)
+    return root
+
+
+def _with_preprocessor(document: dict, deployment: str, kind: str = "video_analyzer") -> dict:
+    document["condition_a"]["preprocessors"] = [{"type": kind, "model": {"provider": "azure",
+                                                                         "deployment": deployment}}]
+    return document
+
+
+@pytest.mark.parametrize("relative, make", [
+    # A subprocess run one directory down, on a deployment no file names today.
+    ("execution_envelope/exp998_probe_sub.yaml", lambda: _set_deployment(
+        _yaml(EXPERIMENTS / "execution_envelope/exp030_envelope_host_python_process.yaml"), "gpt-5.4-pro")),
+    # The legacy codex_foundry run with a preprocessor, at either depth.
+    ("execution_envelope/exp999_probe_pp.yaml",
+     lambda: _with_preprocessor(_yaml(EXPERIMENTS / "exp033_codex_foundry_fixed5.yaml"), "gpt-5.4")),
+    ("exp999_probe_pp.yaml",
+     lambda: _with_preprocessor(_yaml(EXPERIMENTS / "exp033_codex_foundry_fixed5.yaml"), "gpt-5.6-sol",
+                                "audio_analyzer")),
+    # A subprocess run's preprocessor on a deployment no file names today.
+    ("exp997_probe_pp.yaml", lambda: _with_preprocessor(
+        _yaml(EXPERIMENTS / "execution_envelope/exp030_envelope_host_python_process.yaml"), "gpt-5.4-pro")),
+    # Any gpt-6 text, one directory down as well.
+    ("execution_envelope/exp996_probe_text.yaml", lambda: _set_deployment(
+        _yaml(EXPERIMENTS / "execution_envelope/exp030_envelope_host_python_process.yaml"), "gpt-6-astra")),
+], ids=["subdir-model", "subdir-codex-pp", "top-codex-pp", "pinned-mode-pp", "subdir-gpt6"])
+def test_the_model_guard_sees_every_dispatchable_file(tmp_path, monkeypatch, relative, make):
+    document = make()
+    root = _copied_experiments(tmp_path, monkeypatch)
+    test_no_experiment_yaml_names_an_unprofiled_or_ungated_model()
+    (root / relative).write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    with pytest.raises(AssertionError):
+        test_no_experiment_yaml_names_an_unprofiled_or_ungated_model()
+
+
+def _set_deployment(document: dict, deployment: str) -> dict:
+    document["condition_a"]["model"]["deployment"] = deployment
+    return document
 
 
 def test_the_relay_legs_cover_the_measured_rate_with_room():
@@ -501,6 +646,8 @@ def _install_args(experiment_id: str, task_ids: list[str], workspace: Path, **ov
                   run_id=f"{experiment_id}:1:1", task_ids=task_ids, max_retries=3, resume_max_rounds=0,
                   task_deadlines=None, restored_progress=None, workspace=workspace, wall_timeout=170)
     values.update(overrides)
+    if not (Path(values["workspace"]) / controls.PREPARED_NAME).exists():
+        _prepared(values["workspace"])
     return values
 
 
@@ -510,7 +657,7 @@ def test_a_run_registered_without_approval_is_refused_before_anything(tmp_path, 
     with pytest.raises(controls.SolBatchControlsRefused) as refused:
         controls.install(executor, **_install_args(EXP038, _task_ids(EXP038), tmp_path))
     assert str(refused.value) == "sol_batch_run_not_approved"
-    assert executor.runner is runner and list(tmp_path.iterdir()) == []
+    assert executor.runner is runner and _made(tmp_path) == []
     assert capsys.readouterr().out == ""
 
 
@@ -523,7 +670,7 @@ def test_exp037_installs_only_with_its_own_tasks_and_its_own_money(tmp_path, cap
     with pytest.raises(controls.SolBatchControlsRefused) as refused:
         controls.install(executor, **_install_kwargs(settings, ledger, workspace, experiment_id=EXP037))
     assert str(refused.value) == "sol_batch_task_set_drift"
-    assert executor.runner is runner and list(workspace.iterdir()) == []
+    assert executor.runner is runner and _made(workspace) == []
 
     session = controls.install(executor, **_install_kwargs(
         settings, ledger, workspace, experiment_id=EXP037, task_ids=_task_ids(EXP037)))

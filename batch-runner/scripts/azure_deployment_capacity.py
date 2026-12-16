@@ -351,6 +351,8 @@ def measure(
         "deployment": deployment.strip(),
         "model_name": None,
         "model_version": None,
+        # A built-in policy's public name, "custom" for any other, or null.
+        "rai_policy": None,
         "sku_name": None,
         "sku_capacity": None,
         # Recorded so no reader has to wonder whether the null below is an
@@ -442,6 +444,8 @@ def measure(
         version if isinstance(version, str) and version.strip() else None
     )
 
+    report["rai_policy"] = rai_policy(properties.get("raiPolicyName"))
+
     sku_name = sku.get("name")
     sku_capacity = sku.get("capacity")
     report["sku_name"] = (
@@ -473,6 +477,23 @@ def measure(
     return report
 
 
+#: Azure's built-in content-filter policies are named Microsoft.<Name>.
+BUILTIN_RAI_POLICY = re.compile(r"Microsoft\.[A-Za-z0-9_]+")
+
+
+def rai_policy(raw: Any) -> str | None:
+    """The deployment's content-filter policy as the report may carry it.
+
+    A built-in policy's name is public and is kept. Any other name was chosen
+    by the owner and can carry account or organisation words, so it is
+    recorded only as ``"custom"``, never as itself.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    name = raw.strip()
+    return name if BUILTIN_RAI_POLICY.fullmatch(name) else "custom"
+
+
 def render(report: Mapping[str, Any]) -> str:
     """The report as prose, with every figure labelled by where it came from."""
     lines: list[str] = []
@@ -487,6 +508,8 @@ def render(report: Mapping[str, Any]) -> str:
     if model_name:
         lines.append("")
         lines.append(f"  model:          {model_name} {report.get('model_version') or ''}".rstrip())
+    if report.get("rai_policy") is not None:
+        lines.append(f"  rai policy:     {report.get('rai_policy')}")
 
     sku_name = report.get("sku_name")
     if sku_name or report.get("sku_capacity") is not None:

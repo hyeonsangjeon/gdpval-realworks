@@ -1,0 +1,13 @@
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"session_meta","payload":{"id":"rollout-dirty","cwd":"/work"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"mystery_line","payload":{"note":"CANARY-ROLLOUT-7f3a"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"subAgentActivity","id":"a1","text":"CANARY-ROLLOUT-7f3a"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"event_msg","payload":{"type":"CANARY-ROLLOUT-7f3a event","message":"CANARY-ROLLOUT-7f3a"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"call_a","arguments":"{\"command\": [\"echo\", \"CANARY-ROLLOUT-7f3a\"]}"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_orphan","output":"CANARY-ROLLOUT-7f3a"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"turn_context","payload":{"cwd":"/work","model":"gpt-5.6-sol"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"function_call","name":"spawn","call_id":"call_b","arguments":"{\"model\": \"gpt-6.2-astra\", \"prompt\": \"CANARY-ROLLOUT-7f3a\"}"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_b","output":"ok"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"turn_context","payload":{"cwd":"/work","model":"CANARY-ROLLOUT-7f3a-model"}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"see CANARY-ROLLOUT-7f3a"}]}}
+{"timestamp":"2026-12-16T00:00:00.000Z","type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}

@@ -107,11 +107,15 @@ import yaml
 SOLVE_SEED_SOL_BATCH = "sol_batch_controls"
 SOLVE_SEED_NONE = "none"
 #: Twins of sol_batch_controls.BASIS_LIST_LONG, BASIS_TENANT_20261126 and
-#: BOOKING_BASES, as strings so the inert path imports nothing more; a test
-#: holds the two sets equal.
+#: BASIS_ASTRA_LIST_20261216, as strings so the inert path imports nothing
+#: more. BOOKING_BASES are the bases judge rows and journals book on;
+#: SOLVE_ONLY_BASES only ever price a solve. A test holds
+#: sol_batch_controls.BOOKING_BASES == BOOKING_BASES | SOLVE_ONLY_BASES.
 BASIS_LIST_LONG = "list_long_context"
 BASIS_TENANT_20261126 = "tenant_observed_20261126"
+BASIS_ASTRA_LIST_20261216 = "astra_list_20261216"
 BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126})
+SOLVE_ONLY_BASES = frozenset({BASIS_ASTRA_LIST_20261216})
 
 
 @dataclass(frozen=True)
@@ -144,8 +148,13 @@ class Approval:
     approved: str | None
     #: One of BOOKING_BASES: the rates every reservation and settlement of
     #: this approval books at, and its journals' basis. A Sol batch entry's
-    #: twin in sol_batch_controls.RUNS names the same one.
+    #: twin in sol_batch_controls.RUNS names the same one, unless
+    #: solve_booking_basis is set.
     booking_basis: str = BASIS_LIST_LONG
+    #: The basis the solve books on when it is not booking_basis: one of
+    #: SOLVE_ONLY_BASES, on a Sol batch approval whose judge rows book on
+    #: tenant_observed_20261126. None (every entry so far): booking_basis.
+    solve_booking_basis: str | None = None
 
 
 EXP036_SOL_BATCH = Approval(
@@ -420,6 +429,12 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
             problems.append(f"{name}: an unknown solve seed")
         if not isinstance(approval.booking_basis, str) or approval.booking_basis not in BOOKING_BASES:
             problems.append(f"{name}: an unknown booking basis")
+        if approval.solve_booking_basis is not None and not (
+                isinstance(approval.solve_booking_basis, str)
+                and approval.solve_booking_basis in SOLVE_ONLY_BASES
+                and approval.solve_seed == SOLVE_SEED_SOL_BATCH
+                and approval.booking_basis == BASIS_TENANT_20261126):
+            problems.append(f"{name}: a solve basis of its own books judge rows on {BASIS_TENANT_20261126}")
     return problems
 
 
@@ -658,8 +673,14 @@ def _solve_seed(
         _refuse("sol_batch_controls does not approve this run")
     if run.grading_config_name != approval.config_name or run.ceiling_usd != approval.ceiling_usd:
         _refuse("the solve and grade sides name different configs or ceilings")
-    if run.booking_basis != approval.booking_basis:
+    if run.booking_basis != (approval.solve_booking_basis or approval.booking_basis):
         _refuse("the solve and grade sides book under different bases")
+    # The model's judge basis, where its profile names one (gpt-6-astra:
+    # tenant_observed_20261126). A model with no profile is refused by
+    # registry_problems just below.
+    profile = controls.PROFILES.get(run.model) if isinstance(run.model, str) else None
+    if profile is not None and profile.judge_basis is not None and approval.booking_basis != profile.judge_basis:
+        _refuse(f"judge rows of a {profile.slug} run book on {profile.judge_basis}")
     if controls.registry_problems({run.experiment_id: run}):
         _refuse(f"{run.experiment_id}'s registry entry is incomplete")
     try:
@@ -1083,6 +1104,9 @@ class CombinedGradingAdmission:
         self._lock = threading.RLock()
         self.seed = seed
         self.journal_path = path
+        # Judge rows never book on a solve-only basis (astra_list_20261216).
+        if not isinstance(seed.booking_basis, str) or seed.booking_basis not in BOOKING_BASES:
+            _refuse(f"judge rows book only on {BASIS_LIST_LONG} or {BASIS_TENANT_20261126}")
         try:
             self.rates_sol = controls.load_booking_rates(seed.booking_basis)
             rates_sha256 = controls.booking_source_sha256(seed.booking_basis)
