@@ -1,0 +1,76 @@
+{
+  "schema": "astra-list-rates-v1",
+  "basis": "astra_list_20261216",
+  "model": "gpt-6-astra",
+  "model_version": "2026-09-03",
+  "what_this_is": "Azure retail list prices for gpt-6-astra on Global Standard in eastus, USD per 1M tokens, and the rates the Sol batch gate books an Astra solve at: list x safety_margin. A published list price, not a billed rate: no Astra usage has been billed when this was written.",
+  "source": {
+    "api": "Azure Retail Prices API",
+    "service_name": "Foundry Models",
+    "product_name": "Azure OpenAI GPT6",
+    "region": "eastus",
+    "currency": "USD",
+    "unit_of_measure": "1M",
+    "sku": "Global Standard",
+    "effective_start_utc": "2026-09-01",
+    "retrieved_utc": "2026-12-16"
+  },
+  "short": {
+    "meters": {
+      "input": "6-astra ShortCo Inp Std Gl 1M Tokens",
+      "cached_input": "6-astra ShortCo Cd Inp Std Gl 1M Tokens",
+      "cache_write": "6-astra ShortCo Cd Wr Std Gl 1M Tokens",
+      "output": "6-astra ShortCo Opt Std Gl 1M Tokens"
+    },
+    "list_usd_per_million": {
+      "input": "10.00",
+      "cached_input": "1.00",
+      "cache_write": "12.50",
+      "output": "50.00"
+    },
+    "booked_usd_per_million": {
+      "input": "10.5",
+      "cached_input": "1.05",
+      "cache_write": "13.125",
+      "output": "52.5"
+    }
+  },
+  "long": {
+    "meters": {
+      "input": "6-astra LongCo Inp Std Gl 1M Tokens",
+      "cached_input": "6-astra LongCo Cd Inp Std Gl 1M Tokens",
+      "cache_write": "6-astra LongCo Cd Wr Std Gl 1M Tokens",
+      "output": "6-astra LongCo Opt Std Gl 1M Tokens"
+    },
+    "list_usd_per_million": {
+      "input": "20.00",
+      "cached_input": "2.00",
+      "cache_write": "25.00",
+      "output": "75.00"
+    },
+    "booked_usd_per_million": {
+      "input": "21",
+      "cached_input": "2.1",
+      "cache_write": "26.25",
+      "output": "78.75"
+    }
+  },
+  "safety_margin": "1.05",
+  "short_tier_through_request_input_tokens": 272000,
+  "uncached_input_rule": {
+    "short": "once_at_higher_of_input_and_cache_write",
+    "long": "input_plus_cache_write"
+  },
+  "not_booked": [
+    {
+      "meter": "6astra ShCo Cd Wr 12hr Gl 1M Tokens",
+      "list_usd_per_million": "25.00",
+      "why": "12-hour prompt-cache retention; the batch path does not request it"
+    },
+    {
+      "meter": "6astra LoCo Cd Wr 12hr Gl 1M Tokens",
+      "list_usd_per_million": "50.00",
+      "why": "12-hour prompt-cache retention; the batch path does not request it"
+    }
+  ]
+}

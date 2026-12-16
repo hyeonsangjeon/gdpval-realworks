@@ -85,6 +85,8 @@ def test_one_approval_per_experiment_and_per_config_and_the_sol_batch_unchanged(
 
 def test_the_registry_keeps_its_own_rules():
     assert grading.approval_problems() == []
+    # No approval books its solve on a basis of its own yet.
+    assert all(approval.solve_booking_basis is None for approval in grading.APPROVALS)
     assert grading.NAME_BUDGET_CHARACTERS == 36
     # check_grade_writers finds a pair's grades by its raw config name.
     assert all(step8._config_name_slug(approval.config_name) == approval.config_name
@@ -122,6 +124,15 @@ def test_the_registry_keeps_its_own_rules():
      "takes its scope from sol_batch_controls"),
     (lambda: (grading.EXP036_SOL_BATCH, dataclasses.replace(PARITY, solve_seed="published")),
      "an unknown solve seed"),
+    # A solve basis of its own needs the Sol batch seed and a tenant judge.
+    (lambda: (dataclasses.replace(grading.EXP036_SOL_BATCH, solve_booking_basis="astra_list_20261216"), PARITY),
+     "a solve basis of its own books judge rows on tenant_observed_20261126"),
+    (lambda: (grading.EXP036_SOL_BATCH, dataclasses.replace(
+        PARITY, booking_basis=grading.BASIS_TENANT_20261126, solve_booking_basis="astra_list_20261216")),
+     "a solve basis of its own books judge rows on tenant_observed_20261126"),
+    (lambda: (dataclasses.replace(grading.EXP036_SOL_BATCH, booking_basis=grading.BASIS_TENANT_20261126,
+                                  solve_booking_basis="x"), PARITY),
+     "a solve basis of its own books judge rows on tenant_observed_20261126"),
 ])
 def test_a_registry_entry_that_breaks_a_rule_is_named(entries, problem):
     assert any(problem in found for found in grading.approval_problems(entries()))

@@ -566,3 +566,201 @@ def test_the_comparison_input_reconstruction_rejects_other_bytes(mutation):
     data = data + b"\n" if mutation == "extra_byte" else restore_pre_comparison_input_projection_bytes(data)
     with pytest.raises(AssertionError):
         restore_pre_comparison_input_projection_bytes(data)
+
+
+# codex-foundry-connection-diagnostic.yml is a registered auxiliary role of the
+# paused Sol pilot (gpt56_sol_codex_pilot_preflight.SOURCE_PROFILE_AUXILIARY),
+# byte-pinned at registration. It changed once since (2026-12-16): batch-run.yml's
+# #810 placement guard and re-send were ported to it, with a step that refuses a
+# paid call to a model not on its paid allowlist. Undone in one exact step: every block is
+# cut whole, the guard's script is batch-run.yml's own, and any other byte
+# survives to fail the registered hash.
+DIAGNOSTIC = "codex-foundry-connection-diagnostic.yml"
+DIAGNOSTIC_REGISTERED_SHA256 = "2b8f15dfe68ed0259ee2058f4c36fb6a5a051dec86bbb8b26a713602a5e0aa6b"
+#: The status steps (always()) the guard's suffix is added to.
+DIAGNOSTIC_GUARDED_STEPS = (
+    "Preserve pre-call sandbox evidence", "Confirm the record names no resource and carries no token",
+    "Keep the record", "Say that the record was withheld", "Summary", "Native-only summary",
+)
+DIAGNOSTIC_PLACEMENT_INPUT = (
+    '      placement_attempt:\n'
+    "        description: 'Internal, set by placement-reroll: which placement of this same dispatch this is, 1 to 20; it rises each time the diagnostic lands outside Azure and is sent again. Leave 1.'\n"
+    '        required: false\n'
+    '        type: number\n'
+    '        default: 1\n'
+)
+
+DIAGNOSTIC_PLACEMENT_OUTPUTS = (
+    '    # Read by placement-reroll below: azure, unknown or off-azure. Set by\n'
+    '    # the first step, so it is there even when that step ends the job.\n'
+    '    outputs:\n'
+    '      placement: ${{ steps.placement.outputs.verdict }}\n'
+)
+
+DIAGNOSTIC_GUARD_COMMENT = (
+    '      # GitHub places ubuntu-24.04 jobs on AWS as well as on Azure (changelog\n'
+    "      # 2026-10-28), and the Azure tenant's Conditional Access refuses an OIDC\n"
+    '      # login from outside Azure (AADSTS53003), so a diagnostic placed on AWS\n'
+    "      # stopped at Azure Login. This is batch-run.yml's guard (#810), its\n"
+    '      # script unchanged: it runs first, before the checkout and before any\n'
+    '      # credential reaches an environment. On AWS the job ends here, with\n'
+    '      # nothing installed, used or written, and placement-reroll below sends\n'
+    '      # the same dispatch again; a paid Sol diagnostic sent again must still\n'
+    '      # name the reviewed main commit.\n'
+    '      #\n'
+    '      # Only an AWS answer stops the job: Amazon in DMI, or an AWS kernel when\n'
+    '      # DMI names neither cloud. A runner that shows neither goes on, so a\n'
+    '      # misreading can only end at Azure Login, as before.\n'
+)
+
+DIAGNOSTIC_PAID_MODEL_STEP = (
+    '      # A hand-kept paid allowlist: a paid request goes only to gpt-5.6-sol,\n'
+    '      # whose source guard follows, or to the legacy gpt-5.4. The Sol guard\n'
+    '      # below lets every other deployment through, and the script would send\n'
+    '      # it with no controls and no reservation. A model profile alone\n'
+    '      # (sol_batch_controls.PROFILES; gpt-6-astra has one) does not lift this:\n'
+    '      # a reviewed pull request adds a model here once its profile can run.\n'
+    '      # A plan (every send flag off) sends nothing and passes.\n'
+    '      - name: Refuse a paid call to a model not on the paid allowlist\n'
+    '        env:\n'
+    '          DEPLOYMENT: ${{ inputs.deployment }}\n'
+    '          SEND_REQUEST: ${{ inputs.send_request }}\n'
+    '          SEND_VALID_REQUEST: ${{ inputs.send_valid_request }}\n'
+    '          SEND_CLOSING_SWEEP: ${{ inputs.send_closing_sweep }}\n'
+    '        run: |\n'
+    '          set -euo pipefail\n'
+    '          if [[ "$SEND_REQUEST" != true && "$SEND_VALID_REQUEST" != true && "$SEND_CLOSING_SWEEP" != true ]]; then\n'
+    '            exit 0\n'
+    '          fi\n'
+    '          if [[ "$DEPLOYMENT" != gpt-5.6-sol && "$DEPLOYMENT" != gpt-5.4 ]]; then\n'
+    "            echo '::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol and the legacy gpt-5.4.'\n"
+    '            exit 2\n'
+    '          fi\n'
+    '\n'
+)
+
+DIAGNOSTIC_PLACEMENT_REROLL = (
+    '\n'
+    '  # Sends the dispatch again when diagnose refused its runner for being\n'
+    '  # outside Azure: a fresh workflow_dispatch on main with every input\n'
+    "  # unchanged and placement_attempt one higher, as batch-run.yml's\n"
+    '  # placement-reroll does. A paid Sol diagnostic still has to name the\n'
+    '  # reviewed main commit, so once main has moved the re-send stops at the\n'
+    '  # source guard and spends nothing. Its token can dispatch workflows and\n'
+    '  # nothing else, it refuses to run as a re-run itself, and it stops at\n'
+    '  # twenty placements.\n'
+    '  placement-reroll:\n'
+    '    needs: diagnose\n'
+    "    if: ${{ !cancelled() && needs.diagnose.result == 'failure' && needs.diagnose.outputs.placement == 'off-azure' }}\n"
+    '    runs-on: ubuntu-24.04\n'
+    '    timeout-minutes: 10\n'
+    '    permissions:\n'
+    '      actions: write\n'
+    '    steps:\n'
+    '      - name: Send the same dispatch again\n'
+    '        env:\n'
+    '          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n'
+    '          DEPLOYMENT_INPUT: ${{ inputs.deployment }}\n'
+    '          EXPECTED_SOURCE_SHA_INPUT: ${{ inputs.expected_source_sha }}\n'
+    '          NATIVE_ONLY_INPUT: ${{ inputs.native_only }}\n'
+    '          SEND_REQUEST_INPUT: ${{ inputs.send_request }}\n'
+    '          SEND_VALID_REQUEST_INPUT: ${{ inputs.send_valid_request }}\n'
+    '          SEND_CLOSING_SWEEP_INPUT: ${{ inputs.send_closing_sweep }}\n'
+    '          PLACEMENT_ATTEMPT_INPUT: ${{ inputs.placement_attempt }}\n'
+    "          MAX_PLACEMENTS: '20'\n"
+    '        run: |\n'
+    '          set -euo pipefail\n'
+    '          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then\n'
+    '            echo "::error::This is a re-run. Only a first attempt sends the dispatch again, so one refused run cannot start two. Check the Actions list for the run it sent before dispatching by hand."\n'
+    '            exit 1\n'
+    '          fi\n'
+    '          [[ "$PLACEMENT_ATTEMPT_INPUT" =~ ^[1-9][0-9]?$ ]]\n'
+    '          ATTEMPT=$(( 10#$PLACEMENT_ATTEMPT_INPUT ))\n'
+    '          NEXT_ATTEMPT=$(( ATTEMPT + 1 ))\n'
+    '          if (( NEXT_ATTEMPT > MAX_PLACEMENTS )); then\n'
+    '            echo "::error::diagnose landed outside Azure on placement $ATTEMPT of $MAX_PLACEMENTS, the last this job sends. Dispatch it by hand with the same inputs and placement_attempt 1."\n'
+    '            exit 1\n'
+    '          fi\n'
+    '          WAIT_SECONDS=$(( (ATTEMPT * 30 < 180 ? ATTEMPT * 30 : 180) + RANDOM % 15 ))\n'
+    '          echo "Placement $ATTEMPT of $MAX_PLACEMENTS was outside Azure; sending placement $NEXT_ATTEMPT in ${WAIT_SECONDS}s."\n'
+    '          sleep "$WAIT_SECONDS"\n'
+    '          gh workflow run codex-foundry-connection-diagnostic.yml --repo "$GITHUB_REPOSITORY" --ref main \\\n'
+    '            -f deployment="$DEPLOYMENT_INPUT" \\\n'
+    '            -f expected_source_sha="$EXPECTED_SOURCE_SHA_INPUT" \\\n'
+    '            -f native_only="$NATIVE_ONLY_INPUT" \\\n'
+    '            -f send_request="$SEND_REQUEST_INPUT" \\\n'
+    '            -f send_valid_request="$SEND_VALID_REQUEST_INPUT" \\\n'
+    '            -f send_closing_sweep="$SEND_CLOSING_SWEEP_INPUT" \\\n'
+    '            -f placement_attempt="$NEXT_ATTEMPT"\n'
+    '          {\n'
+    '            echo "### Sent again: runner was outside Azure"\n'
+    '            echo ""\n'
+    '            echo "codex-foundry-connection-diagnostic.yml dispatched on main with the same inputs, placement $NEXT_ATTEMPT of $MAX_PLACEMENTS."\n'
+    '          } >> "$GITHUB_STEP_SUMMARY"\n'
+)
+
+
+def batch_placement_guard_step():
+    """batch-run.yml's "Refuse a runner outside Azure" step, exactly as that file holds it."""
+    text = (WORKFLOWS / "batch-run.yml").read_text(encoding="utf-8")
+    marker = "      - name: Refuse a runner outside Azure\n"
+    assert text.count(marker) == 1
+    start = text.index(marker)
+    return text[start:text.index("\n      - name: Checkout\n", start) + 1]
+
+
+def restore_pre_diagnostic_placement_guard_bytes(data):
+    """Undo exactly the diagnostic's placement guard, re-send and paid-model step, requiring the registered hash."""
+    text = data.decode("utf-8")
+    assert text.endswith(DIAGNOSTIC_PLACEMENT_REROLL)
+    text = text[:-len(DIAGNOSTIC_PLACEMENT_REROLL)]
+    # batch-run.yml's step text ends with its blank separator line, as the copy here does.
+    guard = DIAGNOSTIC_GUARD_COMMENT + batch_placement_guard_step()
+    for block in (DIAGNOSTIC_PLACEMENT_INPUT, DIAGNOSTIC_PLACEMENT_OUTPUTS, guard, DIAGNOSTIC_PAID_MODEL_STEP):
+        assert text.count(block) == 1
+        text = text.replace(block, "", 1)
+    assert text.count(PLACEMENT_GUARDED) == len(DIAGNOSTIC_GUARDED_STEPS)
+    text = text.replace(PLACEMENT_GUARDED, "")
+    restored = text.encode("utf-8")
+    assert hashlib.sha256(restored).hexdigest() == DIAGNOSTIC_REGISTERED_SHA256
+    return restored
+
+
+def test_the_diagnostic_placement_guard_is_the_only_change():
+    current = (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    assert hashlib.sha256(current).hexdigest() != DIAGNOSTIC_REGISTERED_SHA256
+    restored = restore_pre_diagnostic_placement_guard_bytes(current)
+    assert hashlib.sha256(restored).hexdigest() == DIAGNOSTIC_REGISTERED_SHA256
+    job = yaml.safe_load(current)["jobs"]["diagnose"]
+    guarded = [step["name"] for step in job["steps"] if PLACEMENT_GUARDED in step.get("if", "")]
+    assert guarded == list(DIAGNOSTIC_GUARDED_STEPS)
+    assert sum(len(entry[2]) for entry in RUNNER_PINS.values()) == 24
+    for name in (DIAGNOSTIC, "azure-deployment-capacity.yml"):
+        assert yaml.safe_load((WORKFLOWS / name).read_bytes())["jobs"]["placement-reroll"]["runs-on"] == (
+            "ubuntu-24.04")
+
+
+@pytest.mark.parametrize("mutation", [
+    "guard_byte", "seventh_suffix", "reroll_line", "paid_model_step", "elsewhere", "extra_byte",
+    "already_restored",
+])
+def test_the_diagnostic_reconstruction_rejects_other_bytes(mutation):
+    data = (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    if mutation == "guard_byte":
+        data = data.replace(b'cloud=aws\n', b'cloud=AWS\n', 1)
+    elif mutation == "seventh_suffix":
+        data = data.replace(b"        if: ${{ inputs.send_request && ",
+                            b"        if: ${{ always()" + PLACEMENT_GUARDED.encode() + b" && inputs.send_request && ", 1)
+    elif mutation == "reroll_line":
+        data = data.replace(b"          MAX_PLACEMENTS: '20'\n", b"          MAX_PLACEMENTS: '21'\n", 1)
+    elif mutation == "paid_model_step":
+        data = data.replace(b'"$DEPLOYMENT" != gpt-5.4 ]]', b'"$DEPLOYMENT" != gpt-6-astra ]]', 1)
+    elif mutation == "elsewhere":
+        data = data.replace(b"timeout-minutes: 20\n", b"timeout-minutes: 30\n", 1)
+    elif mutation == "extra_byte":
+        data += b"\n"
+    else:
+        data = restore_pre_diagnostic_placement_guard_bytes(data)
+    assert data != (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    with pytest.raises(AssertionError):
+        restore_pre_diagnostic_placement_guard_bytes(data)

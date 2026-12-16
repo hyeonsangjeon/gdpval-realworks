@@ -617,6 +617,53 @@ def test_only_names_shaped_like_azure_schema_are_repeated_back():
 
 
 # -------------------------------------------------------------------------
+# The content-filter policy the deployment runs under
+# -------------------------------------------------------------------------
+
+
+def _with_rai_policy(value):
+    entry = _deployment()
+    entry["properties"]["raiPolicyName"] = value
+    return entry
+
+
+def test_a_builtin_rai_policy_is_recorded():
+    """Azure's own policy names are public; two deployments can be compared by them."""
+    report = _measure(_runner([_with_rai_policy("Microsoft.DefaultV2")]))
+    assert report["rai_policy"] == "Microsoft.DefaultV2"
+    assert "  rai policy:     Microsoft.DefaultV2" in capacity.render(report).splitlines()
+    code, body = _run(["--deployment", DEPLOYMENT], runner=_runner([_with_rai_policy(" Microsoft.Default ")]))
+    assert code == 0 and "rai policy:     Microsoft.Default\n" in body
+
+
+def test_a_custom_rai_policy_is_recorded_as_custom_only():
+    """A name the owner chose can carry account or organisation words, so it never reaches the record."""
+    for raw in ("acme-prod-strict", "Microsoft.Default V2", "microsoft.DefaultV2", "Microsoft.",
+                "Microsoft.AcmeProdStrict", "Microsoft.DefaultV3", "Microsoft.Default.Copy"):
+        report = _measure(_runner([_with_rai_policy(raw)]))
+        assert report["rai_policy"] == "custom", raw
+        assert raw not in json.dumps(report) and raw not in capacity.render(report)
+        assert "  rai policy:     custom" in capacity.render(report).splitlines()
+    code, body = _run(["--deployment", DEPLOYMENT, "--json"], runner=_runner([_with_rai_policy("acme-prod-strict")]))
+    assert code == 0 and "acme-prod-strict" not in body and '"rai_policy": "custom"' in body
+
+
+def test_the_builtin_rai_policies_are_an_exact_list():
+    """Only Azure's own names pass through; a prefix match would let an owner-chosen name out."""
+    assert capacity.BUILTIN_RAI_POLICIES == frozenset({"Microsoft.Default", "Microsoft.DefaultV2", "Microsoft.Nil"})
+    for name in sorted(capacity.BUILTIN_RAI_POLICIES):
+        assert capacity.rai_policy(name) == name
+
+
+@pytest.mark.parametrize("raw", [None, "", "   ", 7, True, ["Microsoft.DefaultV2"]])
+def test_no_rai_policy_is_none(raw):
+    entry = _deployment() if raw is None else _with_rai_policy(raw)
+    report = _measure(_runner([entry]))
+    assert report["rai_policy"] is None
+    assert "rai policy" not in capacity.render(report)
+
+
+# -------------------------------------------------------------------------
 # What else was already binding to the module this change moved things out of
 # -------------------------------------------------------------------------
 

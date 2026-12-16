@@ -1,9 +1,13 @@
 """Solve-side controls for GPT-5.6 Sol runs on the generic Codex batch path.
 
 Step 2 calls :func:`install` once, right after its TaskExecutor exists, for
-every codex_foundry run that is not the paused gpt56 pilot. It is inert unless
-the run asks Codex for gpt-5.6-sol or is registered in :data:`RUNS`: every
-other run gets ``None`` back before anything is read, written or printed.
+every codex_foundry run that is not the paused gpt56 pilot. First it refuses
+any such run whose condition names preprocessors (:func:`_refuse_preprocessors`).
+A run that is not registered in :data:`RUNS` then gets ``None`` back, having
+read only step 1's prepared file and written or printed nothing, only when it
+asks Codex for exactly the legacy gpt-5.4 (:data:`UNGATED_LEGACY_MODELS`);
+every other unregistered run is refused before its first attempt, whatever
+model it names.
 
 :data:`RUNS` holds every Sol run the owner registered, each with its own task
 list and USD ceiling: exp036_sol_fixed5 (approved 2026-11-05),
@@ -27,7 +31,9 @@ executor's runner for :class:`SolBatchCodexRunner`, which adds two controls:
   overshoot; the owner accepted that.
 
 Any other gpt-5.6-sol run on this path is refused before its first attempt, so a
-copied or mistyped experiment file cannot run without the gate.
+copied or mistyped experiment file cannot run without the gate. So is a run of a
+model with a profile in :data:`PROFILES` (gpt-6-astra) that :data:`RUNS` does
+not register, and a run of any model with no profile at all.
 
 The module lives outside ``core/`` because the #794 grader seal hashes
 ``core/**/*.py``; a file there would move that seal. It imports only the
@@ -126,7 +132,14 @@ BASIS_LIST_LONG = "list_long_context"
 #: the short tier up to the record's request-size bound; list_long_context
 #: above it or when the size is unknown.
 BASIS_TENANT_20261126 = "tenant_observed_20261126"
-BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126})
+#: astra_list_20261216: gpt-6-astra's published Global Standard list rates,
+#: x1.05, on the short tier up to 272,000 request input tokens (uncached
+#: input once, at the higher of input and cache write) and on the long tier
+#: above it or when the size is unknown (input plus cache write). A solve
+#: basis only: judge rows and journals never book on it
+#: (sol_batch_grading.SOLVE_ONLY_BASES).
+BASIS_ASTRA_LIST_20261216 = "astra_list_20261216"
+BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126, BASIS_ASTRA_LIST_20261216})
 #: The list table's short-context Standard Global meter: no tenant rate may
 #: be above it.
 SOL_SHORT_METER = "short_context_standard_global"
@@ -136,6 +149,37 @@ TENANT_RATES_RELATIVE = "batch-runner/experiments/execution_envelope/sol_batch_t
 TENANT_RATES_PATH = ROOT / TENANT_RATES_RELATIVE
 TENANT_RATES_SHA256 = "11bf182dfb0d9dfa720a788d87e9dc4b89500ed7fae8381e5d7a791cd8c976e2"
 TENANT_RATES_SCHEMA = "sol-batch-tenant-rates-v1"
+ASTRA_MODEL = "gpt-6-astra"
+#: The held record of Astra's published list rates. A list price, not a billed
+#: rate; like the tenant record it is never edited after merge.
+ASTRA_RATES_RELATIVE = "batch-runner/experiments/execution_envelope/astra_list_rates_20261216.json"
+ASTRA_RATES_PATH = ROOT / ASTRA_RATES_RELATIVE
+ASTRA_RATES_SHA256 = "7b9691ff85229aa1b43316f52dc6ca93d9b4ecf8ae39a990d21a41c335791799"
+ASTRA_RATES_SCHEMA = "astra-list-rates-v1"
+#: The Retail Prices API meter of each rate kind, per tier.
+ASTRA_SHORT_METERS = MappingProxyType({
+    "input": "6-astra ShortCo Inp Std Gl 1M Tokens",
+    "cached_input": "6-astra ShortCo Cd Inp Std Gl 1M Tokens",
+    "cache_write": "6-astra ShortCo Cd Wr Std Gl 1M Tokens",
+    "output": "6-astra ShortCo Opt Std Gl 1M Tokens",
+})
+ASTRA_LONG_METERS = MappingProxyType({
+    "input": "6-astra LongCo Inp Std Gl 1M Tokens",
+    "cached_input": "6-astra LongCo Cd Inp Std Gl 1M Tokens",
+    "cache_write": "6-astra LongCo Cd Wr Std Gl 1M Tokens",
+    "output": "6-astra LongCo Opt Std Gl 1M Tokens",
+})
+#: The uncached-input rules the tiered booking code applies (_short_price_usd
+#: on the short tier, list_price_usd above it); the record must state them.
+ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
+    "short": "once_at_higher_of_input_and_cache_write",
+    "long": "input_plus_cache_write",
+})
+#: Models an unregistered codex_foundry run may still name and run ungated,
+#: as before the model profiles: exactly the normalized deployment name, never
+#: a prefix. Its only users are exp033, exp034 and exp035 and the gpt-5.4
+#: budget pilot; any other unregistered model is refused (install).
+UNGATED_LEGACY_MODELS = frozenset({"gpt-5.4"})
 #: The refused first request's input, the same 64,000 as REFUSED_REQUEST_USD.
 REFUSED_REQUEST_INPUT_TOKENS = 64_000
 #: Codex app-server item notifications; the observer reads sub-agent items off them.
@@ -145,6 +189,113 @@ _NOTIFY_ITEM_EVENTS = frozenset({"item/started", "item/completed"})
 _SUB_AGENT_ITEM_TYPES = frozenset({"subAgentActivity", "collabAgentToolCall"})
 #: Collaboration tools that start no sub-agent request (CollabAgentTool values).
 _COLLAB_TOOLS_WITHOUT_REQUESTS = frozenset({"wait", "closeAgent"})
+
+
+@dataclass(frozen=True)
+class SolveBasis:
+    """What one booking basis books a model's solve attempts at, in USD.
+
+    Literals, so nothing is read at import; a test holds each one equal to
+    what the basis's rates compute (refused_request_usd, in_flight_bound_usd
+    at the profile's catalog window).
+    """
+
+    #: One refused first request (refused_request_usd).
+    refused_request_usd: Decimal
+    #: The request an unfinished turn may have left in flight, at the most
+    #: (in_flight_bound_usd with no readable last request).
+    in_flight_max_usd: Decimal
+    #: The attempt reserve a run on this basis registers; at least the
+    #: in-flight bound (registry_problems).
+    attempt_reserve_usd: Decimal
+    #: What each sub-agent thread books on top of its turn (the attempt
+    #: reserve, sub_agent_bound_usd), or None on a basis that books none.
+    sub_agent_usd_per_thread: Decimal | None
+
+
+@dataclass(frozen=True)
+class ModelProfile:
+    """One model the Sol batch path knows: what it requests, what it books on, and whether it can run.
+
+    A run's model (SolRun.model) names a profile's slug. A profile that is
+    not ``runnable`` is data only: :func:`registry_problems` refuses an
+    approved run on it and :func:`install` refuses every run of it.
+    """
+
+    slug: str
+    runnable: bool
+    #: The held Codex catalog that gives the model its window, or None when
+    #: there is none yet.
+    catalog_relative: str | None
+    catalog_sha256: str | None
+    #: model_context_window the run asks Codex for.
+    requested_window: int
+    #: The model's context_window and max_context_window in the held catalog:
+    #: the in-flight bound's cap.
+    catalog_max_window: int
+    #: The model's window in the bundled Codex catalog, or None.
+    bundled_window: int | None
+    #: Booking basis -> what a solve on it books. A run's booking_basis must be one.
+    solve_bases: Mapping[str, SolveBasis]
+    #: The basis judge rows must book on whatever the solve basis, or None:
+    #: the approval's own booking_basis (every Sol run). Enforced in
+    #: sol_batch_grading._solve_seed, which refuses an approval of a run of
+    #: this model whose booking_basis is another.
+    judge_basis: str | None
+    #: Measured solve minutes per task, for sizing relay legs; empty before
+    #: the model has run here.
+    minutes_per_task: tuple[Decimal, ...]
+
+
+SOL_PROFILE = ModelProfile(
+    slug=SOL_MODEL,
+    runnable=True,
+    catalog_relative=CATALOG_RELATIVE,
+    catalog_sha256=CATALOG_SHA256,
+    requested_window=CONTEXT_WINDOW,
+    catalog_max_window=CATALOG_SOL_MAX_CONTEXT_WINDOW,
+    bundled_window=CODEX_BUNDLED_SOL_CONTEXT_WINDOW,
+    solve_bases=MappingProxyType({
+        BASIS_LIST_LONG: SolveBasis(REFUSED_REQUEST_USD, Decimal("29.385"), Decimal("51"), None),
+        BASIS_TENANT_20261126: SolveBasis(Decimal("3.024"), Decimal("29.385"), Decimal("30"), Decimal("30")),
+    }),
+    judge_basis=None,
+    # exp037's readout: the mean of the last attempts, and the legs' wall
+    # clock with retries and backoff.
+    minutes_per_task=(Decimal("10.4"), Decimal("11.0")),
+)
+#: Data only until PR-B holds an Astra catalog and the real-binary loopback
+#: runs. The window is K1's 1,050,000 (GHCP's 0.163.0 catalog says 872,000;
+#: the reserve 60 covers both bounds, 59.6925 and 51.282).
+ASTRA_PROFILE = ModelProfile(
+    slug=ASTRA_MODEL,
+    runnable=False,
+    catalog_relative=None,
+    catalog_sha256=None,
+    requested_window=1_000_000,
+    catalog_max_window=1_050_000,
+    bundled_window=272_000,
+    solve_bases=MappingProxyType({
+        BASIS_ASTRA_LIST_20261216: SolveBasis(Decimal("7.56"), Decimal("59.6925"), Decimal("60"), Decimal("60")),
+    }),
+    judge_basis=BASIS_TENANT_20261126,
+    minutes_per_task=(),
+)
+PROFILES: Mapping[str, ModelProfile] = MappingProxyType({SOL_MODEL: SOL_PROFILE, ASTRA_MODEL: ASTRA_PROFILE})
+
+
+def profile_for_model(model: Any) -> ModelProfile | None:
+    """The profile a requested model name belongs to, or ``None``.
+
+    Normalized and prefix-matched, so a dated, suffixed or differently cased
+    deployment name cannot step around its model's gate; the longest slug
+    wins. A pure prefix: "gpt-6.2-astra" matches no profile.
+    """
+    if not isinstance(model, str):
+        return None
+    normalized = model.strip().lower()
+    matches = [profile for slug, profile in PROFILES.items() if normalized.startswith(slug)]
+    return max(matches, key=lambda profile: len(profile.slug), default=None)
 
 
 @dataclass(frozen=True)
@@ -221,8 +372,10 @@ class SolRun:
     #: This run's watchdog ceiling, at most WALL_TIMEOUT_MINUTES.
     wall_timeout_minutes: int = WALL_TIMEOUT_MINUTES
     #: One of BOOKING_BASES, fixed for the run's life. Its twin is
-    #: sol_batch_grading.Approval.booking_basis.
+    #: sol_batch_grading.Approval.booking_basis (or its solve_booking_basis).
     booking_basis: str = BASIS_LIST_LONG
+    #: The profile slug (PROFILES) this run's execution.codex.model must name.
+    model: str = SOL_MODEL
 
     @property
     def solve_budget_usd(self) -> Decimal:
@@ -405,8 +558,17 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
                 for key, amount in lost.items()):
             problems.append(f"{name}: lost_booking_usd must map (40-hex revision, task id) to a finite "
                             "Decimal of at least 0")
-        if not isinstance(run.booking_basis, str) or run.booking_basis not in BOOKING_BASES:
+        known_basis = isinstance(run.booking_basis, str) and run.booking_basis in BOOKING_BASES
+        if not known_basis:
             problems.append(f"{name}: booking_basis must be one of {sorted(BOOKING_BASES)}")
+        profile = PROFILES.get(run.model) if isinstance(run.model, str) else None
+        solve = None
+        if profile is None:
+            problems.append(f"{name}: model must be one of {sorted(PROFILES)}")
+        elif known_basis and run.booking_basis not in profile.solve_bases:
+            problems.append(f"{name}: {profile.slug} does not book on {run.booking_basis}")
+        elif known_basis:
+            solve = profile.solve_bases[run.booking_basis]
         money = (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
                  run.narrative_allowance_usd)
         if run.approval is None:
@@ -418,6 +580,12 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
             problems.append(f"{name}: narrative < grading reserve < ceiling does not hold")
         if not 0 < run.attempt_reserve_usd < run.solve_budget_usd:
             problems.append(f"{name}: the attempt reserve must leave a positive admission threshold")
+        if solve is not None:
+            if not profile.runnable:
+                problems.append(f"{name}: {profile.slug} has no runnable profile yet")
+            if run.attempt_reserve_usd < solve.in_flight_max_usd:
+                problems.append(f"{name}: the attempt reserve is below {profile.slug}'s in-flight bound "
+                                f"on {run.booking_basis}")
     return problems
 USD_CEILING_REACHED = "usd_ceiling_reached"
 WINDOW_MISMATCH = "sol_batch_context_window_mismatch"
@@ -430,6 +598,9 @@ EVIDENCE_BOUNDARY = (
 
 _PRICE_TABLE_RELATIVE = "batch-runner/experiments/execution_envelope/model_price_table.json"
 _STEP2_RELATIVE = "batch-runner/step2_run_inference.py"
+#: Step 1's output in step 2's workspace. Step 2 reads it before it calls
+#: install() and hands its ``condition_<x>`` entry to _run_preprocessors.
+PREPARED_NAME = "step1_tasks_prepared.json"
 _THIS_RELATIVE = "batch-runner/sol_batch_controls.py"
 #: Runner options the generic batch path never sets. Each changes which binary
 #: runs or how a turn is bounded or observed; the reserve and the window record
@@ -597,12 +768,15 @@ def load_sol_list_rates(path: Path | str = PRICE_TABLE_PATH, *, meter: str = SOL
 
 @dataclass(frozen=True)
 class SolTenantPricing:
-    """The tenant_observed_20261126 basis, as its held record states it.
+    """A tiered basis (tenant_observed_20261126 or astra_list_20261216), as its held record states it.
 
     ``booked`` (``observed`` x ``margin``) applies on the short tier: a
     request whose input is at most ``short_through_input_tokens``. Above that,
-    or when the request's size is unknown, ``fallback`` (the list_long_context
-    rates) applies exactly as on that basis.
+    or when the request's size is unknown, ``fallback`` applies exactly as
+    the list_long_context basis applies its rates: on the tenant basis the
+    list_long_context rates themselves, on the Astra basis the long-tier list
+    rates x margin. ``observed`` is what the tenant was billed, or Astra's
+    short-tier list rates.
     """
 
     basis: str
@@ -705,6 +879,67 @@ def load_sol_tenant_pricing(path: Path | str = TENANT_RATES_PATH) -> SolTenantPr
     )
 
 
+def load_astra_list_pricing(path: Path | str | None = None) -> SolTenantPricing:
+    """Read the held Astra list-rates record as a tiered basis.
+
+    Refuses with ``sol_batch_astra_rates_unverified`` unless the file is the
+    pinned single-link regular file and its figures agree with themselves:
+    Global Standard USD per 1M in eastus, the exact ShortCo and LongCo meter
+    of each kind, booked = list x margin (at least 1) per kind and tier, no
+    long rate below its short one, a short-tier bound inside Astra's catalog
+    window, and the uncached-input rules the tiered booking applies. The
+    short tier books ``booked`` (``observed`` holds the short list rates);
+    above the bound, or at an unknown size, the long booked rates apply as
+    ``fallback``, with input plus cache write.
+    """
+    try:
+        record = json.loads(_read_held(Path(ASTRA_RATES_PATH if path is None else path), ASTRA_RATES_SHA256))
+        if (record["schema"] != ASTRA_RATES_SCHEMA or record["basis"] != BASIS_ASTRA_LIST_20261216
+                or record["model"] != ASTRA_MODEL):
+            raise ValueError("another record")
+        source = record["source"]
+        if (source["region"] != "eastus" or source["currency"] != "USD" or source["unit_of_measure"] != "1M"
+                or source["product_name"] != "Azure OpenAI GPT6" or source["sku"] != "Global Standard"):
+            raise ValueError("another price list")
+        retrieved = source["retrieved_utc"]
+        if not isinstance(retrieved, str) or not retrieved:
+            raise ValueError("no retrieval date")
+        margin = _positive_rate(record["safety_margin"])
+        if margin < 1:
+            raise ValueError("a margin below 1")
+        tiers: dict[str, tuple[dict[str, Decimal], dict[str, Decimal]]] = {}
+        for tier, meters in (("short", ASTRA_SHORT_METERS), ("long", ASTRA_LONG_METERS)):
+            block = record[tier]
+            if block["meters"] != dict(meters):
+                raise ValueError("another meter")
+            listed = {kind: _positive_rate(block["list_usd_per_million"][kind]) for kind in _RATE_KINDS}
+            booked = {kind: _positive_rate(block["booked_usd_per_million"][kind]) for kind in _RATE_KINDS}
+            if any(booked[kind] != listed[kind] * margin for kind in _RATE_KINDS):
+                raise ValueError("booked is not list x margin")
+            tiers[tier] = (listed, booked)
+        if any(tiers["long"][0][kind] < tiers["short"][0][kind] for kind in _RATE_KINDS):
+            raise ValueError("a long rate below its short one")
+        bound = record["short_tier_through_request_input_tokens"]
+        if type(bound) is not int or not 0 < bound < ASTRA_PROFILE.catalog_max_window:
+            raise ValueError("the short-tier bound is not inside the catalog window")
+        if record["uncached_input_rule"] != dict(ASTRA_UNCACHED_INPUT_RULE):
+            raise ValueError("another uncached-input rule")
+    except Exception:
+        raise SolBatchControlsRefused("sol_batch_astra_rates_unverified") from None
+    (short_list, short_booked), (_, long_booked) = tiers["short"], tiers["long"]
+    return SolTenantPricing(
+        basis=BASIS_ASTRA_LIST_20261216,
+        observed=SolRates(*(short_list[kind] for kind in _RATE_KINDS), retrieved),
+        booked=SolRates(*(short_booked[kind] for kind in _RATE_KINDS), retrieved),
+        margin=margin,
+        short_through_input_tokens=bound,
+        fallback=SolRates(*(long_booked[kind] for kind in _RATE_KINDS), retrieved),
+        source_relative=ASTRA_RATES_RELATIVE,
+        source_sha256=ASTRA_RATES_SHA256,
+        retrieved=retrieved,
+    )
+
+
 def load_booking_rates(basis: Any) -> SolRates | SolTenantPricing:
     """The rates a run books with, from its booking basis; an unknown basis refuses."""
     if basis == BASIS_LIST_LONG and isinstance(basis, str):
@@ -712,6 +947,8 @@ def load_booking_rates(basis: Any) -> SolRates | SolTenantPricing:
     if basis == BASIS_TENANT_20261126 and isinstance(basis, str):
         # Read at call time, so the record a run books from is the module's.
         return load_sol_tenant_pricing(TENANT_RATES_PATH)
+    if basis == BASIS_ASTRA_LIST_20261216 and isinstance(basis, str):
+        return load_astra_list_pricing()
     raise SolBatchControlsRefused("sol_batch_booking_basis_unknown")
 
 
@@ -721,6 +958,8 @@ def booking_source_sha256(basis: Any) -> str:
         return PRICE_TABLE_SHA256
     if basis == BASIS_TENANT_20261126 and isinstance(basis, str):
         return TENANT_RATES_SHA256
+    if basis == BASIS_ASTRA_LIST_20261216 and isinstance(basis, str):
+        return ASTRA_RATES_SHA256
     raise SolBatchControlsRefused("sol_batch_booking_basis_unknown")
 
 
@@ -869,7 +1108,11 @@ def floor_price_usd(
 
 
 def refused_request_usd(rates: Any) -> Decimal:
-    """One refused first request in the run's basis: 7.20 on the list basis, 3.024 on the tenant one."""
+    """One refused first request in the run's basis.
+
+    7.20 on the list basis; on a tiered basis the short tier: 3.024 on
+    tenant_observed_20261126, 7.56 on astra_list_20261216.
+    """
     if not isinstance(rates, SolTenantPricing):
         return REFUSED_REQUEST_USD
     amount = booked_price_usd(
@@ -902,7 +1145,8 @@ def fmt(amount: Decimal | int | float | str) -> str:
     return format(value.quantize(MONEY_PLACES, rounding=ROUND_CEILING), "f")
 
 
-def in_flight_bound_usd(last: Any, *, rates: SolRates | SolTenantPricing) -> Decimal:
+def in_flight_bound_usd(last: Any, *, rates: SolRates | SolTenantPricing,
+                        window: int = CATALOG_SOL_MAX_CONTEXT_WINDOW) -> Decimal:
     """The most the one request an unfinished turn may still have had in flight can cost.
 
     Codex reports usage only when a request completes, so a turn settled after
@@ -911,16 +1155,20 @@ def in_flight_bound_usd(last: Any, *, rates: SolRates | SolTenantPricing) -> Dec
     much"). That request re-sends the last completed request's input and
     output plus whatever tool output Codex appended in between, and its cache
     may have gone cold. It is priced as that input grown by that output and by
-    :data:`IN_FLIGHT_TOOL_OUTPUT_TOKENS`, capped at the held catalog's
-    :data:`CATALOG_SOL_MAX_CONTEXT_WINDOW`, all of it uncached, plus
+    :data:`IN_FLIGHT_TOOL_OUTPUT_TOKENS`, capped at ``window``, the held
+    catalog's window for the run's model (the profile's catalog_max_window;
+    :data:`CATALOG_SOL_MAX_CONTEXT_WINDOW` for Sol), all of it uncached, plus
     :data:`IN_FLIGHT_OUTPUT_TOKENS` of output. Without a readable last request
-    it is that whole window uncached plus the same output, 29.385 at the list
-    meter, which is also the most it can ever be. It is priced in the run's
-    booking basis, with that grown input as the request's size: on the tenant
-    basis a grown input of at most the record's bound books at the short
-    tier, a larger one at list_long_context.
+    it is that whole window uncached plus the same output, 29.385 for Sol at
+    the list meter, which is also the most it can ever be. It is priced in
+    the run's booking basis, with that grown input as the request's size: on
+    a tiered basis a grown input of at most the record's bound books at the
+    short tier, a larger one at the basis's fallback. A window that is not a
+    positive int refuses with ``sol_batch_in_flight_window_invalid``.
     """
-    grown = CATALOG_SOL_MAX_CONTEXT_WINDOW
+    if type(window) is not int or window <= 0:
+        raise SolBatchControlsRefused("sol_batch_in_flight_window_invalid")
+    grown = window
     try:
         breakdown = read_breakdown(last) if last is not None else None
     except Exception:  # noqa: BLE001 - an unreadable count takes the window bound
@@ -931,7 +1179,7 @@ def in_flight_bound_usd(last: Any, *, rates: SolRates | SolTenantPricing) -> Dec
         cached = 0 if breakdown.cached_input_tokens is None else _count(breakdown.cached_input_tokens)
         # Counts that cannot describe a request take the window bound.
         if inputs and outputs is not None and cached is not None and cached <= inputs:
-            grown = min(CATALOG_SOL_MAX_CONTEXT_WINDOW, inputs + outputs + IN_FLIGHT_TOOL_OUTPUT_TOKENS)
+            grown = min(window, inputs + outputs + IN_FLIGHT_TOOL_OUTPUT_TOKENS)
     amount = booked_price_usd(input_tokens=grown, cached_input_tokens=0,
                               output_tokens=IN_FLIGHT_OUTPUT_TOKENS, request_input_tokens=grown,
                               rates=rates)
@@ -1310,7 +1558,7 @@ def tier_request_input_tokens(sizes: _RequestSizes | None, row_input_tokens: Any
 
 
 def sub_agent_bound_usd(sizes: _RequestSizes | None, *, rates: Any, reserve: Decimal) -> Decimal | None:
-    """What the tenant basis books for the sub-agent threads a turn spawned, or ``None``.
+    """What a tiered basis books for the sub-agent threads a turn spawned, or ``None``.
 
     Their requests reach no ledger row and no stream this process reads, so
     each thread the parent stream named books the attempt reserve, the
@@ -1336,6 +1584,9 @@ class SolBatchSession:
         header: Mapping[str, Any],
     ) -> None:
         self.run = run
+        #: The run's model profile: its window caps the in-flight bound, and
+        #: its requested window is the one the app-server must report.
+        self.profile = PROFILES[run.model]
         self.ledger = ledger
         self.rates = rates
         self.record_path = Path(record_path)
@@ -1443,7 +1694,8 @@ class SolBatchSession:
             if outcome.get("success") is not True and not (
                     isinstance(category, str) and category in _NOTHING_IN_FLIGHT):
                 in_flight = in_flight_bound_usd(
-                    getattr(usage, "last", None) if usage is not None else None, rates=self.rates)
+                    getattr(usage, "last", None) if usage is not None else None, rates=self.rates,
+                    window=self.profile.catalog_max_window)
             new = [entry for entry in self._rows(key) if entry["call_id"] not in before]
             size = tier_request_input_tokens(requests, new[0].get("input_tokens")) if len(new) == 1 else None
             sub_agents = sub_agent_bound_usd(requests, rates=self.rates, reserve=self.run.attempt_reserve_usd)
@@ -1473,7 +1725,7 @@ class SolBatchSession:
                 booked.append(book_row(entry, rates=self.rates, reserve=self.run.attempt_reserve_usd,
                                        evidence=facts))
             window = app_server["model_context_window"]
-            if window is not None and window != CONTEXT_WINDOW:
+            if window is not None and window != self.profile.requested_window:
                 self.window_mismatch = True
             row.update(
                 call_ids=[entry["call_id"] for entry in new],
@@ -1490,7 +1742,7 @@ class SolBatchSession:
                 tier_request_input_tokens=size,
                 tier="+".join(tiers) or None,
                 app_server=app_server,
-                window_matches_request=None if window is None else window == CONTEXT_WINDOW,
+                window_matches_request=None if window is None else window == self.profile.requested_window,
                 success=outcome.get("success") is True,
                 error_category=category[:80] if isinstance(category, str) and category else None,
                 spend_after_usd=fmt(self.spend_usd()),
@@ -1698,13 +1950,6 @@ class SolBatchCodexRunner(CodexAgentRunner):
 # -- installation -----------------------------------------------------------
 
 
-def _asks_for_sol(settings: Any) -> bool:
-    # Normalized and prefix-matched, so a dated, suffixed or differently cased
-    # Sol deployment name cannot step around the gate.
-    model = getattr(settings, "model", None)
-    return isinstance(model, str) and model.strip().lower().startswith(SOL_MODEL)
-
-
 def _require(condition: bool, code: str) -> None:
     if not condition:
         raise SolBatchControlsRefused(code)
@@ -1718,6 +1963,32 @@ def _rates_record(rates: SolRates) -> dict[str, str]:
     return {kind: str(getattr(rates, kind)) for kind in _RATE_KINDS}
 
 
+def _refuse_preprocessors(workspace: Path | str, condition_key: str) -> None:
+    """Refuse a codex_foundry condition that names preprocessors.
+
+    Step 2 runs a condition's preprocessors before every task, each on an
+    Azure client of its own (_run_preprocessors), whatever execution mode the
+    run is in. In codex_foundry that is a second way to spend: a preprocessor
+    may name any deployment, gpt-6-astra included, and its requests reach
+    neither the Codex sign-in nor this module's USD gate. Step 2 refuses
+    Self-QA in this mode but not preprocessors, and step 2 is byte-pinned by
+    the registered Sol source profile, so the refusal lives here, the one hook
+    step 2 calls for every codex_foundry run before any task starts. It reads
+    the same prepared file step 2 has just read; one it cannot read is refused
+    as well.
+    """
+    try:
+        prepared = json.loads((Path(workspace) / PREPARED_NAME).read_bytes())
+        condition = prepared[condition_key]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        raise SolBatchControlsRefused("sol_batch_prepared_unreadable") from None
+    if not isinstance(condition, dict):
+        raise SolBatchControlsRefused("sol_batch_prepared_unreadable")
+    # The same truth test _run_preprocessors applies before it builds a client.
+    if condition.get("preprocessors"):
+        raise SolBatchControlsRefused("sol_batch_preprocessors_refused")
+
+
 def install(
     executor: Any, *, experiment_id: str, condition_key: str, codex_settings: Any,
     cost_ledger: Any, run_id: str, task_ids: Sequence[str], max_retries: Any,
@@ -1726,15 +1997,31 @@ def install(
 ) -> SolBatchSession | None:
     """Attach the Sol controls to step 2's executor, or do nothing at all.
 
-    Returns ``None``, touching and printing nothing, unless the run is in
-    :data:`RUNS` or asks Codex for gpt-5.6-sol. For an approved registered run
-    it returns the installed session. Every refusal is a
+    First, every run whose condition names preprocessors is refused
+    (``sol_batch_preprocessors_refused``; :func:`_refuse_preprocessors`), and
+    so is one whose prepared file cannot be read
+    (``sol_batch_prepared_unreadable``). Returns ``None``, reading only that
+    file and touching and printing nothing, only for a run that is not in
+    :data:`RUNS` and asks Codex for exactly a legacy model
+    (:data:`UNGATED_LEGACY_MODELS`, gpt-5.4). Every other unregistered run is
+    refused: ``sol_batch_unregistered_experiment`` when its model has a
+    profile (a dated, suffixed or differently cased name included),
+    ``sol_batch_unregistered_model`` when it has none. For an approved
+    registered run it returns the installed session. Every refusal is a
     :class:`SolBatchControlsRefused` raised before any attempt, with
     ``executor.runner`` unchanged.
     """
+    # Raised outside the try below, so the code is never rewrapped.
+    _refuse_preprocessors(workspace, condition_key)
     run = registered_run(experiment_id)
-    if run is None and not _asks_for_sol(codex_settings):
-        return None
+    if run is None:
+        model = getattr(codex_settings, "model", None)
+        normalized = model.strip().lower() if isinstance(model, str) else None
+        if normalized in UNGATED_LEGACY_MODELS:
+            return None
+        # Raised outside the try below, so the code is never rewrapped.
+        raise SolBatchControlsRefused("sol_batch_unregistered_experiment" if profile_for_model(normalized)
+                                      is not None else "sol_batch_unregistered_model")
     try:
         return _install(
             executor, run=run, experiment_id=experiment_id, condition_key=condition_key,
@@ -1759,8 +2046,19 @@ def _install(
     # Registered for a later approval: nothing below is read or started.
     _require(run.approval is not None, "sol_batch_run_not_approved")
     _require(not registry_problems({run.experiment_id: run}), "sol_batch_registry_invalid")
-    _require(type(codex_settings) is CodexProviderSettings and codex_settings.model == SOL_MODEL,
+    # registry_problems has just held run.model to a key of PROFILES.
+    profile = PROFILES[run.model]
+    _require(type(codex_settings) is CodexProviderSettings and codex_settings.model == profile.slug,
              "sol_batch_model_drift")
+    # A backstop: registry_problems already refuses an approved run on a
+    # profile that cannot run. Everything below is Sol's until PR-B, so
+    # setting a profile runnable is not enough: today an Astra run fails closed
+    # below (SolLongContextRefused), and its record header would name Sol's
+    # meters (SOL_SHORT_METER, SOL_METER), BASIS_LIST_LONG as the fallback,
+    # Sol's catalog and TENANT_RATES_RELATIVE as its rates source. PR-B takes
+    # the meters, fallback, catalog and rates file from the profile and its
+    # rates record, with a test that installs a runnable Astra run.
+    _require(profile.runnable, "sol_batch_profile_not_runnable")
     _require(codex_settings.reasoning_effort == REASONING_EFFORT
              and codex_settings.model_context_window == CONTEXT_WINDOW
              and codex_settings.request_max_retries == 0

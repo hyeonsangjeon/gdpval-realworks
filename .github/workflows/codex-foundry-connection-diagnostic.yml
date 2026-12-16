@@ -114,6 +114,11 @@ on:
         required: false
         default: false
         type: boolean
+      placement_attempt:
+        description: 'Internal, set by placement-reroll: which placement of this same dispatch this is, 1 to 20; it rises each time the diagnostic lands outside Azure and is sent again. Leave 1.'
+        required: false
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -137,6 +142,10 @@ jobs:
     # must pass below before Azure login, even when the prompt asks for no tool.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Read by placement-reroll below: azure, unknown or off-azure. Set by
+    # the first step, so it is there even when that step ends the job.
+    outputs:
+      placement: ${{ steps.placement.outputs.verdict }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       # Pin the resource this diagnostic is allowed to be about, as a hash.
@@ -161,6 +170,72 @@ jobs:
       EXPECTED_HOST_FINGERPRINT: "sha256:69057d59166a82e3"
 
     steps:
+      # GitHub places ubuntu-24.04 jobs on AWS as well as on Azure (changelog
+      # 2026-10-28), and the Azure tenant's Conditional Access refuses an OIDC
+      # login from outside Azure (AADSTS53003), so a diagnostic placed on AWS
+      # stopped at Azure Login. This is batch-run.yml's guard (#810), its
+      # script unchanged: it runs first, before the checkout and before any
+      # credential reaches an environment. On AWS the job ends here, with
+      # nothing installed, used or written, and placement-reroll below sends
+      # the same dispatch again; a paid Sol diagnostic sent again must still
+      # name the reviewed main commit.
+      #
+      # Only an AWS answer stops the job: Amazon in DMI, or an AWS kernel when
+      # DMI names neither cloud. A runner that shows neither goes on, so a
+      # misreading can only end at Azure Login, as before.
+      - name: Refuse a runner outside Azure
+        id: placement
+        run: |
+          set -euo pipefail
+          # A GitHub re-run stops here, before any verdict, so placement-reroll
+          # stays skipped. Re-running a refused placement would start a second
+          # copy beside the one placement-reroll already sent, and Sol refuses
+          # re-runs anyway; every legitimate start is a fresh dispatch.
+          if [[ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]]; then
+            echo "::error::This is a re-run (attempt ${GITHUB_RUN_ATTEMPT}). Re-runs are refused. Look in the Actions list for the run placement-reroll already sent; if there is none, send a fresh dispatch with the same inputs."
+            exit 1
+          fi
+          # One line each, with any padding the firmware left trimmed.
+          dmi() {
+            local value=""
+            if [[ -r "/sys/class/dmi/id/$1" ]]; then
+              read -r value < "/sys/class/dmi/id/$1" || true
+            fi
+            printf '%s' "$value"
+          }
+          vendor="$(dmi sys_vendor)"
+          asset_tag="$(dmi chassis_asset_tag)"
+          kernel="$(uname -r)"
+          echo "[placement] sys_vendor='$vendor' chassis_asset_tag='$asset_tag' kernel='$kernel'"
+          # DMI first: it names the machine, while the kernel names the image.
+          # The kernel decides only when DMI shows neither cloud.
+          cloud=""
+          if [[ "$vendor" == "Microsoft Corporation" ||
+                "$asset_tag" == "7783-7084-3265-9085-8269-3286-77" ]]; then
+            cloud=azure
+          elif [[ "$vendor" == Amazon* || "$asset_tag" == Amazon* ]]; then
+            cloud=aws
+          elif [[ "$kernel" == *-azure* ]]; then
+            cloud=azure
+          elif [[ "$kernel" == *-aws* ]]; then
+            cloud=aws
+          fi
+          if [[ "$cloud" == azure ]]; then
+            echo "verdict=azure" >> "$GITHUB_OUTPUT"
+          elif [[ "$cloud" == aws ]]; then
+            echo "verdict=off-azure" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Runner outside Azure"
+              echo ""
+              echo "sys_vendor \`$vendor\`, kernel \`$kernel\`. Stopped before any credential was used; placement-reroll sends the same dispatch again. Do not re-run this run."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::This runner is on AWS, where the Azure login is refused. Stopped before any credential was used; placement-reroll sends the same dispatch again. Do not re-run this run."
+            exit 1
+          else
+            echo "::warning::This runner shows no Azure or AWS sign. Going on, so Azure Login decides as it did before."
+            echo "verdict=unknown" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Reject incompatible native-only inputs
         env:
           NATIVE_ONLY: ${{ inputs.native_only }}
@@ -173,6 +248,29 @@ jobs:
           }; then
             echo "::error::native_only cannot be combined with send_valid_request or send_closing_sweep."
             exit 1
+          fi
+
+      # A hand-kept paid allowlist: a paid request goes only to gpt-5.6-sol,
+      # whose source guard follows, or to the legacy gpt-5.4. The Sol guard
+      # below lets every other deployment through, and the script would send
+      # it with no controls and no reservation. A model profile alone
+      # (sol_batch_controls.PROFILES; gpt-6-astra has one) does not lift this:
+      # a reviewed pull request adds a model here once its profile can run.
+      # A plan (every send flag off) sends nothing and passes.
+      - name: Refuse a paid call to a model not on the paid allowlist
+        env:
+          DEPLOYMENT: ${{ inputs.deployment }}
+          SEND_REQUEST: ${{ inputs.send_request }}
+          SEND_VALID_REQUEST: ${{ inputs.send_valid_request }}
+          SEND_CLOSING_SWEEP: ${{ inputs.send_closing_sweep }}
+        run: |
+          set -euo pipefail
+          if [[ "$SEND_REQUEST" != true && "$SEND_VALID_REQUEST" != true && "$SEND_CLOSING_SWEEP" != true ]]; then
+            exit 0
+          fi
+          if [[ "$DEPLOYMENT" != gpt-5.6-sol && "$DEPLOYMENT" != gpt-5.4 ]]; then
+            echo '::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol and the legacy gpt-5.4.'
+            exit 2
           fi
 
       - name: Guard paid Sol source and native-only scope
@@ -245,7 +343,7 @@ jobs:
           python3 scripts/diagnose_codex_sandbox_host.py
 
       - name: Preserve pre-call sandbox evidence
-        if: always()
+        if: always() && steps.placement.outcome == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: codex-diagnostic-sandbox-preflight
@@ -737,7 +835,7 @@ jobs:
       # never echoed, only counted.
       - name: Confirm the record names no resource and carries no token
         id: leak_check
-        if: always()
+        if: always() && steps.placement.outcome == 'success'
         env:
           FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
         run: |
@@ -916,7 +1014,7 @@ jobs:
       # when an earlier step failed, which is when the record is most worth
       # keeping.
       - name: Keep the record
-        if: always() && steps.leak_check.conclusion == 'success'
+        if: always() && steps.placement.outcome == 'success' && steps.leak_check.conclusion == 'success'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: codex-foundry-connection
@@ -934,7 +1032,7 @@ jobs:
           retention-days: 90
 
       - name: Say that the record was withheld
-        if: always() && steps.leak_check.conclusion != 'success'
+        if: always() && steps.placement.outcome == 'success' && steps.leak_check.conclusion != 'success'
         run: |
           set -euo pipefail
           {
@@ -947,7 +1045,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summary
-        if: always() && !inputs.native_only
+        if: always() && steps.placement.outcome == 'success' && !inputs.native_only
         run: |
           set -euo pipefail
           RECORD=/tmp/codex-foundry-connection.json
@@ -1187,7 +1285,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Native-only summary
-        if: always() && inputs.native_only
+        if: always() && steps.placement.outcome == 'success' && inputs.native_only
         env:
           SEND_REQUEST: ${{ inputs.send_request }}
           LEAK_CHECK: ${{ steps.leak_check.conclusion }}
@@ -1274,3 +1372,60 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write("\n".join(lines) + "\n")
           PY
+
+  # Sends the dispatch again when diagnose refused its runner for being
+  # outside Azure: a fresh workflow_dispatch on main with every input
+  # unchanged and placement_attempt one higher, as batch-run.yml's
+  # placement-reroll does. A paid Sol diagnostic still has to name the
+  # reviewed main commit, so once main has moved the re-send stops at the
+  # source guard and spends nothing. Its token can dispatch workflows and
+  # nothing else, it refuses to run as a re-run itself, and it stops at
+  # twenty placements.
+  placement-reroll:
+    needs: diagnose
+    if: ${{ !cancelled() && needs.diagnose.result == 'failure' && needs.diagnose.outputs.placement == 'off-azure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Send the same dispatch again
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOYMENT_INPUT: ${{ inputs.deployment }}
+          EXPECTED_SOURCE_SHA_INPUT: ${{ inputs.expected_source_sha }}
+          NATIVE_ONLY_INPUT: ${{ inputs.native_only }}
+          SEND_REQUEST_INPUT: ${{ inputs.send_request }}
+          SEND_VALID_REQUEST_INPUT: ${{ inputs.send_valid_request }}
+          SEND_CLOSING_SWEEP_INPUT: ${{ inputs.send_closing_sweep }}
+          PLACEMENT_ATTEMPT_INPUT: ${{ inputs.placement_attempt }}
+          MAX_PLACEMENTS: '20'
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            echo "::error::This is a re-run. Only a first attempt sends the dispatch again, so one refused run cannot start two. Check the Actions list for the run it sent before dispatching by hand."
+            exit 1
+          fi
+          [[ "$PLACEMENT_ATTEMPT_INPUT" =~ ^[1-9][0-9]?$ ]]
+          ATTEMPT=$(( 10#$PLACEMENT_ATTEMPT_INPUT ))
+          NEXT_ATTEMPT=$(( ATTEMPT + 1 ))
+          if (( NEXT_ATTEMPT > MAX_PLACEMENTS )); then
+            echo "::error::diagnose landed outside Azure on placement $ATTEMPT of $MAX_PLACEMENTS, the last this job sends. Dispatch it by hand with the same inputs and placement_attempt 1."
+            exit 1
+          fi
+          WAIT_SECONDS=$(( (ATTEMPT * 30 < 180 ? ATTEMPT * 30 : 180) + RANDOM % 15 ))
+          echo "Placement $ATTEMPT of $MAX_PLACEMENTS was outside Azure; sending placement $NEXT_ATTEMPT in ${WAIT_SECONDS}s."
+          sleep "$WAIT_SECONDS"
+          gh workflow run codex-foundry-connection-diagnostic.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f deployment="$DEPLOYMENT_INPUT" \
+            -f expected_source_sha="$EXPECTED_SOURCE_SHA_INPUT" \
+            -f native_only="$NATIVE_ONLY_INPUT" \
+            -f send_request="$SEND_REQUEST_INPUT" \
+            -f send_valid_request="$SEND_VALID_REQUEST_INPUT" \
+            -f send_closing_sweep="$SEND_CLOSING_SWEEP_INPUT" \
+            -f placement_attempt="$NEXT_ATTEMPT"
+          {
+            echo "### Sent again: runner was outside Azure"
+            echo ""
+            echo "codex-foundry-connection-diagnostic.yml dispatched on main with the same inputs, placement $NEXT_ATTEMPT of $MAX_PLACEMENTS."
+          } >> "$GITHUB_STEP_SUMMARY"

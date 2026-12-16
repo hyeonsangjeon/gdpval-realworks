@@ -136,8 +136,29 @@ def _executor(ledger: CostReceiptLedger, settings: CodexProviderSettings | None 
     return executor, settings
 
 
+def _prepared(workspace: Path, **conditions: Any) -> Path:
+    """Step 1's prepared file, which step 2 has read before it calls install().
+
+    Both conditions are present and empty unless ``conditions`` replaces one.
+    """
+    document: dict[str, Any] = {"condition_a": {}, "condition_b": {}, "tasks": []}
+    document.update(conditions)
+    path = Path(workspace) / controls.PREPARED_NAME
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def _made(workspace: Path) -> list[Path]:
+    """What is in ``workspace`` besides the prepared file step 1 wrote."""
+    return [path for path in Path(workspace).iterdir() if path.name != controls.PREPARED_NAME]
+
+
 def _install_kwargs(settings: Any, ledger: Any, workspace: Path, /, **overrides: Any) -> dict[str, Any]:
-    """The keywords step 2's hook passes for the registered batch; ``overrides`` replace any of them."""
+    """The keywords step 2's hook passes for the registered batch; ``overrides`` replace any of them.
+
+    Like step 2, the workspace holds step 1's prepared file (written here when
+    the workspace is a directory without one).
+    """
     values: dict[str, Any] = dict(
         experiment_id=_exp036().experiment_id, condition_key="condition_a",
         codex_settings=settings, cost_ledger=ledger, run_id=RUN_ID, task_ids=list(TASKS),
@@ -145,6 +166,9 @@ def _install_kwargs(settings: Any, ledger: Any, workspace: Path, /, **overrides:
         workspace=workspace, wall_timeout=170,
     )
     values.update(overrides)
+    target = Path(values["workspace"])
+    if target.is_dir() and not (target / controls.PREPARED_NAME).exists():
+        _prepared(target)
     return values
 
 
@@ -170,12 +194,16 @@ def _record(path: Path) -> dict:
 
 
 def _no_record_anywhere(root: Path) -> bool:
-    return not any(path.name.startswith("sol_batch_controls_") for path in root.rglob("*"))
+    return not any(path.name.startswith("sol_batch_controls_") and not path.is_dir() for path in root.rglob("*"))
 
 
 # -- (a) (b) inert for other runs, closed for other Sol runs -----------------
 
 
+# The exact legacy carve-out (UNGATED_LEGACY_MODELS): exp033 to exp035 and the
+# gpt-5.4 budget pilot are unregistered codex_foundry runs of gpt-5.4 and run
+# ungated, as before the model profiles. Every other unregistered model is
+# refused (test_an_unregistered_model_is_refused_before_inference).
 @pytest.mark.parametrize("experiment_id", ["exp033_codex_foundry_fixed5", "exp035_codex_foundry_full220", "x"])
 def test_install_is_inert_for_a_run_that_does_not_ask_for_sol(tmp_path, capsys, experiment_id):
     sentinel = SimpleNamespace(runner=object())
@@ -188,7 +216,7 @@ def test_install_is_inert_for_a_run_that_does_not_ask_for_sol(tmp_path, capsys, 
 
     assert got is None
     assert sentinel.runner is runner and vars(sentinel) == {"runner": runner}
-    assert list(workspace.iterdir()) == []
+    assert _made(workspace) == []
     assert capsys.readouterr() == ("", "")
 
 
@@ -205,8 +233,243 @@ def test_an_unregistered_experiment_asking_for_sol_is_refused(tmp_path, capsys, 
 
     assert str(refused.value) == "sol_batch_unregistered_experiment"
     assert sentinel.runner is runner
-    assert list(workspace.iterdir()) == []
+    assert _made(workspace) == []
     assert capsys.readouterr().out == ""
+
+
+def _assert_refused_untouched(tmp_path, capsys, codex_settings, experiment_id, code):
+    sentinel = SimpleNamespace(runner=object())
+    runner = sentinel.runner
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+
+    with pytest.raises(controls.SolBatchControlsRefused) as refused:
+        controls.install(sentinel, **_install_kwargs(
+            codex_settings, None, workspace, experiment_id=experiment_id, task_ids=[]))
+
+    assert str(refused.value) == code
+    assert sentinel.runner is runner and vars(sentinel) == {"runner": runner}
+    assert _made(workspace) == []
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("experiment_id", ["exp047_astra_fixed5", "x", "exp033_codex_foundry_fixed5"])
+@pytest.mark.parametrize("model, code", [
+    # A profile, but no registered run: the gate's own refusal.
+    ("gpt-6-astra", "sol_batch_unregistered_experiment"),
+    ("GPT-6-Astra", "sol_batch_unregistered_experiment"),
+    (" gpt-6-astra-2026-09-03", "sol_batch_unregistered_experiment"),
+    # No profile at all, and not exactly the legacy gpt-5.4.
+    ("gpt-6.2-astra", "sol_batch_unregistered_model"),
+    ("gpt-5.4-mini", "sol_batch_unregistered_model"),
+    ("gpt-5.4-pro", "sol_batch_unregistered_model"),
+    ("gpt-5.4-2026-03-05", "sol_batch_unregistered_model"),
+    ("my-deployment", "sol_batch_unregistered_model"),
+    ("", "sol_batch_unregistered_model"),
+    (None, "sol_batch_unregistered_model"),
+])
+def test_an_unregistered_model_is_refused_before_inference(tmp_path, capsys, experiment_id, model, code):
+    settings = (SimpleNamespace(model=model) if model in ("", None)
+                else _settings(model=model, reasoning_effort=None, model_context_window=None))
+    _assert_refused_untouched(tmp_path, capsys, settings, experiment_id, code)
+
+
+def test_the_legacy_carve_out_is_exactly_gpt_5_4(tmp_path, capsys):
+    assert controls.UNGATED_LEGACY_MODELS == frozenset({"gpt-5.4"})
+    sentinel = SimpleNamespace(runner=object())
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    settings = SimpleNamespace(model=" GPT-5.4 ")
+    assert controls.install(sentinel, **_install_kwargs(settings, None, workspace, experiment_id="x")) is None
+    assert _made(workspace) == [] and capsys.readouterr() == ("", "")
+    assert not any(slug.startswith("gpt-5.4") for slug in controls.PROFILES)
+    assert not hasattr(controls, "_asks_for_sol")
+
+
+def test_profile_for_model_matches_by_prefix_only():
+    assert controls.profile_for_model("gpt-5.6-sol-2026-07-09") is controls.SOL_PROFILE
+    assert controls.profile_for_model(" GPT-6-Astra ") is controls.ASTRA_PROFILE
+    for model in ("gpt-6.2-astra", "gpt-5.4", "xgpt-6-astra", None, 7):
+        assert controls.profile_for_model(model) is None, model
+
+
+def test_the_sol_profile_is_todays_constants():
+    sol = controls.SOL_PROFILE
+    assert sol.slug == controls.SOL_MODEL and sol.runnable is True
+    assert (sol.catalog_relative, sol.catalog_sha256) == (controls.CATALOG_RELATIVE, controls.CATALOG_SHA256)
+    assert (sol.requested_window, sol.catalog_max_window, sol.bundled_window) == (
+        controls.CONTEXT_WINDOW, controls.CATALOG_SOL_MAX_CONTEXT_WINDOW, controls.CODEX_BUNDLED_SOL_CONTEXT_WINDOW)
+    assert set(sol.solve_bases) == {controls.BASIS_LIST_LONG, controls.BASIS_TENANT_20261126}
+    assert sol.solve_bases[controls.BASIS_LIST_LONG].refused_request_usd == controls.REFUSED_REQUEST_USD
+    assert sol.judge_basis is None
+    assert sol.minutes_per_task == (Decimal("10.4"), Decimal("11.0"))
+    assert {run.attempt_reserve_usd for run in controls.RUNS.values()
+            if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
+    for run in controls.RUNS.values():
+        assert run.model == controls.SOL_MODEL, run.experiment_id
+        if run.approval is not None:
+            assert run.attempt_reserve_usd == sol.solve_bases[run.booking_basis].attempt_reserve_usd, run.experiment_id
+    astra = controls.ASTRA_PROFILE
+    assert astra.slug == controls.ASTRA_MODEL == "gpt-6-astra"
+    assert astra.runnable is False and (astra.catalog_relative, astra.catalog_sha256) == (None, None)
+    assert set(astra.solve_bases) == {controls.BASIS_ASTRA_LIST_20261216}
+    assert astra.judge_basis == controls.BASIS_TENANT_20261126
+    assert dict(controls.PROFILES) == {controls.SOL_MODEL: sol, controls.ASTRA_MODEL: astra}
+
+
+@pytest.mark.parametrize("model, basis, declared", [
+    (controls.SOL_MODEL, controls.BASIS_LIST_LONG, ("7.20", "29.385", "51", None)),
+    (controls.SOL_MODEL, controls.BASIS_TENANT_20261126, ("3.024", "29.385", "30", "30")),
+    (controls.ASTRA_MODEL, controls.BASIS_ASTRA_LIST_20261216, ("7.56", "59.6925", "60", "60")),
+])
+def test_every_profile_declares_what_its_rates_compute(model, basis, declared):
+    profile = controls.PROFILES[model]
+    assert set(controls.PROFILES) == {controls.SOL_MODEL, controls.ASTRA_MODEL}
+    solve = profile.solve_bases[basis]
+    assert (solve.refused_request_usd, solve.in_flight_max_usd, solve.attempt_reserve_usd,
+            solve.sub_agent_usd_per_thread) == tuple(None if value is None else Decimal(value) for value in declared)
+    rates = controls.load_booking_rates(basis)
+    assert controls.refused_request_usd(rates) == solve.refused_request_usd
+    assert controls.in_flight_bound_usd(None, rates=rates, window=profile.catalog_max_window) == solve.in_flight_max_usd
+    assert solve.attempt_reserve_usd >= solve.in_flight_max_usd
+    assert (solve.sub_agent_usd_per_thread is None) is (not isinstance(rates, controls.SolTenantPricing))
+
+
+@pytest.mark.parametrize("window", [0, -1, True, 1_050_000.0, "1050000", None])
+def test_an_in_flight_window_that_is_not_a_positive_int_refuses(window):
+    with pytest.raises(controls.SolBatchControlsRefused, match="^sol_batch_in_flight_window_invalid$"):
+        controls.in_flight_bound_usd(None, rates=controls.load_sol_list_rates(), window=window)
+
+
+def test_the_registry_names_a_model_without_a_profile_and_a_basis_its_profile_does_not_book(monkeypatch):
+    exp036 = _exp036()
+    run = dataclasses.replace(exp036, model="gpt-6.2-astra")
+    assert controls.registry_problems({run.experiment_id: run}) == [
+        "exp036_sol_fixed5: model must be one of ['gpt-5.6-sol', 'gpt-6-astra']"]
+    run = dataclasses.replace(exp036, booking_basis=controls.BASIS_ASTRA_LIST_20261216)
+    assert controls.registry_problems({run.experiment_id: run}) == [
+        "exp036_sol_fixed5: gpt-5.6-sol does not book on astra_list_20261216"]
+    astra = dataclasses.replace(exp036, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
+                                attempt_reserve_usd=Decimal("57"))
+    monkeypatch.setattr(controls, "PROFILES", MappingProxyType({
+        **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=True)}))
+    # 57, the plan's figure, is below the 59.6925 in-flight bound; 60 is not.
+    assert controls.registry_problems({astra.experiment_id: astra}) == [
+        "exp036_sol_fixed5: the attempt reserve is below gpt-6-astra's in-flight bound on astra_list_20261216"]
+    astra = dataclasses.replace(astra, attempt_reserve_usd=Decimal("60"))
+    assert controls.registry_problems({astra.experiment_id: astra}) == []
+
+
+def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monkeypatch, unit_runner, ledgers):
+    _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
+               attempt_reserve_usd=Decimal("60"))
+    assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet"]
+    ledger = ledgers()
+    executor, settings = _executor(ledger, _settings(model=controls.ASTRA_MODEL))
+    runner = executor.runner
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+
+    with pytest.raises(controls.SolBatchControlsRefused) as refused:
+        controls.install(executor, **_install_kwargs(settings, ledger, workspace))
+
+    assert str(refused.value) == "sol_batch_registry_invalid"
+    assert executor.runner is runner
+    assert _made(workspace) == []
+    # The backstop, should a registry entry ever pass with such a profile.
+    monkeypatch.setattr(controls, "registry_problems", lambda runs=None: [])
+    with pytest.raises(controls.SolBatchControlsRefused, match="^sol_batch_profile_not_runnable$"):
+        controls.install(executor, **_install_kwargs(settings, ledger, workspace))
+    assert executor.runner is runner and _made(workspace) == []
+
+
+# Step 2 runs a condition's preprocessors before every task on Azure clients of
+# their own, outside the Codex sign-in and the USD gate; in codex_foundry
+# install() refuses them before anything else, registered run or not.
+_ASTRA_VIDEO = [{"type": "video_analyzer", "model": {"provider": "azure", "deployment": "gpt-6-astra"}}]
+_SOL_AUDIO = [{"type": "audio_analyzer", "trigger": "has_audio_files",
+               "model": {"provider": "azure", "deployment": "gpt-5.6-sol"}}]
+
+
+@pytest.mark.parametrize("preprocessors", [_ASTRA_VIDEO, _SOL_AUDIO, "x"], ids=["astra", "sol", "malformed"])
+@pytest.mark.parametrize("experiment_id, settings", [
+    ("exp033_codex_foundry_fixed5", _gpt54_settings),
+    ("x", lambda: SimpleNamespace(model=" GPT-5.4 ")),
+    ("exp036_sol_fixed5", _settings),
+    ("exp047_astra_fixed5", lambda: _settings(model="gpt-6-astra")),
+], ids=["legacy-exp033", "legacy-x", "registered-sol", "unregistered-astra"])
+def test_a_condition_with_preprocessors_is_refused_before_anything(tmp_path, capsys, experiment_id, settings,
+                                                                   preprocessors):
+    sentinel = SimpleNamespace(runner=object())
+    runner = sentinel.runner
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    prepared = _prepared(workspace, condition_a={"preprocessors": preprocessors})
+    before = prepared.read_bytes()
+
+    with pytest.raises(controls.SolBatchControlsRefused) as refused:
+        controls.install(sentinel, **_install_kwargs(settings(), None, workspace, experiment_id=experiment_id))
+
+    assert str(refused.value) == "sol_batch_preprocessors_refused"
+    assert sentinel.runner is runner and vars(sentinel) == {"runner": runner}
+    assert _made(workspace) == [] and prepared.read_bytes() == before
+    assert capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("preprocessors", [None, []], ids=["none", "empty"])
+def test_an_empty_preprocessor_list_is_no_preprocessor(tmp_path, capsys, preprocessors):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    _prepared(workspace, condition_a={"preprocessors": preprocessors})
+    sentinel = SimpleNamespace(runner=object())
+    assert controls.install(sentinel, **_install_kwargs(
+        _gpt54_settings(), None, workspace, experiment_id="exp033_codex_foundry_fixed5")) is None
+    assert _made(workspace) == [] and capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("content", [
+    None, b"", b"{", b"[]", b'{"condition_b": {}}', b'{"condition_a": null}', b'{"condition_a": []}',
+    b"\xff\xfe", b"[" * 5000 + b"]" * 5000,
+], ids=["missing", "empty", "truncated", "list", "no-condition", "null", "condition-list", "binary", "deep"])
+@pytest.mark.parametrize("experiment_id, settings", [
+    ("exp033_codex_foundry_fixed5", _gpt54_settings), ("exp036_sol_fixed5", _settings),
+], ids=["legacy", "registered-sol"])
+def test_a_prepared_file_that_cannot_be_read_is_refused(tmp_path, capsys, content, experiment_id, settings):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    if content is not None:
+        (workspace / controls.PREPARED_NAME).write_bytes(content)
+    sentinel = SimpleNamespace(runner=object())
+    runner = sentinel.runner
+    kwargs = _install_kwargs(settings(), None, tmp_path / "elsewhere", experiment_id=experiment_id)
+    kwargs["workspace"] = workspace
+    with pytest.raises(controls.SolBatchControlsRefused) as refused:
+        controls.install(sentinel, **kwargs)
+    assert str(refused.value) == "sol_batch_prepared_unreadable"
+    assert sentinel.runner is runner and _made(workspace) == []
+    assert capsys.readouterr() == ("", "")
+
+
+def test_install_reads_the_prepared_file_step2_hands_its_condition_from():
+    source = (BATCH_RUNNER / "step2_run_inference.py").read_text(encoding="utf-8")
+    assert controls.PREPARED_NAME == "step1_tasks_prepared.json"
+    tree = ast.parse(source)
+    (call,) = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+               and ast.unparse(node.func) == "sol_batch_controls.install"]
+    keywords = {keyword.arg: ast.unparse(keyword.value) for keyword in call.keywords}
+    assert keywords["workspace"] == "WORKSPACE_DIR" and keywords["condition_key"] == "condition_key"
+    # The hook runs before the first task, and with it the first preprocessor request.
+    impl = next(node for node in tree.body
+                if isinstance(node, ast.FunctionDef) and node.name == "_run_inference_impl")
+    body = ast.unparse(impl)
+    assert body.count(f"prepared_path = WORKSPACE_DIR / '{controls.PREPARED_NAME}'") == 1
+    assert body.count("condition = prepared[condition_key]") == 1
+    tasks = [node.lineno for node in ast.walk(impl) if isinstance(node, ast.Call)
+             and ast.unparse(node.func) == "_execute_single_task"]
+    assert tasks and call.lineno < min(tasks)
+    # Step 2 itself still refuses only Self-QA in codex_foundry; the preprocessor
+    # refusal is install()'s (step 2 is byte-pinned by the Sol source profile).
+    assert "codex_foundry disables Self-QA" in source
 
 
 # -- (c) the one hook in step 2 --------------------------------------------
@@ -427,11 +690,20 @@ def _refusal_case(name: str, executor: TaskExecutor, settings: CodexProviderSett
         monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
         return {}, "sol_batch_rerun_refused"
     if name == "unwritable_workspace":
+        # The record's temporary name is taken by a directory, so the write fails.
+        blocked = tmp_path / "blocked-workspace"
+        blocked.mkdir()
+        _prepared(blocked)
+        (blocked / (RECORD_NAME + ".tmp")).mkdir()
+        return dict(workspace=blocked), "sol_batch_record_unwritable"
+    if name == "workspace_is_a_file":
         not_a_directory = tmp_path / "workspace-is-a-file"
         not_a_directory.write_text("", encoding="utf-8")
-        return dict(workspace=not_a_directory), "sol_batch_record_unwritable"
+        return dict(workspace=not_a_directory), "sol_batch_prepared_unreadable"
     if name == "model_gpt54":
         return dict(codex_settings=_gpt54_settings()), "sol_batch_model_drift"
+    if name == "model_astra":
+        return dict(codex_settings=_settings(model="gpt-6-astra")), "sol_batch_model_drift"
     if name.startswith("watchdog_"):
         # 290 is the dispatch input's default; None and 0 are no watchdog.
         value = {"watchdog_290": 290, "watchdog_171": 171, "watchdog_none": None,
@@ -443,7 +715,7 @@ def _refusal_case(name: str, executor: TaskExecutor, settings: CodexProviderSett
 @pytest.mark.parametrize("name", [
     "condition_b", "task_deadlines", "ledger_none", "ledger_different", "runner_subclass",
     "provider_not_codex_settings", "four_ids", "reordered_ids", "max_retries_2",
-    "resume_rounds_3", "rerun", "unwritable_workspace", "model_gpt54",
+    "resume_rounds_3", "rerun", "unwritable_workspace", "workspace_is_a_file", "model_gpt54", "model_astra",
     "watchdog_290", "watchdog_171", "watchdog_none", "watchdog_zero", "watchdog_text",
 ])
 def test_install_refuses_a_drifted_registered_run_and_changes_nothing(
@@ -460,7 +732,7 @@ def test_install_refuses_a_drifted_registered_run_and_changes_nothing(
 
     assert str(refused.value) == code
     assert executor.runner is runner
-    assert list(workspace.iterdir()) == []
+    assert _made(workspace) == []
     assert _no_record_anywhere(tmp_path)
 
 
@@ -926,6 +1198,25 @@ def test_an_unfinished_turn_books_the_request_it_left_in_flight(
     assert result["budget_metrics"] == {"conservative_cost_usd": controls.fmt(booked),
                                         "usage_complete": in_flight is None}
     assert session.spend_usd() == booked
+
+
+def test_the_session_bounds_in_flight_at_its_profiles_window(tmp_path, monkeypatch, unit_runner, ledgers):
+    _scripted_unfinished_turn(monkeypatch, category="timeout", last=None)
+    rates = controls.load_sol_list_rates()
+    narrow = controls.in_flight_bound_usd(None, rates=rates, window=872_000)
+    assert narrow < Decimal("29.385")
+    for window, in_flight in ((None, Decimal("29.385")), (872_000, narrow)):
+        if window is not None:
+            monkeypatch.setattr(controls, "PROFILES", MappingProxyType({
+                **controls.PROFILES,
+                controls.SOL_MODEL: dataclasses.replace(controls.SOL_PROFILE, catalog_max_window=window)}))
+        ledger = ledgers(f"ledger-{window}")
+        record_path = tmp_path / f"r-{window}.json"
+        session = _session(ledger, record_path)
+        _sol_runner(session, ledger).run("prompt", model="gpt-5.6-sol", task_id=TASKS[0])
+        attempt = _record(record_path)["attempts"][-1]
+        assert attempt["in_flight_usd"] == controls.fmt(in_flight)
+        assert attempt["booked_usd"] == controls.fmt(_PARTIAL_USD + in_flight)
 
 
 def test_a_restored_window_mismatch_keeps_the_next_leg_closed(tmp_path, unit_runner, ledgers):

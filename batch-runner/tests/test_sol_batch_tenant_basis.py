@@ -43,14 +43,15 @@ from .test_sol_batch_controls import (  # noqa: F401 - fixtures
     fixed_auth, ledgers, unit_runner,
 )
 from .test_sol_batch_grading import (  # noqa: F401 - fixtures
-    INFERENCE_SHA, KWARGS, SETTLED_CALL, FakeResponses, _input_paths, _published, _records, _seed, _task_row,
-    _write_journal, admitted,
+    EXP036_CONFIG, INFERENCE_SHA, KWARGS, SETTLED_CALL, FakeResponses, _input_paths, _published, _records, _seed,
+    _task_row, _write_journal, admitted, in_batch_runner,
 )
 
 BATCH_RUNNER = Path(__file__).resolve().parents[1]
 REPO_ROOT = BATCH_RUNNER.parent
 TENANT = controls.BASIS_TENANT_20261126
 LIST = controls.BASIS_LIST_LONG
+ASTRA = controls.BASIS_ASTRA_LIST_20261216
 #: sha256 of batch-runner/experiments/execution_envelope/sol_batch_tenant_rates_20261126.json.
 TENANT_RATES_SHA256 = "11bf182dfb0d9dfa720a788d87e9dc4b89500ed7fae8381e5d7a791cd8c976e2"
 LEGACY_RUNS = {"exp036_sol_fixed5", "exp037_sol_first25", "exp038_sol_rest195", "exp039_sol_next98",
@@ -111,7 +112,11 @@ def _price(i, c, o, *, rep=None, size=None, rates=None, reasoning=None):
 
 
 def test_runs_registered_before_the_tenant_basis_stay_on_the_list_basis():
-    assert controls.BOOKING_BASES == grading.BOOKING_BASES == frozenset({LIST, TENANT})
+    # Judge rows and journals book on two bases; a solve may also book on a basis of its own.
+    assert controls.BOOKING_BASES == grading.BOOKING_BASES | grading.SOLVE_ONLY_BASES
+    assert grading.BOOKING_BASES == frozenset({LIST, TENANT})
+    assert grading.SOLVE_ONLY_BASES == frozenset({"astra_list_20261216"})
+    assert grading.BASIS_ASTRA_LIST_20261216 == controls.BASIS_ASTRA_LIST_20261216 == ASTRA
     assert (controls.BASIS_LIST_LONG, controls.BASIS_TENANT_20261126) == (
         grading.BASIS_LIST_LONG, grading.BASIS_TENANT_20261126) == ("list_long_context", "tenant_observed_20261126")
     assert LEGACY_RUNS <= set(controls.RUNS)
@@ -129,9 +134,12 @@ def test_runs_registered_before_the_tenant_basis_stay_on_the_list_basis():
             assert approval.booking_basis != LIST and approval.booking_basis in grading.BOOKING_BASES
     for approval in grading.APPROVALS:
         if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH:
-            assert controls.RUNS[approval.experiment_id].booking_basis == approval.booking_basis
+            assert controls.RUNS[approval.experiment_id].booking_basis == (
+                approval.solve_booking_basis or approval.booking_basis)
     # The defaults, so no registry entry had to be edited.
     assert controls.SolRun.__dataclass_fields__["booking_basis"].default == LIST
+    assert controls.SolRun.__dataclass_fields__["model"].default == controls.SOL_MODEL
+    assert grading.Approval.__dataclass_fields__["solve_booking_basis"].default is None
     assert grading.Approval.__dataclass_fields__["booking_basis"].default == LIST
     assert grading.Seed.__dataclass_fields__["booking_basis"].default == LIST
 
@@ -996,13 +1004,137 @@ def test_an_unknown_basis_is_named():
 
 
 def test_every_approved_run_reserve_covers_its_in_flight_window():
-    for basis in sorted(controls.BOOKING_BASES):
-        assert controls.in_flight_bound_usd(None, rates=controls.load_booking_rates(basis)) == Decimal("29.38500000")
+    bounds = {}
+    for profile in controls.PROFILES.values():
+        for basis, solve in profile.solve_bases.items():
+            bound = controls.in_flight_bound_usd(None, rates=controls.load_booking_rates(basis),
+                                                 window=profile.catalog_max_window)
+            assert bound == solve.in_flight_max_usd
+            bounds[profile.slug, basis] = bound
+    assert bounds == {(controls.SOL_MODEL, LIST): Decimal("29.385"), (controls.SOL_MODEL, TENANT): Decimal("29.385"),
+                      (controls.ASTRA_MODEL, ASTRA): Decimal("59.6925")}
+    assert set(controls.BOOKING_BASES) == {basis for _, basis in bounds}
     for run in controls.RUNS.values():
         if run.approval is None:
             continue
-        window = controls.in_flight_bound_usd(None, rates=controls.load_booking_rates(run.booking_basis))
-        assert run.attempt_reserve_usd >= window, run.experiment_id
+        assert run.attempt_reserve_usd >= bounds[run.model, run.booking_basis], run.experiment_id
+
+
+# -- 15b. a solve basis of its own, with judge rows on the tenant basis -----------------------
+
+
+def _astra_approval(**changes) -> grading.Approval:
+    values = dict(booking_basis=TENANT, solve_booking_basis=ASTRA)
+    values.update(changes)
+    return dataclasses.replace(grading.EXP036_SOL_BATCH, **values)
+
+
+def test_a_solve_basis_of_its_own_needs_a_tenant_judge():
+    assert grading.approval_problems([_astra_approval()]) == []
+    problem = ["exp036_sol_fixed5/exp036_v2_sol_max: a solve basis of its own books judge rows on "
+               "tenant_observed_20261126"]
+    for changes in (dict(booking_basis=LIST), dict(solve_seed=grading.SOLVE_SEED_NONE),
+                    dict(solve_booking_basis="x"), dict(solve_booking_basis=TENANT),
+                    dict(solve_booking_basis=LIST), dict(solve_booking_basis=7)):
+        approval = _astra_approval(**changes)
+        found = grading.approval_problems([approval])
+        if approval.solve_seed == grading.SOLVE_SEED_NONE:
+            # A grading-only approval also pins its revision and scope; only the basis problem is new.
+            found = [line for line in found if "pins its inference revision" not in line]
+        assert found == problem, changes
+
+
+def _astra_on_exp036(monkeypatch) -> tuple[controls.SolRun, grading.Approval]:
+    """exp036 as a runnable Astra run (reserve 60) on astra_list_20261216, its approval judged on tenant."""
+    monkeypatch.setattr(controls, "PROFILES", MappingProxyType({
+        **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=True)}))
+    run = dataclasses.replace(controls.RUNS["exp036_sol_fixed5"], model=controls.ASTRA_MODEL, booking_basis=ASTRA,
+                              attempt_reserve_usd=Decimal("60"))
+    monkeypatch.setattr(controls, "RUNS", MappingProxyType({**controls.RUNS, run.experiment_id: run}))
+    approval = _astra_approval()
+    monkeypatch.setattr(grading, "APPROVALS", tuple(
+        approval if entry is grading.EXP036_SOL_BATCH else entry for entry in grading.APPROVALS))
+    assert controls.registry_problems() == [] and grading.approval_problems() == []
+    return run, approval
+
+
+def test_an_astra_solve_books_on_astra_and_its_judge_on_tenant(
+        tmp_path, monkeypatch, admitted, in_batch_runner):
+    import step8_grade as step8
+
+    run, approval = _astra_on_exp036(monkeypatch)
+    real_published_solve = grading.published_solve
+    solved = []
+
+    def published(repo_id, revision, solve_run):
+        solved.append(solve_run.booking_basis)
+        return Decimal("40"), Decimal("0"), "absent"
+
+    monkeypatch.setattr(grading, "published_solve", published)
+    monkeypatch.setattr(step8, "_repo_root", lambda: tmp_path)
+    seed = grading.preflight("exp036_sol_fixed5", EXP036_CONFIG, INFERENCE_SHA, 1)
+    # The solve side reached published_solve with the Astra run; the grade books on tenant.
+    assert solved == [ASTRA]
+    assert seed.booking_basis == TENANT and seed.as_record()["booking_basis"] == TENANT
+
+    admission, _ = admitted(seed, "run-21-1.combined_usd.jsonl")
+    assert admission.rates_sol == controls.load_sol_tenant_pricing()
+    opening = _records(admission.journal_path)[0]
+    assert (opening["booking_basis"], opening["booking_rates_sha256"]) == (TENANT, TENANT_RATES_SHA256)
+
+    # Solve rows price at Astra's short tier x1.05: 50k uncached x 13.125 + 50k cached
+    # x 1.05 + 10k out x 52.50, per 1M.
+    row = {"record_type": "call", "state": "settled", "input_tokens": 100_000, "cached_input_tokens": 50_000,
+           "output_tokens": 10_000}
+    task = controls.FIXED_TASK_IDS[0]
+    fetch, _ = _published(tmp_path, [_task_row(task, 1.3)], [row])
+    solve, floor, status = real_published_solve("HyeonSang/exp036_sol_fixed5", INFERENCE_SHA, run, fetch=fetch)
+    assert (floor, status) == (Decimal("1.23375000"), "present")
+    assert solve == run.prior_lineage_spend_usd + Decimal("1.3")
+
+
+def test_the_profiles_judge_basis_is_enforced_on_the_solve_seed(monkeypatch):
+    run, approval = _astra_on_exp036(monkeypatch)
+    assert controls.PROFILES[run.model].judge_basis == TENANT
+    experiment = {"data": {"source": "HyeonSang/exp036_sol_fixed5"}}
+    monkeypatch.setattr(grading, "published_solve", lambda *args: (Decimal("1"), Decimal("0"), "absent"))
+    assert grading._solve_seed(approval, experiment, INFERENCE_SHA)[0] == Decimal("1")
+    # Should the profile name another judge basis, the same approval is refused.
+    monkeypatch.setattr(controls, "PROFILES", MappingProxyType({
+        **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.PROFILES[controls.ASTRA_MODEL],
+                                                                       judge_basis=LIST)}))
+
+    def never(*args, **kwargs):
+        raise AssertionError("nothing published is read for a judge on another basis")
+
+    monkeypatch.setattr(grading, "published_solve", never)
+    with pytest.raises(grading.CombinedUsdRefused) as refused:
+        grading._solve_seed(approval, experiment, INFERENCE_SHA)
+    assert refused.value.detail == "judge rows of a gpt-6-astra run book on list_long_context"
+    # Sol names none: its approval's own basis stands (the registered pairs above).
+    assert controls.SOL_PROFILE.judge_basis is None
+
+
+def test_judge_rows_never_book_on_a_solve_only_basis(tmp_path, monkeypatch):
+    path = tmp_path / "run-22-1.combined_usd.jsonl"
+    with pytest.raises(grading.CombinedUsdRefused) as refused:
+        grading.CombinedGradingAdmission(_seed(booking_basis=ASTRA), path)
+    assert refused.value.detail == "judge rows book only on list_long_context or tenant_observed_20261126"
+    assert not path.exists()
+
+    journal = _journal(tmp_path / "run-23-1.combined_usd.jsonl", booking_basis=ASTRA,
+                       booking_rates_sha256=controls.ASTRA_RATES_SHA256)
+    assert _refusal(journal, grading.EXP036_SOL_BATCH) == f"{journal.name} names an unknown booking basis"
+    assert _refusal(journal, _tenant_approval(monkeypatch)) == f"{journal.name} names an unknown booking basis"
+
+    # exp036's seed record is the one it was before a solve basis of its own existed.
+    assert _seed().as_record() == {
+        "experiment_id": "exp036_sol_fixed5", "config_name": "exp036_v2_sol_max",
+        "inference_revision": INFERENCE_SHA, "solve_usd": "40.00000000",
+        "published_ledger_floor_usd": "0.00000000", "published_ledger_status": "absent",
+        "narrative_allowance_usd": "2.00000000", "prior_grading_usd": "0.00000000", "prior_journals": [],
+        "committed_floor_usd": "42.00000000", "ceiling_usd": "200.00000000", "booking_basis": LIST,
+    }
 
 
 # -- 16. every committed journal replays on its own basis -----------------------------------------
