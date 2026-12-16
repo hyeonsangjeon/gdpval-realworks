@@ -52,7 +52,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: azure-deployment-capacity
+  # One group per deployment, so a re-send by placement-reroll (below) can
+  # only replace a read of the same deployment. GitHub keeps one pending run
+  # per group: the re-send replaces a run of the same deployment already
+  # waiting, and a later dispatch for it replaces the re-send. Reads of
+  # different deployments never wait on or cancel each other.
+  group: azure-deployment-capacity-${{ inputs.deployment }}
   cancel-in-progress: false
 
 jobs:

@@ -7,10 +7,11 @@ guard as their first step and send the same dispatch again from a job whose
 token can dispatch and nothing else. The properties pinned for the batch job
 (test_a_batch_job_off_azure_is_sent_again) are pinned here for both.
 
-The diagnostic also refuses a paid call to a deployment with no model profile
-before anything is checked out: until sol_batch_controls registers a profile,
-a paid request goes only to gpt-5.6-sol (whose own source guard follows) or to
-the legacy gpt-5.4.
+The diagnostic also refuses, before anything is checked out, a paid call to
+any deployment not on its hand-kept allowlist: gpt-5.6-sol (whose own source
+guard follows) and the legacy gpt-5.4. A model profile in sol_batch_controls
+does not lift it (gpt-6-astra has one and is refused); only a reviewed change
+to the allowlist does.
 """
 
 import re

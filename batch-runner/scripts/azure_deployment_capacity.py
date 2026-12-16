@@ -477,21 +477,24 @@ def measure(
     return report
 
 
-#: Azure's built-in content-filter policies are named Microsoft.<Name>.
-BUILTIN_RAI_POLICY = re.compile(r"Microsoft\.[A-Za-z0-9_]+")
+#: Azure's built-in content-filter policies, by exact name. A name is kept
+#: only when it is one of these: nothing stops an owner from giving a policy
+#: of their own a "Microsoft." name, so the prefix proves nothing.
+BUILTIN_RAI_POLICIES = frozenset({"Microsoft.Default", "Microsoft.DefaultV2", "Microsoft.Nil"})
 
 
 def rai_policy(raw: Any) -> str | None:
     """The deployment's content-filter policy as the report may carry it.
 
-    A built-in policy's name is public and is kept. Any other name was chosen
-    by the owner and can carry account or organisation words, so it is
-    recorded only as ``"custom"``, never as itself.
+    A built-in policy's name (:data:`BUILTIN_RAI_POLICIES`) is public and is
+    kept. Any other name was chosen by the owner and can carry account or
+    organisation words, so it is recorded only as ``"custom"``, never as
+    itself.
     """
     if not isinstance(raw, str) or not raw.strip():
         return None
     name = raw.strip()
-    return name if BUILTIN_RAI_POLICY.fullmatch(name) else "custom"
+    return name if name in BUILTIN_RAI_POLICIES else "custom"
 
 
 def render(report: Mapping[str, Any]) -> str:
