@@ -1,7 +1,9 @@
 """PR-B's exact byte delta to five registered roles, reversible and nothing else.
 
 ``restore_pre_astra_pr_b_bytes(role, data)`` undoes exactly PR-B's hunks in
-one role and requires the bytes c2475f7e held. Tests that pin those bytes
+one role and requires the bytes c2475f7e held. A later change to a role is
+undone first by its own overlay (``test_astra_ratelimit_key_overlay.py``:
+the response capture's x-ratelimit-key fix). Tests that pin those bytes
 (the Sol source registration, the diagnostic workflow pins, the grader
 seals, the exp037 grade hash) apply it first, so PR-B's change is proved to be
 the only one, and is not authority for anything else: one byte outside a hunk
@@ -17,6 +19,8 @@ import hashlib
 from pathlib import Path
 
 import pytest
+
+from .test_astra_ratelimit_key_overlay import restore_pre_ratelimit_key_fix_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -50,6 +54,7 @@ def restore_pre_astra_pr_b_bytes(role: str, data: bytes) -> bytes:
     role = _role(role)
     if role not in PR_B_HUNKS:
         return data
+    data = restore_pre_ratelimit_key_fix_bytes(role, data)
     text = data.decode("utf-8")
     for new, old in PR_B_HUNKS[role]:
         assert text.count(new) == 1, role
