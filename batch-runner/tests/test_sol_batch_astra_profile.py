@@ -1,8 +1,9 @@
 """PR-B: the Astra profile runs on the Sol batch path, and nothing Sol records moves.
 
-* Astra is runnable, not registered: install() still refuses every
-  unregistered, unapproved or drifting Astra run before any Astra code runs,
-  and the real RUNS and sol_batch_grading.APPROVALS name no Astra run.
+* Astra is runnable, registered but not approved: install() still refuses
+  every unregistered, unapproved or drifting Astra run before any Astra code
+  runs, and the real RUNS and sol_batch_grading.APPROVALS name exactly PR-C's
+  two Astra runs (exp047, exp048), neither approved.
 * A run registered in a test-local registry installs with a header taken from
   the Astra profile and its rates record: Astra's meters, its long-tier
   fallback, its held catalog and its rates file, no Sol meter or basis.
@@ -66,19 +67,25 @@ def _header(path: Path) -> dict:
     return _record(path / "sol_batch_controls_condition_a.json")["header"]
 
 
-# -- Astra is runnable, not registered ---------------------------------------
+# -- Astra is runnable; PR-C registers two runs, approves none ----------------
 
 
-def test_the_real_registry_and_approvals_name_no_astra_run():
+def test_the_real_registry_and_approvals_name_two_unapproved_astra_runs():
     assert controls.registry_problems(controls.RUNS) == []
     assert controls.registry_problems() == []
-    assert all(run.model == controls.SOL_MODEL for run in controls.RUNS.values())
-    assert "gpt-6-astra" not in repr(dict(controls.RUNS)).lower()
-    assert len(sol_batch_grading.APPROVALS) == 7
-    assert "astra" not in repr(sol_batch_grading.APPROVALS).lower()
+    astra = {name: run for name, run in controls.RUNS.items() if run.model == controls.ASTRA_MODEL}
+    assert set(astra) == {"exp047_astra_fixed5", "exp048_astra_head20"}
+    assert all(run.approval is None and run.ceiling_usd is None for run in astra.values())
+    assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)
+    assert len(sol_batch_grading.APPROVALS) == 14
+    # "astra" appears only in the two Astra twins, neither approved.
+    named = [approval for approval in sol_batch_grading.APPROVALS if "astra" in repr(approval).lower()]
+    assert [(approval.experiment_id, approval.approved) for approval in named] == [
+        ("exp047_astra_fixed5", None), ("exp048_astra_head20", None)]
+    assert all(approval.solve_seed == sol_batch_grading.SOLVE_SEED_SOL_BATCH for approval in named)
 
 
-@pytest.mark.parametrize("experiment_id", ["exp047_astra_fixed5", "exp036_sol_fixed5_astra"])
+@pytest.mark.parametrize("experiment_id", ["exp050_astra_ext25", "exp036_sol_fixed5_astra"])
 def test_an_unregistered_astra_run_is_refused(tmp_path, capsys, experiment_id):
     sentinel = SimpleNamespace(runner=object())
     workspace = tmp_path / "workspace"

@@ -37,6 +37,17 @@ experiments instead, :data:`EXP039_NEXT98` and :data:`EXP040_LAST97` (approved
 Azure-side failures, solved and graded once more under one USD 220 ceiling on
 the tenant_observed_20261126 basis.
 
+The gpt-6-astra plan registers seven more pairs, none approved: the two
+Astra runs (:data:`EXP047_ASTRA_FIXED5`, :data:`EXP048_ASTRA_HEAD20`), whose
+solve books on astra_list_20261216 (``solve_booking_basis``) and whose judge
+rows book on tenant_observed_20261126; their same-week Sol control
+:data:`EXP049_SOL_CTL20`; and four grading-only repeats at run ordinal 2
+(:data:`EXP037_PANEL_R2` to :data:`EXP041_PANEL_R2`), each grading the panel
+tasks one Sol 220 stage holds, under its own ceiling, with its journals in
+``<slug>/_repeats/run-002/`` (:func:`journal_directory`). A run-ordinal
+approval admits a grade at that ordinal only, and the experiment's other
+approvals never grade at it (:func:`check_run_ordinal`).
+
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
 never a diagnostic subset; and every committed grade of the pair must name a
@@ -155,8 +166,16 @@ class Approval:
     booking_basis: str = BASIS_LIST_LONG
     #: The basis the solve books on when it is not booking_basis: one of
     #: SOLVE_ONLY_BASES, on a Sol batch approval whose judge rows book on
-    #: tenant_observed_20261126. None (every entry so far): booking_basis.
+    #: tenant_observed_20261126. None (every entry before the Astra runs):
+    #: booking_basis.
     solve_booking_basis: str | None = None
+    #: None: the approval admits a grade at whatever run ordinal the dispatch
+    #: names, and its journals live in JOURNAL_DIR/<slug>/ (every entry before
+    #: the panel regrades). 2..MAX_RUN_ORDINAL: a grading-only repeat of a run
+    #: another approval already graded; it admits only a grade at that
+    #: ordinal, and its journals live in JOURNAL_DIR/<slug>/_repeats/run-NNN/
+    #: (journal_directory), apart from every other approval of the experiment.
+    run_ordinal: int | None = None
 
 
 EXP036_SOL_BATCH = Approval(
@@ -259,21 +278,139 @@ EXP041_RETRY10 = Approval(
               " 1,025.87) are at the list meter, and 220 x 22.50 / 5.25 = 942.86 <= 947.32"),
     booking_basis=BASIS_TENANT_20261126,
 )
-#: Every admission this module can open. One approval per experiment and per
-#: config, because an experiment's journals share one directory. Each Sol
+#: The gpt-6-astra plan (docs/astra-preregistration.md): registered, not
+#: approved. The owner approves each paid step separately, by a pull request
+#: that sets ``approved`` and ``ceiling_usd`` here and the money fields of the
+#: twin in sol_batch_controls.RUNS. Caps named below are placeholders until
+#: then; the plan revises the P2 ones after P1.
+#:
+#: P1 (exp036's five tasks on gpt-6-astra): the solve books on
+#: astra_list_20261216, judge rows and journals on tenant_observed_20261126.
+#: Cap to be asked for: USD 200 (30 grading reserve, 60 attempt reserve,
+#: admit while booked solve <= 110).
+EXP047_ASTRA_FIXED5 = Approval(
+    experiment_id="exp047_astra_fixed5",
+    config_name="exp047_v2_sol_max",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
+#: P2 Astra (the 20 frozen panel tasks). Placeholder USD 450 (70 / 60 /
+#: admit <= 320); revised after P1.
+EXP048_ASTRA_HEAD20 = Approval(
+    experiment_id="exp048_astra_head20",
+    config_name="exp048_v2_sol_max",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
+#: P2 same-week Sol control (the same 20 tasks, the held single-slug Sol
+#: catalog), solve and judge on tenant_observed_20261126 as exp041.
+#: Placeholder USD 200 (70 / 30 / admit <= 100); revised after P1.
+EXP049_SOL_CTL20 = Approval(
+    experiment_id="exp049_sol_ctl20",
+    config_name="exp049_v2_sol_max",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+)
+#: P2's Sol regrade: exp042's existing Sol outputs for the 20 panel tasks,
+#: graded again at run ordinal 2, one grading-only approval per source run,
+#: each pinned to that run's published revision and to the panel tasks it
+#: holds (in its own upload order; exp041's retry replaces exp039's
+#: 46b34f78, as in the composite). Each grades into
+#: data/grades/_diagnostic/<ordered sha>/_repeats/run-002/ and never replaces
+#: the published grade. Placeholder total USD 100, split USD 10 each plus 60
+#: by catalogue rubric items (76 / 378 / 470 / 53 of 977), largest
+#: remainder: 15 / 33 / 39 / 13; revised after P1.
+EXP037_PANEL_R2 = Approval(
+    experiment_id="exp037_sol_first25",
+    config_name="exp037_panel_r2",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="a996421bd618fbc3ccb200b9486423c6be91de4f",
+    task_ids_sha256="0da865d6d10ce9c3e2a505d9a221f3d609cf4bfb4e5a1fe4d9f99fcf45f7c27e",
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    run_ordinal=2,
+)
+EXP039_PANEL_R2 = Approval(
+    experiment_id="exp039_sol_next98",
+    config_name="exp039_panel_r2",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06",
+    task_ids_sha256="fd9233db152d2fa31ad6a6cb75454b9c97b72b4fa8259dbae1a1b1f590498cb8",
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    run_ordinal=2,
+)
+EXP040_PANEL_R2 = Approval(
+    experiment_id="exp040_sol_last97",
+    config_name="exp040_panel_r2",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="e8048ec75f0c582bce29c0f7263c76e6926bbbc9",
+    task_ids_sha256="705397470d3e2c673e83a3dca6caa28baaba0565011372b5134b4291cad20aea",
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    run_ordinal=2,
+)
+EXP041_PANEL_R2 = Approval(
+    experiment_id="exp041_sol_retry10",
+    config_name="exp041_panel_r2",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="08ac4b300b78c0c7f56a20a23d3e6746adacf377",
+    task_ids_sha256="f81b7bc2b0268c1d015aa5859f4478fe9dfae63073b9c710c86703063ce91c75",
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+    run_ordinal=2,
+)
+#: Every admission this module can open. One approval per (experiment, run
+#: ordinal) and per config, because the journals of one approval share one
+#: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
+#: for an approval with a run_ordinal (journal_directory). Each Sol batch
 #: entry has a twin in ``sol_batch_controls.RUNS`` with the same config and
 #: ceiling (a test holds the two together; the preflight refuses a mismatch).
+#:
+#: Exclusivity: no config that no approval names grades an exclusive
+#: experiment. A registered grading-only repeat (a run_ordinal entry, with
+#: its own config, scope and ceiling) may grade it; its config grades nothing
+#: else, and no other approval of the experiment grades at its ordinal
+#: (check_run_ordinal refuses it, whether or not the repeat is approved).
 #:
 #: There is no retired state. An entry cannot simply be removed or set back to
 #: unapproved once it has a committed journal: that journal would then have no
 #: owner and every later preflight of its experiment would refuse. Nor can an
-#: experiment take a second entry: the registry would be malformed, and that
-#: refuses every approved grade. So after the parity regrade exp035 cannot be
-#: graded under another ceiling (for example a single-hash regrade for the Sol
-#: 220 comparison) until a PR gives the registry a retired state that keeps
-#: journal ownership but admits nothing.
+#: experiment take a second entry at the same run ordinal: the registry would
+#: be malformed, and that refuses every approved grade. So after the parity
+#: regrade exp035 cannot be graded at ordinal 1 under another ceiling (for
+#: example a single-hash regrade for the Sol 220 comparison) until a PR gives
+#: the registry a retired state that keeps journal ownership but admits
+#: nothing; a grading-only entry at another ordinal can.
 APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST25, EXP038_REST195,
-                                   EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10)
+                                   EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10,
+                                   EXP047_ASTRA_FIXED5, EXP048_ASTRA_HEAD20, EXP049_SOL_CTL20,
+                                   EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id
@@ -296,6 +433,9 @@ TEMPLATE_BLOCKS = ("schema_version", "judge", "rubric", "grader", "tpm_guard", "
 #: scripts/aggregate-grades.mjs (:1465) read only *.json, so a journal is never
 #: taken for a grade.
 JOURNAL_DIR = Path("data/grades/_combined_usd")
+#: step8_grade.MAX_RUN_ORDINAL, restated so the inert path imports nothing
+#: more; a test holds the two equal.
+MAX_RUN_ORDINAL = 10
 JOURNAL_SCHEMA = "sol-batch-grading-journal-v1"
 JOURNAL_NAME = re.compile(r"run-[1-9][0-9]{0,19}-[1-9][0-9]{0,5}\.combined_usd\.jsonl")
 #: What core/task_checkpoint.py:199-212 adds to a grade stem for a task's
@@ -374,8 +514,10 @@ def _experiment_path(experiment_yaml_name: str) -> Path:
 def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
     """What breaks the registry's rules; empty when every entry keeps them.
 
-    One approval per experiment and per config (an experiment's journals share
-    one directory); experiment id plus config name within the name budget; a
+    One approval per (experiment, run ordinal) and per config (the journals
+    of one approval share one directory, journal_directory); a run ordinal of
+    2..MAX_RUN_ORDINAL only on a non-exclusive grading-only entry; experiment
+    id plus config name within the name budget; a
     config name that is its own grade-file slug; a ceiling exactly when there
     is an approval; a Sol batch entry exclusive to
     its experiment, taking its scope from sol_batch_controls; a grading-only
@@ -383,7 +525,7 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
     """
     entries = APPROVALS if approvals is None else tuple(approvals)
     problems: list[str] = []
-    experiments: set[str] = set()
+    experiments: set[tuple[str, Any]] = set()
     configs: set[str] = set()
     for approval in entries:
         if type(approval) is not Approval:
@@ -394,12 +536,21 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
                 or not isinstance(approval.config_name, str) or not approval.config_name):
             problems.append(f"{name}: names no experiment or no config")
             continue
-        if approval.experiment_id in experiments:
+        ordinal = approval.run_ordinal
+        ordinal_key = ordinal if type(ordinal) is int else repr(ordinal)
+        if (approval.experiment_id, ordinal_key) in experiments:
             problems.append(f"{name}: a second approval for the experiment")
         if approval.config_name in configs:
             problems.append(f"{name}: a second approval for the config")
-        experiments.add(approval.experiment_id)
+        experiments.add((approval.experiment_id, ordinal_key))
         configs.add(approval.config_name)
+        if ordinal is not None:
+            # 1 is the experiment's own grade; a repeat is 2..MAX_RUN_ORDINAL,
+            # and only ever a grading-only one, pinned and non-exclusive.
+            if type(ordinal) is not int or not 2 <= ordinal <= MAX_RUN_ORDINAL:
+                problems.append(f"{name}: a run ordinal is an int from 2 to {MAX_RUN_ORDINAL}")
+            if approval.solve_seed != SOLVE_SEED_NONE or approval.exclusive_experiment is not False:
+                problems.append(f"{name}: a run-ordinal approval is a non-exclusive grading-only repeat")
         if len(approval.experiment_id) + len(approval.config_name) > NAME_BUDGET_CHARACTERS:
             problems.append(f"{name}: experiment id plus config name is past "
                             f"{NAME_BUDGET_CHARACTERS} characters")
@@ -865,6 +1016,36 @@ def _reject_constant(name: str) -> NoReturn:
     _refuse(f"journal line carries {name}")
 
 
+def _approved_pair(experiment_id: str, config_name: str) -> Approval:
+    """The approved entry for exactly this (experiment, config), or a refusal."""
+    for approval in APPROVALS:
+        if (approval.approved is not None and approval.experiment_id == experiment_id
+                and approval.config_name == config_name):
+            return approval
+    _refuse("no approved USD admission holds this grade; run step8_grade.py directly")
+
+
+def check_run_ordinal(approval: Approval, run_ordinal: Any) -> None:
+    """Refuse a grade at another run ordinal than the one its approval was registered for.
+
+    A grading-only repeat admits only its own ordinal, so its journals and its
+    grade land under the same run-NNN. An approval without a run_ordinal
+    admits any ordinal step 8 accepts, as before, except one that a
+    registered repeat of the same experiment holds (approved or not): that
+    ordinal belongs to the repeat alone.
+    """
+    if approval.run_ordinal is not None:
+        if run_ordinal != approval.run_ordinal:
+            _refuse(f"{approval.experiment_id} / {approval.config_name} is registered for run ordinal "
+                    f"{approval.run_ordinal}; this grade is at run ordinal {run_ordinal}")
+        return
+    for other in APPROVALS:
+        if (other.run_ordinal is not None and other.experiment_id == approval.experiment_id
+                and type(run_ordinal) is int and run_ordinal == other.run_ordinal):
+            _refuse(f"run ordinal {run_ordinal} of {approval.experiment_id} is held by the grading-only "
+                    f"repeat {other.config_name}; {approval.config_name} does not grade at it")
+
+
 def _journal_owner(record: Mapping[str, Any]) -> Approval | None:
     """The approved admission that wrote a journal, from its open line."""
     for approval in APPROVALS:
@@ -973,10 +1154,24 @@ def journal_spend(path: Path | str) -> Decimal:
     return _read_journal(Path(path))[0]
 
 
+def journal_directory(repo_root: Path | str, slug: str, approval: Approval) -> Path:
+    """Where the journals of ``approval`` live: JOURNAL_DIR/<slug>/, or its run ordinal's repeats folder.
+
+    An approval with a run_ordinal (a grading-only repeat) keeps its journals
+    in JOURNAL_DIR/<slug>/_repeats/run-NNN/, apart from those of the
+    experiment's other approvals; the globs below never recurse, so the
+    experiment's own directory never sees them.
+    """
+    directory = Path(repo_root) / JOURNAL_DIR / slug
+    if approval.run_ordinal is None:
+        return directory
+    return directory / "_repeats" / f"run-{approval.run_ordinal:03d}"
+
+
 def prior_grading(
     repo_root: Path | str, slug: str, approval: Approval = EXP036_SOL_BATCH,
 ) -> tuple[Decimal, list[dict[str, str]]]:
-    """Every committed journal for this experiment, each counted once.
+    """Every committed journal for this approval of the experiment, each counted once.
 
     Journals are per process and never overlap. step 8's own cost ledgers are
     never summed here: a resumed chunk re-imports the earlier chunk's rows, so
@@ -984,8 +1179,11 @@ def prior_grading(
     another approval wrote refuses: it is spend this sum cannot place.
     """
     root = Path(repo_root)
-    directory = root / JOURNAL_DIR / slug
-    for part in (root / JOURNAL_DIR, directory):
+    directory = journal_directory(root, slug, approval)
+    parts = [root / JOURNAL_DIR]
+    for part in directory.relative_to(root / JOURNAL_DIR).parts:
+        parts.append(parts[-1] / part)
+    for part in parts:
         if part.is_symlink() or (part.exists() and not part.is_dir()):
             _refuse(f"{part.name} is not a plain directory")
     total = Decimal(0)
@@ -1532,6 +1730,10 @@ def run(step8_argv: Sequence[str], inference_revision: str) -> int:
         seed = preflight(args.experiment_yaml_name, args.config, inference_revision, args.shard_count)
         if seed is None:
             _refuse("no approved USD admission holds this grade; run step8_grade.py directly")
+        # The preflight found it; read again by (experiment, config), as a
+        # journal's owner is found, to place the journal and check the ordinal.
+        approval = _approved_pair(seed.experiment_id, seed.config_name)
+        check_run_ordinal(approval, args.run_ordinal)
         run_id = os.environ.get("GITHUB_RUN_ID", "")
         run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
         if not _RUN_ID.fullmatch(run_id) or not _RUN_ATTEMPT.fullmatch(run_attempt):
@@ -1553,7 +1755,8 @@ def run(step8_argv: Sequence[str], inference_revision: str) -> int:
         if not isinstance(inference, dict) or inference.get("source_revision") != inference_revision:
             _refuse("the downloaded inference is not the dispatched revision")
         journal = (
-            step8._repo_root() / JOURNAL_DIR / step8._experiment_path_slug(args.experiment_yaml_name)
+            journal_directory(step8._repo_root(), step8._experiment_path_slug(args.experiment_yaml_name),
+                              approval)
             / f"run-{run_id}-{run_attempt}.combined_usd.jsonl"
         )
         try:
@@ -1621,6 +1824,8 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--config", required=True)
     check.add_argument("--inference-revision", required=True)
     check.add_argument("--shard-count", required=True, type=int)
+    check.add_argument("--run-ordinal", type=int, default=1,
+                       help="the dispatch's run_ordinal; a run-ordinal approval admits only its own")
     grade = commands.add_parser("run", help="Run step 8 under the admission: run --inference-revision SHA -- <step8 args>.")
     grade.add_argument("--inference-revision", required=True)
     journal = commands.add_parser("check-journal", help="Print what one journal spent.")
@@ -1648,6 +1853,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not enabled:
                 print(json.dumps({"enabled": False}, sort_keys=True))
                 return 0
+            check_run_ordinal(approval_for(options.experiment, options.config), options.run_ordinal)
             seed = preflight(options.experiment, options.config, options.inference_revision, options.shard_count)
             if seed is None:
                 _refuse("applicability changed between two reads")

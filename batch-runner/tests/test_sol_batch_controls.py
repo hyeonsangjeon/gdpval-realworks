@@ -253,7 +253,8 @@ def _assert_refused_untouched(tmp_path, capsys, codex_settings, experiment_id, c
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("experiment_id", ["exp047_astra_fixed5", "x", "exp033_codex_foundry_fixed5"])
+# exp047_astra_fixed5 is registered (not approved) since PR-C; exp050 is not.
+@pytest.mark.parametrize("experiment_id", ["exp050_astra_ext25", "x", "exp033_codex_foundry_fixed5"])
 @pytest.mark.parametrize("model, code", [
     # A profile, but no registered run: the gate's own refusal.
     ("gpt-6-astra", "sol_batch_unregistered_experiment"),
@@ -306,13 +307,15 @@ def test_the_sol_profile_is_todays_constants():
     assert {run.attempt_reserve_usd for run in controls.RUNS.values()
             if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
     for run in controls.RUNS.values():
-        assert run.model == controls.SOL_MODEL, run.experiment_id
+        # Sol's runs, and PR-C's two Astra runs (registered, not approved).
+        assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id else controls.SOL_MODEL), (
+            run.experiment_id)
         if run.approval is not None:
             assert run.attempt_reserve_usd == sol.solve_bases[run.booking_basis].attempt_reserve_usd, run.experiment_id
     astra = controls.ASTRA_PROFILE
     assert astra.slug == controls.ASTRA_MODEL == "gpt-6-astra"
-    # Runnable since PR-B (held catalog + real-binary loopback), and still
-    # registered for no run: every RUNS entry above is Sol's.
+    # Runnable since PR-B (held catalog + real-binary loopback); PR-C
+    # registers exp047 and exp048 on it, neither approved.
     assert astra.runnable is True and (astra.catalog_relative, astra.catalog_sha256) == (
         controls.ASTRA_CATALOG_RELATIVE, controls.ASTRA_CATALOG_SHA256)
     assert astra.bundled_window is None
@@ -403,7 +406,7 @@ _SOL_AUDIO = [{"type": "audio_analyzer", "trigger": "has_audio_files",
     ("exp033_codex_foundry_fixed5", _gpt54_settings),
     ("x", lambda: SimpleNamespace(model=" GPT-5.4 ")),
     ("exp036_sol_fixed5", _settings),
-    ("exp047_astra_fixed5", lambda: _settings(model="gpt-6-astra")),
+    ("exp050_astra_ext25", lambda: _settings(model="gpt-6-astra")),
 ], ids=["legacy-exp033", "legacy-x", "registered-sol", "unregistered-astra"])
 def test_a_condition_with_preprocessors_is_refused_before_anything(tmp_path, capsys, experiment_id, settings,
                                                                    preprocessors):

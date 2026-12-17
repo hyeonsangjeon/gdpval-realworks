@@ -1175,13 +1175,16 @@ def _replay_journals(journals: list[Path]) -> tuple[int, int]:
 
 
 def test_every_committed_journal_replays_exactly_on_its_own_basis():
-    journals = sorted(JOURNALS.glob("*/run-*.combined_usd.jsonl"))
+    # A run-ordinal approval's journals sit one level down (_repeats/run-NNN/).
+    journals = sorted([*JOURNALS.glob("*/run-*.combined_usd.jsonl"),
+                       *JOURNALS.glob("*/_repeats/run-*/run-*.combined_usd.jsonl")])
     assert journals
     settles, mismatches = _replay_journals(journals)
     assert settles >= SOL_SETTLES_AT_DESIGN
     assert mismatches == 0
     for approval in grading.APPROVALS:
-        if approval.approved is None or not (JOURNALS / approval.experiment_id).is_dir():
+        if approval.approved is None or not grading.journal_directory(
+                REPO_ROOT, approval.experiment_id, approval).is_dir():
             continue
         _assert_prior_grading_reads(REPO_ROOT, approval)
     assert grading.prior_grading(REPO_ROOT, "exp036_sol_fixed5", grading.EXP036_SOL_BATCH)[0] >= Decimal("10.7193625")
@@ -1202,7 +1205,7 @@ def _assert_prior_grading_reads(repo_root: Path, approval: grading.Approval) -> 
 def test_a_committed_journal_that_spent_nothing_reads_only_for_a_new_run(tmp_path, admitted):
     # exp041's ten could all lose their deliverables again; its grade then
     # makes no judge call and commits a journal with spent_usd 0.
-    exp041 = {a.experiment_id: a for a in grading.APPROVALS}["exp041_sol_retry10"]
+    exp041 = grading.EXP041_RETRY10
     assert exp041 not in LEGACY_APPROVALS and exp041.booking_basis == TENANT
     directory = tmp_path / grading.JOURNAL_DIR / exp041.experiment_id
     directory.mkdir(parents=True)

@@ -1,0 +1,116 @@
+schema_version: "2.0"
+config_name: "exp040_panel_r2"
+description: |
+  Second grading, at run ordinal 2, of exp040_sol_last97's published outputs for
+  the gpt-6-astra headroom-panel tasks it holds in the exp042_sol_full220
+  composite (P2's Sol regrade: judge drift and judge noise since November,
+  against the published grade under exp040_v2_sol_max).
+  The judge, rubric, grader, tpm_guard, prompt and output blocks are copied
+  byte-for-byte from exp035_codex_foundry_full220_v2_sol_max.yaml. A proper
+  subset makes this a diagnostic grade under
+  data/grades/_diagnostic/<ordered task ids sha256>/_repeats/run-002/; it
+  never replaces the published grade. Registered, not approved
+  (sol_batch_grading.APPROVALS, run ordinal 2): refused until the owner
+  approves its own ceiling.
+
+rerun_identity:
+  experiment_id: "exp040_sol_last97"
+  expected_task_count: 10
+  rubric_commit_sha: "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+  inference_revision: "e8048ec75f0c582bce29c0f7263c76e6926bbbc9"
+  # exp040_sol_last97's upload order (experiments/exp040_sol_last97.yaml); step 8 refuses any other order.
+  # sha256 of the ordered list: 705397470d3e2c673e83a3dca6caa28baaba0565011372b5134b4291cad20aea
+  task_ids:
+    - 90edba97-74f0-425a-8ff6-8b93182eb7cb
+    - a46d5cd2-55fe-48fa-a4c6-6aaf6b9991b5
+    - ab81b076-e5d8-473a-9bdb-7ea7c38f6ebc
+    - b1a79ce1-86b0-41fb-97dc-9206dfd7b044
+    - b39a5aa7-cd1b-47ad-b249-90afd22f8f21
+    - b7a5912e-0e63-41f5-8c22-9cdb8f46ab01
+    - be830ca0-b352-4658-a5bd-57139d6780ba
+    - bf68f2ad-eac5-490a-adec-d847eb45bd6f
+    - ce864f41-8584-49ba-b24f-9c9104b47bf0
+    - ee09d943-5a11-430a-b7a2-971b4e9b01b5
+
+judge:
+  provider: "azure_openai"
+  api: "responses"
+  model: "gpt-5.6-sol"
+  deployment: "gpt-5.6-sol"
+  api_version: "2025-04-01-preview"
+  timeout_sec: 600
+  reasoning:
+    effort: "max"
+  generation:
+    temperature: 0
+    seed: 42
+    max_output_tokens: 2400
+    finalization_reasoning_effort: "max"
+
+  tools:
+    read_deliverable:
+      env: "exp011_subprocess"
+      ops:
+        - inspect_structure
+        - read_content
+        - inspect_formatting
+        - probe_audio
+        - probe_video
+      read_only: true
+      per_item_call_cap: 8
+      max_iterations: 10
+
+  perception:
+    visual:
+      model: "gpt-5.6-sol"
+      deployment: "gpt-5.6-sol"
+      reasoning_effort: "max"
+      vision: true
+      call_cap_per_task: 112  # 185-task gold run, measured: irreducible max 102 + one item (file_cap_per_item 10)
+    audio:
+      model: "gpt-audio-1.5"
+      deployment: "gpt-audio-1.5"
+      call_cap_per_task: 32  # checked-in 220 inventory: max 32 listening criteria
+      trim_seconds: 30
+
+  critical:
+    rule: "abs_max_score_threshold"
+    threshold: 4
+    sign_aware: true
+
+  scoring:
+    sign_aware_pct: true
+    handle_nonpositive_total_max: "explicit"
+
+rubric:
+  source: "huggingface"
+  repo_id: "openai/gdpval"
+  revision: "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+  cache_dir: "data/gdpval-local"
+
+grader:
+  precheck_patterns_version: "v2"
+  evidence_max_chars: 200
+  judge_max_retries: 1
+  per_item_max_output_tokens: 2400
+  save_raw_responses: false
+  fail_on_missing_evidence: true
+  task_prompt_truncate_chars: 500
+
+tpm_guard:
+  max_concurrent: 1
+  min_delay_ms_between_calls: 500
+  retry_on_429:
+    enabled: true
+    max_retries: 3
+    initial_backoff_sec: 2
+    exponential_factor: 2.0
+
+prompt:
+  template: "prompts/grader_judge.md"
+  tool_template: "prompts/grader_judge_v2.md"
+  version: "v2.2"
+
+output:
+  directory: "../data/grades"
+  filename_template: "{exp_id}__judge_{judge_slug}__{config_name}__cfg_{config_hash}__rubric_{rubric_sha}__inference_{inference_sha}__src_{grader_source_hash_short}__{prompt_v}.json"

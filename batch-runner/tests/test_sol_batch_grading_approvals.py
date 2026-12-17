@@ -64,7 +64,9 @@ def _never(what: str):
 
 
 def test_one_approval_per_experiment_and_per_config_and_the_sol_batch_unchanged():
-    experiments = [approval.experiment_id for approval in grading.APPROVALS]
+    # One per (experiment, run ordinal): a grading-only repeat registers its
+    # own ordinal and keeps its journals apart (journal_directory).
+    experiments = [(approval.experiment_id, approval.run_ordinal) for approval in grading.APPROVALS]
     configs = [approval.config_name for approval in grading.APPROVALS]
     assert len(set(experiments)) == len(experiments)
     assert len(set(configs)) == len(configs)
@@ -85,8 +87,12 @@ def test_one_approval_per_experiment_and_per_config_and_the_sol_batch_unchanged(
 
 def test_the_registry_keeps_its_own_rules():
     assert grading.approval_problems() == []
-    # No approval books its solve on a basis of its own yet.
-    assert all(approval.solve_booking_basis is None for approval in grading.APPROVALS)
+    # Only the Sol batch twins of Astra runs book their solve on a basis of their own.
+    for approval in grading.APPROVALS:
+        astra = (approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH
+                 and controls.RUNS[approval.experiment_id].model == controls.ASTRA_MODEL)
+        assert approval.solve_booking_basis == (controls.BASIS_ASTRA_LIST_20261216 if astra else None), (
+            approval.experiment_id)
     assert grading.NAME_BUDGET_CHARACTERS == 36
     # check_grade_writers finds a pair's grades by its raw config name.
     assert all(step8._config_name_slug(approval.config_name) == approval.config_name
