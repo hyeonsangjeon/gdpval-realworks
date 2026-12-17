@@ -406,6 +406,19 @@ PR_B_HUNKS = {
             '    return TOOL_PROBE_TIMEOUT_SECONDS if prompt == "tool-probe" else DEFAULT_TIMEOUT_SECONDS\n'
             '\n'
             '\n'
+            'def connected_note(prompt: str) -> str:\n'
+            '    """A connected record\'s note. A connected tool probe is one whose file matched.\n'
+            '\n'
+            "    probe() replaces a tool probe's connected record when tool_probe.txt did\n"
+            '    not hold the expected reply, so this text is only ever kept beside a\n'
+            '    matched file check.\n'
+            '    """\n'
+            '    if prompt == "tool-probe":\n'
+            '        return ("the model leg answered under these settings and the tool leg "\n'
+            '                "ran: tool_probe.txt held the expected reply (observed.tool_probe)")\n'
+            '    return "the model leg answered under these settings; the tool leg was not exercised"\n'
+            '\n'
+            '\n'
         ),
          (
              '\n'
@@ -774,6 +787,42 @@ PR_B_HUNKS = {
              '               if settings.model == "gpt-5.6-sol" else {})\n'
              '    record = probe(settings, timeout=args.timeout, redact=redact, **options)\n'
          )),
+        ((
+            'It is not proof that the run place works. The connectivity prompt asks for\n'
+            'one word and forbids the agent to run anything, so a success there says the\n'
+            'model leg answered — and says nothing whatever about the tool leg. Those are\n'
+            'separate facts and the record keeps them separate: ``tool_execution_observed``\n'
+            'is ``false`` in every connectivity record, and only the tool probe\n'
+            '(``--prompt tool-probe``, native diagnostic models only) may record a tool\n'
+            'run, which its own file check (``observed.tool_probe``) decides.\n'
+            '``not_established`` spells out what a green verdict still does not buy. The\n'
+            'sandbox leg is proven somewhere else, by\n'
+            '``tests/test_codex_runtime_end_to_end.py`` under ``CODEX_SANDBOX_MUST_RUN=1``,\n'
+            'and neither result substitutes for the other.'
+        ),
+         (
+             'It is not proof that the run place works. The prompt asks for one word and\n'
+             'forbids the agent to run anything, so a success here says the model leg\n'
+             'answered — and says nothing whatever about the tool leg. Those are separate\n'
+             'facts and the record keeps them separate: ``tool_execution_observed`` is\n'
+             '``false`` in every record this script writes, and ``not_established`` spells out\n'
+             'what a green verdict still does not buy. The sandbox leg is proven somewhere\n'
+             'else, by ``tests/test_codex_runtime_end_to_end.py`` under\n'
+             '``CODEX_SANDBOX_MUST_RUN=1``, and neither result substitutes for the other.'
+         )),
+        ((
+            '                observed=observed,\n'
+            '                note=connected_note(prompt),\n'
+            '            )\n'
+        ),
+         (
+             '                observed=observed,\n'
+             '                note=(\n'
+             '                    "the model leg answered under these settings; the tool "\n'
+             '                    "leg was not exercised"\n'
+             '                ),\n'
+             '            )\n'
+         )),
     ),
     '.github/workflows/codex-foundry-connection-diagnostic.yml': (
         ((
@@ -1025,7 +1074,8 @@ PR_B_HUNKS = {
             '                  tool_probe = (record.get("request") or {}).get("prompt_id") == "tool-probe/write-run-return/1"\n'
             '                  if record["observed"]["tool_execution_observed"] is not False and not (\n'
             '                          tool_probe and record["observed"]["tool_execution_observed"] is True):\n'
-            '                      leaked.append(f"{path}: claims tool execution, which this probe cannot observe")\n'
+            '                      leaked.append(f"{path}: claims tool execution outside the tool probe, "\n'
+            '                                    "the only prompt that can observe it")\n'
             '                  audit = record["observed"].get("rollout_audit")\n'
             '                  if audit is not None and not (\n'
             '                          type(audit) is dict\n'
@@ -1216,6 +1266,41 @@ PR_B_HUNKS = {
              '            -f placement_attempt="$NEXT_ATTEMPT"\n'
              '          {\n'
              '            echo "### Sent again: runner was outside Azure"\n'
+         )),
+        ((
+            '#   * It does not prove the run place works. The connectivity prompt forbids\n'
+            '#     commands, files and tools on purpose, so a green verdict cannot be\n'
+            '#     misread as the agent having done anything: `tool_execution_observed` is\n'
+            '#     false in every connectivity record, including the connected ones. Only\n'
+            '#     the tool probe (prompt: tool-probe, native diagnostic models only) may\n'
+            '#     record a tool run, and its file check (observed.tool_probe) decides it.\n'
+        ),
+         (
+             '#   * It does not prove the run place works. The prompt forbids commands, files\n'
+             '#     and tools on purpose, so a green verdict cannot be misread as the agent\n'
+             '#     having done anything. `tool_execution_observed` is false in every record\n'
+             '#     this produces, including the connected ones.\n'
+         )),
+        ((
+            '                  from scripts.diagnose_codex_foundry_connection import (\n'
+            '                      RESPONSE_CAPTURE_SCHEMA, SCHEMA, VERDICTS)\n'
+            '\n'
+            '                  # A Sol or Astra send writes /4 (provider response evidence);\n'
+            '                  # a plan and every other send write /3.\n'
+            '                  if (isinstance(candidate, dict)\n'
+            '                          and candidate.get("schema") in (SCHEMA, RESPONSE_CAPTURE_SCHEMA)\n'
+        ),
+         (
+             '                  from scripts.diagnose_codex_foundry_connection import SCHEMA, VERDICTS\n'
+             '\n'
+             '                  if (isinstance(candidate, dict) and candidate.get("schema") == SCHEMA\n'
+         )),
+        ((
+            '              "This diagnostic establishes no benchmark recovery or graded quality; tool execution "\n'
+            '              "is observed only by the tool probe\'s file check.",\n'
+        ),
+         (
+             '              "This diagnostic establishes no benchmark recovery, tool execution or graded quality.",\n'
          )),
     ),
 }

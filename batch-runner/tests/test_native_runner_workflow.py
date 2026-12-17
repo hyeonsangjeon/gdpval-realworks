@@ -22,6 +22,32 @@ def test_only_model_free_push_and_pr_events(document):
     assert set(document['jobs']) == {'native-runner-check'}
 
 
+def test_the_native_sources_trigger_the_check(document):
+    # Every file the native diagnostic and its loopback proof read, including
+    # the repo-root rollout audit, which batch-runner/** does not reach.
+    assert document['on']['push']['paths'] == [
+        'batch-runner/**', 'scripts/codex_rollout_audit.py',
+        '.github/workflows/gpt56-native-runner-check.yml']
+    assert document['on']['pull_request']['paths'] == [
+        'batch-runner/core/runner_environment.py',
+        'batch-runner/scripts/prepare_codex_sandbox_host.py',
+        'batch-runner/tests/test_codex_ubuntu24_preflight.py',
+        'batch-runner/tests/test_gpt56_runner_environment.py',
+        'batch-runner/tests/test_native_runner_workflow.py',
+        'batch-runner/core/codex_runner.py',
+        'batch-runner/scripts/diagnose_codex_foundry_connection.py',
+        'batch-runner/tests/test_sol_native_loopback.py',
+        'batch-runner/native_diagnostic_controls.py',
+        'batch-runner/sol_batch_controls.py',
+        'batch-runner/gpt56_pilot_wire_receipt.py',
+        'batch-runner/gpt56_native_response_capture.py',
+        'batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json',
+        'scripts/codex_rollout_audit.py',
+        '.github/workflows/gpt56-native-runner-check.yml']
+    for path in document['on']['pull_request']['paths']:
+        assert (ROOT / path).is_file(), path
+
+
 def test_host_is_fixed_and_has_no_identity_or_secret_capability(document):
     job = document['jobs']['native-runner-check']
     assert document['permissions'] == {'contents': 'read'}

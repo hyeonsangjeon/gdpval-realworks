@@ -324,6 +324,7 @@ def test_real_pinned_astra_tool_probe_passes_the_token_precheck(monkeypatch, tmp
     assert observed["usage"]["model_context_window"] == 1_000_000, json.dumps(proof)
     assert observed["tool_probe"] == {"present": True, "matched": True, "bytes": 8}, json.dumps(proof)
     assert record["verdict"] == diagnostic.VERDICT_CONNECTED, json.dumps(proof)
+    assert record["note"] == diagnostic.connected_note("tool-probe")
     assert record["request"]["prompt_id"] == "tool-probe/write-run-return/1"
     audit = observed["rollout_audit"]
     assert audit["exit"] == 0 and audit["files"] >= 1 and audit["unknown_types"] == 0, json.dumps(proof)

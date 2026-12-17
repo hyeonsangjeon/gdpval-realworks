@@ -29,10 +29,12 @@
 #   * It does not clear a readiness blocker. It records evidence; a person
 #     reads it and decides. A diagnostic that quietly flipped the gate would be
 #     a manual override wearing a diagnostic's name.
-#   * It does not prove the run place works. The prompt forbids commands, files
-#     and tools on purpose, so a green verdict cannot be misread as the agent
-#     having done anything. `tool_execution_observed` is false in every record
-#     this produces, including the connected ones.
+#   * It does not prove the run place works. The connectivity prompt forbids
+#     commands, files and tools on purpose, so a green verdict cannot be
+#     misread as the agent having done anything: `tool_execution_observed` is
+#     false in every connectivity record, including the connected ones. Only
+#     the tool probe (prompt: tool-probe, native diagnostic models only) may
+#     record a tool run, and its file check (observed.tool_probe) decides it.
 #   * It does not fall back. No second model, no second provider, no legacy
 #     dated route. A run that cannot reach the deployment it was asked about
 #     reports that, rather than reporting a different deployment's health.
@@ -1026,7 +1028,8 @@ jobs:
                   tool_probe = (record.get("request") or {}).get("prompt_id") == "tool-probe/write-run-return/1"
                   if record["observed"]["tool_execution_observed"] is not False and not (
                           tool_probe and record["observed"]["tool_execution_observed"] is True):
-                      leaked.append(f"{path}: claims tool execution, which this probe cannot observe")
+                      leaked.append(f"{path}: claims tool execution outside the tool probe, "
+                                    "the only prompt that can observe it")
                   audit = record["observed"].get("rollout_audit")
                   if audit is not None and not (
                           type(audit) is dict
@@ -1422,9 +1425,13 @@ jobs:
                   evidence = "unavailable: selected record is missing or malformed"
               else:
                   sys.path.insert(0, "batch-runner")
-                  from scripts.diagnose_codex_foundry_connection import SCHEMA, VERDICTS
+                  from scripts.diagnose_codex_foundry_connection import (
+                      RESPONSE_CAPTURE_SCHEMA, SCHEMA, VERDICTS)
 
-                  if (isinstance(candidate, dict) and candidate.get("schema") == SCHEMA
+                  # A Sol or Astra send writes /4 (provider response evidence);
+                  # a plan and every other send write /3.
+                  if (isinstance(candidate, dict)
+                          and candidate.get("schema") in (SCHEMA, RESPONSE_CAPTURE_SCHEMA)
                           and candidate.get("verdict") in VERDICTS
                           and isinstance(candidate.get("observed"), dict)):
                       record = candidate
@@ -1472,7 +1479,8 @@ jobs:
               "The provider retry pins do not suppress the runtime's 401 token refresh/resend. "
               "One native turn is not a measured HTTP-request count.",
               "Missing usage stays unknown, not zero cost. Totals are not an invoice. "
-              "This diagnostic establishes no benchmark recovery, tool execution or graded quality.",
+              "This diagnostic establishes no benchmark recovery or graded quality; tool execution "
+              "is observed only by the tool probe's file check.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write("\n".join(lines) + "\n")

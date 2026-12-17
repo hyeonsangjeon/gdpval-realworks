@@ -242,3 +242,65 @@ def test_a_type_or_namespace_that_is_not_a_string_is_unreadable_not_a_crash(tmp_
                          check=False)
     assert cli.returncode == 2 and "Traceback" not in cli.stderr
     assert json.loads(cli.stdout)["reasons"] == ["unreadable_input"]
+
+
+def _with(case: str, kind: str, mutate) -> list[dict]:
+    """The real rollout with ``mutate`` applied to its first line of ``kind``."""
+    lines = _lines(case)
+    line = next(line for line in lines if line["type"] == kind)
+    mutate(line)
+    return lines
+
+
+@pytest.mark.parametrize("kind, mutate", [
+    ("turn_context", lambda line: line.__setitem__("payload", "gpt-5.6-sol")),
+    ("world_state", lambda line: line.__setitem__("payload", ["gpt-5.6-sol"])),
+    ("session_meta", lambda line: line.__setitem__("payload", 1)),
+    ("turn_context", lambda line: line["payload"].__setitem__("collaboration_mode", "gpt-5.6-sol")),
+    ("turn_context", lambda line: line["payload"]["collaboration_mode"].__setitem__("settings", ["gpt-5.6-sol"])),
+    ("world_state", lambda line: line["payload"].__setitem__("state", "gpt-5.6-sol")),
+    ("world_state", lambda line: line["payload"]["state"].__setitem__("collaboration_mode", ["gpt-5.6-sol"])),
+    ("world_state", lambda line: line["payload"]["state"].__setitem__("personality", "gpt-5.6-sol")),
+])
+def test_a_model_bearing_field_that_is_not_an_object_is_unreadable(tmp_path, kind, mutate):
+    # Folded into {} it would hide whatever model it carries; it is exit 2.
+    path = _write(tmp_path, _with("V-single-tools", kind, mutate))
+    result = audit_module.audit([path])
+    assert result["exit"] == 2 and result["reasons"] == ["unreadable_input"]
+    cli = subprocess.run([sys.executable, "-I", str(SCRIPT), str(path)], capture_output=True, text=True,
+                         check=False)
+    assert cli.returncode == 2 and "Traceback" not in cli.stderr
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda line: line["payload"]["state"].__setitem__("personality", None),
+    lambda line: line["payload"]["state"].pop("collaboration_mode", None),
+    lambda line: line["payload"]["state"].__setitem__("collaboration_mode", None),
+])
+def test_an_absent_or_null_model_bearing_field_carries_nothing(tmp_path, mutate):
+    path = _write(tmp_path, _with("V-single-tools", "world_state", mutate))
+    assert audit_module.audit([path])["exit"] == 0
+
+
+@pytest.mark.parametrize("contents", [b"", b"\n", b"\n  \n\n"])
+def test_files_that_hold_no_line_are_not_a_clean_audit(tmp_path, contents):
+    path = tmp_path / "rollout.jsonl"
+    path.write_bytes(contents)
+    result = audit_module.audit([path])
+    assert result["exit"] == 2 and result["reasons"] == ["no_lines_read"]
+    assert result["files"] == 1 and result["lines"] == 0
+    assert audit_module.audit([path, path])["reasons"] == ["no_lines_read"]
+    cli = subprocess.run([sys.executable, "-I", str(SCRIPT), str(path)], capture_output=True, text=True,
+                         check=False)
+    assert cli.returncode == 2 and json.loads(cli.stdout)["reasons"] == ["no_lines_read"]
+    # Zero files keeps its own reason, and one read line beside an empty file is enough.
+    assert audit_module.audit([])["reasons"] == ["no_rollout_files"]
+    assert audit_module.audit([path, *_files("V-single-tools")])["exit"] == 0
+
+
+def test_every_real_fixture_keeps_its_exit_code():
+    expected = {"V-single-tools": 0, "V-single-spawn-c-astra": 0, "V-single-spawn-c-sol": 1,
+                "spawn-astra-c-sol": 1, "compact-astra": 0}
+    assert {path.name for path in FIXTURES.iterdir() if path.is_dir()} == set(expected)
+    for case, exit_code in expected.items():
+        assert audit_module.audit(_files(case))["exit"] == exit_code, case

@@ -22,14 +22,17 @@ finding.
 What it deliberately is **not**
 -------------------------------
 
-It is not proof that the run place works. The prompt asks for one word and
-forbids the agent to run anything, so a success here says the model leg
-answered — and says nothing whatever about the tool leg. Those are separate
-facts and the record keeps them separate: ``tool_execution_observed`` is
-``false`` in every record this script writes, and ``not_established`` spells out
-what a green verdict still does not buy. The sandbox leg is proven somewhere
-else, by ``tests/test_codex_runtime_end_to_end.py`` under
-``CODEX_SANDBOX_MUST_RUN=1``, and neither result substitutes for the other.
+It is not proof that the run place works. The connectivity prompt asks for
+one word and forbids the agent to run anything, so a success there says the
+model leg answered — and says nothing whatever about the tool leg. Those are
+separate facts and the record keeps them separate: ``tool_execution_observed``
+is ``false`` in every connectivity record, and only the tool probe
+(``--prompt tool-probe``, native diagnostic models only) may record a tool
+run, which its own file check (``observed.tool_probe``) decides.
+``not_established`` spells out what a green verdict still does not buy. The
+sandbox leg is proven somewhere else, by
+``tests/test_codex_runtime_end_to_end.py`` under ``CODEX_SANDBOX_MUST_RUN=1``,
+and neither result substitutes for the other.
 
 It also does not clear the readiness blockers. Writing evidence and acting on
 evidence are different steps and a diagnostic that quietly did the second would
@@ -490,6 +493,19 @@ PROMPTS: dict[str, dict[str, Any]] = {
 def prompt_timeout_seconds(prompt: str) -> int:
     """The prompt's own default turn timeout, read when the turn is sent."""
     return TOOL_PROBE_TIMEOUT_SECONDS if prompt == "tool-probe" else DEFAULT_TIMEOUT_SECONDS
+
+
+def connected_note(prompt: str) -> str:
+    """A connected record's note. A connected tool probe is one whose file matched.
+
+    probe() replaces a tool probe's connected record when tool_probe.txt did
+    not hold the expected reply, so this text is only ever kept beside a
+    matched file check.
+    """
+    if prompt == "tool-probe":
+        return ("the model leg answered under these settings and the tool leg "
+                "ran: tool_probe.txt held the expected reply (observed.tool_probe)")
+    return "the model leg answered under these settings; the tool leg was not exercised"
 
 
 def request_plan(description: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -1289,10 +1305,7 @@ def probe(
                 verdict=VERDICT_CONNECTED,
                 description=description,
                 observed=observed,
-                note=(
-                    "the model leg answered under these settings; the tool "
-                    "leg was not exercised"
-                ),
+                note=connected_note(prompt),
             )
 
         verdict, name, http_status = classify_turn_error(error)

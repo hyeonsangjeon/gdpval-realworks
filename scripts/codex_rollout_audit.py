@@ -37,13 +37,16 @@ names ``subagent``), ``sub_agent_activity`` events,
 ``inter_agent_communication_metadata`` lines, compaction (``compacted`` lines
 and ``context_compacted`` events), tool search and aborted turns.
 
-Exit codes: 0 when at least one file was read, only ``--model`` is seen and
+Exit codes: 0 when at least one line was read, only ``--model`` is seen and
 every line is known; 1 for another model in any structured field, an unknown
 type, or a call without its output (or the reverse); 2 for unreadable input
-(a file, a line, or a type, payload type or namespace that is present but is
-not a string) and for no file at all, since an audit of nothing proves
-nothing. The output holds counts, type names and allowlisted model slugs
-only, never rollout text. A finding key is ``<namespace>.<tool>`` only for a
+(a file, a line, a type, payload type or namespace that is present but is
+not a string, or a ``payload``, ``state``, ``collaboration_mode``,
+``settings`` or ``personality`` that is present but is not an object or
+null), for no file at all (``no_rollout_files``) and for files that hold no
+line (``no_lines_read``), since an audit of nothing proves nothing. The
+output holds counts, type names and allowlisted model slugs only, never
+rollout text. A finding key is ``<namespace>.<tool>`` only for a
 tool name of ``[a-z0-9_]{1,48}``; any other name is counted as
 ``<namespace>.other_call``, so every key matches ``[a-z0-9_.]{1,64}``, which
 is what the diagnostic workflow's leak check admits.
@@ -110,7 +113,21 @@ def _kind(value: Any) -> str | None:
 
 
 def _mapping(value: Any) -> dict:
+    """A field that may be a string by design (``session_meta.payload.source``)."""
     return value if isinstance(value, dict) else {}
+
+
+def _object(value: Any) -> dict:
+    """A payload or a field that carries a model: an object, or absent.
+
+    JSON null counts as absent (it carries nothing); any other value is
+    unreadable, because a model inside it would never be checked.
+    """
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return value
+    raise Unreadable("a payload or model-bearing field is not an object")
 
 
 class _Audit:
@@ -162,18 +179,18 @@ class _Audit:
             self.unknown[_name(kind)] += 1
             return
         self.types[kind] += 1
-        payload = _mapping(line.get("payload"))
+        payload = _object(line.get("payload"))
         if kind == "session_meta":
             if "subagent" in _mapping(payload.get("source")):
                 self.findings["child_thread"] += 1
         elif kind == "turn_context":
             self.model_field(payload.get("model"))
-            self.model_field(_mapping(_mapping(payload.get("collaboration_mode")).get("settings")).get("model"))
+            self.model_field(_object(_object(payload.get("collaboration_mode")).get("settings")).get("model"))
         elif kind == "world_state":
-            state = _mapping(payload.get("state"))
+            state = _object(payload.get("state"))
             self.model_field(state.get("model"))
-            self.model_field(_mapping(state.get("collaboration_mode")).get("model"))
-            self.model_field(_mapping(state.get("personality")).get("model"))
+            self.model_field(_object(state.get("collaboration_mode")).get("model"))
+            self.model_field(_object(state.get("personality")).get("model"))
         elif kind == "inter_agent_communication_metadata":
             self.findings["inter_agent_communication"] += 1
         elif kind == "compacted":
@@ -233,6 +250,8 @@ class _Audit:
             reasons.append("unreadable_input")
         elif not self.files:
             reasons.append("no_rollout_files")
+        elif not self.lines:
+            reasons.append("no_lines_read")
         if self.other_model_fields:
             reasons.append("other_model")
         if self.unknown:
@@ -241,7 +260,7 @@ class _Audit:
             reasons.append("unpaired_call")
         if self.unreadable_arguments:
             reasons.append("unreadable_collaboration_arguments")
-        exit_code = 2 if unreadable or not self.files else (1 if reasons else 0)
+        exit_code = 2 if unreadable or not self.files or not self.lines else (1 if reasons else 0)
         return {
             "schema": SCHEMA,
             "model": self.model if self.model in SLUGS else "<unlisted>",

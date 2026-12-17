@@ -4,8 +4,10 @@ scripts/diagnose_codex_foundry_connection.py re-exports what is here, so its
 own registered hunks stay small; Sol's reservation, controls and connectivity
 prompt stay in that script, byte for byte.
 
-* the native diagnostic models (gpt56_native_response_capture.NATIVE_DIAGNOSTIC_MODELS)
-  and the controls each one requests, read from sol_batch_controls.PROFILES;
+* the native diagnostic models (a stdlib copy of
+  gpt56_native_response_capture.NATIVE_DIAGNOSTIC_MODELS, so a plan never
+  imports the response capture) and the controls each one requests, read
+  from sol_batch_controls.PROFILES;
 * the tool probe: a prompt that writes a file, runs one shell command and
   replies, and the file check that decides whether it ran;
 * Astra's one-attempt USD reservation on its own list basis
@@ -27,6 +29,7 @@ import re
 import stat
 from decimal import Decimal
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,9 +57,18 @@ _AUDIT_KEYS = ("exit", "files", "models", "unknown_types", "findings")
 _FINDING_KEY = re.compile(r"[a-z0-9_.]{1,64}\Z")
 
 
-def native_diagnostic_models() -> Mapping[str, frozenset]:
-    from gpt56_native_response_capture import NATIVE_DIAGNOSTIC_MODELS
+#: Requested deployment -> the served model names its responses may carry;
+#: gpt56_native_response_capture.NATIVE_DIAGNOSTIC_MODELS, repeated here so a
+#: plan (Sol, gpt-5.4, a legacy probe) reads it without importing the response
+#: capture and, through it, the dataset stack. A test holds the two equal.
+NATIVE_DIAGNOSTIC_MODELS: Mapping[str, frozenset] = MappingProxyType({
+    "gpt-5.6-sol": frozenset({"gpt-5.6-sol"}),
+    "gpt-6-astra": frozenset({"gpt-6-astra", "gpt-6-astra-2026-09-03"}),
+})
 
+
+def native_diagnostic_models() -> Mapping[str, frozenset]:
+    """The native diagnostic models; standard library only, never an import."""
     return NATIVE_DIAGNOSTIC_MODELS
 
 

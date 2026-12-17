@@ -494,3 +494,136 @@ def test_workflow_rechecks_the_astra_reservation(tmp_path, damage):
         record["settings"] = {**description, "deployment": SOL}
     result = _run_redaction_check(tmp_path, record)
     assert (result.returncode == 0) is (damage is None), result.stdout + result.stderr
+
+
+# -- the plan's import surface and record (verify of baa188dd, F1/F6) -------------
+
+
+def test_the_helper_native_models_are_the_response_captures_and_need_no_import():
+    assert dict(helper.NATIVE_DIAGNOSTIC_MODELS) == evidence.NATIVE_DIAGNOSTIC_MODELS
+    assert set(helper.NATIVE_DIAGNOSTIC_MODELS) == {SOL, ASTRA}
+    assert helper.NATIVE_DIAGNOSTIC_MODELS[ASTRA] == frozenset({ASTRA, DATED})
+    assert helper.native_diagnostic_models() is helper.NATIVE_DIAGNOSTIC_MODELS
+    # A constant, never an import of the response capture.
+    tree = ast.parse(Path(helper.__file__).read_text(encoding="utf-8"))
+    (function,) = [node for node in tree.body
+                   if isinstance(node, ast.FunctionDef) and node.name == "native_diagnostic_models"]
+    assert not [node for node in ast.walk(function) if isinstance(node, (ast.Import, ast.ImportFrom))]
+
+
+#: What a plan must not load. c2475f7e's plan loaded none of these; an
+#: ImportError from any of them would end main() with a traceback and no record.
+PLAN_FORBIDDEN_MODULES = ("datasets", "huggingface_hub", "prepare_dataset", "step1_prepare_tasks",
+                          "gpt56_native_response_capture")
+
+_PLAN_DRIVER = r"""
+import importlib.util, json, sys
+batch_runner, script, out, argv, forbidden = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4]), json.loads(sys.argv[5])
+sys.path.insert(0, batch_runner)
+spec = importlib.util.spec_from_file_location("diagnose_under_test", script)
+module = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = module
+spec.loader.exec_module(module)
+module._plan_auth_command = lambda settings: None
+code = module.main(argv + ["--out", out])
+loaded = sorted(name for name in sys.modules if name.split(".")[0] in forbidden)
+with open(out + ".imports.json", "w", encoding="utf-8") as handle:
+    json.dump({"code": code, "loaded": loaded}, handle)
+"""
+
+
+def _run_plan(tmp_path, script, name, argv):
+    import os
+    import subprocess
+    import sys
+
+    from .test_codex_foundry_connection_probe import ROUTED
+
+    out = tmp_path / f"{name}.json"
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _PLAN_DRIVER, str(controls.ROOT / "batch-runner"), str(script), str(out),
+         json.dumps(argv), json.dumps(PLAN_FORBIDDEN_MODULES)],
+        capture_output=True, text=True, cwd=tmp_path,
+        env={"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1", **ROUTED},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    imports = json.loads((tmp_path / f"{name}.json.imports.json").read_text(encoding="utf-8"))
+    return json.loads(out.read_text(encoding="utf-8")), imports
+
+
+def _pre_pr_b_script(tmp_path):
+    from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+
+    role = "batch-runner/scripts/diagnose_codex_foundry_connection.py"
+    folder = tmp_path / "c2475f7e" / "scripts"
+    folder.mkdir(parents=True)
+    path = folder / "diagnose_codex_foundry_connection.py"
+    path.write_bytes(restore_pre_astra_pr_b_bytes(role, (controls.ROOT / role).read_bytes()))
+    return path
+
+
+@pytest.mark.parametrize("deployment,prompt", [
+    (SOL, "connectivity"), ("gpt-5.4", "connectivity"), (ASTRA, "connectivity"), (ASTRA, "tool-probe"),
+])
+def test_a_plan_loads_none_of_the_dataset_stack_as_at_c2475f7e(tmp_path, deployment, prompt):
+    argv = ["--deployment", deployment] + (["--prompt", prompt] if prompt != "connectivity" else [])
+    record, imports = _run_plan(tmp_path, Path(diagnostic.__file__), "live", argv)
+    assert imports == {"code": 0, "loaded": []}
+    assert record["verdict"] == diagnostic.VERDICT_NOT_SENT
+    assert record["settings"]["deployment"] == deployment
+    assert record["settings"].get("prompt", "connectivity") == prompt
+    if prompt == "connectivity":
+        # c2475f7e's own plan of the same deployment loaded none of them either.
+        _, before = _run_plan(tmp_path, _pre_pr_b_script(tmp_path), "c2475f7e", argv)
+        assert before == {"code": 0, "loaded": []}
+
+
+@pytest.mark.parametrize("deployment", [SOL, "gpt-5.4"])
+def test_the_plan_record_is_c2475f7es_plus_two_null_keys(tmp_path, deployment):
+    argv = ["--deployment", deployment]
+    live, _ = _run_plan(tmp_path, Path(diagnostic.__file__), "live", argv)
+    before, _ = _run_plan(tmp_path, _pre_pr_b_script(tmp_path), "c2475f7e", argv)
+    added = set(live["observed"]) - set(before["observed"])
+    assert added == {"tool_probe", "rollout_audit"} and set(before["observed"]) < set(live["observed"])
+    assert live["observed"]["tool_probe"] is None and live["observed"]["rollout_audit"] is None
+    trimmed = {**live, "observed": {key: value for key, value in live["observed"].items() if key not in added}}
+    assert trimmed == before
+    # Settings, fingerprint, request and (for Sol) the requested controls did not move.
+    assert live["settings_fingerprint"] == before["settings_fingerprint"]
+    assert live["settings"] == before["settings"] and live["request"] == before["request"]
+
+
+# -- the connected note and the native-only summary (F2/F4) ------------------------
+
+
+def test_the_connected_note_names_the_tool_leg_only_for_the_tool_probe():
+    assert diagnostic.connected_note("connectivity") == (
+        "the model leg answered under these settings; the tool leg was not exercised")
+    tool = diagnostic.connected_note("tool-probe")
+    assert "not exercised" not in tool and "the tool leg ran" in tool and "observed.tool_probe" in tool
+    source = Path(diagnostic.__file__).read_text(encoding="utf-8")
+    assert source.count("note=connected_note(prompt)") == 1
+
+
+@pytest.mark.parametrize("model", [SOL, ASTRA])
+def test_the_native_only_summary_reads_a_v4_send_record(tmp_path, model):
+    from .test_codex_foundry_connection_probe import _run_native_only_summary
+
+    observed = diagnostic._empty_observation()
+    observed.update(thread_started=True, turn_sent=True, turn_status="completed", final_response_present=True,
+                    final_response_matched_instruction=True, provider_response_evidence=evidence.empty_evidence())
+    settings = CodexProviderSettings(endpoint=UPSTREAM + "/", model=model, reasoning_effort="max",
+                                     model_context_window=1_000_000)
+    record = diagnostic._record(verdict=diagnostic.VERDICT_CONNECTED,
+                                description=diagnostic.describe_settings(settings), observed=observed,
+                                note=diagnostic.connected_note("connectivity"))
+    assert record["schema"] == diagnostic.RESPONSE_CAPTURE_SCHEMA == "codex_foundry_connection/4"
+    summary = _run_native_only_summary(tmp_path, sending=True, record=record)
+    assert "Evidence: native result." in summary and "invalid shape" not in summary
+    assert f"Verdict: {diagnostic.VERDICT_CONNECTED}." in summary
+    assert "turn_sent: true." in summary and "final_response_present: true." in summary
+    assert "tool execution is observed only by the tool probe's file check" in summary
+    # Any other schema is still an invalid shape.
+    summary = _run_native_only_summary(tmp_path, sending=True,
+                                       record={**record, "schema": "codex_foundry_connection/5"})
+    assert "Evidence: unavailable: selected record has an invalid shape." in summary
