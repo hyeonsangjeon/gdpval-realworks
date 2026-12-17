@@ -178,3 +178,161 @@ def test_real_pinned_sol_diagnostic_passes_unchanged_token_precheck(monkeypatch,
         "state": "observed", "context_tokens": "not_reported", "stop_reason": None,
     }, json.dumps(proof)
     assert not list((tmp_path / "isolated-runtimes").glob("**/workspace"))
+
+
+# ── PR-B: the Astra tool probe, same real binary, same production precheck ────
+
+ASTRA = "gpt-6-astra"
+TOOL_PROBE_COMMAND = "printf TOOLS-OK > tool_probe.txt && cat tool_probe.txt"
+
+
+def _astra_events(index, items, *, output_tokens):
+    response = {"object": "response", "id": f"synthetic-astra-{index}", "model": ASTRA,
+                "model_version": "2026-09-03", "reasoning": {"effort": "max"},
+                "context_window": 1_000_000, "status": "completed",
+                "usage": {"input_tokens": 20_000, "output_tokens": output_tokens,
+                          "total_tokens": 20_000 + output_tokens,
+                          "input_tokens_details": {"cached_tokens": 0},
+                          "output_tokens_details": {"reasoning_tokens": output_tokens // 2}}}
+    events = [{"type": "response.created", "response": {"object": "response", "id": response["id"],
+                                                        "model": ASTRA, "status": "in_progress"}}]
+    events += [{"type": "response.output_item.done", "output_index": n, "item": item}
+               for n, item in enumerate(items)]
+    events.append({"type": "response.completed", "response": {**response, "output": items}})
+    return b"".join(b"event: " + event["type"].encode() + b"\ndata: "
+                    + json.dumps(event).encode() + b"\n\n" for event in events)
+
+
+def _offered_tools(document):
+    found = {}
+
+    def walk(tools, namespace=None):
+        for tool in tools or ():
+            if type(tool) is not dict:
+                continue
+            if tool.get("type") == "namespace":
+                walk(tool.get("tools"), tool.get("name"))
+            else:
+                found.setdefault(tool.get("name") or tool.get("type"), (tool.get("type"), namespace))
+
+    walk(document.get("tools"))
+    for item in document.get("input") or ():
+        if type(item) is dict and item.get("type") == "additional_tools":
+            walk(item.get("tools"))
+    return found
+
+
+def _tool_call(index, document):
+    """The shell call the request offers: code-mode exec, else exec_command, else shell_command."""
+    tools = _offered_tools(document)
+    if tools.get("exec", (None,))[0] == "custom":
+        script = ('const r = await tools.exec_command({cmd: %s, yield_time_ms: 10000});\n'
+                  'text(typeof r === "string" ? r : JSON.stringify(r));\n') % json.dumps(TOOL_PROBE_COMMAND)
+        return {"type": "custom_tool_call", "id": f"ctc_{index}", "call_id": "c_probe", "name": "exec",
+                "input": script, "status": "completed"}
+    for name, arguments in (("exec_command", {"cmd": TOOL_PROBE_COMMAND, "yield_time_ms": 10000}),
+                            ("shell_command", {"command": TOOL_PROBE_COMMAND, "timeout_ms": 10000})):
+        if name in tools:
+            item = {"type": "function_call", "id": f"fc_{index}", "call_id": "c_probe", "name": name,
+                    "arguments": json.dumps(arguments), "status": "completed"}
+            if tools[name][1]:
+                item["namespace"] = tools[name][1]
+            return item
+    raise AssertionError("no shell tool offered: " + ",".join(sorted(map(str, tools))))
+
+
+class _ReactiveRows:
+    """Rows built from the request they answer; _upstream reads rows[len(received) - 1]."""
+
+    def __init__(self, received):
+        self.received = received
+
+    def __getitem__(self, index):
+        document = json.loads(self.received[index][1])
+        answered = any(type(item) is dict and item.get("call_id") == "c_probe"
+                       and str(item.get("type", "")).endswith("_output") for item in document.get("input") or ())
+        if not answered:
+            items = [{"type": "reasoning", "id": f"rs_{index}",
+                      "summary": [{"type": "summary_text", "text": "write, run, reply"}],
+                      "encrypted_content": "gAAAAB-synthetic-opaque-reasoning"},
+                     _tool_call(index, document)]
+            output_tokens = 120
+        else:
+            items = [{"type": "message", "id": f"msg_{index}", "role": "assistant", "status": "completed",
+                      "content": [{"type": "output_text", "text": "TOOLS-OK"}]}]
+            output_tokens = 30
+        return {"body": _astra_events(index, items, output_tokens=output_tokens), "type": "text/event-stream",
+                "headers": {"x-ratelimit-remaining-tokens": "0"}}
+
+
+def test_real_pinned_astra_tool_probe_passes_the_token_precheck(monkeypatch, tmp_path):
+    import native_diagnostic_controls as helper
+
+    host = runner_environment.require_execution()
+    require_pinned_runtime()
+    printer, _ = _token_printer(tmp_path)
+    monkeypatch.setenv("GDPVAL_CODEX_RUN_ROOT", str(tmp_path / "isolated-runtimes"))
+    monkeypatch.setattr(codex_runner, "resolve_run_root_base", lambda: tmp_path / "isolated-runtimes")
+
+    class FakeAuthSettings(CodexProviderSettings):
+        def auth_command(self, source_environment=None):
+            return [sys.executable, str(printer)]
+
+    settings = FakeAuthSettings(endpoint=UPSTREAM, model=ASTRA, reasoning_effort="max",
+                                model_context_window=1_000_000)
+    forwarded = []
+    original_precheck = wire._ProviderHTTPObservation._token_request
+
+    refused = []
+
+    def observe_precheck(self, body, suffix):
+        try:
+            admitted = original_precheck(self, body, suffix)
+        except wire._TokenPrecheckRefused as error:
+            # Schema labels and types only, never text (see _input_shape).
+            document = json.loads(body)
+            refused.append({"reason": error.reason, "input_shape": _input_shape(document.get("input")),
+                            "replayed_text_input": wire._text_input(document.get("input"), replayed=True)})
+            raise
+        document = json.loads(admitted)
+        forwarded.append({"model": document.get("model"),
+                          "effort": (document.get("reasoning") or {}).get("effort"),
+                          "max_output_tokens": document.get("max_output_tokens"),
+                          "input_types": sorted({str(item.get("type")) for item in document.get("input") or ()
+                                                 if type(item) is dict})})
+        return admitted
+
+    monkeypatch.setattr(wire._ProviderHTTPObservation, "_token_request", observe_precheck)
+    rows = _ReactiveRows(None)
+    with _upstream(monkeypatch, rows) as (received, _):
+        rows.received = received
+        record = diagnostic.probe(settings, timeout=120, response_artifact_parent=tmp_path, prompt="tool-probe")
+    proof = {"schema": "astra_native_loopback/1", "evidence_type": "synthetic_model_free", "model_calls": 0,
+             "fake_upstream_requests": len(received), "forwarded": forwarded, "refused": refused,
+             "verdict": record["verdict"],
+             "runner": host, "observed": record["observed"]}
+    destination = os.environ.get("GDPVAL_NATIVE_LOOPBACK_REPORT")
+    if destination:
+        from pathlib import Path
+        Path(destination + ".astra.json").write_text(json.dumps(proof, indent=2) + "\n")
+    assert len(received) == len(forwarded) >= 2, json.dumps(proof)
+    assert all(row["model"] == ASTRA and row["effort"] == "max" for row in forwarded), json.dumps(proof)
+    maxima = [row["max_output_tokens"] for row in forwarded]
+    assert maxima[0] == 10_000 and maxima == sorted(maxima, reverse=True) and maxima[-1] < 10_000
+    assert "reasoning" in forwarded[-1]["input_types"], json.dumps(proof)
+    observed = record["observed"]
+    assert observed["usage"]["model_context_window"] == 1_000_000, json.dumps(proof)
+    assert observed["tool_probe"] == {"present": True, "matched": True, "bytes": 8}, json.dumps(proof)
+    assert record["verdict"] == diagnostic.VERDICT_CONNECTED, json.dumps(proof)
+    assert record["note"] == diagnostic.connected_note("tool-probe")
+    assert record["request"]["prompt_id"] == "tool-probe/write-run-return/1"
+    audit = observed["rollout_audit"]
+    assert audit["exit"] == 0 and audit["files"] >= 1 and audit["unknown_types"] == 0, json.dumps(proof)
+    assert audit["models"] == {"slugs": [ASTRA], "unrecognised": 0}
+    assert observed["provider_response_evidence"]["state"] == "observed"
+    assert observed["provider_transport"]["runtime_caps"]["stop_reason"] is None
+    budget = observed["diagnostic_budget"]
+    assert budget["full_attempt_reference_reserve_usd"] == "14.9625"
+    helper.verify_astra_diagnostic_reservation(tmp_path, record["settings"], budget)
+    assert not (tmp_path / diagnostic.SOL_DIAGNOSTIC_RESERVATION).exists()
+    assert not list((tmp_path / "isolated-runtimes").glob("**/workspace"))

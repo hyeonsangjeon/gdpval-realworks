@@ -56,6 +56,12 @@ _TOKEN = re.compile(r"\b(?:ey[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}(?:\.[A-Za-z0-9
 _BEARER = re.compile(r"\bBearer\s+[^\s\"'\\,;]+", re.I)
 _URL = re.compile(r"https?://[^\s\"'<>\\]+", re.I)
 _ATOM = re.compile(r"[A-Za-z0-9._:-]{1,128}\Z")
+# Requested deployment -> the served model names its responses may carry. The
+# dated Astra form is K1's model_version (astra_list_rates_20261216.json).
+NATIVE_DIAGNOSTIC_MODELS = {
+    "gpt-5.6-sol": frozenset({"gpt-5.6-sol"}),
+    "gpt-6-astra": frozenset({"gpt-6-astra", "gpt-6-astra-2026-09-03"}),
+}
 
 
 def _secret_response_header(name, value):
@@ -233,13 +239,15 @@ class NativeResponseArtifacts:
     def __init__(self, parent, directory, *, expected_model="gpt-5.6-sol",
                  required_effort="max", required_context=1_000_000):
         if (not re.fullmatch(r"[a-z0-9-]{1,96}", directory)
-                or expected_model != "gpt-5.6-sol" or required_effort != "max"
+                or type(expected_model) is not str or expected_model not in NATIVE_DIAGNOSTIC_MODELS
+                or required_effort != "max"
                 or type(required_context) is not int or required_context != 1_000_000):
             raise ResponseCaptureRefused("native_response_fields_invalid")
         self.parent = _root(parent)
         self.directory = directory
         self.root = self.parent / directory
         self.expected_model, self.required_effort, self.required_context = expected_model, required_effort, required_context
+        self.served_models = NATIVE_DIAGNOSTIC_MODELS[expected_model]
         self.lock = threading.RLock()
         self.rows, self.files = [], {}
         self.reason = None
@@ -337,7 +345,7 @@ class NativeResponseArtifacts:
 
     def _field_reason(self, fields):
         for key, expected, missing, mismatch in (
-            ("served_model", self.expected_model, "served_model_unverified", "served_model_mismatch"),
+            ("served_model", self.served_models, "served_model_unverified", "served_model_mismatch"),
             ("reasoning_effort", self.required_effort, "reasoning_effort_unverified", "reasoning_effort_mismatch"),
             ("context_tokens", self.required_context, "context_window_unverified", "context_window_mismatch"),
         ):
@@ -351,7 +359,7 @@ class NativeResponseArtifacts:
                         return mismatch
                     continue
                 return missing
-            if fields[key] != expected:
+            if (fields[key] not in expected) if key == "served_model" else (fields[key] != expected):
                 return mismatch
         return None
 

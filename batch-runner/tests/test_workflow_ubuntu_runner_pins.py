@@ -726,10 +726,13 @@ def restore_pre_diagnostic_placement_guard_bytes(data):
     return restored
 
 
-def test_the_diagnostic_placement_guard_is_the_only_change():
+def test_the_diagnostic_placement_guard_and_astra_are_the_only_changes():
+    from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+
     current = (WORKFLOWS / DIAGNOSTIC).read_bytes()
     assert hashlib.sha256(current).hexdigest() != DIAGNOSTIC_REGISTERED_SHA256
-    restored = restore_pre_diagnostic_placement_guard_bytes(current)
+    # live -> PR-B's Astra hunks off -> PR-A's placement guard off -> registered.
+    restored = restore_pre_diagnostic_placement_guard_bytes(restore_pre_astra_pr_b_bytes(DIAGNOSTIC, current))
     assert hashlib.sha256(restored).hexdigest() == DIAGNOSTIC_REGISTERED_SHA256
     job = yaml.safe_load(current)["jobs"]["diagnose"]
     guarded = [step["name"] for step in job["steps"] if PLACEMENT_GUARDED in step.get("if", "")]
@@ -745,7 +748,11 @@ def test_the_diagnostic_placement_guard_is_the_only_change():
     "already_restored",
 ])
 def test_the_diagnostic_reconstruction_rejects_other_bytes(mutation):
-    data = (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+
+    # PR-A's reconstruction, on the bytes PR-B's overlay gives back.
+    live = restore_pre_astra_pr_b_bytes(DIAGNOSTIC, (WORKFLOWS / DIAGNOSTIC).read_bytes())
+    data = live
     if mutation == "guard_byte":
         data = data.replace(b'cloud=aws\n', b'cloud=AWS\n', 1)
     elif mutation == "seventh_suffix":
@@ -761,6 +768,27 @@ def test_the_diagnostic_reconstruction_rejects_other_bytes(mutation):
         data += b"\n"
     else:
         data = restore_pre_diagnostic_placement_guard_bytes(data)
-    assert data != (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    assert data != live
     with pytest.raises(AssertionError):
         restore_pre_diagnostic_placement_guard_bytes(data)
+
+
+@pytest.mark.parametrize("old,new", [
+    # A byte of the Astra source guard.
+    (b"Paid Astra source is not the explicitly reviewed main commit.",
+     b"Paid Astra source is not the explicitly reviewed main commit!"),
+    # The allowlist message.
+    (b"gpt-5.6-sol, gpt-6-astra and the legacy gpt-5.4.", b"gpt-5.6-sol, gpt-6-astra, and the legacy gpt-5.4."),
+    # The prompt input's default.
+    (b"        default: connectivity\n", b"        default: tool-probe\n"),
+    # The re-send's prompt line.
+    (b'            -f prompt="$PROMPT_INPUT" \\\n', b'            -f prompt="tool-probe" \\\n'),
+])
+def test_the_chain_rejects_a_changed_astra_byte(old, new):
+    from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+
+    live = (WORKFLOWS / DIAGNOSTIC).read_bytes()
+    assert live.count(old) == 1, old
+    data = live.replace(old, new, 1)
+    with pytest.raises(AssertionError):
+        restore_pre_diagnostic_placement_guard_bytes(restore_pre_astra_pr_b_bytes(DIAGNOSTIC, data))

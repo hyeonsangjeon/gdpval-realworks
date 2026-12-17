@@ -5,6 +5,7 @@ on:
     branches: [leader/runner-receipt-20261029, fix/sol-native-smoke-no-web-20261029]
     paths:
       - batch-runner/**
+      - scripts/codex_rollout_audit.py
       - .github/workflows/gpt56-native-runner-check.yml
   pull_request:
     paths:
@@ -16,6 +17,12 @@ on:
       - batch-runner/core/codex_runner.py
       - batch-runner/scripts/diagnose_codex_foundry_connection.py
       - batch-runner/tests/test_sol_native_loopback.py
+      - batch-runner/native_diagnostic_controls.py
+      - batch-runner/sol_batch_controls.py
+      - batch-runner/gpt56_pilot_wire_receipt.py
+      - batch-runner/gpt56_native_response_capture.py
+      - batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json
+      - scripts/codex_rollout_audit.py
       - .github/workflows/gpt56-native-runner-check.yml
 
 # This job can prove isolation, not infer or authenticate to a model provider.
@@ -97,6 +104,7 @@ jobs:
           path: |
             ${{ runner.temp }}/native-sandbox-proof.json
             ${{ runner.temp }}/native-loopback-proof.json
+            ${{ runner.temp }}/native-loopback-proof.json.astra.json
             ${{ runner.temp }}/native-loopback-tests.xml
           if-no-files-found: error
           retention-days: 7

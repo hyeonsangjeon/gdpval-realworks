@@ -311,7 +311,11 @@ def test_the_sol_profile_is_todays_constants():
             assert run.attempt_reserve_usd == sol.solve_bases[run.booking_basis].attempt_reserve_usd, run.experiment_id
     astra = controls.ASTRA_PROFILE
     assert astra.slug == controls.ASTRA_MODEL == "gpt-6-astra"
-    assert astra.runnable is False and (astra.catalog_relative, astra.catalog_sha256) == (None, None)
+    # Runnable since PR-B (held catalog + real-binary loopback), and still
+    # registered for no run: every RUNS entry above is Sol's.
+    assert astra.runnable is True and (astra.catalog_relative, astra.catalog_sha256) == (
+        controls.ASTRA_CATALOG_RELATIVE, controls.ASTRA_CATALOG_SHA256)
+    assert astra.bundled_window is None
     assert set(astra.solve_bases) == {controls.BASIS_ASTRA_LIST_20261216}
     assert astra.judge_basis == controls.BASIS_TENANT_20261126
     assert dict(controls.PROFILES) == {controls.SOL_MODEL: sol, controls.ASTRA_MODEL: astra}
@@ -361,6 +365,9 @@ def test_the_registry_names_a_model_without_a_profile_and_a_basis_its_profile_do
 
 
 def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monkeypatch, unit_runner, ledgers):
+    # Astra is runnable since PR-B; a profile set not runnable is still refused.
+    monkeypatch.setattr(controls, "PROFILES", MappingProxyType({
+        **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=False)}))
     _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
                attempt_reserve_usd=Decimal("60"))
     assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet"]
@@ -376,7 +383,7 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
     assert str(refused.value) == "sol_batch_registry_invalid"
     assert executor.runner is runner
     assert _made(workspace) == []
-    # The backstop, should a registry entry ever pass with such a profile.
+    # Defence in depth, should a registry entry ever pass with such a profile.
     monkeypatch.setattr(controls, "registry_problems", lambda runs=None: [])
     with pytest.raises(controls.SolBatchControlsRefused, match="^sol_batch_profile_not_runnable$"):
         controls.install(executor, **_install_kwargs(settings, ledger, workspace))

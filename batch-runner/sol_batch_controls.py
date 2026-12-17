@@ -156,6 +156,17 @@ ASTRA_RATES_RELATIVE = "batch-runner/experiments/execution_envelope/astra_list_r
 ASTRA_RATES_PATH = ROOT / ASTRA_RATES_RELATIVE
 ASTRA_RATES_SHA256 = "7b9691ff85229aa1b43316f52dc6ca93d9b4ecf8ae39a990d21a41c335791799"
 ASTRA_RATES_SCHEMA = "astra-list-rates-v1"
+#: The held single-slug Astra catalog: the gpt-6-astra entry of Codex
+#: 0.163.0's catalog with Sol's held-window edit (1,050,000, 100% usable) and
+#: no other model, so spawn_agent(model=X) refuses every other slug.
+ASTRA_CATALOG_RELATIVE = "batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json"
+ASTRA_CATALOG_PATH = ROOT / ASTRA_CATALOG_RELATIVE
+ASTRA_CATALOG_SHA256 = "a26ed4295c7d7e758af8ece3ea34131508f3efb6f87fba973e91fe6001277daa"
+ASTRA_EVIDENCE_BOUNDARY = (
+    "codex_app_server_client_window_not_foundry_served_capability; "
+    "the 1000000 window reaches Codex 0.147.0 through the held single-slug catalog "
+    "(S3 loopback 2026-12-17, model-free, $0); no Astra solve has run in this repo"
+)
 #: The Retail Prices API meter of each rate kind, per tier.
 ASTRA_SHORT_METERS = MappingProxyType({
     "input": "6-astra ShortCo Inp Std Gl 1M Tokens",
@@ -179,6 +190,18 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: as before the model profiles: exactly the normalized deployment name, never
 #: a prefix. Its only users are exp033, exp034 and exp035 and the gpt-5.4
 #: budget pilot; any other unregistered model is refused (install).
+#:
+#: Open, pre-existing, for an owner decision and a follow-up PR (plan update
+#: 2026-12-17, item 1): the sub-agent model is pinned for Astra only, by its
+#: single-slug held catalog, so a spawn_agent(model=...) naming any other
+#: model is refused there ("Unknown model"). Two gaps remain, unchanged by
+#: PR-B. A Sol run's held catalog lists seven other models (gpt-5.6-terra,
+#: gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.2, codex-auto-review),
+#: so a Sol parent can spawn children on them, and on list_long_context they
+#: are not booked (sub_agent_bound_usd is None). A run on these legacy
+#: models gets no gate (install returns None) and Codex's bundled catalog,
+#: so its children may name gpt-5.6-sol and others, ungated and unbooked.
+#: Neither catalog lists gpt-6-astra, so neither reaches Astra.
 UNGATED_LEGACY_MODELS = frozenset({"gpt-5.4"})
 #: The refused first request's input, the same 64,000 as REFUSED_REQUEST_USD.
 REFUSED_REQUEST_INPUT_TOKENS = 64_000
@@ -264,17 +287,23 @@ SOL_PROFILE = ModelProfile(
     # clock with retries and backoff.
     minutes_per_task=(Decimal("10.4"), Decimal("11.0")),
 )
-#: Data only until PR-B holds an Astra catalog and the real-binary loopback
-#: runs. The window is K1's 1,050,000 (GHCP's 0.163.0 catalog says 872,000;
-#: the reserve 60 covers both bounds, 59.6925 and 51.282).
+#: Runnable since PR-B: the held single-slug catalog and the real-binary
+#: loopback (test_astra_codex_loopback.py). Runnable is not registered:
+#: install() still needs a registered, approved RUNS entry; its
+#: sol_batch_grading twin is required by the registry tests and the grade
+#: preflight (approval_for), not by install(). PR-B adds neither. The window is K1's 1,050,000 (GHCP's 0.163.0
+#: catalog says 872,000; the reserve 60 covers both bounds, 59.6925 and
+#: 51.282). Codex 0.147.0 bundles no gpt-6-astra entry, so bundled_window is
+#: None; the unedited 0.163.0 entry would give an app-server window of
+#: 828,400 (872,000 at the default 95%), which the loopback test records.
 ASTRA_PROFILE = ModelProfile(
     slug=ASTRA_MODEL,
-    runnable=False,
-    catalog_relative=None,
-    catalog_sha256=None,
+    runnable=True,
+    catalog_relative=ASTRA_CATALOG_RELATIVE,
+    catalog_sha256=ASTRA_CATALOG_SHA256,
     requested_window=1_000_000,
     catalog_max_window=1_050_000,
-    bundled_window=272_000,
+    bundled_window=None,
     solve_bases=MappingProxyType({
         BASIS_ASTRA_LIST_20261216: SolveBasis(Decimal("7.56"), Decimal("59.6925"), Decimal("60"), Decimal("60")),
     }),
@@ -655,22 +684,41 @@ def _read_held(path: Path, sha256: str) -> bytes:
     return data
 
 
-def held_catalog_override() -> str:
-    """The ``-c`` override that hands Codex the held 1M catalog.
+def _held_catalog(profile: ModelProfile) -> tuple[Path, str]:
+    """The held catalog of a runnable profile, as module globals at call time.
 
-    Byte-identical to what gpt56_pilot_wire_receipt._long_context_catalog
+    Read here rather than off the profile so a test that points CATALOG_PATH
+    (or ASTRA_CATALOG_PATH) at another file reaches the check; the profile's
+    own pin must still be the module's.
+    """
+    if profile.slug == SOL_MODEL:
+        path, sha = CATALOG_PATH, CATALOG_SHA256
+    elif profile.slug == ASTRA_MODEL:
+        path, sha = ASTRA_CATALOG_PATH, ASTRA_CATALOG_SHA256
+    else:
+        raise SolLongContextRefused("sol_batch_catalog_unverified")
+    if not profile.runnable or profile.catalog_sha256 != sha:
+        raise SolLongContextRefused("sol_batch_catalog_unverified")
+    return path, sha
+
+
+def held_catalog_override(profile: ModelProfile = SOL_PROFILE) -> str:
+    """The ``-c`` override that hands Codex the profile's held 1M catalog.
+
+    For Sol, byte-identical to what gpt56_pilot_wire_receipt._long_context_catalog
     returns for the same request. That helper is not imported: it pulls in the
     pilot's module graph and raises the pilot's own refusal.
     """
+    path, sha = _held_catalog(profile)
     try:
-        _read_held(CATALOG_PATH, CATALOG_SHA256)
+        _read_held(path, sha)
     except Exception:
         raise SolLongContextRefused("sol_batch_catalog_unverified") from None
-    return "model_catalog_json=" + _toml_literal(str(CATALOG_PATH))
+    return "model_catalog_json=" + _toml_literal(str(path))
 
 
-def sol_overrides(base: Sequence[str]) -> tuple[str, ...]:
-    """Append the held catalog to an override tuple that asks for Max and 1M.
+def sol_overrides(base: Sequence[str], *, profile: ModelProfile = SOL_PROFILE) -> tuple[str, ...]:
+    """Append the held catalog to an override tuple that asks for Max and the profile's window.
 
     The one builder production and the loopback end-to-end check share. The
     requested pair must be the tuple's last two items and appear once each, so
@@ -679,7 +727,7 @@ def sol_overrides(base: Sequence[str]) -> tuple[str, ...]:
     """
     items = tuple(base)
     requested = requested_model_config_overrides(
-        reasoning_effort=REASONING_EFFORT, model_context_window=CONTEXT_WINDOW,
+        reasoning_effort=REASONING_EFFORT, model_context_window=profile.requested_window,
     )
     if (
         any(not isinstance(item, str) for item in items)
@@ -689,7 +737,7 @@ def sol_overrides(base: Sequence[str]) -> tuple[str, ...]:
         or any(item.startswith("model_catalog_json=") for item in items)
     ):
         raise SolLongContextRefused("sol_batch_override_drift")
-    return (*items, held_catalog_override())
+    return (*items, held_catalog_override(profile))
 
 
 @dataclass(frozen=True)
@@ -703,17 +751,20 @@ class SolLongContextProviderSettings(CodexProviderSettings):
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        profile = PROFILES.get(self.model) if isinstance(self.model, str) else None
         if (
-            self.model != SOL_MODEL
+            profile is None
+            or not profile.runnable
+            or not profile.catalog_sha256
             or self.reasoning_effort != REASONING_EFFORT
-            or self.model_context_window != CONTEXT_WINDOW
+            or self.model_context_window != profile.requested_window
             or self.request_max_retries != 0
             or self.stream_max_retries != 0
         ):
             raise SolLongContextRefused("sol_batch_request_drift")
 
     def config_overrides(self) -> tuple[str, ...]:
-        return sol_overrides(super().config_overrides())
+        return sol_overrides(super().config_overrides(), profile=PROFILES[self.model])
 
     @classmethod
     def from_settings(cls, settings: CodexProviderSettings) -> SolLongContextProviderSettings:
@@ -2050,17 +2101,10 @@ def _install(
     profile = PROFILES[run.model]
     _require(type(codex_settings) is CodexProviderSettings and codex_settings.model == profile.slug,
              "sol_batch_model_drift")
-    # A backstop: registry_problems already refuses an approved run on a
-    # profile that cannot run. Everything below is Sol's until PR-B, so
-    # setting a profile runnable is not enough: today an Astra run fails closed
-    # below (SolLongContextRefused), and its record header would name Sol's
-    # meters (SOL_SHORT_METER, SOL_METER), BASIS_LIST_LONG as the fallback,
-    # Sol's catalog and TENANT_RATES_RELATIVE as its rates source. PR-B takes
-    # the meters, fallback, catalog and rates file from the profile and its
-    # rates record, with a test that installs a runnable Astra run.
+    # Defence in depth: registry_problems already refuses an approved run on a profile that cannot run.
     _require(profile.runnable, "sol_batch_profile_not_runnable")
     _require(codex_settings.reasoning_effort == REASONING_EFFORT
-             and codex_settings.model_context_window == CONTEXT_WINDOW
+             and codex_settings.model_context_window == profile.requested_window
              and codex_settings.request_max_retries == 0
              and codex_settings.stream_max_retries == 0, "sol_batch_request_drift")
     _require(condition_key == "condition_a", "sol_batch_condition_refused")
@@ -2096,7 +2140,7 @@ def _install(
 
     provider = SolLongContextProviderSettings.from_settings(codex_settings)
     try:
-        held_catalog_override()
+        held_catalog_override(profile)
     except SolLongContextRefused:
         raise SolBatchControlsRefused("sol_batch_catalog_unverified") from None
     rates = load_booking_rates(run.booking_basis)
@@ -2125,14 +2169,46 @@ def _install(
         "a settled turn that did not finish, other than a rate refusal, also "
         "books the request it may have left in flight: the last reported "
         f"request's input grown by its output and {IN_FLIGHT_TOOL_OUTPUT_TOKENS} "
-        f"tool-output tokens, capped at {CATALOG_SOL_MAX_CONTEXT_WINDOW}, all "
+        f"tool-output tokens, capped at {profile.catalog_max_window}, all "
         f"uncached, plus {IN_FLIGHT_OUTPUT_TOKENS} output tokens; without one, "
-        f"{CATALOG_SOL_MAX_CONTEXT_WINDOW} uncached input tokens plus "
+        f"{profile.catalog_max_window} uncached input tokens plus "
         f"{IN_FLIGHT_OUTPUT_TOKENS} output tokens"
     )
-    if isinstance(rates, SolTenantPricing):
+    if isinstance(rates, SolTenantPricing) and rates.basis == BASIS_ASTRA_LIST_20261216:
         bound = rates.short_through_input_tokens
+        long_tier = f"the {BASIS_ASTRA_LIST_20261216} long tier"
         pricing: dict[str, Any] = {
+            "refused_request": fmt(refused_request_usd(rates)),
+            "meter": dict(ASTRA_SHORT_METERS),
+            "rates": _rates_record(rates.booked),
+            "list_rates": _rates_record(rates.observed),
+            "safety_margin": str(rates.margin),
+            "rates_retrieved": rates.retrieved,
+            "rates_source": {"path": rates.source_relative, "sha256": rates.source_sha256},
+            "short_tier_through_request_input_tokens": bound,
+            "fallback": {"basis": BASIS_ASTRA_LIST_20261216, "tier": "long",
+                         "meter": dict(ASTRA_LONG_METERS),
+                         "rates": _rates_record(rates.fallback),
+                         "rates_retrieved": rates.fallback.retrieved,
+                         "rates_source": {"path": rates.source_relative, "sha256": rates.source_sha256}},
+            "cache_write_rule": (
+                "max(reported, input - cached) uncached input tokens; short tier "
+                f"{ASTRA_UNCACHED_INPUT_RULE['short']}, long tier {ASTRA_UNCACHED_INPUT_RULE['long']}"),
+            "tier_rule": ("short when the turn's largest request input is at most "
+                          f"{bound}: the largest request its parent stream's token-usage updates name "
+                          "(a re-sent update is no request), any request they missed bounded by what "
+                          "their totals grew by beyond it and by the row's input less what the totals "
+                          f"account for; {long_tier} otherwise, or when unknown, or when the turn "
+                          "used Codex's sub-agent tools"),
+            "sub_agent_rule": ("sub-agent threads send their usage to no ledger row and no stream this "
+                               "process reads: each one the parent stream names books the attempt reserve "
+                               "on top of the turn's row, and the turn's usage counts as incomplete"),
+            "in_flight_rule": (f"{in_flight_rule}; priced at the short tier when that grown input is at "
+                               f"most {bound}, else at {long_tier}"),
+        }
+    elif isinstance(rates, SolTenantPricing):
+        bound = rates.short_through_input_tokens
+        pricing = {
             "refused_request": fmt(refused_request_usd(rates)),
             "meter": SOL_SHORT_METER,
             "rates": _rates_record(rates.booked),
@@ -2170,14 +2246,28 @@ def _install(
             "cache_write_rule": "max(reported, input - cached)",
             "in_flight_rule": in_flight_rule,
         }
+    catalog_path, catalog_sha = _held_catalog(profile)
     sources = {
         _STEP2_RELATIVE: _sha256_file(ROOT / _STEP2_RELATIVE),
         _THIS_RELATIVE: _sha256_file(Path(__file__).resolve()),
-        CATALOG_RELATIVE: _sha256_file(CATALOG_PATH),
-        _PRICE_TABLE_RELATIVE: _sha256_file(Path(PRICE_TABLE_PATH)),
+        profile.catalog_relative: _sha256_file(catalog_path),
     }
+    # Astra's rates are not in model_price_table.json.
+    if run.booking_basis in {BASIS_LIST_LONG, BASIS_TENANT_20261126}:
+        sources[_PRICE_TABLE_RELATIVE] = _sha256_file(Path(PRICE_TABLE_PATH))
     if isinstance(rates, SolTenantPricing):
-        sources[TENANT_RATES_RELATIVE] = _sha256_file(TENANT_RATES_PATH)
+        sources[rates.source_relative] = _sha256_file(
+            TENANT_RATES_PATH if rates.basis == BASIS_TENANT_20261126 else ROOT / rates.source_relative)
+    if profile.slug == SOL_MODEL:
+        catalog: dict[str, Any] = {"path": CATALOG_RELATIVE, "sha256": CATALOG_SHA256,
+                                   "sol_window": CATALOG_SOL_MAX_CONTEXT_WINDOW, "effective_percent": 100,
+                                   "bundled_window": CODEX_BUNDLED_SOL_CONTEXT_WINDOW}
+        evidence_boundary = EVIDENCE_BOUNDARY
+    else:
+        catalog = {"path": profile.catalog_relative, "sha256": catalog_sha,
+                   "model_window": profile.catalog_max_window, "effective_percent": 100,
+                   "bundled_window": profile.bundled_window, "slugs": [profile.slug]}
+        evidence_boundary = ASTRA_EVIDENCE_BOUNDARY
     # Never the endpoint, base_url or auth argv: this file is uploaded.
     header = {
         "schema": RECORD_SCHEMA,
@@ -2197,10 +2287,8 @@ def _install(
         "requested": {"model": codex_settings.model,
                       "reasoning_effort": codex_settings.reasoning_effort,
                       "model_context_window": codex_settings.model_context_window},
-        "catalog": {"path": CATALOG_RELATIVE, "sha256": CATALOG_SHA256,
-                    "sol_window": CATALOG_SOL_MAX_CONTEXT_WINDOW, "effective_percent": 100,
-                    "bundled_window": CODEX_BUNDLED_SOL_CONTEXT_WINDOW},
-        "added_codex_overrides": ["model_catalog_json=" + CATALOG_RELATIVE],
+        "catalog": catalog,
+        "added_codex_overrides": ["model_catalog_json=" + profile.catalog_relative],
         "usd": {
             "ceiling": fmt(run.ceiling_usd),
             "grading_reserve": fmt(run.grading_reserve_usd),
@@ -2221,8 +2309,8 @@ def _install(
             "prior_leg_tasks": prior_tasks,
         },
         "sources": sources,
-        "window_rule": "stop starting attempts after an app-server window other than 1000000",
-        "evidence_boundary": EVIDENCE_BOUNDARY,
+        "window_rule": f"stop starting attempts after an app-server window other than {profile.requested_window}",
+        "evidence_boundary": evidence_boundary,
     }
     session = SolBatchSession(
         run=run, ledger=cost_ledger, rates=rates,
@@ -2241,9 +2329,14 @@ def _install(
     # sealed module is patched.
     executor.runner = replacement
     _say(f"[sol-batch] controls on for {run.experiment_id} ({run.approval})")
-    _say(f"[sol-batch] reasoning effort {REASONING_EFFORT} (the Codex 0.147.0 catalog default "
-         f"for {SOL_MODEL} is low)")
-    _say(f"[sol-batch] context window {CONTEXT_WINDOW:,} via held catalog {CATALOG_SHA256[:12]}")
+    if profile.slug == SOL_MODEL:
+        _say(f"[sol-batch] reasoning effort {REASONING_EFFORT} (the Codex 0.147.0 catalog default "
+             f"for {SOL_MODEL} is low)")
+        _say(f"[sol-batch] context window {CONTEXT_WINDOW:,} via held catalog {CATALOG_SHA256[:12]}")
+    else:
+        _say(f"[sol-batch] reasoning effort {REASONING_EFFORT} for {profile.slug}")
+        _say(f"[sol-batch] context window {profile.requested_window:,} via held catalog "
+             f"{profile.catalog_sha256[:12]}")
     _say(f"[sol-batch] booking basis {run.booking_basis} ({booking_source_sha256(run.booking_basis)[:12]})")
     _say(f"[sol-batch] USD gate: {run.ceiling_usd} ceiling − {run.grading_reserve_usd} grading = "
          f"{run.solve_budget_usd} solve budget; {run.attempt_reserve_usd} reserve per attempt; attempts "

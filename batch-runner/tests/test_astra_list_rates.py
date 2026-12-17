@@ -167,7 +167,7 @@ def test_astra_figures_and_the_sol_bases_never_read_the_file(monkeypatch):
     assert controls.in_flight_bound_usd(None, rates=pricing, window=1_050_000) == D("59.6925") == (
         solve.in_flight_max_usd)
     assert controls.in_flight_bound_usd(None, rates=pricing, window=872_000) == D("51.282")
-    # A reserve of 60 covers either window PR-B may pick.
+    # The reserve of 60 covers the 1,050,000 window PR-B uses (59.6925).
     assert solve.attempt_reserve_usd == D("60") >= D("59.6925")
     sizes = SimpleNamespace(sub_agent_items=2, sub_agent_threads=2)
     assert controls.sub_agent_bound_usd(sizes, rates=pricing, reserve=solve.attempt_reserve_usd) == D("120")

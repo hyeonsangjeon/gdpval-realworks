@@ -29,10 +29,12 @@
 #   * It does not clear a readiness blocker. It records evidence; a person
 #     reads it and decides. A diagnostic that quietly flipped the gate would be
 #     a manual override wearing a diagnostic's name.
-#   * It does not prove the run place works. The prompt forbids commands, files
-#     and tools on purpose, so a green verdict cannot be misread as the agent
-#     having done anything. `tool_execution_observed` is false in every record
-#     this produces, including the connected ones.
+#   * It does not prove the run place works. The connectivity prompt forbids
+#     commands, files and tools on purpose, so a green verdict cannot be
+#     misread as the agent having done anything: `tool_execution_observed` is
+#     false in every connectivity record, including the connected ones. Only
+#     the tool probe (prompt: tool-probe, native diagnostic models only) may
+#     record a tool run, and its file check (observed.tool_probe) decides it.
 #   * It does not fall back. No second model, no second provider, no legacy
 #     dated route. A run that cannot reach the deployment it was asked about
 #     reports that, rather than reporting a different deployment's health.
@@ -84,7 +86,7 @@ on:
         required: true
         type: string
       expected_source_sha:
-        description: Exact reviewed main commit required for a paid Sol native diagnostic
+        description: Exact reviewed main commit required for a paid Sol or Astra native diagnostic
         required: false
         default: ''
         type: string
@@ -114,6 +116,16 @@ on:
         required: false
         default: false
         type: boolean
+      prompt:
+        description: >-
+          Native turn prompt: connectivity (one word, no tools) or tool-probe
+          (write a file, run one shell command, reply TOOLS-OK).
+        required: false
+        type: choice
+        options:
+          - connectivity
+          - tool-probe
+        default: connectivity
       placement_attempt:
         description: 'Internal, set by placement-reroll: which placement of this same dispatch this is, 1 to 20; it rises each time the diagnostic lands outside Azure and is sent again. Leave 1.'
         required: false
@@ -250,13 +262,14 @@ jobs:
             exit 1
           fi
 
-      # A hand-kept paid allowlist: a paid request goes only to gpt-5.6-sol,
-      # whose source guard follows, or to the legacy gpt-5.4. The Sol guard
-      # below lets every other deployment through, and the script would send
-      # it with no controls and no reservation. A model profile alone
-      # (sol_batch_controls.PROFILES; gpt-6-astra has one) does not lift this:
-      # a reviewed pull request adds a model here once its profile can run.
-      # A plan (every send flag off) sends nothing and passes.
+      # A hand-kept paid allowlist: a paid request goes only to gpt-5.6-sol
+      # or gpt-6-astra, whose source guards follow (Astra's is a copy of
+      # Sol's), or to the legacy gpt-5.4. Each guard lets every other
+      # deployment through, and the script would send it with no controls and
+      # no reservation. A model profile alone (sol_batch_controls.PROFILES)
+      # does not lift this: a reviewed pull request adds a model here once
+      # its profile can run. A plan (every send flag off) sends nothing and
+      # passes.
       - name: Refuse a paid call to a model not on the paid allowlist
         env:
           DEPLOYMENT: ${{ inputs.deployment }}
@@ -268,8 +281,8 @@ jobs:
           if [[ "$SEND_REQUEST" != true && "$SEND_VALID_REQUEST" != true && "$SEND_CLOSING_SWEEP" != true ]]; then
             exit 0
           fi
-          if [[ "$DEPLOYMENT" != gpt-5.6-sol && "$DEPLOYMENT" != gpt-5.4 ]]; then
-            echo '::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol and the legacy gpt-5.4.'
+          if [[ "$DEPLOYMENT" != gpt-5.6-sol && "$DEPLOYMENT" != gpt-5.4 && "$DEPLOYMENT" != gpt-6-astra ]]; then
+            echo '::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol, gpt-6-astra and the legacy gpt-5.4.'
             exit 2
           fi
 
@@ -295,6 +308,58 @@ jobs:
           fi
           if [[ ! "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ || "$GITHUB_SHA" != "$EXPECTED_SOURCE_SHA" || "$ACTUAL_WORKFLOW_SHA" != "$EXPECTED_SOURCE_SHA" ]]; then
             echo '::error::Paid Sol source is not the explicitly reviewed main commit.'
+            exit 2
+          fi
+
+      - name: Guard paid Astra source and native-only scope
+        env:
+          DEPLOYMENT: ${{ inputs.deployment }}
+          NATIVE_ONLY: ${{ inputs.native_only }}
+          SEND_REQUEST: ${{ inputs.send_request }}
+          SEND_VALID_REQUEST: ${{ inputs.send_valid_request }}
+          SEND_CLOSING_SWEEP: ${{ inputs.send_closing_sweep }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+          ACTUAL_WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$DEPLOYMENT" != gpt-6-astra ]] || {
+            [[ "$SEND_REQUEST" != true && "$SEND_VALID_REQUEST" != true && "$SEND_CLOSING_SWEEP" != true ]];
+          }; then
+            exit 0
+          fi
+          if [[ "$NATIVE_ONLY" != true || "$SEND_REQUEST" != true || "$SEND_VALID_REQUEST" != false || "$SEND_CLOSING_SWEEP" != false ]]; then
+            echo '::error::Paid Astra diagnostics require the single native-only path.'
+            exit 2
+          fi
+          if [[ ! "$EXPECTED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ || "$GITHUB_SHA" != "$EXPECTED_SOURCE_SHA" || "$ACTUAL_WORKFLOW_SHA" != "$EXPECTED_SOURCE_SHA" ]]; then
+            echo '::error::Paid Astra source is not the explicitly reviewed main commit.'
+            exit 2
+          fi
+
+      # The tool probe runs only on the native path of a native diagnostic
+      # model (gpt-5.6-sol, gpt-6-astra). The script refuses any other pair
+      # too, but only at the plan step, after Azure Login: refused here, a bad
+      # pair mints no credential and checks nothing out. Plans included.
+      - name: Refuse a tool probe outside the native diagnostic path
+        env:
+          DEPLOYMENT: ${{ inputs.deployment }}
+          NATIVE_ONLY: ${{ inputs.native_only }}
+          PROMPT: ${{ inputs.prompt }}
+        run: |
+          set -euo pipefail
+          if [[ "$PROMPT" == connectivity ]]; then
+            exit 0
+          fi
+          if [[ "$PROMPT" != tool-probe ]]; then
+            echo '::error::The prompt is connectivity or tool-probe.'
+            exit 2
+          fi
+          if [[ "$DEPLOYMENT" != gpt-5.6-sol && "$DEPLOYMENT" != gpt-6-astra ]]; then
+            echo '::error::The tool probe runs only on gpt-5.6-sol or gpt-6-astra.'
+            exit 2
+          fi
+          if [[ "$NATIVE_ONLY" != true ]]; then
+            echo '::error::The tool probe runs only with native_only on.'
             exit 2
           fi
 
@@ -391,10 +456,12 @@ jobs:
           AZURE_AI_ROUTE_PROFILE: direct-v1
           FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
           DEPLOYMENT: ${{ inputs.deployment }}
+          PROMPT: ${{ inputs.prompt }}
         run: |
           set -euo pipefail
           python3 scripts/diagnose_codex_foundry_connection.py \
             --deployment "${DEPLOYMENT}" \
+            --prompt "${PROMPT}" \
             --out /tmp/codex-foundry-plan.json
 
       - name: Confirm the plan is about the resource this job is pinned to
@@ -817,6 +884,7 @@ jobs:
           AZURE_AI_ROUTE_PROFILE: direct-v1
           FOUNDRY_PROJECT_ENDPOINT: ${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}
           DEPLOYMENT: ${{ inputs.deployment }}
+          PROMPT: ${{ inputs.prompt }}
         run: |
           set -euo pipefail
           # `|| true` because a refusal is a finding, not a broken job: the
@@ -825,6 +893,7 @@ jobs:
           # it was. The verdict is read out of the file below.
           python3 scripts/diagnose_codex_foundry_connection.py \
             --deployment "${DEPLOYMENT}" \
+            --prompt "${PROMPT}" \
             --send-request \
             --out /tmp/codex-foundry-connection.json || true
           test -s /tmp/codex-foundry-connection.json
@@ -849,6 +918,7 @@ jobs:
           checked = 0
           response_artifacts_checked = False
           diagnostic_budget_checked = False
+          astra_budget_checked = False
           endpoint = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "").strip()
           needles = []
           if endpoint:
@@ -953,8 +1023,29 @@ jobs:
                   if record["requests_sent"] > record["requests_planned"]:
                       leaked.append(f"{path}: sent more requests than it planned")
               elif schema.startswith("codex_foundry_connection/"):
-                  if record["observed"]["tool_execution_observed"] is not False:
-                      leaked.append(f"{path}: claims tool execution, which this probe cannot observe")
+                  # Only the tool probe asks for a tool, so only its record may
+                  # say one ran.
+                  tool_probe = (record.get("request") or {}).get("prompt_id") == "tool-probe/write-run-return/1"
+                  if record["observed"]["tool_execution_observed"] is not False and not (
+                          tool_probe and record["observed"]["tool_execution_observed"] is True):
+                      leaked.append(f"{path}: claims tool execution outside the tool probe, "
+                                    "the only prompt that can observe it")
+                  audit = record["observed"].get("rollout_audit")
+                  if audit is not None and not (
+                          type(audit) is dict
+                          and set(audit) == {"exit", "files", "models", "unknown_types", "findings"}
+                          and type(audit["exit"]) is int and type(audit["files"]) is int
+                          and type(audit["unknown_types"]) is int
+                          and type(audit["models"]) is dict
+                          and set(audit["models"]) == {"slugs", "unrecognised"}
+                          and type(audit["models"]["slugs"]) is list
+                          and all(slug in ("gpt-6-astra", "gpt-5.6-sol", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini",
+                                           "codex-auto-review") for slug in audit["models"]["slugs"])
+                          and type(audit["models"]["unrecognised"]) is int
+                          and type(audit["findings"]) is dict
+                          and all(type(key) is str and re.fullmatch(r"[a-z0-9_.]{1,64}", key)
+                                  and type(value) is int for key, value in audit["findings"].items())):
+                      leaked.append(f"{path}: rollout_audit is not the closed projection")
                   evidence = record["observed"].get("provider_response_evidence")
                   if evidence is not None:
                       # No raw response is published without the receipt-bound
@@ -971,7 +1062,15 @@ jobs:
                       except Exception:
                           leaked.append(f"{path}: response artifacts failed verification")
                   budget = record["observed"].get("diagnostic_budget")
-                  if budget is not None:
+                  if budget is not None and (record.get("settings") or {}).get("deployment") == "gpt-6-astra":
+                      sys.path.insert(0, str(Path(scope_source).resolve().parents[1]))
+                      from scripts.diagnose_codex_foundry_connection import verify_astra_diagnostic_reservation
+                      try:
+                          verify_astra_diagnostic_reservation(Path(path).parent, record["settings"], budget)
+                          astra_budget_checked = True
+                      except Exception:
+                          leaked.append(f"{path}: diagnostic reservation failed verification")
+                  elif budget is not None:
                       sys.path.insert(0, str(Path(scope_source).resolve().parents[1]))
                       from scripts.diagnose_codex_foundry_connection import verify_sol_diagnostic_reservation
                       try:
@@ -990,6 +1089,8 @@ jobs:
               leaked.append("response artifact directory has no verified connection receipt")
           if os.path.lexists(Path(path).parent / "codex-foundry-sol-diagnostic-reservation.json") and not diagnostic_budget_checked:
               leaked.append("diagnostic reservation has no verified connection receipt")
+          if os.path.lexists(Path(path).parent / "codex-foundry-astra-diagnostic-reservation.json") and not astra_budget_checked:
+              leaked.append("Astra diagnostic reservation has no verified connection receipt")
           if leaked:
               print("FATAL:")
               for item in sorted(set(leaked)):
@@ -1027,6 +1128,7 @@ jobs:
             /tmp/codex-foundry-closing-sweep.json
             /tmp/codex-foundry-connection.json
             /tmp/codex-foundry-sol-diagnostic-reservation.json
+            /tmp/codex-foundry-astra-diagnostic-reservation.json
             /tmp/codex-foundry-connection-responses/*.json
           if-no-files-found: warn
           retention-days: 90
@@ -1289,6 +1391,7 @@ jobs:
         env:
           SEND_REQUEST: ${{ inputs.send_request }}
           LEAK_CHECK: ${{ steps.leak_check.conclusion }}
+          PROMPT: ${{ inputs.prompt }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -1298,12 +1401,15 @@ jobs:
           from pathlib import Path
 
           sending = os.environ["SEND_REQUEST"] == "true"
+          prompt = "tool-probe" if os.environ.get("PROMPT") == "tool-probe" else "connectivity"
           lines = [
               "### Native-only connection diagnostic", "",
+              f"Prompt: {prompt}.",
               "Legacy listing, bearer discrimination, transmission/header probes, "
               "plain-urllib requests and closing sweep: intentionally skipped.",
               f"Native send requested: {str(sending).lower()}.",
-              "Script/runner timeout argument: 120 seconds (default); job ceiling: 20 minutes.",
+              f"Script/runner timeout argument: {600 if prompt == 'tool-probe' else 120} seconds "
+              "(the prompt's default); job ceiling: 20 minutes.",
               "The diagnostic keeps its own settings, without benchmark effort/context overrides.",
           ]
           record = {}
@@ -1319,9 +1425,13 @@ jobs:
                   evidence = "unavailable: selected record is missing or malformed"
               else:
                   sys.path.insert(0, "batch-runner")
-                  from scripts.diagnose_codex_foundry_connection import SCHEMA, VERDICTS
+                  from scripts.diagnose_codex_foundry_connection import (
+                      RESPONSE_CAPTURE_SCHEMA, SCHEMA, VERDICTS)
 
-                  if (isinstance(candidate, dict) and candidate.get("schema") == SCHEMA
+                  # A Sol or Astra send writes /4 (provider response evidence);
+                  # a plan and every other send write /3.
+                  if (isinstance(candidate, dict)
+                          and candidate.get("schema") in (SCHEMA, RESPONSE_CAPTURE_SCHEMA)
                           and candidate.get("verdict") in VERDICTS
                           and isinstance(candidate.get("observed"), dict)):
                       record = candidate
@@ -1350,6 +1460,8 @@ jobs:
           for key in ("thread_started", "turn_sent", "final_response_present",
                       "final_response_matched_instruction", "tool_execution_observed"):
               lines.append(f"{key}: {boolean(observed.get(key))}.")
+          probe = mapping(observed.get("tool_probe"))
+          lines.append(f"tool_probe.matched: {boolean(probe.get('matched'))}.")
           status = observed.get("turn_status")
           lines.append("turn_status: " + (status if status in
                        ("completed", "failed", "interrupted", "inProgress") else "unknown") + ".")
@@ -1367,7 +1479,8 @@ jobs:
               "The provider retry pins do not suppress the runtime's 401 token refresh/resend. "
               "One native turn is not a measured HTTP-request count.",
               "Missing usage stays unknown, not zero cost. Totals are not an invoice. "
-              "This diagnostic establishes no benchmark recovery, tool execution or graded quality.",
+              "This diagnostic establishes no benchmark recovery or graded quality; tool execution "
+              "is observed only by the tool probe's file check.",
           ]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
               summary.write("\n".join(lines) + "\n")
@@ -1398,6 +1511,7 @@ jobs:
           SEND_REQUEST_INPUT: ${{ inputs.send_request }}
           SEND_VALID_REQUEST_INPUT: ${{ inputs.send_valid_request }}
           SEND_CLOSING_SWEEP_INPUT: ${{ inputs.send_closing_sweep }}
+          PROMPT_INPUT: ${{ inputs.prompt }}
           PLACEMENT_ATTEMPT_INPUT: ${{ inputs.placement_attempt }}
           MAX_PLACEMENTS: '20'
         run: |
@@ -1423,6 +1537,7 @@ jobs:
             -f send_request="$SEND_REQUEST_INPUT" \
             -f send_valid_request="$SEND_VALID_REQUEST_INPUT" \
             -f send_closing_sweep="$SEND_CLOSING_SWEEP_INPUT" \
+            -f prompt="$PROMPT_INPUT" \
             -f placement_attempt="$NEXT_ATTEMPT"
           {
             echo "### Sent again: runner was outside Azure"

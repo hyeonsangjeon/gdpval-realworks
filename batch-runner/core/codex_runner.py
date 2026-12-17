@@ -1081,7 +1081,7 @@ class CodexAgentRunner(RecordsItsFirstRequest):
                     or type(native_response_observer) is not _TransportObservation
                     or type(native_response_observer.response_artifacts) is not NativeResponseArtifacts
                     or native_response_observer.native_budget is not None
-                    or self.provider.model != "gpt-5.6-sol"
+                    or self.provider.model != native_response_observer.response_artifacts.expected_model
                     or native_response_observer.requested["deployment"] != self.provider.model):
                 raise PilotWireReceiptRefused() from None
             native_response_observer.response_artifacts.verify()

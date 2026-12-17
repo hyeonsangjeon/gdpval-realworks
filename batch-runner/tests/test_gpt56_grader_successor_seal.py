@@ -18,12 +18,32 @@ import gpt56_pilot_grader_reseal as reseal
 import gpt56_pilot_grader_seal as successor
 import gpt56_sol_codex_pilot_preflight as pilot
 import step8_grade as step8
+from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
 
 
 ROOT = Path(__file__).resolve().parents[2]
 PRICING_CONTEXT_MAIN = "c6fcacaf1e9d52e9dfc94a625ddfa0a694eb45df"
 #: The main commit this reseal branched from: still the 20261030 closure.
 RESEAL_BASE_MAIN = "cc256a5015bfb57996769c17e4aa52c26788f940"
+#: PR-B (Astra core) changes one sealed file, core/codex_runner.py, by one
+#: line; the seals and their readers are untouched, so they verify the tree
+#: with PR-B's exact hunks taken off (test_astra_pr_b_overlay.py) and refuse
+#: today's. The paused pilot's active profile is therefore not launchable
+#: until a new seal and profile are reviewed (not part of PR-B).
+PR_B_SEALED_CHANGE = {"batch-runner/core/codex_runner.py"}
+
+
+def _pre_pr_b_closure(root):
+    """reseal.source_files(ROOT) copied under ``root`` with PR-B's hunks taken off, plus both records."""
+    for name, path in reseal.source_files(ROOT).items():
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(restore_pre_astra_pr_b_bytes(name, Path(path).read_bytes()))
+    for record in (reseal.RECORD, successor.RECORD):
+        target = root / record
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / record, target)
+    return root
 
 
 @pytest.fixture(autouse=True)
@@ -164,7 +184,8 @@ def test_pricing_context_implementations_and_predecessors_are_not_reverted():
              pilot.ENVELOPE + "gpt56_sol_native_usd_cap_20261027.yaml"}
     latest = archived(PRICING_CONTEXT_MAIN, roles)
     for name, data in latest.items():
-        assert (ROOT / name).read_bytes() == data
+        # PR-B's diagnostic-only hunks come off the wire receipt and capture.
+        assert restore_pre_astra_pr_b_bytes(name, (ROOT / name).read_bytes()) == data
     # All changed implementations retain #796's held hashes; only the source
     # reader pin and grader identity are changed by this branch.
     new = pilot.load_plan(ROOT / pilot.SOURCE_PROFILE)
@@ -268,7 +289,7 @@ def test_old_and_successor_requests_verdict_denominator_scores_summary_equal(app
 # 20261106 selector reseal: chained to the untouched 20261030 record.
 
 
-def test_reseal_matches_immutable_sources_and_exact_selector_delta():
+def test_reseal_matches_immutable_sources_and_exact_selector_delta(tmp_path, monkeypatch):
     record = json.loads((ROOT / reseal.RECORD).read_bytes())
     sealed = json.loads((ROOT / successor.RECORD).read_bytes())
     assert hashlib.sha256((ROOT / reseal.RECORD).read_bytes()).hexdigest() == reseal.RECORD_SHA256
@@ -285,7 +306,17 @@ def test_reseal_matches_immutable_sources_and_exact_selector_delta():
     assert changed == set(record["changes"]) == reseal.CHANGED_FILES
     assert all(row["classification"] == "impact" and row["kind"] == "modified"
                for row in record["changes"].values())
-    report, sources = reseal.verify(ROOT)
+    # Today's tree carries PR-B's one-line core change, which no seal admits.
+    with pytest.raises(successor.GraderSealRefused, match="^grader_successor_seal_refused$"):
+        reseal.verify(ROOT)
+    live = {name: hashlib.sha256(Path(path).read_bytes()).hexdigest()
+            for name, path in reseal.source_files(ROOT).items()}
+    assert set(live) == set(record["files"])
+    assert {name for name in live if live[name] != record["files"][name]} == PR_B_SEALED_CHANGE
+    # The same verifier, on the materialised tree without PR-B's hunks.
+    materialised = _pre_pr_b_closure(tmp_path / "pre-pr-b")
+    monkeypatch.setattr(step8, "__file__", str(materialised / "batch-runner/step8_grade.py"))
+    report, sources = reseal.verify(materialised)
     assert report["grader_source_hash"] == reseal.GRADER_HASH
     assert report["previous_grader_source_hash"] == successor.GRADER_HASH
     assert report["launch_authority"] is False
@@ -301,15 +332,7 @@ def test_reseal_base_main_still_held_the_20261030_closure():
 
 @pytest.fixture
 def resealed_source(tmp_path, monkeypatch):
-    root = tmp_path / "resealed"
-    for name, path in reseal.source_files(ROOT).items():
-        target = root / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, target)
-    for record in (reseal.RECORD, successor.RECORD):
-        target = root / record
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / record, target)
+    root = _pre_pr_b_closure(tmp_path / "resealed")
     monkeypatch.setattr(step8, "__file__", str(root / "batch-runner/step8_grade.py"))
     assert reseal.verify(root)[0]["grader_source_hash"] == reseal.GRADER_HASH
     return root
@@ -369,4 +392,11 @@ def test_superseded_successor_profile_refuses_the_resealed_bytes():
         assert "grader_successor_seal_refused" in result["configuration_problems"]
         assert result["launch_allowed"] is False
     active = pilot._inspect_plan_only(pilot.load_plan(ROOT / pilot.SOURCE_PROFILE))
-    assert active["configuration_valid"] is True and active["configuration_problems"] == []
+    # PR-B moves core/codex_runner.py (sealed and pinned) and the wire
+    # receipt (pinned): the paused pilot's active profile no longer matches
+    # today's bytes and stays not launchable until a new seal and profile.
+    assert active["configuration_valid"] is False
+    assert set(active["configuration_problems"]) == {
+        "dispatch_grading_identity", "grader_successor_seal_refused",
+        "source_pin:batch-runner/core/codex_runner.py", "source_pin:batch-runner/gpt56_pilot_wire_receipt.py"}
+    assert active["launch_allowed"] is False
