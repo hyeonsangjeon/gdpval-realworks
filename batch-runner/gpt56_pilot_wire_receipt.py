@@ -599,15 +599,20 @@ def _checked_runtime_caps(raw, *, count):
     return True
 
 
-def bounded_provider_observation(raw: Any) -> dict:
-    """A closed projection shared by the wire receipt and persisted Step 2 row."""
+def bounded_provider_observation(raw: Any, *, allowed: frozenset | None = None) -> dict:
+    """A closed projection shared by the wire receipt and persisted Step 2 row.
+
+    ``allowed`` (a native diagnostic's served-model set) replaces the Sol
+    pattern; the Step 2 row keeps the default.
+    """
     invalid = _provider_summary("invalid_observation")
     if type(raw) is not dict or set(raw) != set(invalid) or raw["source"] != PROVIDER_OBSERVATION_SOURCE:
         return invalid
     count, model = raw["native_request_count"], raw["served_model"]
     if not (count is None or type(count) is int and 0 <= count < 2 ** 63):
         return invalid
-    if not (model is None or type(model) is str and _MODEL.fullmatch(model)):
+    if not (model is None or type(model) is str
+            and (_MODEL.fullmatch(model) if allowed is None else model in allowed)):
         return invalid
     for field, value in (("native_request_count_reason", count), ("served_model_reason", model)):
         reason = raw[field]
@@ -696,8 +701,25 @@ def _local_tool_definitions(value, *, namespaces=False):
     return True
 
 
-def _text_input(value):
-    """Visible text/definitions only. Remote/opaque multimodal context is unknown."""
+_REPLAYED_REASONING_KEYS = frozenset({"type", "id", "summary", "content", "encrypted_content"})
+_REPLAYED_REASONING_PARTS = frozenset({"summary_text", "reasoning_text"})
+
+
+def _replayed_text_parts(parts, kinds):
+    return type(parts) is list and all(
+        type(part) is dict and set(part) == {"type", "text"} and part["type"] in kinds
+        and type(part["text"]) is str for part in parts)
+
+
+def _text_input(value, *, replayed=False):
+    """Visible text/definitions only. Remote/opaque multimodal context is unknown.
+
+    ``replayed`` (a native diagnostic, never the pilot or a budget) also
+    admits what Codex 0.147.0 replays after a tool turn: tool output as a
+    list of input_text parts, and reasoning items whose opaque
+    encrypted_content is bounded by the re-encoded body's bytes like
+    everything else.
+    """
     if type(value) is str:
         return True
     if type(value) is not list:
@@ -705,10 +727,19 @@ def _text_input(value):
     for item in value:
         if type(item) is not dict:
             return False
+        kind = item.get("type")
+        if replayed and kind == "reasoning":
+            if (not set(item) <= _REPLAYED_REASONING_KEYS
+                    or any(item.get(key) is not None
+                           and not _replayed_text_parts(item[key], _REPLAYED_REASONING_PARTS)
+                           for key in ("summary", "content"))
+                    or "encrypted_content" in item and type(item["encrypted_content"]) is not str
+                    or "id" in item and type(item["id"]) is not str):
+                return False
+            continue
         if any(item.get(key) is not None for key in
                ("encrypted_content", "image_url", "file_id", "file_data", "file_url", "audio")):
             return False
-        kind = item.get("type")
         if kind in (None, "message"):
             content = item.get("content")
             if type(content) is str:
@@ -721,7 +752,8 @@ def _text_input(value):
             if type(item.get("arguments" if kind == "function_call" else "input")) is not str:
                 return False
         elif kind in ("function_call_output", "custom_tool_call_output"):
-            if type(item.get("output")) is not str:
+            output = item.get("output")
+            if type(output) is not str and not (replayed and _replayed_text_parts(output, {"input_text"})):
                 return False
         elif kind == "additional_tools":
             # Pinned protocol/src/models.rs and core/src/client.rs: the
@@ -740,7 +772,8 @@ def _text_input(value):
 class _ResponseModel:
     """Bounded, in-memory JSON/SSE inspection; never interpret rollout settings."""
 
-    def __init__(self, content_type: str, encoding: str, status: int):
+    def __init__(self, content_type: str, encoding: str, status: int, *, allowed: frozenset | None = None):
+        self.allowed = allowed
         self.sse = content_type.split(";", 1)[0].strip().lower() == "text/event-stream"
         self.buffer = bytearray()
         self.model = None
@@ -786,7 +819,8 @@ class _ResponseModel:
             if model is None:
                 if self.terminal:
                     self.reason = "response_model_not_returned"
-            elif type(model) is not str or not _MODEL.fullmatch(model):
+            elif type(model) is not str or not (_MODEL.fullmatch(model) if self.allowed is None
+                                                else model in self.allowed):
                 self.reason = "response_model_not_allowlisted"
             elif self.model is not None and self.model != model:
                 self.reason = "response_models_differ"
@@ -853,6 +887,11 @@ class _ProviderHTTPObservation:
         self.target = target
         _require(artifacts is None or type(artifacts) is response_capture.NativeResponseArtifacts)
         self.artifacts = artifacts
+        # The pilot and its budget only ever request Sol; a native diagnostic
+        # requests its artifacts' model and admits that model's served names.
+        self.request_model = "gpt-5.6-sol" if artifacts is None else artifacts.expected_model
+        self.served_models = (None if self.request_model == "gpt-5.6-sol"
+                              else response_capture.NATIVE_DIAGNOSTIC_MODELS[self.request_model])
         self.limits = _native_caps()
         self.request_limit = self.limits["per_attempt"]["native_model_calls"]
         self.timeout = min(timeout, self.limits["per_attempt"]["wall_clock_seconds"])
@@ -951,6 +990,7 @@ class _ProviderHTTPObservation:
     def bind_budget(self, budget, task_id):
         with self.lock:
             _require(type(budget) is _NativeRequestBudget and budget.limits == self.limits
+                     and self.request_model == "gpt-5.6-sol"
                      and task_id in budget.counts and self.budget is None
                      and not self.closed and self.requests == 0)
             self.budget, self.budget_task = budget, task_id
@@ -1039,7 +1079,8 @@ class _ProviderHTTPObservation:
         try:
             document = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_json,
                                   parse_constant=_finite_json)
-            if (type(document) is not dict or not _text_input(document.get("input"))
+            replayed = self.budget is None and self.artifacts is not None
+            if (type(document) is not dict or not _text_input(document.get("input"), replayed=replayed)
                     or any(document.get(key) is not None for key in
                            ("previous_response_id", "conversation", "prompt", "context_management"))
                     or document.get("background", False) is not False
@@ -1072,7 +1113,7 @@ class _ProviderHTTPObservation:
             raise _TokenPrecheckRefused(NATIVE_INPUT_PRECHECK_EXCEEDED)
         if maximum > remaining_output:
             raise _TokenPrecheckRefused(NATIVE_OUTPUT_PRECHECK_EXCEEDED)
-        if (self.budget is not None or self.artifacts is not None) and document.get("model") != "gpt-5.6-sol":
+        if (self.budget is not None or self.artifacts is not None) and document.get("model") != self.request_model:
             raise _TokenPrecheckRefused(NATIVE_TOKEN_REQUEST_UNVERIFIED)
         return body
 
@@ -1212,7 +1253,8 @@ class _ProviderHTTPObservation:
                 self._empty(handler)
                 return
             parser = _ResponseModel(response.getheader("Content-Type", ""),
-                                    response.getheader("Content-Encoding", ""), response.status)
+                                    response.getheader("Content-Encoding", ""), response.status,
+                                    allowed=self.served_models)
 
             def start_response():
                 nonlocal response_started
@@ -1425,7 +1467,7 @@ class _ProviderHTTPObservation:
             result["served_model_reason"] = reason or ("response_model_not_returned" if self.model is None else None)
             if self.artifacts is not None:
                 result["response_evidence"] = self.artifacts.report()
-            return bounded_provider_observation(result)
+            return bounded_provider_observation(result, allowed=self.served_models)
 
 
 class PilotWireReceiptRefused(ValueError):
@@ -1438,7 +1480,7 @@ def _require(value: bool) -> None:
         raise PilotWireReceiptRefused()
 
 
-def _long_context_catalog(overrides) -> tuple[str, ...]:
+def _long_context_catalog(overrides, *, model="gpt-5.6-sol", held=None) -> tuple[str, ...]:
     """Hand Codex the held 1M Sol catalog when the run asks above its bundled maximum.
 
     Codex 0.147.0's bundled models.json gives gpt-5.6-sol 272,000 tokens and
@@ -1446,11 +1488,23 @@ def _long_context_catalog(overrides) -> tuple[str, ...]:
     decision 2026-10-30: the pilot's 1,000,000 must reach Codex. The held
     catalog is the bundled one except Sol's window fields; changed bytes refuse.
     It is a client setting, not proof of what the provider serves.
+
+    Any other model (a native diagnostic) brings its own ``held`` catalog as
+    ``(path, sha256)``. The pinned runtime bundles no entry for it, so the
+    catalog is handed over at every window.
     """
     from core.codex_runtime_config import _toml_literal
 
     windows = [item for item in overrides if item.startswith("model_context_window=")]
     _require(len(windows) <= 1 and not any(item.startswith("model_catalog_json=") for item in overrides))
+    if model != "gpt-5.6-sol":
+        _require(type(held) is tuple and len(held) == 2 and isinstance(held[0], Path) and type(held[1]) is str)
+        try:
+            _read_bytes(held[0], sha256=held[1])
+        except Exception:
+            raise PilotWireReceiptRefused() from None
+        return ("model_catalog_json=" + _toml_literal(str(held[0])),)
+    _require(held is None)
     if not windows:
         return ()
     match = re.fullmatch(r"model_context_window=([1-9][0-9]{0,18})", windows[0])
@@ -1506,6 +1560,8 @@ class _TransportObservation:
         self.provider_capture = None
         self.provider_capture_reason = "observer_not_installed"
         self.response_artifacts = None
+        # A native diagnostic of a model other than Sol sets (path, sha256).
+        self.held_catalog = None
         self.provider_runtime = None
         self.provider_runtime_close_returned = False
         self.provider_runtime_lock = threading.Lock()
@@ -1590,7 +1646,7 @@ class _TransportObservation:
             key = f"model_providers.{provider.provider_id}.base_url="
             expected = key + _toml_literal(provider.base_url)
             _require([item for item in overrides if item.startswith(key)] == [expected])
-            catalog = _long_context_catalog(overrides)
+            catalog = _long_context_catalog(overrides, model=self.requested["model"], held=self.held_catalog)
             try:
                 self.provider_capture = _ProviderHTTPObservation(provider.base_url, timeout,
                                                                  artifacts=self.response_artifacts)

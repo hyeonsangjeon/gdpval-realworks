@@ -64,7 +64,8 @@ partial and step 8 exits 4, which never requests another paid chunk.
 Run control only. Nothing here changes what step 8 or core score, which tasks
 are in scope, or any byte of a sealed file.
 
-The one runtime patch. step8_grade.py and core/** are byte-sealed by #794.
+The one runtime patch. step8_grade.py and core/** were byte-sealed by #794
+until PR-B moved core/codex_runner.py once; the seal now refuses this tree.
 step8 hands ``usd_admission`` to ``open_cost_recorder`` only for the paused
 pilot (step8_grade.py:2536-2638, via gpt56_pilot_usd_budget.is_pilot_grading
 and open_grading_admission at :686-718), and parse_args (:567-656) takes no
@@ -74,8 +75,9 @@ called once at :2941-2946), to a closure that passes
 ``core.cost_metering.open_cost_recorder`` (:1009-1063) this module's
 admission. CostRecorder already applies that reviewed interface: check_client
 at :691-692, and grading_request, unattributed, reserve, finish and abandon at
-:888-976. No file changes, so grader_source_hash and the seal do not move. An
-identity check refuses if a future reseal moves that name.
+:888-976. This module still edits no file, so its patch moves neither
+grader_source_hash nor any seal. An identity check refuses if a future
+reseal moves that name.
 
 Top-level imports are the standard library and yaml only. Everything else is
 imported after :func:`applies` has found this grade's approval, so the

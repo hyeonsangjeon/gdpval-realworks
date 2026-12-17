@@ -8,10 +8,11 @@ token can dispatch and nothing else. The properties pinned for the batch job
 (test_a_batch_job_off_azure_is_sent_again) are pinned here for both.
 
 The diagnostic also refuses, before anything is checked out, a paid call to
-any deployment not on its hand-kept allowlist: gpt-5.6-sol (whose own source
-guard follows) and the legacy gpt-5.4. A model profile in sol_batch_controls
-does not lift it (gpt-6-astra has one and is refused); only a reviewed change
-to the allowlist does.
+any deployment not on its hand-kept allowlist: gpt-5.6-sol and gpt-6-astra
+(whose own source guards follow) and the legacy gpt-5.4. A model profile in
+sol_batch_controls does not lift it; only a reviewed change to the allowlist
+does. A tool probe on any deployment but those two native diagnostic models,
+or off the native-only path, is refused at the same point, plan or paid.
 """
 
 import re
@@ -41,9 +42,10 @@ READS = {
 #: Values each input is sent again with, as `${{ inputs.<name> }}` renders them.
 SENT = {"deployment": "gpt-5.6-sol", "emit_json": "false", "expected_source_sha": "a" * 40,
         "native_only": "true", "send_request": "true", "send_valid_request": "false",
-        "send_closing_sweep": "false"}
+        "send_closing_sweep": "false", "prompt": "connectivity"}
 PAID_MODEL = "Refuse a paid call to a model not on the paid allowlist"
 SOL_GUARD = "Guard paid Sol source and native-only scope"
+ASTRA_GUARD = "Guard paid Astra source and native-only scope"
 
 
 def _load(name):
@@ -256,6 +258,8 @@ def _paid_model_step():
     names = [step.get("name") for step in steps]
     assert names.index(PAID_MODEL) < names.index(SOL_GUARD) < names.index("Check out")
     assert names.index(PAID_MODEL) + 1 == names.index(SOL_GUARD)
+    # Astra's source guard follows Sol's, before anything is checked out.
+    assert names.index(SOL_GUARD) + 1 == names.index(ASTRA_GUARD) < names.index("Check out")
     step = steps[names.index(PAID_MODEL)]
     assert "if" not in step and "continue-on-error" not in step
     assert step["env"] == {key.upper(): f"${{{{ inputs.{key} }}}}" for key in (
@@ -263,11 +267,14 @@ def _paid_model_step():
     return step
 
 
+REFUSED_PAID = ("GPT-5.6-SOL", "gpt-6.2-astra", "gpt-5.4-mini", "gpt-6-astra-2026-09-03", "GPT-6-ASTRA")
+SEND_FLAGS = ({"SEND_REQUEST": "true"}, {"SEND_VALID_REQUEST": "true"}, {"SEND_CLOSING_SWEEP": "true"})
+
+
 @pytest.mark.parametrize("deployment,flags,code", [
-    *[(deployment, flags, 2)
-      for deployment in ("gpt-6-astra", "GPT-5.6-SOL", "gpt-6.2-astra", "gpt-5.4-mini")
-      for flags in ({"SEND_REQUEST": "true"}, {"SEND_VALID_REQUEST": "true"}, {"SEND_CLOSING_SWEEP": "true"})],
-    *[(deployment, {}, 0) for deployment in ("gpt-6-astra", "GPT-5.6-SOL", "gpt-6.2-astra", "gpt-5.4-mini")],
+    *[(deployment, flags, 2) for deployment in REFUSED_PAID for flags in SEND_FLAGS],
+    *[(deployment, {}, 0) for deployment in (*REFUSED_PAID, "gpt-6-astra")],
+    *[("gpt-6-astra", flags, 0) for flags in SEND_FLAGS],
     ("gpt-5.6-sol", {"SEND_REQUEST": "true"}, 0),
     ("gpt-5.4", {"SEND_REQUEST": "true"}, 0),
 ])
@@ -277,4 +284,47 @@ def test_a_paid_diagnostic_needs_an_allowlisted_deployment(deployment, flags, co
     result = subprocess.run(["bash", "-c", _paid_model_step()["run"]], capture_output=True, text=True, env=env)
     assert result.returncode == code, result.stdout + result.stderr
     if code:
-        assert "::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol and the legacy gpt-5.4." in result.stdout
+        assert ("::error::Paid diagnostics are limited to the paid allowlist: gpt-5.6-sol, gpt-6-astra "
+                "and the legacy gpt-5.4.") in result.stdout
+
+
+# -- A tool probe needs a native diagnostic model, before any credential ---------
+
+TOOL_PROBE = "Refuse a tool probe outside the native diagnostic path"
+
+
+def _tool_probe_step():
+    steps = _steps(_load("codex-foundry-connection-diagnostic.yml"), "codex-foundry-connection-diagnostic.yml")
+    names = [step.get("name") for step in steps]
+    # Right after Astra's source guard, before anything is checked out or signed in.
+    assert names.index(ASTRA_GUARD) + 1 == names.index(TOOL_PROBE) < names.index("Check out")
+    assert names.index(TOOL_PROBE) < names.index("Azure Login (OIDC)")
+    step = steps[names.index(TOOL_PROBE)]
+    assert "if" not in step and "continue-on-error" not in step
+    assert step["env"] == {key.upper(): f"${{{{ inputs.{key} }}}}" for key in (
+        "deployment", "native_only", "prompt")}
+    return step
+
+
+@pytest.mark.parametrize("prompt,deployment,native_only,code", [
+    # connectivity is never this step's business, on any deployment.
+    *[("connectivity", deployment, native_only, 0)
+      for deployment in ("gpt-5.6-sol", "gpt-6-astra", "gpt-5.4", "gpt-5.4-mini")
+      for native_only in ("true", "false")],
+    ("tool-probe", "gpt-5.6-sol", "true", 0),
+    ("tool-probe", "gpt-6-astra", "true", 0),
+    # Off the native path, or on any deployment without a native diagnostic.
+    ("tool-probe", "gpt-5.6-sol", "false", 2),
+    ("tool-probe", "gpt-6-astra", "false", 2),
+    *[("tool-probe", deployment, "true", 2)
+      for deployment in ("gpt-5.4", "gpt-5.4-mini", "GPT-6-ASTRA", "gpt-6-astra-2026-09-03", "")],
+    # Neither of the two prompts.
+    ("", "gpt-6-astra", "true", 2),
+    ("Tool-Probe", "gpt-6-astra", "true", 2),
+])
+def test_a_tool_probe_is_refused_before_checkout_off_the_native_diagnostic_path(prompt, deployment, native_only, code):
+    env = {"PATH": "/usr/bin:/bin", "DEPLOYMENT": deployment, "NATIVE_ONLY": native_only, "PROMPT": prompt}
+    result = subprocess.run(["bash", "-c", _tool_probe_step()["run"]], capture_output=True, text=True, env=env)
+    assert result.returncode == code, result.stdout + result.stderr
+    if code:
+        assert "::error::" in result.stdout

@@ -671,6 +671,193 @@ def test_sol_diagnostic_requests_and_fingerprints_the_registered_max_1m_controls
     assert _empty_observation()["served_model"] is None
 
 
+@pytest.mark.parametrize("change,allowed", [
+    (None, True), ("missing", False), ("head", False), ("workflow", False),
+    ("legacy", False), ("valid-request", False), ("closing-sweep", False), ("plan-only", True),
+    ("sol", True), ("gpt-5.4", True),
+])
+def test_paid_astra_requires_reviewed_main_source_and_single_native_scope(change, allowed):
+    """Astra's source guard is Sol's, for gpt-6-astra; other deployments and plans pass it."""
+    steps = _steps()
+    guard = steps["Guard paid Astra source and native-only scope"]
+    ordered = list(steps)
+    assert ordered.index("Guard paid Sol source and native-only scope") + 1 == ordered.index(
+        "Guard paid Astra source and native-only scope") < ordered.index("Check out")
+    assert guard["env"] == steps["Guard paid Sol source and native-only scope"]["env"]
+    assert guard["run"] == steps["Guard paid Sol source and native-only scope"]["run"].replace(
+        "gpt-5.6-sol", "gpt-6-astra").replace("Paid Sol", "Paid Astra")
+    environment = {"PATH": os.defpath, "DEPLOYMENT": "gpt-6-astra", "NATIVE_ONLY": "true",
+                   "SEND_REQUEST": "true", "SEND_VALID_REQUEST": "false", "SEND_CLOSING_SWEEP": "false",
+                   "EXPECTED_SOURCE_SHA": "a" * 40, "GITHUB_SHA": "a" * 40, "ACTUAL_WORKFLOW_SHA": "a" * 40}
+    if change == "missing": environment["EXPECTED_SOURCE_SHA"] = ""
+    elif change == "head": environment["GITHUB_SHA"] = "b" * 40
+    elif change == "workflow": environment["ACTUAL_WORKFLOW_SHA"] = "b" * 40
+    elif change == "legacy": environment["NATIVE_ONLY"] = "false"
+    elif change == "valid-request": environment["SEND_VALID_REQUEST"] = "true"
+    elif change == "closing-sweep": environment["SEND_CLOSING_SWEEP"] = "true"
+    elif change == "plan-only": environment.update(SEND_REQUEST="false", EXPECTED_SOURCE_SHA="")
+    elif change in ("sol", "gpt-5.4"):
+        environment.update(DEPLOYMENT="gpt-5.6-sol" if change == "sol" else "gpt-5.4",
+                           EXPECTED_SOURCE_SHA="", NATIVE_ONLY="false")
+    result = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-c", guard["run"]],
+                            env=environment, capture_output=True, text=True, timeout=5)
+    assert (result.returncode == 0) is allowed, result.stdout + result.stderr
+    if not allowed:
+        assert result.returncode == 2 and "Paid Astra" in result.stdout
+
+
+ASTRA = "gpt-6-astra"
+#: describe_settings at c2475f7e for this endpoint, with the installed versions
+#: pinned to 0.147.0: Sol's connectivity description and plan do not move.
+FIXED_ENDPOINT = "https://fixture-account.openai.azure.com/openai/v1/"
+SOL_CONNECTIVITY_FINGERPRINT = "sha256:04876536d2232158248ca90706fdb1de693757a388b513da363b2529ed421005"
+SOL_CONNECTIVITY_PLAN_SHA256 = "c55bea50224131e5e30701fb55ac53085ed808aee6a995e45ca214374bcdda30"
+LEGACY_CONNECTIVITY_FINGERPRINT = "sha256:cb47ddaf1b8bfdc71a0e00a603f9cbbfb170a49ae87361f3e7689afcf3731e73"
+LEGACY_CONNECTIVITY_PLAN_SHA256 = "a45e12844c254182aa64937d6a33ac9410951c54e6866da94fdfc9837097ce93"
+
+
+def _pinned_versions(monkeypatch):
+    import scripts.diagnose_codex_foundry_connection as module
+
+    monkeypatch.setattr(module, "installed_sdk_version", lambda: "0.147.0")
+    monkeypatch.setattr(module, "installed_cli_version", lambda: "0.147.0")
+
+
+def _canonical_sha256(value) -> str:
+    import hashlib
+
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def test_sol_and_legacy_connectivity_descriptions_and_plans_are_the_ones_c2475f7e_wrote(monkeypatch):
+    _pinned_versions(monkeypatch)
+    sol = describe_settings(_settings(endpoint=FIXED_ENDPOINT, model="gpt-5.6-sol", reasoning_effort="max",
+                                      model_context_window=1_000_000))
+    assert "prompt" not in sol and "held_catalog" not in sol
+    assert settings_fingerprint(sol) == SOL_CONNECTIVITY_FINGERPRINT
+    assert _canonical_sha256(request_plan(sol)) == SOL_CONNECTIVITY_PLAN_SHA256
+    legacy = describe_settings(_settings(endpoint=FIXED_ENDPOINT, model="gpt-5.4"))
+    assert settings_fingerprint(legacy) == LEGACY_CONNECTIVITY_FINGERPRINT
+    assert _canonical_sha256(request_plan(legacy)) == LEGACY_CONNECTIVITY_PLAN_SHA256
+
+
+def test_astra_diagnostic_requests_and_fingerprints_max_1m_and_the_held_catalog():
+    import sol_batch_controls as controls
+
+    settings = settings_from_environment(ASTRA, ROUTED)
+    assert settings.model == ASTRA
+    assert settings.reasoning_effort == "max" and settings.model_context_window == 1_000_000
+    assert (settings.request_max_retries, settings.stream_max_retries) == (0, 0)
+    assert "model_reasoning_effort=\"max\"" in settings.config_overrides()
+    assert "model_context_window=1000000" in settings.config_overrides()
+    description = describe_settings(settings)
+    assert description["requested_controls"] == {
+        "reasoning_effort": "max", "model_context_window": 1_000_000, "web_search": "disabled",
+    }
+    assert description["held_catalog"] == {
+        "path": "batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json",
+        "sha256": controls.ASTRA_CATALOG_SHA256,
+    }
+    assert "prompt" not in description
+    plan = request_plan(description)
+    assert plan["tool_definitions_sent"] is None and plan["tools_requested"] is False
+    sol = describe_settings(settings_from_environment("gpt-5.6-sol", ROUTED))
+    assert settings_fingerprint(description) != settings_fingerprint(sol)
+    assert {key: value for key, value in description.items() if key not in ("deployment", "held_catalog")} == {
+        key: value for key, value in sol.items() if key != "deployment"}
+    # The fingerprint binds the catalog pin.
+    moved = {**description, "held_catalog": {**description["held_catalog"], "sha256": "0" * 64}}
+    assert settings_fingerprint(moved) != settings_fingerprint(description)
+
+
+@pytest.mark.parametrize("deployment", ["gpt-6-astra-2026-09-03", "GPT-6-ASTRA", "gpt-6.2-astra", "gpt-5.4"])
+def test_a_name_that_is_not_an_exact_runnable_profile_gets_no_controls(deployment):
+    settings = settings_from_environment(deployment, ROUTED)
+    assert settings.reasoning_effort is None and settings.model_context_window is None
+    description = describe_settings(settings)
+    assert "requested_controls" not in description and "held_catalog" not in description
+
+
+def test_the_tool_probe_plan_asks_for_tools_and_is_fingerprinted_apart():
+    import scripts.diagnose_codex_foundry_connection as module
+
+    settings = settings_from_environment(ASTRA, ROUTED)
+    connectivity = describe_settings(settings)
+    probe = describe_settings(settings, prompt="tool-probe")
+    assert probe == {**connectivity, "prompt": "tool-probe"}
+    assert settings_fingerprint(probe) != settings_fingerprint(connectivity)
+    plan = request_plan(probe)
+    assert plan["prompt_id"] == module.TOOL_PROBE_PROMPT_ID == "tool-probe/write-run-return/1"
+    assert plan["expected_reply"] == module.TOOL_PROBE_EXPECTED_REPLY == "TOOLS-OK"
+    assert plan["tools_requested"] is True and plan["tool_definitions_sent"] is None
+    assert "tool_probe.txt" in plan["tools_note"] and "record-only" in plan["tools_note"]
+    assert "tool_probe.txt" in module.TOOL_PROBE_PROMPT and "cat tool_probe.txt" in module.TOOL_PROBE_PROMPT
+    assert module.prompt_timeout_seconds("tool-probe") == module.TOOL_PROBE_TIMEOUT_SECONDS == 600
+    assert module.prompt_timeout_seconds("connectivity") == module.DEFAULT_TIMEOUT_SECONDS == 120
+    assert request_plan(connectivity)["prompt_id"] == module.PROMPT_ID
+    record = _record(verdict=VERDICT_NOT_SENT, description=probe, observed=_empty_observation())
+    assert record["not_established"] == list(module.NOT_ESTABLISHED_BY_A_TOOL_PROBE)
+    assert _record(verdict=VERDICT_NOT_SENT, description=connectivity,
+                   observed=_empty_observation())["not_established"] == list(NOT_ESTABLISHED_BY_A_TEXT_TURN)
+    # Sol may run it too; the legacy deployment and the non-native ones may not.
+    describe_settings(settings_from_environment("gpt-5.6-sol", ROUTED), prompt="tool-probe")
+    for deployment in ("gpt-5.4", "gpt-6-astra-2026-09-03", "gpt-5.4-mini"):
+        with pytest.raises(ValueError):
+            describe_settings(settings_from_environment(deployment, ROUTED), prompt="tool-probe")
+    with pytest.raises(ValueError):
+        describe_settings(settings, prompt="tool_probe")
+
+
+def test_an_astra_plan_sends_nothing_and_reserves_nothing(monkeypatch, capsys, tmp_path):
+    import scripts.diagnose_codex_foundry_connection as module
+
+    def _refuse(*args, **kwargs):  # pragma: no cover - must not be reached
+        raise AssertionError("the probe placed a request it was not asked to")
+
+    monkeypatch.setattr(module, "probe", _refuse)
+    monkeypatch.chdir(tmp_path)
+    for prompt, prompt_id in (("connectivity", module.PROMPT_ID), ("tool-probe", module.TOOL_PROBE_PROMPT_ID)):
+        out = tmp_path / f"plan-{prompt}.json"
+        code, record = _run(["--deployment", ASTRA, "--prompt", prompt, "--out", str(out)],
+                            ROUTED, monkeypatch, capsys)
+        assert code == 0
+        assert record["verdict"] == VERDICT_NOT_SENT
+        assert record["request"]["prompt_id"] == prompt_id
+        assert record["settings"]["requested_controls"]["reasoning_effort"] == "max"
+        assert record["settings"]["requested_controls"]["model_context_window"] == 1_000_000
+        assert record["observed"]["turn_sent"] is False
+        assert record["observed"]["tool_probe"] is None and record["observed"]["rollout_audit"] is None
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["plan-connectivity.json", "plan-tool-probe.json"]
+    assert not list(tmp_path.glob("**/codex-foundry-*-diagnostic-reservation.json"))
+
+
+def test_the_tool_probe_is_refused_for_a_deployment_that_cannot_run_it(monkeypatch, capsys):
+    code, record = _run(["--deployment", "gpt-5.4", "--prompt", "tool-probe"], ROUTED, monkeypatch, capsys)
+    assert code == 2
+    assert record["verdict"] == VERDICT_SETTINGS_INCOMPLETE
+
+
+@pytest.mark.parametrize("argv,timeout,prompt", [
+    ([], None, None), (["--prompt", "tool-probe"], None, "tool-probe"), (["--timeout", "30"], 30, None),
+])
+def test_a_send_passes_the_prompt_and_leaves_the_timeout_to_it(monkeypatch, capsys, tmp_path, argv, timeout, prompt):
+    import scripts.diagnose_codex_foundry_connection as module
+
+    seen = {}
+
+    def fake_probe(settings, *, timeout=None, redact=None, **options):
+        seen.update(timeout=timeout, **options)
+        return _record(verdict=VERDICT_NOT_SENT, description=describe_settings(settings),
+                       observed=_empty_observation())
+
+    monkeypatch.setattr(module, "probe", fake_probe)
+    monkeypatch.chdir(tmp_path)
+    _run(["--deployment", ASTRA, "--send-request", *argv], ROUTED, monkeypatch, capsys)
+    assert seen["timeout"] == timeout
+    assert seen.get("prompt") == prompt
+    assert "response_artifact_parent" in seen  # every native diagnostic model keeps response artifacts
+
+
 # ── The command ─────────────────────────────────────────────────────────────
 
 
@@ -1698,6 +1885,10 @@ def test_every_record_that_is_checked_is_also_uploaded_and_the_reverse():
     assert "verify_sol_diagnostic_reservation(Path(path).parent, record[\"settings\"], budget)" in check
     assert '"codex-foundry-sol-diagnostic-reservation.json") and not diagnostic_budget_checked' in check
     checked.add("/tmp/codex-foundry-sol-diagnostic-reservation.json")
+    # Astra's reservation is the same kind of sidecar, with its own validator.
+    assert "verify_astra_diagnostic_reservation(Path(path).parent, record[\"settings\"], budget)" in check
+    assert '"codex-foundry-astra-diagnostic-reservation.json") and not astra_budget_checked' in check
+    checked.add("/tmp/codex-foundry-astra-diagnostic-reservation.json")
     uploaded = set(
         re.findall(
             r"/tmp/codex-foundry-[a-z-]+\.json",
@@ -2088,6 +2279,8 @@ def _native_only_argv(step, tmp_path):
     assert words[:2] == ["python3", "scripts/diagnose_codex_foundry_connection.py"]
     return [
         DEPLOYMENT if word == "${DEPLOYMENT}" else
+        # The prompt input's default; the tool probe has its own tests.
+        "connectivity" if word == "${PROMPT}" else
         str(tmp_path / Path(word).name) if word.startswith("/tmp/codex-foundry-") else word
         for word in words[2:]
     ]
@@ -2230,7 +2423,8 @@ def test_native_only_retains_ref_identity_runtime_timeout_and_publication_gates(
             "plan", "readonly", "auth-discriminator", "transmission-sweep",
             "valid-request", "closing-sweep", "connection",
         )
-    ] + ["/tmp/codex-foundry-sol-diagnostic-reservation.json", "/tmp/codex-foundry-connection-responses/*.json"]
+    ] + ["/tmp/codex-foundry-sol-diagnostic-reservation.json", "/tmp/codex-foundry-astra-diagnostic-reservation.json",
+         "/tmp/codex-foundry-connection-responses/*.json"]
     assert upload["with"]["retention-days"] == 90
     assert upload["with"]["if-no-files-found"] == "warn"
     assert "CODEX_HOME" not in upload["with"]["path"]
@@ -2339,7 +2533,7 @@ def test_native_only_send_shell_preserves_failure_evidence_but_refuses_no_output
         env=_native_only_shell_env(
             DEPLOYMENT=DEPLOYMENT, EMIT_RECORD=str(emit_record).lower(),
             FAILURE_RECORD=json.dumps(record), RESULT_FILE=str(tmp_path / "connection.json"),
-            CALL_LOG=str(tmp_path / "calls.txt"),
+            CALL_LOG=str(tmp_path / "calls.txt"), PROMPT="connectivity",
         ),
     )
     assert result.returncode == (0 if emit_record else 1)

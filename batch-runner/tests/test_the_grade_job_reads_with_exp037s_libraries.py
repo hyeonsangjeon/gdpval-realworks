@@ -71,23 +71,68 @@ def test_the_constraints_hold_exp037s_renderer_versions():
     assert declared and {name.lower() for name in declared} <= {name.lower() for name in pins}
 
 
-def test_the_constraints_are_outside_the_grader_identity():
-    assert len(EXP037_GRADE) == 1, EXP037_GRADE
-    grade = json.loads(EXP037_GRADE[0].read_text(encoding="utf-8"))
-    config_path = BATCH_ROOT / "grading_configs/exp037_v2_sol_max.yaml"
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+def _exp037_hash(batch_root: Path, config: dict, monkeypatch=None, seen=None) -> str:
     cwd = os.getcwd()
     try:
-        os.chdir(BATCH_ROOT)
-        this_tree = step8_grade.compute_grader_source_hash(
-            "grading_configs/exp037_v2_sol_max.yaml", config, batch_root=BATCH_ROOT)
+        os.chdir(batch_root)
+        if seen is not None:
+            # Record the closure the hash reads, through step8's own checks.
+            checked = step8_grade._checked_grader_source_file
+            checked_config = step8_grade._checked_repository_config_file
+
+            def grader_file(root, path):
+                result = checked(root, path)
+                seen.append(result[0])
+                return result
+
+            def config_file(root, path):
+                result = checked_config(root, path)
+                seen.append(result[0])
+                return result
+
+            monkeypatch.setattr(step8_grade, "_checked_grader_source_file", grader_file)
+            monkeypatch.setattr(step8_grade, "_checked_repository_config_file", config_file)
+        return step8_grade.compute_grader_source_hash(
+            "grading_configs/exp037_v2_sol_max.yaml", config, batch_root=batch_root)
     finally:
         os.chdir(cwd)
-    # The grader exp037 was graded with is still this tree's grader: the
+        if monkeypatch is not None:
+            monkeypatch.undo()
+
+
+def test_the_constraints_are_outside_the_grader_identity(tmp_path, monkeypatch):
+    from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+
+    assert len(EXP037_GRADE) == 1, EXP037_GRADE
+    grade = json.loads(EXP037_GRADE[0].read_text(encoding="utf-8"))
+    assert grade["grader_source_hash"].startswith("87edec6c804a433a")
+    config_path = BATCH_ROOT / "grading_configs/exp037_v2_sol_max.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    closure_files: list[str] = []
+    this_tree = _exp037_hash(BATCH_ROOT, config, monkeypatch, closure_files)
+    # PR-B moves the grader identity once: its one-line core/codex_runner.py
+    # change is in the closure. exp037's published grade keeps its hash and
+    # name; regrades after PR-B get new src_ names.
+    assert this_tree != grade["grader_source_hash"]
+    # The grader exp037 was graded with is this tree's grader with PR-B's
+    # exact hunks taken off: nothing else in the closure moved, and the
     # constraints file changed what installs, not the grader's identity.
-    assert this_tree == grade["grader_source_hash"]
+    # step8 names every closure file relative to the repository root.
+    copy = tmp_path / "batch-runner"
+    differing = set()
+    for relative in closure_files:
+        data = (REPO_ROOT / relative).read_bytes()
+        restored = restore_pre_astra_pr_b_bytes(relative, data)
+        if restored != data:
+            differing.add(relative)
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(restored)
+    assert differing == {"batch-runner/core/codex_runner.py"}
+    assert _exp037_hash(copy, config) == grade["grader_source_hash"]
     closure = step8_grade._requirements_closure(BATCH_ROOT, BATCH_ROOT / "requirements.txt")
     assert BATCH_ROOT / CONSTRAINTS not in {Path(p) for p in closure}
+    assert "batch-runner/" + CONSTRAINTS not in closure_files
 
 
 def test_a_change_to_the_constraints_between_dispatch_and_checkout_refuses_the_chunk():

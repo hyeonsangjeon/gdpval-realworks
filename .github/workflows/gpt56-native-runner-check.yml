@@ -97,6 +97,7 @@ jobs:
           path: |
             ${{ runner.temp }}/native-sandbox-proof.json
             ${{ runner.temp }}/native-loopback-proof.json
+            ${{ runner.temp }}/native-loopback-proof.json.astra.json
             ${{ runner.temp }}/native-loopback-tests.xml
           if-no-files-found: error
           retention-days: 7

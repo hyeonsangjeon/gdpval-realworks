@@ -83,6 +83,9 @@ def test_closed_step_order_and_readiness_failure_cannot_be_ignored(document):
     assert upload['with']['path'].splitlines() == [
         '${{ runner.temp }}/native-sandbox-proof.json',
         '${{ runner.temp }}/native-loopback-proof.json',
+        # The gated Astra twin in test_sol_native_loopback.py writes its proof
+        # beside Sol's (GDPVAL_NATIVE_LOOPBACK_REPORT + '.astra.json').
+        '${{ runner.temp }}/native-loopback-proof.json.astra.json',
         '${{ runner.temp }}/native-loopback-tests.xml']
     assert upload['with']['if-no-files-found'] == 'error'
 

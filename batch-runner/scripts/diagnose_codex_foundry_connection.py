@@ -136,6 +136,18 @@ SCHEMA = "codex_foundry_connection/3"
 # Prospective Sol HTTP evidence; historical /3 receipts are never rewritten.
 RESPONSE_CAPTURE_SCHEMA = "codex_foundry_connection/4"
 from core import runner_environment
+# Astra's reservation and the tool probe live in a helper; Sol's are below.
+from native_diagnostic_controls import (  # noqa: E402,F401
+    ASTRA_DIAGNOSTIC_RESERVATION,
+    TOOL_PROBE_EXPECTED_REPLY,
+    TOOL_PROBE_PROMPT,
+    TOOL_PROBE_PROMPT_ID,
+    TOOL_PROBE_TIMEOUT_SECONDS,
+    _astra_diagnostic_budget,
+    _reserve_astra_diagnostic,
+    verify_astra_diagnostic_reservation,
+)
+import native_diagnostic_controls  # noqa: E402
 
 # ── The verdict vocabulary ──────────────────────────────────────────────────
 #
@@ -465,6 +477,20 @@ TOOL_DEFINITIONS_THE_RUNTIME_ALWAYS_SENDS = 10
 #: a hang is a finding rather than a bill.
 DEFAULT_TIMEOUT_SECONDS = 120
 
+#: The prompts --prompt selects. connectivity is the one-word turn above;
+#: tool-probe (native diagnostic models only) asks for a file, one shell
+#: command and a fixed reply, and the file itself decides whether it ran.
+PROMPTS: dict[str, dict[str, Any]] = {
+    "connectivity": {"id": PROMPT_ID, "text": PROMPT, "expected_reply": EXPECTED_REPLY},
+    "tool-probe": {"id": TOOL_PROBE_PROMPT_ID, "text": TOOL_PROBE_PROMPT,
+                   "expected_reply": TOOL_PROBE_EXPECTED_REPLY},
+}
+
+
+def prompt_timeout_seconds(prompt: str) -> int:
+    """The prompt's own default turn timeout, read when the turn is sent."""
+    return TOOL_PROBE_TIMEOUT_SECONDS if prompt == "tool-probe" else DEFAULT_TIMEOUT_SECONDS
+
 
 def request_plan(description: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What this run intends to send, read off the settings it will send with.
@@ -484,6 +510,8 @@ def request_plan(description: Mapping[str, Any] | None = None) -> dict[str, Any]
         configured = description.get("retries")
         if isinstance(configured, Mapping):
             retries = dict(configured)
+    if description is not None and description.get("prompt", "connectivity") == "tool-probe":
+        return _tool_probe_plan(retries)
     plan = {
         "prompt_id": PROMPT_ID,
         "prompt_sha256": hashlib.sha256(PROMPT.encode("utf-8")).hexdigest(),
@@ -533,10 +561,40 @@ def request_plan(description: Mapping[str, Any] | None = None) -> dict[str, Any]
     return plan
 
 
+def _tool_probe_plan(retries: dict[str, Any] | None) -> dict[str, Any]:
+    selected = PROMPTS["tool-probe"]
+    return {
+        "prompt_id": selected["id"],
+        "prompt_sha256": hashlib.sha256(selected["text"].encode("utf-8")).hexdigest(),
+        "prompt_characters": len(selected["text"]),
+        "expected_reply": selected["expected_reply"],
+        "turns_sent": TURNS_SENT,
+        "retries_configured": retries,
+        "retries_not_removed_by_pinning": {
+            "on_authentication_failure_requests": AUTH_RETRY_REQUESTS_NOT_REMOVED_BY_PINNING,
+            "reason": (
+                "the runtime re-runs the provider auth command once after an "
+                "authentication failure and retries with the fresh token; "
+                "neither retry counter binds it"
+            ),
+        },
+        "tools_requested": True,
+        "tool_definitions_sent": None,
+        "tools_note": (
+            "The prompt asks the agent to write tool_probe.txt, run one shell "
+            "command and reply. Whether a tool ran is decided after the turn by "
+            "reading that file in the turn's working directory "
+            "(observed.tool_probe), not by the item types; the Codex rollout "
+            "audit (observed.rollout_audit) is record-only. web_search stays "
+            "disabled and the HTTP token precheck still bounds every request."
+        ),
+    }
+
+
 # ── The settings, described without naming the resource ─────────────────────
 
 
-def describe_settings(settings: CodexProviderSettings) -> dict[str, Any]:
+def describe_settings(settings: CodexProviderSettings, *, prompt: str = "connectivity") -> dict[str, Any]:
     """Everything that decides the answer, minus everything that identifies it.
 
     ``core.codex_runtime_config.describe_provider`` exists and is not used here
@@ -585,8 +643,17 @@ def describe_settings(settings: CodexProviderSettings) -> dict[str, Any]:
             "reasoning_effort": settings.reasoning_effort,
             "model_context_window": settings.model_context_window,
         }
-    if settings.model == "gpt-5.6-sol":
+    if prompt not in PROMPTS:
+        raise ValueError(f"unknown prompt {prompt!r}")
+    if prompt == "tool-probe":
+        if settings.model not in native_diagnostic_controls.native_diagnostic_models():
+            raise ValueError("the tool probe runs only on a native diagnostic model")
+        description["prompt"] = prompt
+    if settings.model in native_diagnostic_controls.native_diagnostic_models():
         description.setdefault("requested_controls", {})["web_search"] = "disabled"
+    held = native_diagnostic_controls.held_catalog_description(settings.model)
+    if held is not None:
+        description["held_catalog"] = held
     return description
 
 
@@ -625,8 +692,7 @@ def settings_from_environment(
             "the environment describes no direct /openai/v1/ endpoint, and the "
             "legacy dated route is a different contract rather than a fallback"
         )
-    controls = ({"reasoning_effort": "max", "model_context_window": 1_000_000}
-                if deployment.strip() == "gpt-5.6-sol" else {})
+    controls = native_diagnostic_controls.requested_controls(deployment)
     return CodexProviderSettings(endpoint=route.direct_v1.url, model=deployment.strip(), **controls)
 
 
@@ -685,6 +751,16 @@ def verify_sol_diagnostic_reservation(parent, description, budget):
 
 # ── What a green verdict still does not buy ─────────────────────────────────
 
+NOT_ESTABLISHED_BY_A_TOOL_PROBE: tuple[str, ...] = (
+    "long-context behaviour: the probe's requests are a few tens of thousands "
+    "of tokens; the 1,000,000 window is a client setting it does not exercise",
+    "sub-agent behaviour: the prompt asks for none, and the rollout audit is "
+    "record-only",
+    "the served model of each turn beyond the provider response artifacts",
+    "any benchmark claim: one probe on one deployment says nothing about "
+    "task quality, cost at scale or the batch path",
+)
+
 NOT_ESTABLISHED_BY_A_TEXT_TURN: tuple[str, ...] = (
     "the tool leg: this prompt forbids commands, so nothing here says the "
     "agent can execute one against this deployment; that is proven separately "
@@ -730,6 +806,10 @@ def _empty_observation() -> dict[str, Any]:
         "final_response_source": None,
         "final_response_matched_instruction": False,
         "tool_execution_observed": False,
+        # The tool probe's file check and the record-only rollout audit;
+        # None for every other turn.
+        "tool_probe": None,
+        "rollout_audit": None,
         "error": None,
     }
 
@@ -755,7 +835,10 @@ def _record(
         "request": request_plan(description),
         "observed": dict(observed),
         "runner_evidence": observed.get("runner_evidence") or runner_environment.receipt("diagnostic"),
-        "not_established": list(NOT_ESTABLISHED_BY_A_TEXT_TURN),
+        "not_established": list(
+            NOT_ESTABLISHED_BY_A_TOOL_PROBE
+            if description is not None and description.get("prompt") == "tool-probe"
+            else NOT_ESTABLISHED_BY_A_TEXT_TURN),
     }
 
 
@@ -925,7 +1008,7 @@ def _observe_native_stream(handle: Any, timeout: float) -> tuple[Any, dict[str, 
 
 def _cleanup_native_session(
     codex: Any, workspace: Any, handle: Any, worker: Any, state: dict[str, Any] | None,
-    *, response_observer: Any = None,
+    *, response_observer: Any = None, before_cleanup: Callable[[], None] | None = None,
 ) -> bool:
     """Attempt interruption and existing close/cleanup under one grace bound.
 
@@ -964,6 +1047,13 @@ def _cleanup_native_session(
             failures.append(True)
         finally:
             try:
+                # Reads the turn's files after the runtime closed and before
+                # the workspace goes; record-only, inside the same grace bound.
+                if before_cleanup is not None:
+                    before_cleanup()
+            except Exception:  # noqa: BLE001
+                failures.append(True)
+            try:
                 workspace.cleanup()
             except Exception:  # noqa: BLE001
                 failures.append(True)
@@ -986,9 +1076,10 @@ def _cleanup_native_session(
 def probe(
     settings: CodexProviderSettings,
     *,
-    timeout: int = DEFAULT_TIMEOUT_SECONDS,
+    timeout: int | None = None,
     redact: Callable[[Any], str | None] | None = None,
     response_artifact_parent: Path | None = None,
+    prompt: str = "connectivity",
 ) -> dict[str, Any]:
     """Send the one fixed turn and record what came back.
 
@@ -999,7 +1090,10 @@ def probe(
     """
     from core.codex_runner import CodexAgentRunner, CodexWorkspace
 
-    description = describe_settings(settings)
+    description = describe_settings(settings, prompt=prompt)
+    selected = PROMPTS[prompt]
+    if timeout is None:
+        timeout = prompt_timeout_seconds(prompt)
     observed = _empty_observation()
     try:
         runner_environment.require_execution(observed["runner_evidence"]["observation"])
@@ -1008,7 +1102,7 @@ def probe(
                        note=error.code + "; no model request or authentication was started")
     redact = redact or build_redactor()
     response_observer = None
-    if settings.model == "gpt-5.6-sol":
+    if settings.model in native_diagnostic_controls.native_diagnostic_models():
         from gpt56_native_response_capture import NativeResponseArtifacts, empty_evidence
         from gpt56_pilot_wire_receipt import _TransportObservation
 
@@ -1018,21 +1112,28 @@ def probe(
         try:
             if response_artifact_parent is None:
                 raise ValueError("a persistent artifact parent is required")
-            artifacts = NativeResponseArtifacts(response_artifact_parent, "codex-foundry-connection-responses")
+            requested = native_diagnostic_controls.requested_controls(settings.model)
+            artifacts = NativeResponseArtifacts(response_artifact_parent, "codex-foundry-connection-responses",
+                                                expected_model=settings.model)
             response_observer = _TransportObservation({"provider_id": settings.provider_id,
                 "deployment": settings.model, "model": settings.model,
-                "reasoning_effort": "max", "context_tokens": 1_000_000})
+                "reasoning_effort": requested["reasoning_effort"],
+                "context_tokens": requested["model_context_window"]})
             response_observer.approved_base_url = settings.base_url
             response_observer.response_artifacts = artifacts
+            response_observer.held_catalog = native_diagnostic_controls.held_catalog(settings.model)
             observed["provider_response_evidence"] = empty_evidence()
         except Exception:
             return _record(verdict=VERDICT_RESPONSE_EVIDENCE_REFUSED, description=description,
                            observed=observed, note="native_response_artifact_failed; nothing was sent")
-        if settings.reasoning_effort != "max" or settings.model_context_window != 1_000_000:
+        if (settings.reasoning_effort != requested["reasoning_effort"]
+                or settings.model_context_window != requested["model_context_window"]):
             return _record(verdict=VERDICT_SETTINGS_INCOMPLETE, description=description,
                            observed=observed, note="sol_requested_controls_unverified; nothing was sent")
         try:
-            observed["diagnostic_budget"] = _reserve_sol_diagnostic(response_artifact_parent, description)
+            reserve = (_reserve_sol_diagnostic if settings.model == "gpt-5.6-sol"
+                       else _reserve_astra_diagnostic)
+            observed["diagnostic_budget"] = reserve(response_artifact_parent, description)
         except Exception:
             return _record(verdict=VERDICT_DIAGNOSTIC_BUDGET_REFUSED, description=description,
                            observed=observed, note="diagnostic_budget_unverified; nothing was sent")
@@ -1105,7 +1206,7 @@ def probe(
         observed["thread_started"] = True
 
         try:
-            handle = thread.turn(PROMPT)
+            handle = thread.turn(selected["text"])
         except Exception as exc:  # noqa: BLE001
             observed["error"] = {"stage": "turn_start", "message": redact(exc)}
             return _record(
@@ -1180,7 +1281,7 @@ def probe(
             observed["final_response_present"] = bool(text)
             observed["final_response_source"] = source
             observed["final_response_matched_instruction"] = (
-                text.strip().strip(".").upper() == EXPECTED_REPLY
+                text.strip().strip(".").upper() == selected["expected_reply"]
                 if text
                 else False
             )
@@ -1210,16 +1311,38 @@ def probe(
             observed=observed,
             note="the turn was sent and failed; it may still have been billed",
         )
+    def before_cleanup() -> None:
+        # Record-only reads of what the turn left behind, before the
+        # workspace is removed. Neither decides the verdict by itself.
+        if prompt == "tool-probe":
+            observed["tool_probe"] = native_diagnostic_controls.read_tool_probe(workspace.workspace)
+        if response_observer is not None and settings.model != "gpt-5.6-sol":
+            observed["rollout_audit"] = native_diagnostic_controls.audit_rollouts(
+                workspace.codex_home, model=settings.model)
+
     record = None
     try:
         record = send()
     finally:
+        cleanup_options: dict[str, Any] = {}
+        if response_observer is not None:
+            cleanup_options["response_observer"] = response_observer
+        if prompt == "tool-probe" or (response_observer is not None and settings.model != "gpt-5.6-sol"):
+            cleanup_options["before_cleanup"] = before_cleanup
         cleaned = _cleanup_native_session(
-            codex, workspace, handle, stream_worker, stream_state,
-            **({"response_observer": response_observer} if response_observer is not None else {}),
+            codex, workspace, handle, stream_worker, stream_state, **cleanup_options,
         )
         if not cleaned and record is None:
             raise RuntimeError("native session cleanup failed") from None
+    if record is not None:
+        for key in ("tool_probe", "rollout_audit"):
+            record["observed"][key] = observed[key]
+    if (record is not None and prompt == "tool-probe" and record["verdict"] == VERDICT_CONNECTED
+            and (observed["tool_probe"] or {}).get("matched") is not True):
+        # The model answered but the file the prompt asked for is not there:
+        # the tool leg is unproven, so the probe is not connected.
+        record = _record(verdict=VERDICT_UNCLASSIFIED_FAILURE, description=description, observed=observed,
+                         note="tool_probe_file_not_matched; the model answered but the tool leg is unproven")
     if stream_state is not None:
         # Keep the latest received usage through the existing cleanup bound,
         # including failure returns built before cleanup. Later worker updates
@@ -2957,8 +3080,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--timeout",
         type=int,
-        default=DEFAULT_TIMEOUT_SECONDS,
-        help="wall-clock seconds for the turn.",
+        default=None,
+        help="wall-clock seconds for the turn; by default the prompt's own "
+        f"({DEFAULT_TIMEOUT_SECONDS} for connectivity, {TOOL_PROBE_TIMEOUT_SECONDS} for tool-probe).",
+    )
+    parser.add_argument(
+        "--prompt",
+        choices=tuple(PROMPTS),
+        default="connectivity",
+        help="the native turn's prompt: connectivity (one word, no tools) or "
+        "tool-probe (write a file, run one shell command, reply; native "
+        "diagnostic models only).",
     )
     parser.add_argument(
         "--out",
@@ -3008,7 +3140,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    description = describe_settings(settings)
+    try:
+        description = describe_settings(settings, prompt=args.prompt)
+    except ValueError as exc:
+        _emit(_record(verdict=VERDICT_SETTINGS_INCOMPLETE, description=None,
+                      observed=_empty_observation(), note=redact(exc)), args.out)
+        return 2
 
     if args.read_only_probe:
         record = read_only_probe(settings, redact=redact)
@@ -3079,7 +3216,9 @@ def main(argv: list[str] | None = None) -> int:
         _emit(_plan(description, settings), args.out)
         return 0
     options = ({"response_artifact_parent": Path(args.out).absolute().parent if args.out else None}
-               if settings.model == "gpt-5.6-sol" else {})
+               if settings.model in native_diagnostic_controls.native_diagnostic_models() else {})
+    if args.prompt != "connectivity":
+        options["prompt"] = args.prompt
     record = probe(settings, timeout=args.timeout, redact=redact, **options)
     _emit(record, args.out)
     return 0 if record["verdict"] == VERDICT_CONNECTED else 1

@@ -1,0 +1,162 @@
+{
+ "held_catalog_override": "model_catalog_json=\"{ROOT}/batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json\"",
+ "list_long_context": {
+  "header": {
+   "added_codex_overrides": [
+    "model_catalog_json=batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json"
+   ],
+   "catalog": {
+    "bundled_window": 272000,
+    "effective_percent": 100,
+    "path": "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json",
+    "sha256": "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e",
+    "sol_window": 1050000
+   },
+   "condition_key": "condition_a",
+   "evidence_boundary": "codex_app_server_client_window_not_foundry_served_capability; clamped 258400 baseline = run 39407062120 and #796 probe",
+   "experiment_id": "exp036_sol_fixed5",
+   "registered_run": {
+    "approval": "owner 2026-11-05",
+    "grading_config_name": "exp036_v2_sol_max",
+    "ordered_task_ids_sha256": "23ede7c52a525584acce5840f69efcb8725ed7523714f5ad92e564cbae7331cd",
+    "task_count": 5
+   },
+   "requested": {
+    "model": "gpt-5.6-sol",
+    "model_context_window": 1000000,
+    "reasoning_effort": "max"
+   },
+   "run_id": "exp036_sol_fixed5:123456789:1",
+   "schema": "sol-batch-controls-v1",
+   "sources": {
+    "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json": "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e",
+    "batch-runner/experiments/execution_envelope/model_price_table.json": "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e",
+    "batch-runner/step2_run_inference.py": "e6afe287b2533e460ae5329423e78e0da0754a49f1f4e6c0824b2af9c3ece623"
+   },
+   "usd": {
+    "admit_while_spend_at_most": "95.00000000",
+    "attempt_reserve": "51.00000000",
+    "booking_basis": "list_long_context",
+    "cache_write_rule": "max(reported, input - cached)",
+    "ceiling": "200.00000000",
+    "grading_reserve": "54.00000000",
+    "in_flight_rule": "a settled turn that did not finish, other than a rate refusal, also books the request it may have left in flight: the last reported request's input grown by its output and 100000 tool-output tokens, capped at 1050000, all uncached, plus 128000 output tokens; without one, 1050000 uncached input tokens plus 128000 output tokens",
+    "meter": "long_context_standard_global",
+    "price_table_sha256": "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e",
+    "prior_leg_tasks": [],
+    "prior_legs_spend_usd": "0.00000000",
+    "prior_lineage_spend_usd": "0.00000000",
+    "rates": {
+     "cache_write": "12.50",
+     "cached_input": "1.00",
+     "input": "10.00",
+     "output": "45.00"
+    },
+    "rates_retrieved": "2026-08-29",
+    "reasoning": "inside output",
+    "refused_request": "7.20000000",
+    "solve_budget": "146.00000000",
+    "unknown_usage": "a turn with no reported usage books the attempt reserve; a rate refusal with no completed item books one refused request; a settled turn without priceable counts books the attempt reserve; an abandoned turn books 0"
+   },
+   "wall_timeout_minutes": 170,
+   "window_rule": "stop starting attempts after an app-server window other than 1000000"
+  },
+  "problems": []
+ },
+ "sol_overrides": [
+  "x=1",
+  "model_reasoning_effort=\"max\"",
+  "model_context_window=1000000",
+  "model_catalog_json=\"{ROOT}/batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json\""
+ ],
+ "tenant_observed_20261126": {
+  "header": {
+   "added_codex_overrides": [
+    "model_catalog_json=batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json"
+   ],
+   "catalog": {
+    "bundled_window": 272000,
+    "effective_percent": 100,
+    "path": "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json",
+    "sha256": "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e",
+    "sol_window": 1050000
+   },
+   "condition_key": "condition_a",
+   "evidence_boundary": "codex_app_server_client_window_not_foundry_served_capability; clamped 258400 baseline = run 39407062120 and #796 probe",
+   "experiment_id": "exp036_sol_fixed5",
+   "registered_run": {
+    "approval": "owner 2026-11-05",
+    "grading_config_name": "exp036_v2_sol_max",
+    "ordered_task_ids_sha256": "23ede7c52a525584acce5840f69efcb8725ed7523714f5ad92e564cbae7331cd",
+    "task_count": 5
+   },
+   "requested": {
+    "model": "gpt-5.6-sol",
+    "model_context_window": 1000000,
+    "reasoning_effort": "max"
+   },
+   "run_id": "exp036_sol_fixed5:123456789:1",
+   "schema": "sol-batch-controls-v1",
+   "sources": {
+    "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json": "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e",
+    "batch-runner/experiments/execution_envelope/model_price_table.json": "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e",
+    "batch-runner/experiments/execution_envelope/sol_batch_tenant_rates_20261126.json": "11bf182dfb0d9dfa720a788d87e9dc4b89500ed7fae8381e5d7a791cd8c976e2",
+    "batch-runner/step2_run_inference.py": "e6afe287b2533e460ae5329423e78e0da0754a49f1f4e6c0824b2af9c3ece623"
+   },
+   "usd": {
+    "admit_while_spend_at_most": "116.00000000",
+    "attempt_reserve": "30.00000000",
+    "booking_basis": "tenant_observed_20261126",
+    "cache_write_rule": "uncached input once: max(reported, input - cached) tokens at max(input, cache_write) on the short tier; list_long_context above it",
+    "ceiling": "200.00000000",
+    "fallback": {
+     "basis": "list_long_context",
+     "meter": "long_context_standard_global",
+     "price_table_sha256": "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e",
+     "rates": {
+      "cache_write": "12.50",
+      "cached_input": "1.00",
+      "input": "10.00",
+      "output": "45.00"
+     },
+     "rates_retrieved": "2026-08-29"
+    },
+    "grading_reserve": "54.00000000",
+    "in_flight_rule": "a settled turn that did not finish, other than a rate refusal, also books the request it may have left in flight: the last reported request's input grown by its output and 100000 tool-output tokens, capped at 1050000, all uncached, plus 128000 output tokens; without one, 1050000 uncached input tokens plus 128000 output tokens; priced at the short tier when that grown input is at most 187594, else at list_long_context",
+    "meter": "short_context_standard_global",
+    "observed_rates": {
+     "cache_write": "5.00",
+     "cached_input": "0.40",
+     "input": "4.00",
+     "output": "20.00"
+    },
+    "price_table_sha256": "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e",
+    "prior_leg_tasks": [],
+    "prior_legs_spend_usd": "0.00000000",
+    "prior_lineage_spend_usd": "0.00000000",
+    "rates": {
+     "cache_write": "5.25",
+     "cached_input": "0.42",
+     "input": "4.20",
+     "output": "21.00"
+    },
+    "rates_retrieved": "2026-11-26T00:55Z",
+    "rates_source": {
+     "path": "batch-runner/experiments/execution_envelope/sol_batch_tenant_rates_20261126.json",
+     "sha256": "11bf182dfb0d9dfa720a788d87e9dc4b89500ed7fae8381e5d7a791cd8c976e2"
+    },
+    "reasoning": "inside output",
+    "refused_request": "3.02400000",
+    "safety_margin": "1.05",
+    "short_tier_through_request_input_tokens": 187594,
+    "solve_budget": "146.00000000",
+    "sub_agent_rule": "sub-agent threads send their usage to no ledger row and no stream this process reads: each one the parent stream names books the attempt reserve on top of the turn's row, and the turn's usage counts as incomplete",
+    "tier_rule": "short when the turn's largest request input is at most 187594: the largest request its parent stream's token-usage updates name (a re-sent update is no request), any request they missed bounded by what their totals grew by beyond it and by the row's input less what the totals account for; list_long_context otherwise, or when unknown, or when the turn used Codex's sub-agent tools",
+    "unknown_usage": "a turn with no reported usage books the attempt reserve; a rate refusal with no completed item books one refused request; a settled turn without priceable counts books the attempt reserve; an abandoned turn books 0"
+   },
+   "wall_timeout_minutes": 170,
+   "window_rule": "stop starting attempts after an app-server window other than 1000000"
+  },
+  "problems": []
+ }
+}
