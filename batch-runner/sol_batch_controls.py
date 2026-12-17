@@ -15,13 +15,19 @@ exp037_sol_first25 (approved 2026-11-06), exp038_sol_rest195 (registered, not
 approved: refused before any attempt), its two halves exp039_sol_next98 and
 exp040_sol_last97 (approved 2026-11-14), and exp041_sol_retry10, the ten tasks
 those two lost to Azure-side failures (approved 2026-11-26, the first run on
-:data:`BASIS_TENANT_20261126`). For an approved run it swaps the
-executor's runner for :class:`SolBatchCodexRunner`, which adds two controls:
+:data:`BASIS_TENANT_20261126`). The gpt-6-astra plan adds three, registered
+and not approved (refused before any attempt): exp047_astra_fixed5 and
+exp048_astra_head20 on gpt-6-astra, and exp049_sol_ctl20, their same-week
+Sol control on the held single-slug Sol catalog (:data:`RUN_CATALOGS`). For
+an approved run it swaps the executor's runner for
+:class:`SolBatchCodexRunner`, which adds two controls:
 
 * The held #796 1M catalog. Codex 0.147.0's bundled catalog gives gpt-5.6-sol
   272,000 tokens and clamps the requested 1,000,000 to 258,400 usable; the held
   catalog keeps the request at 1,000,000. Its sha256 is checked on every
-  attempt, before Codex starts.
+  attempt, before Codex starts. A run may name another held catalog of its
+  model instead (``SolRun.catalog``); that one's sha256 is checked the same
+  way.
 * A between-attempt USD gate. Before each attempt it books every ledger row of
   the run in the run's booking basis (:data:`BASIS_LIST_LONG`, the published
   long-context list meter, for every run registered before 2026-11-26), adds
@@ -48,12 +54,13 @@ import json
 import os
 import re
 import stat
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from typing import Any, ClassVar, Iterable, Mapping, Optional, Sequence
 
 from core import runner_environment
 from core.codex_cost import read_breakdown
@@ -100,6 +107,18 @@ CATALOG_RELATIVE = "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1
 CATALOG_PATH = ROOT / CATALOG_RELATIVE
 #: The #796 registration pins the same bytes.
 CATALOG_SHA256 = "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e"
+#: The held single-slug Sol catalog: the held catalog's gpt-5.6-sol entry,
+#: unchanged, and no other model, so spawn_agent(model=X) refuses every other
+#: slug ("Unknown model"). Same encoding as the held catalog
+#: (json.dumps(indent=2, ensure_ascii=False) plus a newline). A run names it
+#: through SolRun.catalog; exp036-041 keep the held catalog above.
+SOL_SINGLE_SLUG_CATALOG_RELATIVE = "batch-runner/codex_catalogs/codex-0.147.0-models-gpt56-sol-1m-single-slug.json"
+SOL_SINGLE_SLUG_CATALOG_PATH = ROOT / SOL_SINGLE_SLUG_CATALOG_RELATIVE
+SOL_SINGLE_SLUG_CATALOG_SHA256 = "5877aa56661226e3e54f5b77b68077ff7888fbad1f498a41b44658f9765f1c8a"
+CATALOG_SOL_SINGLE_SLUG = "sol_single_slug"
+#: Held catalogs a run may name (SolRun.catalog) instead of its profile's,
+#: each tied to the one model it lists.
+RUN_CATALOGS: Mapping[str, str] = MappingProxyType({CATALOG_SOL_SINGLE_SLUG: SOL_MODEL})
 #: model_price_table.json as pinned by #795.
 PRICE_TABLE_SHA256 = "b01b384c532b1457804e3a77713d2b079b06b363a5ff3b8b939fe65a4cb30b4e"
 #: The table's long-context Standard Global meter, the higher of its two Global tiers.
@@ -191,17 +210,20 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: a prefix. Its only users are exp033, exp034 and exp035 and the gpt-5.4
 #: budget pilot; any other unregistered model is refused (install).
 #:
-#: Open, pre-existing, for an owner decision and a follow-up PR (plan update
-#: 2026-12-17, item 1): the sub-agent model is pinned for Astra only, by its
+#: The sub-agent model (plan update 2026-12-17, item 1) is pinned by a
 #: single-slug held catalog, so a spawn_agent(model=...) naming any other
-#: model is refused there ("Unknown model"). Two gaps remain, unchanged by
-#: PR-B. A Sol run's held catalog lists seven other models (gpt-5.6-terra,
-#: gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini, gpt-5.2, codex-auto-review),
-#: so a Sol parent can spawn children on them, and on list_long_context they
-#: are not booked (sub_agent_bound_usd is None). A run on these legacy
-#: models gets no gate (install returns None) and Codex's bundled catalog,
-#: so its children may name gpt-5.6-sol and others, ungated and unbooked.
-#: Neither catalog lists gpt-6-astra, so neither reaches Astra.
+#: model is refused ("Unknown model"): every Astra run through its profile's
+#: catalog (exp047_astra_fixed5, exp048_astra_head20), and the same-week Sol
+#: control exp049_sol_ctl20 through its run-level catalog
+#: (CATALOG_SOL_SINGLE_SLUG). Two gaps remain, for runs registered before
+#: them. The held Sol catalog that exp036-041 keep, byte for byte, lists
+#: seven other models (gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
+#: gpt-5.4-mini, gpt-5.2, codex-auto-review), so a parent on it can spawn
+#: children on them, and on list_long_context they are not booked
+#: (sub_agent_bound_usd is None). A run on these legacy models gets no gate
+#: (install returns None) and Codex's bundled catalog, so its children may
+#: name gpt-5.6-sol and others, ungated and unbooked. Neither catalog lists
+#: gpt-6-astra, so neither reaches Astra.
 UNGATED_LEGACY_MODELS = frozenset({"gpt-5.4"})
 #: The refused first request's input, the same 64,000 as REFUSED_REQUEST_USD.
 REFUSED_REQUEST_INPUT_TOKENS = 64_000
@@ -212,6 +234,14 @@ _NOTIFY_ITEM_EVENTS = frozenset({"item/started", "item/completed"})
 _SUB_AGENT_ITEM_TYPES = frozenset({"subAgentActivity", "collabAgentToolCall"})
 #: Collaboration tools that start no sub-agent request (CollabAgentTool values).
 _COLLAB_TOOLS_WITHOUT_REQUESTS = frozenset({"wait", "closeAgent"})
+#: The app-server notification Codex sends when a response's openai-model
+#: header names another model than the one requested (fromModel, toModel,
+#: reason). Record only: counted per attempt, never a stop, never booked.
+_NOTIFY_MODEL_REROUTED = "model/rerouted"
+#: The longest model or reason string a reroute record keeps.
+_REROUTE_TEXT_LIMIT = 80
+#: The most (from, to, reason) pairs one attempt row lists; the rest are counted.
+_REROUTE_PAIRS_LIMIT = 8
 
 
 @dataclass(frozen=True)
@@ -291,7 +321,8 @@ SOL_PROFILE = ModelProfile(
 #: loopback (test_astra_codex_loopback.py). Runnable is not registered:
 #: install() still needs a registered, approved RUNS entry; its
 #: sol_batch_grading twin is required by the registry tests and the grade
-#: preflight (approval_for), not by install(). PR-B adds neither. The window is K1's 1,050,000 (GHCP's 0.163.0
+#: preflight (approval_for), not by install(). PR-C registers exp047_astra_fixed5
+#: and exp048_astra_head20 with both, unapproved. The window is K1's 1,050,000 (GHCP's 0.163.0
 #: catalog says 872,000; the reserve 60 covers both bounds, 59.6925 and
 #: 51.282). Codex 0.147.0 bundles no gpt-6-astra entry, so bundled_window is
 #: None; the unedited 0.163.0 entry would give an app-server window of
@@ -405,6 +436,10 @@ class SolRun:
     booking_basis: str = BASIS_LIST_LONG
     #: The profile slug (PROFILES) this run's execution.codex.model must name.
     model: str = SOL_MODEL
+    #: A key of RUN_CATALOGS naming the held catalog this run hands Codex
+    #: instead of its profile's, or None (every run before exp049): the
+    #: profile's. install() checks the sha256 of whichever catalog it names.
+    catalog: str | None = None
 
     @property
     def solve_budget_usd(self) -> Decimal:
@@ -537,6 +572,66 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
     ),
+    # The gpt-6-astra plan (docs/astra-preregistration.md). Registered, NOT
+    # approved: install() refuses each before any attempt
+    # (sol_batch_run_not_approved) and the grade preflight refuses each
+    # before anything published is read. The owner approves each paid step
+    # separately, by a pull request that sets approval and every money field
+    # here and in the sol_batch_grading twin. No money field is set until
+    # then: an approved entry needs every one, an unapproved entry none
+    # (registry_problems, approval_problems).
+    #
+    # P1, exp036's five tasks in exp036's order. Solve on
+    # astra_list_20261216, judge rows and journals on
+    # tenant_observed_20261126 (the twin's booking_basis). Cap to be asked
+    # for: USD 200 = 170 solve + 30 grading; 60 per attempt (at least
+    # Astra's 59.6925 in-flight bound at the 1,050,000 window, list x 1.05),
+    # so attempts start while booked solve spend <= 110. The 2.00 narrative
+    # sits inside the 30. Each same-model sub-agent thread books 60 on top of
+    # its turn (sub_agent_bound_usd), so two threads plus a few attempts close
+    # the 110 line: a booking-rule stop. Approved separately by the owner.
+    SolRun(
+        experiment_id="exp047_astra_fixed5",
+        grading_config_name="exp047_v2_sol_max",
+        task_count=5,
+        ordered_task_ids_sha256="23ede7c52a525584acce5840f69efcb8725ed7523714f5ad92e564cbae7331cd",
+        approval=None,
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+    ),
+    # P2, the 20 frozen headroom-panel tasks in panel order. Bases as
+    # exp047. Placeholder cap USD 450 = 380 solve + 70 grading; 60 per
+    # attempt, so attempts start while booked solve spend <= 320 (about
+    # 12.31 booked per task x 20 x 1.3). Placeholder; revised after P1 as
+    # P1's booked solve per task x 20 x 1.3 + 70 + 60; approved separately
+    # by the owner.
+    SolRun(
+        experiment_id="exp048_astra_head20",
+        grading_config_name="exp048_v2_sol_max",
+        task_count=20,
+        ordered_task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
+        approval=None,
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+    ),
+    # P2's same-week Sol control: the same 20 tasks, solved by gpt-5.6-sol on
+    # Codex 0.147.0 with exp036-041's setup, on tenant_observed_20261126 as
+    # exp041. The one difference from exp036-041 in what Codex is sent: the
+    # held single-slug Sol catalog (CATALOG_SOL_SINGLE_SLUG), so the
+    # spawn_agent description lists one model and a sub-agent on any other is
+    # refused. Placeholder cap USD 200 = 130 solve + 70 grading; 30 per
+    # attempt (at least the 29.385 in-flight bound), so attempts start while
+    # booked solve spend <= 100. Placeholder; revised after P1; approved
+    # separately by the owner.
+    SolRun(
+        experiment_id="exp049_sol_ctl20",
+        grading_config_name="exp049_v2_sol_max",
+        task_count=20,
+        ordered_task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
+        approval=None,
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
+    ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
 #: names carry both, and NAME_MAX (255) leaves room for 36 characters together.
@@ -598,6 +693,9 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
             problems.append(f"{name}: {profile.slug} does not book on {run.booking_basis}")
         elif known_basis:
             solve = profile.solve_bases[run.booking_basis]
+        if run.catalog is not None and not (
+                isinstance(run.catalog, str) and RUN_CATALOGS.get(run.catalog) == run.model):
+            problems.append(f"{name}: catalog {run.catalog!r} is not a held catalog for {run.model}")
         money = (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
                  run.narrative_allowance_usd)
         if run.approval is None:
@@ -684,13 +782,19 @@ def _read_held(path: Path, sha256: str) -> bytes:
     return data
 
 
-def _held_catalog(profile: ModelProfile) -> tuple[Path, str]:
-    """The held catalog of a runnable profile, as module globals at call time.
+def _held_catalog(profile: ModelProfile, catalog: str | None = None) -> tuple[Path, str]:
+    """The held catalog a run of a runnable profile hands Codex, as module globals at call time.
 
     Read here rather than off the profile so a test that points CATALOG_PATH
-    (or ASTRA_CATALOG_PATH) at another file reaches the check; the profile's
-    own pin must still be the module's.
+    (or ASTRA_CATALOG_PATH, SOL_SINGLE_SLUG_CATALOG_PATH) at another file
+    reaches the check; the profile's own pin must still be the module's.
+    ``catalog`` None is the profile's own held catalog; otherwise it names a
+    RUN_CATALOGS entry, which must list the profile's model.
     """
+    if catalog is not None:
+        if not (isinstance(catalog, str) and RUN_CATALOGS.get(catalog) == profile.slug and profile.runnable):
+            raise SolLongContextRefused("sol_batch_catalog_unverified")
+        return SOL_SINGLE_SLUG_CATALOG_PATH, SOL_SINGLE_SLUG_CATALOG_SHA256
     if profile.slug == SOL_MODEL:
         path, sha = CATALOG_PATH, CATALOG_SHA256
     elif profile.slug == ASTRA_MODEL:
@@ -702,14 +806,25 @@ def _held_catalog(profile: ModelProfile) -> tuple[Path, str]:
     return path, sha
 
 
-def held_catalog_override(profile: ModelProfile = SOL_PROFILE) -> str:
-    """The ``-c`` override that hands Codex the profile's held 1M catalog.
+def held_catalog_relative(profile: ModelProfile = SOL_PROFILE, catalog: str | None = None) -> str:
+    """The repository path of the held catalog :func:`_held_catalog` names, as records print it."""
+    if catalog is not None:
+        _held_catalog(profile, catalog)
+        return SOL_SINGLE_SLUG_CATALOG_RELATIVE
+    return profile.catalog_relative
 
-    For Sol, byte-identical to what gpt56_pilot_wire_receipt._long_context_catalog
-    returns for the same request. That helper is not imported: it pulls in the
-    pilot's module graph and raises the pilot's own refusal.
+
+def held_catalog_override(profile: ModelProfile = SOL_PROFILE, *, catalog: str | None = None) -> str:
+    """The ``-c`` override that hands Codex the run's held 1M catalog.
+
+    For Sol on its profile's catalog, byte-identical to what
+    gpt56_pilot_wire_receipt._long_context_catalog returns for the same
+    request. That helper is not imported: it pulls in the pilot's module
+    graph and raises the pilot's own refusal. ``catalog`` names a
+    RUN_CATALOGS entry instead (exp049_sol_ctl20); its sha256 is checked the
+    same way, on every call.
     """
-    path, sha = _held_catalog(profile)
+    path, sha = _held_catalog(profile, catalog)
     try:
         _read_held(path, sha)
     except Exception:
@@ -717,7 +832,8 @@ def held_catalog_override(profile: ModelProfile = SOL_PROFILE) -> str:
     return "model_catalog_json=" + _toml_literal(str(path))
 
 
-def sol_overrides(base: Sequence[str], *, profile: ModelProfile = SOL_PROFILE) -> tuple[str, ...]:
+def sol_overrides(base: Sequence[str], *, profile: ModelProfile = SOL_PROFILE,
+                  catalog: str | None = None) -> tuple[str, ...]:
     """Append the held catalog to an override tuple that asks for Max and the profile's window.
 
     The one builder production and the loopback end-to-end check share. The
@@ -737,7 +853,7 @@ def sol_overrides(base: Sequence[str], *, profile: ModelProfile = SOL_PROFILE) -
         or any(item.startswith("model_catalog_json=") for item in items)
     ):
         raise SolLongContextRefused("sol_batch_override_drift")
-    return (*items, held_catalog_override(profile))
+    return (*items, held_catalog_override(profile, catalog=catalog))
 
 
 @dataclass(frozen=True)
@@ -748,6 +864,10 @@ class SolLongContextProviderSettings(CodexProviderSettings):
     requested pair come from the same code every other Codex run uses, and the
     result still passes core/executor.py's isinstance check.
     """
+
+    #: A RUN_CATALOGS key, or None: the profile's held catalog. A class
+    #: attribute, not a field; :class:`SolSingleSlugProviderSettings` sets it.
+    held_catalog: ClassVar[str | None] = None
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -764,16 +884,36 @@ class SolLongContextProviderSettings(CodexProviderSettings):
             raise SolLongContextRefused("sol_batch_request_drift")
 
     def config_overrides(self) -> tuple[str, ...]:
-        return sol_overrides(super().config_overrides(), profile=PROFILES[self.model])
+        return sol_overrides(super().config_overrides(), profile=PROFILES[self.model], catalog=self.held_catalog)
 
     @classmethod
-    def from_settings(cls, settings: CodexProviderSettings) -> SolLongContextProviderSettings:
+    def from_settings(cls, settings: CodexProviderSettings, *,
+                      catalog: str | None = None) -> SolLongContextProviderSettings:
+        """The run's settings with its held catalog: the profile's, or the RUN_CATALOGS entry ``catalog`` names."""
         if type(settings) is not CodexProviderSettings:
             raise SolBatchControlsRefused("sol_batch_provider_type")
-        return cls(**{
+        if catalog is None:
+            target: type[SolLongContextProviderSettings] = cls
+        elif catalog == CATALOG_SOL_SINGLE_SLUG:
+            target = SolSingleSlugProviderSettings
+        else:
+            raise SolBatchControlsRefused("sol_batch_catalog_unverified")
+        return target(**{
             field.name: getattr(settings, field.name)
             for field in dataclasses.fields(CodexProviderSettings)
         })
+
+
+@dataclass(frozen=True)
+class SolSingleSlugProviderSettings(SolLongContextProviderSettings):
+    """A Sol run on the held single-slug catalog (exp049_sol_ctl20); the same fields as its parent."""
+
+    held_catalog: ClassVar[str | None] = CATALOG_SOL_SINGLE_SLUG
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if RUN_CATALOGS.get(self.held_catalog) != self.model:
+            raise SolLongContextRefused("sol_batch_request_drift")
 
 
 # -- pricing ----------------------------------------------------------------
@@ -1479,6 +1619,9 @@ class _RequestSizes:
         self.unreadable = False
         self._sub_agent_items: set[str] = set()
         self._sub_agent_threads: set[str] = set()
+        #: model/rerouted notifications by (from, to, reason); record only.
+        self._reroutes: Counter[tuple[str, str, str | None]] = Counter()
+        self._reroutes_unreadable = 0
 
     @property
     def sub_agent_items(self) -> int:
@@ -1493,6 +1636,9 @@ class _RequestSizes:
 
     def observe(self, event: Any) -> None:
         method = getattr(event, "method", None)
+        if method == _NOTIFY_MODEL_REROUTED:
+            self._observe_reroute(getattr(event, "payload", None))
+            return
         if method in _NOTIFY_ITEM_EVENTS:
             self._observe_item(getattr(getattr(event, "payload", None), "item", None))
             return
@@ -1545,11 +1691,72 @@ class _RequestSizes:
             if isinstance(receiver, str) and receiver:
                 self._sub_agent_threads.add(receiver)
 
+    def _observe_reroute(self, payload: Any) -> None:
+        """Count one model/rerouted notification. Never raises, and touches no size field.
+
+        A raise here would reach _SizedStream's handler, which marks the
+        sizes unreadable and so moves the turn to its fallback tier; a
+        reroute is not a size, so whatever it carries is only counted.
+        """
+        try:
+            source = _reroute_text(payload, "from_model", "fromModel")
+            target = _reroute_text(payload, "to_model", "toModel")
+            if source is None or target is None:
+                self._reroutes_unreadable += 1
+                return
+            self._reroutes[(source, target, _reroute_text(payload, "reason", "reason"))] += 1
+        except Exception:  # noqa: BLE001 - record only
+            try:
+                self._reroutes_unreadable += 1
+            except Exception:  # noqa: BLE001
+                pass
+
+    def reroute_record(self, requested_slug: Any) -> dict[str, Any] | None:
+        """The attempt's model/rerouted notifications, or None when it saw none.
+
+        ``dated_form_of_requested`` marks a pair whose fromModel is the
+        requested slug and whose toModel is that slug plus a -YYYY-MM-DD date:
+        the openai-model header naming the dated form of the model asked for.
+        """
+        seen = sum(self._reroutes.values())
+        if not seen and not self._reroutes_unreadable:
+            return None
+        requested = requested_slug if isinstance(requested_slug, str) else None
+        dated = re.compile(re.escape(requested) + r"-\d{4}-\d{2}-\d{2}") if requested else None
+        pairs = sorted(self._reroutes.items(), key=lambda entry: (entry[0][0], entry[0][1], entry[0][2] or ""))
+        return {
+            "count": seen,
+            "unreadable": self._reroutes_unreadable,
+            "pairs": [{"from_model": source, "to_model": target, "reason": reason, "count": count,
+                       "dated_form_of_requested": bool(dated is not None and source == requested
+                                                       and dated.fullmatch(target))}
+                      for (source, target, reason), count in pairs[:_REROUTE_PAIRS_LIMIT]],
+            "other_pairs": max(0, len(pairs) - _REROUTE_PAIRS_LIMIT),
+        }
+
     def as_record(self) -> dict[str, Any]:
         return {"updates": self.updates, "repeats": self.repeats, "peak": self.peak,
                 "observed_sum": self.observed_sum, "unobserved_input_tokens": self.unobserved,
                 "shrank": self.shrank, "unreadable": self.unreadable,
                 "sub_agent_items": self.sub_agent_items, "sub_agent_threads": self.sub_agent_threads}
+
+
+def _reroute_text(payload: Any, snake: str, camel: str) -> str | None:
+    """One string field of a model/rerouted payload (an SDK model or a dict), cut to 80 characters."""
+    if payload is None:
+        return None
+    root = getattr(payload, "root", payload)
+    if isinstance(root, Mapping):
+        value = root.get(snake, root.get(camel))
+    else:
+        value = getattr(root, snake, None)
+        if value is None:
+            value = getattr(root, camel, None)
+    value = getattr(value, "root", value)
+    value = getattr(value, "value", value)
+    if not isinstance(value, str) or not value:
+        return None
+    return value[:_REROUTE_TEXT_LIMIT]
 
 
 class _SizedStream:
@@ -1800,6 +2007,14 @@ class SolBatchSession:
             )
         except Exception as exc:  # noqa: BLE001
             row["booking_error"] = type(exc).__name__
+        # Record only, and only when the attempt saw a model/rerouted
+        # notification: no stop, no booking, and no key otherwise.
+        try:
+            reroutes = requests.reroute_record(self.profile.slug) if requests is not None else None
+            if reroutes is not None:
+                row["model_reroutes"] = reroutes
+        except Exception:  # noqa: BLE001
+            pass
         self.attempts.append(row)
         label = f"[sol-batch] {str(key)[:8]} attempt {row.get('task_attempt')}"
         if "booking_error" in row:
@@ -2138,9 +2353,10 @@ def _install(
              "sol_batch_runner_drift")
     _require(runner.timeout == ATTEMPT_TIMEOUT_SECONDS, "sol_batch_timeout_drift")
 
-    provider = SolLongContextProviderSettings.from_settings(codex_settings)
+    provider = SolLongContextProviderSettings.from_settings(codex_settings, catalog=run.catalog)
     try:
-        held_catalog_override(profile)
+        # The catalog the run names: its profile's, or its RUN_CATALOGS entry.
+        held_catalog_override(profile, catalog=run.catalog)
     except SolLongContextRefused:
         raise SolBatchControlsRefused("sol_batch_catalog_unverified") from None
     rates = load_booking_rates(run.booking_basis)
@@ -2246,11 +2462,12 @@ def _install(
             "cache_write_rule": "max(reported, input - cached)",
             "in_flight_rule": in_flight_rule,
         }
-    catalog_path, catalog_sha = _held_catalog(profile)
+    catalog_path, catalog_sha = _held_catalog(profile, run.catalog)
+    catalog_relative = held_catalog_relative(profile, run.catalog)
     sources = {
         _STEP2_RELATIVE: _sha256_file(ROOT / _STEP2_RELATIVE),
         _THIS_RELATIVE: _sha256_file(Path(__file__).resolve()),
-        profile.catalog_relative: _sha256_file(catalog_path),
+        catalog_relative: _sha256_file(catalog_path),
     }
     # Astra's rates are not in model_price_table.json.
     if run.booking_basis in {BASIS_LIST_LONG, BASIS_TENANT_20261126}:
@@ -2258,23 +2475,34 @@ def _install(
     if isinstance(rates, SolTenantPricing):
         sources[rates.source_relative] = _sha256_file(
             TENANT_RATES_PATH if rates.basis == BASIS_TENANT_20261126 else ROOT / rates.source_relative)
-    if profile.slug == SOL_MODEL:
-        catalog: dict[str, Any] = {"path": CATALOG_RELATIVE, "sha256": CATALOG_SHA256,
+    if profile.slug == SOL_MODEL and run.catalog is not None:
+        # The run-level single-slug catalog: the held Sol entry unchanged, so
+        # the window fields are the held catalog's; it lists one model.
+        catalog: dict[str, Any] = {"path": catalog_relative, "sha256": catalog_sha,
                                    "sol_window": CATALOG_SOL_MAX_CONTEXT_WINDOW, "effective_percent": 100,
-                                   "bundled_window": CODEX_BUNDLED_SOL_CONTEXT_WINDOW}
+                                   "bundled_window": CODEX_BUNDLED_SOL_CONTEXT_WINDOW,
+                                   "slugs": [RUN_CATALOGS[run.catalog]]}
+        evidence_boundary = EVIDENCE_BOUNDARY
+    elif profile.slug == SOL_MODEL:
+        catalog = {"path": CATALOG_RELATIVE, "sha256": CATALOG_SHA256,
+                   "sol_window": CATALOG_SOL_MAX_CONTEXT_WINDOW, "effective_percent": 100,
+                   "bundled_window": CODEX_BUNDLED_SOL_CONTEXT_WINDOW}
         evidence_boundary = EVIDENCE_BOUNDARY
     else:
         catalog = {"path": profile.catalog_relative, "sha256": catalog_sha,
                    "model_window": profile.catalog_max_window, "effective_percent": 100,
                    "bundled_window": profile.bundled_window, "slugs": [profile.slug]}
         evidence_boundary = ASTRA_EVIDENCE_BOUNDARY
+    registered: dict[str, Any] = {"approval": run.approval, "task_count": run.task_count,
+                                  "ordered_task_ids_sha256": run.ordered_task_ids_sha256,
+                                  "grading_config_name": run.grading_config_name}
+    if run.catalog is not None:
+        registered["catalog"] = run.catalog
     # Never the endpoint, base_url or auth argv: this file is uploaded.
     header = {
         "schema": RECORD_SCHEMA,
         "experiment_id": experiment_id,
-        "registered_run": {"approval": run.approval, "task_count": run.task_count,
-                           "ordered_task_ids_sha256": run.ordered_task_ids_sha256,
-                           "grading_config_name": run.grading_config_name},
+        "registered_run": registered,
         "run_id": run_id,
         "condition_key": condition_key,
         "wall_timeout_minutes": wall_timeout,
@@ -2288,7 +2516,7 @@ def _install(
                       "reasoning_effort": codex_settings.reasoning_effort,
                       "model_context_window": codex_settings.model_context_window},
         "catalog": catalog,
-        "added_codex_overrides": ["model_catalog_json=" + profile.catalog_relative],
+        "added_codex_overrides": ["model_catalog_json=" + catalog_relative],
         "usd": {
             "ceiling": fmt(run.ceiling_usd),
             "grading_reserve": fmt(run.grading_reserve_usd),
@@ -2332,7 +2560,7 @@ def _install(
     if profile.slug == SOL_MODEL:
         _say(f"[sol-batch] reasoning effort {REASONING_EFFORT} (the Codex 0.147.0 catalog default "
              f"for {SOL_MODEL} is low)")
-        _say(f"[sol-batch] context window {CONTEXT_WINDOW:,} via held catalog {CATALOG_SHA256[:12]}")
+        _say(f"[sol-batch] context window {CONTEXT_WINDOW:,} via held catalog {catalog_sha[:12]}")
     else:
         _say(f"[sol-batch] reasoning effort {REASONING_EFFORT} for {profile.slug}")
         _say(f"[sol-batch] context window {profile.requested_window:,} via held catalog "

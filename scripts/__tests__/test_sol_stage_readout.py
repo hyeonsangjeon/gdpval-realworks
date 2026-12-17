@@ -480,7 +480,8 @@ def registry(monkeypatch):
             approval = dataclasses.replace(grading.EXP038_REST195, ceiling_usd=Decimal(ceiling),
                                            approved="test: the exp038 approval PR")
             monkeypatch.setattr(grading, "APPROVALS", tuple(
-                approval if entry.experiment_id == approval.experiment_id else entry for entry in grading.APPROVALS))
+                approval if _sol_batch_twin(grading, entry, approval.experiment_id) else entry
+                for entry in grading.APPROVALS))
             run = dataclasses.replace(
                 controls.RUNS["exp038_sol_rest195"], approval="test: the exp038 approval PR",
                 ceiling_usd=Decimal(ceiling), grading_reserve_usd=Decimal("500"),
@@ -504,7 +505,7 @@ def registry(monkeypatch):
             twins on another one.
             """
             run = controls.registered_run(EXP041)
-            approval = next((entry for entry in grading.APPROVALS if entry.experiment_id == EXP041), None)
+            approval = next((entry for entry in grading.APPROVALS if _sol_batch_twin(grading, entry, EXP041)), None)
             if run is None or approval is None:
                 run = controls.SolRun(
                     experiment_id=EXP041, grading_config_name=EXP041_CONFIG, task_count=len(RETRY_TEN),
@@ -529,9 +530,14 @@ def registry(monkeypatch):
                 approval = dataclasses.replace(approval, booking_basis=booking_basis)
             monkeypatch.setattr(controls, "RUNS", MappingProxyType({**controls.RUNS, run.experiment_id: run}))
             monkeypatch.setattr(grading, "APPROVALS", tuple(
-                entry for entry in grading.APPROVALS if entry.experiment_id != EXP041) + (approval,))
+                entry for entry in grading.APPROVALS if not _sol_batch_twin(grading, entry, EXP041)) + (approval,))
 
     return Registry
+
+
+def _sol_batch_twin(grading, entry, experiment_id: str) -> bool:
+    """Whether ``entry`` is the Sol batch twin of ``experiment_id`` (not a run-ordinal regrade of it)."""
+    return entry.experiment_id == experiment_id and entry.solve_seed == grading.SOLVE_SEED_SOL_BATCH
 
 
 def _write_stage(tmp_path: Path, experiment_id: str, source_hash: str, tasks: list[str], *,
@@ -679,8 +685,8 @@ def test_a_readout_keeps_each_booking_basis_apart(tmp_path, registry, monkeypatc
     run = dataclasses.replace(controls.RUNS["exp038_sol_rest195"], booking_basis=tenant)
     monkeypatch.setattr(controls, "RUNS", MappingProxyType({**controls.RUNS, run.experiment_id: run}))
     monkeypatch.setattr(grading, "APPROVALS", tuple(
-        dataclasses.replace(entry, booking_basis=tenant) if entry.experiment_id == run.experiment_id else entry
-        for entry in grading.APPROVALS))
+        dataclasses.replace(entry, booking_basis=tenant) if _sol_batch_twin(grading, entry, run.experiment_id)
+        else entry for entry in grading.APPROVALS))
     first, rest = _this_tree_hash(readout, "exp037_v2_sol_max"), _this_tree_hash(readout, "exp038_v2_sol_max")
     exp037 = _write_stage(tmp_path, "exp037_sol_first25", first, _stage_tasks("exp037_sol_first25"))
     exp038 = _write_stage(tmp_path, "exp038_sol_rest195", rest, _stage_tasks("exp038_sol_rest195"),

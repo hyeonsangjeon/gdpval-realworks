@@ -1,6 +1,7 @@
 """The registry of Sol runs: exp036 unchanged, exp037 approved at USD 700, exp038 registered only,
 its two halves exp039 and exp040 approved at USD 2,500 each, and exp041, the ten tasks those two lost
-to Azure-side failures, approved at USD 220 on the tenant basis.
+to Azure-side failures, approved at USD 220 on the tenant basis. The gpt-6-astra plan's exp047,
+exp048 and exp049 are registered only.
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.
@@ -37,6 +38,8 @@ WORKFLOW = REPO_ROOT / ".github/workflows/grade-run.yml"
 EXP036, EXP037, EXP038 = "exp036_sol_fixed5", "exp037_sol_first25", "exp038_sol_rest195"
 EXP039, EXP040 = "exp039_sol_next98", "exp040_sol_last97"
 EXP041 = "exp041_sol_retry10"
+#: The gpt-6-astra plan's runs (PR-C): registered, not approved.
+EXP047, EXP048, EXP049 = "exp047_astra_fixed5", "exp048_astra_head20", "exp049_sol_ctl20"
 #: exp037's measured solve minutes per task: the readout's mean of the last
 #: attempts (10.4) and the legs' wall clock with retries and backoff (11.0).
 #: The Sol profile carries them (ModelProfile.minutes_per_task).
@@ -69,12 +72,18 @@ def _task_ids(experiment_id: str) -> list[str]:
     return _yaml(EXPERIMENTS / f"{experiment_id}.yaml")["data"]["filter"]["task_ids"]
 
 
+def _sol_batch_approvals() -> dict:
+    """The Sol batch twins by experiment; a run-ordinal regrade shares its run's id and is left out."""
+    return {approval.experiment_id: approval for approval in grading.APPROVALS
+            if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH}
+
+
 # -- the table ------------------------------------------------------------------
 
 
 def test_the_registry_is_well_formed_and_both_sides_name_the_same_runs():
     assert controls.registry_problems() == []
-    assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041}
+    assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049}
     assert grading.approval_problems() == []
     sol_side = {approval.experiment_id: (approval.config_name, approval.ceiling_usd, approval.approved is not None)
                 for approval in grading.APPROVALS if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH}
@@ -102,8 +111,9 @@ def test_every_registered_pair_fits_the_name_budget():
         assert len(experiment_id) + len(config_name) <= controls.NAME_BUDGET_CHARACTERS == 36, experiment_id
     for run in controls.RUNS.values():
         assert run.model in controls.PROFILES, run.experiment_id
-    # The plan's Astra ids, checked before any is registered.
+    # The plan's Astra pairs sit exactly at the budget.
     assert len("exp047_astra_fixed5") + len("exp047_v2_sol_max") == 36
+    assert len("exp048_astra_head20") + len("exp048_v2_sol_max") == 36
 
 
 def test_exp036_is_registered_exactly_as_pr_799_ran_it():
@@ -158,7 +168,7 @@ HALVES_OWNER_WORDS = '"추천대로"'
 @pytest.mark.parametrize("experiment_id", [EXP039, EXP040])
 def test_each_half_of_exp038_holds_the_owner_approved_2500(experiment_id):
     run = controls.RUNS[experiment_id]
-    approval = {a.experiment_id: a for a in grading.APPROVALS}[experiment_id]
+    approval = _sol_batch_approvals()[experiment_id]
     assert run.approval.startswith("owner 2026-11-14") and HALVES_OWNER_WORDS in run.approval
     assert approval.approved.startswith("2026-11-14 owner") and HALVES_OWNER_WORDS in approval.approved
     assert "USD 2,500" in approval.approved and approval.config_name == run.grading_config_name
@@ -365,7 +375,7 @@ def _remaining_list_limit(experiment_id: str) -> Decimal:
 
 def test_exp041_holds_the_owner_approved_ceiling_on_the_tenant_basis():
     run = controls.RUNS[EXP041]
-    approval = {a.experiment_id: a for a in grading.APPROVALS}[EXP041]
+    approval = _sol_batch_approvals()[EXP041]
     assert approval is grading.EXP041_RETRY10 and approval.config_name == run.grading_config_name
     assert run.approval.startswith("owner 2026-11-26") and approval.approved.startswith("2026-11-26 owner")
     for words in EXP041_OWNER_WORDS:
@@ -449,7 +459,7 @@ def test_exp041s_header_does_not_send_its_reader_to_exp037s_reserve():
 # -- the experiment files ---------------------------------------------------------
 
 
-@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041])
+@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049])
 def test_every_registered_run_is_exp036s_setup_on_its_own_tasks(experiment_id):
     run = controls.RUNS[experiment_id]
     document = _yaml(EXPERIMENTS / f"{experiment_id}.yaml")
@@ -460,7 +470,7 @@ def test_every_registered_run_is_exp036s_setup_on_its_own_tasks(experiment_id):
     assert document["condition_a"]["prompt"] == exp033["condition_a"]["prompt"]
     assert document["condition_a"]["qa"]["enabled"] is False
     profile = controls.PROFILES[run.model]
-    assert document["condition_a"]["model"]["deployment"] == profile.slug == controls.SOL_MODEL
+    assert document["condition_a"]["model"]["deployment"] == profile.slug == run.model
     execution = document["execution"]
     assert execution["mode"] == "codex_foundry"
     assert {key: execution["codex"][key] for key in (
@@ -518,7 +528,10 @@ def test_no_experiment_yaml_names_an_unprofiled_or_ungated_model():
     assert any(path.parent != EXPERIMENTS for path in files)
     for path in files:
         name = path.relative_to(EXPERIMENTS).as_posix()
-        assert "gpt-6" not in path.read_text(encoding="utf-8").lower(), name
+        # gpt-6 text only in a top-level file registered as an Astra run.
+        astra_run = (path.parent == EXPERIMENTS and path.stem in controls.RUNS
+                     and controls.RUNS[path.stem].model == controls.ASTRA_MODEL)
+        assert astra_run or "gpt-6" not in path.read_text(encoding="utf-8").lower(), name
         document = _yaml(path)
         if not isinstance(document, dict):
             continue
@@ -547,7 +560,8 @@ def test_no_experiment_yaml_names_an_unprofiled_or_ungated_model():
                     and path.stem in controls.RUNS and controls.RUNS[path.stem].model == profile.slug), (
                 name, key, found)
     assert PINNED_MODEL_TUPLES < seen
-    assert seen - PINNED_MODEL_TUPLES == {("codex_foundry", "azure", "gpt-5.6-sol", "gpt-5.6-sol")}
+    assert seen - PINNED_MODEL_TUPLES == {("codex_foundry", "azure", "gpt-5.6-sol", "gpt-5.6-sol"),
+                                          ("codex_foundry", "azure", "gpt-6-astra", "gpt-6-astra")}
     assert seen_preprocessors == PINNED_PREPROCESSOR_TUPLES
 
 
@@ -584,7 +598,14 @@ def _with_preprocessor(document: dict, deployment: str, kind: str = "video_analy
     # Any gpt-6 text, one directory down as well.
     ("execution_envelope/exp996_probe_text.yaml", lambda: _set_deployment(
         _yaml(EXPERIMENTS / "execution_envelope/exp030_envelope_host_python_process.yaml"), "gpt-6-astra")),
-], ids=["subdir-model", "subdir-codex-pp", "top-codex-pp", "pinned-mode-pp", "subdir-gpt6"])
+    # gpt-6 text in a registered Sol run's file.
+    ("exp049_sol_ctl20.yaml", lambda: _with_description(_yaml(EXPERIMENTS / "exp049_sol_ctl20.yaml"),
+                                                         "compare with gpt-6-astra")),
+    # An unregistered top-level Astra run.
+    ("exp050_astra_ext25.yaml", lambda: _renamed(_yaml(EXPERIMENTS / "exp048_astra_head20.yaml"),
+                                                 "exp050_astra_ext25")),
+], ids=["subdir-model", "subdir-codex-pp", "top-codex-pp", "pinned-mode-pp", "subdir-gpt6", "sol-gpt6-text",
+        "unregistered-astra"])
 def test_the_model_guard_sees_every_dispatchable_file(tmp_path, monkeypatch, relative, make):
     document = make()
     root = _copied_experiments(tmp_path, monkeypatch)
@@ -596,6 +617,16 @@ def test_the_model_guard_sees_every_dispatchable_file(tmp_path, monkeypatch, rel
 
 def _set_deployment(document: dict, deployment: str) -> dict:
     document["condition_a"]["model"]["deployment"] = deployment
+    return document
+
+
+def _with_description(document: dict, text: str) -> dict:
+    document["experiment"]["description"] = text
+    return document
+
+
+def _renamed(document: dict, experiment_id: str) -> dict:
+    document["experiment"]["id"] = experiment_id
     return document
 
 
@@ -621,11 +652,12 @@ def test_each_half_fits_its_relay_legs_at_exp037s_measured_rate(experiment_id):
         assert legs >= math.ceil(1.25 * work / 170)
 
 
-@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041])
+@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049])
 def test_every_registered_config_is_the_template_and_fits_the_name_budget(monkeypatch, experiment_id):
     monkeypatch.chdir(BATCH_RUNNER)
     name = controls.RUNS[experiment_id].grading_config_name
-    assert {approval.experiment_id: approval.config_name for approval in grading.APPROVALS}[experiment_id] == name
+    assert {approval.experiment_id: approval.config_name
+            for approval in _sol_batch_approvals().values()}[experiment_id] == name
     path = f"grading_configs/{name}.yaml"
     config = _yaml(BATCH_RUNNER / path)
     template = _yaml(BATCH_RUNNER / grading.TEMPLATE)
@@ -759,6 +791,7 @@ def test_a_sol_220_grade_cannot_be_narrowed_to_a_subset(tmp_path, monkeypatch, c
     (EXP039, "exp040_v2_sol_max"), (EXP040, "exp039_v2_sol_max"), (EXP039, "exp038_v2_sol_max"),
     (EXP041, "exp040_v2_sol_max"), (EXP040, "exp041_v2_sol_max"),
     ("exp035_codex_foundry_full220", "exp037_v2_sol_max"),
+    (EXP039, "exp037_panel_r2"), (EXP036, "exp047_v2_sol_max"),
 ])
 def test_runs_and_configs_only_grade_their_own_pair(monkeypatch, experiment_id, config):
     monkeypatch.chdir(BATCH_RUNNER)

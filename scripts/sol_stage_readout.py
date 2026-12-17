@@ -93,6 +93,31 @@ refused on a retry, and its lost bookings for the graded revision), and the
 grading is every journal read. With the experiment's whole journal directory
 that is the preflight's figure for the next grade of the stage.
 
+A stage may be a Sol or a gpt-6-astra run (its registry entry's model
+profile); a union of stages of different models refuses. An Astra stage's
+solve books on astra_list_20261216 while its grading journals book on
+tenant_observed_20261126 (its sol_batch_grading twin's basis, which is what
+the journals are checked against): ``usd`` then gives ``booking_basis``
+null and ``by_basis`` each side's figures on its own basis, never a sum,
+and a projection names the basis of each side. Minutes per relay leg are
+the ``--remaining-from`` YAML's ``execution.wall_timeout``, else the
+smallest of the stages' registered watchdogs (170 for every run so far).
+
+``--measures`` (on by itself when any stage is not a Sol stage) adds a
+``measures`` key with the outcome classes of docs/astra-preregistration.md
+section 6, every one it can emit (``timeout`` there includes
+``task_deadline_exhausted``; ``unclassified`` is the cause table's
+``unclassified_failure``, ``turn_failed`` or ``execution_error``, reported
+apart and resolved by hand from the parent job log; ``model_side`` is
+content_filter + timeout + model_other; the shared cause table does not
+change) and, from the ``--controls-record EXPERIMENT_ID PATH`` files passed
+(each relay leg's sol_batch_controls_condition_a.json; passing one implies
+``--measures``), tokens per task by meter (the parent thread's: sub-agent
+threads report to no row, so ``sub_agents`` names the tasks that had any),
+the long-context share, the largest request input, the timeout share of
+attempts and the model/rerouted counts. Without it the output is what it was
+before.
+
 ``one_grader`` holds when every stage was graded by this tree's grader source
 closure with its own config (the grade's grader_source_hash equals step 8's
 hash recomputed here for that stage's registered config), the stages' configs
@@ -156,6 +181,8 @@ RULES = {
     "R4": "projected grading chunks for the remainder at most 9 of 11",
 }
 TASK_CATALOG = Path("batch-runner/experiments/execution_envelope/gdpval_task_catalog.json")
+#: sol_batch_controls.SOL_MODEL: a stage record without a model is a Sol stage.
+SOL_MODEL = "gpt-5.6-sol"
 
 
 def _batch_runner_module(name: str):
@@ -285,11 +312,21 @@ def grader_identity(experiment_id: str, grade: dict, batch_root: Path) -> dict[s
     return identity
 
 
+def sol_batch_approval(experiment_id: str):
+    """The stage's Sol batch twin in sol_batch_grading.APPROVALS, or None.
+
+    Only the SOLVE_SEED_SOL_BATCH entry: a grading-only repeat of the same
+    experiment (a run-ordinal approval) is another pair with its own ceiling.
+    """
+    grading = _batch_runner_module("sol_batch_grading")
+    return next((entry for entry in grading.APPROVALS if entry.experiment_id == experiment_id
+                 and entry.solve_seed == grading.SOLVE_SEED_SOL_BATCH), None)
+
+
 def registered_money(experiment_id: str) -> dict[str, Decimal | None]:
     """The stage's approved ceiling and narrative allowance, as the two registries hold them."""
-    grading = _batch_runner_module("sol_batch_grading")
     controls = _batch_runner_module("sol_batch_controls")
-    approval = next((entry for entry in grading.APPROVALS if entry.experiment_id == experiment_id), None)
+    approval = sol_batch_approval(experiment_id)
     run = controls.registered_run(experiment_id)
     return {"ceiling_usd": None if approval is None else approval.ceiling_usd,
             "narrative_allowance_usd": None if run is None else run.narrative_allowance_usd}
@@ -373,8 +410,13 @@ def read_stage(experiment_id: str, grade_path: Path, report_path: Path, journals
     controls = _batch_runner_module("sol_batch_controls")
     run = controls.registered_run(experiment_id)
     graded = {task["task_id"]: task for task in grade["tasks"]}
+    # Journals book on the twin approval's basis: the run's own for a Sol
+    # stage, tenant_observed_20261126 for an Astra stage whose solve books
+    # on astra_list_20261216.
+    approval = sol_batch_approval(experiment_id)
+    grading_basis = run.booking_basis if approval is None else approval.booking_basis
     grading_usd, unattributed, journal_names = journal_usd(journals, (experiment_id, run.grading_config_name),
-                                                         run.booking_basis)
+                                                         grading_basis)
     if any(not task.get("error") or (task.get("judge_call_count") or 0) > 0 for task in grade["tasks"]):
         if not journal_names:
             raise SystemExit(f"{journals} holds no combined USD journal, yet {grade_path} judged tasks; "
@@ -406,8 +448,13 @@ def read_stage(experiment_id: str, grade_path: Path, report_path: Path, journals
         "lost_booking_usd": sum(lost.values(), Decimal(0)),
         "grading_usd": grading_total,
         "grading_unattributed_usd": unattributed,
-        # The rates every figure of the stage was booked at (sol_batch_controls.BOOKING_BASES).
+        # The rates every figure of the stage was booked at (sol_batch_controls.BOOKING_BASES):
+        # the solve's, and the grading journals' (the same for every Sol stage).
         "booking_basis": run.booking_basis,
+        "grading_booking_basis": grading_basis,
+        # The model profile's slug: a union of stages of two models is refused.
+        "model": getattr(controls.profile_for_model(run.model), "slug", run.model),
+        "wall_timeout_minutes": run.wall_timeout_minutes,
         **registered_money(experiment_id),
     }
     rows = []
@@ -513,6 +560,19 @@ def remaining_from(repo_root: Path, experiment_id: str, moved: list[str]) -> tup
     return len(tasks), sum(items[task] for task in tasks), tasks
 
 
+def _leg_minutes(repo_root: Path, remaining_from_id: str | None, records: list[dict]) -> int:
+    """Minutes per relay leg: the next stage's own watchdog, else the stages' smallest; LEG_MINUTES by default."""
+    if remaining_from_id is not None:
+        import yaml
+
+        experiment = yaml.safe_load((repo_root / "batch-runner/experiments" / f"{remaining_from_id}.yaml")
+                                    .read_text(encoding="utf-8"))
+        minutes = ((experiment or {}).get("execution") or {}).get("wall_timeout")
+        if type(minutes) is int and minutes > 0:
+            return minutes
+    return min((record.get("wall_timeout_minutes") or LEG_MINUTES for record in records), default=LEG_MINUTES)
+
+
 def _stage_records(rows: list[dict]) -> list[dict]:
     """Each stage's shared record, in the order its rows first appear."""
     records: dict[str, dict] = {}
@@ -553,8 +613,50 @@ def _usd_figures(records: list[dict], rows: list[dict]) -> dict[str, float | Non
             "grading_per_judged_item": None if per_item is None else round(per_item, 4)}
 
 
+_SOLVE_FIGURES = ("solve", "solve_per_task_mean", "solve_per_task_max")
+_GRADING_FIGURES = ("grading", "grading_unattributed", "grading_per_judged_item")
+
+
+def _grading_basis(record: dict) -> str:
+    """The basis the stage's grading journals booked on; its solve basis unless they differ."""
+    return record.get("grading_booking_basis") or record["booking_basis"]
+
+
+def _split_bases(records: list[dict]) -> bool:
+    """Whether any stage's solve and grading book on different bases (an Astra stage)."""
+    return any(_grading_basis(record) != record["booking_basis"] for record in records)
+
+
+def _usd_by_side(records: list[dict], rows: list[dict]) -> dict[str, Any]:
+    """``usd`` when solve and grading book on different bases: each side on its own basis, no sum.
+
+    ``by_basis`` gives every basis either side booked on, with the solve
+    figures of the stages whose solve booked on it and the grading figures
+    of the stages whose journals did; a side with no stage on that basis is
+    null.
+    """
+    bases = sorted({record["booking_basis"] for record in records} | {_grading_basis(record) for record in records})
+    by_basis = {}
+    for basis in bases:
+        solve_records = [record for record in records if record["booking_basis"] == basis]
+        grading_records = [record for record in records if _grading_basis(record) == basis]
+        solve_stages = {record["stage"] for record in solve_records}
+        grading_stages = {record["stage"] for record in grading_records}
+        solve = _usd_figures(solve_records, [row for row in rows if row["stage"] in solve_stages])
+        grading = _usd_figures(grading_records, [row for row in rows if row["stage"] in grading_stages])
+        by_basis[basis] = {
+            "solve_stages": [record["stage"] for record in solve_records],
+            "grading_stages": [record["stage"] for record in grading_records],
+            **{field: solve[field] if solve_records else None for field in _SOLVE_FIGURES},
+            **{field: grading[field] if grading_records else None for field in _GRADING_FIGURES},
+        }
+    return {"booking_basis": None, **{field: None for field in _usd_figures([], [])}, "by_basis": by_basis}
+
+
 def _usd(records: list[dict], rows: list[dict], bases: list[str]) -> dict[str, Any]:
     """``usd``: one basis's sums, or, with several, each basis's apart and no sum across them."""
+    if _split_bases(records):
+        return _usd_by_side(records, rows)
     if len(bases) <= 1:
         return {"booking_basis": bases[0] if bases else None, **_usd_figures(records, rows)}
     basis_of = {record["stage"]: record["booking_basis"] for record in records}
@@ -568,7 +670,8 @@ def _usd(records: list[dict], rows: list[dict], bases: list[str]) -> dict[str, A
 
 def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, remaining_items: int | None,
               rerun: list[str] | None = None, stages: list[dict] | None = None,
-              retried: list[dict[str, str]] | None = None, retry_stages: frozenset[str] = frozenset()) -> dict:
+              retried: list[dict[str, str]] | None = None, retry_stages: frozenset[str] = frozenset(),
+              leg_minutes: int | None = None, measures: dict[str, Any] | None = None) -> dict:
     """The readout. ``remaining_tasks``/``remaining_items`` None: nothing is projected, R3 and R4 are None.
 
     A projection needs a sample. With no attempted task the solve figures
@@ -583,14 +686,22 @@ def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, r
     stages' USD-gate rows are not listed as moved.
     """
     records = _stage_records(rows) if stages is None else stages
+    models = sorted({record.get("model") or SOL_MODEL for record in records})
+    if len(models) > 1:
+        raise SystemExit("stages of different models: " + ", ".join(
+            f"{record['stage']} ({record.get('model') or SOL_MODEL})" for record in records))
     # USD booked at different rates is not one unit; adding it up would read
     # as one figure what is two.
     bases = sorted({record["booking_basis"] for record in records})
+    grading_bases = sorted({_grading_basis(record) for record in records})
     projected = remaining_tasks is not None and remaining_items is not None
-    if projected and len(bases) > 1:
+    if projected and (len(bases) > 1 or len(grading_bases) > 1):
         raise SystemExit("a projection samples one basis's money; stages booked on different bases cannot be "
                          "projected together: " + ", ".join(
                              f"{record['stage']} ({record['booking_basis']})" for record in records))
+    if leg_minutes is None:
+        leg_minutes = min((record.get("wall_timeout_minutes") or LEG_MINUTES for record in records),
+                          default=LEG_MINUTES)
     judged = [row for row in rows if row["cause"] == "judged"]
     # Never attempted: on the fixed denominator at 0, but not a sample of what
     # an attempt costs or takes.
@@ -615,7 +726,7 @@ def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, r
     grade_seconds_per_item = sum(row["grading_seconds"] for row in judged) / judged_items if judged_items else None
     legs = chunks = None
     if solve_sampled:
-        legs = math.ceil(remaining_tasks * mean_minutes / LEG_MINUTES) if remaining_tasks else 0
+        legs = math.ceil(remaining_tasks * mean_minutes / leg_minutes) if remaining_tasks else 0
     if grading_sampled:
         chunks = (math.ceil(remaining_items * judged_share * grade_seconds_per_item / CHUNK_SECONDS)
                   if remaining_items else 0)
@@ -657,6 +768,10 @@ def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, r
             "solve_legs": legs, "grading_chunks": chunks,
         },
     }
+    if _split_bases(records):
+        # Each projected figure is in the basis its side books on.
+        summary["projection"]["solve_booking_basis"] = bases[0]
+        summary["projection"]["grading_booking_basis"] = grading_bases[0]
     if retry_stages:
         summary["retried_after_infrastructure_or_unclassified_zero"] = list(retried or [])
     # The harness's own refusals are not the model's: counted as infrastructure.
@@ -669,7 +784,195 @@ def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, r
         "R3": None if legs is None else legs <= MAX_LEGS - 2,
         "R4": None if chunks is None else chunks <= MAX_CHUNKS - 2,
     }
+    if measures is not None or models != [SOL_MODEL]:
+        summary["measures"] = stage_measures(rows, records, measures or {}, leg_minutes)
     return summary
+
+
+# -- measures (the gpt-6-astra pre-registration's per-stage figures) ------------
+
+#: The pre-registered timeout class (docs/astra-preregistration.md): a turn
+#: past its wall clock, or a task whose deadline ran out after its attempts.
+#: Only the measures use it; the shared cause table is unchanged.
+TIMEOUT_CATEGORIES = frozenset({"timeout", "task_deadline_exhausted"})
+ATTEMPT_BUDGET_CATEGORIES = frozenset({"task_attempt_budget_exhausted"})
+OUTCOME_CLASSES = ("judged", "content_filter", "timeout", "task_attempt_budget_exhausted", "azure_side",
+                   "unclassified", "grader_side", "harness_gate", "model_other")
+#: The pre-registered model-side count. ``unclassified`` rows are resolved by
+#: hand from the parent job log (docs/astra-preregistration.md section 6);
+#: the readout reports them apart and never adds them here.
+MODEL_SIDE_CLASSES = ("content_filter", "timeout", "model_other")
+#: Token meters per task, from the controls records' attempt rows.
+METERS = ("uncached_input", "cached_input", "output", "reasoning", "reported_cache_write")
+
+
+def outcome_class(row: dict) -> str:
+    """The pre-registered outcome class of one readout row."""
+    cause = row["cause"]
+    category = row.get("error_category")
+    if cause == "judged":
+        return "judged"
+    if cause in ("grader_refusal", "grader_other"):
+        return "grader_side"
+    if cause == "content_filter":
+        return "content_filter"
+    if category in TIMEOUT_CATEGORIES:
+        return "timeout"
+    if category in ATTEMPT_BUDGET_CATEGORIES:
+        return "task_attempt_budget_exhausted"
+    if cause == "infrastructure":
+        return "azure_side"
+    if cause == "unclassified_failure":
+        return "unclassified"
+    if cause in CAUSES.NOT_ATTEMPTED:
+        return "harness_gate"
+    return "model_other"
+
+
+def _distribution(values: list[int]) -> dict[str, Any]:
+    if not values:
+        return {"tasks": 0, "mean": None, "p50": None, "p95": None, "max": None, "sum": 0}
+    ordered = sorted(values)
+    return {"tasks": len(ordered), "mean": round(statistics.mean(ordered), 1),
+            "p50": ordered[min(len(ordered) - 1, int(0.50 * len(ordered)))],
+            "p95": ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))],
+            "max": ordered[-1], "sum": sum(ordered)}
+
+
+def _count(value: Any) -> int | None:
+    return value if type(value) is int and value >= 0 else None
+
+
+def _short_limit(basis: str) -> int | None:
+    """The basis's short-tier bound in request input tokens, or None where it has no short tier."""
+    controls = _batch_runner_module("sol_batch_controls")
+    rates = controls.load_booking_rates(basis)
+    return getattr(rates, "short_through_input_tokens", None)
+
+
+def read_controls_records(pairs: list[tuple[str, str]]) -> dict[str, list[dict]]:
+    """``--controls-record`` files (one per relay leg), their admitted attempt rows by stage."""
+    rows: dict[str, list[dict]] = defaultdict(list)
+    for experiment_id, path in pairs:
+        record = json.loads(Path(path).read_text(encoding="utf-8"))
+        header = record.get("header") or {}
+        if header.get("experiment_id") != experiment_id:
+            raise SystemExit(f"{path} is not a sol_batch_controls record of {experiment_id}")
+        rows[experiment_id] += [row for row in record.get("attempts") or []
+                                if isinstance(row, dict) and row.get("admitted") is True]
+    return dict(rows)
+
+
+def stage_measures(rows: list[dict], records: list[dict], attempts: dict[str, list[dict]],
+                   leg_minutes: int) -> dict[str, Any]:
+    """Outcome classes, tokens by meter, long-context share, request peaks, timeouts and reroutes.
+
+    The outcome classes come from the readout rows. Everything else comes
+    from the parent attempt rows of the sol_batch_controls records passed;
+    with none passed those figures are null. Sub-agent threads report their
+    usage to no row, so tokens per task are the parent thread's, a lower
+    bound for a task with a sub-agent thread: ``sub_agents`` names those
+    tasks and their thread count (each row's ``request_sizes``).
+    """
+    classes = Counter(outcome_class(row) for row in rows)
+    outcome = {name: classes.get(name, 0) for name in OUTCOME_CLASSES}
+    outcome["model_side"] = sum(outcome[name] for name in MODEL_SIDE_CLASSES)
+    outcome["tasks"] = len(rows)
+    outcome["attempted"] = sum(1 for row in rows if row["cause"] not in CAUSES.NOT_ATTEMPTED)
+    stages = [record["stage"] for record in records]
+    measured = {stage: attempts[stage] for stage in stages if stage in attempts}
+    measures: dict[str, Any] = {
+        "model": (records[0].get("model") or SOL_MODEL) if records else None,
+        "leg_minutes": leg_minutes,
+        "outcome_classes": outcome,
+        "controls_records": sorted(measured),
+        "tokens_per_task": None, "long_context": None, "max_request_input_tokens": None,
+        "timeouts": None, "model_reroutes": None, "sub_agents": None,
+        "tokens_scope": "parent_thread",
+    }
+    if not measured:
+        return measures
+    per_task: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: {meter: 0 for meter in METERS})
+    sized_long = sized_short = unsized = 0
+    uncached_long = uncached_all = 0
+    peak: int | None = None
+    unobserved: int | None = None
+    attempts_seen = timeouts = 0
+    reroutes = 0
+    unreadable = 0
+    pairs: Counter[tuple[str, str, Any, bool]] = Counter()
+    threads: Counter[tuple[str, str]] = Counter()
+    unsized_threads = 0
+    for stage, stage_rows in measured.items():
+        record = next(entry for entry in records if entry["stage"] == stage)
+        limit = _short_limit(record["booking_basis"])
+        for row in stage_rows:
+            attempts_seen += 1
+            if row.get("error_category") in TIMEOUT_CATEGORIES:
+                timeouts += 1
+            totals = per_task[(stage, str(row.get("task_id")))]
+            inputs = _count(row.get("input_tokens")) or 0
+            cached = _count(row.get("cached_input_tokens")) or 0
+            uncached = max(0, inputs - cached)
+            totals["uncached_input"] += uncached
+            totals["cached_input"] += cached
+            totals["output"] += _count(row.get("output_tokens")) or 0
+            totals["reasoning"] += _count(row.get("reasoning_tokens")) or 0
+            totals["reported_cache_write"] += _count(row.get("reported_cache_write_tokens")) or 0
+            uncached_all += uncached
+            size = _count(row.get("tier_request_input_tokens"))
+            if size is None or limit is None:
+                unsized += 1
+            elif size > limit:
+                sized_long += 1
+                uncached_long += uncached
+            else:
+                sized_short += 1
+            sizes = row.get("request_sizes") if isinstance(row.get("request_sizes"), dict) else {}
+            row_peak = _count(sizes.get("peak"))
+            if row_peak is not None:
+                peak = row_peak if peak is None else max(peak, row_peak)
+            row_threads = _count(sizes.get("sub_agent_threads"))
+            if row_threads is None:
+                unsized_threads += 1
+            elif row_threads:
+                threads[(stage, str(row.get("task_id")))] += row_threads
+            row_unobserved = _count(sizes.get("unobserved_input_tokens"))
+            if row_unobserved is not None:
+                unobserved = row_unobserved if unobserved is None else max(unobserved, row_unobserved)
+            seen = row.get("model_reroutes")
+            if isinstance(seen, dict):
+                reroutes += _count(seen.get("count")) or 0
+                unreadable += _count(seen.get("unreadable")) or 0
+                for pair in seen.get("pairs") or []:
+                    if isinstance(pair, dict):
+                        pairs[(str(pair.get("from_model")), str(pair.get("to_model")), pair.get("reason"),
+                               pair.get("dated_form_of_requested") is True)] += _count(pair.get("count")) or 0
+    tasks = list(per_task.values())
+    measures["tokens_per_task"] = {meter: _distribution([task[meter] for task in tasks]) for meter in METERS}
+    measures["sub_agents"] = {
+        "tasks_with_threads": len(threads), "threads": sum(threads.values()),
+        "rows_without_thread_count": unsized_threads,
+        "tasks": [{"stage": stage, "task_id": task_id, "threads": count}
+                  for (stage, task_id), count in sorted(threads.items())],
+    }
+    measures["long_context"] = {
+        "short_tier_through_request_input_tokens": {record["stage"]: _short_limit(record["booking_basis"])
+                                                    for record in records if record["stage"] in measured},
+        "sized_long_turns": sized_long, "sized_short_turns": sized_short, "unsized_turns": unsized,
+        "uncached_input_share_in_long_turns": round(uncached_long / uncached_all, 4) if uncached_all else None,
+    }
+    measures["max_request_input_tokens"] = {"peak": peak, "unobserved_input_tokens_bound": unobserved}
+    measures["timeouts"] = {"attempts": attempts_seen, "timeouts": timeouts,
+                            "share": round(timeouts / attempts_seen, 4) if attempts_seen else None}
+    measures["model_reroutes"] = {
+        "count": reroutes, "unreadable": unreadable,
+        "not_dated_form_of_requested": sum(count for key, count in pairs.items() if not key[3]),
+        "pairs": [{"from_model": source, "to_model": target, "reason": reason, "dated_form_of_requested": dated,
+                   "count": count} for (source, target, reason, dated), count in sorted(
+                       pairs.items(), key=lambda entry: (entry[0][0], entry[0][1], str(entry[0][2])))],
+    }
+    return measures
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -691,6 +994,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--retry-stage", action="append", default=[], metavar="EXPERIMENT_ID",
                         help="this --stage, passed after the stages it retries, replaces their infrastructure "
                              "and unclassified_failure zeros, and nothing else")
+    parser.add_argument("--measures", action="store_true",
+                        help="add the pre-registered measures (always on when a stage is not a Sol stage)")
+    parser.add_argument("--controls-record", nargs=2, action="append", default=[],
+                        metavar=("EXPERIMENT_ID", "PATH"),
+                        help="a relay leg's sol_batch_controls_condition_a.json, for the measures; one per leg")
     args = parser.parse_args(argv)
     passed = [experiment_id for experiment_id, _grade, _report in args.stage]
     for experiment_id in args.retry_stage:
@@ -721,8 +1029,13 @@ def main(argv: list[str] | None = None) -> int:
         moved = moved_by_usd_gate(rows, retry_stages)
         remaining_tasks, remaining_items, task_ids = remaining_from(repo_root, args.remaining_from, moved)
         remaining = {"experiment_id": args.remaining_from, "task_ids": task_ids}
+    for experiment_id, _path in args.controls_record:
+        if experiment_id not in passed:
+            parser.error(f"--controls-record {experiment_id} is not passed with --stage")
+    measures = read_controls_records(args.controls_record) if (args.measures or args.controls_record) else None
     summary = summarise(rows, args.denominator or len(rows), remaining_tasks, remaining_items, rerun, stages,
-                        retried, retry_stages)
+                        retried, retry_stages, leg_minutes=_leg_minutes(repo_root, args.remaining_from, stages),
+                        measures=measures)
     if remaining:
         summary["projection"]["remaining_from"] = remaining["experiment_id"]
     tasks = [{key: value for key, value in row.items() if key != "stage_record"} for row in rows]

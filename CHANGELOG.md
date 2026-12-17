@@ -11,6 +11,19 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Added
+
+- 2026-12-17: Registered, not approved: exp047_astra_fixed5, exp048_astra_head20, exp049_sol_ctl20 and
+  four panel regrades of exp042's Sol parts (run ordinal 2); the held Sol single-slug catalog with a
+  run-level catalog choice; a record-only model/rerouted count per attempt;
+  docs/astra-preregistration.md. `sol_batch_grading.Approval.run_ordinal` lets a grading-only repeat
+  of an experiment register its own ceiling, with its journals under
+  `data/grades/_combined_usd/<slug>/_repeats/run-NNN/`, and the experiment's other approvals never
+  grade at that ordinal; `scripts/sol_stage_readout.py` reads an Astra stage (grading journals on the
+  twin approval's basis, per-side `by_basis`) and gains `--measures` (every pre-registered outcome
+  class, parent-thread tokens per task and the tasks with sub-agent threads) and `--controls-record`. Nothing here approves or dispatches a paid step; exp036-exp041's settings,
+  request plans and readouts are unchanged.
+
 ### Changed
 
 - 2026-12-16: The grade page's "Scores" badges show a trial score as a short number. They printed

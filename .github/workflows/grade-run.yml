@@ -713,7 +713,8 @@ jobs:
             --experiment "$GRADE_EXPERIMENT_YAML" \
             --config "grading_configs/$GRADE_CONFIG" \
             --inference-revision "$GRADE_INFERENCE_REVISION" \
-            --shard-count "$GRADE_SHARD_COUNT"
+            --shard-count "$GRADE_SHARD_COUNT" \
+            --run-ordinal "$GRADE_RUN_ORDINAL"
 
       # The paid job runs this only when the config needs the Office renderer.
       # Here it is unconditional and deliberately so: a free dry run is the
@@ -1163,7 +1164,8 @@ jobs:
             --experiment "$GRADE_EXPERIMENT_YAML" \
             --config "grading_configs/$GRADE_CONFIG" \
             --inference-revision "$GRADE_INFERENCE_REVISION" \
-            --shard-count "$GRADE_SHARD_COUNT"
+            --shard-count "$GRADE_SHARD_COUNT" \
+            --run-ordinal "$GRADE_RUN_ORDINAL"
 
       - name: Validate Azure OIDC identity before remote access
         if: inputs.dry_run != true
@@ -1479,6 +1481,16 @@ jobs:
         run: |
           set -euo pipefail
           JOURNAL="data/grades/_combined_usd/${GRADE_EXPERIMENT_SLUG}/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.combined_usd.jsonl"
+          # A grading-only repeat approval (sol_batch_grading Approval.run_ordinal)
+          # keeps its journals under _repeats/run-NNN; the approval, not the
+          # dispatch, decides where, so exactly one of the two paths exists.
+          if (( 10#$GRADE_RUN_ORDINAL > 1 )); then
+            REPEAT_JOURNAL="data/grades/_combined_usd/${GRADE_EXPERIMENT_SLUG}/_repeats/$(printf 'run-%03d' "$((10#$GRADE_RUN_ORDINAL))")/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.combined_usd.jsonl"
+            if [[ -f "$REPEAT_JOURNAL" ]]; then
+              [[ -f "$JOURNAL" ]] && { echo "::error::this run opened two combined USD journals"; exit 1; }
+              JOURNAL="$REPEAT_JOURNAL"
+            fi
+          fi
           if [[ ! -f "$JOURNAL" ]]; then
             echo "[combined-usd] this run opened no journal; nothing to record"
             exit 0
