@@ -11,6 +11,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- 2026-12-18: The native response capture keeps the served model when Foundry's `x-ratelimit-key`
+  header carries the deployment name. P0's first Astra attempt (run 50170532159) got a complete
+  HTTP 200 answer, but that header's value was used to redact every recorded string, the response
+  model read `[REDACTED]`, and the capture stopped the turn on `served_model_unverified` before
+  the tool probe. A response-header value that is exactly an accepted served-model name is no
+  longer a redaction secret; the header is still written as `[REDACTED]`. Recorded in
+  docs/astra-preregistration-amendment-1.md.
+
 ### Added
 
 - 2026-12-17: Registered, not approved: exp047_astra_fixed5, exp048_astra_head20, exp049_sol_ctl20 and
