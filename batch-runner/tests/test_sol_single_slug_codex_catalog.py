@@ -140,12 +140,14 @@ def _panel() -> list[str]:
 
 
 def _approve_exp049(monkeypatch) -> controls.SolRun:
-    """exp049 with the placeholder money approved, in a test-local registry only."""
+    """exp049 at its approved money (2026-12-18), under a test-local approval string."""
     _patch_run(monkeypatch, EXP049, approval="test: a would-be approval", ceiling_usd=Decimal("200"),
                grading_reserve_usd=Decimal("70"), attempt_reserve_usd=Decimal("30"),
                narrative_allowance_usd=Decimal("2.00"))
     assert controls.registry_problems() == []
-    return controls.RUNS[EXP049]
+    run = controls.RUNS[EXP049]
+    assert run.approval == "test: a would-be approval"
+    return run
 
 
 def test_exp049_installs_with_the_single_slug_catalog(tmp_path, monkeypatch, unit_runner, ledgers):

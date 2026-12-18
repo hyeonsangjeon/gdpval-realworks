@@ -37,7 +37,8 @@ experiments instead, :data:`EXP039_NEXT98` and :data:`EXP040_LAST97` (approved
 Azure-side failures, solved and graded once more under one USD 220 ceiling on
 the tenant_observed_20261126 basis.
 
-The gpt-6-astra plan registers seven more pairs, none approved: the two
+The gpt-6-astra plan registers seven more pairs, each approved 2026-12-18
+(exp047 for P1, the other six for P2): the two
 Astra runs (:data:`EXP047_ASTRA_FIXED5`, :data:`EXP048_ASTRA_HEAD20`), whose
 solve books on astra_list_20261216 (``solve_booking_basis``) and whose judge
 rows book on tenant_observed_20261126; their same-week Sol control
@@ -278,11 +279,11 @@ EXP041_RETRY10 = Approval(
               " 1,025.87) are at the list meter, and 220 x 22.50 / 5.25 = 942.86 <= 947.32"),
     booking_basis=BASIS_TENANT_20261126,
 )
-#: The gpt-6-astra plan (docs/astra-preregistration.md): registered, not
-#: approved. The owner approves each paid step separately, by a pull request
-#: that sets ``approved`` and ``ceiling_usd`` here and the money fields of the
-#: twin in sol_batch_controls.RUNS. Caps named below are placeholders until
-#: then; the plan revises the P2 ones after P1.
+#: The gpt-6-astra plan (docs/astra-preregistration.md): registered
+#: unapproved by PR-C. The owner approved each paid step separately, by a
+#: pull request that set ``approved`` and ``ceiling_usd`` here and the money
+#: fields of the twin in sol_batch_controls.RUNS; the plan revised the P2
+#: caps after P1 (docs/astra-preregistration-amendment-3.md).
 #:
 #: P1 (exp036's five tasks on gpt-6-astra): the solve books on
 #: astra_list_20261216, judge rows and journals on tenant_observed_20261126.
@@ -301,32 +302,35 @@ EXP047_ASTRA_FIXED5 = Approval(
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )
-#: P2 Astra (the 20 frozen panel tasks). Placeholder USD 450 (70 / 60 /
-#: admit <= 320); revised after P1.
+#: P2 Astra (the 20 frozen panel tasks). Registered at a placeholder USD
+#: 450; revised after P1 and approved 2026-12-18: USD 225 (70 grading
+#: reserve, 60 attempt reserve, admit while booked solve <= 95).
 EXP048_ASTRA_HEAD20 = Approval(
     experiment_id="exp048_astra_head20",
     config_name="exp048_v2_sol_max",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("225"),
     solve_seed=SOLVE_SEED_SOL_BATCH,
     exclusive_experiment=True,
     inference_revision=None,
     task_ids_sha256=None,
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, solve the 20 panel tasks on gpt-6-astra and grade"
+              " them; USD 225 for the solve and its grade together"),
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )
 #: P2 same-week Sol control (the same 20 tasks, the held single-slug Sol
 #: catalog), solve and judge on tenant_observed_20261126 as exp041.
-#: Placeholder USD 200 (70 / 30 / admit <= 100); revised after P1.
+#: Approved 2026-12-18 at its registered USD 200 (70 / 30 / admit <= 100).
 EXP049_SOL_CTL20 = Approval(
     experiment_id="exp049_sol_ctl20",
     config_name="exp049_v2_sol_max",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("200"),
     solve_seed=SOLVE_SEED_SOL_BATCH,
     exclusive_experiment=True,
     inference_revision=None,
     task_ids_sha256=None,
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, the same-week Sol control: solve the 20 panel"
+              " tasks on gpt-5.6-sol and grade them; USD 200 for the solve and its grade together"),
     booking_basis=BASIS_TENANT_20261126,
 )
 #: P2's Sol regrade: exp042's existing Sol outputs for the 20 panel tasks,
@@ -335,54 +339,58 @@ EXP049_SOL_CTL20 = Approval(
 #: holds (in its own upload order; exp041's retry replaces exp039's
 #: 46b34f78, as in the composite). Each grades into
 #: data/grades/_diagnostic/<ordered sha>/_repeats/run-002/ and never replaces
-#: the published grade. Placeholder total USD 100, split USD 10 each plus 60
-#: by catalogue rubric items (76 / 378 / 470 / 53 of 977), largest
-#: remainder: 15 / 33 / 39 / 13; revised after P1.
+#: the published grade. USD 100 in all, split USD 10 each plus 60 by
+#: catalogue rubric items (76 / 378 / 470 / 53 of 977), largest remainder:
+#: 15 / 33 / 39 / 13; approved 2026-12-18 at these registered figures.
 EXP037_PANEL_R2 = Approval(
     experiment_id="exp037_sol_first25",
     config_name="exp037_panel_r2",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("15"),
     solve_seed=SOLVE_SEED_NONE,
     exclusive_experiment=False,
     inference_revision="a996421bd618fbc3ccb200b9486423c6be91de4f",
     task_ids_sha256="0da865d6d10ce9c3e2a505d9a221f3d609cf4bfb4e5a1fe4d9f99fcf45f7c27e",
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, regrade exp037_sol_first25's 2 panel tasks at run"
+              " ordinal 2; USD 15 of the regrades' USD 100"),
     booking_basis=BASIS_TENANT_20261126,
     run_ordinal=2,
 )
 EXP039_PANEL_R2 = Approval(
     experiment_id="exp039_sol_next98",
     config_name="exp039_panel_r2",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("33"),
     solve_seed=SOLVE_SEED_NONE,
     exclusive_experiment=False,
     inference_revision="ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06",
     task_ids_sha256="fd9233db152d2fa31ad6a6cb75454b9c97b72b4fa8259dbae1a1b1f590498cb8",
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, regrade exp039_sol_next98's 7 panel tasks at run"
+              " ordinal 2; USD 33 of the regrades' USD 100"),
     booking_basis=BASIS_TENANT_20261126,
     run_ordinal=2,
 )
 EXP040_PANEL_R2 = Approval(
     experiment_id="exp040_sol_last97",
     config_name="exp040_panel_r2",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("39"),
     solve_seed=SOLVE_SEED_NONE,
     exclusive_experiment=False,
     inference_revision="e8048ec75f0c582bce29c0f7263c76e6926bbbc9",
     task_ids_sha256="705397470d3e2c673e83a3dca6caa28baaba0565011372b5134b4291cad20aea",
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, regrade exp040_sol_last97's 10 panel tasks at run"
+              " ordinal 2; USD 39 of the regrades' USD 100"),
     booking_basis=BASIS_TENANT_20261126,
     run_ordinal=2,
 )
 EXP041_PANEL_R2 = Approval(
     experiment_id="exp041_sol_retry10",
     config_name="exp041_panel_r2",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("13"),
     solve_seed=SOLVE_SEED_NONE,
     exclusive_experiment=False,
     inference_revision="08ac4b300b78c0c7f56a20a23d3e6746adacf377",
     task_ids_sha256="f81b7bc2b0268c1d015aa5859f4478fe9dfae63073b9c710c86703063ce91c75",
-    approved=None,
+    approved=("2026-12-18 owner (\"보내\", 17:49 UTC): P2, regrade exp041_sol_retry10's 1 panel task at run"
+              " ordinal 2; USD 13 of the regrades' USD 100"),
     booking_basis=BASIS_TENANT_20261126,
     run_ordinal=2,
 )

@@ -1,0 +1,377 @@
+{
+ "remaining_task_ids": [
+  "b7a5912e-0e63-41f5-8c22-9cdb8f46ab01",
+  "1752cb53-5983-46b6-92ee-58ac85a11283",
+  "a46d5cd2-55fe-48fa-a4c6-6aaf6b9991b5",
+  "90edba97-74f0-425a-8ff6-8b93182eb7cb",
+  "be830ca0-b352-4658-a5bd-57139d6780ba",
+  "b1a79ce1-86b0-41fb-97dc-9206dfd7b044",
+  "76d10872-9ffa-4ede-83ee-e0f1ec5e2b8d",
+  "0ec25916-1b5c-4bfe-93d3-4e103d860f3a",
+  "46b34f78-6c06-4416-87e2-77b6d8b20ce9",
+  "ce864f41-8584-49ba-b24f-9c9104b47bf0",
+  "b39a5aa7-cd1b-47ad-b249-90afd22f8f21",
+  "ab81b076-e5d8-473a-9bdb-7ea7c38f6ebc",
+  "bf68f2ad-eac5-490a-adec-d847eb45bd6f",
+  "4de6a529-4f61-41a1-b2dc-64951ba03457",
+  "6a900a40-8d2b-4064-a5b1-13a60bc173d8",
+  "6974adea-8326-43fa-8187-2724b15d9546",
+  "ee09d943-5a11-430a-b7a2-971b4e9b01b5",
+  "045aba2e-4093-42aa-ab7f-159cc538278c",
+  "575f8679-b4c1-47a2-8e96-d570d4ed9269",
+  "19403010-3e5c-494e-a6d3-13594e99f6af"
+ ],
+ "rules": {
+  "R1": "no grader refusal (selection_error) among tasks that left files",
+  "R2": "infrastructure (sol_gate refusals included) plus unclassified losses at most 2 of 25 (8%)",
+  "R3": "projected solve legs for the remainder at most 9 of 11",
+  "R4": "projected grading chunks for the remainder at most 9 of 11"
+ },
+ "summary": {
+  "denominator": 5,
+  "file_habits": {
+   "email_files": 1,
+   "helper_files": 0,
+   "image_files": 1,
+   "same_stem_multi_format_groups": 2,
+   "selection_rules": {
+    "set_diff_then_format_variant": 1,
+    "set_diff_then_separate_primaries": 1,
+    "set_diff_then_separate_primaries+rendition_copies": 1,
+    "set_diff_then_uniform_primaries+requested_image": 1
+   },
+   "tasks_with_files": 4
+  },
+  "graders": [
+   {
+    "config_name": "exp047_v2_sol_max",
+    "graded_by_this_tree": true,
+    "grader_source_hash": "14971c50fe495055cfdac2bd83d4006457974dd059791db01f7d7d73f466f79b",
+    "judge": {
+     "model": "gpt-5.6-sol",
+     "prompt_version": "v2.2",
+     "reasoning_effort": "max",
+     "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+    },
+    "renderer_fingerprint": {
+     "libreoffice_binary": "soffice",
+     "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+     "pymupdf_version": "2.1"
+    },
+    "stage": "exp047_astra_fixed5",
+    "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+    "this_tree_source_hash": "14971c50fe495055cfdac2bd83d4006457974dd059791db01f7d7d73f466f79b"
+   }
+  ],
+  "measures": {
+   "controls_records": [
+    "exp047_astra_fixed5"
+   ],
+   "leg_minutes": 170,
+   "long_context": {
+    "short_tier_through_request_input_tokens": {
+     "exp047_astra_fixed5": 272000
+    },
+    "sized_long_turns": 0,
+    "sized_short_turns": 5,
+    "uncached_input_share_in_long_turns": 0.0,
+    "unsized_turns": 0
+   },
+   "max_request_input_tokens": {
+    "peak": 52797,
+    "unobserved_input_tokens_bound": 0
+   },
+   "model": "gpt-6-astra",
+   "model_reroutes": {
+    "count": 0,
+    "not_dated_form_of_requested": 0,
+    "pairs": [],
+    "unreadable": 0
+   },
+   "outcome_classes": {
+    "attempted": 5,
+    "azure_side": 1,
+    "content_filter": 0,
+    "grader_side": 0,
+    "harness_gate": 0,
+    "judged": 4,
+    "model_other": 0,
+    "model_side": 0,
+    "task_attempt_budget_exhausted": 0,
+    "tasks": 5,
+    "timeout": 0,
+    "unclassified": 0
+   },
+   "sub_agents": {
+    "rows_without_thread_count": 0,
+    "tasks": [],
+    "tasks_with_threads": 0,
+    "threads": 0
+   },
+   "timeouts": {
+    "attempts": 5,
+    "share": 0.0,
+    "timeouts": 0
+   },
+   "tokens_per_task": {
+    "cached_input": {
+     "max": 511288,
+     "mean": 306926.8,
+     "p50": 233469,
+     "p95": 511288,
+     "sum": 1534634,
+     "tasks": 5
+    },
+    "output": {
+     "max": 32668,
+     "mean": 19886.8,
+     "p50": 18258,
+     "p95": 32668,
+     "sum": 99434,
+     "tasks": 5
+    },
+    "reasoning": {
+     "max": 9519,
+     "mean": 8311.2,
+     "p50": 8448,
+     "p95": 9519,
+     "sum": 41556,
+     "tasks": 5
+    },
+    "reported_cache_write": {
+     "max": 52794,
+     "mean": 39873.8,
+     "p50": 37083,
+     "p95": 52794,
+     "sum": 199369,
+     "tasks": 5
+    },
+    "uncached_input": {
+     "max": 52845,
+     "mean": 39911.6,
+     "p50": 37107,
+     "p95": 52845,
+     "sum": 199558,
+     "tasks": 5
+    }
+   },
+   "tokens_scope": "parent_thread"
+  },
+  "moved_by_usd_gate": [],
+  "one_grader": true,
+  "one_grader_problems": [],
+  "projection": {
+   "attempted_sample": 5,
+   "grading_booking_basis": "tenant_observed_20261126",
+   "grading_chunks": 1,
+   "grading_usd": 23.0,
+   "judged_item_sample": 207,
+   "remaining_from": "exp048_astra_head20",
+   "remaining_items": 977,
+   "remaining_tasks": 20,
+   "solve_booking_basis": "astra_list_20261216",
+   "solve_legs": 1,
+   "solve_usd_mean": 73.0,
+   "solve_usd_p90": 94.0
+  },
+  "rerun_after_usd_gate": [],
+  "rules": {
+   "R1": true,
+   "R2": false,
+   "R3": true,
+   "R4": true
+  },
+  "score_fixed_denominator": 52.39,
+  "score_full_item_denominator": 52.39,
+  "score_judged_only": 65.48,
+  "stages": [
+   {
+    "ceiling_usd": 200.0,
+    "committed_usd": 26.19,
+    "grading_usd": 6.06,
+    "left_under_ceiling_usd": 173.81,
+    "lost_booking_usd": 0.0,
+    "narrative_allowance_usd": 2.0,
+    "prior_lineage_spend_usd": 0.0,
+    "solve_usd": 18.13,
+    "stage": "exp047_astra_fixed5"
+   }
+  ],
+  "tasks": 5,
+  "time": {
+   "grading_seconds_per_judged_item": 11.7,
+   "solve_minutes_per_task_mean": 5.3
+  },
+  "usd": {
+   "booking_basis": null,
+   "by_basis": {
+    "astra_list_20261216": {
+     "grading": null,
+     "grading_per_judged_item": null,
+     "grading_stages": [],
+     "grading_unattributed": null,
+     "solve": 18.13,
+     "solve_per_task_max": 11.0,
+     "solve_per_task_mean": 3.63,
+     "solve_stages": [
+      "exp047_astra_fixed5"
+     ]
+    },
+    "tenant_observed_20261126": {
+     "grading": 6.06,
+     "grading_per_judged_item": 0.0293,
+     "grading_stages": [
+      "exp047_astra_fixed5"
+     ],
+     "grading_unattributed": 0.0,
+     "solve": null,
+     "solve_per_task_max": null,
+     "solve_per_task_mean": null,
+     "solve_stages": []
+    }
+   },
+   "grading": null,
+   "grading_per_judged_item": null,
+   "grading_unattributed": null,
+   "solve": null,
+   "solve_per_task_max": null,
+   "solve_per_task_mean": null
+  },
+  "zeros_by_cause": {
+   "infrastructure": 1
+  }
+ },
+ "tasks": [
+  {
+   "cause": "judged",
+   "email_files": 1,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "Illinois_EPA_Well_Screening.xlsx",
+    "Manager_Email_Draft.eml",
+    "Manager_Email_Draft.txt",
+    "Source_Access_Log.txt"
+   ],
+   "grade_error": null,
+   "grading_seconds": 996.57565,
+   "grading_usd": 2.17343784,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 71,
+   "pct": 73.47,
+   "pct_full_denominator": 73.47,
+   "same_stem_formats": 1,
+   "selection_error": null,
+   "selection_rule": "set_diff_then_separate_primaries+rendition_copies",
+   "solve_seconds": 296.07015,
+   "solve_usd": 1.52551455,
+   "stage": "exp047_astra_fixed5",
+   "status": "success",
+   "task_id": "02aa1805-c658-4069-8a6a-02dec146063a"
+  },
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "CS_SOAP_Note_2024-03-01.docx",
+    "CS_SOAP_Note_2024-03-01.pdf"
+   ],
+   "grade_error": null,
+   "grading_seconds": 410.63643,
+   "grading_usd": 1.06084881,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 55,
+   "pct": 99.77,
+   "pct_full_denominator": 99.77,
+   "same_stem_formats": 1,
+   "selection_error": null,
+   "selection_rule": "set_diff_then_format_variant",
+   "solve_seconds": 255.38794000000001,
+   "solve_usd": 1.3918212,
+   "stage": "exp047_astra_fixed5",
+   "status": "success",
+   "task_id": "0112fc9b-c3b2-4084-8993-5a4abb1f54f1"
+  },
+  {
+   "cause": "infrastructure",
+   "email_files": 0,
+   "error_category": "transport_error",
+   "excluded_items": 0,
+   "files": [],
+   "grade_error": "no_deliverables",
+   "grading_seconds": 0.00331,
+   "grading_usd": 0.0,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 60,
+   "pct": 0.0,
+   "pct_full_denominator": 0.0,
+   "same_stem_formats": 0,
+   "selection_error": "no generated deliverable after reference set-diff",
+   "selection_rule": "set_diff_zero_guard",
+   "solve_seconds": 372.81006,
+   "solve_usd": 10.9997853,
+   "stage": "exp047_astra_fixed5",
+   "status": "error",
+   "task_id": "2ea2e5b5-257f-42e6-a7dc-93763f28b19d"
+  },
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "editorial_notes.md",
+    "global_growth.jpg",
+    "world_bank_article.md"
+   ],
+   "grade_error": null,
+   "grading_seconds": 485.85793,
+   "grading_usd": 1.25521788,
+   "helper_files": 0,
+   "image_files": 1,
+   "items": 49,
+   "pct": 69.91,
+   "pct_full_denominator": 69.91,
+   "same_stem_formats": 0,
+   "selection_error": null,
+   "selection_rule": "set_diff_then_uniform_primaries+requested_image",
+   "solve_seconds": 196.44356,
+   "solve_usd": 1.26279038,
+   "stage": "exp047_astra_fixed5",
+   "status": "success",
+   "task_id": "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
+  },
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "Florida_Retail_Acquisition_Brief.pdf",
+    "Florida_Retail_Screening_Workbook.xlsx",
+    "READ_ME.txt"
+   ],
+   "grade_error": null,
+   "grading_seconds": 536.56814,
+   "grading_usd": 1.57139409,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 32,
+   "pct": 18.78,
+   "pct_full_denominator": 18.78,
+   "same_stem_formats": 0,
+   "selection_error": null,
+   "selection_rule": "set_diff_then_separate_primaries",
+   "solve_seconds": 480.85765000000004,
+   "solve_usd": 2.94551303,
+   "stage": "exp047_astra_fixed5",
+   "status": "success",
+   "task_id": "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+  }
+ ]
+}

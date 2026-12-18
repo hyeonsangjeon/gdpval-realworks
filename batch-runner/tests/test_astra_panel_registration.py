@@ -1,7 +1,9 @@
 """The gpt-6-astra plan's registrations (PR-C): three solve runs and four Sol panel regrades.
 
-None was approved at registration. P1's approval PR (2026-12-18) approves exp047_astra_fixed5 alone, at the
-figures PR-C registered for it; the rest stay registered and not approved.
+None was approved at registration. P1's approval PR (2026-12-18) approved exp047_astra_fixed5 at the figures
+PR-C registered for it. P2's approval PR (2026-12-18) approves the other six: exp048_astra_head20 at the USD 225
+the plan's rule gives after P1 (docs/astra-preregistration-amendment-3.md), exp049_sol_ctl20 and the four
+regrades at their registered figures.
 
 * exp047_astra_fixed5 (exp036's five), exp048_astra_head20 and
   exp049_sol_ctl20 (the frozen 20-task headroom panel) in
@@ -29,7 +31,7 @@ import re
 import socket
 import subprocess
 from collections import Counter
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 
@@ -81,11 +83,12 @@ REGRADES = (
 #: Every pair PR-C registers: (experiment, config).
 PAIRS = ((EXP047, "exp047_v2_sol_max"), (EXP048, "exp048_v2_sol_max"), (EXP049, "exp049_v2_sol_max"),
          *((run, config) for run, config, *_ in REGRADES))
-#: P1's approval (2026-12-18): exp047 alone, at its registered figures.
-APPROVED = {EXP047}
-#: The placeholder caps the doc and the comments name, as they would be approved:
-#: (ceiling, grading reserve, attempt reserve).
-PLACEHOLDER_CAPS = {EXP047: ("200", "30", "60"), EXP048: ("450", "70", "60"), EXP049: ("200", "70", "30")}
+#: P1's approval (2026-12-18) and P2's (2026-12-18): every plan run.
+APPROVED = {EXP047, EXP048, EXP049}
+#: The approved caps: (ceiling, grading reserve, attempt reserve). exp047 and exp049 at their registered
+#: figures; exp048 at P1's booked solve per task (18.13 / 5) x 20 x 1.3 + 70 + 60 = 224.28, rounded up to 225
+#: (registered at a placeholder 450).
+APPROVED_CAPS = {EXP047: ("200", "30", "60"), EXP048: ("225", "70", "60"), EXP049: ("200", "70", "30")}
 REGRADE_CAPS = {"exp037_panel_r2": "15", "exp039_panel_r2": "33", "exp040_panel_r2": "39", "exp041_panel_r2": "13"}
 #: sha256 of exp036-exp041's RUNS fields, their Sol batch twins and exp035's
 #: parity approval (canonical JSON, see _registry_snapshot), as dd14e05a holds
@@ -235,7 +238,7 @@ def test_the_regrades_partition_the_panel_by_the_part_the_composite_uses():
 # -- the registry entries -------------------------------------------------------
 
 
-def test_the_three_runs_are_registered_exactly_and_only_exp047_is_approved():
+def test_the_three_runs_are_registered_exactly_and_approved():
     assert controls.registry_problems() == [] and grading.approval_problems() == []
     expected = {
         EXP047: ("exp047_v2_sol_max", 5, FIXED_FIVE_SHA, controls.BASIS_ASTRA_LIST_20261216, controls.ASTRA_MODEL,
@@ -250,17 +253,15 @@ def test_the_three_runs_are_registered_exactly_and_only_exp047_is_approved():
                 run.model, run.catalog) == (config, count, digest, basis, model, catalog)
         assert controls.ordered_task_ids_sha256(_task_ids(name)) == digest
         twin = next(approval for approval in grading.APPROVALS if approval.experiment_id == name)
-        if name in APPROVED:
-            # P1, at exactly the placeholder figures PR-C registered for it.
-            ceiling, grading_reserve, attempt = (Decimal(value) for value in PLACEHOLDER_CAPS[name])
-            assert run.approval.startswith("owner 2026-12-18 ") and twin.approved.startswith("2026-12-18 owner ")
-            assert (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
-                    run.narrative_allowance_usd) == (ceiling, grading_reserve, attempt, Decimal("2.00"))
-        else:
-            ceiling = None
-            assert run.approval is None and twin.approved is None
-            assert (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
-                    run.narrative_allowance_usd) == (None, None, None, None)
+        assert name in APPROVED
+        ceiling, grading_reserve, attempt = (Decimal(value) for value in APPROVED_CAPS[name])
+        assert run.approval.startswith("owner 2026-12-18 ") and twin.approved.startswith("2026-12-18 owner ")
+        assert (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
+                run.narrative_allowance_usd) == (ceiling, grading_reserve, attempt, Decimal("2.00"))
+        # P2's two runs name the owner's word for P2 and their own cap.
+        if name != EXP047:
+            assert '"보내", 17:49 UTC: P2' in run.approval and f"USD {APPROVED_CAPS[name][0]} " in run.approval
+            assert '"보내", 17:49 UTC): P2' in twin.approved and f"USD {APPROVED_CAPS[name][0]} " in twin.approved
         assert (run.prior_lineage_spend_usd, dict(run.lost_booking_usd), run.wall_timeout_minutes) == (
             Decimal(0), {}, 170)
         assert (twin.config_name, twin.ceiling_usd, twin.solve_seed, twin.exclusive_experiment,
@@ -269,14 +270,18 @@ def test_the_three_runs_are_registered_exactly_and_only_exp047_is_approved():
         assert twin.solve_booking_basis == (basis if model == controls.ASTRA_MODEL else None)
 
 
-def test_the_four_regrades_are_registered_exactly_and_not_approved():
-    for run, config, name, revision, ordered, _count, _items in REGRADES:
+def test_the_four_regrades_are_registered_exactly_and_approved_at_their_registered_split():
+    for run, config, name, revision, ordered, count, _items in REGRADES:
         approval = getattr(grading, name)
         assert approval in grading.APPROVALS
+        approved = approval.approved
+        assert approved.startswith('2026-12-18 owner ("보내", 17:49 UTC): P2, ')
+        assert f"regrade {run}'s {count} panel task" in approved and f"USD {REGRADE_CAPS[config]} " in approved
         assert dataclasses.asdict(approval) == dict(
-            experiment_id=run, config_name=config, ceiling_usd=None, solve_seed=grading.SOLVE_SEED_NONE,
-            exclusive_experiment=False, inference_revision=revision, task_ids_sha256=ordered, approved=None,
-            booking_basis=controls.BASIS_TENANT_20261126, solve_booking_basis=None, run_ordinal=2)
+            experiment_id=run, config_name=config, ceiling_usd=Decimal(REGRADE_CAPS[config]),
+            solve_seed=grading.SOLVE_SEED_NONE, exclusive_experiment=False, inference_revision=revision,
+            task_ids_sha256=ordered, approved=approved, booking_basis=controls.BASIS_TENANT_20261126,
+            solve_booking_basis=None, run_ordinal=2)
         assert run in controls.RUNS and controls.RUNS[run].grading_config_name != config
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
     assert len(grading.APPROVALS) == 14
@@ -301,6 +306,8 @@ def test_every_new_config_is_the_template_byte_for_byte(experiment_id, config_na
     assert all(config[block] == parsed[block] for block in grading.TEMPLATE_BLOCKS)
     assert config["judge"]["model"] == "gpt-5.6-sol"
     assert ("rerun_identity" in config) == config_name.endswith("_panel_r2")
+    # The grading configs keep their registration text after approval: step 8 hashes the config into the
+    # grade (grader_source_hash), so the approval lives in the two registries, not here.
     assert "Registered, not approved" in config["description"]
 
 
@@ -332,65 +339,88 @@ def test_the_experiment_yamls_are_exp041s_setup_with_their_own_model():
                 execution["install_libreoffice"], execution["wall_timeout"], execution["relay_max_runs"]) == (
             "codex_foundry", 1800, 3, 0, True, 170, 10)
         assert document["output"] == {"publish_to_hf": True, "submit_to_evals": False}
-        if name in APPROVED:
-            assert "Approved 2026-12-18" in text and "NOT approved" not in text
-            assert "approved separately by the owner" not in text and "Cap to be asked for" not in text
-        else:
-            assert "Registered, NOT approved" in text and "approved separately by the owner" in text
+        assert name in APPROVED
+        assert "Approved 2026-12-18" in text and "NOT approved" not in text
+        assert "approved separately by the owner" not in text and "Cap to be asked for" not in text
         assert name == EXP047 or "Revised after P1" in text
+        # The published description names the approval for P2's runs (exp047's predates that edit).
+        assert name == EXP047 or document["experiment"]["description"].endswith("Approved 2026-12-18.")
         assert "approved=" not in text
     assert "gpt-6" not in (EXPERIMENTS / f"{EXP049}.yaml").read_text(encoding="utf-8").lower()
     assert "gpt-6" not in (GRADING_CONFIGS / "exp049_v2_sol_max.yaml").read_text(encoding="utf-8").lower()
 
 
-# -- refused before anything until approved -------------------------------------
+# -- approved, and refused before anything without the approval --------------------
 
 
-@pytest.mark.parametrize("experiment_id", [EXP048, EXP049])
-def test_install_refuses_a_registered_unapproved_run_before_anything(tmp_path, experiment_id):
+def _withdrawn(monkeypatch, experiment_id: str) -> None:
+    """A test-local registry with the run's approval and money fields withdrawn, as PR-C registered it."""
+    runs = dict(controls.RUNS)
+    runs[experiment_id] = dataclasses.replace(
+        runs[experiment_id], approval=None, ceiling_usd=None, grading_reserve_usd=None, attempt_reserve_usd=None,
+        narrative_allowance_usd=None)
+    monkeypatch.setattr(controls, "RUNS", MappingProxyType(runs))
+    assert controls.registry_problems() == []
+
+
+def _install(executor, tmp_path, experiment_id):
+    controls.install(executor, experiment_id=experiment_id, condition_key="condition_a",
+                     codex_settings=SimpleNamespace(model=controls.RUNS[experiment_id].model), cost_ledger=None,
+                     run_id=f"{experiment_id}:1:1", task_ids=_task_ids(experiment_id), max_retries=3,
+                     resume_max_rounds=0, task_deadlines=None, restored_progress=None, workspace=tmp_path,
+                     wall_timeout=170)
+
+
+@pytest.mark.parametrize("experiment_id", [EXP047, EXP048, EXP049])
+def test_install_refuses_a_plan_run_without_its_approval_before_anything(tmp_path, monkeypatch, experiment_id):
+    _withdrawn(monkeypatch, experiment_id)
     prepared = _prepared(tmp_path)
     executor = SimpleNamespace(runner=object())
     runner = executor.runner
     with pytest.raises(controls.SolBatchControlsRefused, match="^sol_batch_run_not_approved$"):
-        controls.install(executor, experiment_id=experiment_id, condition_key="condition_a",
-                         codex_settings=SimpleNamespace(model=controls.RUNS[experiment_id].model), cost_ledger=None,
-                         run_id=f"{experiment_id}:1:1", task_ids=_task_ids(experiment_id), max_retries=3,
-                         resume_max_rounds=0, task_deadlines=None, restored_progress=None, workspace=tmp_path,
-                         wall_timeout=170)
+        _install(executor, tmp_path, experiment_id)
     assert executor.runner is runner and list(tmp_path.iterdir()) == [prepared]
 
 
-def test_install_gets_past_the_approval_for_exp047_and_still_refuses_drift_before_anything(tmp_path):
-    # Approved, so the refusal is no longer sol_batch_run_not_approved: these bare settings are not
-    # the Astra provider settings, and install() still stops before it makes anything.
+@pytest.mark.parametrize("experiment_id", [EXP047, EXP048, EXP049])
+def test_install_gets_past_the_approval_and_still_refuses_drift_before_anything(tmp_path, experiment_id):
+    # Approved, so the refusal is no longer sol_batch_run_not_approved: these bare settings are not the
+    # provider settings, and install() still stops before it makes anything.
     prepared = _prepared(tmp_path)
     executor = SimpleNamespace(runner=object())
     runner = executor.runner
     with pytest.raises(controls.SolBatchControlsRefused, match="^sol_batch_model_drift$"):
-        controls.install(executor, experiment_id=EXP047, condition_key="condition_a",
-                         codex_settings=SimpleNamespace(model=controls.RUNS[EXP047].model), cost_ledger=None,
-                         run_id=f"{EXP047}:1:1", task_ids=_task_ids(EXP047), max_retries=3,
-                         resume_max_rounds=0, task_deadlines=None, restored_progress=None, workspace=tmp_path,
-                         wall_timeout=170)
+        _install(executor, tmp_path, experiment_id)
     assert executor.runner is runner and list(tmp_path.iterdir()) == [prepared]
 
 
-@pytest.mark.parametrize("experiment_id, config_name",
-                         [pair for pair in PAIRS if pair[0] not in APPROVED])
-def test_the_preflight_refuses_every_new_pair_before_any_download(monkeypatch, capsys, experiment_id, config_name):
+def _preflight_argv(experiment_id: str, config_name: str) -> list[str]:
+    argv = ["preflight", "--experiment", experiment_id, "--config", f"grading_configs/{config_name}.yaml",
+            "--inference-revision", INFERENCE_SHA, "--shard-count", "1"]
+    return argv + (["--run-ordinal", "2"] if config_name.endswith("_panel_r2") else [])
+
+
+@pytest.mark.parametrize("experiment_id, config_name", PAIRS)
+def test_the_preflight_refuses_a_pair_without_its_approval_before_any_download(
+        monkeypatch, capsys, experiment_id, config_name):
     monkeypatch.chdir(BATCH_RUNNER)
     for name in ("published_solve", "prior_grading", "check_grade_writers", "_fetch", "preflight"):
         monkeypatch.setattr(grading, name, _never(name))
-    argv = ["preflight", "--experiment", experiment_id, "--config", f"grading_configs/{config_name}.yaml",
-            "--inference-revision", INFERENCE_SHA, "--shard-count", "1", "--run-ordinal", "2"]
-    assert grading.main(argv) == grading.REFUSED_EXIT
+    monkeypatch.setattr(grading, "APPROVALS", tuple(
+        dataclasses.replace(approval, approved=None, ceiling_usd=None)
+        if (approval.experiment_id, approval.config_name) == (experiment_id, config_name) else approval
+        for approval in grading.APPROVALS))
+    assert grading.approval_problems() == []
+    assert grading.main(_preflight_argv(experiment_id, config_name)) == grading.REFUSED_EXIT
     refusal = json.loads(capsys.readouterr().err.splitlines()[-1])
     assert refusal["reason"] == grading.UNVERIFIED
     assert "registered but not approved for spending" in refusal["detail"]
 
 
-def test_the_preflight_admits_exp047_past_the_approval_check(monkeypatch):
-    # P1 is approved: main() reaches the preflight itself (stubbed here), with nothing published read first.
+@pytest.mark.parametrize("experiment_id, config_name", PAIRS)
+def test_the_preflight_admits_every_pair_past_the_approval_check(monkeypatch, experiment_id, config_name):
+    # Every pair is approved: main() reaches the preflight itself (stubbed here), with nothing published read
+    # first; a regrade at its own run ordinal.
     monkeypatch.chdir(BATCH_RUNNER)
     for name in ("published_solve", "prior_grading", "check_grade_writers", "_fetch"):
         monkeypatch.setattr(grading, name, _never(name))
@@ -401,31 +431,21 @@ def test_the_preflight_admits_exp047_past_the_approval_check(monkeypatch):
     def preflight(*args, **kwargs):
         raise Reached
     monkeypatch.setattr(grading, "preflight", preflight)
-    argv = ["preflight", "--experiment", EXP047, "--config", "grading_configs/exp047_v2_sol_max.yaml",
-            "--inference-revision", INFERENCE_SHA, "--shard-count", "1"]
     with pytest.raises(Reached):
-        grading.main(argv)
+        grading.main(_preflight_argv(experiment_id, config_name))
 
 
-# -- the caps, as they would be approved -------------------------------------------
+# -- the approved caps ------------------------------------------------------------------
 
 
-def _approved_runs(**overrides) -> dict:
-    runs = dict(controls.RUNS)
-    for name, (ceiling, grading_reserve, attempt) in PLACEHOLDER_CAPS.items():
-        fields = dict(approval="test: a would-be approval", ceiling_usd=Decimal(ceiling),
-                      grading_reserve_usd=Decimal(grading_reserve), attempt_reserve_usd=Decimal(attempt),
-                      narrative_allowance_usd=Decimal("2.00"))
-        fields.update(overrides.get(name, {}))
-        runs[name] = dataclasses.replace(runs[name], **fields)
-    return runs
+P1_READOUT = BATCH_RUNNER / "docs/run_records/astra_p1_readout_20261218/readout.json"
 
 
-def test_the_placeholder_caps_would_pass_the_registry_and_give_the_documented_admit_lines():
-    runs = _approved_runs()
-    assert controls.registry_problems(MappingProxyType(runs)) == []
-    assert {name: (runs[name].solve_budget_usd, runs[name].admit_while_at_most_usd) for name in PLACEHOLDER_CAPS} == {
-        EXP047: (Decimal(170), Decimal(110)), EXP048: (Decimal(380), Decimal(320)),
+def test_the_approved_caps_give_the_documented_admit_lines():
+    runs = controls.RUNS
+    assert controls.registry_problems() == []
+    assert {name: (runs[name].solve_budget_usd, runs[name].admit_while_at_most_usd) for name in APPROVED_CAPS} == {
+        EXP047: (Decimal(170), Decimal(110)), EXP048: (Decimal(155), Decimal(95)),
         EXP049: (Decimal(130), Decimal(100))}
     # The attempt reserves are the profiles' own (Astra's 60 covers its 59.6925 in-flight bound).
     astra = controls.ASTRA_PROFILE.solve_bases[controls.BASIS_ASTRA_LIST_20261216]
@@ -435,20 +455,28 @@ def test_the_placeholder_caps_would_pass_the_registry_and_give_the_documented_ad
     assert controls.in_flight_bound_usd(None, rates=rates, window=1_050_000) == Decimal("59.6925")
     assert controls.refused_request_usd(rates) == Decimal("7.56")
     # The plan's reserve of 57 is below that bound and refused.
-    low = _approved_runs(**{EXP047: {"attempt_reserve_usd": Decimal(57)}})
-    assert any(problem.startswith(f"{EXP047}:") for problem in controls.registry_problems(MappingProxyType(low)))
-    # Approved twins with the same ceilings, and the regrade split, pass the approval rules.
-    entries = []
+    low = dict(runs)
+    low[EXP048] = dataclasses.replace(low[EXP048], attempt_reserve_usd=Decimal(57))
+    assert any(problem.startswith(f"{EXP048}:") for problem in controls.registry_problems(MappingProxyType(low)))
+    # Each twin carries its run's ceiling, and the regrades the split.
     for approval in grading.APPROVALS:
-        ceiling = None
-        if approval.experiment_id in PLACEHOLDER_CAPS and approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH:
-            ceiling = runs[approval.experiment_id].ceiling_usd
+        if approval.experiment_id in APPROVED_CAPS and approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH:
+            assert approval.ceiling_usd == runs[approval.experiment_id].ceiling_usd
         elif approval.config_name in REGRADE_CAPS:
-            ceiling = Decimal(REGRADE_CAPS[approval.config_name])
-        entries.append(approval if ceiling is None else dataclasses.replace(
-            approval, ceiling_usd=ceiling, approved="test: a would-be approval"))
-    assert grading.approval_problems(tuple(entries)) == []
+            assert approval.ceiling_usd == Decimal(REGRADE_CAPS[approval.config_name])
+    assert grading.approval_problems() == []
     assert sum(Decimal(value) for value in REGRADE_CAPS.values()) == Decimal(100)
+
+
+def test_exp048s_cap_is_the_plans_rule_over_p1s_booked_solve():
+    # docs/astra-preregistration.md section 12: P1's booked solve per task x 20 x 1.3 + 70 + 60, read from the
+    # kept P1 readout and rounded up to the next USD 5.
+    readout = json.loads(P1_READOUT.read_text(encoding="utf-8"))["summary"]
+    side = readout["usd"]["by_basis"][controls.BASIS_ASTRA_LIST_20261216]
+    assert side["solve_stages"] == [EXP047] and readout["denominator"] == 5
+    figure = Decimal(str(side["solve"])) / 5 * 20 * Decimal("1.3") + 70 + 60
+    assert figure == Decimal("224.276")
+    assert (figure / 5).to_integral_value(rounding=ROUND_CEILING) * 5 == controls.RUNS[EXP048].ceiling_usd == 225
 
 
 def test_the_regrade_split_is_ten_each_plus_sixty_by_rubric_items():
@@ -549,7 +577,7 @@ def test_run_refuses_another_run_ordinal_before_a_journal(tmp_path, monkeypatch,
                                           ("EXP040_LAST97", "EXP040_PANEL_R2"), ("EXP041_RETRY10", "EXP041_PANEL_R2")])
 def test_a_base_approval_never_grades_at_its_repeats_ordinal(base, repeat):
     approval, held = getattr(grading, base), getattr(grading, repeat)
-    assert approval.run_ordinal is None and held.approved is None
+    assert approval.run_ordinal is None and held.run_ordinal == 2
     with pytest.raises(grading.CombinedUsdRefused, match=f"run ordinal 2 of {approval.experiment_id} is held by"
                                                          f" the grading-only repeat {held.config_name}"):
         grading.check_run_ordinal(approval, 2)

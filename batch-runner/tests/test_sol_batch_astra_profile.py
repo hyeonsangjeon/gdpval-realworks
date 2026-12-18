@@ -3,7 +3,8 @@
 * Astra is runnable: install() still refuses every unregistered, unapproved
   or drifting Astra run before any Astra code runs, and the real RUNS and
   sol_batch_grading.APPROVALS name exactly PR-C's two Astra runs (exp047,
-  exp048). Only exp047 is approved (2026-12-18, the plan's P1, USD 200).
+  exp048). Both are approved: exp047 for P1 (2026-12-18, USD 200), exp048 for
+  P2 (2026-12-18, USD 225).
 * A run registered in a test-local registry installs with a header taken from
   the Astra profile and its rates record: Astra's meters, its long-tier
   fallback, its held catalog and its rates file, no Sol meter or basis.
@@ -67,10 +68,10 @@ def _header(path: Path) -> dict:
     return _record(path / "sol_batch_controls_condition_a.json")["header"]
 
 
-# -- Astra is runnable; PR-C registered two runs, P1's approval approves exp047 --
+# -- Astra is runnable; PR-C registered two runs, P1's and P2's approvals approve them --
 
 
-def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_only_exp047():
+def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_both():
     assert controls.registry_problems(controls.RUNS) == []
     assert controls.registry_problems() == []
     astra = {name: run for name, run in controls.RUNS.items() if run.model == controls.ASTRA_MODEL}
@@ -83,11 +84,15 @@ def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_only_ex
     assert (p1.solve_budget_usd, p1.admit_while_at_most_usd) == (Decimal("170"), Decimal("110"))
     assert p1.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p1.catalog is None
     assert p1.prior_lineage_spend_usd == 0 and dict(p1.lost_booking_usd) == {}
-    # P2 waits for its own approval.
-    assert p2.approval is None and p2.ceiling_usd is None
+    # P2, approved 2026-12-18 at the cap the plan's rule gives after P1.
+    assert p2.approval is not None and p2.approval.startswith("owner 2026-12-18 ")
+    assert (p2.ceiling_usd, p2.grading_reserve_usd, p2.attempt_reserve_usd, p2.narrative_allowance_usd) == (
+        Decimal("225"), Decimal("70"), Decimal("60"), Decimal("2.00"))
+    assert (p2.solve_budget_usd, p2.admit_while_at_most_usd) == (Decimal("155"), Decimal("95"))
+    assert p2.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2.catalog is None
     assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)
     assert len(sol_batch_grading.APPROVALS) == 14
-    # "astra" appears only in the two Astra twins; exp047's carries P1's ceiling.
+    # "astra" appears only in the two Astra twins, each carrying its run's ceiling.
     named = [approval for approval in sol_batch_grading.APPROVALS if "astra" in repr(approval).lower()]
     assert [approval.experiment_id for approval in named] == ["exp047_astra_fixed5", "exp048_astra_head20"]
     twin, other = named
@@ -95,7 +100,10 @@ def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_only_ex
     assert twin.ceiling_usd == p1.ceiling_usd
     assert (twin.booking_basis, twin.solve_booking_basis) == (
         sol_batch_grading.BASIS_TENANT_20261126, sol_batch_grading.BASIS_ASTRA_LIST_20261216)
-    assert other.approved is None and other.ceiling_usd is None
+    assert other.approved is not None and other.approved.startswith("2026-12-18 owner ")
+    assert other.ceiling_usd == p2.ceiling_usd
+    assert (other.booking_basis, other.solve_booking_basis) == (
+        sol_batch_grading.BASIS_TENANT_20261126, sol_batch_grading.BASIS_ASTRA_LIST_20261216)
     assert all(approval.solve_seed == sol_batch_grading.SOLVE_SEED_SOL_BATCH for approval in named)
 
 
