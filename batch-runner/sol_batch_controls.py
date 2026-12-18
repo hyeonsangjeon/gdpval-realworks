@@ -15,10 +15,11 @@ exp037_sol_first25 (approved 2026-11-06), exp038_sol_rest195 (registered, not
 approved: refused before any attempt), its two halves exp039_sol_next98 and
 exp040_sol_last97 (approved 2026-11-14), and exp041_sol_retry10, the ten tasks
 those two lost to Azure-side failures (approved 2026-11-26, the first run on
-:data:`BASIS_TENANT_20261126`). The gpt-6-astra plan adds three, registered
-and not approved (refused before any attempt): exp047_astra_fixed5 and
-exp048_astra_head20 on gpt-6-astra, and exp049_sol_ctl20, their same-week
-Sol control on the held single-slug Sol catalog (:data:`RUN_CATALOGS`). For
+:data:`BASIS_TENANT_20261126`). The gpt-6-astra plan adds three:
+exp047_astra_fixed5 on gpt-6-astra (approved 2026-12-18, the plan's P1), and,
+registered and not approved (refused before any attempt), exp048_astra_head20
+on gpt-6-astra and exp049_sol_ctl20, their same-week Sol control on the held
+single-slug Sol catalog (:data:`RUN_CATALOGS`). For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
 
@@ -583,19 +584,25 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     #
     # P1, exp036's five tasks in exp036's order. Solve on
     # astra_list_20261216, judge rows and journals on
-    # tenant_observed_20261126 (the twin's booking_basis). Cap to be asked
-    # for: USD 200 = 170 solve + 30 grading; 60 per attempt (at least
-    # Astra's 59.6925 in-flight bound at the 1,050,000 window, list x 1.05),
-    # so attempts start while booked solve spend <= 110. The 2.00 narrative
-    # sits inside the 30. Each same-model sub-agent thread books 60 on top of
-    # its turn (sub_agent_bound_usd), so two threads plus a few attempts close
-    # the 110 line: a booking-rule stop. Approved separately by the owner.
+    # tenant_observed_20261126 (the twin's booking_basis). Approved
+    # 2026-12-18, after P0 passed (docs/astra-preregistration-amendment-2.md):
+    # USD 200 = 170 solve + 30 grading; 60 per attempt (at least Astra's
+    # 59.6925 in-flight bound at the 1,050,000 window, list x 1.05), so
+    # attempts start while booked solve spend <= 110. The 2.00 narrative sits
+    # inside the 30. Each same-model sub-agent thread books 60 on top of its
+    # turn (sub_agent_bound_usd), so two threads plus a few attempts close the
+    # 110 line: a booking-rule stop.
     SolRun(
         experiment_id="exp047_astra_fixed5",
         grading_config_name="exp047_v2_sol_max",
         task_count=5,
         ordered_task_ids_sha256="23ede7c52a525584acce5840f69efcb8725ed7523714f5ad92e564cbae7331cd",
-        approval=None,
+        approval=('owner 2026-12-18 ("진행": P1, exp036\'s five tasks on gpt-6-astra, USD 200 ='
+                  ' 170 solve + 30 grading)'),
+        ceiling_usd=Decimal("200"),
+        grading_reserve_usd=Decimal("30"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA_LIST_20261216,
         model=ASTRA_MODEL,
     ),

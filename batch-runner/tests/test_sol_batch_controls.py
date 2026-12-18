@@ -307,15 +307,18 @@ def test_the_sol_profile_is_todays_constants():
     assert {run.attempt_reserve_usd for run in controls.RUNS.values()
             if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
     for run in controls.RUNS.values():
-        # Sol's runs, and PR-C's two Astra runs (registered, not approved).
+        # Sol's runs, and PR-C's two Astra runs (exp047 approved 2026-12-18, exp048 not).
         assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id else controls.SOL_MODEL), (
             run.experiment_id)
         if run.approval is not None:
-            assert run.attempt_reserve_usd == sol.solve_bases[run.booking_basis].attempt_reserve_usd, run.experiment_id
+            # Each approved run registers its own profile's basis reserve.
+            profile = controls.PROFILES[run.model]
+            assert run.attempt_reserve_usd == profile.solve_bases[run.booking_basis].attempt_reserve_usd, (
+                run.experiment_id)
     astra = controls.ASTRA_PROFILE
     assert astra.slug == controls.ASTRA_MODEL == "gpt-6-astra"
     # Runnable since PR-B (held catalog + real-binary loopback); PR-C
-    # registers exp047 and exp048 on it, neither approved.
+    # registered exp047 and exp048 on it, and exp047 is approved since 2026-12-18.
     assert astra.runnable is True and (astra.catalog_relative, astra.catalog_sha256) == (
         controls.ASTRA_CATALOG_RELATIVE, controls.ASTRA_CATALOG_SHA256)
     assert astra.bundled_window is None
@@ -373,7 +376,9 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
         **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=False)}))
     _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
                attempt_reserve_usd=Decimal("60"))
-    assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet"]
+    # exp047 is the real approved Astra run (2026-12-18): it is refused the same way.
+    assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet",
+                                            "exp047_astra_fixed5: gpt-6-astra has no runnable profile yet"]
     ledger = ledgers()
     executor, settings = _executor(ledger, _settings(model=controls.ASTRA_MODEL))
     runner = executor.runner
