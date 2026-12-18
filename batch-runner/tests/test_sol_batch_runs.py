@@ -1,7 +1,7 @@
 """The registry of Sol runs: exp036 unchanged, exp037 approved at USD 700, exp038 registered only,
 its two halves exp039 and exp040 approved at USD 2,500 each, and exp041, the ten tasks those two lost
-to Azure-side failures, approved at USD 220 on the tenant basis. The gpt-6-astra plan's exp047,
-exp048 and exp049 are registered only.
+to Azure-side failures, approved at USD 220 on the tenant basis. Of the gpt-6-astra plan's runs,
+exp047 is approved at USD 200 (2026-12-18, the plan's P1); exp048 and exp049 are registered only.
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.

@@ -11,6 +11,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- 2026-12-18: exp047_astra_fixed5 (the gpt-6-astra plan's P1: exp036's five tasks on gpt-6-astra) is
+  approved, on the owner's yes after P0 passed: USD 200 for the solve and its grade together (170
+  solve, 30 grading reserve with the 2.00 narrative inside it, 60 per attempt, so attempts start while
+  booked solve spend <= 110), the figures PR-C registered. `sol_batch_controls.RUNS` and its
+  `sol_batch_grading.APPROVALS` twin carry the approval; the experiment YAML's header says so. The
+  grading config `exp047_v2_sol_max.yaml` is unchanged (grader identity). exp048, exp049 and the four
+  panel regrades stay registered and not approved.
+
 ### Added
 
 - 2026-12-18: docs/astra-preregistration-amendment-2.md records P0's second Astra attempt (run

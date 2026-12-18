@@ -286,17 +286,18 @@ EXP041_RETRY10 = Approval(
 #:
 #: P1 (exp036's five tasks on gpt-6-astra): the solve books on
 #: astra_list_20261216, judge rows and journals on tenant_observed_20261126.
-#: Cap to be asked for: USD 200 (30 grading reserve, 60 attempt reserve,
+#: Approved 2026-12-18: USD 200 (30 grading reserve, 60 attempt reserve,
 #: admit while booked solve <= 110).
 EXP047_ASTRA_FIXED5 = Approval(
     experiment_id="exp047_astra_fixed5",
     config_name="exp047_v2_sol_max",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("200"),
     solve_seed=SOLVE_SEED_SOL_BATCH,
     exclusive_experiment=True,
     inference_revision=None,
     task_ids_sha256=None,
-    approved=None,
+    approved=("2026-12-18 owner (\"진행\"): P1, solve exp036's five tasks on gpt-6-astra and grade them;"
+              " USD 200 for the solve and its grade together"),
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )

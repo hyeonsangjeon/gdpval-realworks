@@ -7,14 +7,15 @@
 # quality comparison: two of the five sit at Sol's ceiling and two depend
 # on the content filter and the network.
 #
-# Registered, NOT approved
-# ------------------------
+# Approved 2026-12-18
+# -------------------
 #
-# Registered, NOT approved; do not dispatch until sol_batch_controls.RUNS
-# carries an approval. Step 0 would create the HF dataset and install() would
-# then refuse sol_batch_run_not_approved, leaving an empty dataset. The owner
-# approves each paid step separately; the pre-registration
-# (docs/astra-preregistration.md) fixes the rules this run is read by.
+# Owner decision 2026-12-18 ("진행"), after P0 passed
+# (docs/astra-preregistration-amendment-2.md): USD 200 for the solve and its
+# grade together. sol_batch_controls.RUNS and sol_batch_grading.APPROVALS
+# carry the approval. The owner approves each paid step separately; the
+# pre-registration (docs/astra-preregistration.md and its amendments) fixes
+# the rules this run is read by.
 #
 # What differs from exp036
 # ------------------------
@@ -28,16 +29,15 @@
 # 100% usable), which lists no other model, so a sub-agent request on any
 # other model is refused. sol_batch_controls attaches it in step 2.
 #
-# Money (placeholder figures, approved separately by the owner)
-# --------------------------------------------------------------
+# Money (approved 2026-12-18)
+# ---------------------------
 #
 # Booking bases: the solve books on astra_list_20261216 (Astra's published
 # Global Standard list rates x 1.05); judge rows and the grade's journals
-# book on tenant_observed_20261126, as for every Sol grade. Cap to be asked
-# for: USD 200 = 170 solve + 30 grading; 60 per attempt (at least Astra's
-# 59.6925 in-flight bound), so attempts start while booked solve spend
-# <= 110. Each same-model sub-agent thread books 60 on top of its turn. None
-# of these is in the registry until the owner approves them.
+# book on tenant_observed_20261126, as for every Sol grade. Cap: USD 200 =
+# 170 solve + 30 grading; 60 per attempt (at least Astra's 59.6925 in-flight
+# bound), so attempts start while booked solve spend <= 110. Each same-model
+# sub-agent thread books 60 on top of its turn.
 #
 # The wall clock and the relay legs
 # ---------------------------------
