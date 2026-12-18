@@ -15,11 +15,11 @@ exp037_sol_first25 (approved 2026-11-06), exp038_sol_rest195 (registered, not
 approved: refused before any attempt), its two halves exp039_sol_next98 and
 exp040_sol_last97 (approved 2026-11-14), and exp041_sol_retry10, the ten tasks
 those two lost to Azure-side failures (approved 2026-11-26, the first run on
-:data:`BASIS_TENANT_20261126`). The gpt-6-astra plan adds three:
-exp047_astra_fixed5 on gpt-6-astra (approved 2026-12-18, the plan's P1), and,
-registered and not approved (refused before any attempt), exp048_astra_head20
-on gpt-6-astra and exp049_sol_ctl20, their same-week Sol control on the held
-single-slug Sol catalog (:data:`RUN_CATALOGS`). For
+:data:`BASIS_TENANT_20261126`). The gpt-6-astra plan adds three, each
+approved 2026-12-18: exp047_astra_fixed5 on gpt-6-astra (the plan's P1), and
+exp048_astra_head20 on gpt-6-astra and exp049_sol_ctl20, their same-week Sol
+control on the held single-slug Sol catalog (:data:`RUN_CATALOGS`), the plan's
+P2. For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
 
@@ -322,8 +322,9 @@ SOL_PROFILE = ModelProfile(
 #: loopback (test_astra_codex_loopback.py). Runnable is not registered:
 #: install() still needs a registered, approved RUNS entry; its
 #: sol_batch_grading twin is required by the registry tests and the grade
-#: preflight (approval_for), not by install(). PR-C registers exp047_astra_fixed5
-#: and exp048_astra_head20 with both, unapproved. The window is K1's 1,050,000 (GHCP's 0.163.0
+#: preflight (approval_for), not by install(). PR-C registered exp047_astra_fixed5
+#: and exp048_astra_head20 with both, unapproved; P1's and P2's approval PRs
+#: approved them on 2026-12-18. The window is K1's 1,050,000 (GHCP's 0.163.0
 #: catalog says 872,000; the reserve 60 covers both bounds, 59.6925 and
 #: 51.282). Codex 0.147.0 bundles no gpt-6-astra entry, so bundled_window is
 #: None; the unedited 0.163.0 entry would give an app-server window of
@@ -573,14 +574,11 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
     ),
-    # The gpt-6-astra plan (docs/astra-preregistration.md). Registered, NOT
-    # approved: install() refuses each before any attempt
-    # (sol_batch_run_not_approved) and the grade preflight refuses each
-    # before anything published is read. The owner approves each paid step
-    # separately, by a pull request that sets approval and every money field
-    # here and in the sol_batch_grading twin. No money field is set until
-    # then: an approved entry needs every one, an unapproved entry none
-    # (registry_problems, approval_problems).
+    # The gpt-6-astra plan (docs/astra-preregistration.md). Registered
+    # unapproved by PR-C; the owner approved each paid step separately, by a
+    # pull request that set approval and every money field here and in the
+    # sol_batch_grading twin. An approved entry needs every money field, an
+    # unapproved entry none (registry_problems, approval_problems).
     #
     # P1, exp036's five tasks in exp036's order. Solve on
     # astra_list_20261216, judge rows and journals on
@@ -607,17 +605,24 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         model=ASTRA_MODEL,
     ),
     # P2, the 20 frozen headroom-panel tasks in panel order. Bases as
-    # exp047. Placeholder cap USD 450 = 380 solve + 70 grading; 60 per
-    # attempt, so attempts start while booked solve spend <= 320 (about
-    # 12.31 booked per task x 20 x 1.3). Placeholder; revised after P1 as
-    # P1's booked solve per task x 20 x 1.3 + 70 + 60; approved separately
-    # by the owner.
+    # exp047. Registered at a placeholder USD 450; revised after P1 by the
+    # plan's rule, P1's booked solve per task x 20 x 1.3 + 70 + 60 =
+    # 18.13 / 5 x 20 x 1.3 + 130 = 224.28, and approved 2026-12-18
+    # (docs/astra-preregistration-amendment-3.md): USD 225 = 155 solve + 70
+    # grading; 60 per attempt, so attempts start while booked solve spend
+    # <= 95. The 2.00 narrative sits inside the 70. Each same-model
+    # sub-agent thread books 60 on top of its turn, as in P1.
     SolRun(
         experiment_id="exp048_astra_head20",
         grading_config_name="exp048_v2_sol_max",
         task_count=20,
         ordered_task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
-        approval=None,
+        approval=('owner 2026-12-18 ("보내", 17:49 UTC: P2, the 20 panel tasks on gpt-6-astra,'
+                  ' USD 225 = 155 solve + 70 grading)'),
+        ceiling_usd=Decimal("225"),
+        grading_reserve_usd=Decimal("70"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA_LIST_20261216,
         model=ASTRA_MODEL,
     ),
@@ -626,16 +631,22 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # exp041. The one difference from exp036-041 in what Codex is sent: the
     # held single-slug Sol catalog (CATALOG_SOL_SINGLE_SLUG), so the
     # spawn_agent description lists one model and a sub-agent on any other is
-    # refused. Placeholder cap USD 200 = 130 solve + 70 grading; 30 per
-    # attempt (at least the 29.385 in-flight bound), so attempts start while
-    # booked solve spend <= 100. Placeholder; revised after P1; approved
-    # separately by the owner.
+    # refused. Approved 2026-12-18 at its registered figures, which P1 left
+    # as they were: USD 200 = 130 solve + 70 grading; 30 per attempt (at
+    # least the 29.385 in-flight bound), so attempts start while booked
+    # solve spend <= 100. The solve runs after exp048's and never beside a
+    # grade: it shares the judge's deployment.
     SolRun(
         experiment_id="exp049_sol_ctl20",
         grading_config_name="exp049_v2_sol_max",
         task_count=20,
         ordered_task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
-        approval=None,
+        approval=('owner 2026-12-18 ("보내", 17:49 UTC: P2, the same-week Sol control on the 20 panel'
+                  ' tasks, USD 200 = 130 solve + 70 grading)'),
+        ceiling_usd=Decimal("200"),
+        grading_reserve_usd=Decimal("70"),
+        attempt_reserve_usd=Decimal("30"),
+        narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
     ),

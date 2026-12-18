@@ -7,14 +7,15 @@
 # with the same Codex and judge. The panel rule, its ids and their sha256,
 # and the decision rules are in docs/astra-preregistration.md.
 #
-# Registered, NOT approved
-# ------------------------
+# Approved 2026-12-18
+# -------------------
 #
-# Registered, NOT approved; do not dispatch until sol_batch_controls.RUNS
-# carries an approval. Step 0 would create the HF dataset and install() would
-# then refuse sol_batch_run_not_approved, leaving an empty dataset. The owner
-# approves each paid step separately; the pre-registration
-# (docs/astra-preregistration.md) fixes the rules this run is read by.
+# Owner decision 2026-12-18 ("보내", 17:49 UTC), after P1's readout
+# (docs/astra-preregistration-amendment-3.md): USD 225 for the solve and its grade together.
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
+# The owner approves each paid step separately; the pre-registration
+# (docs/astra-preregistration.md and its amendments) fixes the rules this run
+# is read by.
 #
 # What differs from exp049_sol_ctl20
 # ----------------------------------
@@ -24,13 +25,14 @@
 # catalogs list one model each, so neither can request a sub-agent on
 # another model.
 #
-# Money (placeholder figures, approved separately by the owner)
-# --------------------------------------------------------------
+# Money (approved 2026-12-18)
+# ---------------------------
 #
-# Booking bases as exp047_astra_fixed5. Placeholder cap USD 450 = 380 solve
-# + 70 grading; 60 per attempt, so attempts start while booked solve spend
-# <= 320 (about 12.31 booked per task x 20 x 1.3). Revised after P1, as
-# P1's booked solve per task x 20 x 1.3 + 70 + 60.
+# Booking bases as exp047_astra_fixed5. Registered at a placeholder USD 450.
+# Revised after P1, as P1's booked solve per task x 20 x 1.3 + 70 + 60 =
+# 18.13 / 5 x 20 x 1.3 + 130 = 224.28: cap USD 225 = 155 solve + 70
+# grading; 60 per attempt, so attempts start while booked solve spend
+# <= 95. Each same-model sub-agent thread books 60 on top of its turn.
 #
 # The wall clock and the relay legs
 # ---------------------------------
@@ -47,7 +49,7 @@ experiment:
   description: >-
     Stage P2 of the gpt-6-astra plan: the 20 frozen headroom-panel tasks,
     solved by gpt-6-astra with exp047_astra_fixed5's setup; exp049_sol_ctl20 is
-    its same-week Sol control. Registered, not approved.
+    its same-week Sol control. Approved 2026-12-18.
   author: "Hyeonsang Jeon"
   created_at: "2026-12-17"
 

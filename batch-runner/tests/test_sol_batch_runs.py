@@ -1,7 +1,8 @@
 """The registry of Sol runs: exp036 unchanged, exp037 approved at USD 700, exp038 registered only,
 its two halves exp039 and exp040 approved at USD 2,500 each, and exp041, the ten tasks those two lost
 to Azure-side failures, approved at USD 220 on the tenant basis. Of the gpt-6-astra plan's runs,
-exp047 is approved at USD 200 (2026-12-18, the plan's P1); exp048 and exp049 are registered only.
+exp047 is approved at USD 200 (2026-12-18, the plan's P1), and exp048 at USD 225 and exp049 at USD 200
+(2026-12-18, the plan's P2).
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.
@@ -38,7 +39,7 @@ WORKFLOW = REPO_ROOT / ".github/workflows/grade-run.yml"
 EXP036, EXP037, EXP038 = "exp036_sol_fixed5", "exp037_sol_first25", "exp038_sol_rest195"
 EXP039, EXP040 = "exp039_sol_next98", "exp040_sol_last97"
 EXP041 = "exp041_sol_retry10"
-#: The gpt-6-astra plan's runs (PR-C): registered, not approved.
+#: The gpt-6-astra plan's runs (PR-C), approved 2026-12-18 (P1: exp047; P2: exp048, exp049).
 EXP047, EXP048, EXP049 = "exp047_astra_fixed5", "exp048_astra_head20", "exp049_sol_ctl20"
 #: exp037's measured solve minutes per task: the readout's mean of the last
 #: attempts (10.4) and the legs' wall clock with retries and backoff (11.0).

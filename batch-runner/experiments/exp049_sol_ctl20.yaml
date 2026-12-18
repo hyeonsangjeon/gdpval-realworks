@@ -7,14 +7,15 @@
 # It is the primary comparator of exp048_astra_head20
 # (docs/astra-preregistration.md).
 #
-# Registered, NOT approved
-# ------------------------
+# Approved 2026-12-18
+# -------------------
 #
-# Registered, NOT approved; do not dispatch until sol_batch_controls.RUNS
-# carries an approval. Step 0 would create the HF dataset and install() would
-# then refuse sol_batch_run_not_approved, leaving an empty dataset. The owner
-# approves each paid step separately; the pre-registration
-# (docs/astra-preregistration.md) fixes the rules this run is read by.
+# Owner decision 2026-12-18 ("보내", 17:49 UTC), after P1's readout
+# (docs/astra-preregistration-amendment-3.md): USD 200 for the solve and its grade together.
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
+# The owner approves each paid step separately; the pre-registration
+# (docs/astra-preregistration.md and its amendments) fixes the rules this run
+# is read by.
 #
 # What differs from exp036-exp041
 # -------------------------------
@@ -27,15 +28,15 @@
 # refused. exp036-exp041 keep the held catalog with eight models, byte for
 # byte.
 #
-# Money (placeholder figures, approved separately by the owner)
-# --------------------------------------------------------------
+# Money (approved 2026-12-18)
+# ---------------------------
 #
 # Solve, judge rows and journals on tenant_observed_20261126, as
-# exp041_sol_retry10. Placeholder cap USD 200 = 130 solve + 70 grading; 30
-# per attempt (at least the 29.385 in-flight bound), so attempts start
-# while booked solve spend <= 100. Revised after P1. The solve runs after
-# the Astra solve and never beside a grade: it shares the judge's
-# deployment.
+# exp041_sol_retry10. Cap USD 200 = 130 solve + 70 grading; 30 per attempt
+# (at least the 29.385 in-flight bound), so attempts start while booked
+# solve spend <= 100. Revised after P1: kept at the registered figures. The
+# solve runs after the Astra solve and never beside a grade: it shares the
+# judge's deployment.
 #
 # The wall clock and the relay legs
 # ---------------------------------
@@ -50,7 +51,7 @@ experiment:
   description: >-
     The same-week Sol control of the Astra panel run: the 20 frozen
     headroom-panel tasks, solved by gpt-5.6-sol with exp036-exp041's setup and
-    a held catalog that lists Sol alone. Registered, not approved.
+    a held catalog that lists Sol alone. Approved 2026-12-18.
   author: "Hyeonsang Jeon"
   created_at: "2026-12-17"
 
