@@ -17,9 +17,11 @@ sent the same dispatch again. Published as `HyeonSang/exp047_astra_fixed5` at re
 `exp047_v2_sol_max` (gpt-5.6-sol judge at effort max), committed under `data/grades/`.
 
 The readout is `scripts/sol_stage_readout.py --measures` over that grade, the revision's `self_report.json`
-and the run's controls record. It and its inputs are kept in
-`batch-runner/docs/run_records/astra_p1_readout_20261218/`, with the run's stage report (byte for byte from
-its result pull request).
+(sha256 `7d2f72fccf475dde9f7e25562ef39c2fe13dd6331197bf2d012bfece25555460`) and the run's controls record. The readout, the controls record and the run's stage report
+(byte for byte from its result pull request) are kept in
+`batch-runner/docs/run_records/astra_p1_readout_20261218/`. The `self_report.json` is not copied there: the
+repository keeps a self report only as a part a composed report pins, so this one is held by the revision
+above and the digest here.
 
 | Task | Astra (P1) | Sol on Foundry: exp036 regrade; Sol 220 | Outcome |
 |---|---|---|---|
