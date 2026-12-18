@@ -298,6 +298,14 @@ class NativeResponseArtifacts:
                 for name, value in group:
                     sensitive = (_secret_response_header(name, value) if is_response
                                  else _SECRET_HEADER.search(name))
+                    # Foundry sends gpt-6-astra's deployment name as x-ratelimit-key.
+                    # A served-model name this capture accepts is public, so the
+                    # header stays [REDACTED] but its value must not erase the model
+                    # from every field and the body (P0 2026-12-17 stopped on
+                    # served_model_unverified). Request headers and private values
+                    # are never exempt.
+                    if is_response and value in self.served_models:
+                        continue
                     if sensitive and value:
                         secrets.add(value)
                         if value.lower().startswith("bearer "):
