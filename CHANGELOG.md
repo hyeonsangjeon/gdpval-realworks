@@ -11,6 +11,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Added
+
+- 2026-12-18: docs/astra-preregistration-amendment-2.md records P0's second Astra attempt (run
+  50285547137, after the capture fix): served model `gpt-6-astra` in both provider responses, effort
+  max, the tool probe ran and matched, no unknown item types and no `model/rerouted`, so P0 passes
+  section 11. It also records that the diagnostic has no instrument for plugin-marketplace egress at
+  session start, which P0 therefore did not measure (the owner's choice, 2026-12-18). Nothing here
+  approves or dispatches a paid step.
+
 ### Fixed
 
 - 2026-12-18: The native response capture keeps the served model when Foundry's `x-ratelimit-key`
