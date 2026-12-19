@@ -91,9 +91,14 @@ def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_both():
     assert (p2.solve_budget_usd, p2.admit_while_at_most_usd) == (Decimal("155"), Decimal("95"))
     assert p2.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2.catalog is None
     assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)
-    assert len(sol_batch_grading.APPROVALS) == 14
+    assert len(sol_batch_grading.APPROVALS) == 15
+    # Besides the second-judge repeat of exp048 (graded by gpt-6.3-astra, solving nothing),
     # "astra" appears only in the two Astra twins, each carrying its run's ceiling.
-    named = [approval for approval in sol_batch_grading.APPROVALS if "astra" in repr(approval).lower()]
+    repeats = [approval for approval in sol_batch_grading.APPROVALS
+               if "astra" in repr(approval).lower() and approval.solve_seed == sol_batch_grading.SOLVE_SEED_NONE]
+    assert repeats == [sol_batch_grading.EXP048_A63_R2]
+    named = [approval for approval in sol_batch_grading.APPROVALS
+             if "astra" in repr(approval).lower() and approval not in repeats]
     assert [approval.experiment_id for approval in named] == ["exp047_astra_fixed5", "exp048_astra_head20"]
     twin, other = named
     assert twin.approved is not None and twin.approved.startswith("2026-12-18 owner ")

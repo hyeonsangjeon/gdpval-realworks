@@ -131,7 +131,8 @@ def test_runs_registered_before_the_tenant_basis_stay_on_the_list_basis():
         if approval in LEGACY_APPROVALS:
             assert approval.booking_basis == LIST, approval.experiment_id
         else:
-            assert approval.booking_basis != LIST and approval.booking_basis in grading.BOOKING_BASES
+            assert approval.booking_basis != LIST
+            assert approval.booking_basis in grading.JUDGE_BOOKING_BASES[approval.judge_model]
     for approval in grading.APPROVALS:
         if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH:
             assert controls.RUNS[approval.experiment_id].booking_basis == (
@@ -1115,17 +1116,40 @@ def test_the_profiles_judge_basis_is_enforced_on_the_solve_seed(monkeypatch):
     assert controls.SOL_PROFILE.judge_basis is None
 
 
-def test_judge_rows_never_book_on_a_solve_only_basis(tmp_path, monkeypatch):
+def test_judge_rows_book_only_on_their_judges_basis(tmp_path, monkeypatch):
+    # A basis no judge books on is refused before any journal exists.
     path = tmp_path / "run-22-1.combined_usd.jsonl"
     with pytest.raises(grading.CombinedUsdRefused) as refused:
-        grading.CombinedGradingAdmission(_seed(booking_basis=ASTRA), path)
-    assert refused.value.detail == "judge rows book only on list_long_context or tenant_observed_20261126"
+        grading.CombinedGradingAdmission(_seed(booking_basis="astra_list_20991231"), path)
+    assert refused.value.detail == ("judge rows book only on astra_list_20261216, list_long_context, "
+                                    "tenant_observed_20261126")
     assert not path.exists()
+    assert grading.JUDGE_BOOKING_BASES == {grading.SOL_JUDGE: frozenset({LIST, TENANT}),
+                                           grading.ASTRA63_JUDGE: frozenset({ASTRA})}
 
+    # astra_list_20261216 is a gpt-6.3-astra judge's basis (the stand-in): its rows book at the
+    # gpt-6-astra list x 1.05, a gpt-5.6-sol request on it is not sized, and audio keeps its stand-in.
+    astra = grading.CombinedGradingAdmission(_seed(booking_basis=ASTRA), tmp_path / "run-24-1.combined_usd.jsonl")
+    rates = controls.load_booking_rates(ASTRA)
+    per_input, per_output = controls.reservation_usd_per_million(rates, 1000)
+    assert astra._reserve_usd(grading.ASTRA63_JUDGE, 1000, 100) == grading._ceil8(
+        (Decimal(1000) * per_input + Decimal(100) * per_output) / Decimal(1_000_000))
+    with pytest.raises(ValueError, match="gpt-5.6-sol does not book on astra_list_20261216"):
+        astra._reserve_usd(grading.SOL_JUDGE, 1000, 100)
+    assert astra._reserve_usd("gpt-audio-1.5", 1000, 100) > 0
+    # And the other way: a gpt-6.3-astra request on a Sol basis would book 2.5x under.
+    tenant = grading.CombinedGradingAdmission(_seed(booking_basis=TENANT), tmp_path / "run-25-1.combined_usd.jsonl")
+    with pytest.raises(ValueError, match="gpt-6.3-astra does not book on tenant_observed_20261126"):
+        tenant._reserve_usd(grading.ASTRA63_JUDGE, 1000, 100)
+    assert tenant._reserve_usd(grading.SOL_JUDGE, 1000, 100) > 0
+
+    # A journal booked on the Astra basis is known, and still refused by a Sol approval.
     journal = _journal(tmp_path / "run-23-1.combined_usd.jsonl", booking_basis=ASTRA,
                        booking_rates_sha256=controls.ASTRA_RATES_SHA256)
-    assert _refusal(journal, grading.EXP036_SOL_BATCH) == f"{journal.name} names an unknown booking basis"
-    assert _refusal(journal, _tenant_approval(monkeypatch)) == f"{journal.name} names an unknown booking basis"
+    assert _refusal(journal, grading.EXP036_SOL_BATCH) == (
+        f"{journal.name} was booked under {ASTRA}; this approval books under {LIST}")
+    assert _refusal(journal, _tenant_approval(monkeypatch)) == (
+        f"{journal.name} was booked under {ASTRA}; this approval books under {TENANT}")
 
     # exp036's seed record is the one it was before a solve basis of its own existed.
     assert _seed().as_record() == {

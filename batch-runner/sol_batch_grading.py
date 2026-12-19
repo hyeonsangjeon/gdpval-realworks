@@ -114,6 +114,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Iterator, Mapping, NoReturn, Sequence
 
 import yaml
@@ -122,14 +123,33 @@ SOLVE_SEED_SOL_BATCH = "sol_batch_controls"
 SOLVE_SEED_NONE = "none"
 #: Twins of sol_batch_controls.BASIS_LIST_LONG, BASIS_TENANT_20261126 and
 #: BASIS_ASTRA_LIST_20261216, as strings so the inert path imports nothing
-#: more. BOOKING_BASES are the bases judge rows and journals book on;
-#: SOLVE_ONLY_BASES only ever price a solve. A test holds
-#: sol_batch_controls.BOOKING_BASES == BOOKING_BASES | SOLVE_ONLY_BASES.
+#: more. BOOKING_BASES are the bases a gpt-5.6-sol judge's rows book on;
+#: SOLVE_ONLY_BASES are never a Sol judge's (astra_list_20261216 prices an
+#: Astra solve and, as a stand-in, a gpt-6.3-astra judge: JUDGE_BOOKING_BASES).
+#: A test holds sol_batch_controls.BOOKING_BASES == BOOKING_BASES | SOLVE_ONLY_BASES.
 BASIS_LIST_LONG = "list_long_context"
 BASIS_TENANT_20261126 = "tenant_observed_20261126"
 BASIS_ASTRA_LIST_20261216 = "astra_list_20261216"
 BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126})
 SOLVE_ONLY_BASES = frozenset({BASIS_ASTRA_LIST_20261216})
+#: The judges an approval may name (Approval.judge_model), each with the bases
+#: its judge rows may book on. gpt-5.6-sol is the pre-registered judge of
+#: every entry. gpt-6.3-astra is a second judge for grading-only repeats only
+#: (owner 2026-12-19 "둘 다", docs/astra-preregistration-amendment-4.md). It
+#: has no Azure retail meter yet (Retail Prices API, 2026-12-19), so its rows
+#: book on astra_list_20261216: gpt-6-astra's list x 1.05, which is at or above
+#: gpt-6.2-astra's list on every meter, so the ceiling over-counts rather than
+#: under-counts. Its config's visual perception uses the same model; audio
+#: perception keeps gpt-audio-1.5 and the audio stand-in (Foundry takes no
+#: audio input for gpt-6.3-astra).
+SOL_JUDGE = "gpt-5.6-sol"
+ASTRA63_JUDGE = "gpt-6.3-astra"
+JUDGE_BOOKING_BASES: Mapping[str, frozenset[str]] = MappingProxyType({
+    SOL_JUDGE: BOOKING_BASES,
+    ASTRA63_JUDGE: frozenset({BASIS_ASTRA_LIST_20261216}),
+})
+#: Every basis a grading journal or admission may book on.
+JUDGE_ROW_BASES = frozenset().union(*JUDGE_BOOKING_BASES.values())
 
 
 @dataclass(frozen=True)
@@ -177,6 +197,12 @@ class Approval:
     #: ordinal, and its journals live in JOURNAL_DIR/<slug>/_repeats/run-NNN/
     #: (journal_directory), apart from every other approval of the experiment.
     run_ordinal: int | None = None
+    #: The judge, and visual-perception, model of the approval's config: a key
+    #: of JUDGE_BOOKING_BASES. SOL_JUDGE on every entry before the second-judge
+    #: repeats; another judge only on a grading-only repeat. The preflight
+    #: holds the config's judge block to the template's with this model set
+    #: (_judge_block), and booking_basis to one of its judge's bases.
+    judge_model: str = SOL_JUDGE
 
 
 EXP036_SOL_BATCH = Approval(
@@ -394,6 +420,27 @@ EXP041_PANEL_R2 = Approval(
     booking_basis=BASIS_TENANT_20261126,
     run_ordinal=2,
 )
+#: P2's second judge (owner 2026-12-19 "둘 다"; amendment 4): exp048's
+#: published outputs for all 20 panel tasks, graded again at run ordinal 2 by
+#: gpt-6.3-astra at max, the template's judge block with only the judge and
+#: visual model set. gpt-5.6-sol stays the pre-registered primary judge and
+#: the D-5 decision reads only its grade; this one is a cross-check. Its rows
+#: book on astra_list_20261216 (JUDGE_BOOKING_BASES). The full pin makes it a
+#: complete grade under data/grades/_repeats/run-002/, which the dashboard
+#: does not read. Registered, not approved, until the owner names a ceiling.
+EXP048_A63_R2 = Approval(
+    experiment_id="exp048_astra_head20",
+    config_name="exp048_a63",
+    ceiling_usd=None,
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="3194c699e9805305dfec291a6bab265d4a985d68",
+    task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
+    approved=None,
+    booking_basis=BASIS_ASTRA_LIST_20261216,
+    run_ordinal=2,
+    judge_model=ASTRA63_JUDGE,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -419,7 +466,8 @@ EXP041_PANEL_R2 = Approval(
 APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST25, EXP038_REST195,
                                    EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10,
                                    EXP047_ASTRA_FIXED5, EXP048_ASTRA_HEAD20, EXP049_SOL_CTL20,
-                                   EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2)
+                                   EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2,
+                                   EXP048_A63_R2)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id
@@ -520,6 +568,50 @@ def _experiment_path(experiment_yaml_name: str) -> Path:
 # -- applicability ------------------------------------------------------------
 
 
+def judge_slug(model: str) -> str:
+    """step8_grade._judge_slug, restated so the inert path imports nothing more."""
+    return model.replace(".", "_")
+
+
+def name_budget(judge_model: Any) -> int:
+    """NAME_BUDGET_CHARACTERS less what a longer judge slug takes from the stem.
+
+    The budget was set for gpt-5.6-sol's slug; check_name_budget computes the
+    real name before any login, and this holds the registry to the same limit.
+    """
+    if not isinstance(judge_model, str):
+        return NAME_BUDGET_CHARACTERS
+    return NAME_BUDGET_CHARACTERS - max(0, len(judge_slug(judge_model)) - len(judge_slug(SOL_JUDGE)))
+
+
+def _judge_block(template_judge: Any, judge_model: Any) -> Any:
+    """The template's judge block with only the judge model set, or None.
+
+    For SOL_JUDGE the template's block itself. For another judge of
+    JUDGE_BOOKING_BASES a copy whose judge and visual-perception model and
+    deployment name it; every other key (effort, generation, tools, the audio
+    perception, caps) is the template's. None for an unknown judge or a
+    template without those keys, which the caller refuses.
+    """
+    if judge_model == SOL_JUDGE:
+        return template_judge
+    if not isinstance(judge_model, str) or judge_model not in JUDGE_BOOKING_BASES:
+        return None
+    import copy
+
+    try:
+        block = copy.deepcopy(template_judge)
+        visual = block["perception"]["visual"]
+        for part in (block, visual):
+            if not isinstance(part, dict) or "model" not in part or "deployment" not in part:
+                return None
+            part["model"] = judge_model
+            part["deployment"] = judge_model
+    except (KeyError, TypeError):
+        return None
+    return block
+
+
 def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
     """What breaks the registry's rules; empty when every entry keeps them.
 
@@ -530,7 +622,10 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
     config name that is its own grade-file slug; a ceiling exactly when there
     is an approval; a Sol batch entry exclusive to
     its experiment, taking its scope from sol_batch_controls; a grading-only
-    entry pinned to one inference revision and one task scope.
+    entry pinned to one inference revision and one task scope; a known judge
+    (JUDGE_BOOKING_BASES) booking on one of its own bases, and a judge other
+    than gpt-5.6-sol only on a grading-only repeat (the name budget shrinks by
+    what its longer slug takes).
     """
     entries = APPROVALS if approvals is None else tuple(approvals)
     problems: list[str] = []
@@ -560,9 +655,10 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
                 problems.append(f"{name}: a run ordinal is an int from 2 to {MAX_RUN_ORDINAL}")
             if approval.solve_seed != SOLVE_SEED_NONE or approval.exclusive_experiment is not False:
                 problems.append(f"{name}: a run-ordinal approval is a non-exclusive grading-only repeat")
-        if len(approval.experiment_id) + len(approval.config_name) > NAME_BUDGET_CHARACTERS:
+        budget = name_budget(approval.judge_model)
+        if len(approval.experiment_id) + len(approval.config_name) > budget:
             problems.append(f"{name}: experiment id plus config name is past "
-                            f"{NAME_BUDGET_CHARACTERS} characters")
+                            f"{budget} characters")
         if not _CONFIG_NAME.fullmatch(approval.config_name):
             problems.append(f"{name}: the config name is not its own grade-file slug "
                             "(letters, digits, '.', '_' and '-', opening and closing with a letter or digit)")
@@ -589,8 +685,16 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
                                 "and task scope")
         else:
             problems.append(f"{name}: an unknown solve seed")
-        if not isinstance(approval.booking_basis, str) or approval.booking_basis not in BOOKING_BASES:
+        judge_bases = (JUDGE_BOOKING_BASES.get(approval.judge_model)
+                       if isinstance(approval.judge_model, str) else None)
+        if judge_bases is None:
+            problems.append(f"{name}: an unknown judge")
+        elif approval.judge_model != SOL_JUDGE and (ordinal is None or approval.solve_seed != SOLVE_SEED_NONE):
+            problems.append(f"{name}: a judge other than {SOL_JUDGE} grades only a grading-only repeat")
+        if not isinstance(approval.booking_basis, str) or approval.booking_basis not in JUDGE_ROW_BASES:
             problems.append(f"{name}: an unknown booking basis")
+        elif judge_bases is not None and approval.booking_basis not in judge_bases:
+            problems.append(f"{name}: {approval.judge_model}'s rows do not book on {approval.booking_basis}")
         if approval.solve_booking_basis is not None and not (
                 isinstance(approval.solve_booking_basis, str)
                 and approval.solve_booking_basis in SOLVE_ONLY_BASES
@@ -761,7 +865,14 @@ def preflight(
         _refuse("the template config changed")
     template = yaml.safe_load(template_bytes)
     for block in TEMPLATE_BLOCKS:
-        if block not in config or block not in template or config[block] != template[block]:
+        if block not in config or block not in template:
+            _refuse(f"grading config block {block!r} differs from the template")
+        wanted = template[block]
+        if block == "judge":
+            # The template's judge with only the approval's judge model set
+            # (a second judge's repeat); unchanged for a gpt-5.6-sol approval.
+            wanted = _judge_block(template[block], approval.judge_model)
+        if wanted is None or config[block] != wanted:
             _refuse(f"grading config block {block!r} differs from the template")
     rerun = config.get("rerun_identity")
     if approval.task_ids_sha256 is None:
@@ -1117,7 +1228,7 @@ def _read_journal(path: Path, approval: Approval | None = None) -> tuple[Decimal
             if approval is not None and owner is not approval:
                 _refuse(f"{path.name} is not a {approval.experiment_id} / {approval.config_name} journal")
             basis = record.get("booking_basis", BASIS_LIST_LONG)
-            if not isinstance(basis, str) or basis not in BOOKING_BASES:
+            if not isinstance(basis, str) or basis not in JUDGE_ROW_BASES:
                 _refuse(f"{path.name} names an unknown booking basis")
             if approval is not None:
                 if basis != approval.booking_basis:
@@ -1313,9 +1424,11 @@ class CombinedGradingAdmission:
         self._lock = threading.RLock()
         self.seed = seed
         self.journal_path = path
-        # Judge rows never book on a solve-only basis (astra_list_20261216).
-        if not isinstance(seed.booking_basis, str) or seed.booking_basis not in BOOKING_BASES:
-            _refuse(f"judge rows book only on {BASIS_LIST_LONG} or {BASIS_TENANT_20261126}")
+        # Judge rows book only on a judge's basis (JUDGE_BOOKING_BASES): a
+        # gpt-5.6-sol judge never on astra_list_20261216, a gpt-6.3-astra one
+        # only on it.
+        if not isinstance(seed.booking_basis, str) or seed.booking_basis not in JUDGE_ROW_BASES:
+            _refuse(f"judge rows book only on {', '.join(sorted(JUDGE_ROW_BASES))}")
         try:
             self.rates_sol = controls.load_booking_rates(seed.booking_basis)
             rates_sha256 = controls.booking_source_sha256(seed.booking_basis)
@@ -1403,6 +1516,13 @@ class CombinedGradingAdmission:
         return type(model) is str and model.startswith("gpt-audio")
 
     def _reserve_usd(self, model: Any, inputs: int, outputs: int) -> Decimal:
+        # A backstop to the preflight's pairing of judge and basis: a known
+        # judge's request on another judge's basis would book at the wrong
+        # rates (a gpt-6.3-astra row on a Sol basis 2.5x under), so it is not
+        # sized and therefore not sent.
+        if (type(model) is str and model in JUDGE_BOOKING_BASES
+                and self.seed.booking_basis not in JUDGE_BOOKING_BASES[model]):
+            raise ValueError(f"{model} does not book on {self.seed.booking_basis}")
         if self._is_audio(model):
             rates = self._usd.AUDIO_STAND_IN_USD_PER_MILLION
             per_input = rates["input"] + rates["cache_write"]

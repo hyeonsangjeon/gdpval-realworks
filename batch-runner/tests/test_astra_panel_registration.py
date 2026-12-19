@@ -281,10 +281,10 @@ def test_the_four_regrades_are_registered_exactly_and_approved_at_their_register
             experiment_id=run, config_name=config, ceiling_usd=Decimal(REGRADE_CAPS[config]),
             solve_seed=grading.SOLVE_SEED_NONE, exclusive_experiment=False, inference_revision=revision,
             task_ids_sha256=ordered, approved=approved, booking_basis=controls.BASIS_TENANT_20261126,
-            solve_booking_basis=None, run_ordinal=2)
+            solve_booking_basis=None, run_ordinal=2, judge_model=grading.SOL_JUDGE)
         assert run in controls.RUNS and controls.RUNS[run].grading_config_name != config
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
-    assert len(grading.APPROVALS) == 14
+    assert len(grading.APPROVALS) == 15
 
 
 def test_every_new_pair_fits_the_name_budget(monkeypatch):
@@ -726,8 +726,13 @@ def _fields(entry) -> dict:
     for name in added:
         if hasattr(entry, name):
             assert getattr(entry, name) is None, (entry, name)
+    # Added for the second-judge repeats (2026-12-19): every entry snapshotted here keeps the
+    # pre-registered judge, so the field stays out of the snapshot.
+    if hasattr(entry, "judge_model"):
+        assert entry.judge_model == grading.SOL_JUDGE, entry
     return {field.name: None if getattr(entry, field.name) is None else str(getattr(entry, field.name))
-            for field in dataclasses.fields(entry) if field.name not in ("lost_booking_usd", *added)}
+            for field in dataclasses.fields(entry)
+            if field.name not in ("lost_booking_usd", "judge_model", *added)}
 
 
 def _registry_snapshot() -> dict:
