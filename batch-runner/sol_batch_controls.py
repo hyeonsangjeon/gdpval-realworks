@@ -659,27 +659,34 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # section 4) in its pre-registered order; P2 read gray, and section 8
     # reads P2b over the panel and the extension together. Registered and
     # approved together on 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC,
-    # the owner's correction of a voice-input misreading), at caps made, as
-    # section 12 says, from P2's measured rates: each run's booked solve per
-    # task x 25 x 1.3, and its grade's spend for the panel's 977 rubric items
-    # x 1,190 / 977 (the extension's items) x 1.3 + the 2.00 narrative,
-    # rounded up, plus the attempt reserve; the sum rounded up to the next
-    # USD 5.
+    # the owner's correction of a voice-input misreading;
+    # docs/astra-preregistration-amendment-6.md), at the ceilings the owner's
+    # ask quoted, split, as section 12 says, from P2's measured rates: each
+    # run's booked solve per task x 25 x 1.3; a grading reserve of its P2
+    # grade's spend per judged rubric item x 1,190 (the extension's items)
+    # x 1.3 + the 2.00 narrative, rounded up; and P2's attempt reserve. The
+    # ask made each ceiling from the same figures with grading per catalogue
+    # rubric item (977), the sum rounded up to the next USD 5.
     #
-    # Astra, bases as exp048: 95.85844753 / 20 x 25 x 1.3 = 155.77 solve;
-    # 61.12558074 x 1,190 / 977 x 1.3 + 2.00 = 98.79, so 99 grading; 60 per
-    # attempt. 155.77 + 60 + 99 = 314.77: USD 315 = 216 solve + 99 grading,
-    # so attempts start while booked solve spend <= 156. Each same-model
-    # sub-agent thread books 60 on top of its turn, as in P1 and P2.
+    # Astra, bases as exp048: 95.85844753 / 20 x 25 x 1.3 = 155.77 solve.
+    # exp048's grade judged 922 of the panel's 977 rubric items (be830ca0's
+    # 55, with no deliverables, were never judged): 61.12558074 / 922 x 1,190
+    # x 1.3 + 2.00 = 104.56, so 105 grading; 60 per attempt. The approved
+    # USD 315 (per catalogue item, 61.12558074 / 977 x 1,190 x 1.3 + 2.00 =
+    # 98.79, and 155.77 + 60 + 98.79 = 314.56) = 210 solve + 105 grading, so
+    # attempts start while booked solve spend <= 150, 5.77 under the
+    # projected solve: the judged items move 6 from the admission line to the
+    # grading reserve (amendment 6, section 5). Each same-model sub-agent
+    # thread books 60 on top of its turn, as in P1 and P2.
     SolRun(
         experiment_id="exp050_astra_ext25",
         grading_config_name="exp050_v2_sol_max",
         task_count=25,
         ordered_task_ids_sha256="fc2546f3db727ead132c900eaa4f741464e6867907ac9697790b243e0958cef7",
         approval=('owner 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC: P2b, the 25 extension tasks on'
-                  ' gpt-6-astra, USD 315 = 216 solve + 99 grading)'),
+                  ' gpt-6-astra, USD 315 = 210 solve + 105 grading)'),
         ceiling_usd=Decimal("315"),
-        grading_reserve_usd=Decimal("99"),
+        grading_reserve_usd=Decimal("105"),
         attempt_reserve_usd=Decimal("60"),
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA_LIST_20261216,
@@ -687,11 +694,12 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     ),
     # P2b's same-week Sol control, as exp049 (the held single-slug Sol
     # catalog, tenant_observed_20261126): 38.31708846 / 20 x 25 x 1.3 =
-    # 62.27 solve; 52.83052824 x 1,190 / 977 x 1.3 + 2.00 = 85.65, so 86
-    # grading; 30 per attempt (at least the 29.385 in-flight bound). 62.27 +
-    # 30 + 86 = 178.27: USD 180 = 94 solve + 86 grading, so attempts start
-    # while booked solve spend <= 64. The solve runs after exp050's and never
-    # beside a grade: it shares the judge's deployment.
+    # 62.27 solve; exp049's grade judged all 977 of the panel's rubric items:
+    # 52.83052824 / 977 x 1,190 x 1.3 + 2.00 = 85.65, so 86 grading; 30 per
+    # attempt (at least the 29.385 in-flight bound). 62.27 + 30 + 86 =
+    # 178.27: USD 180 = 94 solve + 86 grading, so attempts start while booked
+    # solve spend <= 64. The solve runs after exp050's and never beside a
+    # grade: it shares the judge's deployment.
     SolRun(
         experiment_id="exp051_sol_ctl25",
         grading_config_name="exp051_v2_sol_max",

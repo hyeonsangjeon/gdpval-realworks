@@ -1,13 +1,13 @@
 """P2b of the gpt-6-astra plan: exp050_astra_ext25 and exp051_sol_ctl25, registered and approved together.
 
-P2 read gray. The owner approved P2b on 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC).
-docs/astra-preregistration.md section 4 lists the panel's 25-task extension, and section 12 makes P2b's
-caps from P2's measured rates. This file holds:
+P2 read gray. The owner approved P2b on 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC;
+docs/astra-preregistration-amendment-6.md). docs/astra-preregistration.md section 4 lists the panel's 25-task
+extension, and section 12 makes P2b's caps from P2's measured rates. This file holds:
 
 * the extension, re-derived by the pre-registered rule (test_astra_panel_registration._derive), in both
   experiment files in the doc's order, with both digests the doc gives and its 1,190 catalogue rubric items;
 * the two sol_batch_controls.RUNS entries and their sol_batch_grading twins at USD 315 and USD 180, each
-  cap recomputed from P2's committed combined USD journals;
+  split recomputed from P2's committed combined USD journals and Sol-judge grades;
 * each experiment file as its P2 counterpart's with the extension's tasks and its own identity, and each
   grading config as its P2 counterpart's (exp035's template blocks, judge gpt-5.6-sol at max) with its
   own identity;
@@ -48,16 +48,21 @@ PAIRS = ((EXP050, "exp050_v2_sol_max"), (EXP051, "exp051_v2_sol_max"))
 EXTENSION_SHA = "fc2546f3db727ead132c900eaa4f741464e6867907ac9697790b243e0958cef7"
 EXTENSION_NEWLINE_SHA = "c4e0741bb10c4c263058cf118a86b26621e3b4e8da981208da56b60c04ed658e"
 PANEL_ITEMS, EXTENSION_ITEMS = 977, 1190
-#: (ceiling, grading reserve, attempt reserve, solve budget, admit line), as approved.
-CAPS = {EXP050: ("315", "99", "60", "216", "156"), EXP051: ("180", "86", "30", "94", "64")}
+#: The catalogue rubric items each P2 Sol-judge grade judged: exp048's be830ca0 (55 items) had no
+#: deliverables and was never judged; exp049's grade judged every task.
+JUDGED_ITEMS = {EXP048: 922, EXP049: 977}
+#: (ceiling, grading reserve, attempt reserve, solve budget, admit line), as approved and as amendment 6
+#: section 5 records them.
+CAPS = {EXP050: ("315", "105", "60", "210", "150"), EXP051: ("180", "86", "30", "94", "64")}
 #: P2's measured figures the caps are made from: the booked solve and the Sol-judge grade's spend of the P2
-#: counterpart (its committed combined USD journal), then the solve and grading figures the plan's rule
-#: gives, to the cent.
-FIGURES = {EXP050: ("95.85844753", "61.12558074", "155.77", "98.79"),
-           EXP051: ("38.31708846", "52.83052824", "62.27", "85.65")}
+#: counterpart (its committed combined USD journal), then the solve figure, the grading figure per judged
+#: item and the owner's ask's grading figure per catalogue item, to the cent.
+FIGURES = {EXP050: ("95.85844753", "61.12558074", "155.77", "104.56", "98.79"),
+           EXP051: ("38.31708846", "52.83052824", "62.27", "85.65", "85.65")}
 #: The owner's words and time, as both registries quote them.
 OWNER = '"P2B도 진행이라고", about 18:00 UTC'
-JOURNALS = REPO_ROOT / "data/grades/_combined_usd"
+GRADES = REPO_ROOT / "data/grades"
+JOURNALS = GRADES / "_combined_usd"
 CATALOGUE = EXPERIMENTS / "execution_envelope/gdpval_task_catalog.json"
 
 
@@ -164,24 +169,57 @@ def _p2_journal(experiment_id: str) -> tuple[Decimal, Decimal]:
     return Decimal(opened["solve_usd"]), Decimal(closed["spent_usd"])
 
 
+def _p2_judged_items(experiment_id: str) -> int:
+    """Catalogue rubric items P2's committed Sol-judge grade of ``experiment_id`` judged."""
+    config = controls.RUNS[experiment_id].grading_config_name
+    grades = sorted(GRADES.glob(f"{experiment_id}__judge_gpt-5_6-sol__{config}__*.json"))
+    assert len(grades) == 1, grades
+    tasks = json.loads(grades[0].read_text(encoding="utf-8"))["tasks"]
+    assert [task["task_id"] for task in tasks] == _task_ids(experiment_id)
+    catalog = {task["task_id"]: task for task in json.loads(CATALOGUE.read_text(encoding="utf-8"))["tasks"]}
+    judged = 0
+    for task in tasks:
+        if task["error"] is None:
+            assert task["judge_call_count"] > 0, task["task_id"]
+            judged += catalog[task["task_id"]]["rubric_item_count"]
+        else:
+            # Never judged, so none of the grade's spend is its.
+            assert (task["error"], task["judge_call_count"], task["grading_cost"]["model_calls"],
+                    task["grading_cost"]["known_cost_usd"]) == ("no_deliverables", 0, 0, 0), task["task_id"]
+    return judged
+
+
 @pytest.mark.parametrize("experiment_id", [EXP050, EXP051])
 def test_each_cap_is_section_12s_rule_over_p2s_measured_rates(experiment_id):
-    # Booked solve per task x 25 x 1.3; the grade's spend for the panel's 977 rubric items x 1,190 / 977 x 1.3
-    # + the 2.00 narrative, rounded up to a whole dollar; the attempt reserve; the sum rounded up to the next
-    # USD 5. The admit line then covers the projected solve.
+    # Section 12, as amendment 6 section 5 records it. The ceiling is the one the owner approved: the ask
+    # added booked solve per task x 25 x 1.3, the attempt reserve, and the grade's spend per catalogue rubric
+    # item x 1,190 x 1.3 + the 2.00 narrative, and rounded up to the next USD 5. The split uses the grade's
+    # spend per judged rubric item instead, rounded up to a whole dollar; the attempt reserve is P2's. exp048's
+    # grade never judged be830ca0's 55 items, so exp050's reserve is 6 above the ask's and its admit line 6
+    # below, under the projected solve; exp049's judged all 977, so exp051's split is the ask's.
     run, p2 = controls.RUNS[experiment_id], controls.RUNS[P2_OF[experiment_id]]
     solve, graded = _p2_journal(P2_OF[experiment_id])
-    booked, spent, solve_cents, grading_cents = (Decimal(value) for value in FIGURES[experiment_id])
-    assert (solve, graded) == (booked, spent)
+    judged = _p2_judged_items(P2_OF[experiment_id])
+    booked, spent, solve_cents, grading_cents, ask_cents = (Decimal(value) for value in FIGURES[experiment_id])
+    assert (solve, graded, judged) == (booked, spent, JUDGED_ITEMS[P2_OF[experiment_id]])
     solve_figure = solve / p2.task_count * run.task_count * Decimal("1.3")
-    grading_figure = graded * EXTENSION_ITEMS / PANEL_ITEMS * Decimal("1.3") + run.narrative_allowance_usd
+    grading_figure = graded / judged * EXTENSION_ITEMS * Decimal("1.3") + run.narrative_allowance_usd
+    ask_figure = graded / PANEL_ITEMS * EXTENSION_ITEMS * Decimal("1.3") + run.narrative_allowance_usd
     assert solve_figure.quantize(Decimal("0.01")) == solve_cents
     assert grading_figure.quantize(Decimal("0.01")) == grading_cents
+    assert ask_figure.quantize(Decimal("0.01")) == ask_cents
     reserve = grading_figure.to_integral_value(rounding=ROUND_CEILING)
-    total = solve_figure + run.attempt_reserve_usd + reserve
+    ask_reserve = ask_figure.to_integral_value(rounding=ROUND_CEILING)
     assert run.grading_reserve_usd == reserve
-    assert run.ceiling_usd == (total / 5).to_integral_value(rounding=ROUND_CEILING) * 5
-    assert solve_figure <= run.admit_while_at_most_usd < solve_figure + 5
+    assert run.ceiling_usd == ((solve_figure + run.attempt_reserve_usd + ask_figure) / 5).to_integral_value(
+        rounding=ROUND_CEILING) * 5
+    # The ask's admit line covered the projected solve; the judged items move what the reserve gains from it.
+    ask_admit = run.ceiling_usd - ask_reserve - run.attempt_reserve_usd
+    assert solve_figure <= ask_admit < solve_figure + 5
+    assert run.admit_while_at_most_usd == ask_admit - (reserve - ask_reserve)
+    moved = {EXP050: Decimal(6), EXP051: Decimal(0)}[experiment_id]
+    assert reserve - ask_reserve == moved
+    assert (run.admit_while_at_most_usd < solve_figure) == bool(moved)
     # The attempt reserve is P2's, its profile's own on its basis.
     assert run.attempt_reserve_usd == p2.attempt_reserve_usd == (
         controls.PROFILES[run.model].solve_bases[run.booking_basis].attempt_reserve_usd)
@@ -216,7 +254,8 @@ def test_each_experiment_file_is_its_p2_counterparts_with_the_extension(experime
     for phrase in ("Approved 2026-12-19", 'Owner decision 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC)',
                    f"USD {ceiling} for the solve and its grade together",
                    f"cap USD {ceiling} = {budget} solve + {grading_reserve} grading",
-                   f"booked solve spend <= {admit}", "1,190 / 977"):
+                   f"booked solve spend <= {admit}", f"1,190 / {JUDGED_ITEMS[p2]:,}",
+                   "docs/astra-preregistration-amendment-6.md"):
         assert phrase in header, phrase
     assert "NOT approved" not in text and "approved=" not in text
     if experiment_id == EXP051:

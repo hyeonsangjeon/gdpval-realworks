@@ -13,7 +13,8 @@
 # -------------------
 #
 # Owner decision 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC), after P2's
-# readout: USD 315 for the solve and its grade together.
+# readout (docs/astra-preregistration-amendment-6.md): USD 315 for the solve
+# and its grade together.
 # sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
 # The owner approves each paid step separately; the pre-registration
 # (docs/astra-preregistration.md and its amendments) fixes the rules this run
@@ -32,12 +33,16 @@
 #
 # Booking bases as exp048_astra_head20. Section 12 sets P2b's caps from P2's
 # measured rates (placeholder USD 500). Solve: exp048's booked solve, 95.86
-# for 20 tasks, x 25 / 20 x 1.3 = 155.77. Grading reserve 99: exp048's grade,
-# 61.13 for its 977 rubric items, x 1,190 / 977 (the extension's rubric
-# items) x 1.3, plus the 2.00 narrative = 98.79, rounded up. 60 per attempt.
-# 155.77 + 60 + 99 = 314.77, rounded up to the next USD 5: cap USD 315 = 216
-# solve + 99 grading, so attempts start while booked solve spend <= 156.
-# Each same-model sub-agent thread books 60 on top of its turn.
+# for 20 tasks, x 25 / 20 x 1.3 = 155.77. Grading reserve 105: exp048's
+# grade, 61.13 for the 922 rubric items it judged (the panel has 977;
+# be830ca0's 55, with no deliverables, were never judged), x 1,190 / 922
+# (the extension's rubric items) x 1.3, plus the 2.00 narrative = 104.56,
+# rounded up. 60 per attempt. The owner's ask made the ceiling with grading
+# per catalogue item (x 1,190 / 977: 98.79), 155.77 + 60 + 98.79 = 314.56,
+# rounded up to the next USD 5: cap USD 315 = 210 solve + 105 grading, so
+# attempts start while booked solve spend <= 150, 5.77 under the projected
+# solve (amendment 6, section 5). Each same-model sub-agent thread books 60
+# on top of its turn.
 #
 # The wall clock and the relay legs
 # ---------------------------------
@@ -45,10 +50,11 @@
 # Expected 25 x 15.6 x 1.25 = 487.5 minutes: three legs of 170.
 # relay_max_runs 10 allows eleven. Grading: the extension's 1,190 rubric
 # items are two resume chunks of 338 minutes at the Sol 220's measured
-# 17.2 s per item (20,468 s) and at exp037's 24.1 s (28,679 s); P2's two
-# grades took about 16.4 s per item from journal open to close, which is one
-# chunk (about 19,500 s). The second chunk inherits the approval through the
-# bot's own auto-retrigger.
+# 17.2 s per item (20,468 s) and at exp037's 24.1 s (28,679 s). exp048's
+# grade took about 17.3 s per judged item (922) from journal open to close,
+# about 20,600 s, also past one chunk; exp049's took 16.4 s per item, which
+# would be one (about 19,500 s). The second chunk inherits the approval
+# through the bot's own auto-retrigger.
 
 experiment:
   id: "exp050_astra_ext25"

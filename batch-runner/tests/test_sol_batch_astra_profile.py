@@ -91,11 +91,12 @@ def test_the_real_registry_and_approvals_name_three_astra_runs_and_approve_them(
         Decimal("225"), Decimal("70"), Decimal("60"), Decimal("2.00"))
     assert (p2.solve_budget_usd, p2.admit_while_at_most_usd) == (Decimal("155"), Decimal("95"))
     assert p2.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2.catalog is None
-    # P2b, registered and approved together on 2026-12-19 at the cap section 12 makes from P2's rates.
+    # P2b, registered and approved together on 2026-12-19 at the cap amendment 6 records, split from P2's
+    # rates as section 12 says.
     assert p2b.approval is not None and p2b.approval.startswith("owner 2026-12-19 ")
     assert (p2b.ceiling_usd, p2b.grading_reserve_usd, p2b.attempt_reserve_usd, p2b.narrative_allowance_usd) == (
-        Decimal("315"), Decimal("99"), Decimal("60"), Decimal("2.00"))
-    assert (p2b.solve_budget_usd, p2b.admit_while_at_most_usd) == (Decimal("216"), Decimal("156"))
+        Decimal("315"), Decimal("105"), Decimal("60"), Decimal("2.00"))
+    assert (p2b.solve_budget_usd, p2b.admit_while_at_most_usd) == (Decimal("210"), Decimal("150"))
     assert p2b.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2b.catalog is None
     assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)
     assert len(sol_batch_grading.APPROVALS) == 18

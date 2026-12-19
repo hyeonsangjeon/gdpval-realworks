@@ -11,7 +11,8 @@
 # -------------------
 #
 # Owner decision 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC), after P2's
-# readout: USD 180 for the solve and its grade together.
+# readout (docs/astra-preregistration-amendment-6.md): USD 180 for the solve
+# and its grade together.
 # sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
 # The owner approves each paid step separately; the pre-registration
 # (docs/astra-preregistration.md and its amendments) fixes the rules this run
@@ -34,21 +35,22 @@
 # Solve, judge rows and journals on tenant_observed_20261126, as
 # exp049_sol_ctl20. Section 12 sets P2b's caps from P2's measured rates
 # (placeholder USD 225). Solve: exp049's booked solve, 38.32 for 20 tasks,
-# x 25 / 20 x 1.3 = 62.27. Grading reserve 86: exp049's grade, 52.83 for its
-# 977 rubric items, x 1,190 / 977 (the extension's rubric items) x 1.3, plus
-# the 2.00 narrative = 85.65, rounded up. 30 per attempt (at least the
-# 29.385 in-flight bound). 62.27 + 30 + 86 = 178.27, rounded up to the next
-# USD 5: cap USD 180 = 94 solve + 86 grading, so attempts start while booked
-# solve spend <= 64. The solve runs after the Astra solve and never beside a
-# grade: it shares the judge's deployment.
+# x 25 / 20 x 1.3 = 62.27. Grading reserve 86: exp049's grade, 52.83 for the
+# 977 rubric items it judged (all the panel's), x 1,190 / 977 (the
+# extension's rubric items) x 1.3, plus the 2.00 narrative = 85.65, rounded
+# up. 30 per attempt (at least the 29.385 in-flight bound). 62.27 + 30 + 86
+# = 178.27, rounded up to the next USD 5: cap USD 180 = 94 solve + 86
+# grading, so attempts start while booked solve spend <= 64 (amendment 6,
+# section 5). The solve runs after the Astra solve and never beside a grade:
+# it shares the judge's deployment.
 #
 # The wall clock and the relay legs
 # ---------------------------------
 #
 # Expected 25 x 11.0 (exp037's wall clock per task) x 1.25 = 343.75 minutes:
 # three legs of 170. relay_max_runs 10 allows eleven. Grading as
-# exp050_astra_ext25: two chunks at 17.2 s or 24.1 s per item, one at P2's
-# 16.4 s.
+# exp050_astra_ext25: two chunks at 17.2 s or 24.1 s per item, one at
+# exp049's 16.4 s.
 
 experiment:
   id: "exp051_sol_ctl25"

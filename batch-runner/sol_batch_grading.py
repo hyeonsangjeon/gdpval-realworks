@@ -471,10 +471,12 @@ EXP049_A63_R2 = Approval(
 )
 #: P2b Astra: the panel's 25-task extension (docs/astra-preregistration.md
 #: section 4) on gpt-6-astra, twin of sol_batch_controls.RUNS
-#: ["exp050_astra_ext25"]. Registered and approved together on 2026-12-19 at
-#: the cap section 12 makes from P2's measured rates: USD 315 (99 grading
-#: reserve, 60 attempt reserve, admit while booked solve <= 156). Judge
-#: gpt-5.6-sol at max, as exp048's; no second judge.
+#: ["exp050_astra_ext25"]. Registered and approved together on 2026-12-19
+#: (docs/astra-preregistration-amendment-6.md) at USD 315, split as section 12
+#: says from P2's measured rates: 105 grading reserve (exp048's grade spend per
+#: judged rubric item, 922 of the panel's 977, x 1,190 x 1.3 + 2.00), 60
+#: attempt reserve, admit while booked solve <= 150. Judge gpt-5.6-sol at
+#: max, as exp048's; no second judge.
 EXP050_ASTRA_EXT25 = Approval(
     experiment_id="exp050_astra_ext25",
     config_name="exp050_v2_sol_max",
@@ -490,7 +492,8 @@ EXP050_ASTRA_EXT25 = Approval(
 )
 #: P2b same-week Sol control (the same 25 tasks, the held single-slug Sol
 #: catalog), solve and judge on tenant_observed_20261126 as exp049.
-#: Registered and approved together on 2026-12-19: USD 180 (86 / 30 /
+#: Registered and approved together on 2026-12-19
+#: (docs/astra-preregistration-amendment-6.md): USD 180 (86 / 30 /
 #: admit <= 64).
 EXP051_SOL_CTL25 = Approval(
     experiment_id="exp051_sol_ctl25",
