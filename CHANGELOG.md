@@ -13,6 +13,35 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-20: `docs/astra-preregistration-amendment-7.md`, the later dated file amendment 6 section 6
+  promised: the gpt-6.3-astra second judge on both P2 runs (each stopped at its USD 100 ceiling after 12 of
+  20 tasks). On the 11 delta tasks Astra minus Sol is +1.02 pp under gpt-5.6-sol and +1.55 pp under
+  gpt-6.3-astra; amendment 4's dependence rule is not triggered. It decides nothing. The P2 run record
+  gains exp049's second-judge log lines, the both-judges readout and `commands.md` section 2b; the readout
+  tool is unchanged.
+- 2026-12-20: `scripts/astra_p2b_readout.py`, the model-free readout of P2b of the gpt-6-astra plan
+  (docs/astra-preregistration.md sections 4, 6 to 8, 11 and 12; amendment 6), ready for when
+  exp050_astra_ext25 and exp051_sol_ctl25 are graded. It loads `scripts/astra_p2_readout.py` unchanged
+  and recomputes P2's pairs from exp048's and exp049's gpt-5.6-sol grades, stage readouts and controls
+  records with its functions, refusing unless they are amendment 6's (n 19, mean 863/475, LB 283/1900)
+  and, given `--p2-readout`, the committed `p2_readout.json`'s statistic, per-task deltas, exclusions
+  and input files. Section 7's statistic then runs over the cumulative 45 (the panel, then the
+  extension, in section 4's order, both digests checked) with the P2 readout's bootstrap, and section
+  8's P2b rule reads it: GO if the mean delta is at least +3 pp and LB > 0, otherwise NO-GO. The
+  extension alone and the extension mean the cumulative needs (amendment 6 section 3) are printed as
+  information. Section 11 for P2b: every Astra rule on exp050; the content filter for either model, read
+  on each extension run's 25 tasks, with every 25-task window of the 45 reported beside it; served-model
+  reroutes, which leave every delta. Each rule keeps the P2 readout's scope: a tripped rule scoped to
+  the readout holds, with the verdict printed beside it; a tripped next-stage or H2 rule (booked solve,
+  tokens, minutes, sub-agent threads) is reported beside the verdict, as amendment 6 reports P2's token
+  rule. It also reports both denominators, money against the approved caps (315 and 180; only the cap
+  holds), the USD 3,000 check, and the November comparator when its inputs are given. It refuses a grade
+  by the wrong judge, effort, config, experiment or run ordinal, a second-judge grade given as primary,
+  a task list that is not the frozen ids, a duplicate task, a stage readout that disagrees with its
+  grade, and controls records that are not every relay leg from the first, in order. Without exp050's
+  and exp051's grades it runs in check mode, with no verdict and no score.
+  `scripts/__tests__/test_astra_p2b_readout.py` checks it on the committed P2 record and on synthetic
+  exp050, exp051 and November inputs. Nothing here dispatches a paid step or changes a rule.
 - 2026-12-19: Registered and approved together: P2b of the gpt-6-astra plan, on the owner's yes after
   P2 read gray ("P2B도 진행이라고", about 18:00 UTC; docs/astra-preregistration-amendment-6.md).
   exp050_astra_ext25 (gpt-6-astra) and exp051_sol_ctl25 (its same-week gpt-5.6-sol control on the
