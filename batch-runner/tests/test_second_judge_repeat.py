@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -39,10 +40,13 @@ def test_the_repeat_is_registered_exactly():
     approval = grading.EXP048_A63_R2
     assert approval in grading.APPROVALS
     assert dataclasses.asdict(approval) == dict(
-        experiment_id=EXP048, config_name="exp048_a63", ceiling_usd=None,
+        experiment_id=EXP048, config_name="exp048_a63", ceiling_usd=Decimal("100"),
         solve_seed=grading.SOLVE_SEED_NONE, exclusive_experiment=False, inference_revision=REVISION,
-        task_ids_sha256=ORDERED_SHA256, approved=None, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
-        solve_booking_basis=None, run_ordinal=2, judge_model=grading.ASTRA63_JUDGE)
+        task_ids_sha256=ORDERED_SHA256, approved=approval.approved,
+        booking_basis=controls.BASIS_ASTRA_LIST_20261216, solve_booking_basis=None, run_ordinal=2,
+        judge_model=grading.ASTRA63_JUDGE)
+    assert approval.approved.startswith('2026-12-19 owner ("좋아"): P2\'s second judge')
+    assert approval.approved.endswith("USD 100, apart from the P2 caps")
     # Every other entry keeps the pre-registered judge.
     assert {a.judge_model for a in grading.APPROVALS if a is not approval} == {grading.SOL_JUDGE}
     assert grading.approval_problems() == []
@@ -112,14 +116,12 @@ def test_a_sol_entry_never_books_on_the_astra_basis():
         "exp037_sol_first25/exp037_panel_r2: gpt-5.6-sol's rows do not book on astra_list_20261216"]
 
 
-def test_the_preflight_routes_the_config_to_its_own_approval(in_batch_runner, tmp_path, monkeypatch):
-    # Registered, not approved: refused before anything published is read.
-    with pytest.raises(grading.CombinedUsdRefused, match="registered but not approved"):
-        grading.preflight(EXP048, CONFIG, REVISION, 1)
-    # Approved, but handed the Sol template's judge: refused at the judge block, before any fetch.
-    approved = dataclasses.replace(grading.EXP048_A63_R2, ceiling_usd=grading.Decimal("1"), approved="test")
-    monkeypatch.setattr(grading, "APPROVALS", tuple(approved if a is grading.EXP048_A63_R2 else a
-                                                    for a in grading.APPROVALS))
+def test_the_preflight_routes_the_config_to_its_own_approval(in_batch_runner, tmp_path):
+    assert grading.approval_for(EXP048, CONFIG) is grading.EXP048_A63_R2
+    # Another revision than the pin: refused before anything published is read.
+    with pytest.raises(grading.CombinedUsdRefused, match="another inference revision"):
+        grading.preflight(EXP048, CONFIG, "b" * 40, 1)
+    # Handed the Sol template's judge: refused at the judge block, before any fetch.
     config = _yaml(CONFIG)
     config["judge"] = _yaml(grading.TEMPLATE)["judge"]
     path = tmp_path / "exp048_a63.yaml"

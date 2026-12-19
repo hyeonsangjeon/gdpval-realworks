@@ -63,7 +63,9 @@ The registry pairs a judge with its bases (`JUDGE_BOOKING_BASES`):
 - A gpt-6.3-astra approval books only on it.
 - The admission refuses to size any request from a known judge on another judge's basis.
 
-Each grade has its own ceiling, approved by the owner, separate from every P2 cap in amendment 3.
+Each grade has its own ceiling, separate from every P2 cap in amendment 3. On 2026-12-19 the owner approved
+USD 100 for each ("좋아"), USD 200 in all. The estimate behind it is about USD 55 a grade: P1's grade booked
+about USD 0.023 an item on gpt-5.6-sol, and the stand-in rates are about 2.5 times the Sol rates.
 
 ## 4. What it decides
 

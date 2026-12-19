@@ -427,16 +427,17 @@ EXP041_PANEL_R2 = Approval(
 #: the D-5 decision reads only its grade; this one is a cross-check. Its rows
 #: book on astra_list_20261216 (JUDGE_BOOKING_BASES). The full pin makes it a
 #: complete grade under data/grades/_repeats/run-002/, which the dashboard
-#: does not read. Registered, not approved, until the owner names a ceiling.
+#: does not read. Its ceiling is its own, apart from every P2 cap.
 EXP048_A63_R2 = Approval(
     experiment_id="exp048_astra_head20",
     config_name="exp048_a63",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("100"),
     solve_seed=SOLVE_SEED_NONE,
     exclusive_experiment=False,
     inference_revision="3194c699e9805305dfec291a6bab265d4a985d68",
     task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
-    approved=None,
+    approved=("2026-12-19 owner (\"좋아\"): P2's second judge, grade exp048_astra_head20's 20 panel tasks"
+              " again at run ordinal 2 with gpt-6.3-astra; USD 100, apart from the P2 caps"),
     booking_basis=BASIS_ASTRA_LIST_20261216,
     run_ordinal=2,
     judge_model=ASTRA63_JUDGE,
