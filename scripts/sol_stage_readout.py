@@ -279,8 +279,14 @@ def journal_usd(directory: Path, owner: tuple[str, str] | None = None, basis: st
     return dict(by_task), unattributed, names
 
 
-def grader_identity(experiment_id: str, grade: dict, batch_root: Path) -> dict[str, Any]:
-    """What marked a stage, in terms two stages with different configs can share."""
+def grader_identity(experiment_id: str, grade: dict, batch_root: Path,
+                    config_name: str | None = None) -> dict[str, Any]:
+    """What marked a stage, in terms two stages with different configs can share.
+
+    The config is the stage's Sol batch twin's in sol_batch_grading.APPROVALS,
+    unless ``config_name`` names the one that marked the grade (a
+    grading-only repeat such as exp037_panel_r2 or exp048_a63).
+    """
     import yaml
 
     grading = _batch_runner_module("sol_batch_grading")
@@ -289,7 +295,7 @@ def grader_identity(experiment_id: str, grade: dict, batch_root: Path) -> dict[s
     judge = grade.get("judge") or {}
     identity: dict[str, Any] = {
         "stage": experiment_id,
-        "config_name": configs.get(experiment_id),
+        "config_name": configs.get(experiment_id) if config_name is None else config_name,
         "grader_source_hash": grade.get("grader_source_hash"),
         "this_tree_source_hash": None,
         "graded_by_this_tree": False,
