@@ -442,6 +442,27 @@ EXP048_A63_R2 = Approval(
     run_ordinal=2,
     judge_model=ASTRA63_JUDGE,
 )
+#: The same second judge on the same-week Sol control: exp049's published
+#: outputs for all 20 panel tasks, in the same upload order as exp048's,
+#: graded again at run ordinal 2 by gpt-6.3-astra (amendment 4, which named
+#: this registration; owner "좋아", USD 100). exp048's repeat stopped at its
+#: USD 100 ceiling after 12 of 20 tasks; the owner kept both ceilings as
+#: approved (2026-12-19, "그대로"), so this grade may also stop partway and
+#: the readout compares the tasks both repeats reached (amendment 5).
+EXP049_A63_R2 = Approval(
+    experiment_id="exp049_sol_ctl20",
+    config_name="exp049_a63",
+    ceiling_usd=Decimal("100"),
+    solve_seed=SOLVE_SEED_NONE,
+    exclusive_experiment=False,
+    inference_revision="be5134e92223595e8e4c57b573b8be62364c2052",
+    task_ids_sha256="7605c7d120afdc745c831d072254cfcdca4aec047a0cb1b786947e960ec9906e",
+    approved=("2026-12-19 owner (\"좋아\", then \"그대로\"): P2's second judge, grade exp049_sol_ctl20's 20"
+              " panel tasks again at run ordinal 2 with gpt-6.3-astra; USD 100, apart from the P2 caps"),
+    booking_basis=BASIS_ASTRA_LIST_20261216,
+    run_ordinal=2,
+    judge_model=ASTRA63_JUDGE,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -468,7 +489,7 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10,
                                    EXP047_ASTRA_FIXED5, EXP048_ASTRA_HEAD20, EXP049_SOL_CTL20,
                                    EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2,
-                                   EXP048_A63_R2)
+                                   EXP048_A63_R2, EXP049_A63_R2)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

@@ -284,7 +284,7 @@ def test_the_four_regrades_are_registered_exactly_and_approved_at_their_register
             solve_booking_basis=None, run_ordinal=2, judge_model=grading.SOL_JUDGE)
         assert run in controls.RUNS and controls.RUNS[run].grading_config_name != config
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
-    assert len(grading.APPROVALS) == 15
+    assert len(grading.APPROVALS) == 16
 
 
 def test_every_new_pair_fits_the_name_budget(monkeypatch):
