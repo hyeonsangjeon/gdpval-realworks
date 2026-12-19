@@ -1,8 +1,8 @@
 """The registry of Sol runs: exp036 unchanged, exp037 approved at USD 700, exp038 registered only,
 its two halves exp039 and exp040 approved at USD 2,500 each, and exp041, the ten tasks those two lost
 to Azure-side failures, approved at USD 220 on the tenant basis. Of the gpt-6-astra plan's runs,
-exp047 is approved at USD 200 (2026-12-18, the plan's P1), and exp048 at USD 225 and exp049 at USD 200
-(2026-12-18, the plan's P2).
+exp047 is approved at USD 200 (2026-12-18, the plan's P1), exp048 at USD 225 and exp049 at USD 200
+(2026-12-18, the plan's P2), and exp050 at USD 315 and exp051 at USD 180 (2026-12-19, the plan's P2b).
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.
@@ -41,6 +41,10 @@ EXP039, EXP040 = "exp039_sol_next98", "exp040_sol_last97"
 EXP041 = "exp041_sol_retry10"
 #: The gpt-6-astra plan's runs (PR-C), approved 2026-12-18 (P1: exp047; P2: exp048, exp049).
 EXP047, EXP048, EXP049 = "exp047_astra_fixed5", "exp048_astra_head20", "exp049_sol_ctl20"
+#: P2b's two runs, registered and approved together on 2026-12-19.
+EXP050, EXP051 = "exp050_astra_ext25", "exp051_sol_ctl25"
+#: An Astra-looking id that stays unregistered (the model guard's probe).
+UNREGISTERED_ASTRA = "exp990_astra_unregistered"
 #: exp037's measured solve minutes per task: the readout's mean of the last
 #: attempts (10.4) and the legs' wall clock with retries and backoff (11.0).
 #: The Sol profile carries them (ModelProfile.minutes_per_task).
@@ -84,7 +88,8 @@ def _sol_batch_approvals() -> dict:
 
 def test_the_registry_is_well_formed_and_both_sides_name_the_same_runs():
     assert controls.registry_problems() == []
-    assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049}
+    assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
+                                  EXP050, EXP051}
     assert grading.approval_problems() == []
     sol_side = {approval.experiment_id: (approval.config_name, approval.ceiling_usd, approval.approved is not None)
                 for approval in grading.APPROVALS if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH}
@@ -112,9 +117,10 @@ def test_every_registered_pair_fits_the_name_budget():
         assert len(experiment_id) + len(config_name) <= controls.NAME_BUDGET_CHARACTERS == 36, experiment_id
     for run in controls.RUNS.values():
         assert run.model in controls.PROFILES, run.experiment_id
-    # The plan's Astra pairs sit exactly at the budget.
+    # P1's and P2's Astra pairs sit exactly at the budget, P2b's one under it.
     assert len("exp047_astra_fixed5") + len("exp047_v2_sol_max") == 36
     assert len("exp048_astra_head20") + len("exp048_v2_sol_max") == 36
+    assert len("exp050_astra_ext25") + len("exp050_v2_sol_max") == 35
 
 
 def test_exp036_is_registered_exactly_as_pr_799_ran_it():
@@ -460,7 +466,8 @@ def test_exp041s_header_does_not_send_its_reader_to_exp037s_reserve():
 # -- the experiment files ---------------------------------------------------------
 
 
-@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049])
+@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
+                                           EXP050, EXP051])
 def test_every_registered_run_is_exp036s_setup_on_its_own_tasks(experiment_id):
     run = controls.RUNS[experiment_id]
     document = _yaml(EXPERIMENTS / f"{experiment_id}.yaml")
@@ -603,8 +610,8 @@ def _with_preprocessor(document: dict, deployment: str, kind: str = "video_analy
     ("exp049_sol_ctl20.yaml", lambda: _with_description(_yaml(EXPERIMENTS / "exp049_sol_ctl20.yaml"),
                                                          "compare with gpt-6-astra")),
     # An unregistered top-level Astra run.
-    ("exp050_astra_ext25.yaml", lambda: _renamed(_yaml(EXPERIMENTS / "exp048_astra_head20.yaml"),
-                                                 "exp050_astra_ext25")),
+    (f"{UNREGISTERED_ASTRA}.yaml", lambda: _renamed(_yaml(EXPERIMENTS / "exp048_astra_head20.yaml"),
+                                                    UNREGISTERED_ASTRA)),
 ], ids=["subdir-model", "subdir-codex-pp", "top-codex-pp", "pinned-mode-pp", "subdir-gpt6", "sol-gpt6-text",
         "unregistered-astra"])
 def test_the_model_guard_sees_every_dispatchable_file(tmp_path, monkeypatch, relative, make):
@@ -653,7 +660,8 @@ def test_each_half_fits_its_relay_legs_at_exp037s_measured_rate(experiment_id):
         assert legs >= math.ceil(1.25 * work / 170)
 
 
-@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049])
+@pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
+                                           EXP050, EXP051])
 def test_every_registered_config_is_the_template_and_fits_the_name_budget(monkeypatch, experiment_id):
     monkeypatch.chdir(BATCH_RUNNER)
     name = controls.RUNS[experiment_id].grading_config_name

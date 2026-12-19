@@ -3,9 +3,10 @@
 ``codex_catalogs/codex-0.147.0-models-gpt56-sol-1m-single-slug.json`` is the
 held Sol 1M catalog's gpt-5.6-sol entry, unchanged, with every other model
 removed: spawn_agent's description then lists Sol alone, and a sub-agent
-request on any other model is refused. exp049_sol_ctl20 names it through
-``SolRun.catalog``; exp036-exp041 name none and keep the open held catalog,
-their overrides, provider type and header byte for byte.
+request on any other model is refused. exp049_sol_ctl20 and exp051_sol_ctl25,
+the plan's same-week Sol controls, name it through ``SolRun.catalog``;
+exp036-exp041 name none and keep the open held catalog, their overrides,
+provider type and header byte for byte.
 
 Model-free and offline.
 """
@@ -33,6 +34,8 @@ OPEN = BATCH_RUNNER / "codex_catalogs/codex-0.147.0-models-gpt56-sol-1m.json"
 SINGLE_SHA256 = "5877aa56661226e3e54f5b77b68077ff7888fbad1f498a41b44658f9765f1c8a"
 OPEN_SHA256 = "41e884c807616100cc92c8b734337725d37ecd096586c598f3c389032e8db49e"
 EXP049 = "exp049_sol_ctl20"
+#: P2b's same-week Sol control (2026-12-19), on the same catalog.
+EXP051 = "exp051_sol_ctl25"
 SOL_RUNS = ("exp036_sol_fixed5", "exp037_sol_first25", "exp038_sol_rest195", "exp039_sol_next98",
             "exp040_sol_last97", "exp041_sol_retry10")
 
@@ -101,9 +104,9 @@ def test_the_registry_refuses_a_catalog_not_held_for_the_runs_model(monkeypatch,
                for problem in problems), problems
 
 
-def test_only_exp049_names_a_catalog():
+def test_only_the_same_week_sol_controls_name_a_catalog():
     assert {name: run.catalog for name, run in controls.RUNS.items() if run.catalog is not None} == {
-        EXP049: "sol_single_slug"}
+        EXP049: "sol_single_slug", EXP051: "sol_single_slug"}
 
 
 def test_the_provider_type_follows_the_runs_catalog(fixed_auth):

@@ -3,8 +3,9 @@
 * Astra is runnable: install() still refuses every unregistered, unapproved
   or drifting Astra run before any Astra code runs, and the real RUNS and
   sol_batch_grading.APPROVALS name exactly PR-C's two Astra runs (exp047,
-  exp048). Both are approved: exp047 for P1 (2026-12-18, USD 200), exp048 for
-  P2 (2026-12-18, USD 225).
+  exp048) and P2b's (exp050). All three are approved: exp047 for P1
+  (2026-12-18, USD 200), exp048 for P2 (2026-12-18, USD 225), exp050 for P2b
+  (2026-12-19, USD 315).
 * A run registered in a test-local registry installs with a header taken from
   the Astra profile and its rates record: Astra's meters, its long-tier
   fallback, its held catalog and its rates file, no Sol meter or basis.
@@ -68,15 +69,15 @@ def _header(path: Path) -> dict:
     return _record(path / "sol_batch_controls_condition_a.json")["header"]
 
 
-# -- Astra is runnable; PR-C registered two runs, P1's and P2's approvals approve them --
+# -- Astra is runnable; PR-C registered two runs, P1's and P2's approvals approve them, P2b adds a third --
 
 
-def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_both():
+def test_the_real_registry_and_approvals_name_three_astra_runs_and_approve_them():
     assert controls.registry_problems(controls.RUNS) == []
     assert controls.registry_problems() == []
     astra = {name: run for name, run in controls.RUNS.items() if run.model == controls.ASTRA_MODEL}
-    assert set(astra) == {"exp047_astra_fixed5", "exp048_astra_head20"}
-    p1, p2 = astra["exp047_astra_fixed5"], astra["exp048_astra_head20"]
+    assert set(astra) == {"exp047_astra_fixed5", "exp048_astra_head20", "exp050_astra_ext25"}
+    p1, p2, p2b = astra["exp047_astra_fixed5"], astra["exp048_astra_head20"], astra["exp050_astra_ext25"]
     # P1, approved 2026-12-18 at the figures its registration named.
     assert p1.approval is not None and p1.approval.startswith("owner 2026-12-18 ")
     assert (p1.ceiling_usd, p1.grading_reserve_usd, p1.attempt_reserve_usd, p1.narrative_allowance_usd) == (
@@ -90,17 +91,25 @@ def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_both():
         Decimal("225"), Decimal("70"), Decimal("60"), Decimal("2.00"))
     assert (p2.solve_budget_usd, p2.admit_while_at_most_usd) == (Decimal("155"), Decimal("95"))
     assert p2.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2.catalog is None
+    # P2b, registered and approved together on 2026-12-19 at the cap amendment 6 records, split from P2's
+    # rates as section 12 says.
+    assert p2b.approval is not None and p2b.approval.startswith("owner 2026-12-19 ")
+    assert (p2b.ceiling_usd, p2b.grading_reserve_usd, p2b.attempt_reserve_usd, p2b.narrative_allowance_usd) == (
+        Decimal("315"), Decimal("105"), Decimal("60"), Decimal("2.00"))
+    assert (p2b.solve_budget_usd, p2b.admit_while_at_most_usd) == (Decimal("210"), Decimal("150"))
+    assert p2b.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and p2b.catalog is None
     assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)
-    assert len(sol_batch_grading.APPROVALS) == 16
+    assert len(sol_batch_grading.APPROVALS) == 18
     # Besides the second-judge repeats of exp048 and exp049 (graded by gpt-6.3-astra, solving nothing),
-    # "astra" appears only in the two Astra twins, each carrying its run's ceiling.
+    # "astra" appears only in the three Astra twins, each carrying its run's ceiling.
     repeats = [approval for approval in sol_batch_grading.APPROVALS
                if "astra" in repr(approval).lower() and approval.solve_seed == sol_batch_grading.SOLVE_SEED_NONE]
     assert repeats == [sol_batch_grading.EXP048_A63_R2, sol_batch_grading.EXP049_A63_R2]
     named = [approval for approval in sol_batch_grading.APPROVALS
              if "astra" in repr(approval).lower() and approval not in repeats]
-    assert [approval.experiment_id for approval in named] == ["exp047_astra_fixed5", "exp048_astra_head20"]
-    twin, other = named
+    assert [approval.experiment_id for approval in named] == [
+        "exp047_astra_fixed5", "exp048_astra_head20", "exp050_astra_ext25"]
+    twin, other, extension = named
     assert twin.approved is not None and twin.approved.startswith("2026-12-18 owner ")
     assert twin.ceiling_usd == p1.ceiling_usd
     assert (twin.booking_basis, twin.solve_booking_basis) == (
@@ -109,10 +118,14 @@ def test_the_real_registry_and_approvals_name_two_astra_runs_and_approve_both():
     assert other.ceiling_usd == p2.ceiling_usd
     assert (other.booking_basis, other.solve_booking_basis) == (
         sol_batch_grading.BASIS_TENANT_20261126, sol_batch_grading.BASIS_ASTRA_LIST_20261216)
+    assert extension.approved is not None and extension.approved.startswith("2026-12-19 owner ")
+    assert extension.ceiling_usd == p2b.ceiling_usd
+    assert (extension.booking_basis, extension.solve_booking_basis) == (
+        sol_batch_grading.BASIS_TENANT_20261126, sol_batch_grading.BASIS_ASTRA_LIST_20261216)
     assert all(approval.solve_seed == sol_batch_grading.SOLVE_SEED_SOL_BATCH for approval in named)
 
 
-@pytest.mark.parametrize("experiment_id", ["exp050_astra_ext25", "exp036_sol_fixed5_astra"])
+@pytest.mark.parametrize("experiment_id", ["exp990_astra_unregistered", "exp036_sol_fixed5_astra"])
 def test_an_unregistered_astra_run_is_refused(tmp_path, capsys, experiment_id):
     sentinel = SimpleNamespace(runner=object())
     workspace = tmp_path / "workspace"

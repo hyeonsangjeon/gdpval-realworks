@@ -1,0 +1,27 @@
+grade	Run grading	2026-12-19T08:19:22.4807251Z   GRADE_EXPERIMENT_YAML: exp048_astra_head20
+grade	Run grading	2026-12-19T08:19:22.4807572Z   GRADE_EXPERIMENT_SLUG: exp048_astra_head20
+grade	Run grading	2026-12-19T08:19:22.4807874Z   GRADE_CONFIG: exp048_a63.yaml
+grade	Run grading	2026-12-19T08:19:22.4808218Z   GRADE_INFERENCE_REVISION: 3194c699e9805305dfec291a6bab265d4a985d68
+grade	Run grading	2026-12-19T08:19:22.4808627Z   GRADE_FORCE: false
+grade	Run grading	2026-12-19T08:19:22.4808861Z   GRADE_TASKS_LIMIT: 0
+grade	Run grading	2026-12-19T08:19:22.4809095Z   GRADE_TASKS: 
+grade	Run grading	2026-12-19T08:19:22.4809321Z   GRADE_DRY_RUN: false
+grade	Run grading	2026-12-19T08:19:22.4809555Z   GRADE_PAID_APPROVAL: true
+grade	Run grading	2026-12-19T08:19:22.4809815Z   GRADE_RESUME: false
+grade	Run grading	2026-12-19T08:19:22.4810052Z   GRADE_RESUME_CHUNK: 0
+grade	Run grading	2026-12-19T08:19:22.4810281Z   GRADE_SHARD_COUNT: 1
+grade	Run grading	2026-12-19T08:19:22.4810628Z   GRADE_SHARD_INDEX: 0
+grade	Run grading	2026-12-19T08:19:22.4810852Z   GRADE_RUN_ORDINAL: 2
+grade	Run grading	2026-12-19T08:19:23.5838265Z [combined-usd] committed 0.00000000 of 100.00000000 before grading (solve 0.00000000, narrative 0.00000000, earlier grading 0.00000000); journal run-50464206070-1.combined_usd.jsonl
+grade	Run grading	2026-12-19T08:27:29.8048784Z [1/20] b7a5912e -> 79.6% (90.8/114)
+grade	Run grading	2026-12-19T08:40:27.1893710Z [2/20] 1752cb53 -> 53.5% (38.0/71)
+grade	Run grading	2026-12-19T08:48:34.9318717Z [3/20] a46d5cd2 -> 91.0% (66.4/73)
+grade	Run grading	2026-12-19T09:09:59.5657164Z [4/20] 90edba97 -> 70.5% (95.9/136)
+grade	Run grading	2026-12-19T09:09:59.7805240Z [5/20] be830ca0 -> 0.0% (0.0/77)
+grade	Run grading	2026-12-19T09:27:33.0731873Z [6/20] b1a79ce1 -> 84.0% (44.5/53)
+grade	Run grading	2026-12-19T09:40:47.6900569Z [7/20] 76d10872 -> 67.6% (100.0/148)
+grade	Run grading	2026-12-19T09:51:32.2904628Z [8/20] 0ec25916 -> 78.6% (52.6/67)
+grade	Run grading	2026-12-19T10:01:09.2087285Z [9/20] 46b34f78 -> 82.8% (71.2/86)
+grade	Run grading	2026-12-19T10:12:57.8902861Z [10/20] ce864f41 -> 86.9% (50.4/58)
+grade	Run grading	2026-12-19T10:24:05.1565404Z [11/20] b39a5aa7 -> 91.1% (56.5/62)
+grade	Run grading	2026-12-19T10:30:14.7445759Z [12/20] ab81b076 -> 80.1% (41.7/52)

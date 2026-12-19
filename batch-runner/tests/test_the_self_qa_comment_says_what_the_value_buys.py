@@ -131,7 +131,7 @@ def test_the_corrected_comment_says_what_the_value_buys(qa_budgets):
 
 
 def test_the_silent_ones_are_still_silent(qa_budgets):
-    """Thirty say nothing, which is not a claim and so not a defect.
+    """Thirty-two say nothing, which is not a claim and so not a defect.
 
     Pinned so that a later sweep adding a comment to all of them is a visible
     decision rather than a side effect.
@@ -145,12 +145,14 @@ def test_the_silent_ones_are_still_silent(qa_budgets):
     exp041, the ten tasks those two lost to Azure-side failures solved again,
     is the twenty-seventh. exp047_astra_fixed5, exp048_astra_head20 and
     exp049_sol_ctl20, the Astra runs and their same-week Sol control on the
-    same path with self-review off, are the twenty-eighth to thirtieth. The
+    same path with self-review off, are the twenty-eighth to thirtieth.
+    exp050_astra_ext25 and exp051_sol_ctl25, the same two runs over the panel's
+    extension, are the thirty-first and thirty-second. The
     number counts files, so adding one moves it, and moving it here in the same
     change that adds the file is the visible decision this pin asks for.
     """
     silent = [c for _, _, v, c in qa_budgets if v <= 1 and not c.strip()]
-    assert len(silent) == 30
+    assert len(silent) == 32
 
 
 def test_the_infra_retry_comment_was_not_swept_up():

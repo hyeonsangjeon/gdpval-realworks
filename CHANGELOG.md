@@ -11,6 +11,27 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Added
+
+- 2026-12-19: Registered and approved together: P2b of the gpt-6-astra plan, on the owner's yes after
+  P2 read gray ("P2B도 진행이라고", about 18:00 UTC; docs/astra-preregistration-amendment-6.md).
+  exp050_astra_ext25 (gpt-6-astra) and exp051_sol_ctl25 (its same-week gpt-5.6-sol control on the
+  held single-slug Sol catalog) solve the panel's 25-task extension in the order
+  docs/astra-preregistration.md section 4 lists (ordered task
+  ids sha256 `fc2546f3...`; 1,190 catalogue rubric items), with exp048's and exp049's setup, booking
+  bases and judge (gpt-5.6-sol at max, exp035's template blocks; no second judge). Caps at the
+  ceilings the owner approved, split from P2's measured rates as section 12 says: P2's booked solve
+  per task x 25 x 1.3; a grading reserve of its grade's spend per judged rubric item x 1,190 x 1.3
+  plus the 2.00 narrative, rounded up (exp048's grade judged 922 of the panel's 977 items, since
+  be830ca0's 55 had no deliverables; exp049's judged all 977); and P2's attempt reserve. exp050:
+  USD 315 = 210 solve + 105 grading, 60 per attempt, so attempts start while booked solve spend
+  <= 150, 5.77 under the projected solve. exp051: USD 180 = 94 solve + 86 grading, 30 per
+  attempt, admit <= 64. `sol_batch_controls.RUNS` and their `sol_batch_grading.APPROVALS` twins carry
+  the approvals; the new grading configs `exp050_v2_sol_max.yaml` and `exp051_v2_sol_max.yaml` are
+  exp048's and exp049's with their own identity. Tests that used exp050_astra_ext25 as an unregistered
+  id now use exp990_astra_unregistered. Nothing here dispatches a paid step; exp036-exp049's entries
+  are unchanged.
+
 ### Changed
 
 - 2026-12-18: exp047_astra_fixed5 (the gpt-6-astra plan's P1: exp036's five tasks on gpt-6-astra) is

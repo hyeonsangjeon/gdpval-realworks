@@ -19,7 +19,10 @@ those two lost to Azure-side failures (approved 2026-11-26, the first run on
 approved 2026-12-18: exp047_astra_fixed5 on gpt-6-astra (the plan's P1), and
 exp048_astra_head20 on gpt-6-astra and exp049_sol_ctl20, their same-week Sol
 control on the held single-slug Sol catalog (:data:`RUN_CATALOGS`), the plan's
-P2. For
+P2. Its P2b adds two more, registered and approved together on 2026-12-19:
+exp050_astra_ext25 on gpt-6-astra and exp051_sol_ctl25, their same-week Sol
+control on the same single-slug catalog, over the panel's 25-task extension.
+For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
 
@@ -214,9 +217,9 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: The sub-agent model (plan update 2026-12-17, item 1) is pinned by a
 #: single-slug held catalog, so a spawn_agent(model=...) naming any other
 #: model is refused ("Unknown model"): every Astra run through its profile's
-#: catalog (exp047_astra_fixed5, exp048_astra_head20), and the same-week Sol
-#: control exp049_sol_ctl20 through its run-level catalog
-#: (CATALOG_SOL_SINGLE_SLUG). Two gaps remain, for runs registered before
+#: catalog (exp047_astra_fixed5, exp048_astra_head20, exp050_astra_ext25),
+#: and the same-week Sol controls exp049_sol_ctl20 and exp051_sol_ctl25
+#: through their run-level catalog (CATALOG_SOL_SINGLE_SLUG). Two gaps remain, for runs registered before
 #: them. The held Sol catalog that exp036-041 keep, byte for byte, lists
 #: seven other models (gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
 #: gpt-5.4-mini, gpt-5.2, codex-auto-review), so a parent on it can spawn
@@ -324,7 +327,8 @@ SOL_PROFILE = ModelProfile(
 #: sol_batch_grading twin is required by the registry tests and the grade
 #: preflight (approval_for), not by install(). PR-C registered exp047_astra_fixed5
 #: and exp048_astra_head20 with both, unapproved; P1's and P2's approval PRs
-#: approved them on 2026-12-18. The window is K1's 1,050,000 (GHCP's 0.163.0
+#: approved them on 2026-12-18. P2b's PR registered exp050_astra_ext25 with
+#: both and approved it on 2026-12-19. The window is K1's 1,050,000 (GHCP's 0.163.0
 #: catalog says 872,000; the reserve 60 covers both bounds, 59.6925 and
 #: 51.282). Codex 0.147.0 bundles no gpt-6-astra entry, so bundled_window is
 #: None; the unedited 0.163.0 entry would give an app-server window of
@@ -577,7 +581,8 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # The gpt-6-astra plan (docs/astra-preregistration.md). Registered
     # unapproved by PR-C; the owner approved each paid step separately, by a
     # pull request that set approval and every money field here and in the
-    # sol_batch_grading twin. An approved entry needs every money field, an
+    # sol_batch_grading twin. P2b's two runs were registered and approved in
+    # one such pull request. An approved entry needs every money field, an
     # unapproved entry none (registry_problems, approval_problems).
     #
     # P1, exp036's five tasks in exp036's order. Solve on
@@ -645,6 +650,65 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
                   ' tasks, USD 200 = 130 solve + 70 grading)'),
         ceiling_usd=Decimal("200"),
         grading_reserve_usd=Decimal("70"),
+        attempt_reserve_usd=Decimal("30"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
+    ),
+    # P2b, the panel's 25-task extension (docs/astra-preregistration.md
+    # section 4) in its pre-registered order; P2 read gray, and section 8
+    # reads P2b over the panel and the extension together. Registered and
+    # approved together on 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC,
+    # the owner's correction of a voice-input misreading;
+    # docs/astra-preregistration-amendment-6.md), at the ceilings the owner's
+    # ask quoted, split, as section 12 says, from P2's measured rates: each
+    # run's booked solve per task x 25 x 1.3; a grading reserve of its P2
+    # grade's spend per judged rubric item x 1,190 (the extension's items)
+    # x 1.3 + the 2.00 narrative, rounded up; and P2's attempt reserve. The
+    # ask made each ceiling from the same figures with grading per catalogue
+    # rubric item (977), the sum rounded up to the next USD 5.
+    #
+    # Astra, bases as exp048: 95.85844753 / 20 x 25 x 1.3 = 155.77 solve.
+    # exp048's grade judged 922 of the panel's 977 rubric items (be830ca0's
+    # 55, with no deliverables, were never judged): 61.12558074 / 922 x 1,190
+    # x 1.3 + 2.00 = 104.56, so 105 grading; 60 per attempt. The approved
+    # USD 315 (per catalogue item, 61.12558074 / 977 x 1,190 x 1.3 + 2.00 =
+    # 98.79, and 155.77 + 60 + 98.79 = 314.56) = 210 solve + 105 grading, so
+    # attempts start while booked solve spend <= 150, 5.77 under the
+    # projected solve: the judged items move 6 from the admission line to the
+    # grading reserve (amendment 6, section 5). Each same-model sub-agent
+    # thread books 60 on top of its turn, as in P1 and P2.
+    SolRun(
+        experiment_id="exp050_astra_ext25",
+        grading_config_name="exp050_v2_sol_max",
+        task_count=25,
+        ordered_task_ids_sha256="fc2546f3db727ead132c900eaa4f741464e6867907ac9697790b243e0958cef7",
+        approval=('owner 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC: P2b, the 25 extension tasks on'
+                  ' gpt-6-astra, USD 315 = 210 solve + 105 grading)'),
+        ceiling_usd=Decimal("315"),
+        grading_reserve_usd=Decimal("105"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+    ),
+    # P2b's same-week Sol control, as exp049 (the held single-slug Sol
+    # catalog, tenant_observed_20261126): 38.31708846 / 20 x 25 x 1.3 =
+    # 62.27 solve; exp049's grade judged all 977 of the panel's rubric items:
+    # 52.83052824 / 977 x 1,190 x 1.3 + 2.00 = 85.65, so 86 grading; 30 per
+    # attempt (at least the 29.385 in-flight bound). 62.27 + 30 + 86 =
+    # 178.27: USD 180 = 94 solve + 86 grading, so attempts start while booked
+    # solve spend <= 64. The solve runs after exp050's and never beside a
+    # grade: it shares the judge's deployment.
+    SolRun(
+        experiment_id="exp051_sol_ctl25",
+        grading_config_name="exp051_v2_sol_max",
+        task_count=25,
+        ordered_task_ids_sha256="fc2546f3db727ead132c900eaa4f741464e6867907ac9697790b243e0958cef7",
+        approval=('owner 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC: P2b, the same-week Sol control on'
+                  ' the 25 extension tasks, USD 180 = 94 solve + 86 grading)'),
+        ceiling_usd=Decimal("180"),
+        grading_reserve_usd=Decimal("86"),
         attempt_reserve_usd=Decimal("30"),
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
@@ -839,7 +903,7 @@ def held_catalog_override(profile: ModelProfile = SOL_PROFILE, *, catalog: str |
     gpt56_pilot_wire_receipt._long_context_catalog returns for the same
     request. That helper is not imported: it pulls in the pilot's module
     graph and raises the pilot's own refusal. ``catalog`` names a
-    RUN_CATALOGS entry instead (exp049_sol_ctl20); its sha256 is checked the
+    RUN_CATALOGS entry instead (exp049_sol_ctl20, exp051_sol_ctl25); its sha256 is checked the
     same way, on every call.
     """
     path, sha = _held_catalog(profile, catalog)
@@ -924,7 +988,7 @@ class SolLongContextProviderSettings(CodexProviderSettings):
 
 @dataclass(frozen=True)
 class SolSingleSlugProviderSettings(SolLongContextProviderSettings):
-    """A Sol run on the held single-slug catalog (exp049_sol_ctl20); the same fields as its parent."""
+    """A Sol run on the held single-slug catalog (exp049_sol_ctl20, exp051_sol_ctl25); the same fields as its parent."""
 
     held_catalog: ClassVar[str | None] = CATALOG_SOL_SINGLE_SLUG
 
