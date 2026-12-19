@@ -1,0 +1,176 @@
+# Codex against Foundry — gpt-6-astra on the panel's extension (P2b)
+# ==================================================================
+#
+# Stage P2b of the gpt-6-astra plan: the 25 extension tasks, in the
+# pre-registered order, with exp048_astra_head20's setup. Its primary
+# comparator is exp051_sol_ctl25, the same 25 tasks solved by gpt-5.6-sol in
+# the same week with the same Codex and judge. P2 read gray, so section 8
+# reads P2b over the panel and the extension together (45 tasks). The
+# extension rule, its ids and their sha256, and the decision rules are in
+# docs/astra-preregistration.md.
+#
+# Approved 2026-12-19
+# -------------------
+#
+# Owner decision 2026-12-19 ("P2B도 진행이라고", about 18:00 UTC), after P2's
+# readout: USD 315 for the solve and its grade together.
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
+# The owner approves each paid step separately; the pre-registration
+# (docs/astra-preregistration.md and its amendments) fixes the rules this run
+# is read by.
+#
+# What differs from exp051_sol_ctl25
+# ----------------------------------
+#
+# The model, with Astra's own instructions as part of the model axis, its
+# held single-slug catalog, and its solve booking basis. Both runs' held
+# catalogs list one model each, so neither can request a sub-agent on
+# another model.
+#
+# Money (approved 2026-12-19)
+# ---------------------------
+#
+# Booking bases as exp048_astra_head20. Section 12 sets P2b's caps from P2's
+# measured rates (placeholder USD 500). Solve: exp048's booked solve, 95.86
+# for 20 tasks, x 25 / 20 x 1.3 = 155.77. Grading reserve 99: exp048's grade,
+# 61.13 for its 977 rubric items, x 1,190 / 977 (the extension's rubric
+# items) x 1.3, plus the 2.00 narrative = 98.79, rounded up. 60 per attempt.
+# 155.77 + 60 + 99 = 314.77, rounded up to the next USD 5: cap USD 315 = 216
+# solve + 99 grading, so attempts start while booked solve spend <= 156.
+# Each same-model sub-agent thread books 60 on top of its turn.
+#
+# The wall clock and the relay legs
+# ---------------------------------
+#
+# Expected 25 x 15.6 x 1.25 = 487.5 minutes: three legs of 170.
+# relay_max_runs 10 allows eleven. Grading: the extension's 1,190 rubric
+# items are two resume chunks of 338 minutes at the Sol 220's measured
+# 17.2 s per item (20,468 s) and at exp037's 24.1 s (28,679 s); P2's two
+# grades took about 16.4 s per item from journal open to close, which is one
+# chunk (about 19,500 s). The second chunk inherits the approval through the
+# bot's own auto-retrigger.
+
+experiment:
+  id: "exp050_astra_ext25"
+  name: "Codex command-line tool against Foundry — gpt-6-astra on the 25-task panel extension"
+  description: >-
+    Stage P2b of the gpt-6-astra plan: the headroom panel's 25-task
+    extension, solved by gpt-6-astra with exp048_astra_head20's setup;
+    exp051_sol_ctl25 is its same-week Sol control. Approved 2026-12-19.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-19"
+
+control:
+  fixed:
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+    - tasks
+  changed:
+    # The model, and nothing else, against exp051_sol_ctl25.
+    - model
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp050_astra_ext25"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # The panel's extension, in its pre-registered order
+    # (docs/astra-preregistration.md section 4).
+    # sol_batch_controls.RUNS pins their ordered_task_ids_sha256 fc2546f3...
+    task_ids:
+      - "76418a2c-a3c0-4894-b89d-2493369135d9"
+      - "87da214f-fd92-4c58-9854-f4d0d10adce0"
+      - "4520f882-715a-482d-8e87-1cb3cbdfe975"
+      - "11dcc268-cb07-4d3a-a184-c6d7a19349bc"
+      - "c44e9b62-7cd8-4f72-8ad9-f8fbddb94083"
+      - "4b894ae3-1f23-4560-b13d-07ed1132074e"
+      - "7bbfcfe9-132d-4194-82bb-d6f29d001b01"
+      - "0fad6023-767b-42c1-a1b3-027cd4f583cb"
+      - "27e8912c-8bd5-44ba-ad87-64066ea05264"
+      - "a4a9195c-5ebe-4b8d-a0c2-4a6b7a49da8b"
+      - "f9f82549-fdde-4462-aff8-e70fba5b8c66"
+      - "bb863dd9-31c2-4f64-911a-ce11f457143b"
+      - "83d10b06-26d1-4636-a32c-23f92c57f30b"
+      - "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f"
+      - "7d7fc9a7-21a7-4b83-906f-416dea5ad04f"
+      - "61f546a8-c374-467f-95cc-d0d9b5656eb6"
+      - "c2e8f271-7858-412f-b460-472463ad81d9"
+      - "a73fbc98-90d4-4134-a54f-2b1d0c838791"
+      - "c6269101-fdc8-4602-b345-eac7597c0c81"
+      - "c7d83f01-2874-4876-b7fd-52582ec99e1a"
+      - "4c18ebae-dfaa-4b76-b10c-61fcdf26734c"
+      - "b5d2e6f1-62a2-433a-bcdd-95b260cdd860"
+      - "b3573f20-5d3e-4954-948f-9461fda693d2"
+      - "6dcae3f5-bf1c-48e0-8b4b-23e6486a934c"
+      - "ec591973-04d5-48c0-981c-1ab2fcec2dc1"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-6-astra"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-6-astra"
+    # Max, never ultra, and no service tier.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. See "The wall clock and the relay legs" in the header.
+  wall_timeout: 170
+  # Leg zero plus ten relay legs, the most batch-run.yml accepts.
+  relay_max_runs: 10
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false

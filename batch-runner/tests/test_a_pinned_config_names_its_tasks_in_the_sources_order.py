@@ -40,9 +40,9 @@ back in their own prepared order (`23ede7c5...` for exp033's five,
 
 So the rule is per-experiment, and this file resolves it per-experiment via
 `rerun_identity.experiment_id`. Getting that wrong is expensive in both
-directions. All thirteen experiments that pin ids today — exp027, exp033,
-exp034, exp035, exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048
-and exp049 — pin them out of base order, so holding
+directions. All fifteen experiments that pin ids today — exp027, exp033,
+exp034, exp035, exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048,
+exp049, exp050 and exp051 — pin them out of base order, so holding
 their grading configs to the base order would reject the only pin that can
 actually work.
 exp035 is the sharpest case: it pins the same 220 ids as the base corpus, as
@@ -86,6 +86,8 @@ EXPERIMENTS_THAT_PIN_IDS = (
     "exp047_astra_fixed5",
     "exp048_astra_head20",
     "exp049_sol_ctl20",
+    "exp050_astra_ext25",
+    "exp051_sol_ctl25",
 )
 
 

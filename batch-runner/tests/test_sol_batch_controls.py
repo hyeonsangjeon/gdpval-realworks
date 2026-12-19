@@ -254,8 +254,8 @@ def _assert_refused_untouched(tmp_path, capsys, codex_settings, experiment_id, c
 
 
 # exp047_astra_fixed5 and exp048_astra_head20 are registered since PR-C (and approved since
-# 2026-12-18); exp050 is not.
-@pytest.mark.parametrize("experiment_id", ["exp050_astra_ext25", "x", "exp033_codex_foundry_fixed5"])
+# 2026-12-18), and exp050_astra_ext25 since P2b (2026-12-19); exp990_astra_unregistered is not.
+@pytest.mark.parametrize("experiment_id", ["exp990_astra_unregistered", "x", "exp033_codex_foundry_fixed5"])
 @pytest.mark.parametrize("model, code", [
     # A profile, but no registered run: the gate's own refusal.
     ("gpt-6-astra", "sol_batch_unregistered_experiment"),
@@ -308,7 +308,7 @@ def test_the_sol_profile_is_todays_constants():
     assert {run.attempt_reserve_usd for run in controls.RUNS.values()
             if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
     for run in controls.RUNS.values():
-        # Sol's runs, and PR-C's two Astra runs (both approved 2026-12-18).
+        # Sol's runs, PR-C's two Astra runs (both approved 2026-12-18) and P2b's (approved 2026-12-19).
         assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id else controls.SOL_MODEL), (
             run.experiment_id)
         if run.approval is not None:
@@ -319,7 +319,8 @@ def test_the_sol_profile_is_todays_constants():
     astra = controls.ASTRA_PROFILE
     assert astra.slug == controls.ASTRA_MODEL == "gpt-6-astra"
     # Runnable since PR-B (held catalog + real-binary loopback); PR-C
-    # registered exp047 and exp048 on it, both approved since 2026-12-18.
+    # registered exp047 and exp048 on it, both approved since 2026-12-18, and
+    # P2b registered and approved exp050 on 2026-12-19.
     assert astra.runnable is True and (astra.catalog_relative, astra.catalog_sha256) == (
         controls.ASTRA_CATALOG_RELATIVE, controls.ASTRA_CATALOG_SHA256)
     assert astra.bundled_window is None
@@ -377,10 +378,12 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
         **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=False)}))
     _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
                attempt_reserve_usd=Decimal("60"))
-    # exp047 and exp048 are the real approved Astra runs (2026-12-18): they are refused the same way.
+    # exp047, exp048 (2026-12-18) and exp050 (2026-12-19) are the real approved Astra runs: they are
+    # refused the same way.
     assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet",
                                             "exp047_astra_fixed5: gpt-6-astra has no runnable profile yet",
-                                            "exp048_astra_head20: gpt-6-astra has no runnable profile yet"]
+                                            "exp048_astra_head20: gpt-6-astra has no runnable profile yet",
+                                            "exp050_astra_ext25: gpt-6-astra has no runnable profile yet"]
     ledger = ledgers()
     executor, settings = _executor(ledger, _settings(model=controls.ASTRA_MODEL))
     runner = executor.runner
@@ -413,7 +416,7 @@ _SOL_AUDIO = [{"type": "audio_analyzer", "trigger": "has_audio_files",
     ("exp033_codex_foundry_fixed5", _gpt54_settings),
     ("x", lambda: SimpleNamespace(model=" GPT-5.4 ")),
     ("exp036_sol_fixed5", _settings),
-    ("exp050_astra_ext25", lambda: _settings(model="gpt-6-astra")),
+    ("exp990_astra_unregistered", lambda: _settings(model="gpt-6-astra")),
 ], ids=["legacy-exp033", "legacy-x", "registered-sol", "unregistered-astra"])
 def test_a_condition_with_preprocessors_is_refused_before_anything(tmp_path, capsys, experiment_id, settings,
                                                                    preprocessors):
