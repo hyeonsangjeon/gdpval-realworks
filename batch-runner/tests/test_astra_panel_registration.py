@@ -574,7 +574,9 @@ def test_run_refuses_another_run_ordinal_before_a_journal(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("base, repeat", [("EXP037_FIRST25", "EXP037_PANEL_R2"), ("EXP039_NEXT98", "EXP039_PANEL_R2"),
-                                          ("EXP040_LAST97", "EXP040_PANEL_R2"), ("EXP041_RETRY10", "EXP041_PANEL_R2")])
+                                          ("EXP040_LAST97", "EXP040_PANEL_R2"), ("EXP041_RETRY10", "EXP041_PANEL_R2"),
+                                          ("EXP048_ASTRA_HEAD20", "EXP048_A63_R2"),
+                                          ("EXP049_SOL_CTL20", "EXP049_A63_R2")])
 def test_a_base_approval_never_grades_at_its_repeats_ordinal(base, repeat):
     approval, held = getattr(grading, base), getattr(grading, repeat)
     assert approval.run_ordinal is None and held.run_ordinal == 2

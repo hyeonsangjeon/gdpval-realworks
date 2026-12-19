@@ -155,6 +155,7 @@ def test_the_exp049_repeat_is_registered_exactly():
         booking_basis=controls.BASIS_ASTRA_LIST_20261216, solve_booking_basis=None, run_ordinal=2,
         judge_model=grading.ASTRA63_JUDGE)
     assert approval.approved.startswith('2026-12-19 owner ("좋아", then "그대로"): P2\'s second judge')
+    assert f"grade {EXP049}'s 20 panel tasks again at run ordinal 2 with {grading.ASTRA63_JUDGE}" in approval.approved
     assert approval.approved.endswith("USD 100, apart from the P2 caps")
     # The primary exp049 approval keeps its own ordinal, ceiling and judge.
     primary = grading.EXP049_SOL_CTL20
@@ -193,7 +194,15 @@ def test_the_preflight_routes_the_exp049_config_to_its_own_approval(in_batch_run
         grading.preflight(EXP049, CONFIG_049, REVISION, 1)
     # exp048's repeat config never grades exp049, nor exp049's exp048: a config an
     # approval names, handed another experiment, refuses.
-    with pytest.raises(grading.CombinedUsdRefused):
+    # by_config answers first, so the message names the config's own pair, not the
+    # experiment's exclusive primary.
+    with pytest.raises(grading.CombinedUsdRefused,
+                       match=f"{EXP048} and the exp048_a63 config only grade each other"):
         grading.approval_for(EXP049, CONFIG)
-    with pytest.raises(grading.CombinedUsdRefused):
+    with pytest.raises(grading.CombinedUsdRefused,
+                       match=f"{EXP049} and the exp049_a63 config only grade each other"):
         grading.approval_for(EXP048, CONFIG_049)
+    # With an experiment no exclusive approval holds, only the config rule can refuse.
+    with pytest.raises(grading.CombinedUsdRefused,
+                       match=f"{EXP049} and the exp049_a63 config only grade each other"):
+        grading.approval_for("exp035_codex_foundry_full220", CONFIG_049)
