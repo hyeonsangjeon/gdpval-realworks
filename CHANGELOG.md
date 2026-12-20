@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-20: `docs/astra-preregistration-amendment-8.md`, P2b's readout of the gpt-6-astra plan, and its
+  run record `batch-runner/docs/run_records/astra_p2b_readout_20261220/` (the readout's output, the stage
+  readouts and controls records of exp050_astra_ext25 and exp051_sol_ctl25, both stage reports and the
+  commands). On the cumulative 45 (n 42 judged for both) Astra minus the same-week Sol control is +1.32 pp,
+  LB -1.15: section 8's P2b rule reads **NO-GO** (mean below +3, LB not above 0). H1 is shown false and the
+  plan stops at P2b: no P3, P4 or Astra 220. No tool or rule changed; `scripts/astra_p2b_readout.py` ran
+  unchanged, and a separate script reading the grade files directly gives the same n, mean and LB.
 - 2026-12-20: `docs/astra-preregistration-amendment-7.md`, the later dated file amendment 6 section 6
   promised: the gpt-6.3-astra second judge on both P2 runs (each stopped at its USD 100 ceiling after 12 of
   20 tasks). On the 11 delta tasks Astra minus Sol is +1.02 pp under gpt-5.6-sol and +1.55 pp under
