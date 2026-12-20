@@ -18,7 +18,10 @@ entries land under a fresh dated heading the day they merge to `main`.
   20 tasks). On the 11 delta tasks Astra minus Sol is +1.02 pp under gpt-5.6-sol and +1.55 pp under
   gpt-6.3-astra; amendment 4's dependence rule is not triggered. It decides nothing. The P2 run record
   gains exp049's second-judge log lines, the both-judges readout and `commands.md` section 2b; the readout
-  tool is unchanged.
+  tool is unchanged. Amendment 7's section 7 (added 2026-12-20; `commands.md` section 2c) repeats tables
+  (b) and (c) of the comparison with both grade artifacts' 2 dp scores in place of the logs' 1 dp:
+  gpt-6.3-astra reads +1.53 pp (LB -0.38), no figure in those tables moves by more than 0.03 pp, and the
+  dependence rule reads the same.
 - 2026-12-20: `scripts/astra_p2b_readout.py`, the model-free readout of P2b of the gpt-6-astra plan
   (docs/astra-preregistration.md sections 4, 6 to 8, 11 and 12; amendment 6), ready for when
   exp050_astra_ext25 and exp051_sol_ctl25 are graded. It loads `scripts/astra_p2_readout.py` unchanged

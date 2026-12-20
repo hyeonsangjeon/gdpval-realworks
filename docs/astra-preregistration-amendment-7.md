@@ -1,6 +1,7 @@
 # Astra pre-registration, amendment 7: the second judge on both P2 runs
 
-Dated 2026-12-19. This file names `docs/astra-preregistration.md` (dated 2026-12-17) and amendments 1 to 6
+Dated 2026-12-19; section 7, and the sentences in sections 1 and 6 that point to it, added 2026-12-20. This
+file names `docs/astra-preregistration.md` (dated 2026-12-17) and amendments 1 to 6
 (`docs/astra-preregistration-amendment-1.md` to `-6.md`, dated 2026-12-18 and 2026-12-19). All of them are
 unchanged. This amendment changes no rule, statistic, threshold, panel, run, cap or booking basis. It is the
 later dated file that amendment 6, section 6, promised: it reports the comparison that amendment 5, section 4,
@@ -21,7 +22,8 @@ passed USD 100. As amendment 5, section 1, describes for exp048:
   `data/grades/_combined_usd/exp049_sol_ctl20/_repeats/run-002/run-50511549996-1.combined_usd.jsonl`.
 - No grade file was published. The item-level partial is kept only in the run's grade artifact,
   `grade-exp049_sol_ctl20`, which has 30-day retention. It expires on 2027-01-18; downloading it needs the
-  owner's yes (amendment 5, section 4).
+  owner's yes (amendment 5, section 4). The owner said yes, and it was downloaded at about 02:18 UTC on
+  2026-12-20, after sections 1 to 6 were first written; section 7 below uses it.
 
 The primary (gpt-5.6-sol) grades are the ones amendment 6, section 1, lists: grade-runs 50437647468
 (`exp048_v2_sol_max`) and 50481289939 (`exp049_v2_sol_max`).
@@ -136,11 +138,62 @@ dispatched once), for exp049. This amendment registers no further second-judge g
   comparison from it at about 19:29 UTC on 2026-12-19. That was before the pull request carrying amendment 6
   (#855) merged at 20:41 UTC. Amendment 6 was not changed after that.
 - **Seen before this file.** Everything amendment 6, section 7, lists, including exp048's second-judge scores
-  on 12 tasks (amendment 5).
+  on 12 tasks (amendment 5). Also exp048's second-judge grade artifact, with those scores at 2 dp, read at
+  about 13:04 UTC on 2026-12-19 (section 7 below).
 - **November scores.** The P2b extension's scores from November (exp042) are in published grades. This
   readout reads the panel's 20 tasks only and does not print them. No readout of this plan has.
 - **Judge family.** gpt-6.3-astra is a later version in the same family as the model under test (amendment 4,
   section 6).
 - **Coverage.** The overlap set is the first 12 tasks of 20 in upload order; the 11 delta tasks are those 12
   less be830ca0. Neither is a sample of the panel.
-- **Precision.** Second-judge scores carry step 8's 1 dp rounding.
+- **Precision.** Second-judge scores carry step 8's 1 dp rounding. Section 7 below repeats tables (b) and (c) with
+  the grade artifacts' 2 dp scores: no figure moves by more than 0.03 pp, and the dependence rule reads the
+  same.
+
+## 7. Two-decimal check (added 2026-12-20; information)
+
+Amendment 5, section 4, fixes the logs as the source of second-judge scores, so section 2's figures stay the
+readout's. This section changes nothing; it only shows how much the logs' 1 dp rounding moved them.
+
+**Inputs.** Both second-judge grade artifacts, each downloaded on the owner's yes:
+
+| Artifact | Grade-run | Downloaded (UTC) | File sha256 |
+|---|---|---|---|
+| `grade-exp048_astra_head20` | 50464206070 | 2026-12-19, about 13:04 | `0e7dbf16bf109b2a5a846eb557932e11c260f09eefa9b8946947a217a063e669` |
+| `grade-exp049_sol_ctl20` | 50511549996 | 2026-12-20, about 02:18 | `083c1918933c73b3d8723adefce7566469aa44d286bf0eeea10a452515dcbb5c` |
+
+Each holds the same 12 tasks as its log (`run_status` `partial`, judge `gpt-6.3-astra`, effort `max`). All 24
+scores agree with their log lines at 0.1, in pct, awarded points and maximum. Neither file is published.
+
+**When each was read.** exp048's artifact was downloaded and read at about 13:04 UTC on 2026-12-19. That was
+after amendment 5 fixed the logs as the source, and before amendment 6 and sections 1 to 6 of this file were
+written. That read printed each of its 12 scores at 2 dp beside the log's value, and the mean over the 11
+tasks it judged: 78.69 under gpt-6.3-astra against 81.24 under gpt-5.6-sol on Astra's outputs. That mean
+difference is the 2 dp gap on Astra's outputs in the table below (-2.55). exp049's artifact was read only
+after sections 1 to 6 were first written.
+
+**Method.** The run record's `commands.md`, section 2c, gives the script and runs it offline in the CI image.
+It uses `scripts/astra_p2_readout.py`'s own `hundredths` and `statistic` (the pre-registration's section 7
+bootstrap: a fresh `random.Random(20261217)`, 100,000 resamples, the 5,000th smallest) on the same tasks as
+section 2: the 11 delta tasks for (b) and for (c) on Astra's outputs, and 12 for (c) on Sol's outputs. Given
+the log scores, it reproduces section 2's figures exactly.
+
+**Result.**
+
+| Figure | Logs (1 dp), sections 2 and 3 | Artifacts (2 dp) |
+|---|---|---|
+| (b) gpt-5.6-sol, mean / LB | 1.02 / -1.51 | 1.02 / -1.51 (unchanged: primary scores are 2 dp in both) |
+| (b) gpt-6.3-astra, mean | 1.55 (17/11) | 1.53 (843/550) |
+| (b) gpt-6.3-astra, LB | -0.35 (-39/110) | -0.38 (-83/220) |
+| Difference of the two means | 0.53 (53/100) | 0.52 (569/1100) |
+| (c) gap on Astra's outputs (n 11) | -2.54 (-559/220) | -2.55 (-2801/1100) |
+| (c) gap on Sol's outputs (n 12) | -3.24 (-3893/1200) | -3.24 (-81/25) |
+
+The largest move is the gpt-6.3-astra LB, by exactly 1/44 pp (about 0.02). Both means stay positive and differ
+by under 5 pp, so the dependence rule is not triggered either way. Section 5 stands: the pre-registration's
+sections 7 and 8 read only the gpt-5.6-sol grades.
+
+**A verifier's search.** On 2026-12-20 an agent checking this section ran a text search over the repository
+that was meant to skip `data/grades/` and did not. It printed matching lines only: among them one `graded_at`
+timestamp from exp040_sol_last97's published grade and one from a gold-baseline grade under
+`data/grades/_diagnostic/`. It printed no score, so section 6's "November scores" bullet still holds.
