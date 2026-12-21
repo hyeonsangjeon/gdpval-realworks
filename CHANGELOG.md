@@ -19,13 +19,17 @@ entries land under a fresh dated heading the day they merge to `main`.
   `sol_batch_grading.APPROVALS`: `exp054_astra_audio4` (USD 305, exp050's setup) and `exp055_sol_audio4`
   (USD 260, exp051's setup). Each carries exp013's audio preprocessor list, which `SolRun.preprocessors_sha256`
   pins. install() now lets that exact list through for these two approved runs only; every other
-  preprocessor, and this list on any other run, is still refused. install() puts the ledger's `preprocessing`
-  reservations behind `SolBatchSession.admit_preprocessing`: each gpt-audio-1.5 call goes out only while
-  booked spend plus its worst case, `PREPROCESSING_CALL_BOUND_USD` (16.34304), is within the admission line,
-  and is refused before any row or request otherwise; the analyzer then returns no analysis. A settled row
-  books its measured bound and any other row the full bound (`preprocessing_row_usd`). The attempt reserves
-  stay the profiles' 60 and 30. `test_audio_sample_registration.py` holds the tasks, the list, the bound's
-  sources, the gate (through the real analyzer and metering) and the caps.
+  preprocessor, and this list on any other run, is still refused, and so is either run without it
+  (`sol_batch_preprocessors_missing`). install() puts the ledger's `preprocessing` reservations behind
+  `SolBatchSession.admit_preprocessing`, which admits each task's gpt-audio-1.5 pass whole (`AUDIO_SAMPLE_CALLS`,
+  `SolRun.preprocessing_calls`): it goes out only while booked spend plus its calls' worst case,
+  `PREPROCESSING_CALL_BOUND_USD` (16.34304) each, is within the admission line, and a refused pass sends no
+  request and writes no row. A settled row books its measured bound and any other row the full bound
+  (`preprocessing_row_usd`). The controls record lists every decision with its booking, the summary adds
+  `preprocessing_usd`, admitted passes print a cumulative solve-spend figure, and the hard-kill and lost-booking
+  rules count the audio rows. The attempt reserves stay the profiles' 60 and 30.
+  `test_audio_sample_registration.py` holds the tasks, the list, the bound's sources, the gate (through step 2's
+  preprocessing path, the real analyzer and metering) and the caps.
   The model guard now allows a codex_foundry preprocessor only in a registered run that pins it.
 - 2026-12-21: the Astra 220 completion (`docs/astra-preregistration-amendment-9.md`). The owner asked for
   gpt-6-astra's own score on the full 220 as a measurement, whatever P2b's NO-GO, and approved USD 1,750 for

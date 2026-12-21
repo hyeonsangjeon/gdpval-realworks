@@ -33,13 +33,14 @@
 # Money
 # -----
 #
-# Amendment 10, section 4: the gate admits each gpt-audio-1.5 call before
-# it goes out, only while booked spend plus its worst case (16.34304) is
-# within the admission line; a refused call leaves that attempt without
-# audio. The attempt reserve is Sol's usual one. USD 260 = 240 solve
-# + 20 grading; attempts start while booked solve spend <= 210, and an
-# audio call while that spend plus 16.34304 <= 210. It runs after the Astra
-# run and never beside a grade: it shares the judge's deployment.
+# Amendment 10, section 4: the gate admits each task's gpt-audio-1.5 pass
+# (1, 3, 2 or 1 calls) whole, only while booked spend plus that many worst
+# cases (16.34304 each) is within the admission line; a refused pass
+# leaves that attempt without audio. The attempt reserve is Sol's usual
+# one. USD 260 = 240 solve + 20 grading; attempts start while booked
+# solve spend <= 210.
+# It runs after the Astra run and never beside a grade: it shares the
+# judge's deployment.
 #
 # The wall clock and the relay legs
 # ---------------------------------
@@ -67,9 +68,11 @@ control:
     - retry_budget
     - execution_environment
   changed:
-    # Against the same model's earlier solve of these tasks: the audio
-    # preprocessor, and nothing else.
+    # Against the same model's earlier solve of these tasks, the Sol 220: the
+    # audio preprocessor, and the held catalog's model list (single-slug, as
+    # exp049 and exp051, where the Sol 220 ran with the eight-model one).
     - preprocessors
+    - codex_catalog
 
 data:
   # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7

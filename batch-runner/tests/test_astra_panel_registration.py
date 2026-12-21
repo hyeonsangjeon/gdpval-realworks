@@ -737,8 +737,8 @@ def _fields(entry) -> dict:
     # Added for the audio sample (2026-12-21): every entry snapshotted here keeps the defaults (no
     # preprocessors), so the fields stay out of the snapshot.
     if hasattr(entry, "preprocessors_sha256"):
-        assert entry.preprocessors_sha256 is None, entry
-    added = (*added, "preprocessors_sha256")
+        assert entry.preprocessors_sha256 is None and not entry.preprocessing_calls, entry
+    added = (*added, "preprocessors_sha256", "preprocessing_calls")
     # Added for the second-judge repeats (2026-12-19): every entry snapshotted here keeps the
     # pre-registered judge, so the field stays out of the snapshot.
     if hasattr(entry, "judge_model"):

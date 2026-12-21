@@ -554,8 +554,8 @@ EXP053_ASTRA_REST87 = Approval(
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )
 #: The audio sample on gpt-6-astra, twin of
-#: sol_batch_controls.RUNS["exp054_astra_audio4"]: USD 305 (20 / 142 /
-#: admit <= 143), bases and judge as exp050.
+#: sol_batch_controls.RUNS["exp054_astra_audio4"]: USD 305 (20 / 60 /
+#: admit <= 225), bases and judge as exp050.
 EXP054_ASTRA_AUDIO4 = Approval(
     experiment_id="exp054_astra_audio4",
     config_name="exp054_v2_sol_max",
@@ -571,8 +571,8 @@ EXP054_ASTRA_AUDIO4 = Approval(
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )
 #: The audio sample on gpt-5.6-sol, twin of
-#: sol_batch_controls.RUNS["exp055_sol_audio4"]: USD 260 (20 / 112 /
-#: admit <= 128), bases and judge as exp051.
+#: sol_batch_controls.RUNS["exp055_sol_audio4"]: USD 260 (20 / 30 /
+#: admit <= 210), bases and judge as exp051.
 EXP055_SOL_AUDIO4 = Approval(
     experiment_id="exp055_sol_audio4",
     config_name="exp055_v2_sol_max",

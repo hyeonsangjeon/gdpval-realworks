@@ -45,13 +45,14 @@ analyzer makes 7 calls over one pass of the four tasks: 1 + 3 + 2 + 1.
 | Run | Model | Copies | Its earlier solve of the four, without audio |
 |---|---|---|---|
 | exp054_astra_audio4 | gpt-6-astra | exp050_astra_ext25 | exp050 (4b894ae3) and exp052 (the other three) |
-| exp055_sol_audio4 | gpt-5.6-sol | exp051_sol_ctl25 | the Sol 220 (exp042's composite) |
+| exp055_sol_audio4 | gpt-5.6-sol | exp051_sol_ctl25 | the Sol 220 (exp042's composite); exp051 also solved 4b894ae3 |
 
 Each run is its source's file with its own identity, the four tasks, and one addition:
 `condition_a.preprocessors`, exp013's audio analyzer copied byte for byte. That analyzer uses gpt-audio-1.5,
 gets the `has_audio_files` trigger, is injected as a prompt prefix, and receives the task instruction. The
 model, prompt, Codex version, held catalog, reasoning effort, window, booking bases and Sol judge are the
-source's. The audio files stay in the working directory as before. The only difference is gpt-audio-1.5's JSON
+source's. exp055's held catalog is exp051's single-slug one, where the Sol 220 ran with the eight-model one, so
+its experiment file records `changed: [preprocessors, codex_catalog]` (section 7). The audio files stay in the working directory as before. The only difference is gpt-audio-1.5's JSON
 analysis placed in front of the task prompt.
 
 `sol_batch_controls.RUNS` pins the list's sha256,
@@ -79,13 +80,24 @@ calls of one pass book at most 114.40128. Real cost is far lower: the Sol 220's 
 at about USD 0.03 each. The rows count in the gate's spend and in each task's published `budget_metrics`, so
 relay legs and the grade side carry them as they carry every other row.
 
-**Each call is admitted before it goes out.** Step 2 runs a task's preprocessors before the gate admits that
-task's attempt, on every attempt and every infra retry. install() therefore puts the ledger's preprocessing
-reservations behind `SolBatchSession.admit_preprocessing`: a call goes out only while booked spend plus one call
-bound is at most the run's admission line. Otherwise it is refused before any row is written or request sent, and
-the analyzer returns no analysis, so that attempt runs without audio and says so in its observation (section 6).
-Every decision is written to the controls record's `preprocessing` list. A call never takes booked spend past
-the line, and the line sits one attempt reserve below the solve budget, as for every attempt the gate admits.
+**Each task's audio pass is admitted whole, before it goes out.** Step 2 runs a task's preprocessors before the
+gate admits that task's attempt, on every attempt and every infra retry. install() therefore puts the ledger's
+preprocessing reservations behind `SolBatchSession.admit_preprocessing`. `RUNS` pins each task's calls per pass
+(`AUDIO_SAMPLE_CALLS`: 1, 3, 2, 1, the analyzer's rule on the committed sizes). A pass's first call goes out only
+while booked spend plus that many call bounds is at most the run's admission line; the pass's other calls follow
+that decision. A refused pass sends nothing, so the analyzer returns no analysis and that attempt runs without
+audio (its observation reads `empty_result`). A later call of an admitted pass is refused on its own only if the
+ledger cannot be read, the context window mismatched, or the call would take spend past the solve budget; that
+leaves a partial analysis, which section 6 reads as such. An admitted pass never takes booked spend past the line,
+and the line sits one attempt reserve below the solve budget, as for every attempt the gate admits.
+
+Every decision is written to the controls record's `preprocessing` list (task, call id, call n of the pass, spend
+before, refusal). When the leg closes, each entry gets its row's booking, and the summary gets `preprocessing_usd`,
+so `this_leg_spend_usd` is the admitted attempts' `booked_usd` plus `preprocessing_usd`. Admitted passes print
+"[sol-batch] <task> audio pass admitted: N calls; solve spend at most X", which the hard-kill recovery rule
+(`SolRun.prior_lineage_spend_usd`) reads as a cumulative figure; the lost-booking rule (`lost_booking_usd`) adds
+a task's audio calls, which no attempt line holds. A run registered with the list whose prepared condition names
+no preprocessors is refused (`sol_batch_preprocessors_missing`).
 
 **The attempt reserve** is the profile's usual one, 60 (Astra) and 30 (Sol), as for every other run.
 
@@ -95,11 +107,13 @@ the line, and the line sits one attempt reserve below the solve budget, as for e
   tasks), x 4 x 1.3 = 24.73, plus the 7 calls' 114.40 = 139.13.
 - **Solve, Sol:** exp049 38.31708846 + exp051 55.03937817 for 45 tasks, x 4 x 1.3 = 10.79, plus 114.40 =
   125.19.
-- **Grading:** the Sol 220's Sol-judge grades of the same four tasks settled at 11.854784 in its committed
-  combined USD journals. That x 1.3 + 2.00 = 17.42, reserve 20 for each run.
-- **Ceiling:** the owner approved USD 305 and USD 260. The formula (solve figure + attempt reserve + grading
-  reserve, rounded up to the next USD 5) now gives 220 and 180. The approved ceilings stand; the room above the
-  formula pays for the audio calls of infra retries, which the admission line bounds call by call.
+- **Grading:** the Sol 220's Sol-judge grades of the same four tasks booked 12.610784 in its committed combined
+  USD journals: 11.854784 settled, plus two failed requests on 38889c3b (0.40806 and 0.34794) booked as spent.
+  That x 1.3 + 2.00 = 18.394, reserve 20 for each run.
+- **Ceiling:** the owner approved USD 305 and USD 260, sized under the first version of this registration
+  (below). The formula (solve figure + attempt reserve + grading reserve, rounded up to the next USD 5) now gives
+  220 and 180. The approved ceilings stand; the room above the formula pays for the audio passes of infra
+  retries, which the admission line bounds pass by pass.
 
 | Run | Ceiling | Solve budget | Grading reserve | Attempt reserve | Attempts start while booked solve <= |
 |---|---|---|---|---|---|
@@ -115,7 +129,9 @@ plan's own stages.
 covered audio calls by raising the attempt reserve to 142 and 112. A review on 2026-12-21, before any dispatch,
 found that preprocessing runs before admission, on every attempt and infra retry, so booked spend could pass the
 ceiling, and that a Codex turn reporting no usage would book the raised reserve. This version replaced that with
-the per-call admission above. The approved ceilings did not change.
+admission behind the gate. A second review the same day found that a multi-call task could be admitted part-way,
+and that the recovery rules and the record did not count the audio rows; this version admits each pass whole and
+records and prints its bookings. The approved ceilings did not change.
 
 ## 5. Operational order
 
@@ -139,10 +155,13 @@ Each task is read on its own. There is no pooled statistic.
     exp053 is graded. Until then Astra's differences carry no noise figure.
 - **What counts as an effect.** A difference inside that spread is not called an effect.
 - **Was the audio attached.** For each task, the preprocessor observation in its result shows whether
-  gpt-audio-1.5's analysis reached the prompt: `status` (`success`, `empty_result`, or a skip),
-  `matched_file_count`, `analysis_chars` and `analysis_sha256`. The controls record's `preprocessing` list shows
-  any call the gate refused. A task where the analysis did not arrive is reported as such and read as a
-  no-audio solve.
+  gpt-audio-1.5's analysis reached the prompt: `status` (`success`, `empty_result`, `error`, or a skip),
+  `matched_file_count` (every matched file, heard or not), `analysis_chars` and `analysis_sha256`. The controls
+  record's `preprocessing` list shows each call the gate let out or refused for that attempt.
+  - A task whose analysis did not arrive is reported as such and read as a no-audio solve.
+  - A task with any refused call in that attempt's pass is reported as partial audio, naming the calls heard,
+    and is not read as an audio solve, whatever its observation's `status` says.
+  - 4b894ae3 is heard on two of its five files in every case (section 2).
 
 ## 7. Disclosures
 
@@ -155,5 +174,9 @@ Each task is read on its own. There is no pooled statistic.
   the eight-model catalog. Sol's comparison therefore also spans that catalog change; exp049 and exp051 ran
   with the same change, so the Sol noise figure (section 6) carries it too.
 - The preprocessing booking is a bound, not a measurement. The run's booked solve spend overstates its real
-  cost by up to about 114 each.
+  cost by up to about 114 per pass of the four tasks; retried passes add more, up to the admission line
+  (225 / 210) in all.
+- On the tenant basis (exp055), each sub-agent thread a Codex turn spawns books one more attempt reserve
+  (`sub_agent_bound_usd`), beyond the one the admission line leaves room for. That predates this amendment and is
+  the same for exp049 and exp051; this amendment does not change it.
 - The judge, its prompt and its own audio perception of deliverables are unchanged.
