@@ -59,6 +59,8 @@ experiment:
 
 control:
   fixed:
+    # The audio comparison holds the tasks too: the same four as the Sol 220's.
+    - tasks
     - model
     - reasoning_effort
     - context_window

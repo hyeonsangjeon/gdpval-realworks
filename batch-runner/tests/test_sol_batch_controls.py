@@ -313,7 +313,7 @@ def test_the_sol_profile_is_todays_constants():
             run.experiment_id)
         if run.approval is not None:
             # Each approved run registers its own profile's basis reserve; the audio sample's
-            # preprocessing calls are admitted one by one (admit_preprocessing), not reserved here.
+            # preprocessing calls are admitted pass by pass (admit_preprocessing), not reserved here.
             profile = controls.PROFILES[run.model]
             assert run.attempt_reserve_usd == profile.solve_bases[run.booking_basis].attempt_reserve_usd, (
                 run.experiment_id)

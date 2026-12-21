@@ -55,6 +55,8 @@ experiment:
 
 control:
   fixed:
+    # The audio comparison holds the model too: against exp050 / exp052, gpt-6-astra.
+    - model
     - reasoning_effort
     - context_window
     - prompt

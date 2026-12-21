@@ -492,8 +492,6 @@ def _spend(value: Any) -> bool:
     return isinstance(value, Decimal) and value.is_finite() and value >= 0
 
 
-#: Every Sol run registered on this path. A new run, a raised ceiling or an
-#: approval is a pull request that edits this table.
 #: The audio sample's approval (docs/astra-preregistration-amendment-10.md).
 OWNER_AUDIO_SAMPLE_ASTRA = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
                             ' "보내", 09:16 UTC: the audio sample on gpt-6-astra, USD 305 = 285 solve + 20 grading)')
@@ -508,6 +506,8 @@ AUDIO_SAMPLE_CALLS: Mapping[str, int] = MappingProxyType({
     "4b894ae3-1f23-4560-b13d-07ed1132074e": 2,
     "75401f7c-396d-406d-b08e-938874ad1045": 1,
 })
+#: Every Sol run registered on this path. A new run, a raised ceiling or an
+#: approval is a pull request that edits this table.
 RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in (
     # Owner approval 2026-11-05. USD 200 = 146 solve + 54 grading; 51 per attempt.
     SolRun(
@@ -1036,11 +1036,51 @@ class PreprocessingRefused(RuntimeError):
     sent. core/audio_analyzer.py treats the error as a failed request for
     that call's files and goes on with the task's other calls. The gate
     admits or refuses a task's pass whole, so a refused pass leaves the
-    analyzer with no text and the task runs without audio; only a later call
-    of an admitted pass refused on its own (an unreadable ledger, a window
-    mismatch, or the solve budget) leaves a partial analysis. The gate's next
-    admission decides whether the attempt starts.
+    analyzer with no text and the task runs without audio. A later call of an
+    admitted pass refused on its own (an unreadable ledger, a window
+    mismatch, or the solve budget) leaves a partial analysis, as does any call
+    that fails at the provider or comes back empty; the record's
+    ``audio_heard`` entry for the attempt counts what reached the prompt. The
+    gate's next admission decides whether the attempt starts.
     """
+
+
+#: The analyzer's markers around the text step 2 puts in front of the task
+#: prompt (core/audio_analyzer.py; step 2's codex_foundry branch prepends it).
+AUDIO_ANALYSIS_OPEN = "[AUDIO ANALYSIS]\n"
+AUDIO_ANALYSIS_CLOSE = "\n[/AUDIO ANALYSIS]"
+
+
+def audio_analyses_heard(task_prompt: Any, expected: int) -> tuple[int, str | None]:
+    """How many of a task's audio analyses reached the prompt, and the block's sha256.
+
+    The analyzer sends one call for all of a task's files when they fit one
+    request, and then the block is one analysis; otherwise one call per file,
+    and the block is a JSON object keyed by file name, one key per file
+    heard (a call that failed or came back empty leaves no key). So the count
+    is 0 without a block, 1 for a one-call task with one, and the number of
+    keys for a task of ``expected`` > 1 calls; text that is not such an object
+    counts 1. The digest is of the block as the analyzer returned it, the
+    text step 2's ``analysis_sha256`` hashes when the task has one
+    preprocessor.
+    """
+    if not isinstance(task_prompt, str) or not task_prompt.startswith(AUDIO_ANALYSIS_OPEN):
+        return 0, None
+    end = task_prompt.find(AUDIO_ANALYSIS_CLOSE, len(AUDIO_ANALYSIS_OPEN))
+    if end < 0:
+        return 0, None
+    block = task_prompt[:end + len(AUDIO_ANALYSIS_CLOSE)]
+    digest = hashlib.sha256(block.encode("utf-8")).hexdigest()
+    inner = task_prompt[len(AUDIO_ANALYSIS_OPEN):end]
+    if not inner.strip():
+        return 0, digest
+    if expected <= 1:
+        return 1, digest
+    try:
+        parsed = json.loads(inner)
+    except ValueError:
+        return 1, digest
+    return (len(parsed) if isinstance(parsed, dict) else 1), digest
 
 
 def preprocessing_row_usd(row: Mapping[str, Any]) -> tuple[Decimal, str]:
@@ -2194,6 +2234,11 @@ class SolBatchSession:
         self.preprocessing: list[dict] = []
         #: Per task: calls left in its current pass, and the pass's decision.
         self._passes: dict[str, tuple[int, str | None]] = {}
+        #: Per task: attempts that reached the runner in this leg.
+        self._attempt_numbers: dict[str, int] = {}
+        #: One row per attempt of a run with preprocessors: the audio analyses
+        #: that reached its prompt (:meth:`note_audio_heard`).
+        self.audio_heard: list[dict] = []
         self.summary: dict | None = None
 
     @staticmethod
@@ -2256,11 +2301,12 @@ class SolBatchSession:
         admission line, and the pass's other calls follow that decision. An
         admitted pass therefore leaves spend within the line, so the attempt
         after it still fits the solve budget, and a refused pass sends nothing,
-        so no task runs on part of its audio. A later call of an admitted pass
-        is still refused on its own if the ledger cannot be read, the window
-        mismatched, or the call would take spend past the solve budget.
-        :meth:`end_preprocessing_pass` closes a task's pass when its attempt
-        reaches the runner. Admitted passes and every refusal print a line.
+        so the gate never leaves a task on part of its audio. A later call of an
+        admitted pass is still refused on its own if the ledger cannot be read,
+        the window mismatched, or the call would take spend past the solve
+        budget. :meth:`end_preprocessing_pass` closes a task's pass when its
+        attempt reaches the runner, and :meth:`note_audio_heard` records what
+        the pass delivered. Admitted passes and every refusal print a line.
         """
         run = self.run
         key = self._key(task_id)
@@ -2301,6 +2347,7 @@ class SolBatchSession:
                 _say(f"[sol-batch] {key[:8]} audio pass of {calls} calls not sent ({code})", inline=True)
         self.preprocessing.append({
             "task_id": key,
+            "attempt": self._attempt_numbers.get(key, 0) + 1,
             "call_id": call_id,
             "pass_call": number,
             "pass_calls": calls,
@@ -2317,6 +2364,33 @@ class SolBatchSession:
     def end_preprocessing_pass(self, task_id: str | None) -> None:
         """Close the task's preprocessing pass: its attempt has reached the runner."""
         self._passes.pop(self._key(task_id), None)
+
+    def note_audio_heard(self, task_id: str | None, task_prompt: Any) -> None:
+        """Record how many of the task's audio analyses reached this attempt's prompt.
+
+        Only for a run with preprocessors; called as the attempt reaches the
+        runner, before admission, so a refused attempt is listed too. The
+        expected count is the task's calls per pass: one analysis per call.
+        ``attempt`` numbers the task's attempts in this leg, as the
+        ``preprocessing`` entries before it do. Never raises.
+        """
+        if self.run.preprocessors_sha256 is None:
+            return
+        key = self._key(task_id)
+        number = self._attempt_numbers.get(key, 0) + 1
+        self._attempt_numbers[key] = number
+        expected = self.run.preprocessing_calls.get(key) or max(self.run.preprocessing_calls.values(), default=1)
+        try:
+            heard, digest = audio_analyses_heard(task_prompt, expected)
+        except Exception:  # noqa: BLE001 - an unreadable prompt is recorded as unknown
+            heard, digest = None, None
+        complete = heard == expected
+        self.audio_heard.append({"task_id": key, "attempt": number, "analyses_expected": expected,
+                                 "analyses_heard": heard, "complete": complete, "analysis_sha256": digest})
+        if not complete:
+            _say(f"[sol-batch] {key[:8]} attempt {number}: audio heard on "
+                 f"{'?' if heard is None else heard} of {expected} analyses (partial or no audio)", inline=True)
+        self._write()
 
     def _book_preprocessing(self) -> Decimal | None:
         """Fill each preprocessing entry's booking from its ledger row; the leg's total."""
@@ -2501,10 +2575,16 @@ class SolBatchSession:
                 solve = self.seed_usd + this_leg
                 money = {"this_leg_spend_usd": fmt(this_leg), "solve_spend_usd": fmt(solve),
                          "remaining_under_ceiling_usd": fmt(self.run.ceiling_usd - solve)}
-                preprocessing = self._book_preprocessing()
-                if preprocessing is not None:
-                    # this_leg_spend_usd = the admitted attempts' booked_usd + this.
-                    money["preprocessing_usd"] = fmt(preprocessing)
+                try:
+                    preprocessing = self._book_preprocessing()
+                except Exception as exc:  # noqa: BLE001 - the leg's figures stand without it
+                    money["preprocessing_usd"] = None
+                    money["preprocessing_error"] = type(exc).__name__
+                else:
+                    if preprocessing is not None:
+                        # this_leg_spend_usd = the attempts' booked_usd + this, when every
+                        # attempt's booking was recorded.
+                        money["preprocessing_usd"] = fmt(preprocessing)
             except Exception as exc:  # noqa: BLE001
                 money = {"this_leg_spend_usd": None, "solve_spend_usd": None,
                          "remaining_under_ceiling_usd": None, "summary_error": type(exc).__name__}
@@ -2546,6 +2626,7 @@ class SolBatchSession:
             if self.run.preprocessors_sha256 is not None:
                 # Only a run that allows preprocessors, so every other record keeps its shape.
                 document["preprocessing"] = self.preprocessing
+                document["audio_heard"] = self.audio_heard
             payload = json.dumps(document, sort_keys=True, indent=1, allow_nan=False) + "\n"
             temporary.write_text(payload, encoding="utf-8")
             os.replace(temporary, self.record_path)
@@ -2593,6 +2674,7 @@ class SolBatchCodexRunner(CodexAgentRunner):
         """
         session = self._sol_session
         session.end_preprocessing_pass(task_id)
+        session.note_audio_heard(task_id, task_prompt)
         before = session.call_ids(task_id)
         refusal, decision = session.admit(task_id)
         if refusal is None and before is None:
@@ -3058,8 +3140,11 @@ def _install(
          f"start while booked spend ≤ {run.admit_while_at_most_usd:.2f}; prior lineages "
          f"{fmt(run.prior_lineage_spend_usd)}; prior legs {fmt(prior_legs_usd)}")
     if run.preprocessors_sha256 is not None:
-        _say(f"[sol-batch] preprocessors {run.preprocessors_sha256[:12]}: each call goes out only while "
-             f"booked spend + {fmt(PREPROCESSING_CALL_BOUND_USD)} (gpt-audio-1.5's worst call) ≤ "
-             f"{run.admit_while_at_most_usd:.2f}")
+        calls = "/".join(str(count) for count in run.preprocessing_calls.values())
+        _say(f"[sol-batch] preprocessors {run.preprocessors_sha256[:12]}: each task's audio pass ({calls} calls) "
+             f"goes out whole only while booked spend + calls × {fmt(PREPROCESSING_CALL_BOUND_USD)} "
+             f"(gpt-audio-1.5's worst call) ≤ {run.admit_while_at_most_usd:.2f}; a later call of an admitted pass "
+             f"is refused only on an unreadable ledger, a window mismatch, or past the "
+             f"{run.solve_budget_usd} solve budget")
     _say(f"[sol-batch] record: {session.record_path}")
     return session

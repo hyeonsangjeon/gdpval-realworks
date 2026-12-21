@@ -27,9 +27,13 @@ entries land under a fresh dated heading the day they merge to `main`.
   request and writes no row. A settled row books its measured bound and any other row the full bound
   (`preprocessing_row_usd`). The controls record lists every decision with its booking, the summary adds
   `preprocessing_usd`, admitted passes print a cumulative solve-spend figure, and the hard-kill and lost-booking
-  rules count the audio rows. The attempt reserves stay the profiles' 60 and 30.
-  `test_audio_sample_registration.py` holds the tasks, the list, the bound's sources, the gate (through step 2's
-  preprocessing path, the real analyzer and metering) and the caps.
+  rules count the audio rows. The attempt reserves stay the profiles' 60 and 30. Because an admitted call can
+  still fail at the provider or come back empty, and step 2 then records `success` on the rest,
+  `SolBatchSession.note_audio_heard` counts, as each attempt reaches the runner, the analyses at the head of its
+  prompt and writes them to the record's `audio_heard` list (amendment 10, section 6 reads a task by its graded
+  attempt's count). `test_audio_sample_registration.py` holds the tasks, the list, the bound's sources, the gate
+  (through step 2's preprocessing path on both its client branches, the real analyzer and metering, and the
+  runner) and the caps.
   The model guard now allows a codex_foundry preprocessor only in a registered run that pins it.
 - 2026-12-21: the Astra 220 completion (`docs/astra-preregistration-amendment-9.md`). The owner asked for
   gpt-6-astra's own score on the full 220 as a measurement, whatever P2b's NO-GO, and approved USD 1,750 for
