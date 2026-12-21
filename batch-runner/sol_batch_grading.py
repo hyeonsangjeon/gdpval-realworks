@@ -55,6 +55,10 @@ astra_list_20261216, judge rows on tenant_observed_20261126, as exp048's) and
 its same-week Sol control :data:`EXP051_SOL_CTL25`, over the panel's 25-task
 extension.
 
+The Astra 220 completion adds two Astra runs, registered and approved together
+on 2026-12-21: :data:`EXP052_ASTRA_REST88` and :data:`EXP053_ASTRA_REST87`,
+the 175 tasks outside the panel and its extension, with exp050's bases.
+
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
 never a diagnostic subset; and every committed grade of the pair must name a
@@ -508,6 +512,42 @@ EXP051_SOL_CTL25 = Approval(
               " together"),
     booking_basis=BASIS_TENANT_20261126,
 )
+#: The Astra 220 completion (docs/astra-preregistration-amendment-9.md): the
+#: first 88 of the 175 base-corpus tasks outside the panel and its extension,
+#: on gpt-6-astra, twin of sol_batch_controls.RUNS["exp052_astra_rest88"].
+#: Registered and approved together with exp053 on 2026-12-21 at USD 850 (325
+#: grading reserve, 60 attempt reserve, admit while booked solve <= 465), from
+#: P2 and P2b's measured rates. Judge gpt-5.6-sol at max, as exp048's and
+#: exp050's; no second judge.
+EXP052_ASTRA_REST88 = Approval(
+    experiment_id="exp052_astra_rest88",
+    config_name="exp052_v2_sol_max",
+    ceiling_usd=Decimal("850"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-21 owner (\"보내\"): the Astra 220 completion, solve the first 88 of the 175 tasks on"
+              " gpt-6-astra and grade them; USD 850 for the solve and its grade together"),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
+#: The Astra 220 completion's last 87 tasks, twin of
+#: sol_batch_controls.RUNS["exp053_astra_rest87"]: USD 830 (310 / 60 /
+#: admit <= 460), bases and judge as exp052.
+EXP053_ASTRA_REST87 = Approval(
+    experiment_id="exp053_astra_rest87",
+    config_name="exp053_v2_sol_max",
+    ceiling_usd=Decimal("830"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-21 owner (\"보내\"): the Astra 220 completion, solve the last 87 of the 175 tasks on"
+              " gpt-6-astra and grade them; USD 830 for the solve and its grade together"),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -534,7 +574,8 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10,
                                    EXP047_ASTRA_FIXED5, EXP048_ASTRA_HEAD20, EXP049_SOL_CTL20,
                                    EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2,
-                                   EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25)
+                                   EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25,
+                                   EXP052_ASTRA_REST88, EXP053_ASTRA_REST87)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

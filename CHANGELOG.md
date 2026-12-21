@@ -13,6 +13,14 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-21: the Astra 220 completion (`docs/astra-preregistration-amendment-9.md`). The owner asked for
+  gpt-6-astra's own score on the full 220 as a measurement, whatever P2b's NO-GO, and approved USD 1,750 for
+  it. Two runs are registered and approved together in `sol_batch_controls.RUNS` and
+  `sol_batch_grading.APPROVALS`: `exp052_astra_rest88` (USD 850) and `exp053_astra_rest87` (USD 830). They
+  cover the 175 tasks outside the panel and its extension, in base corpus order, with exp048's setup and
+  judge, and have their own grading configs. Caps come from P2 and P2b's committed journals. The retry round's
+  ceiling is 1,750 less what these two commit. `test_astra_220_registration.py` holds them. The base-order
+  test is narrowed for the two runs that pin ids in the base order's own subsequence.
 - 2026-12-20: `docs/astra-preregistration-amendment-8.md`, P2b's readout of the gpt-6-astra plan, and its
   run record `batch-runner/docs/run_records/astra_p2b_readout_20261220/` (the readout's output, the stage
   readouts and controls records of exp050_astra_ext25 and exp051_sol_ctl25, both stage reports and the

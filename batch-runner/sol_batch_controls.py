@@ -22,6 +22,9 @@ control on the held single-slug Sol catalog (:data:`RUN_CATALOGS`), the plan's
 P2. Its P2b adds two more, registered and approved together on 2026-12-19:
 exp050_astra_ext25 on gpt-6-astra and exp051_sol_ctl25, their same-week Sol
 control on the same single-slug catalog, over the panel's 25-task extension.
+The Astra 220 completion adds two more, registered and approved together on
+2026-12-21: exp052_astra_rest88 and exp053_astra_rest87 on gpt-6-astra, the
+175 tasks outside the panel and its extension, split in two.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -217,8 +220,8 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: The sub-agent model (plan update 2026-12-17, item 1) is pinned by a
 #: single-slug held catalog, so a spawn_agent(model=...) naming any other
 #: model is refused ("Unknown model"): every Astra run through its profile's
-#: catalog (exp047_astra_fixed5, exp048_astra_head20, exp050_astra_ext25),
-#: and the same-week Sol controls exp049_sol_ctl20 and exp051_sol_ctl25
+#: catalog (exp047_astra_fixed5, exp048_astra_head20, exp050_astra_ext25,
+#: exp052_astra_rest88, exp053_astra_rest87), and the same-week Sol controls exp049_sol_ctl20 and exp051_sol_ctl25
 #: through their run-level catalog (CATALOG_SOL_SINGLE_SLUG). Two gaps remain, for runs registered before
 #: them. The held Sol catalog that exp036-041 keep, byte for byte, lists
 #: seven other models (gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
@@ -328,7 +331,8 @@ SOL_PROFILE = ModelProfile(
 #: preflight (approval_for), not by install(). PR-C registered exp047_astra_fixed5
 #: and exp048_astra_head20 with both, unapproved; P1's and P2's approval PRs
 #: approved them on 2026-12-18. P2b's PR registered exp050_astra_ext25 with
-#: both and approved it on 2026-12-19. The window is K1's 1,050,000 (GHCP's 0.163.0
+#: both and approved it on 2026-12-19, and the Astra 220 completion's PR
+#: exp052_astra_rest88 and exp053_astra_rest87 on 2026-12-21. The window is K1's 1,050,000 (GHCP's 0.163.0
 #: catalog says 872,000; the reserve 60 covers both bounds, 59.6925 and
 #: 51.282). Codex 0.147.0 bundles no gpt-6-astra entry, so bundled_window is
 #: None; the unedited 0.163.0 entry would give an app-server window of
@@ -713,6 +717,58 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
+    ),
+    # The Astra 220 completion (docs/astra-preregistration-amendment-9.md):
+    # the owner wants Astra's own 220 score whatever P2b's verdict. The 175
+    # base-corpus tasks outside the panel and its extension, in the base
+    # corpus order, split into the first 88 and the last 87; the 45 P2 and
+    # P2b tasks come from exp048 and exp050. Registered and approved
+    # together on 2026-12-21 ("보내"; the ask quoted USD 1,750 for the 175
+    # tasks and one infrastructure retry round together). Bases and setup as
+    # exp048. Rates from P2 and P2b's committed combined USD journals:
+    # booked solve 95.85844753 + 118.13552368 = 213.99397121 for 45 tasks;
+    # Sol-judge grading 61.12558074 + 72.21504218 = 133.34062292 for the
+    # 2,033 rubric items judged (exp048 922, exp050 1,111: 61f546a8's 79,
+    # with no deliverables, were never judged). Each run's solve figure is
+    # the per-task rate x its tasks x 1.1, its grading reserve the per-item
+    # rate x its catalogue rubric items x 1.15 + 2.00, both rounded up to
+    # the next USD 5, plus P2's attempt reserve 60. The two ceilings sum to
+    # 1,680; the retry run's ceiling is set later as 1,750 less what these
+    # two committed (amendment 9, section 3).
+    #
+    # First 88: 4.7554 x 88 x 1.1 = 460.32 solve (+ 60 = 520.32), 4,240
+    # items: 321.81 grading. USD 850 = 525 solve + 325 grading, so attempts
+    # start while booked solve spend <= 465.
+    SolRun(
+        experiment_id="exp052_astra_rest88",
+        grading_config_name="exp052_v2_sol_max",
+        task_count=88,
+        ordered_task_ids_sha256="08d42dd64c2bde9d96dc6c12c2edde23a89bde86186d7ca2ffdb2f8b08fac442",
+        approval=('owner 2026-12-21 ("보내": the Astra 220 completion, the first 88 of the 175 tasks on'
+                  ' gpt-6-astra, USD 850 = 525 solve + 325 grading)'),
+        ceiling_usd=Decimal("850"),
+        grading_reserve_usd=Decimal("325"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+    ),
+    # Last 87: 4.7554 x 87 x 1.1 = 455.09 solve (+ 60 = 515.09), 4,046
+    # items: 307.17 grading. USD 830 = 520 solve + 310 grading, so attempts
+    # start while booked solve spend <= 460.
+    SolRun(
+        experiment_id="exp053_astra_rest87",
+        grading_config_name="exp053_v2_sol_max",
+        task_count=87,
+        ordered_task_ids_sha256="d1be17dce4912ce6574775f0c0d00ad957a3d64f3a0de4d93010598a3ac32c31",
+        approval=('owner 2026-12-21 ("보내": the Astra 220 completion, the last 87 of the 175 tasks on'
+                  ' gpt-6-astra, USD 830 = 520 solve + 310 grading)'),
+        ceiling_usd=Decimal("830"),
+        grading_reserve_usd=Decimal("310"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file

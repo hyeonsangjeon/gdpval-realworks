@@ -40,11 +40,12 @@ back in their own prepared order (`23ede7c5...` for exp033's five,
 
 So the rule is per-experiment, and this file resolves it per-experiment via
 `rerun_identity.experiment_id`. Getting that wrong is expensive in both
-directions. All fifteen experiments that pin ids today — exp027, exp033,
+directions. All seventeen experiments that pin ids today — exp027, exp033,
 exp034, exp035, exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048,
-exp049, exp050 and exp051 — pin them out of base order, so holding
-their grading configs to the base order would reject the only pin that can
-actually work.
+exp049, exp050, exp051, exp052 and exp053 — pin them, and all but the last two
+pin them out of base order, so holding their grading configs to the base order
+would reject the only pin that can actually work. exp052 and exp053 keep the
+base order's own subsequence, so for them the two references agree.
 exp035 is the sharpest case: it pins the same 220 ids as the base corpus, as
 the same set, with no duplicates, differing from index 0 onward. Copied either
 way round the file looks completely correct.
@@ -88,6 +89,16 @@ EXPERIMENTS_THAT_PIN_IDS = (
     "exp049_sol_ctl20",
     "exp050_astra_ext25",
     "exp051_sol_ctl25",
+    "exp052_astra_rest88",
+    "exp053_astra_rest87",
+)
+#: The two that pin ids in the base order's own subsequence, on purpose: the
+#: Astra 220 completion walks the 175 tasks outside the panel and its extension
+#: in row order (docs/astra-preregistration-amendment-9.md, section 2). For them
+#: the per-experiment and the base references agree.
+EXPERIMENTS_THAT_PIN_IDS_IN_BASE_ORDER = (
+    "exp052_astra_rest88",
+    "exp053_astra_rest87",
 )
 
 
@@ -184,7 +195,8 @@ def test_the_default_order_reference_is_the_sources_own_row_order() -> None:
     assert len(set(order)) == EXPECTED_SOURCE_TASK_COUNT
 
 
-@pytest.mark.parametrize("experiment_id", EXPERIMENTS_THAT_PIN_IDS)
+@pytest.mark.parametrize("experiment_id", [experiment_id for experiment_id in EXPERIMENTS_THAT_PIN_IDS
+                                           if experiment_id not in EXPERIMENTS_THAT_PIN_IDS_IN_BASE_ORDER])
 def test_an_experiment_that_pins_ids_does_not_pin_them_in_base_order(
     experiment_id: str,
 ) -> None:
@@ -218,6 +230,24 @@ def test_an_experiment_that_pins_ids_does_not_pin_them_in_base_order(
         "narrowed rather than deleted — the per-experiment resolution below "
         "still has to hold for the experiments that have not converged."
     )
+
+
+@pytest.mark.parametrize("experiment_id", EXPERIMENTS_THAT_PIN_IDS_IN_BASE_ORDER)
+def test_the_two_that_converged_pin_a_strict_subset_in_base_order(experiment_id: str) -> None:
+    """The narrowing the test above asks for, held as its own claim.
+
+    exp052 and exp053 pin strict subsets of the corpus, with no duplicates, in
+    ascending base position, so their uploaded order is the base order's
+    subsequence and either reference gives the same answer.
+    """
+    assert experiment_id in EXPERIMENTS_THAT_PIN_IDS
+    pinned = _experiment_pinned_ids(experiment_id)
+    base = _base_order()
+    position = {task_id: index for index, task_id in enumerate(base)}
+    assert pinned and len(set(pinned)) == len(pinned) < EXPECTED_SOURCE_TASK_COUNT
+    positions = [position[task_id] for task_id in pinned]
+    assert positions == sorted(positions)
+    assert pinned == [task_id for task_id in base if task_id in set(pinned)]
 
 
 def test_the_order_reference_follows_the_experiment_a_config_names() -> None:
