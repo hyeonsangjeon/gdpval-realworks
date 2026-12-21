@@ -13,6 +13,17 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-21: the audio sample (`docs/astra-preregistration-amendment-10.md`). The owner asked to run
+  gpt-6-astra and gpt-5.6-sol once more on the four base-corpus tasks with audio reference files, with
+  gpt-audio-1.5 in front, and compare. Two runs are registered in `sol_batch_controls.RUNS` and
+  `sol_batch_grading.APPROVALS`: `exp054_astra_audio4` (USD 305, exp050's setup) and `exp055_sol_audio4`
+  (USD 260, exp051's setup). Each carries exp013's audio preprocessor list, which `SolRun.preprocessors_sha256`
+  pins. install() now lets that exact list through for these two approved runs only; every other
+  preprocessor, and this list on any other run, is still refused. The gate books every `preprocessing` ledger
+  row at gpt-audio-1.5's worst call, `PREPROCESSING_CALL_BOUND_USD` (16.34304). Each run's attempt reserve
+  covers one attempt's five calls on top of the model's in-flight bound, a rule `registry_problems` checks.
+  `test_audio_sample_registration.py` holds the tasks, the list, the bound's sources, the gate and the caps.
+  The model guard now allows a codex_foundry preprocessor only in a registered run that pins it.
 - 2026-12-21: the Astra 220 completion (`docs/astra-preregistration-amendment-9.md`). The owner asked for
   gpt-6-astra's own score on the full 220 as a measurement, whatever P2b's NO-GO, and approved USD 1,750 for
   it. Two runs are registered and approved together in `sol_batch_controls.RUNS` and

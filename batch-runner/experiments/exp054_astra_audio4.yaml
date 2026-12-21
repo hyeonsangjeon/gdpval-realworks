@@ -1,0 +1,169 @@
+# Codex against Foundry — gpt-6-astra on the four audio tasks, with the audio preprocessor
+# ==========================================================================================
+#
+# The audio sample (docs/astra-preregistration-amendment-10.md). Four of the
+# 220 base-corpus tasks give the solver audio reference files (38889c3b,
+# ff85ee58, 4b894ae3 and 75401f7c). gpt-6-astra and gpt-5.6-sol take text and
+# images on Foundry, not audio, so every solve since exp033 met those files
+# only as bytes in the working directory. This run puts gpt-audio-1.5 in
+# front, as exp012-exp027 did on other execution modes: it listens to each
+# task's audio files and its JSON analysis is put in front of the task
+# prompt. exp055_sol_audio4 does the same for gpt-5.6-sol. Each run is read
+# against its own model's earlier solve of the same four tasks, without the
+# preprocessor (Astra: exp050_astra_ext25 and exp052_astra_rest88; Sol: the
+# Sol 220, exp037-exp040). It is a sample, four tasks, read task by task.
+#
+# Approval
+# --------
+#
+# Owner 2026-12-21, asking for both models:
+# "오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자" (run it with the
+# audio attached and compare). The cap is the one amendment 10 gives, put to the owner
+# with the registration; the owner answered "보내". sol_batch_controls.RUNS and
+# sol_batch_grading.APPROVALS carry the approval.
+#
+# What differs from exp050_astra_ext25
+# ------------------------------------
+#
+# The tasks and condition_a.preprocessors. Model, prompt, Codex, catalog,
+# bases and judge are exp050's.
+#
+# Money
+# -----
+#
+# Amendment 10, section 4: every preprocessing call books gpt-audio-1.5's
+# worst case, 16.34304; the attempt reserve covers one attempt's five calls
+# on top of Astra's in-flight bound. USD 305 = 285 solve + 20 grading;
+# attempts start while booked solve spend <= 143.
+#
+# The wall clock and the relay legs
+# ---------------------------------
+#
+# Expected 4 x 15.6 x 1.25 = 78 minutes: one leg of 170.
+
+experiment:
+  id: "exp054_astra_audio4"
+  name: "Codex command-line tool against Foundry — gpt-6-astra on the four audio tasks, with the audio preprocessor"
+  description: >-
+    The audio sample: gpt-6-astra on the four base-corpus tasks with audio
+    reference files, with gpt-audio-1.5 as a solve-time audio preprocessor;
+    exp055_sol_audio4 is its Sol twin.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-21"
+
+control:
+  fixed:
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+    - tasks
+  changed:
+    # Against the same model's earlier solve of these tasks: the audio
+    # preprocessor, and nothing else.
+    - preprocessors
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp054_astra_audio4"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # The four base-corpus tasks with audio reference files, in the base
+    # corpus order (docs/astra-preregistration-amendment-10.md).
+    # sol_batch_controls.RUNS pins their ordered_task_ids_sha256 cf28e606...
+    task_ids:
+      - "38889c3b-e3d4-49c8-816a-3cc8e5313aba"
+      - "ff85ee58-bc9f-4aa2-806d-87edeabb1b81"
+      - "4b894ae3-1f23-4560-b13d-07ed1132074e"
+      - "75401f7c-396d-406d-b08e-938874ad1045"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-6-astra"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # The audio sample's one change: gpt-audio-1.5 listens to the task's
+  # audio reference files before the solve and its JSON analysis is put in
+  # front of the task prompt. Copied byte for byte from
+  # exp013_GPT54_reasoning_high.yaml. sol_batch_controls.RUNS pins this
+  # list's sha256; install() refuses any other.
+  preprocessors:
+    - type: "audio_analyzer"
+      model:
+        provider: "azure"
+        deployment: "gpt-audio-1.5"
+      trigger: "has_audio_files"
+      inject_as: "prompt_prefix"
+      include_task_instruction: true
+      system: |
+        You are an audio analysis agent.
+        You will receive a task description and one or more audio files.
+        Listen to the audio and provide analysis that is relevant
+        to completing the task.
+        Return your analysis as structured JSON.
+        Only include information you can actually determine from listening.
+        Do not guess or fabricate values.
+        Respond with JSON only. No prose.
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-6-astra"
+    # Max, never ultra, and no service tier.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. See "The wall clock and the relay legs" in the header.
+  wall_timeout: 170
+  # Leg zero plus ten relay legs, the most batch-run.yml accepts.
+  relay_max_runs: 10
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false

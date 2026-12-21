@@ -2,7 +2,8 @@
 
 Step 2 calls :func:`install` once, right after its TaskExecutor exists, for
 every codex_foundry run that is not the paused gpt56 pilot. First it refuses
-any such run whose condition names preprocessors (:func:`_refuse_preprocessors`).
+any such run whose condition names preprocessors (:func:`_refuse_preprocessors`),
+unless the run is registered and approved for exactly those preprocessors.
 A run that is not registered in :data:`RUNS` then gets ``None`` back, having
 read only step 1's prepared file and written or printed nothing, only when it
 asks Codex for exactly the legacy gpt-5.4 (:data:`UNGATED_LEGACY_MODELS`);
@@ -82,6 +83,7 @@ from core.codex_runtime_config import (
 from core.cost_receipts import (
     MONEY_PLACES,
     PRICE_TABLE_PATH,
+    STAGE_PREPROCESSING,
     STATE_ABANDONED,
     STATE_REFUSED,
     STATE_SETTLED,
@@ -450,6 +452,19 @@ class SolRun:
     #: instead of its profile's, or None (every run before exp049): the
     #: profile's. install() checks the sha256 of whichever catalog it names.
     catalog: str | None = None
+    #: sha256 (:func:`preprocessors_sha256`) of the one preprocessors list
+    #: this run's condition may carry, or None (every run before exp054): then
+    #: a condition naming any preprocessor is refused. The list must name
+    #: gpt-audio-1.5 only: every ``preprocessing`` ledger row books
+    #: :data:`PREPROCESSING_CALL_BOUND_USD`, that model's worst case.
+    preprocessors_sha256: str | None = None
+    #: The most preprocessor calls one attempt can make: the most audio
+    #: reference files any of the run's tasks has (the analyzer sends each
+    #: file at most once per attempt). 0 exactly when preprocessors_sha256 is
+    #: None. The attempt reserve must cover these calls' bound on top of the
+    #: model's in-flight bound, because an attempt's preprocessing runs
+    #: before the gate admits that attempt.
+    preprocessing_calls_per_attempt: int = 0
 
     @property
     def solve_budget_usd(self) -> Decimal:
@@ -470,6 +485,11 @@ def _spend(value: Any) -> bool:
 
 #: Every Sol run registered on this path. A new run, a raised ceiling or an
 #: approval is a pull request that edits this table.
+#: The audio sample's approval (docs/astra-preregistration-amendment-10.md).
+OWNER_AUDIO_SAMPLE_ASTRA = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
+                            ' "보내", 09:16 UTC: the audio sample on gpt-6-astra, USD 305 = 285 solve + 20 grading)')
+OWNER_AUDIO_SAMPLE_SOL = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
+                          ' "보내", 09:16 UTC: the audio sample on gpt-5.6-sol, USD 260 = 240 solve + 20 grading)')
 RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in (
     # Owner approval 2026-11-05. USD 200 = 146 solve + 54 grading; 51 per attempt.
     SolRun(
@@ -770,6 +790,59 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         booking_basis=BASIS_ASTRA_LIST_20261216,
         model=ASTRA_MODEL,
     ),
+    # The audio sample (docs/astra-preregistration-amendment-10.md): the four
+    # base-corpus tasks with audio reference files (38889c3b, ff85ee58,
+    # 4b894ae3, 75401f7c, in the base corpus order), solved with
+    # gpt-audio-1.5 as a solve-time audio preprocessor, once per model. The
+    # only runs whose condition may name preprocessors, and only this list.
+    # Each preprocessing call books PREPROCESSING_CALL_BOUND_USD (16.34304);
+    # the analyzer makes 7 calls over the four tasks at most once each (one
+    # per task whose audio fits in one 50 MB request, one per file under
+    # 50 MB otherwise: 1 + 3 + 2 + 1), 114.40128. One attempt makes at most
+    # 5 (4b894ae3 has five audio files), so each attempt reserve covers the
+    # model's in-flight bound plus 5 x 16.34304 = 81.7152, rounded up.
+    # Grading: the Sol 220's Sol-judge grades of the same four tasks,
+    # 11.854784 in its committed journals, x 1.3 + 2.00 = 17.41, reserve 20.
+    # Astra: 4.7554 per task (P2 and P2b, as exp052) x 4 x 1.3 = 24.73
+    # + 114.40 = 139.13 solve, + 142 reserve (59.6925 + 81.7152) = 281.13,
+    # + 20 grading = 301.13: USD 305 = 285 solve + 20 grading, so attempts
+    # start while booked solve spend <= 143.
+    SolRun(
+        experiment_id="exp054_astra_audio4",
+        grading_config_name="exp054_v2_sol_max",
+        task_count=4,
+        ordered_task_ids_sha256="cf28e606290cd800e31ce485b56bd3671b51276832cc47a80af33afc5e9f6951",
+        approval=OWNER_AUDIO_SAMPLE_ASTRA,
+        ceiling_usd=Decimal("305"),
+        grading_reserve_usd=Decimal("20"),
+        attempt_reserve_usd=Decimal("142"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+        preprocessors_sha256="390b2be25785e5cdcd84253cf212d46aaccb13da8b254f1d48a7f4d8f3f426dd",
+        preprocessing_calls_per_attempt=5,
+    ),
+    # Sol: 2.0746 per task (exp049 38.31708846 + exp051 55.03937817 for 45
+    # tasks) x 4 x 1.3 = 10.79 + 114.40 = 125.19 solve, + 112 reserve
+    # (29.385 + 81.7152) = 237.19, + 20 grading = 257.19: USD 260 = 240 solve
+    # + 20 grading, so attempts start while booked solve spend <= 128.
+    # Held single-slug catalog as exp049 and exp051. Runs after the Astra
+    # run and never beside a grade: it shares the judge's deployment.
+    SolRun(
+        experiment_id="exp055_sol_audio4",
+        grading_config_name="exp055_v2_sol_max",
+        task_count=4,
+        ordered_task_ids_sha256="cf28e606290cd800e31ce485b56bd3671b51276832cc47a80af33afc5e9f6951",
+        approval=OWNER_AUDIO_SAMPLE_SOL,
+        ceiling_usd=Decimal("260"),
+        grading_reserve_usd=Decimal("20"),
+        attempt_reserve_usd=Decimal("112"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
+        preprocessors_sha256="390b2be25785e5cdcd84253cf212d46aaccb13da8b254f1d48a7f4d8f3f426dd",
+        preprocessing_calls_per_attempt=5,
+    ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
 #: names carry both, and NAME_MAX (255) leaves room for 36 characters together.
@@ -851,7 +924,34 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
             if run.attempt_reserve_usd < solve.in_flight_max_usd:
                 problems.append(f"{name}: the attempt reserve is below {profile.slug}'s in-flight bound "
                                 f"on {run.booking_basis}")
+        calls = run.preprocessing_calls_per_attempt
+        if run.preprocessors_sha256 is None:
+            if calls != 0:
+                problems.append(f"{name}: preprocessing_calls_per_attempt needs preprocessors_sha256")
+        elif not (isinstance(run.preprocessors_sha256, str) and _SHA256_HEX.fullmatch(run.preprocessors_sha256)):
+            problems.append(f"{name}: preprocessors_sha256 must be 64 hex characters")
+        elif type(calls) is not int or calls < 1:
+            problems.append(f"{name}: preprocessors need preprocessing_calls_per_attempt of at least 1")
+        elif solve is not None and run.attempt_reserve_usd < (
+                solve.in_flight_max_usd + calls * PREPROCESSING_CALL_BOUND_USD):
+            problems.append(f"{name}: the attempt reserve is below {profile.slug}'s in-flight bound plus "
+                            f"{calls} preprocessing call bounds")
     return problems
+
+
+def preprocessors_sha256(preprocessors: Any) -> str | None:
+    """sha256 of a preprocessors list's canonical JSON, or ``None`` if it has none.
+
+    Canonical: keys sorted, no whitespace, non-ASCII kept as UTF-8, the form
+    step 1's prepared file holds after a YAML load. A value JSON cannot hold
+    gets ``None`` too, which no registered run names.
+    """
+    try:
+        text = json.dumps(preprocessors, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                          allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 USD_CEILING_REACHED = "usd_ceiling_reached"
 WINDOW_MISMATCH = "sol_batch_context_window_mismatch"
 GATE_UNVERIFIED = "sol_batch_gate_unverified"
@@ -873,6 +973,30 @@ _THIS_RELATIVE = "batch-runner/sol_batch_controls.py"
 _RUNNER_OPTIONS_REFUSED = ("pilot_wire_receipts", "task_deadline_store", "observation_control", "codex_bin")
 #: Row bases whose amount is measured rather than reserved.
 _COMPLETE_BASES = frozenset({"settled", "abandoned"})
+#: The one preprocessor model a run may name (SolRun.preprocessors_sha256).
+PREPROCESSING_MODEL = "gpt-audio-1.5"
+#: gpt-audio-1.5's largest request: its 128,000-token request limit in
+#: (Foundry's model list) and the audio analyzer's max_completion_tokens out
+#: (core/audio_analyzer.py analyze_audio_files, 4,096).
+PREPROCESSING_REQUEST_INPUT_TOKENS_MAX = 128_000
+PREPROCESSING_REQUEST_OUTPUT_TOKENS_MAX = 4_096
+#: The repo's audio stand-in, USD per million tokens
+#: (gpt56_pilot_usd_budget.AUDIO_STAND_IN_USD_PER_MILLION): gpt-audio-1.5 has
+#: no Azure retail meter, so the grade side books its calls at these too.
+PREPROCESSING_USD_PER_MILLION = {"input": Decimal("40"), "output": Decimal("80")}
+#: Requests one metered call can send: step 2's typed Azure client leaves
+#: max_retries to the openai SDK, whose default is 2 retries. The ledger
+#: row records the call, not each request.
+PREPROCESSING_REQUESTS_PER_CALL = 3
+#: What one ``preprocessing`` ledger row books, whatever its state or usage:
+#: 3 x (128,000 x 40 + 4,096 x 80) / 1,000,000 = 16.34304.
+PREPROCESSING_CALL_BOUND_USD = (
+    PREPROCESSING_REQUESTS_PER_CALL
+    * (PREPROCESSING_REQUEST_INPUT_TOKENS_MAX * PREPROCESSING_USD_PER_MILLION["input"]
+       + PREPROCESSING_REQUEST_OUTPUT_TOKENS_MAX * PREPROCESSING_USD_PER_MILLION["output"])
+    / TOKENS_PER_MILLION
+)
+PREPROCESSING_BASIS = "preprocessing_bound"
 
 
 class SolBatchControlsRefused(RuntimeError):
@@ -1548,6 +1672,12 @@ def _book_row_measured(
     evidence: Mapping[str, Any] | None = None,
 ) -> tuple[Decimal, str]:
     """:func:`book_row` without the sub-agent bound."""
+    if row.get("stage") == STAGE_PREPROCESSING:
+        # Another model's call (gpt-audio-1.5, the one preprocessor a run may
+        # name), which no Sol or Astra basis prices: it books that model's
+        # worst case whatever its state or reported usage. Only a run whose
+        # preprocessors install() allowed has such rows.
+        return PREPROCESSING_CALL_BOUND_USD, PREPROCESSING_BASIS
     facts = evidence or {}
     state = row.get("state")
     if state == STATE_ABANDONED:
@@ -2367,19 +2497,27 @@ def _rates_record(rates: SolRates) -> dict[str, str]:
     return {kind: str(getattr(rates, kind)) for kind in _RATE_KINDS}
 
 
-def _refuse_preprocessors(workspace: Path | str, condition_key: str) -> None:
-    """Refuse a codex_foundry condition that names preprocessors.
+def _refuse_preprocessors(workspace: Path | str, condition_key: str, run: SolRun | None) -> None:
+    """Refuse a codex_foundry condition that names preprocessors, unless its run allows exactly those.
 
     Step 2 runs a condition's preprocessors before every task, each on an
     Azure client of its own (_run_preprocessors), whatever execution mode the
     run is in. In codex_foundry that is a second way to spend: a preprocessor
-    may name any deployment, gpt-6-astra included, and its requests reach
-    neither the Codex sign-in nor this module's USD gate. Step 2 refuses
-    Self-QA in this mode but not preprocessors, and step 2 is byte-pinned by
-    the registered Sol source profile, so the refusal lives here, the one hook
-    step 2 calls for every codex_foundry run before any task starts. It reads
-    the same prepared file step 2 has just read; one it cannot read is refused
-    as well.
+    may name any deployment, gpt-6-astra included, and its requests never
+    reach the Codex sign-in; they reach the run's per-turn ledger as
+    ``preprocessing`` rows of another model, which the run's booking basis
+    cannot price. Step 2 refuses Self-QA in this mode but not preprocessors,
+    and step 2 is byte-pinned by the registered Sol source profile, so the
+    refusal lives here, the one hook step 2 calls for every codex_foundry run
+    before any task starts. It reads the same prepared file step 2 has just
+    read; one it cannot read is refused as well.
+
+    The one way through: an approved registered run whose
+    ``preprocessors_sha256`` names this exact list (:func:`preprocessors_sha256`).
+    Its preprocessing rows then book :data:`PREPROCESSING_CALL_BOUND_USD`
+    each (:func:`book_row`), and its attempt reserve covers one attempt's
+    calls (:func:`registry_problems`). Anything else, a registered run
+    included, is refused.
     """
     try:
         prepared = json.loads((Path(workspace) / PREPARED_NAME).read_bytes())
@@ -2389,7 +2527,12 @@ def _refuse_preprocessors(workspace: Path | str, condition_key: str) -> None:
     if not isinstance(condition, dict):
         raise SolBatchControlsRefused("sol_batch_prepared_unreadable")
     # The same truth test _run_preprocessors applies before it builds a client.
-    if condition.get("preprocessors"):
+    preprocessors = condition.get("preprocessors")
+    if not preprocessors:
+        return
+    allowed = (run is not None and run.approval is not None and run.preprocessors_sha256 is not None
+               and type(run.preprocessing_calls_per_attempt) is int and run.preprocessing_calls_per_attempt >= 1)
+    if not allowed or preprocessors_sha256(preprocessors) != run.preprocessors_sha256:
         raise SolBatchControlsRefused("sol_batch_preprocessors_refused")
 
 
@@ -2402,8 +2545,9 @@ def install(
     """Attach the Sol controls to step 2's executor, or do nothing at all.
 
     First, every run whose condition names preprocessors is refused
-    (``sol_batch_preprocessors_refused``; :func:`_refuse_preprocessors`), and
-    so is one whose prepared file cannot be read
+    (``sol_batch_preprocessors_refused``; :func:`_refuse_preprocessors`)
+    unless it is an approved registered run that allows exactly that list,
+    and so is one whose prepared file cannot be read
     (``sol_batch_prepared_unreadable``). Returns ``None``, reading only that
     file and touching and printing nothing, only for a run that is not in
     :data:`RUNS` and asks Codex for exactly a legacy model
@@ -2415,9 +2559,9 @@ def install(
     :class:`SolBatchControlsRefused` raised before any attempt, with
     ``executor.runner`` unchanged.
     """
-    # Raised outside the try below, so the code is never rewrapped.
-    _refuse_preprocessors(workspace, condition_key)
     run = registered_run(experiment_id)
+    # Raised outside the try below, so the code is never rewrapped.
+    _refuse_preprocessors(workspace, condition_key, run)
     if run is None:
         model = getattr(codex_settings, "model", None)
         normalized = model.strip().lower() if isinstance(model, str) else None
@@ -2678,6 +2822,10 @@ def _install(
         "window_rule": f"stop starting attempts after an app-server window other than {profile.requested_window}",
         "evidence_boundary": evidence_boundary,
     }
+    if run.preprocessors_sha256 is not None:
+        # Only a run with preprocessors carries these, so every other record keeps its shape.
+        header["usd"]["preprocessing_call_bound"] = fmt(PREPROCESSING_CALL_BOUND_USD)
+        header["preprocessors_sha256"] = run.preprocessors_sha256
     session = SolBatchSession(
         run=run, ledger=cost_ledger, rates=rates,
         record_path=Path(workspace) / f"sol_batch_controls_{condition_key}.json",
@@ -2708,5 +2856,8 @@ def _install(
          f"{run.solve_budget_usd} solve budget; {run.attempt_reserve_usd} reserve per attempt; attempts "
          f"start while booked spend ≤ {run.admit_while_at_most_usd:.2f}; prior lineages "
          f"{fmt(run.prior_lineage_spend_usd)}; prior legs {fmt(prior_legs_usd)}")
+    if run.preprocessors_sha256 is not None:
+        _say(f"[sol-batch] preprocessors {run.preprocessors_sha256[:12]}: each call books "
+             f"{fmt(PREPROCESSING_CALL_BOUND_USD)}, gpt-audio-1.5's worst case")
     _say(f"[sol-batch] record: {session.record_path}")
     return session

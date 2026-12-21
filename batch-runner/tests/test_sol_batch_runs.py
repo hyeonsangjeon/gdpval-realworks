@@ -3,7 +3,8 @@ its two halves exp039 and exp040 approved at USD 2,500 each, and exp041, the ten
 to Azure-side failures, approved at USD 220 on the tenant basis. Of the gpt-6-astra plan's runs,
 exp047 is approved at USD 200 (2026-12-18, the plan's P1), exp048 at USD 225 and exp049 at USD 200
 (2026-12-18, the plan's P2), exp050 at USD 315 and exp051 at USD 180 (2026-12-19, the plan's P2b), and
-exp052 at USD 850 and exp053 at USD 830 (2026-12-21, the Astra 220 completion).
+exp052 at USD 850 and exp053 at USD 830 (2026-12-21, the Astra 220 completion). exp054 and exp055, the
+audio sample (2026-12-21), are held by test_audio_sample_registration.py.
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.
@@ -46,6 +47,8 @@ EXP047, EXP048, EXP049 = "exp047_astra_fixed5", "exp048_astra_head20", "exp049_s
 EXP050, EXP051 = "exp050_astra_ext25", "exp051_sol_ctl25"
 #: The Astra 220 completion's two runs, registered and approved together on 2026-12-21.
 EXP052, EXP053 = "exp052_astra_rest88", "exp053_astra_rest87"
+#: The audio sample's two runs, registered together on 2026-12-21.
+EXP054, EXP055 = "exp054_astra_audio4", "exp055_sol_audio4"
 #: An Astra-looking id that stays unregistered (the model guard's probe).
 UNREGISTERED_ASTRA = "exp990_astra_unregistered"
 #: exp037's measured solve minutes per task: the readout's mean of the last
@@ -92,7 +95,7 @@ def _sol_batch_approvals() -> dict:
 def test_the_registry_is_well_formed_and_both_sides_name_the_same_runs():
     assert controls.registry_problems() == []
     assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
-                                  EXP050, EXP051, EXP052, EXP053}
+                                  EXP050, EXP051, EXP052, EXP053, EXP054, EXP055}
     assert grading.approval_problems() == []
     sol_side = {approval.experiment_id: (approval.config_name, approval.ceiling_usd, approval.approved is not None)
                 for approval in grading.APPROVALS if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH}
@@ -521,8 +524,11 @@ PINNED_MODEL_TUPLES = frozenset({
 #: Every (execution.mode, preprocessor type, model.provider, model.deployment)
 #: an experiment file's preprocessors name today. Step 2 runs them on clients
 #: of their own, outside any USD gate, so a deployment may not appear here
-#: without a review; in codex_foundry install() refuses every preprocessor.
+#: without a review; in codex_foundry install() refuses every preprocessor
+#: except the one list a registered run pins (the audio sample, whose rows the
+#: gate books at gpt-audio-1.5's worst case).
 PINNED_PREPROCESSOR_TUPLES = frozenset({
+    ("codex_foundry", "audio_analyzer", "azure", "gpt-audio-1.5"),
     ("sandbox", "audio_analyzer", "azure", "gpt-audio-1.5"),
     ("sandbox", "video_analyzer", "azure", "gpt-5.4"),
     ("subprocess", "audio_analyzer", "azure", "gpt-audio-1.5"),
@@ -554,8 +560,12 @@ def test_no_experiment_yaml_names_an_unprofiled_or_ungated_model():
             if not (key.startswith("condition_") and isinstance(condition, dict)):
                 continue
             preprocessors = condition.get("preprocessors") or []
-            # install() refuses these (sol_batch_preprocessors_refused); none is written down.
-            assert not (mode == "codex_foundry" and preprocessors), (name, key)
+            # install() refuses these (sol_batch_preprocessors_refused) unless a top-level registered run
+            # pins this exact list.
+            if mode == "codex_foundry" and preprocessors:
+                pinned = controls.RUNS.get(path.stem) if path.parent == EXPERIMENTS else None
+                assert pinned is not None and pinned.preprocessors_sha256 is not None and (
+                    controls.preprocessors_sha256(preprocessors) == pinned.preprocessors_sha256), (name, key)
             for preprocessor in preprocessors:
                 pp_model = preprocessor.get("model") or {}
                 found_pp = (mode, preprocessor.get("type"), pp_model.get("provider"), pp_model.get("deployment"))
