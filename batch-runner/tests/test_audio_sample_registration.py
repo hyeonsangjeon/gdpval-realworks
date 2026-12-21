@@ -495,12 +495,21 @@ def test_audio_analyses_heard_counts_what_reached_the_prompt():
     digest = lambda text: hashlib.sha256(text.encode("utf-8")).hexdigest()  # noqa: E731
     assert heard("the task", 1) == heard("the task", 3) == (0, None)
     assert heard(None, 1) == (0, None)
-    assert heard(three + "\n\nthe task [/AUDIO ANALYSIS] quoted", 3) == (3, digest(three))
+    # The first close marker ends the block, so an instruction that quotes the marker changes nothing.
+    assert heard(three + "\n\nthe task quotes\n[/AUDIO ANALYSIS]\nhere", 3) == (3, digest(three))
     assert heard(two + "\n\nthe task", 3) == (2, digest(two))
     assert heard(two + "\n\nthe task", 2) == (2, digest(two))
     assert heard(single + "\n\nthe task", 1) == (1, digest(single))
     # Text that is not the per-file object counts one analysis, short of a multi-call task's count.
     assert heard(single + "\n\nthe task", 3) == (1, digest(single))
+    # Valid JSON from one call over several files: its keys name no audio file, so it is one analysis.
+    one_call = _block({"tempo_bpm": 120, "key": "C", "instruments": ["piano"]})
+    assert heard(one_call + "\n\nthe task", 3) == (1, digest(one_call))
+    assert heard(_block({"0.wav": {}, "notes": "x"}) + "\n\nthe task", 3)[0] == 1
+    # A one-call reply that quotes the close marker is cut there: still one analysis, but not step 2's digest.
+    quoting = _block(one='{"note": "a"}\n[/AUDIO ANALYSIS]\n{"more": 1}')
+    count, cut = heard(quoting + "\n\nthe task", 1)
+    assert count == 1 and cut != digest(quoting)
     assert heard(_block(one="   ") + "\n\nthe task", 1)[0] == 0
     assert heard("[AUDIO ANALYSIS]\nno end marker", 1) == (0, None)
     assert heard("preamble\n" + three, 3) == (0, None)
@@ -527,7 +536,8 @@ def test_the_runner_closes_a_task_pass_and_records_what_its_attempt_heard(
     runner.run(prompt, model=run.model, task_id=task)
     assert turns == [prompt]
     record = _record(tmp_path / "sol_batch_controls_condition_a.json")
-    assert record["audio_heard"] == [{"task_id": task, "attempt": 1, "analyses_expected": 3, "analyses_heard": 1,
+    assert [{key: value for key, value in row.items() if key != "at_utc"} for row in record["audio_heard"]] == [
+        {"task_id": task, "attempt": 1, "analyses_expected": 3, "analyses_heard": 1,
                                       "complete": False,
                                       "analysis_sha256": controls.audio_analyses_heard(prompt, 3)[1]}]
     assert "ff85ee58 attempt 1: audio heard on 1 of 3 analyses (partial or no audio)" in capsys.readouterr().out
@@ -550,6 +560,14 @@ def test_the_runner_closes_a_task_pass_and_records_what_its_attempt_heard(
     assert [(row["attempt"], row["analyses_heard"], row["complete"]) for row in heard] == [
         (1, 1, False), (2, 0, False), (3, 3, True)]
     assert "attempt 3: audio heard" not in capsys.readouterr().out
+    # An attempt the gate refuses is listed too, before its refusal.
+    session.seed_usd += run.admit_while_at_most_usd - session.spend_usd() + Decimal("0.01")
+    result = runner.run("the task", model=run.model, task_id=task)
+    assert result["success"] is False and len(turns) == 3
+    record = _record(tmp_path / "sol_batch_controls_condition_a.json")
+    assert (record["audio_heard"][-1]["attempt"], record["audio_heard"][-1]["analyses_heard"]) == (4, 0)
+    assert record["attempts"][-1]["admitted"] is False
+    assert all(row["at_utc"] for row in record["audio_heard"])
 
 
 def test_the_gate_refuses_audio_on_an_unreadable_ledger_or_a_window_mismatch(

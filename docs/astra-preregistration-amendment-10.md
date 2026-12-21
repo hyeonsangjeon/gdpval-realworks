@@ -92,14 +92,16 @@ ledger cannot be read, the context window mismatched, or the call would take spe
 admitted pass never takes booked spend past the line, and the line sits one attempt reserve below the solve
 budget, as for every attempt the gate admits.
 
-**What reached the prompt is counted per attempt.** The gate keeps a task from starting on part of its audio, but
-an admitted call can still fail at the provider (after the SDK's two retries) or come back empty. The analyzer
-then drops that call's files, returns the rest, and step 2 records the observation as `success`. So when an
+**What reached the prompt is counted per attempt.** A refused pass sends nothing, but an attempt can still start
+on part of its audio: an admitted call can fail at the provider (after the SDK's two retries) or come back empty,
+and a later call refused on an unreadable ledger leaves the rest of the pass sent if the ledger reads again by
+admission. In a per-file pass with any call heard, the analyzer drops the missing files, returns the rest, and
+step 2 records the observation as `success` (a one-call task with its call lost reads `empty_result`). So when an
 attempt reaches the runner, `SolBatchSession.note_audio_heard` counts the analyses at the head of its prompt:
-the one analysis of a one-call task, or the keys of the per-file object (one per file heard) of ff85ee58 and
-4b894ae3. It writes the count, the expected count (the task's calls per pass) and the block's sha256 to the
-controls record's `audio_heard` list, and prints "[sol-batch] <task> attempt N: audio heard on H of E analyses
-(partial or no audio)" when H is short. The attempt still runs: refusing it would lose the task from both
+the one analysis of a one-call task, or the keys naming an audio file in the per-file object of ff85ee58 and
+4b894ae3. It writes the count, the expected count (the task's calls per pass), the block's sha256 and the time
+to the controls record's `audio_heard` list, and prints "[sol-batch] <task> attempt N: audio heard on H of E
+analyses (partial or no audio)" when H is short. The attempt still runs: refusing it would lose the task from both
 comparisons, and section 6 reads it as what it was.
 
 Every decision is written to the controls record's `preprocessing` list (task, attempt in the leg, call id, call n
@@ -166,11 +168,14 @@ Each task is read on its own. There is no pooled statistic.
   - Astra: exp047_astra_fixed5 against exp052 (2ea2e5b5) and exp053 (the other four), five tasks, once
     exp053 is graded. Until then Astra's differences carry no noise figure.
 - **What counts as an effect.** A difference inside that spread is not called an effect.
-- **Was the audio attached.** For each task, the attempt whose result is graded (the task's last entry in the
-  controls records' `audio_heard` lists) decides. Its `analyses_heard` of `analyses_expected` is what reached
-  the prompt; the preprocessor observation in the result (`status`, `matched_file_count`, `analysis_chars`,
-  `analysis_sha256`) and the `preprocessing` entries of that attempt are shown beside it. An observation's
-  `success` is not enough on its own: it holds whenever any analysis arrived.
+- **Was the audio attached.** For each task, the attempt whose result is graded decides. Its preprocessor
+  observation (`status`, `matched_file_count`, `analysis_chars`, `analysis_sha256`) is joined to the
+  `audio_heard` entry with the same `analysis_sha256` across the run's controls records (both absent when no
+  analysis arrived; among several, the latest by `at_utc`). That entry's `analyses_heard` of
+  `analyses_expected` is what reached the prompt, shown with its attempt's `preprocessing` entries. No match (a
+  record not written, or a one-call reply that quotes the analyzer's close marker, so the block is cut there)
+  is reported as unknown and not read as an audio solve. An observation's `success` is not enough on its own: it
+  holds whenever any analysis arrived.
   - All expected analyses heard: read as an audio solve.
   - None heard: reported as such and read as a no-audio solve.
   - Some but not all heard: reported as partial audio, naming the count and any refused or failed call, and

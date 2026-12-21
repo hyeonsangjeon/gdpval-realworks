@@ -71,6 +71,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar, Iterable, Mapping, Optional, Sequence
 
 from core import runner_environment
+from core.audio_analyzer import AUDIO_EXTENSIONS
 from core.codex_cost import read_breakdown
 from core.codex_runner import _NOTIFY_TOKEN_USAGE, CodexAgentRunner, TurnObservation
 from core.codex_runtime_config import (
@@ -1058,11 +1059,14 @@ def audio_analyses_heard(task_prompt: Any, expected: int) -> tuple[int, str | No
     request, and then the block is one analysis; otherwise one call per file,
     and the block is a JSON object keyed by file name, one key per file
     heard (a call that failed or came back empty leaves no key). So the count
-    is 0 without a block, 1 for a one-call task with one, and the number of
-    keys for a task of ``expected`` > 1 calls; text that is not such an object
-    counts 1. The digest is of the block as the analyzer returned it, the
-    text step 2's ``analysis_sha256`` hashes when the task has one
-    preprocessor.
+    is 0 without a block, 1 for a one-call task with one, and, for a task of
+    ``expected`` > 1 calls, the keys that name an audio file
+    (core/audio_analyzer.AUDIO_EXTENSIONS); a block with none (one analysis
+    of several files, valid JSON or not) counts 1. The digest is of the
+    block up to the first close marker, the text step 2's
+    ``analysis_sha256`` hashes when the task has one preprocessor, except
+    when a one-call reply itself contains the marker: the block is cut there
+    and the digests differ, which amendment 10 section 6 reads as unknown.
     """
     if not isinstance(task_prompt, str) or not task_prompt.startswith(AUDIO_ANALYSIS_OPEN):
         return 0, None
@@ -1080,7 +1084,10 @@ def audio_analyses_heard(task_prompt: Any, expected: int) -> tuple[int, str | No
         parsed = json.loads(inner)
     except ValueError:
         return 1, digest
-    return (len(parsed) if isinstance(parsed, dict) else 1), digest
+    if not isinstance(parsed, dict):
+        return 1, digest
+    files = sum(1 for name in parsed if isinstance(name, str) and Path(name).suffix.lower() in AUDIO_EXTENSIONS)
+    return (files or 1), digest
 
 
 def preprocessing_row_usd(row: Mapping[str, Any]) -> tuple[Decimal, str]:
@@ -2300,11 +2307,13 @@ class SolBatchSession:
         call bounds (:data:`PREPROCESSING_CALL_BOUND_USD`) is within the
         admission line, and the pass's other calls follow that decision. An
         admitted pass therefore leaves spend within the line, so the attempt
-        after it still fits the solve budget, and a refused pass sends nothing,
-        so the gate never leaves a task on part of its audio. A later call of an
-        admitted pass is still refused on its own if the ledger cannot be read,
-        the window mismatched, or the call would take spend past the solve
-        budget. :meth:`end_preprocessing_pass` closes a task's pass when its
+        after it still fits the solve budget, and a refused pass sends nothing.
+        A later call of an admitted pass is still refused on its own if the
+        ledger cannot be read, the window mismatched, or the call would take
+        spend past the solve budget; the last two also refuse the attempt (a
+        mismatch stays, and the attempt reserve exceeds a call's bound), but a
+        ledger that reads again by then lets the attempt start on part of its
+        audio, as a call failing at the provider does. :meth:`end_preprocessing_pass` closes a task's pass when its
         attempt reaches the runner, and :meth:`note_audio_heard` records what
         the pass delivered. Admitted passes and every refusal print a line.
         """
@@ -2385,8 +2394,9 @@ class SolBatchSession:
         except Exception:  # noqa: BLE001 - an unreadable prompt is recorded as unknown
             heard, digest = None, None
         complete = heard == expected
-        self.audio_heard.append({"task_id": key, "attempt": number, "analyses_expected": expected,
-                                 "analyses_heard": heard, "complete": complete, "analysis_sha256": digest})
+        self.audio_heard.append({"task_id": key, "attempt": number, "at_utc": _now(),
+                                 "analyses_expected": expected, "analyses_heard": heard, "complete": complete,
+                                 "analysis_sha256": digest})
         if not complete:
             _say(f"[sol-batch] {key[:8]} attempt {number}: audio heard on "
                  f"{'?' if heard is None else heard} of {expected} analyses (partial or no audio)", inline=True)
