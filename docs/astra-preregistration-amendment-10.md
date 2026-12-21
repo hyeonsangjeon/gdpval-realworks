@@ -62,9 +62,8 @@ the same list on any other run, is still refused with `sol_batch_preprocessors_r
 ## 4. Money
 
 **What one audio call books.** A preprocessor call reaches the run's ledger as a `preprocessing` row of
-gpt-audio-1.5. The run's booking basis cannot price that model, and gpt-audio-1.5 has no Azure retail meter.
-The gate therefore books every preprocessing row at that model's worst case, whatever the row's state or
-reported usage:
+gpt-audio-1.5. The run's booking basis cannot price that model, and gpt-audio-1.5 has no Azure retail meter. The
+gate books it against that model's worst case:
 
 - **Input:** 128,000 tokens, the model's request limit on Foundry's model list.
 - **Output:** 4,096 tokens, the analyzer's `max_completion_tokens`.
@@ -73,20 +72,22 @@ reported usage:
 - **Requests per call:** three. Step 2's typed client keeps the openai SDK's default of 2 retries, and the row
   records the call, not each request.
 
-That gives `PREPROCESSING_CALL_BOUND_USD` = 3 x (128,000 x 40 + 4,096 x 80) / 1,000,000 = 16.34304. The 7 calls
-of one pass book 114.40128. The bound is far above what such a call costs: the Sol 220's grade metered its
-gpt-audio calls at about USD 0.03 each. The rows count in the gate's spend and in each task's published
-`budget_metrics`, so relay legs and the grade side carry them as they carry every other row.
+That gives `PREPROCESSING_CALL_BOUND_USD` = 3 x (128,000 x 40 + 4,096 x 80) / 1,000,000 = 16.34304. A row
+still reserved, refused, abandoned or settled without counts books that bound. A settled row with its reported
+input tokens books 3 x (input x 40 + 4,096 x 80) / 1,000,000 (`preprocessing_row_usd`), still a bound. The 7
+calls of one pass book at most 114.40128. Real cost is far lower: the Sol 220's grade metered its gpt-audio calls
+at about USD 0.03 each. The rows count in the gate's spend and in each task's published `budget_metrics`, so
+relay legs and the grade side carry them as they carry every other row.
 
-**The attempt reserve.** A task's preprocessing runs before the gate admits that task's attempt. Each attempt
-reserve therefore covers the model's in-flight bound plus five calls (4b894ae3 has five audio files, the most of
-any task), 5 x 16.34304 = 81.7152, rounded up to the dollar:
+**Each call is admitted before it goes out.** Step 2 runs a task's preprocessors before the gate admits that
+task's attempt, on every attempt and every infra retry. install() therefore puts the ledger's preprocessing
+reservations behind `SolBatchSession.admit_preprocessing`: a call goes out only while booked spend plus one call
+bound is at most the run's admission line. Otherwise it is refused before any row is written or request sent, and
+the analyzer returns no analysis, so that attempt runs without audio and says so in its observation (section 6).
+Every decision is written to the controls record's `preprocessing` list. A call never takes booked spend past
+the line, and the line sits one attempt reserve below the solve budget, as for every attempt the gate admits.
 
-- Astra: 59.6925 + 81.7152, rounded up to 142.
-- Sol: 29.385 + 81.7152, rounded up to 112.
-
-The reserve is also what the gate books for a Codex turn that reports no usage. In these two runs such a turn
-books 142 or 112 instead of 60 or 30.
+**The attempt reserve** is the profile's usual one, 60 (Astra) and 30 (Sol), as for every other run.
 
 **The caps.**
 
@@ -94,19 +95,27 @@ books 142 or 112 instead of 60 or 30.
   tasks), x 4 x 1.3 = 24.73, plus the 7 calls' 114.40 = 139.13.
 - **Solve, Sol:** exp049 38.31708846 + exp051 55.03937817 for 45 tasks, x 4 x 1.3 = 10.79, plus 114.40 =
   125.19.
-- **Grading:** the Sol 220's Sol-judge grades of the same four tasks cost 11.854784 in its committed combined
-  USD journals. That x 1.3 + 2.00 = 17.42, reserve 20 for each run.
-- **Ceiling:** solve figure + attempt reserve + grading reserve, rounded up to the next USD 5.
+- **Grading:** the Sol 220's Sol-judge grades of the same four tasks settled at 11.854784 in its committed
+  combined USD journals. That x 1.3 + 2.00 = 17.42, reserve 20 for each run.
+- **Ceiling:** the owner approved USD 305 and USD 260. The formula (solve figure + attempt reserve + grading
+  reserve, rounded up to the next USD 5) now gives 220 and 180. The approved ceilings stand; the room above the
+  formula pays for the audio calls of infra retries, which the admission line bounds call by call.
 
 | Run | Ceiling | Solve budget | Grading reserve | Attempt reserve | Attempts start while booked solve <= |
 |---|---|---|---|---|---|
-| exp054_astra_audio4 | 305 | 285 | 20 | 142 | 143 |
-| exp055_sol_audio4 | 260 | 240 | 20 | 112 | 128 |
+| exp054_astra_audio4 | 305 | 285 | 20 | 60 | 225 |
+| exp055_sol_audio4 | 260 | 240 | 20 | 30 | 210 |
 
 The two together come to USD 305 + USD 260 = USD 565. That is the booked ceiling, not a forecast. At P2 and
-P2b's rates the two solves book about 19 and 8 before their audio rows, which book 114.40 each as bounds. Real
-audio spend is cents. The two grades should cost about 12 each. These runs sit outside the Astra plan's USD
-3,000 ceiling, which covers the plan's own stages.
+P2b's rates the two solves book about 19 and 8 before their audio rows. Real audio spend is cents. The two
+grades should cost about 12 each. These runs sit outside the Astra plan's USD 3,000 ceiling, which covers the
+plan's own stages.
+
+**Review before any spend.** The first version of this registration booked every audio row at the bound and
+covered audio calls by raising the attempt reserve to 142 and 112. A review on 2026-12-21, before any dispatch,
+found that preprocessing runs before admission, on every attempt and infra retry, so booked spend could pass the
+ceiling, and that a Codex turn reporting no usage would book the raised reserve. This version replaced that with
+the per-call admission above. The approved ceilings did not change.
 
 ## 5. Operational order
 
@@ -126,11 +135,14 @@ Each task is read on its own. There is no pooled statistic.
 - **Noise.** Each difference is compared with the same model's run-to-run spread on tasks solved twice without
   audio:
   - Sol: exp049 and exp051 against the Sol 220 on the 45 tasks they share.
-  - Astra: no same-task repeat exists, so its differences carry no noise figure.
+  - Astra: exp047_astra_fixed5 against exp052 (2ea2e5b5) and exp053 (the other four), five tasks, once
+    exp053 is graded. Until then Astra's differences carry no noise figure.
 - **What counts as an effect.** A difference inside that spread is not called an effect.
-- **Was the audio attached.** For each task, the preprocessor observation (status, files sent, characters
-  injected) shows whether gpt-audio-1.5's analysis reached the prompt. A task where it did not is reported as
-  such and read as a no-audio solve.
+- **Was the audio attached.** For each task, the preprocessor observation in its result shows whether
+  gpt-audio-1.5's analysis reached the prompt: `status` (`success`, `empty_result`, or a skip),
+  `matched_file_count`, `analysis_chars` and `analysis_sha256`. The controls record's `preprocessing` list shows
+  any call the gate refused. A task where the analysis did not arrive is reported as such and read as a
+  no-audio solve.
 
 ## 7. Disclosures
 
@@ -139,6 +151,9 @@ Each task is read on its own. There is no pooled statistic.
 - Sol's no-audio scores come from November's Sol 220 run; Astra's come from this week's exp050 and exp052. The
   Sol comparison spans five weeks of deployment drift.
 - gpt-audio-1.5 hears only two of 4b894ae3's five files (section 2).
+- exp055 copies exp051, whose held Codex catalog is `sol_single_slug`. The Sol 220 (exp037 to exp040) ran with
+  the eight-model catalog. Sol's comparison therefore also spans that catalog change; exp049 and exp051 ran
+  with the same change, so the Sol noise figure (section 6) carries it too.
 - The preprocessing booking is a bound, not a measurement. The run's booked solve spend overstates its real
-  cost by about 114 each.
+  cost by up to about 114 each.
 - The judge, its prompt and its own audio perception of deliverables are unchanged.

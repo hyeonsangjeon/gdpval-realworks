@@ -116,7 +116,7 @@ def test_the_real_registry_and_approvals_name_six_astra_runs_and_approve_them():
     audio = astra["exp054_astra_audio4"]
     assert audio.approval is not None and audio.approval.startswith("owner 2026-12-21 ")
     assert (audio.ceiling_usd, audio.grading_reserve_usd, audio.solve_budget_usd, audio.admit_while_at_most_usd) == (
-        Decimal("305"), Decimal("20"), Decimal("285"), Decimal("143"))
+        Decimal("305"), Decimal("20"), Decimal("285"), Decimal("225"))
     assert audio.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and audio.catalog is None
     assert all(run.preprocessors_sha256 is None for name, run in astra.items() if name != "exp054_astra_audio4")
     assert all(run.model == controls.SOL_MODEL for name, run in controls.RUNS.items() if name not in astra)

@@ -13,10 +13,13 @@ This file holds:
   grading config as theirs with its own identity;
 * PREPROCESSING_CALL_BOUND_USD, gpt-audio-1.5's worst call, from the sources it names: the audio stand-in, the
   analyzer's output cap, the SDK's retries and step 2's typed client;
-* the gate: a preprocessing row books that bound whatever its state, the attempt reserve covers one attempt's
-  calls, and install() lets the pinned list through for these two runs only;
-* the two RUNS entries and their sol_batch_grading twins at USD 305 and USD 260, each split recomputed from
-  committed records.
+* the gate: each preprocessing call goes out only while booked spend plus that bound is within the admission
+  line (install() puts the ledger's preprocessing reservations behind SolBatchSession.admit_preprocessing), a
+  settled call books its measured bound and any other row the full bound, and install() lets the pinned list
+  through for these two runs only; driven end to end through the real analyzer and metering, and in a worst-case
+  sequence that never takes booked spend past the solve budget;
+* the two RUNS entries and their sol_batch_grading twins at USD 305 and USD 260, each figure recomputed from
+  committed records (the grading journals, the file sizes, P2 and P2b's records).
 
 Model-free and offline.
 """
@@ -26,7 +29,10 @@ from __future__ import annotations
 import dataclasses
 import inspect
 import json
+import os
 import socket
+import struct
+import wave
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -37,7 +43,9 @@ import yaml
 import gpt56_pilot_usd_budget as usd_budget
 import sol_batch_controls as controls
 import sol_batch_grading as grading
-from core import audio_analyzer, azure_ai_clients, llm_client
+from core import audio_analyzer, azure_ai_clients, cost_metering, llm_client
+from core.cost_metering import CostRecorder
+from core.cost_receipts import STAGE_GENERATION, STAGE_PREPROCESSING
 
 from .test_astra_220_registration import MEASURED as ASTRA_MEASURED
 from .test_astra_panel_registration import (
@@ -60,13 +68,17 @@ TASKS = ["38889c3b-e3d4-49c8-816a-3cc8e5313aba", "ff85ee58-bc9f-4aa2-806d-87edea
          "4b894ae3-1f23-4560-b13d-07ed1132074e", "75401f7c-396d-406d-b08e-938874ad1045"]
 ORDERED_SHA256 = "cf28e606290cd800e31ce485b56bd3671b51276832cc47a80af33afc5e9f6951"
 PREPROCESSORS_SHA256 = "390b2be25785e5cdcd84253cf212d46aaccb13da8b254f1d48a7f4d8f3f426dd"
-#: The calls the analyzer makes per task, from the reference files' byte sizes on the Hub (amendment 10,
-#: section 4): batched when the base64 total is at most 50 MB, else one call per file of at most 50 MB.
-CALLS = {"38889c3b": 1, "ff85ee58": 3, "4b894ae3": 2, "75401f7c": 1}
+#: Every reference file's byte size, committed for the v2 run (inputs.per_stage.full_220).
+SIZES = REPO_ROOT / "tasks/0822_saturday/v2_run_preregistration.json"
+#: The Sol 220's Sol-judge grade of each task: its stage's combined USD journal for the run that graded it.
+JOURNALS = {
+    "38889c3b": "exp037_sol_first25/run-42850641369-1.combined_usd.jsonl",
+    "ff85ee58": "exp040_sol_last97/run-45741590293-1.combined_usd.jsonl",
+    "4b894ae3": "exp039_sol_next98/run-45429416564-1.combined_usd.jsonl",
+    "75401f7c": "exp039_sol_next98/run-45492421884-1.combined_usd.jsonl",
+}
 #: (ceiling, grading reserve, attempt reserve, solve budget, admit line), as amendment 10 records.
-CAPS = {EXP054: ("305", "20", "142", "285", "143"), EXP055: ("260", "20", "112", "240", "128")}
-#: The Sol 220's Sol-judge grading of the four tasks, from its committed combined USD journals.
-SOL220_GRADING = Decimal("11.854784")
+CAPS = {EXP054: ("305", "20", "60", "285", "225"), EXP055: ("260", "20", "30", "240", "210")}
 OWNER_QUOTE = "오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"
 
 
@@ -101,6 +113,64 @@ def _spend_after(record: Path) -> Decimal:
     return max(Decimal(row["spend_after_usd"]) for row in attempts if row.get("spend_after_usd"))
 
 
+def _audio_sizes() -> dict[str, list[int]]:
+    """Each task's audio reference files' byte sizes, matched to the catalogue's paths."""
+    rows = json.loads(SIZES.read_text(encoding="utf-8"))["inputs"]["per_stage"]["full_220"][
+        "files_too_large_for_the_workspace"]
+    catalog = _catalog()
+    sizes = {}
+    for task in TASKS:
+        by_path = {row["path"]: row["size_bytes"] for row in rows if row["task_id"] == task}
+        audio = _audio_files(catalog[task])
+        assert audio and set(audio) <= set(by_path), task
+        sizes[task[:8]] = [by_path[path] for path in audio]
+    return sizes
+
+
+def _analyzer_calls(tmp_path: Path, monkeypatch) -> dict[str, int]:
+    """How many requests core/audio_analyzer.analyze_audio_files sends per task, from the real batching rule.
+
+    Sparse files of the committed sizes stand in for the audio, and ``_analyze_batch`` (one request) is
+    counted instead of called.
+    """
+    sent: list[int] = []
+    monkeypatch.setattr(audio_analyzer, "_analyze_batch",
+                        lambda client, model, system, paths, *rest: sent.append(len(paths)) or "")
+    calls = {}
+    for key, sizes in _audio_sizes().items():
+        folder = tmp_path / key
+        folder.mkdir()
+        paths = []
+        for index, size in enumerate(sizes):
+            path = folder / f"{index}.wav"
+            with open(path, "wb") as handle:
+                handle.truncate(size)
+            paths.append(str(path))
+        before = len(sent)
+        audio_analyzer.analyze_audio_files(client=None, model_deployment="gpt-audio-1.5", system_prompt="x",
+                                           audio_paths=paths)
+        calls[key] = len(sent) - before
+    return calls
+
+
+def _sol220_grading() -> tuple[Decimal, Decimal]:
+    """The four tasks' Sol 220 grading: ``(settled, settled + abandoned reserves)`` from the journals."""
+    settled = booked = Decimal(0)
+    root = REPO_ROOT / "data/grades/_combined_usd"
+    for key, name in JOURNALS.items():
+        rows = [json.loads(line) for line in (root / name).read_text(encoding="utf-8").splitlines() if line]
+        tickets = {row["ticket"]: row for row in rows
+                   if row["event"] == "reserve" and row["task_id"].startswith(key)}
+        assert tickets, key
+        for row in rows:
+            if row.get("ticket") in tickets and row["event"] == "settle":
+                settled += Decimal(row["spent_usd"])
+                booked += Decimal(row["spent_usd"])
+            elif row.get("ticket") in tickets and row["event"] == "abandon":
+                booked += Decimal(tickets[row["ticket"]]["reserve_usd"])
+    return settled, booked
+
+
 # -- the four tasks ----------------------------------------------------------------------
 
 
@@ -115,11 +185,18 @@ def test_the_four_are_the_base_corpus_tasks_with_audio_in_base_order():
         assert _task_ids(name) == TASKS
         run = controls.RUNS[name]
         assert (run.task_count, run.ordered_task_ids_sha256) == (4, ORDERED_SHA256)
-    # Each task's analyzer calls are at most its audio files; 4b894ae3's five are the most.
     files = {task[:8]: len(_audio_files(catalog[task])) for task in TASKS}
     assert files == {"38889c3b": 1, "ff85ee58": 3, "4b894ae3": 5, "75401f7c": 1}
-    assert all(CALLS[key] <= files[key] for key in CALLS) and sum(CALLS.values()) == 7
     assert sum(catalog[task]["rubric_item_count"] for task in TASKS) == 128
+
+
+def test_one_pass_sends_seven_requests_and_hears_two_of_4b894ae3s_five_files(tmp_path, monkeypatch):
+    assert _audio_sizes() == {"38889c3b": [33_554_432], "ff85ee58": [22_031_470, 1_094_950, 32_140_902],
+                              "4b894ae3": [33_554_432, 58_752_102, 58_752_102, 33_554_432, 58_752_102],
+                              "75401f7c": [5_302_229]}
+    calls = _analyzer_calls(tmp_path, monkeypatch)
+    assert calls == {"38889c3b": 1, "ff85ee58": 3, "4b894ae3": 2, "75401f7c": 1}
+    assert sum(calls.values()) == 7
 
 
 # -- the preprocessors list and the two experiment files ---------------------------------------
@@ -133,18 +210,25 @@ def test_both_files_carry_exp013s_audio_preprocessor_and_the_registry_pins_it():
         listed = _yaml(EXPERIMENTS / f"{name}.yaml")["condition_a"]["preprocessors"]
         assert listed == expected
         assert controls.preprocessors_sha256(listed) == PREPROCESSORS_SHA256
-        run = controls.RUNS[name]
-        assert (run.preprocessors_sha256, run.preprocessing_calls_per_attempt) == (PREPROCESSORS_SHA256, 5)
-    # Step 1 hands step 2 the list as JSON; key order and the YAML spelling do not move the digest.
-    assert controls.preprocessors_sha256(json.loads(json.dumps(expected[::-1][::-1]))) == PREPROCESSORS_SHA256
+        assert controls.RUNS[name].preprocessors_sha256 == PREPROCESSORS_SHA256
+
+    def reversed_keys(value):
+        if isinstance(value, dict):
+            return {key: reversed_keys(value[key]) for key in reversed(list(value))}
+        if isinstance(value, list):
+            return [reversed_keys(item) for item in value]
+        return value
+
+    # Step 1 hands step 2 the list as JSON; the mappings' key order does not move the digest.
+    flipped = reversed_keys(expected)
+    assert list(flipped[0]) == list(reversed(list(expected[0]))) and list(flipped[0]) != list(expected[0])
+    assert controls.preprocessors_sha256(json.loads(json.dumps(flipped))) == PREPROCESSORS_SHA256
     changed = json.loads(json.dumps(expected))
     changed[0]["model"]["deployment"] = "gpt-6-astra"
     assert controls.preprocessors_sha256(changed) != PREPROCESSORS_SHA256
     assert controls.preprocessors_sha256(float("nan")) is None
     # Every other run carries no list.
     assert {name for name, run in controls.RUNS.items() if run.preprocessors_sha256 is not None} == {EXP054, EXP055}
-    assert all(run.preprocessing_calls_per_attempt == 0 for name, run in controls.RUNS.items()
-               if name not in (EXP054, EXP055))
 
 
 @pytest.mark.parametrize("experiment_id", [EXP054, EXP055])
@@ -225,44 +309,191 @@ def test_the_call_bound_is_gpt_audio_15s_worst_call_from_its_sources():
 
 
 @pytest.mark.parametrize("state", ["reserved", "settled", "refused", "abandoned"])
-def test_a_preprocessing_row_books_the_bound_whatever_its_state(state):
+def test_a_preprocessing_row_books_its_measured_bound_once_settled_and_the_full_bound_otherwise(state):
     rates = controls.load_booking_rates(controls.BASIS_TENANT_20261126)
-    row = {"stage": "preprocessing", "state": state, "input_tokens": 300, "cached_input_tokens": 0,
-           "output_tokens": 40, "reasoning_tokens": 0, "requested_model": controls.PREPROCESSING_MODEL}
-    assert controls.book_row(row, rates=rates, reserve=Decimal("112")) == (
-        controls.PREPROCESSING_CALL_BOUND_USD, controls.PREPROCESSING_BASIS)
-    # A generation row with the same counts books at the basis, far under it.
+    row = {"stage": "preprocessing", "state": state, "input_tokens": 5_000, "cached_input_tokens": 0,
+           "output_tokens": 300, "reasoning_tokens": 0, "requested_model": controls.PREPROCESSING_MODEL}
+    expected = ((Decimal("1.58304"), controls.PREPROCESSING_SETTLED_BASIS) if state == "settled" else
+                (controls.PREPROCESSING_CALL_BOUND_USD, controls.PREPROCESSING_BASIS))
+    assert controls.book_row(row, rates=rates, reserve=Decimal("30")) == expected
+    # 3 requests x (5,000 x 40 + 4,096 x 80) / 1e6: a retry resends the same input; none writes past 4,096.
+    assert Decimal("1.58304") == 3 * (5_000 * Decimal(40) + 4_096 * Decimal(80)) / Decimal(1_000_000)
+    # A settled row without counts books the full bound.
+    assert controls.book_row({**row, "state": "settled", "input_tokens": None}, rates=rates,
+                             reserve=Decimal("30")) == (controls.PREPROCESSING_CALL_BOUND_USD,
+                                                        controls.PREPROCESSING_BASIS)
+    # A generation row with the same counts books at the basis, far under the bound.
     generation = {**row, "stage": "generation", "state": "settled"}
-    amount, basis = controls.book_row(generation, rates=rates, reserve=Decimal("112"))
-    assert basis == "settled" and amount < Decimal("0.01")
+    amount, basis = controls.book_row(generation, rates=rates, reserve=Decimal("30"))
+    assert basis == "settled" and amount < Decimal("1")
+
+
+def _session(tmp_path, monkeypatch, ledgers, experiment_id=EXP055):
+    for name in ("GITHUB_RUN_ID", "GDPVAL_RELAY_LINEAGE_ID"):
+        monkeypatch.delenv(name, raising=False)
+    run = controls.RUNS[experiment_id]
+    ledger = ledgers()
+    executor, settings = _executor(ledger, _settings(model=run.model))
+    _prepared(tmp_path, condition_a={"preprocessors": _pinned_list()})
+    session = controls.install(executor, **_install_kwargs(settings, ledger, tmp_path, experiment_id=experiment_id,
+                                                           task_ids=TASKS))
+    assert session is not None and session.run is run
+    return session, ledger
+
+
+def _pp(ledger, call_id, task=TASKS[1]):
+    return ledger.reserve(call_id=call_id, task_id=task, stage=STAGE_PREPROCESSING, retry_kind="none",
+                          provider="azure", requested_model=controls.PREPROCESSING_MODEL)
 
 
 def test_the_session_counts_preprocessing_rows_in_spend_and_task_budget(tmp_path, monkeypatch, unit_runner,
                                                                        ledgers):
     from core.cost_receipts import CallUsage
 
-    for name in ("GITHUB_RUN_ID", "GDPVAL_RELAY_LINEAGE_ID"):
-        monkeypatch.delenv(name, raising=False)
-    run = controls.RUNS[EXP055]
-    ledger = ledgers()
-    executor, settings = _executor(ledger, _settings(model=run.model))
-    _prepared(tmp_path, condition_a={"preprocessors": _yaml(EXPERIMENTS / f"{EXP055}.yaml")["condition_a"][
-        "preprocessors"]})
-    session = controls.install(executor, **_install_kwargs(settings, ledger, tmp_path, experiment_id=EXP055,
-                                                           task_ids=TASKS))
+    session, ledger = _session(tmp_path, monkeypatch, ledgers)
     assert session.spend_usd() == 0
     for index in range(3):
-        call = ledger.reserve(call_id=f"pp-{index}", task_id=TASKS[1], stage="preprocessing", retry_kind="none",
-                              provider="azure", requested_model=controls.PREPROCESSING_MODEL)
+        call = _pp(ledger, f"pp-{index}")
         if index == 0:
             ledger.settle(call, usage=CallUsage(input_tokens=2_000, output_tokens=300))
     bound = controls.PREPROCESSING_CALL_BOUND_USD
-    assert session.spend_usd() == 3 * bound
-    assert session.task_budget(TASKS[1]) == {"conservative_cost_usd": controls.fmt(3 * bound), "usage_complete": False}
+    settled = 3 * (2_000 * Decimal(40) + 4_096 * Decimal(80)) / Decimal(1_000_000)
+    assert session.spend_usd() == 2 * bound + settled
+    assert session.task_budget(TASKS[1]) == {"conservative_cost_usd": controls.fmt(2 * bound + settled),
+                                             "usage_complete": False}
     assert session.task_budget(TASKS[0])["conservative_cost_usd"] == controls.fmt(Decimal(0))
-    header = _record(tmp_path / "sol_batch_controls_condition_a.json")["header"]
-    assert header["preprocessors_sha256"] == PREPROCESSORS_SHA256
-    assert header["usd"]["preprocessing_call_bound"] == controls.fmt(bound)
+    record = _record(tmp_path / "sol_batch_controls_condition_a.json")
+    assert record["header"]["preprocessors_sha256"] == PREPROCESSORS_SHA256
+    assert record["header"]["usd"]["preprocessing_call_bound"] == controls.fmt(bound)
+    assert [row["refused"] for row in record["preprocessing"]] == [None, None, None]
+
+
+# -- the gate in front of each preprocessing call -----------------------------------------------
+
+
+@pytest.mark.parametrize("experiment_id", [EXP054, EXP055])
+def test_a_preprocessing_call_goes_out_only_while_spend_plus_its_bound_is_within_the_line(
+        tmp_path, monkeypatch, unit_runner, ledgers, experiment_id):
+    session, ledger = _session(tmp_path, monkeypatch, ledgers, experiment_id)
+    run = session.run
+    bound = controls.PREPROCESSING_CALL_BOUND_USD
+    assert "reserve" in vars(ledger)  # the instance's own reserve, step 2's ledger object
+    # Exactly at the line: let out.
+    session.seed_usd = run.admit_while_at_most_usd - bound
+    _pp(ledger, "at-the-line")
+    assert session.spend_usd() == run.admit_while_at_most_usd
+    # One cent past it: refused before any row is written, with the decision recorded.
+    session.seed_usd -= bound - Decimal("0.01")
+    assert session.spend_usd() + bound > run.admit_while_at_most_usd
+    rows_before = len(ledger.calls_for(TASKS[1]))
+    with pytest.raises(controls.PreprocessingRefused, match=f"^{controls.PREPROCESSING_REFUSED}$"):
+        _pp(ledger, "past-the-line")
+    assert len(ledger.calls_for(TASKS[1])) == rows_before
+    record = _record(tmp_path / "sol_batch_controls_condition_a.json")
+    assert [row["refused"] for row in record["preprocessing"]] == [None, controls.USD_CEILING_REACHED]
+    assert record["preprocessing"][-1]["admit_while_spend_at_most_usd"] == controls.fmt(run.admit_while_at_most_usd)
+    # Any other stage passes the hook unchanged, over the line or not (the attempt gate decides those).
+    ledger.reserve(call_id="turn", task_id=TASKS[1], stage=STAGE_GENERATION, retry_kind="none", provider="azure",
+                   requested_model=run.model)
+    assert any(row["call_id"] == "turn" for row in ledger.calls_for(TASKS[1]))
+
+
+def test_a_run_without_preprocessors_keeps_the_ledger_untouched(tmp_path, monkeypatch, unit_runner, ledgers):
+    for name in ("GITHUB_RUN_ID", "GDPVAL_RELAY_LINEAGE_ID"):
+        monkeypatch.delenv(name, raising=False)
+    run = controls.RUNS[EXP051]
+    ledger = ledgers()
+    executor, settings = _executor(ledger, _settings(model=run.model))
+    session = controls.install(executor, **_install_kwargs(settings, ledger, tmp_path, experiment_id=EXP051,
+                                                           task_ids=_task_ids(EXP051)))
+    assert session is not None and "reserve" not in vars(ledger)
+    assert "preprocessing" not in _record(tmp_path / "sol_batch_controls_condition_a.json")
+
+
+class _Completions:
+    def __init__(self, usage):
+        self.usage = usage
+        self.calls: list[dict] = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content='{"tempo_bpm": 120}', audio=None))],
+            usage=self.usage, model=controls.PREPROCESSING_MODEL)
+
+
+def _tiny_wav(path: Path) -> str:
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(8_000)
+        handle.writeframes(struct.pack("<800h", *([0] * 800)))
+    return str(path)
+
+
+def test_the_gate_holds_the_real_analyzer_and_metering_path(tmp_path, monkeypatch, unit_runner, ledgers):
+    """core/audio_analyzer through core/cost_metering's metered client, as step 2 wires them."""
+    session, ledger = _session(tmp_path, monkeypatch, ledgers)
+    usage = SimpleNamespace(prompt_tokens=5_000, completion_tokens=300,
+                            prompt_tokens_details=SimpleNamespace(cached_tokens=0, audio_tokens=4_800),
+                            completion_tokens_details=SimpleNamespace(reasoning_tokens=0, audio_tokens=0))
+    completions = _Completions(usage)
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    recorder = CostRecorder(ledger)
+    metered = recorder.meter(client, provider="azure", model=controls.PREPROCESSING_MODEL, stage=STAGE_PREPROCESSING)
+    audio = _tiny_wav(tmp_path / "a.wav")
+
+    def analyze():
+        with recorder.attributed(task_id=TASKS[0], stage=STAGE_GENERATION):
+            return audio_analyzer.analyze_audio_files(client=metered, model_deployment=controls.PREPROCESSING_MODEL,
+                                                      system_prompt="x", audio_paths=[audio],
+                                                      redact_provider_errors=True)
+
+    assert analyze().startswith("[AUDIO ANALYSIS]")
+    rows = ledger.calls_for(TASKS[0])
+    assert [(row["stage"], row["state"], row["input_tokens"]) for row in rows] == [
+        (STAGE_PREPROCESSING, "settled", 5_000)]
+    assert session.spend_usd() == Decimal("1.58304") and len(completions.calls) == 1
+    # Closed: the analyzer gets an error, returns no analysis, and no request or row goes out.
+    session.seed_usd = session.run.admit_while_at_most_usd
+    assert analyze() == ""
+    assert len(completions.calls) == 1 and len(ledger.calls_for(TASKS[0])) == 1
+    assert [row["refused"] for row in _record(tmp_path / "sol_batch_controls_condition_a.json")["preprocessing"]] == [
+        None, controls.USD_CEILING_REACHED]
+    # The hook sees what step 2's metered client sends: keyword arguments, stage included.
+    source = inspect.getsource(cost_metering.MeteredClient)
+    assert "recorder.ledger.reserve(\n            call_id=call_id,\n            task_id=attribution.task_id,\n" \
+           "            stage=attribution.stage," in source
+
+
+@pytest.mark.parametrize("experiment_id", [EXP054, EXP055])
+def test_no_sequence_of_audio_calls_and_attempts_books_past_the_solve_budget(
+        tmp_path, monkeypatch, unit_runner, ledgers, experiment_id):
+    """Worst case throughout: every audio row stays reserved (full bound), every admitted attempt books the
+    whole reserve (usage never reported), every task is retried three times and runs a pass for each."""
+    session, ledger = _session(tmp_path, monkeypatch, ledgers, experiment_id)
+    run = session.run
+    calls = {"38889c3b": 1, "ff85ee58": 3, "4b894ae3": 2, "75401f7c": 1}
+    sent = refused = admitted = 0
+    for round_ in range(6):
+        for task in TASKS:
+            for attempt in range(1 + controls.MAX_RETRIES):
+                for index in range(calls[task[:8]]):
+                    try:
+                        _pp(ledger, f"pp-{round_}-{task[:8]}-{attempt}-{index}", task)
+                        sent += 1
+                    except controls.PreprocessingRefused:
+                        refused += 1
+                    assert session.spend_usd() <= run.solve_budget_usd
+                code, _decision = session.admit(task)
+                if code is None:
+                    admitted += 1
+                    ledger.reserve(call_id=f"turn-{round_}-{task[:8]}-{attempt}", task_id=task,
+                                   stage=STAGE_GENERATION, retry_kind="none", provider="azure",
+                                   requested_model=run.model)
+                assert session.spend_usd() <= run.solve_budget_usd
+    assert sent and refused and admitted
+    assert session.spend_usd() + run.grading_reserve_usd <= run.ceiling_usd
 
 
 # -- install(): the pinned list for these two runs only ----------------------------------------
@@ -330,27 +561,32 @@ def test_install_without_preprocessors_reaches_the_same_drift_check(tmp_path, ex
 
 def test_the_registry_checks_the_preprocessing_fields():
     run = controls.RUNS[EXP054]
+    bound = controls.PREPROCESSING_CALL_BOUND_USD
     cases = {
-        "small reserve": (dataclasses.replace(run, attempt_reserve_usd=Decimal("60")),
-                          "the attempt reserve is below gpt-6-astra's in-flight bound plus 5 preprocessing call bounds"),
-        "no calls": (dataclasses.replace(run, preprocessing_calls_per_attempt=0),
-                     "preprocessors need preprocessing_calls_per_attempt of at least 1"),
         "bad digest": (dataclasses.replace(run, preprocessors_sha256="x" * 64),
                        "preprocessors_sha256 must be 64 hex characters"),
-        "calls without list": (dataclasses.replace(run, preprocessors_sha256=None),
-                               "preprocessing_calls_per_attempt needs preprocessors_sha256"),
+        "no room": (dataclasses.replace(run, attempt_reserve_usd=run.solve_budget_usd - bound + Decimal("0.01")),
+                    "the admission line leaves no room for one preprocessing call"),
     }
     for label, (changed, problem) in cases.items():
-        assert controls.registry_problems({EXP054: changed}) == [f"{EXP054}: {problem}"], label
+        assert f"{EXP054}: {problem}" in controls.registry_problems({EXP054: changed}), label
     assert controls.registry_problems({EXP054: run}) == []
+    # A run without a pinned list may keep any admission line.
+    plain = controls.RUNS[EXP050]
+    plain = dataclasses.replace(plain, attempt_reserve_usd=plain.solve_budget_usd - bound + Decimal("0.01"))
+    assert not any("preprocessing" in problem for problem in controls.registry_problems({EXP050: plain}))
 
 
-def test_the_caps_are_recomputed_from_committed_records():
+def test_the_caps_are_recomputed_from_committed_records(tmp_path, monkeypatch):
     bound = controls.PREPROCESSING_CALL_BOUND_USD
-    preprocessing = sum(CALLS.values()) * bound
+    calls = sum(_analyzer_calls(tmp_path, monkeypatch).values())
+    preprocessing = calls * bound
     assert preprocessing == Decimal("114.40128")
-    # Grading: the Sol 220's Sol-judge grades of the four tasks, x 1.3 + 2.00.
-    grading_figure = SOL220_GRADING * Decimal("1.3") + Decimal("2.00")
+    # Grading: the Sol 220's Sol-judge grades of the four tasks (settled rows only; two abandoned
+    # reservations on 38889c3b were never billed), x 1.3 + 2.00.
+    settled, _booked = _sol220_grading()
+    assert settled == Decimal("11.854784")
+    grading_figure = settled * Decimal("1.3") + Decimal("2.00")
     assert _cents(grading_figure) == Decimal("17.42") and _up5(grading_figure) == Decimal("20")
     # Astra: P2 and P2b's booked solve per task.
     solve, _spent, _judged = zip(*(ASTRA_MEASURED[name] for name in ("exp048_astra_head20", EXP050)))
@@ -363,20 +599,25 @@ def test_the_caps_are_recomputed_from_committed_records():
                                     "exp051_sol_ctl25.run-50590578793-1.sol_batch_controls_condition_a.json")
     assert (exp049, exp051) == (Decimal("38.31708846"), Decimal("55.03937817"))
     sol_rate = (exp049 + exp051) / 45
+    formula = {}
     for name, rate in ((EXP054, astra_rate), (EXP055, sol_rate)):
         run = controls.RUNS[name]
         basis = controls.PROFILES[run.model].solve_bases[run.booking_basis]
-        reserve = (basis.in_flight_max_usd + 5 * bound).to_integral_value(rounding=ROUND_CEILING)
         solve_figure = rate * 4 * Decimal("1.3") + preprocessing
-        ceiling = _up5(solve_figure + reserve + _up5(grading_figure))
+        formula[name] = _up5(solve_figure + basis.attempt_reserve_usd + _up5(grading_figure))
         ceiling_text, grading_text, attempt_text, budget_text, admit_text = CAPS[name]
-        assert (reserve, ceiling) == (Decimal(attempt_text), Decimal(ceiling_text)), name
+        assert basis.attempt_reserve_usd == Decimal(attempt_text), name
         assert (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd, run.narrative_allowance_usd) == (
             Decimal(ceiling_text), Decimal(grading_text), Decimal(attempt_text), Decimal("2.00"))
         assert (run.solve_budget_usd, run.admit_while_at_most_usd) == (Decimal(budget_text), Decimal(admit_text))
-        # Every planned attempt fits: the projected solve is under the admit line.
-        assert solve_figure <= run.admit_while_at_most_usd, name
+        assert run.admit_while_at_most_usd == run.solve_budget_usd - run.attempt_reserve_usd
+        # One clean pass fits under the admit line, with room for at least five more audio calls.
+        assert solve_figure + 5 * bound <= run.admit_while_at_most_usd, name
         assert run.prior_lineage_spend_usd == 0 and dict(run.lost_booking_usd) == {}
+    # The approved caps (USD 305 and 260) stand above the formula's (220 and 180): the room left funds
+    # infra retries' audio calls, which the admission line now bounds call by call.
+    assert formula == {EXP054: Decimal("220"), EXP055: Decimal("180")}
+    assert all(Decimal(CAPS[name][0]) >= formula[name] for name in formula)
     assert (controls.RUNS[EXP054].booking_basis, controls.RUNS[EXP054].model, controls.RUNS[EXP054].catalog) == (
         controls.BASIS_ASTRA_LIST_20261216, controls.ASTRA_MODEL, None)
     assert (controls.RUNS[EXP055].booking_basis, controls.RUNS[EXP055].model, controls.RUNS[EXP055].catalog) == (
@@ -405,7 +646,8 @@ def test_the_two_runs_are_approved_with_their_twins():
 def test_amendment_10_records_the_tasks_list_bound_and_caps():
     text = DOC10.read_text(encoding="utf-8")
     for needle in (OWNER_QUOTE, ORDERED_SHA256, PREPROCESSORS_SHA256, "16.34304", "114.40128", "11.854784",
-                   "USD 305", "USD 260", "USD 565", EXP054, EXP055, *(task[:8] for task in TASKS)):
+                   "USD 305", "USD 260", "USD 565", "admit_preprocessing", "exp047_astra_fixed5",
+                   "sol_single_slug", EXP054, EXP055, *(task[:8] for task in TASKS)):
         assert needle in text, needle
     for name, (ceiling, grading_reserve, attempt, budget, admit) in CAPS.items():
         assert f"| {name} | {ceiling} | {budget} | {grading_reserve} | {attempt} | {admit} |" in text, name

@@ -27,14 +27,18 @@
 #
 # The tasks and condition_a.preprocessors. Model, prompt, Codex, held
 # single-slug catalog, bases and judge are exp051's.
+# The Sol 220 this run is read against ran with the eight-model catalog,
+# not the single-slug one (amendment 10, section 7).
 #
 # Money
 # -----
 #
-# Amendment 10, section 4: every preprocessing call books gpt-audio-1.5's
-# worst case, 16.34304; the attempt reserve covers one attempt's five calls
-# on top of Sol's in-flight bound. USD 260 = 240 solve + 20 grading;
-# attempts start while booked solve spend <= 128. It runs after the Astra
+# Amendment 10, section 4: the gate admits each gpt-audio-1.5 call before
+# it goes out, only while booked spend plus its worst case (16.34304) is
+# within the admission line; a refused call leaves that attempt without
+# audio. The attempt reserve is Sol's usual one. USD 260 = 240 solve
+# + 20 grading; attempts start while booked solve spend <= 210, and an
+# audio call while that spend plus 16.34304 <= 210. It runs after the Astra
 # run and never beside a grade: it shares the judge's deployment.
 #
 # The wall clock and the relay legs
