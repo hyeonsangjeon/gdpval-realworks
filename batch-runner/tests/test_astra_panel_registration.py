@@ -4,7 +4,8 @@ None was approved at registration. P1's approval PR (2026-12-18) approved exp047
 PR-C registered for it. P2's approval PR (2026-12-18) approves the other six: exp048_astra_head20 at the USD 225
 the plan's rule gives after P1 (docs/astra-preregistration-amendment-3.md), exp049_sol_ctl20 and the four
 regrades at their registered figures. P2b's two runs over the extension (exp050_astra_ext25, exp051_sol_ctl25)
-are registered and approved together on 2026-12-19; test_astra_p2b_registration.py holds them.
+are registered and approved together on 2026-12-19; test_astra_p2b_registration.py holds them. The Astra 220
+completion's two (exp052_astra_rest88, exp053_astra_rest87), on 2026-12-21, are in test_astra_220_registration.py.
 
 * exp047_astra_fixed5 (exp036's five), exp048_astra_head20 and
   exp049_sol_ctl20 (the frozen 20-task headroom panel) in
@@ -286,8 +287,8 @@ def test_the_four_regrades_are_registered_exactly_and_approved_at_their_register
             solve_booking_basis=None, run_ordinal=2, judge_model=grading.SOL_JUDGE)
         assert run in controls.RUNS and controls.RUNS[run].grading_config_name != config
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
-    # Seven before the plan, PR-C's seven, the two second-judge repeats and P2b's two.
-    assert len(grading.APPROVALS) == 18
+    # Seven before the plan, PR-C's seven, the two second-judge repeats, P2b's two and the 220 completion's two.
+    assert len(grading.APPROVALS) == 20
 
 
 def test_every_new_pair_fits_the_name_budget(monkeypatch):

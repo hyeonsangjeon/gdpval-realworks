@@ -378,12 +378,14 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
         **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=False)}))
     _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
                attempt_reserve_usd=Decimal("60"))
-    # exp047, exp048 (2026-12-18) and exp050 (2026-12-19) are the real approved Astra runs: they are
-    # refused the same way.
+    # exp047, exp048 (2026-12-18), exp050 (2026-12-19), exp052 and exp053 (2026-12-21) are the real
+    # approved Astra runs: they are refused the same way.
     assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet",
                                             "exp047_astra_fixed5: gpt-6-astra has no runnable profile yet",
                                             "exp048_astra_head20: gpt-6-astra has no runnable profile yet",
-                                            "exp050_astra_ext25: gpt-6-astra has no runnable profile yet"]
+                                            "exp050_astra_ext25: gpt-6-astra has no runnable profile yet",
+                                            "exp052_astra_rest88: gpt-6-astra has no runnable profile yet",
+                                            "exp053_astra_rest87: gpt-6-astra has no runnable profile yet"]
     ledger = ledgers()
     executor, settings = _executor(ledger, _settings(model=controls.ASTRA_MODEL))
     runner = executor.runner
