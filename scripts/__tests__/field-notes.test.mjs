@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { readdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import ts from 'typescript'
 import { parse } from 'yaml'
 
 const readSource = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
+
+const execFileAsync = promisify(execFile)
+/** A file as it was at a commit. Some numbers here are only in a version that a later run replaced. */
+const readAtCommit = async (commit, path) => {
+  const { stdout } = await execFileAsync('git', ['show', `${commit}:${path}`], {
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
+    maxBuffer: 32 * 1024 * 1024,
+  })
+  return stdout
+}
 
 async function importTypeScriptModule(path) {
   const source = await readSource(path)
@@ -16,6 +28,19 @@ async function importTypeScriptModule(path) {
   })
   assert.equal(result.diagnostics?.length ?? 0, 0)
   return import(`data:text/javascript;base64,${Buffer.from(result.outputText).toString('base64')}`)
+}
+
+/**
+ * One top-level function, from its name to the `}` in column 0 that closes it.
+ * The notes share one page file, and several writers add to it: a slice that
+ * ran to the next function's name also read whatever another note put between.
+ */
+function functionSource(source, name) {
+  const start = source.search(new RegExp(`^(?:export default )?function ${name}\\(`, 'm'))
+  assert.notEqual(start, -1, `${name} is not in the file`)
+  const end = source.indexOf('\n}\n', start)
+  assert.notEqual(end, -1, `${name} is never closed`)
+  return source.slice(start, end + 2)
 }
 
 /** `journal.ts` imports the note catalog, so it is bundled before it is loaded. */
@@ -47,13 +72,15 @@ test('prompt-complexity selector reads the report index used by experiment detai
       mode: row.executionMode,
       success: `${row.successCount}/${row.totalTasks}`,
       failedFirstPass: row.retriedCount,
+      failedOnInstruction: row.instructionErrorCount,
+      failedOtherwise: row.otherErrorCount,
       completion: row.successRatePct,
       qa: row.avgQaScore,
     })),
     [
-      { shortId: 'exp003', condition: 'Baseline', mode: 'subprocess', success: '211/220', failedFirstPass: 37, completion: 95.9, qa: 6.18 },
-      { shortId: 'exp004', condition: 'Elicit', mode: 'subprocess', success: '200/220', failedFirstPass: 72, completion: 90.9, qa: 5.87 },
-      { shortId: 'exp005', condition: 'Elicit v2', mode: 'subprocess', success: '199/220', failedFirstPass: 59, completion: 90.5, qa: 6.16 },
+      { shortId: 'exp003', condition: 'Baseline', mode: 'subprocess', success: '211/220', failedFirstPass: 37, failedOnInstruction: 0, failedOtherwise: 9, completion: 95.9, qa: 6.18 },
+      { shortId: 'exp004', condition: 'Elicit', mode: 'subprocess', success: '200/220', failedFirstPass: 72, failedOnInstruction: 9, failedOtherwise: 11, completion: 90.9, qa: 5.87 },
+      { shortId: 'exp005', condition: 'Elicit v2', mode: 'subprocess', success: '199/220', failedFirstPass: 59, failedOnInstruction: 8, failedOtherwise: 13, completion: 90.5, qa: 6.16 },
     ],
   )
   assert.equal(selection.completionDeltaPctPoints, -5.5)
@@ -92,6 +119,9 @@ test('prompt-complexity selector rejects duplicate and invalid benchmark rows', 
     ['non-integer first-pass failures', (report) => { report.summary.retried_count = 37.5 }],
     ['fewer first-pass failures than final failures', (report) => { report.summary.retried_count = 8 }],
     ['first-pass failures over total', (report) => { report.summary.retried_count = 221 }],
+    ['no error list', (report) => { delete report.error_tasks }],
+    ['fewer errors listed than tasks that failed', (report) => { report.error_tasks.pop() }],
+    ['a failure without its error text', (report) => { report.error_tasks[0].error = null }],
     ['non-finite success rate', (report) => { report.summary.success_rate_pct = Number.NaN }],
     ['negative success rate', (report) => { report.summary.success_rate_pct = -1 }],
     ['success rate over 100', (report) => { report.summary.success_rate_pct = 101 }],
@@ -138,9 +168,10 @@ test('experiment detail summary uses the same report index snapshot as notes', a
 })
 
 test('prompt-complexity note keeps its experiment and navigation contracts', async () => {
-  const [journal, catalog] = await Promise.all([
+  const [journal, catalog, page] = await Promise.all([
     readSource('src/data/journal.ts'),
     readSource('src/data/journalLinks.ts'),
+    readSource('src/pages/JournalArticle.tsx'),
   ])
 
   assert.match(catalog, /'when-more-prompt-is-less':[\s\S]*relatedExperiments: \['exp003', 'exp004', 'exp005'\]/)
@@ -149,8 +180,10 @@ test('prompt-complexity note keeps its experiment and navigation contracts', asy
   assert.match(journal, /benchmark: \{ kind: 'prompt-complexity' \}/)
   assert.match(journal, /benchmarkNarrative: 'prompt-complexity-results'/)
   assert.doesNotMatch(journal, /\{ label: 'exp003 Baseline', primary:/)
-  assert.match(journal, /Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다/)
-  assert.match(journal, /https:\/\/arxiv\.org\/pdf\/2510\.04374#page=37/)
+  assert.match(functionSource(page, 'BenchmarkDataSource'), /Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다/)
+  // Appendix A.3. The PDF has 29 pages and the prompt is on page 18, so the old #page=37 opened nothing.
+  assert.match(journal, /https:\/\/arxiv\.org\/html\/2510\.04374#A1\.SS3/)
+  assert.doesNotMatch(journal, /2510\.04374#page=/)
 })
 
 test('prompt-complexity hero reflects the source five-step design', async () => {
@@ -174,6 +207,11 @@ test('prompt-complexity hero reflects the source five-step design', async () => 
   assert.doesNotMatch(hero, /success: '211 \/ 220'|\['Baseline', '기본 계약', '95\.9%'/)
   assert.doesNotMatch(hero, /checks: [367]/)
   assert.doesNotMatch(hero, /MORE CHECKS · FEWER FINISHES/)
+  // The phone has no room for the steps, so it names the checks. Both pictures count tasks, not percent.
+  for (const checks of ['점검 없음', '점검 다섯 단계', '둘째 단계만 고침']) assert.ok(benchmark.includes(`mobileChecks: '${checks}'`), checks)
+  assert.match(promptSummary, /\{row\.mobileChecks\}/)
+  assert.match(promptSummary, /\{row\.successCount\}개/)
+  assert.match(functionSource(hero, 'PromptComplexityVisual'), /\$\{row\.successCount\}개 성공/)
 })
 
 test('journal article resolves visuals from reports and links to source details', async () => {
@@ -278,13 +316,13 @@ const contains = (text, part) => assert.ok(text.includes(part), `missing from th
 test('the two notes open with their background and cite every paragraph in reading order', async () => {
   const { article, journalTerms, validateJournalCitations } = await loadProse()
   const page = await readSource('src/pages/JournalArticle.tsx')
-  const resolver = page.slice(page.indexOf('function resolvePromptComplexityArticle('), page.indexOf('function resolveRuntimeArticle('))
-  const resolvedParagraphs = resolver.match(/^ {8}`.*`,$/gm) ?? []
+  const resolvedParagraphs = functionSource(page, 'resolvePromptComplexityArticle').match(/^ {8}`.*`,$/gm) ?? []
 
   const wordInText = {
     gdpval: 'GDPval', experiment: 'exp0', successRate: '성공률', selfQa: '자체 점검', subprocess: '직접 실행',
     codeInterpreter: '코드 인터프리터', sandbox: '샌드박스', resumeRound: '재실행 회차', reasoning: '추론 강도', prompt: '프롬프트',
   }
+  const sentences = (text) => text.match(/[다까]\.(?=\s|$)/g)?.length ?? 0
 
   for (const slug of PROSE_NOTES) {
     const note = article(slug)
@@ -295,6 +333,10 @@ test('the two notes open with their background and cite every paragraph in readi
       assert.ok(journalTerms[term], `${term} is not a shared term`)
       contains(text, wordInText[term])
     }
+    // The picture, the summary and the chart each say one thing once, and the sections explain it.
+    assert.equal(sentences(note.hero.caption), 1, `${slug}: the caption is one sentence`)
+    assert.ok(sentences(note.thesis) <= 2, `${slug}: the summary is at most two sentences`)
+    assert.ok(sentences(note.comparisonChart.description) <= 2, `${slug}: the chart description is at most two sentences`)
 
     const sections = note.sections.map((section) => {
       if (section.benchmarkNarrative !== 'prompt-complexity-results') return section
@@ -319,26 +361,66 @@ test('numbers typed into the prompt note match the reports, settings and grade i
   const { article, report } = await loadProse()
   const note = article('when-more-prompt-is-less')
   const text = visibleStrings(note).join('\n')
+  const liveText = functionSource(await readSource('src/pages/JournalArticle.tsx'), 'resolvePromptComplexityArticle')
   const [exp003, exp004, exp005, exp006, exp007, exp008, exp009] = ['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009'].map(report)
   const won = (entry) => entry.summary.success_count
+  const noProgram = /No such file or directory: '(?:libreoffice|soffice)'/
+  const scoreInCode = /name 'CONFIDENCE' is not defined/
 
   contains(note.thesis, `${exp003.summary.total_tasks}개 중 ${won(exp003)}개에서 ${won(exp004)}개로`)
   assert.ok(exp004.error_tasks.length > 2 * exp003.error_tasks.length, 'the failures did not more than double')
 
   // The two causes: a program the instruction asked for was missing, and its score line ran as code.
-  const missingProgram = failedWith(exp004, /No such file or directory: '(?:libreoffice|soffice)'/)
-  const scoreLine = failedWith(exp005, /name 'CONFIDENCE' is not defined/)
-  contains(text, `실패한 ${exp004.error_tasks.length}개 가운데 ${missingProgram.length}개가 이 프로그램을 찾지 못해`)
-  contains(text, `이 ${missingProgram.length}개는 짧은 지시문으로는 모두 성공했던 과제입니다`)
-  contains(text, `실패한 ${exp005.error_tasks.length}개 가운데 ${scoreLine.length}개가 이렇게 끝났고, 이 ${scoreLine.length}개도 짧은 지시문으로는 모두 성공했던`)
-  assert.ok(missingProgram.every((id) => !failedIds(exp003).has(id) && !failedIds(exp005).has(id)))
-  assert.ok(scoreLine.every((id) => !failedIds(exp003).has(id)))
-  // The two tasks named as examples are among the seven.
+  const missingProgram = failedWith(exp004, noProgram)
+  const scoreLine = failedWith(exp005, scoreInCode)
+  contains(text, `실패한 ${exp004.error_tasks.length}개 가운데 ${missingProgram.length}개가 여기서 멈췄습니다`)
+  contains(text, `실패한 ${exp005.error_tasks.length}개 가운데 ${scoreLine.length}개가 자신감 숫자 때문에 멈췄습니다`)
+  assert.equal(failedWith(exp003, noProgram).length + failedWith(exp003, scoreInCode).length, 0)
+  assert.equal(failedWith(exp005, noProgram).length, 0)
+  const stopped = [...new Set([...missingProgram, ...scoreLine])]
+  contains(text, `이렇게 멈춘 ${stopped.length}개는 모두 짧은 지시문으로는 성공했던 과제입니다`)
+  assert.ok(stopped.every((id) => !failedIds(exp003).has(id)))
+  assert.ok(missingProgram.every((id) => !failedIds(exp005).has(id)), 'one of the seven still failed once LibreOffice was there')
+  // The two tasks named as examples are among the seven, and every one of the seven asks for a PDF.
   for (const id of ['211d0093', 'a69be28f']) assert.ok(missingProgram.some((task) => task.startsWith(id)), id)
+  const { tasks } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
+  const answerFiles = missingProgram.map((id) => [id.slice(0, 8), tasks.find((task) => task.task_id === id).deliverable_file_extensions.join()])
+  // 85d95ce5 has no expert answer in the public set. Its own instruction asks for "a PDF titled J.S.".
+  assert.deepEqual(answerFiles.filter(([, extension]) => extension !== '.pdf'), [['85d95ce5', '']])
+  assert.match(exp004.error_tasks.find((task) => task.task_id.startsWith('feb5eefc')).error, /CONFIDENCE\[85\]/)
+  contains(text, '"CONFIDENCE[85]"')
   assert.equal(failedWith(exp005, /Page count is outside required range/)[0]?.slice(0, 8), 'cd9efc18')
 
-  contains(text, `${exp006.summary.total_tasks}개 중 ${won(exp006)}개, ${exp006.summary.success_rate_pct}%가 성공했습니다`)
-  contains(text, `실패가 ${failedWith(exp006, /name 'CONFIDENCE' is not defined/).length}개 남았습니다`)
+  // exp004 ran twice. The second run replaced the first run's files, so the first is read from its commit.
+  const folder = 'batch-runner/results/exp004_GPT52Chat_elicit_runner_exec'
+  const [firstReport, firstErrors] = await Promise.all([
+    readAtCommit('6fc3554ac7c72dae27db8f227d5d2f996aa66efb', `${folder}/report/report.md`),
+    readAtCommit('6fc3554ac7c72dae27db8f227d5d2f996aa66efb', `${folder}/exp004_GPT52Chat_elicit_runner_exec.md`),
+  ])
+  const cell = (name) => firstReport.match(new RegExp(`\\| ${name} \\| ([^|]+) \\|`))[1].trim()
+  const [, firstWon, firstRate] = cell('Success').match(/^(\d+) \(([\d.]+)%\)$/)
+  contains(liveText, `처음 한 번에 ${cell('Retried Tasks')}개가 실패했고, 한 번 다시 돌린 뒤 ${firstWon}개가 성공했습니다(${firstRate}%)`)
+  const firstScoreLine = firstErrors.match(/^NameError: name 'CONFIDENCE' is not defined$/gm).length
+  contains(text, `실패한 ${cell('Errors')}개 가운데 ${firstScoreLine}개, 두 번째에는 ${exp004.error_tasks.length}개 가운데 ${failedWith(exp004, scoreInCode).length}개가 이렇게 끝났습니다`)
+
+  // "Only the instruction changed": between the two runs, nothing but papers, results and exp004's own file.
+  const { stdout: changed } = await execFileAsync('git', [
+    'diff', '--name-only', '8b47573eae2cd770a644c82a6cd21fdf4d779af8', '83d206db875e5db1ead4c89de7f66d265a560108',
+  ], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+  assert.deepEqual(
+    changed.trim().split('\n').filter((path) => !/^(?:batch-runner\/)?README|^batch-runner\/results\//.test(path)),
+    ['batch-runner/experiments/exp004_GPT52Chat_elicit_runner_exec.yaml'],
+  )
+  const settings = async (file) => parse(await readSource(`batch-runner/experiments/${file}.yaml`))
+  const [short, long, revised] = await Promise.all([
+    'exp003_GPT52Chat_baseline_runner_exec', 'exp004_GPT52Chat_elicit_runner_exec', 'exp005_GPT52Chat_elicit_v2_runner_exec',
+  ].map(settings))
+  assert.deepEqual(long.condition_a.model, short.condition_a.model)
+  assert.deepEqual([short, long, revised].map((config) => config.execution.resume_max_rounds), [2, 2, 1])
+  contains(note.comparisonChart.caveat, 'exp003과 exp004에서 두 번까지, exp005에서 한 번만 다시 돌렸습니다')
+
+  contains(text, `${exp006.summary.total_tasks}개 중 ${won(exp006)}개가 성공했지만(${exp006.summary.success_rate_pct}%)`)
+  contains(text, `실패가 ${failedWith(exp006, scoreInCode).length}개 남았습니다`)
   assert.equal(failedWith(exp007, /CONFIDENCE/).length, 0)
   contains(text, `이 실패가 없었고, ${won(exp007)}개가 성공했습니다`)
 
@@ -347,7 +429,7 @@ test('numbers typed into the prompt note match the reports, settings and grade i
     'exp008_GPT52Chat_resume2_elicit_v2', 'exp009_GPT52Chat_lightweight_suffix_elicit',
   ].map(suffixWords))
   contains(text, `짧은 지시문은 영어 ${words[0]}단어입니다`)
-  contains(text, `긴 지시문은 ${words[1]}단어로 여덟 배쯤`)
+  contains(text, `${words[1]}단어라 여덟 배쯤 깁니다`)
   assert.equal(Math.round(words[1] / words[0]), 8)
   contains(text, `${words[3]}단어 지시문을 쓴 exp008에서는 ${won(exp008)}개가, ${words[4]}단어로 줄인 exp009에서는 ${won(exp009)}개가 성공했습니다`)
   const benchmark = await readSource('src/lib/promptComplexityBenchmark.ts')
@@ -355,6 +437,8 @@ test('numbers typed into the prompt note match the reports, settings and grade i
 
   const exp006Tokens = parse(await readSource('batch-runner/experiments/exp006_GPT52Chat_token16k_lite_elicit.yaml')).execution.tokens.code_generation
   contains(text, `4,000토큰에서 ${exp006Tokens.toLocaleString('en-US')}토큰으로`)
+  assert.equal(Math.round(exp006Tokens / 4000), 4)
+  contains(text, '답의 길이도 네 배로')
 
   // exp003 is the graded one of the three, and this is its published grade.
   const [grades, { OFFICIAL_GRADE_IDS }] = await Promise.all([
@@ -362,126 +446,273 @@ test('numbers typed into the prompt note match the reports, settings and grade i
     import(new URL('../../src/lib/officialExperimentScope.js', import.meta.url)),
   ])
   const official = grades.find((grade) => OFFICIAL_GRADE_IDS.has(grade.id) && grade.id.startsWith('exp003_'))
-  contains(text, `평균 ${official.summary.avg_score_pct}%`)
+  contains(text, `이 실험의 성공률은 ${exp003.summary.success_rate_pct}%, 결과물 ${official.summary.graded_tasks}개를 채점한 점수는 평균 ${official.summary.avg_score_pct}%입니다`)
+  assert.ok(!grades.some((grade) => /^exp00[45]_/.test(grade.id)), 'a second run of the three has a grade now')
 })
 
 test('numbers typed into the sandbox note match the runs it compares', async () => {
   const { article, report } = await loadProse()
   const note = article('why-build-a-sandbox')
   const text = visibleStrings(note).join('\n')
-  const [exp004, exp008, exp010, exp011, exp026, exp027] = ['exp004', 'exp008', 'exp010', 'exp011', 'exp026', 'exp027'].map(report)
+  const [exp004, exp008, exp010, exp011, exp012, exp026, exp027] = ['exp004', 'exp008', 'exp010', 'exp011', 'exp012', 'exp026', 'exp027'].map(report)
   const seconds = (entry) => Number((entry.summary.avg_latency_ms / 1000).toFixed(1))
+  // The pass mark is 5. A task that stopped on an error has no score to count.
+  const scored = (entry, keep) => Object.entries(entry.task_qa).filter(([id, score]) => !failedIds(entry).has(id) && keep(score)).map(([id]) => id)
+  const passed = (entry) => scored(entry, (score) => score >= 5)
+  const belowBar = (entry) => scored(entry, (score) => score < 5)
 
-  assert.deepEqual(note.comparisonChart.data, [
-    { label: 'exp008 직접 실행', primary: exp008.summary.success_rate_pct, secondary: seconds(exp008) },
-    { label: 'exp010 코드 인터프리터', primary: exp010.summary.success_rate_pct, secondary: seconds(exp010) },
-  ])
-  contains(text, `없어서 ${failedWith(exp004, /No such file or directory: '(?:libreoffice|soffice)'/).length}개 과제가`)
+  contains(text, `없어서 ${failedWith(exp004, /No such file or directory: '(?:libreoffice|soffice)'/).length}개 과제가 멈췄습니다`)
 
   const wrongColumn = failedWith(exp008, /KeyError/)
-  contains(text, `exp008로, ${exp008.summary.total_tasks}개 중 ${exp008.summary.success_count}개, ${exp008.summary.success_rate_pct}%였습니다`)
-  assert.ok(['exp006', 'exp007', 'exp009'].every((id) => report(id).summary.success_count < exp008.summary.success_count))
+  contains(text, `exp008에서는 ${exp008.summary.total_tasks}개 중 ${exp008.summary.success_count}개가 성공했습니다(${exp008.summary.success_rate_pct}%)`)
   contains(text, `끝내 실패한 ${exp008.error_tasks.length}개 가운데 ${wrongColumn.length}개는`)
-  contains(text, `성공은 ${exp010.summary.success_count}개, ${exp010.summary.success_rate_pct}%로 ${exp010.summary.success_count - exp008.summary.success_count}개 늘었습니다`)
+  contains(text, `${exp010.summary.success_count}개가 성공해 ${exp010.summary.success_count - exp008.summary.success_count}개 늘었습니다(${exp010.summary.success_rate_pct}%)`)
   contains(text, `평균 ${seconds(exp008)}초에서 ${seconds(exp010)}초로`)
-  contains(text, `평균 ${exp008.summary.avg_qa_score}점에서 ${exp010.summary.avg_qa_score}점으로`)
-  contains(text, `실패한 ${wrongColumn.length}개 가운데 ${wrongColumn.filter((id) => !failedIds(exp010).has(id)).length}개가 여기서는 성공했습니다`)
+  contains(text, `실패한 ${wrongColumn.length}개 가운데 ${wrongColumn.filter((id) => !failedIds(exp010).has(id)).length}개가 여기서는 성공했으니`)
+  // March counted a result the model scored below 5 as a success. Counted the later way, the order turns round.
+  contains(text, `5점 이상을 준 것만 세면 exp008이 ${passed(exp008).length}개, exp010이 ${passed(exp010).length}개로 순서가 뒤집힙니다`)
+  assert.ok(passed(exp008).length > passed(exp010).length && exp008.summary.success_count < exp010.summary.success_count)
   contains(text, `성공은 ${exp011.summary.success_count}개로 exp008보다 ${exp008.summary.success_count - exp011.summary.success_count}개 적었습니다`)
+  const media = exp011.sector_breakdown.find((sector) => sector.sector === 'Information')
+  assert.equal(media.success, media.total)
+  contains(text, `과제 ${exp012.summary.total_tasks}개만 돌려 ${exp012.summary.success_count}개가 성공했는데, 듣는 모델이 없던 exp011에서는 같은 ${media.total}개가 모두 성공했습니다`)
 
-  // exp026 counts a result the model scored below 5 as a failure. March runs did not.
-  const belowBar = (entry) => Object.entries(entry.task_qa).filter(([id, score]) => score < 5 && !failedIds(entry).has(id)).length
+  // exp026 counts a result the model scored below 5 as a failure.
   const { summary } = exp026
-  contains(text, `성공은 ${summary.success_count}개로 ${summary.success_rate_pct}%였습니다`)
-  contains(text, `못한 ${summary.retried_count}개를 다시 돌렸고, 그러고도 ${summary.total_tasks - summary.success_count}개는`)
-  contains(text, `${summary.error_count}개는 실행 오류로 끝났고, ${belowBar(exp026)}개는 자체 점검 점수가`)
-  assert.equal(summary.success_count + summary.error_count + belowBar(exp026), summary.total_tasks)
-  contains(text, `exp008의 성공 ${exp008.summary.success_count}개에는 그런 과제가 ${belowBar(exp008)}개`)
+  contains(text, `성공하지 못한 ${summary.retried_count}개를 두 번까지 다시 돌려 ${summary.success_count}개가 성공했습니다(${summary.success_rate_pct}%)`)
+  contains(text, `${summary.total_tasks - summary.success_count}개는 실행 오류가 ${summary.error_count}개, 자체 점검에서 떨어진 것이 ${belowBar(exp026).length}개입니다`)
+  assert.equal(summary.success_count + summary.error_count + belowBar(exp026).length, summary.total_tasks)
+  contains(text, `3월의 ${exp008.summary.success_rate_pct}%보다 낮지만`)
+  contains(text, `점검에서 떨어진 ${belowBar(exp026).length}개도 성공으로 셌을 것입니다`)
+  const unclosed = exp026.error_tasks.filter((task) => /SyntaxError: unterminated/.test(task.error))
+  assert.ok(unclosed.every((task) => task.occupation === 'Software Developers'))
+  contains(text, `실행 오류 ${exp026.error_tasks.length}개 가운데 ${unclosed.length}개는 소프트웨어 개발 과제에서`)
 
   // The same fifty tasks, with the sandbox (exp026) and without it (exp027).
-  const config = parse(await readSource('batch-runner/experiments/exp027_GPT54_default_subprocess_bridge50.yaml'))
-  const fifty = config.data.filter.task_ids
-  const withSandbox = fifty.filter((id) => !failedIds(exp026).has(id) && exp026.task_qa[id] >= 5).length
-  const errorsWithSandbox = fifty.filter((id) => failedIds(exp026).has(id)).length
-  assert.equal(fifty.length, exp027.summary.total_tasks)
-  contains(note.thesis, `같은 ${fifty.length}개 과제가 샌드박스 없이는 ${exp027.summary.success_count}개, 샌드박스에서는 ${withSandbox}개`)
-  assert.equal(note.metrics[0].value, `${exp027.summary.success_count}→${withSandbox}`)
-  assert.equal(note.metrics[1].value, `${summary.success_count}/${summary.total_tasks}`)
-  assert.equal(note.metrics[2].value, `${summary.retried_count}개`)
-  contains(text, `실행 오류는 ${errorsWithSandbox}개에서 ${exp027.error_tasks.length}개로`)
-  contains(text, `${fifty.length}개 중 ${config.selection.group_a_non_success_union}개는 전에 성공하지 못한`)
-  const paired = await readSource('tasks/0714_tuesday/EXP026_EXP027_PAIRED_ANALYSIS.md')
+  const [config, sandboxConfig] = await Promise.all([
+    'exp027_GPT54_default_subprocess_bridge50', 'exp026_sandbox_skills_multimodal',
+  ].map(async (file) => parse(await readSource(`batch-runner/experiments/${file}.yaml`))))
+  const fifty = new Set(config.data.filter.task_ids)
+  const inFifty = (ids) => ids.filter((id) => fifty.has(id)).length
+  assert.equal(fifty.size, exp027.summary.total_tasks)
+  contains(note.thesis, `같은 ${fifty.size}개 과제가 샌드박스 없이는 ${exp027.summary.success_count}개, 샌드박스에서는 ${inFifty(passed(exp026))}개 성공했습니다`)
+  contains(text, `샌드박스 쪽이 ${inFifty(passed(exp026)) - exp027.summary.success_count}개 더 성공했고`)
+  assert.deepEqual(note.comparisonChart.data, [
+    { label: '샌드박스 없이 (exp027)', primary: belowBar(exp027).length, secondary: exp027.error_tasks.length },
+    { label: '샌드박스에서 (exp026)', primary: inFifty(belowBar(exp026)), secondary: inFifty([...failedIds(exp026)]) },
+  ])
+  const [without, inside] = note.comparisonChart.data
+  assert.equal(without.primary, inside.primary)
+  contains(note.comparisonChart.description, `실행 오류는 샌드박스 없이 ${without.secondary}개, 샌드박스에서 ${inside.secondary}개였습니다`)
+  contains(note.comparisonChart.description, `양쪽 모두 ${without.primary}개로 같았습니다`)
+  const { group_a_non_success_union: failedBefore, group_b_media_controls: mediaControls, group_c_general_controls: otherControls } = config.selection
+  contains(text, `성공하지 못한 ${failedBefore}개에, 두 번 다 성공한 ${mediaControls + otherControls}개를 더해 골랐습니다`)
+  assert.deepEqual([config, sandboxConfig].map((entry) => entry.execution.resume_max_rounds), [2, 2])
+  assert.equal(config.condition_a.model.reasoning_effort, null)
+
+  const [paired, trial, spec] = await Promise.all([
+    readSource('tasks/0714_tuesday/EXP026_EXP027_PAIRED_ANALYSIS.md'),
+    readSource('tasks/0701_wednesday/sandbox_ab_smoke_pr57.md'),
+    readSource('docs/experiments/EXP030-032_SPECIFICATION.md'),
+  ])
   // Not the all-task averages: exp027 often stopped early on an error, which makes it look faster than it was.
   assert.match(paired, /On the 19 tasks successful in both runs, mean latency changed from 84\.78s to\s+65\.72s/)
-  contains(text, '두 쪽 모두 성공한 19개 과제를 보면 샌드박스는 평균 84.8초, 샌드박스 없이는 65.7초였습니다')
+  contains(text, '둘 다 성공한 19개 과제에 평균 84.8초가 걸려, 65.7초인 샌드박스 없는 쪽보다 느렸습니다')
+  const video = sandboxConfig.condition_a.preprocessors.find((step) => step.type === 'video_analyzer')
+  assert.equal(video.model.deployment, 'gpt-5.4')
+  contains(text, `GPT-5.4가 영상마다 장면 ${video.frames_per_video}장을 뽑아`)
+  contains(text, `5GB에서 ${sandboxConfig.execution.sandbox.memory_gb}GB로`)
+  assert.match(trial, /Round 0 OOM \(exit 137, 5 GB container limit\)/)
+  assert.match(trial, /\*\*Video preprocessor was skipped in both rounds of B\.\*\*/)
+  assert.match(spec, /^\*\*Status\*\*: Advance check ran 2026-09-01 .* the third run place produced no result$/m)
   // The limits stay in the note.
-  for (const limit of ['전체로 넓혀 말할 수 없습니다', '무엇이 도움이 됐는지도 알 수 없습니다', '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질은 아직 모릅니다']) contains(text, limit)
+  for (const limit of [
+    '3월과 7월의 성공률은 바로 비교할 수 없고', '어느 쪽도 결과물이 좋다는 뜻은 아닙니다', '4개 차이는 우연일 수도 있습니다',
+    '샌드박스 덕분이라고 잘라 말할 수는 없습니다', '220개 전체에서도 같은 차이가 난다고 볼 수 없습니다', '무엇이 도움이 됐는지도 알 수 없습니다',
+    '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질도 아직 모릅니다', '도움이 되는지는 이 시험으로 알 수 없습니다', '아직 답이 없습니다',
+  ]) contains(text, limit)
 })
 
-test('numbers typed into the question list and the timeline match the reports', async () => {
+const REPORT_COMMITS = {
+  // The code each kept report was made with: the parent of the commit that added the report.
+  exp013: 'd0b0103ae2db94f91501240403876e32626a90ed',
+  exp014: 'f7f82e3db2b5e1f92cafecc82ef2ba9e6e56a682',
+  exp017: '2177934df8dad742bc0c60d1b3bd2876d739cc06',
+  exp018: '35c5154f6ad38742bc9cca60735c13c07f87b4f9',
+  exp019: '35c5154f6ad38742bc9cca60735c13c07f87b4f9',
+  exp020: 'fe198505b54f8267c1d3c579382c4d2fe7eb675d',
+  exp021: '2177934df8dad742bc0c60d1b3bd2876d739cc06',
+  exp022: '35c5154f6ad38742bc9cca60735c13c07f87b4f9',
+  exp023: '35c5154f6ad38742bc9cca60735c13c07f87b4f9',
+  exp024: 'f7f82e3db2b5e1f92cafecc82ef2ba9e6e56a682',
+  exp025: '6e0001503ad4f3760c007dc1981d3bdc53dd785d',
+  exp026: '8d5631bd4a0497ecf15c4d7cf2aabad69206fb86',
+}
+
+test('the reasoning setting reached no model from exp013 to exp026, as the list and the timeline say', async () => {
   const { experimentGroups, timelineEvents, report } = await loadProse()
+  const experiments = await readdir(new URL('../../batch-runner/experiments', import.meta.url))
+  const results = await readdir(new URL('../../batch-runner/results', import.meta.url))
+  const prepare = 'batch-runner/step1_prepare_tasks.py'
+  const infer = 'batch-runner/step2_run_inference.py'
+
+  // Step 1 wrote the file Step 2 reads, and left the value out. So a setting of "high" was never sent.
+  for (const commit of new Set(Object.values(REPORT_COMMITS))) {
+    const [step1, step2] = await Promise.all([readAtCommit(commit, prepare), readAtCommit(commit, infer)])
+    assert.match(step1, /"deployment": cond\.model\.deployment/)
+    assert.doesNotMatch(step1, /reasoning_effort/, `${commit}: Step 1 kept the setting`)
+    assert.match(step2, /reasoning_effort = condition\.get\("model", \{\}\)\.get\("reasoning_effort"\)/)
+    assert.match(step2, /step1_tasks_prepared\.json/)
+  }
+  const [before, after] = await Promise.all([
+    readAtCommit('4306fa55d5df32314c449e89243638c24e1d686a^', prepare),
+    readAtCommit('4306fa55d5df32314c449e89243638c24e1d686a', prepare),
+  ])
+  assert.doesNotMatch(before, /reasoning_effort/)
+  assert.match(after, /"reasoning_effort": cond\.model\.reasoning_effort/)
+
+  const planned = Array.from({ length: 12 }, (_, index) => `exp${String(13 + index).padStart(3, '0')}`)
+  const efforts = await Promise.all(planned.map(async (id) => {
+    const file = experiments.find((name) => name.startsWith(`${id}_`))
+    return String(parse(await readSource(`batch-runner/experiments/${file}`)).condition_a.model.reasoning_effort ?? 'none')
+  }))
+  assert.deepEqual(efforts, [...Array(3)].flatMap(() => ['high', 'medium', 'low', 'none']))
+  const kept = planned.filter((id) => results.some((name) => name.startsWith(`${id}_`)))
+  assert.deepEqual(planned.filter((id) => !kept.includes(id)), ['exp015', 'exp016'])
+  assert.deepEqual(Object.keys(REPORT_COMMITS), [...kept, 'exp025', 'exp026'])
+
+  const group = experimentGroups.find((entry) => entry.id === 'reasoning-effort')
+  assert.equal(group.state, 'open')
+  assert.match(group.finding, /알 수 없습니다[\s\S]*전달되지 않아 모두 기본값으로 돌았습니다/)
+  contains(group.caveat, 'exp015와 exp016은 결과도 남아 있지 않습니다')
+  const plan = timelineEvents.find((entry) => entry.date === '2026-03-24')
+  contains(plan.title, `실험 ${planned.length}개를 계획`)
+  contains(plan.description, `결과가 남은 것은 ${kept.length}개인데`)
+  assert.match(plan.description, /전달되지 않았다는 것을 7월 14일에야 알았습니다[\s\S]*알 수 없습니다/)
+  const fix = timelineEvents.find((entry) => entry.title.includes('전달되지 않던 문제를 고침'))
+  assert.equal(fix.date, '2026-07-14')
+  contains(fix.description, `결과가 남은 실험 ${Object.keys(REPORT_COMMITS).length}개가 모두 그랬습니다`)
+  // The two runs the repository itself corrected in July.
+  assert.match(await readSource('tasks/0714_tuesday/EXP027_SUBPROCESS_BRIDGE50.md'), /omitted that field from the\s+prepared condition/)
+
+  // Four runs under one condition: how far a success rate moves by itself.
+  const rates = ['exp017', 'exp018', 'exp019', 'exp020'].map((id) => report(id).summary.success_rate_pct).sort((a, b) => a - b)
+  contains(await readSource('src/pages/Journal.tsx'), `같은 조건으로 네 번 돌렸을 때도 성공률이 ${rates[0]}%에서 ${rates.at(-1)}%까지 달랐으니`)
+})
+
+test('numbers typed into the note cards, the question list and the timeline match the reports', async () => {
+  const { article, noteCards, journalArticles, experimentGroups, timelineEvents, report } = await loadProse()
   const group = (id) => {
     const found = experimentGroups.find((entry) => entry.id === id)
     return `${found.question}\n${found.finding}\n${found.caveat}`
   }
-  const event = (title) => timelineEvents.find((entry) => entry.title.includes(title)).description
+  const event = (date) => {
+    const found = timelineEvents.filter((entry) => entry.date === date)
+    return found.map((entry) => `${entry.title}\n${entry.description}`).join('\n')
+  }
   const rate = (id) => report(id).summary.success_rate_pct
   const count = (id) => report(id).summary.success_count
-  const span = (ids) => {
-    const rates = ids.map(rate).sort((a, b) => a - b)
-    return `${rates[0]}%에서 ${rates.at(-1)}% 사이`
+  const failures = (id) => report(id).summary.total_tasks - count(id)
+  const passed = (id) => Object.entries(report(id).task_qa).filter(([task, score]) => score >= 5 && !failedIds(report(id)).has(task)).length
+  const media = (id) => report(id).sector_breakdown.find((sector) => sector.sector === 'Information')
+
+  // One short question, one short answer, one short limit.
+  assert.deepEqual(Object.keys(noteCards).sort(), journalArticles.map((entry) => entry.slug).sort())
+  const sentences = (text) => text.match(/[다까]\.(?=\s|$)/g)?.length ?? 0
+  for (const [slug, card] of Object.entries(noteCards)) {
+    assert.ok(sentences(card.answer) <= 2, `${slug}: the answer is at most two sentences`)
+    assert.equal(sentences(card.limit), 1, `${slug}: the limit is one sentence`)
   }
+  for (const entry of experimentGroups) {
+    assert.match(entry.question, /\?$/)
+    assert.ok(sentences(entry.finding) <= 2 && sentences(entry.caveat) <= 2, entry.id)
+  }
+
+  contains(noteCards['when-more-prompt-is-less'].answer, `${failures('exp003')}개에서 ${failures('exp004')}개로`)
+  contains(noteCards['honest-pipeline-lower-score'].answer, `${count('exp013')}개에서 ${count('exp025')}개로`)
+  contains(noteCards['360-minute-experiment'].limit, `7월 실험의 ${failures('exp026')}개는`)
+  contains(noteCards['why-build-a-sandbox'].answer, article('why-build-a-sandbox').thesis.match(/없이는 (\d+개)/)[1])
+  contains(noteCards['why-build-a-sandbox'].answer, article('why-build-a-sandbox').thesis.match(/샌드박스에서는 (\d+개)/)[1])
 
   contains(group('prompt-strategy'), `${count('exp003')}개에서 ${count('exp004')}개로`)
-  contains(group('subprocess-reliability'), `exp008이 220개 중 ${count('exp008')}개, ${rate('exp008')}%로 가장 많이`)
-  assert.ok(['exp006', 'exp007', 'exp009'].every((id) => count(id) < count('exp008')))
+  contains(group('subprocess-reliability'), `${['exp006', 'exp007', 'exp008'].map((id) => `${failures(id)}개`).join(', ')}로 줄어 exp008에서는 220개 중 ${count('exp008')}개, ${rate('exp008')}%가 성공했습니다`)
+  contains(group('subprocess-reliability'), `exp009에서는 ${failures('exp009')}개로 다시 늘었습니다`)
   contains(group('execution-mode'), `${rate('exp010')}%로, 우리 서버의 ${rate('exp008')}%보다 ${(rate('exp010') - rate('exp008')).toFixed(1)}%포인트`)
   contains(group('execution-mode'), `${((report('exp010').summary.avg_latency_ms - report('exp008').summary.avg_latency_ms) / 1000).toFixed(1)}초쯤`)
-  assert.ok(report('exp010').summary.avg_qa_score < report('exp008').summary.avg_qa_score)
-  contains(group('gpt52-reasoning'), span(['exp017', 'exp018', 'exp019', 'exp020']))
-  contains(group('mini-reasoning'), span(['exp021', 'exp022', 'exp023', 'exp024']))
-  contains(group('integrity-boundary'), `${rate('exp013')}%에서 ${rate('exp025')}%로`)
-  contains(timelineEvents.find((entry) => entry.date === '2026-05-20').description, `${rate('exp013')}%에서 ${rate('exp025')}%로`)
-
-  // The reasoning setting never reached the model, so these three groups may not name an effect.
-  assert.match(await readSource('tasks/0714_tuesday/EXP027_SUBPROCESS_BRIDGE50.md'), /omitted that field from the\s+prepared condition/)
-  for (const id of ['gpt54-reasoning', 'gpt52-reasoning', 'mini-reasoning']) {
-    assert.notEqual(experimentGroups.find((entry) => entry.id === id).state, 'finding')
-    assert.match(group(id), /알 수 없습니다/)
-    assert.match(group(id), /전달되지 않/)
+  contains(group('execution-mode'), `우리 서버가 ${passed('exp008')}개, Azure 환경이 ${passed('exp010')}개로 뒤집힙니다`)
+  contains(group('domain-perception'), `과제 ${media('exp026').total}개에서 성공은 ${['exp011', 'exp012', 'exp026'].map((id) => `${media(id).success}개`).join(', ')}로`)
+  const { tasks } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
+  const withSound = tasks.filter((task) => task.sector === 'Information' && task.reference_file_extensions.some((extension) => /^\.(?:wav|mp3|aif|aiff|m4a|flac)$/i.test(extension)))
+  contains(group('domain-perception'), `소리 파일이 딸린 과제도 ${withSound.length}개뿐이었습니다`)
+  contains(noteCards['from-audio-to-multimodal-sandbox'].limit, `소리 파일이 딸린 과제가 ${withSound.length}개뿐이라`)
+  // These four may not claim an effect: the comparison moved more than one thing, or nothing at all.
+  for (const id of ['execution-mode', 'domain-perception', 'integrity-boundary', 'sandbox-transition']) {
+    assert.notEqual(experimentGroups.find((entry) => entry.id === id).state, 'finding', id)
   }
+  // March kept these as successes; from May a score under 5 is a failure. The exp013/exp025 note says the same.
+  contains(group('integrity-boundary'), `${rate('exp013')}%에서 ${rate('exp025')}%로`)
+  contains(group('integrity-boundary'), `3월의 성공 ${count('exp013')}개에는 5월 기준이면 탈락했을 과제가 ${count('exp013') - passed('exp013')}개`)
+  contains(article('honest-pipeline-lower-score').thesis, `3월의 "성공" ${count('exp013')}개에는 자체 점검에서 합격선에 못 미친 과제가 ${count('exp013') - passed('exp013')}개`)
+  contains(group('sandbox-transition'), article('why-build-a-sandbox').thesis.split('. ')[0])
+
+  contains(event('2026-02-25'), `긴 지시문(exp004)의 성공이 짧은 지시문(exp003)보다 ${count('exp003') - count('exp004')}개 적었습니다`)
+  const seconds = (id) => (report(id).summary.avg_latency_ms / 1000).toFixed(1)
+  contains(event('2026-03-05'), `exp008이 평균 ${seconds('exp008')}초, exp010이 ${seconds('exp010')}초`)
+  contains(event('2026-03-05'), `exp010이 220개 중 ${count('exp010')}개로 ${count('exp010') - count('exp008')}개 더 많았지만`)
+  // Until May every kept run was a GPT model, so the Anthropic fault changed no number here.
+  const index = JSON.parse(await readSource('public/generated/reports-index.json'))
+  assert.ok(index.reports.filter((entry) => entry.meta.date < '2026-05-17').every((entry) => entry.meta.model.startsWith('gpt-')))
+  // Handing a run over dates from March 5. What May added is the clock while failed tasks are run again.
+  contains(event('2026-05-18'), '다음 실행에 넘기는 기능은 3월 5일부터 있었지만')
+  const handOver = await execFileAsync('git', ['show', '-s', '--format=%cs', 'b78c857f8c66e0fc2e5babe869ab6be75b5baea4'], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+  assert.equal(handOver.stdout.trim(), '2026-03-05')
+  contains(event('2026-05-20'), `${rate('exp013')}%에서 ${rate('exp025')}%로`)
 
   // A task keeps only its last round, so round 1 lists the tasks that ended there, not all that were tried.
   const rounds = report('exp026').recovery_stats.resume_rounds.per_round
   const { summary } = report('exp026')
-  contains(event('20개는 성공하지 못함'), `${summary.retried_count}개를 다시 돌렸습니다`)
+  const finished = event('2026-07-13')
+  contains(finished, `220개 중 ${summary.success_count}개, ${summary.success_rate_pct}%가 성공`)
+  contains(finished, `${summary.retried_count}개를 두 번까지 다시 돌렸습니다`)
   assert.equal(rounds[1].attempted + rounds[2].attempted, summary.retried_count)
-  contains(event('20개는 성공하지 못함'), `${rounds[1].recovered}개가 성공했고, 남은 ${rounds[2].attempted}개를 한 번 더 돌려 ${rounds[2].recovered}개가`)
-  contains(event('결과 보고서가 나옴'), `220개 중 ${summary.success_count}개, ${summary.success_rate_pct}%가`)
-  contains(event('결과 보고서가 나옴'), `평균 ${summary.avg_qa_score}점`)
+  contains(finished, `첫 번째에 ${rounds[1].recovered}개가 성공했고, 남은 ${rounds[2].attempted}개를 한 번 더 돌려 ${rounds[2].recovered}개가`)
+  contains(finished, `끝내 성공하지 못한 ${rounds[2].still_failed}개 가운데 ${summary.error_count}개는 실행 오류이고 ${rounds[2].still_failed - summary.error_count}개는`)
+  contains(finished, `평균 ${summary.avg_qa_score}점`)
+  const fifty = article('why-build-a-sandbox').thesis.match(/같은 (\d+)개 과제가 샌드박스 없이는 (\d+)개, 샌드박스에서는 (\d+)개/)
+  contains(event('2026-07-14'), `같은 ${fifty[1]}개 과제에서 샌드박스를 쓴 exp026은 ${fifty[3]}개, 쓰지 않은 exp027은 ${fifty[2]}개가 성공했습니다`)
 
   const dates = timelineEvents.map((entry) => entry.date)
+  assert.ok(dates.every((date) => /^2026-\d\d-\d\d$/.test(date)))
   assert.deepEqual(dates, [...dates].sort())
 })
 
 test('the notes this file covers speak to a reader who has never seen the project', async () => {
-  const { article, experimentGroups, timelineEvents } = await loadProse()
+  const { article, noteCards, experimentGroups, timelineEvents } = await loadProse()
   const [list, page, hero, benchmark] = await Promise.all([
     readSource('src/pages/Journal.tsx'),
     readSource('src/pages/JournalArticle.tsx'),
     readSource('src/components/notes/NoteHeroVisual.tsx'),
     readSource('src/lib/promptComplexityBenchmark.ts'),
   ])
-  const between = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to))
-  const korean = (source) => (source.match(/[^\n]*[가-힣][^\n]*/g) ?? []).join('\n')
+  const korean = (source) => {
+    const lines = source.match(/[^\n]*[가-힣][^\n]*/g) ?? []
+    assert.ok(lines.length > 0, 'a part of the notes holds no Korean text, so it was not read')
+    return lines.join('\n')
+  }
+  const phone = functionSource(hero, 'MobileVisualSummary')
   const prose = [
     ...PROSE_NOTES.flatMap((slug) => visibleStrings(article(slug))),
+    ...Object.values(noteCards).flatMap((card) => [card.answer, card.limit]),
     ...experimentGroups.flatMap((entry) => [entry.question, entry.finding, entry.caveat]),
     ...timelineEvents.flatMap((entry) => [entry.title, entry.description]),
     korean(list),
-    korean(between(page, 'function resolvePromptComplexityArticle(', 'function resolveRuntimeArticle(')),
-    korean(between(page, 'function BenchmarkDataSource(', 'function RuntimeDataSource(')),
-    korean(between(hero, 'function PromptComplexityVisual(', 'type ReadyRuntimeBenchmark')),
-    korean(between(hero, 'function SandboxVisual(', 'function MobileVisualSummary(')),
+    korean(functionSource(page, 'resolvePromptComplexityArticle')),
+    korean(functionSource(page, 'BenchmarkDataSource')),
+    korean(functionSource(hero, 'PromptComplexityVisual')),
+    korean(hero.slice(hero.indexOf('const runPlaces = ['), hero.indexOf('function RunPlaceLines('))),
+    korean(functionSource(hero, 'SandboxVisual')),
+    korean(phone.slice(phone.indexOf("if (variant === 'prompt-complexity')"), phone.indexOf("if (variant === 'runtime')"))),
+    korean(phone.slice(phone.lastIndexOf('  return ('))),
     korean(benchmark),
   ].join('\n')
 
@@ -493,4 +724,21 @@ test('the notes this file covers speak to a reader who has never seen the projec
 
   assert.doesNotMatch(list, /Featured note|Question tracks|question tracks|All notes|published notes|timeline events|Chronological record|Back to dashboard|Independent experiments/)
   assert.doesNotMatch(hero, /FROM A PROCESS|A CONTROLLED WORKSPACE|BASELINE →|Docker sandbox|deps\?|cleanup\?/)
+})
+
+test('the list page says what this is, what is here and where to start before anything else', async () => {
+  const { journalArticles } = await loadProse()
+  const list = await readSource('src/pages/Journal.tsx')
+  const firstScreen = list.slice(list.indexOf('<section'), list.indexOf('<main'))
+
+  assert.match(firstScreen, /OpenAI가 GDPval이라는 이름으로 공개한 것입니다/)
+  assert.match(firstScreen, /모델이 파일을 만드는 코드를 써 주면, 우리가 그 코드를 돌려 결과 파일을 얻습니다/)
+  // 220 is the public part of GDPval, not all of it, so the page may not call GDPval "220 tasks".
+  assert.doesNotMatch(list, /GDPval은[^.]*220/)
+  assert.match(firstScreen, /글 \{journalArticles\.length\}편, 질문 \{experimentGroups\.length\}개의 짧은 답, 날짜별 기록 \{timelineEvents\.length\}건/)
+  assert.match(firstScreen, /to=\{`\/notes\/\$\{startHere\.slug\}`\}[\s\S]*처음이라면 이 글부터[\s\S]*\{startHere\.title\}/)
+  assert.deepEqual(journalArticles.filter((entry) => entry.featured).map((entry) => entry.slug), ['when-more-prompt-is-less'])
+  // The colour of a dot is not the only sign of what an entry is.
+  for (const label of ['실험', '문제', '결정']) assert.match(list, new RegExp(`label: '${label}'`))
+  assert.match(list, /\{kind\.label\}/)
 })
