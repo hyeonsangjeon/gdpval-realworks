@@ -61,8 +61,16 @@ test('the notes name the runs and dates, the judge, the tasks judged by ear and 
   ]);
   const heard = notes[2];
   assert.deepEqual(heard.tasks, [
-    { id: '38889c3b', title: 'Audio and Video Technicians: 1 rubric item judged by ear here, 7 in exp042' },
-    { id: 'ff85ee58', title: 'Audio and Video Technicians: 20 rubric items judged by ear here, 22 in exp042' },
+    // An item the audio model heard may still get no verdict, and is then left out of the score.
+    {
+      id: '38889c3b',
+      title: 'Audio and Video Technicians. Here: 1 rubric item heard. In exp042: 7 rubric items heard, 2 without a verdict.',
+    },
+    {
+      id: 'ff85ee58',
+      title: 'Audio and Video Technicians. Here: 20 rubric items heard, 9 without a verdict. '
+        + 'In exp042: 22 rubric items heard, 12 without a verdict.',
+    },
   ]);
   assert.deepEqual(heard.link, {
     label: 'What is known about its listening', href: `${BLOB}/docs/astra-preregistration-amendment-12.md`,
@@ -79,7 +87,7 @@ test('a note says only what the payload says', () => {
   assert.deepEqual(lib.readingNotes(alone).map((note) => note.id), ['runs', 'judge', 'listening']);
   assert.equal(textOf(alone, 'runs').includes('exp042'), false);
   assert.equal(textOf(alone, 'judge'), 'Judged by gpt-5.6-sol at effort max.');
-  assert.equal(lib.readingNotes(alone)[2].tasks[0].title, 'Audio and Video Technicians: 1 rubric item judged by ear here');
+  assert.equal(lib.readingNotes(alone)[2].tasks[0].title, 'Audio and Video Technicians. Here: 1 rubric item heard.');
   // One task, and none.
   assert.ok(textOf(meta((_m, c) => { c.listening.tasks.length = 1; }), 'listening')
     .startsWith('1 task is judged partly by ear, through gpt-audio-1.5, whose listening is unsteady. Read its score'));
@@ -92,6 +100,15 @@ test('a note says only what the payload says', () => {
   // One date is not a range.
   assert.ok(textOf(meta((m) => { for (const part of m.parts) part.date = '2026-12-01'; }), 'runs')
     .startsWith('Solved in 3 first-attempt runs, 2026-12-01, and 1 retry run, 2026-12-01, for'));
+});
+
+test('each cause code the page prints comes with its meaning', () => {
+  const codes = exp042.meta.composition.retry_replaces;
+  assert.deepEqual(lib.causeMeanings(codes), [
+    { code: 'unclassified_failure', meaning: 'the run recorded no cause, and its job log names a fault on the Azure side' },
+    { code: 'infrastructure', meaning: 'the run recorded a fault of the service, the connection or the machine' },
+  ]);
+  assert.deepEqual(lib.causeMeanings(codes.filter((r) => r.replaced_cause === 'infrastructure')).map((c) => c.code), ['infrastructure']);
 });
 
 // ── the comparison ────────────────────────────────────────────────────────

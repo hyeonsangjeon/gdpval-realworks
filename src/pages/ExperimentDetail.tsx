@@ -22,6 +22,7 @@ import { useGrades, GradeResult } from '../hooks/useGrades'
 import type { CompositeGrade } from '../hooks/useGrades'
 import {
   bookedText,
+  causeMeanings,
   comparisonView,
   composedRunLabels,
   deliverableBase,
@@ -1438,6 +1439,7 @@ function ComposedEntryPanel({
     .map((p) => `${shortPartId(p.experiment_id)} ${p.rows_superseded}`)
     .join(' · ')
   const causes = countsText(composition.retry_replaces.map((r) => r.replaced_cause))
+  const meanings = causeMeanings(composition.retry_replaces)
   const readout = readoutUrl(meta)
   const booked = bookedText(meta)
   const imageOf = new Map(parts.map((p) => [p.experiment_id, p.runner_image]))
@@ -1550,6 +1552,17 @@ function ComposedEntryPanel({
             {composition.attempt_rows} attempt rows in the cost card below include the receipts for these{' '}
             {composition.superseded_attempt_rows} row{composition.superseded_attempt_rows === 1 ? '' : 's'}.
           </p>
+          {meanings.length > 0 && (
+            <p className="mt-1 text-[11px] text-dash-text-muted" data-testid="composition-cause-meanings">
+              {meanings.map(({ code, meaning }, i) => (
+                <span key={code}>
+                  {i > 0 && '; '}
+                  <span className="font-mono">{code}</span>: {meaning}
+                </span>
+              ))}
+              .
+            </p>
+          )}
           <details className="mt-1">
             <summary className="cursor-pointer text-[11px] text-dash-text-muted">{composition.retry_replaces.length} superseded task{composition.retry_replaces.length === 1 ? '' : 's'}</summary>
             <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-dash-text-muted">

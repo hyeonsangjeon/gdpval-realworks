@@ -316,6 +316,8 @@ async function composedEntry(browser, base) {
     const superseded = await page.locator('[data-testid="composition-superseded"]').innerText()
     assert.ok(superseded.includes('stay in the parent runs and the readout'), superseded)
     assert.ok(superseded.includes('receipts for these 10 rows'), superseded)
+    // The codes beside them are the readout's own words, so the page says what each one means.
+    assert.ok(superseded.includes('unclassified_failure: the run recorded no cause, and its job log names a fault on the Azure side'), superseded)
     const costNote = await page.locator('[data-testid="cost-composed-note"]').innerText()
     assert.ok(costNote.includes('230'), 'the cost note does not count the 230 attempt rows')
     // The card's own counts are attempt rows too: 230 of them on a 220-task entry, never 230 tasks.

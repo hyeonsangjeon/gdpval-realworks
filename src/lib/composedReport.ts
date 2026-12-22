@@ -63,7 +63,14 @@ export interface ComposedMetaLike {
     listening?: {
       model: string
       evidence: string
-      tasks: { task_id: string; occupation: string | null; items: number; other_items?: number }[]
+      tasks: {
+        task_id: string
+        occupation: string | null
+        items: number
+        without_verdict: number
+        other_items?: number
+        other_without_verdict?: number
+      }[]
     }
     comparison?: ComparisonLike | null
   }
@@ -214,6 +221,19 @@ export function crossRunRetryNote(row: ComposedRowLike): string | null {
   return `Retried counts only retries inside one run. A separate run${by ? ` (${by})` : ''} re-solved ${failures}${recovered}${errors}.`
 }
 
+/** What the readout's code for a superseded attempt's cause means (scripts/sol_stage_readout.py). */
+const CAUSE_MEANINGS: Record<string, string> = {
+  infrastructure: 'the run recorded a fault of the service, the connection or the machine',
+  unclassified_failure: 'the run recorded no cause, and its job log names a fault on the Azure side',
+}
+
+/** Each cause code among these attempts with its meaning, in the order the codes first appear. */
+export function causeMeanings(replaced: { replaced_cause: string }[]): { code: string; meaning: string }[] {
+  return [...new Set(replaced.map((r) => r.replaced_cause))]
+    .filter((code) => code in CAUSE_MEANINGS)
+    .map((code) => ({ code, meaning: CAUSE_MEANINGS[code] }))
+}
+
 // ── What a composed entry's reader needs to not misread it (composed-report-v2) ──
 
 export interface ReadingNote {
@@ -232,6 +252,10 @@ function dateRange(dates: (string | undefined)[]): string {
   const last = known[known.length - 1]
   return known[0] === last ? last : `${known[0]} to ${last}`
 }
+
+/** "19 rubric items heard, 4 without a verdict": an item without a verdict is left out of the score. */
+const heard = (items: number, withoutVerdict = 0) =>
+  `${count(items, 'rubric item')} heard${withoutVerdict > 0 ? `, ${withoutVerdict} without a verdict` : ''}`
 
 /** "exp052, exp053 or exp056" */
 function anyOf(ids: string[]): string {
@@ -275,8 +299,10 @@ export function readingNotes(meta: ComposedMetaLike | null | undefined): Reading
         + `${listening.model}, whose listening is unsteady. Read ${one ? 'its score' : 'their scores'} with care:`,
       tasks: listening.tasks.map((t) => ({
         id: t.task_id.slice(0, 8),
-        title: `${t.occupation ?? 'Occupation not recorded'}: ${count(t.items, 'rubric item')} judged by ear here`
-          + (t.other_items === undefined || !comparison ? '' : `, ${t.other_items} in ${shortPartId(comparison.with)}`),
+        title: `${t.occupation ?? 'Occupation not recorded'}. Here: ${heard(t.items, t.without_verdict)}.`
+          + (t.other_items === undefined || !comparison
+            ? ''
+            : ` In ${shortPartId(comparison.with)}: ${heard(t.other_items, t.other_without_verdict)}.`),
       })),
       link: { label: 'What is known about its listening', href: `${REPO_BLOB_MAIN}/${listening.evidence}` },
     })
