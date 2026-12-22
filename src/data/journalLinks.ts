@@ -23,7 +23,7 @@ export const journalCatalog = {
   },
   '360-minute-experiment': {
     slug: '360-minute-experiment',
-    title: '220개의 실제 업무를 360분 안에 실행한다는 것',
+    title: '업무 220개를 시간 제한 안에서 끝까지 돌리기',
     lens: 'engineering',
     relatedExperiments: ['exp008', 'exp010', 'exp025', 'exp026'],
   },

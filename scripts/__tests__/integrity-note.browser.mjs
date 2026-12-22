@@ -8,12 +8,15 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const integrityPath = new URL('../../public/generated/integrity-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 const chapterTitles = [
-  '먼저, 숫자가 달라졌다',
-  '실행되지 않은 파일 힌트',
-  '기록되지 않은 qa_failed',
-  '같은 자, 다른 규칙',
-  '지표보다 의미를 버전 관리하기',
+  '같은 실험인데 성공이 줄었습니다',
+  '점검에서 떨어진 과제도 "성공"이었습니다',
+  '참고 파일 목록이 빠진 채 돌고 있었습니다',
+  '이 숫자로 말할 수 있는 것과 없는 것',
+  '숫자 옆에 규칙을 함께 적습니다',
 ]
+const chartTitle = '고치기 전과 고친 뒤의 성공률'
+const sourceName = '이 글에 쓴 비교 데이터'
+const mobileNavName = '고치기 전과 고친 뒤의 실험 페이지'
 
 const clone = (value) => structuredClone(value)
 const CONFIG_SOURCE_SHA = '4371ed67b1ae4bfff5392f0d29fab7a52e1effd0'
@@ -36,9 +39,9 @@ async function assertIntegrityHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: '무결성 수정 전후의 실행 완료율' }).count(), 0)
-  assert.equal(await page.getByRole('complementary', { name: 'Integrity evidence source' }).count(), 0)
-  assert.equal(await page.getByRole('navigation', { name: '무결성 수정 전후 실험 상세' }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
+  assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
+  assert.equal(await page.getByRole('navigation', { name: mobileNavName }).count(), 0)
   assert.equal(await page.locator('[data-citation-id]').count(), 0)
   assert.equal(await page.locator('[data-evidence-id]').count(), 0)
 }
@@ -66,14 +69,14 @@ async function main() {
     await page.getByRole('status').waitFor()
     await assertIntegrityHidden(page)
     releaseIntegrity()
-    const source = page.getByRole('complementary', { name: 'Integrity evidence source' })
+    const source = page.getByRole('complementary', { name: sourceName })
     await source.waitFor()
     await page.unroute('**/generated/integrity-note.json*')
     assert.equal(await source.locator('a').count(), 8)
     const citations = page.locator('[data-citation-id]')
-    assert.equal(await citations.count(), 20)
+    assert.equal(await citations.count(), 37)
     const citationTargets = page.locator('[id^="citation-"]')
-    assert.equal(await citationTargets.count(), 20)
+    assert.equal(await citationTargets.count(), 37)
     const citationDomIds = await citationTargets.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(citationDomIds).size, citationDomIds.length)
     const citationHrefs = await citations.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -83,19 +86,23 @@ async function main() {
     }
     const citationLabels = await citations.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))
     assert.equal(citationLabels.every((label) => Boolean(label?.match(/^근거 \d+:/))), true)
-    const firstReportCitation = page.locator('[data-citation-id="exp013-report"]').first()
-    assert.equal(await firstReportCitation.getAttribute('href'), '#evidence-exp013-report')
+    assert.match(
+      await page.locator('[data-evidence-id="exp013-report"]').innerText(),
+      /reports-index\.json → \/experiments\/exp013/,
+    )
+    const firstReportCitation = page.locator('[data-citation-id="exp013-tasks"]').first()
+    assert.equal(await firstReportCitation.getAttribute('href'), '#evidence-exp013-tasks')
     await firstReportCitation.click()
-    assert.match(page.url(), /#evidence-exp013-report$/)
-    const exp013Evidence = page.locator('[data-evidence-id="exp013-report"]')
+    assert.match(page.url(), /#evidence-exp013-tasks$/)
+    const exp013Evidence = page.locator('[data-evidence-id="exp013-tasks"]')
     await exp013Evidence.waitFor()
-    assert.match(await exp013Evidence.innerText(), /reports-index\.json → \/experiments\/exp013/)
+    assert.match(await exp013Evidence.innerText(), /report\.md@4371ed6 · L82-L305/)
     const exp013Backref = exp013Evidence.getByRole('link', { name: /본문 1로 돌아가기/ })
-    assert.equal(await exp013Backref.getAttribute('href'), '#citation-thesis-exp013-report')
+    assert.equal(await exp013Backref.getAttribute('href'), '#citation-thesis-exp013-tasks')
     await exp013Backref.click()
-    await waitForCitationVisible(page, 'citation-thesis-exp013-report')
+    await waitForCitationVisible(page, 'citation-thesis-exp013-tasks')
     const evidence = page.locator('[data-evidence-id]')
-    assert.equal(await evidence.count(), 10)
+    assert.equal(await evidence.count(), 14)
     const evidenceDomIds = await evidence.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(evidenceDomIds).size, evidenceDomIds.length)
     for (const evidenceId of await evidence.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-evidence-id')))) {
@@ -104,7 +111,7 @@ async function main() {
       assert.match(page.url(), new RegExp(`#evidence-${evidenceId}$`))
     }
     const exp013Backrefs = exp013Evidence.locator('a[href^="#citation-"]')
-    assert.equal(await exp013Backrefs.count(), 2)
+    assert.equal(await exp013Backrefs.count(), 6)
     const returnHref = await exp013Backrefs.nth(1).getAttribute('href')
     await exp013Backrefs.nth(1).click()
     assert.match(page.url(), new RegExp(`${returnHref}$`))
@@ -124,13 +131,13 @@ async function main() {
       `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${CONFIG_SOURCE_SHA}/batch-runner/experiments/exp025_GPT54_high_postfix.yaml#L36-L217`,
     )
     assert.deepEqual(
-      await page.getByRole('navigation', { name: '무결성 수정 전후 실험 상세' }).getByRole('link').allTextContents(),
-      ['95.9%exp013 · 211/220', '82.3%exp025 · 181/220'],
+      await page.getByRole('navigation', { name: mobileNavName }).getByRole('link').allTextContents(),
+      ['95.9%exp013고치기 전220개 중 211개', '82.3%exp025고친 뒤220개 중 181개'],
     )
     for (const title of chapterTitles) {
       assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
     }
-    const chart = page.getByRole('heading', { name: '무결성 수정 전후의 실행 완료율' }).locator('xpath=ancestor::figure')
+    const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
     assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['exp013 · 2026-03-27', 'exp025 · 2026-05-20'])
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
     await page.evaluate(() => {
@@ -148,7 +155,7 @@ async function main() {
     await page.reload()
     await source.waitFor()
     const hero = page.locator('figure').first().locator('svg:visible')
-    for (const text of ['95.9%', '82.3%', '-13.6%p', 'not a causal estimate']) {
+    for (const text of ['95.9%', '82.3%', '-13.6%p', '고친 효과를 잰 값이 아님']) {
       assert.equal(await hero.getByText(text, { exact: true }).count(), 1)
     }
     const firstSection = page.getByRole('heading', { name: chapterTitles[0], exact: true }).locator('xpath=ancestor::section')
@@ -160,7 +167,7 @@ async function main() {
     const availableEvidence = page.locator('[data-evidence-id="available-files-before"]')
     await availableEvidence.waitFor()
     await availableEvidence.getByRole('link', { name: /본문 1로 돌아가기/ }).click()
-    await waitForCitationVisible(page, 'citation-section-2-paragraph-1-available-files-before')
+    await waitForCitationVisible(page, 'citation-section-3-paragraph-1-available-files-before')
 
     const invalidSource = clone(integrityNote)
     invalidSource.interpretation.causal_attribution = true

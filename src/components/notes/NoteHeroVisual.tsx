@@ -95,31 +95,33 @@ function RuntimeVisual({
 
   return (
     <>
-      <text x="90" y="64" fill="hsl(var(--dash-text-secondary))" fontSize="18">INCIDENT → POLICY CHANGE</text>
-      <text x="90" y="142" fill="hsl(var(--dash-heading))" fontSize="16" fontWeight="700">MAY 18 · INCIDENT</text>
-      <text x="90" y="166" fill="hsl(var(--dash-text-secondary))" fontSize="13">Resume Round watchdog absent</text>
+      <text x="90" y="64" fill="hsl(var(--dash-text-secondary))" fontSize="18">강제로 꺼진 날과 고친 뒤의 시간 한도</text>
+      <text x="90" y="142" fill="hsl(var(--dash-heading))" fontSize="16" fontWeight="700">5월 18일 · 강제로 꺼진 실행</text>
+      <text x="90" y="166" fill="hsl(var(--dash-text-secondary))" fontSize="13">재실행 단계에 타이머가 없었음</text>
       <line x1="210" y1="205" x2={jobX} y2="205" stroke="hsl(var(--dash-border-active))" strokeWidth="4" />
       <line x1="210" y1="205" x2={incidentStepX} y2="205" stroke="#e11d48" strokeWidth="8" />
       <line x1={incidentStepX} y1="178" x2={incidentStepX} y2="232" stroke="#e11d48" strokeWidth="3" />
       <circle cx={incidentStepX} cy="205" r="9" fill="hsl(var(--dash-page))" stroke="#e11d48" strokeWidth="3" />
-      <text x={incidentStepX} y="154" fill="hsl(var(--dash-heading))" fontSize="27" textAnchor="middle" fontWeight="700">~{incident.approx_minute}</text>
-      <text x={incidentStepX - 12} y="258" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">{incident.event} · {incident.policy.step_timeout_minutes} step hard stop</text>
-      <text x={jobX + 10} y="258" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="start">{incident.policy.job_timeout_minutes} job cap</text>
+      <text x={incidentStepX} y="154" fill="hsl(var(--dash-heading))" fontSize="27" textAnchor="middle" fontWeight="700">약 {incident.approx_minute}분</text>
+      <text x="210" y="258" fill="hsl(var(--dash-text-secondary))" fontSize="13">시작</text>
+      <text x={incidentStepX - 12} y="258" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">단계 한도 {incident.policy.step_timeout_minutes}분에 걸려 강제 종료</text>
+      <text x={jobX + 10} y="258" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="start">실행 한도 {incident.policy.job_timeout_minutes}분</text>
 
-      <text x="90" y="322" fill="hsl(var(--dash-heading))" fontSize="16" fontWeight="700">AFTER MAY 20 FIX · CONDITION A</text>
-      <text x="90" y="346" fill="hsl(var(--dash-text-secondary))" fontSize="13">Resume Round watchdog enabled · step widened</text>
+      <text x="90" y="322" fill="hsl(var(--dash-heading))" fontSize="16" fontWeight="700">5월 20일에 고친 뒤</text>
+      <text x="90" y="346" fill="hsl(var(--dash-text-secondary))" fontSize="13">재실행 단계에도 타이머를 두고 단계 한도를 늘림</text>
+      <text x="210" y="420" fill="hsl(var(--dash-text-secondary))" fontSize="13">시작</text>
       <line x1="210" y1="382" x2={jobX} y2="382" stroke="hsl(var(--dash-border-active))" strokeWidth="4" />
       <line x1="210" y1="382" x2={watchdogX} y2="382" stroke="#10b981" strokeWidth="8" />
       <line x1={watchdogX} y1="382" x2={currentStepX} y2="382" stroke="#f59e0b" strokeWidth="8" />
       <line x1={currentStepX} y1="382" x2={jobX} y2="382" stroke="#e11d48" strokeWidth="8" />
       {[
-        { x: watchdogX, textX: watchdogX, value: currentPolicy.watchdog_minutes, label: 'watchdog', anchor: 'middle' as const },
-        { x: currentStepX, textX: currentStepX - 10, value: currentPolicy.step_timeout_minutes, label: 'step ceiling', anchor: 'end' as const },
-        { x: jobX, textX: jobX + 10, value: currentPolicy.job_timeout_minutes, label: 'job cap', anchor: 'start' as const },
+        { x: watchdogX, textX: watchdogX, value: currentPolicy.watchdog_minutes, label: '스스로 멈춤', anchor: 'middle' as const },
+        { x: currentStepX, textX: currentStepX - 10, value: currentPolicy.step_timeout_minutes, label: '단계 한도', anchor: 'end' as const },
+        { x: jobX, textX: jobX + 10, value: currentPolicy.job_timeout_minutes, label: '실행 한도', anchor: 'start' as const },
       ].map((marker) => (
         <g key={marker.label}>
           <circle cx={marker.x} cy="382" r="8" fill="hsl(var(--dash-page))" stroke="hsl(var(--dash-heading))" strokeWidth="3" />
-          <text x={marker.textX} y="367" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor={marker.anchor} fontWeight="700">{marker.value}</text>
+          <text x={marker.textX} y="367" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor={marker.anchor} fontWeight="700">{marker.value}분</text>
           <text x={marker.textX} y="420" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor={marker.anchor}>{marker.label}</text>
         </g>
       ))}
@@ -145,26 +147,26 @@ function IntegrityVisual({ benchmark }: { benchmark: ReadyIntegrityBenchmark }) 
   const { before, after, observedGapPctPoints } = benchmark
   return (
     <>
-      <text x="90" y="62" fill="hsl(var(--dash-text-secondary))" fontSize="18">OBSERVED GAP · MEASUREMENT RULE CHANGED</text>
+      <text x="90" y="62" fill="hsl(var(--dash-text-secondary))" fontSize="18">같은 모델, 같은 과제, 달라진 기록 규칙</text>
       <rect x="100" y="112" width="330" height="260" rx="8" fill="hsl(var(--dash-card))" stroke="#059669" strokeWidth="2" />
-      <text x="126" y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{before.shortId} · PRE-FIX SNAPSHOT</text>
+      <text x="126" y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{before.shortId} · 고치기 전</text>
       <text x="265" y="230" fill="hsl(var(--dash-heading))" fontSize="58" textAnchor="middle" fontWeight="700">{before.successRatePct.toFixed(1)}%</text>
-      <text x="265" y="270" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle">{before.successCount} / {before.totalTasks} success</text>
-      <text x="265" y="314" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="middle">determined QA fail could remain success</text>
-      <text x="265" y="340" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="middle">report date · {before.date}</text>
+      <text x="265" y="270" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle">{before.totalTasks}개 중 {before.successCount}개 성공</text>
+      <text x="265" y="314" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="middle">점검에서 떨어져도 "성공"으로 남을 수 있었음</text>
+      <text x="265" y="340" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="middle">보고서 날짜 {before.date}</text>
 
       <rect x="770" y="112" width="330" height="260" rx="8" fill="hsl(var(--dash-card))" stroke="#b45309" strokeWidth="2" />
-      <text x="796" y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{after.shortId} · POST-FIX SNAPSHOT</text>
+      <text x="796" y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{after.shortId} · 고친 뒤</text>
       <text x="935" y="230" fill="hsl(var(--dash-heading))" fontSize="58" textAnchor="middle" fontWeight="700">{after.successRatePct.toFixed(1)}%</text>
-      <text x="935" y="270" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle">{after.successCount} / {after.totalTasks} success</text>
-      <text x="935" y="314" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="middle">determined QA fail → qa_failed</text>
-      <text x="935" y="340" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="middle">report date · {after.date}</text>
+      <text x="935" y="270" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle">{after.totalTasks}개 중 {after.successCount}개 성공</text>
+      <text x="935" y="314" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="middle">점검에서 떨어지면 "점검 탈락"으로 기록</text>
+      <text x="935" y="340" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="middle">보고서 날짜 {after.date}</text>
 
       <path d="M458 235 H742" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
       <path d="M722 221 L746 235 L722 249" fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
       <text x="600" y="198" fill="hsl(var(--dash-heading))" fontSize="24" textAnchor="middle" fontWeight="700">{observedGapPctPoints.toFixed(1)}%p</text>
-      <text x="600" y="274" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">observed gap</text>
-      <text x="600" y="302" fontSize="14" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">not a causal estimate</text>
+      <text x="600" y="274" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">성공률 차이</text>
+      <text x="600" y="302" fontSize="14" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">고친 효과를 잰 값이 아님</text>
     </>
   )
 }
@@ -364,19 +366,19 @@ function MobileVisualSummary({
     const { currentPolicy, incident } = runtimeBenchmark
     return (
       <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
-        <div className="font-mono text-[11px] text-dash-text-secondary mb-5">INCIDENT → POLICY CHANGE</div>
+        <div className="text-[12px] text-dash-text-secondary mb-5">강제로 꺼진 날과 고친 뒤의 시간 한도</div>
         <div className="border-l-2 border-rose-600 pl-4 py-2">
-          <div className="font-mono text-[10px] text-rose-700 dark:text-rose-400">MAY 18 · INCIDENT</div>
-          <div className="mt-2 flex items-baseline gap-2"><span className="font-mono text-2xl font-semibold text-dash-heading">~{incident.approx_minute}</span><span className="text-xs text-dash-text-secondary">{incident.event} · {incident.policy.step_timeout_minutes}분 hard stop</span></div>
-          <div className="mt-1 text-[11px] text-dash-text-muted">Resume Round watchdog 없음 · job cap {incident.policy.job_timeout_minutes}분</div>
+          <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">5월 18일 · 강제로 꺼진 실행</div>
+          <div className="mt-2 flex items-baseline gap-2"><span className="text-2xl font-semibold text-dash-heading">약 {incident.approx_minute}분</span><span className="text-xs text-dash-text-secondary">단계 한도 {incident.policy.step_timeout_minutes}분에 걸림</span></div>
+          <div className="mt-1 text-[11px] text-dash-text-muted">재실행 단계에 타이머 없음 · 실행 한도 {incident.policy.job_timeout_minutes}분</div>
         </div>
         <div className="mt-5 border-l-2 border-emerald-600 pl-4 py-2">
-          <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">AFTER MAY 20 FIX · CONDITION A</div>
+          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">5월 20일에 고친 뒤</div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {[
-              [String(currentPolicy.watchdog_minutes), 'watchdog'],
-              [String(currentPolicy.step_timeout_minutes), 'step'],
-              [String(currentPolicy.job_timeout_minutes), 'job'],
+              [`${currentPolicy.watchdog_minutes}분`, '스스로 멈춤'],
+              [`${currentPolicy.step_timeout_minutes}분`, '단계 한도'],
+              [`${currentPolicy.job_timeout_minutes}분`, '실행 한도'],
             ].map(([value, label]) => (
               <div key={label}>
                 <div className="font-mono text-xl font-semibold text-dash-heading">{value}</div>
@@ -395,22 +397,26 @@ function MobileVisualSummary({
     return (
       <div className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
-        <div className="font-mono text-[11px] text-dash-text-secondary mb-5">SUCCESS CHANGED MEANING</div>
-        <nav className="grid grid-cols-[1fr_auto_1fr] items-center gap-3" aria-label="무결성 수정 전후 실험 상세">
-          <Link to={getExperimentHref(before.shortId)} className="border border-emerald-700/60 bg-emerald-500/10 p-4 text-center" aria-label={`${before.shortId} 실험 상세 보기`}>
+        <div className="text-[12px] text-dash-text-secondary mb-5">같은 모델, 같은 과제, 달라진 기록 규칙</div>
+        <nav className="grid grid-cols-[1fr_auto_1fr] items-center gap-3" aria-label="고치기 전과 고친 뒤의 실험 페이지">
+          <Link to={getExperimentHref(before.shortId)} className="border border-emerald-700/60 bg-emerald-500/10 px-2 py-4 text-center" aria-label={`${before.shortId} 실험 상세 보기`}>
             <div className="font-mono text-3xl font-semibold text-dash-heading">{before.successRatePct.toFixed(1)}%</div>
-            <div className="mt-2 text-xs text-dash-text-secondary">{before.shortId} · {before.successCount}/{before.totalTasks}</div>
+            <div className="mt-2 text-xs text-dash-text-secondary">{before.shortId}</div>
+            <div className="mt-1 text-xs text-dash-text-secondary">고치기 전</div>
+            <div className="mt-1 text-xs text-dash-text-secondary">{before.totalTasks}개 중 {before.successCount}개</div>
           </Link>
           <div className="text-center" aria-hidden="true">
             <div className="font-mono text-sm font-semibold text-dash-heading">{observedGapPctPoints.toFixed(1)}%p</div>
             <div className="mt-1 text-lg text-dash-text-muted">→</div>
           </div>
-          <Link to={getExperimentHref(after.shortId)} className="border border-amber-700/60 bg-amber-500/10 p-4 text-center" aria-label={`${after.shortId} 실험 상세 보기`}>
+          <Link to={getExperimentHref(after.shortId)} className="border border-amber-700/60 bg-amber-500/10 px-2 py-4 text-center" aria-label={`${after.shortId} 실험 상세 보기`}>
             <div className="font-mono text-3xl font-semibold text-dash-heading">{after.successRatePct.toFixed(1)}%</div>
-            <div className="mt-2 text-xs text-dash-text-secondary">{after.shortId} · {after.successCount}/{after.totalTasks}</div>
+            <div className="mt-2 text-xs text-dash-text-secondary">{after.shortId}</div>
+            <div className="mt-1 text-xs text-dash-text-secondary">고친 뒤</div>
+            <div className="mt-1 text-xs text-dash-text-secondary">{after.totalTasks}개 중 {after.successCount}개</div>
           </Link>
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-dash-text-secondary">관측 차이이며, 수정의 인과 효과 추정치가 아니다.</p>
+        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">두 기록의 차이일 뿐, 프로그램을 고친 효과를 잰 값이 아닙니다.</p>
       </div>
     )
   }

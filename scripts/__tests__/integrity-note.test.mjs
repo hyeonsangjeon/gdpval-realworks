@@ -141,10 +141,100 @@ test('integrity article and hero resolve from evidence without static measuremen
   assert.match(integrityHero, /after\.successRatePct/)
   assert.match(integrityHero, /observedGapPctPoints/)
   assert.doesNotMatch(integrityHero, />95\.9%<|>82\.3%<|-13\.6%p/)
+  assert.match(integrityHero, /고친 효과를 잰 값이 아님/)
   assert.match(page, /useIntegrityNote\(usesIntegrityBenchmark\)/)
   assert.match(page, /selectIntegrityNoteBenchmark\(reports, integrityNote\)/)
   assert.match(page, /resolveIntegrityArticle\(article, readyIntegrityBenchmark\)/)
   assert.match(page, /generated\/integrity-note\.json/)
+})
+
+// The thesis, the dek and the task-table counts are plain text: no data file
+// carries them. They are recounted here from the two checked-in report tables,
+// so the text and the reports cannot part ways without a failure.
+test('integrity article text names the counts the two report tables carry', async () => {
+  const [page, journal, exp013Report, exp025Report, exp013Config, exp025Config] = await Promise.all([
+    readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/data/journal.ts'),
+    readRepoFile('batch-runner/results/exp013_GPT54_reasoning_high/report/report.md'),
+    readRepoFile('batch-runner/results/exp025_GPT54_high_postfix/report/report.md'),
+    readRepoFile('batch-runner/experiments/exp013_GPT54_reasoning_high.yaml'),
+    readRepoFile('batch-runner/experiments/exp025_GPT54_high_postfix.yaml'),
+  ])
+  const parseTaskRows = (report) => {
+    const start = report.indexOf('## Task Results')
+    const table = report.slice(start, report.indexOf('\n## ', start + 1))
+    return new Map([...table.matchAll(/^\| (\d+) \| `([0-9a-f]{8})…` \|[^|]*\|[^|]*\| \S+ (\w+) \|[^|]*\|[^|]*\| ([^|]+) \|/gm)]
+      .map(([, position, id, status, qa]) => [id, { position: Number(position), status, qa: qa === '-' ? null : Number.parseInt(qa, 10) }]))
+  }
+  const march = parseTaskRows(exp013Report)
+  const may = parseTaskRows(exp025Report)
+  const withStatus = (rows, status) => [...rows].filter(([, row]) => row.status === status)
+  const article = journal.slice(
+    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
+    journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']"),
+  )
+  const prose = page.slice(page.indexOf('function resolveIntegrityArticle'), page.indexOf('function resolvePerceptionArticle'))
+
+  assert.equal(march.size, 220)
+  assert.deepEqual([...march.keys()].sort(), [...may.keys()].sort())
+
+  // The pass mark both runs were configured with.
+  for (const config of [exp013Config, exp025Config]) {
+    assert.match(config, /\n    min_score: 5\n/)
+    assert.match(config, /\n  resume_max_rounds: 2\n/)
+  }
+
+  const marchSuccess = withStatus(march, 'success')
+  const maySuccess = withStatus(may, 'success')
+  const mayQaFailed = withStatus(may, 'qa_failed')
+  const marchBelowPassMark = marchSuccess.filter(([, row]) => row.qa < 5)
+  assert.equal(marchBelowPassMark.length, 47)
+  assert.match(page, new RegExp(`const EXP013_SUCCESS_BELOW_PASS_MARK = ${marchBelowPassMark.length}\\n`))
+  assert.equal(maySuccess.filter(([, row]) => row.qa < 5).length, 0)
+  assert.equal([...marchSuccess, ...maySuccess].every(([, row]) => row.qa !== null), true)
+  assert.equal(withStatus(march, 'qa_failed').length, 0)
+  assert.equal(mayQaFailed.length, 22)
+  assert.equal(mayQaFailed.every(([id]) => march.get(id).status === 'success'), true)
+
+  assert.ok(article.includes(`3월의 ${marchSuccess.length}개에서 5월의 ${maySuccess.length}개로`))
+  assert.ok(article.includes(`3월의 "성공" ${marchSuccess.length}개에는 자체 점검에서 합격선에 못 미친 과제가 ${marchBelowPassMark.length}개`))
+  assert.ok(article.includes(`5월의 ${maySuccess.length}개에는 하나도 없습니다`))
+  assert.ok(article.includes(`"성공"으로 적힌 ${marchSuccess.length}줄 가운데 ${marchBelowPassMark.length}줄이 5점 미만`))
+  assert.ok(article.includes(`"성공" ${maySuccess.length}줄에는 5점 미만이 없고, "점검 탈락"(qa_failed)이 ${mayQaFailed.length}줄`))
+
+  // The example task: scored 2 both times, recorded two different ways.
+  assert.deepEqual(march.get('f84ea6ac'), { position: 6, status: 'success', qa: 2 })
+  assert.deepEqual(may.get('f84ea6ac'), { position: 6, status: 'qa_failed', qa: 2 })
+  assert.match(exp013Report, /`f84ea6ac…` — score 2\/10\n- Document contains placeholder entries instead of actual researched articles\./)
+  assert.match(prose, /학술 논문 다섯 편[\s\S]*2점을 줬습니다/)
+  assert.match(prose, /같은 논문 과제는 5월에도 2점을 받았고/)
+})
+
+test('integrity article keeps its limits in plain words', async () => {
+  const [page, journal] = await Promise.all([
+    readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/data/journal.ts'),
+  ])
+  const article = journal.slice(
+    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
+    journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']"),
+  )
+  const prose = page.slice(page.indexOf('function resolveIntegrityArticle'), page.indexOf('function resolvePerceptionArticle'))
+  const { note } = await loadFixture()
+
+  // Each missing identity has a Korean label, so none falls through as a code name.
+  for (const identity of note.interpretation.missing_execution_identities) {
+    assert.match(page, new RegExp(`\\n  ${identity}: '[^']+',`))
+  }
+  assert.match(prose, /missing_execution_identities\s*\.map\(/)
+  assert.match(prose, /"모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다/)
+  assert.match(prose, /이것이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다/)
+  assert.match(prose, /점수가 아예 없는 과제는 고친 뒤에도 "성공"으로 둡니다/)
+  assert.match(prose, /외부 채점을 받지 않았습니다/)
+  assert.match(article, /그 이유를 수정 하나로 돌릴 증거는 없습니다/)
+  assert.match(article, /Azure 모델만 쓴 두 실험의 비교에는 해당하지 않습니다/)
+  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.match(article, /background: \{/)
 })
 
 test('integrity source changes trigger the combined Field Notes browser gate', async () => {
@@ -168,6 +258,9 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
   const expectedIds = [
     'exp013-report',
     'exp025-report',
+    'exp013-tasks',
+    'exp025-tasks',
+    'paper-task',
     'available-files-before',
     'available-files-after',
     'qa-failed-before',
@@ -176,19 +269,22 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
     'exp025-config',
     'pr38-merge',
     'measurement-contract',
+    'grades-folder',
   ]
   const citationIds = [...citationSource.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))]
     .map((match) => match[1])
 
-  assert.equal(evidenceIds.length, 10)
+  assert.equal(evidenceIds.length, 14)
   assert.equal(new Set(evidenceIds).size, evidenceIds.length)
   assert.deepEqual([...evidenceIds].sort(), [...expectedIds].sort())
-  assert.equal(citationIds.length, 20)
+  assert.equal(citationIds.length, 37)
   assert.deepEqual([...new Set(citationIds)].sort(), [...expectedIds].sort())
   assert.equal((citationSource.match(/paragraphCitations:/g) ?? []).length, 5)
   assert.equal((citationSource.match(/calloutCitations:/g) ?? []).length, 1)
   assert.match(journal, /const INTEGRITY_SOURCE_SHA = '4371ed67b1ae4bfff5392f0d29fab7a52e1effd0'/)
   assert.match(article, /subprocess_runner\.py@2b41c06 · L244-L272/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp013_GPT54_reasoning_high\/report\/report\.md#L82-L305/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp025_GPT54_high_postfix\/report\/report\.md#L80-L303/)
   assert.match(article, /step2_run_inference\.py@4e0e43d · L1147-L1166/)
   assert.match(article, /exp013_GPT54_reasoning_high\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L33-L214/)
   assert.match(article, /exp025_GPT54_high_postfix\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L36-L217/)
