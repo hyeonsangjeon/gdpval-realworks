@@ -6,15 +6,14 @@ out or refuses, batch-run.yml's two solve steps are the only ones that take
 it, and ``install()`` refuses a run that arrives with the other one. These
 tests run all three rather than read them.
 
-No run on main is registered for gpt-6.2-astra yet, so the registration here is
-test-local, and so is the pin: every host is a fixture. Nothing reaches a model
-or the network. test_workflow_ubuntu_runner_pins.py proves that no existing
-step's environment moved.
+The registration here is test-local, exp036's entry on gpt-6.2-astra, and so is
+the pin: every host is a fixture. Nothing reaches a model or the network.
+test_workflow_ubuntu_runner_pins.py proves that no existing step's environment
+moved.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import os
 import re
@@ -23,7 +22,7 @@ import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -60,11 +59,9 @@ SOLVE_STEPS = ("Validate restored checkpoint identity", "Step 2a: Run inference 
 
 @pytest.fixture
 def registered(monkeypatch) -> controls.SolRun:
-    """exp036's entry as a gpt-6.2-astra run on a copy of 6.0's profile, with the fixture host pinned."""
-    profile = dataclasses.replace(controls.ASTRA_PROFILE, slug=MODEL)
-    monkeypatch.setattr(controls, "PROFILES", MappingProxyType({**controls.PROFILES, MODEL: profile}))
-    _patch_run(monkeypatch, model=MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
-               attempt_reserve_usd=Decimal("60"))
+    """exp036's entry as a gpt-6.2-astra run, with the fixture host pinned."""
+    _patch_run(monkeypatch, model=MODEL, booking_basis=controls.BASIS_ASTRA62_LIST_20261222,
+               attempt_reserve_usd=Decimal("48"))
     monkeypatch.setattr(controls, "EASTUS_HOST_FINGERPRINT", host_fingerprint(SECOND))
     assert controls.registry_problems() == []
     return controls.RUNS["exp036_sol_fixed5"]
@@ -268,9 +265,6 @@ def test_the_secret_reaches_the_gate_through_the_real_pieces(
         "direct-v1"]
     endpoint = resolve_endpoint_setting({"endpoint_from_route": True}, environment)
 
-    # 6.2 has no held catalog before its own pull request, so 6.0's stands in here.
-    monkeypatch.setattr(controls, "_held_catalog", lambda profile, catalog=None: (
-        controls.ASTRA_CATALOG_PATH, controls.ASTRA_CATALOG_SHA256))
     ledger, workspace = ledgers(), tmp_path / "workspace"
     workspace.mkdir()
     executor, codex_settings = _executor(ledger, _settings(model=MODEL, endpoint=endpoint))

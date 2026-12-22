@@ -312,9 +312,10 @@ def test_the_sol_profile_is_todays_constants():
     assert {run.attempt_reserve_usd for run in controls.RUNS.values()
             if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
     for run in controls.RUNS.values():
-        # Sol's runs, PR-C's two Astra runs (both approved 2026-12-18) and P2b's (approved 2026-12-19).
-        assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id else controls.SOL_MODEL), (
-            run.experiment_id)
+        # The run's name says which model it solves on.
+        assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id
+                             else controls.ASTRA62_MODEL if "_a62_" in run.experiment_id
+                             else controls.SOL_MODEL), run.experiment_id
         if run.approval is not None:
             # Each approved run registers its own profile's basis reserve; the audio sample's
             # preprocessing calls are admitted pass by pass (admit_preprocessing), not reserved here.

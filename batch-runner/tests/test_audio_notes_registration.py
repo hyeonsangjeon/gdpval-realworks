@@ -172,8 +172,9 @@ def test_each_file_is_its_sources_with_its_own_identity_and_tasks(experiment_id)
 
 def test_the_two_runs_are_approved_on_both_sides_with_the_same_ceiling():
     assert controls.registry_problems() == [] and grading.approval_problems() == []
-    assert grading.APPROVALS[-2:] == (grading.EXP057_ASTRA_NOTES3, grading.EXP058_SOL_NOTES3)
-    for name, twin in zip(SOURCES, grading.APPROVALS[-2:]):
+    # Counted from the front, so a run registered later does not move them.
+    assert grading.APPROVALS[22:24] == (grading.EXP057_ASTRA_NOTES3, grading.EXP058_SOL_NOTES3)
+    for name, twin in zip(SOURCES, grading.APPROVALS[22:24]):
         run = controls.RUNS[name]
         ceiling, budget, grading_reserve, attempt, admit = CAPS[name]
         assert (run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd, run.narrative_allowance_usd) == (

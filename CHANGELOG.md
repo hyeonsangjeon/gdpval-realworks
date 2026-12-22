@@ -13,6 +13,17 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: gpt-6.2-astra on the batch path, and its first run, registered and approved
+  (`docs/astra62-preregistration.md`). `exp060_a62_head45` solves the 45 tasks that gpt-6-astra and gpt-5.6-sol solved
+  in December (exp048's 20, then exp050's 25). It is set up as gpt-6-astra was and judged by gpt-5.6-sol at max.
+  `sol_batch_controls` books the model at its own list prices x 1.05 (`astra62_list_20261222`, read for East US) and
+  hands Codex 0.147.0 the model's own entry (`codex-0.147.0-models-astra62-1m.json`: the entry of Codex tag
+  rust-v0.169.1, with gpt-6-astra's window edit). The owner approved USD 475 = 305 solve + 170 grading on 2026-12-22;
+  a test recomputes both figures from exp048's and exp050's committed records. The run file sets `relay_max_runs: 0`:
+  each relay leg saves its work and then refuses to send the next one, so a person reads the stop rules in between.
+  `test_astra62_head45_registration.py` shows that with the workflow's own step scripts. No earlier run moves
+  (`test_registered_runs_are_unchanged.py`). The model's own Azure address is a separate change, and no part of the run
+  is sent before it is on main. The other 175 tasks and a retry run need their own registration and approval.
 - 2026-12-23: a second Azure address for the solves of gpt-6.2-astra, unused until a run is registered for that
   model. The model is deployed on another resource only, in East US, so `sol_batch_controls.SOLVE_ADDRESS_BY_MODEL`
   puts its runs there and leaves every other run on the first resource. `batch-run.yml` runs one new step for such a

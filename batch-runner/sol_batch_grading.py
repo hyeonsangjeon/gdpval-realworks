@@ -67,6 +67,10 @@ on 2026-12-22, before it ran. Its rerun adds two more, both approved on that
 day: :data:`EXP057_ASTRA_NOTES3` and :data:`EXP058_SOL_NOTES3`, three of the
 four tasks with saved listening notes in front of the prompt.
 
+gpt-6.2-astra's first run, :data:`EXP060_A62_HEAD45` (approved 2026-12-22):
+the 45 tasks of exp048 and exp050, its solve on astra62_list_20261222 and its
+judge rows on tenant_observed_20261126.
+
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
 never a diagnostic subset; and every committed grade of the pair must name a
@@ -626,6 +630,24 @@ EXP058_SOL_NOTES3 = Approval(
               " USD 80 for the solve and its grade together"),
     booking_basis=BASIS_TENANT_20261126,
 )
+#: gpt-6.2-astra's first run (docs/astra62-preregistration.md), twin of
+#: sol_batch_controls.RUNS["exp060_a62_head45"]: the 45 tasks of exp048 and
+#: exp050. USD 475 (170 grading reserve, 48 attempt reserve, admit while
+#: booked solve <= 257). Judge gpt-5.6-sol at max, as exp048's and exp050's.
+#: Approved 2026-12-22.
+EXP060_A62_HEAD45 = Approval(
+    experiment_id="exp060_a62_head45",
+    config_name="exp060_v2_sol_max",
+    ceiling_usd=Decimal("475"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-22 owner (\"보내\", 16:56 UTC): solve the 45 tasks of exp048 and exp050 on gpt-6.2-astra"
+              " and grade them; USD 475 for the solve and its grade together"),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -654,7 +676,8 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2,
                                    EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25,
                                    EXP052_ASTRA_REST88, EXP053_ASTRA_REST87, EXP054_ASTRA_AUDIO4,
-                                   EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3)
+                                   EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3,
+                                   EXP060_A62_HEAD45)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

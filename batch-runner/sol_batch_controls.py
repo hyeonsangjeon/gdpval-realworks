@@ -29,7 +29,9 @@ The Astra 220 completion adds two more, registered and approved together on
 adds exp054_astra_audio4 (approved 2026-12-21) and exp055_sol_audio4 (approval
 withdrawn 2026-12-22, never run). Its rerun, exp057_astra_notes3 and
 exp058_sol_notes3 (both approved 2026-12-22), puts saved listening notes in
-front of three tasks' prompts (:data:`LISTENING_NOTES`).
+front of three tasks' prompts (:data:`LISTENING_NOTES`). gpt-6.2-astra's first
+run, exp060_a62_head45 (approved 2026-12-22), solves the 45 tasks of exp048 and
+exp050.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -1034,6 +1036,37 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
         listening_notes=LISTENING_NOTES,
+    ),
+    # gpt-6.2-astra's first run (docs/astra62-preregistration.md): the 45
+    # tasks gpt-6-astra solved in December, exp048's 20 and then exp050's 25,
+    # set up as it was. The owner approved it on 2026-12-22 ("보내", 16:56
+    # UTC). The ask named the 45 tasks, 305 for the solve and 170 for the
+    # grade, and that every part waits. The figures, from committed records:
+    # gpt-6-astra's tokens on these 45 tasks book 136.17 at
+    # astra62_list_20261222. Five requests that are cut off, at 6.708 each
+    # (the mean of gpt-6-astra's two, be830ca0's and 61f546a8's, at the same
+    # rates), add 33.54: 169.71. x 1.5 + the 48 attempt reserve = 302.57, so
+    # 305 solve. Grading: 133.34062292 / 2,033 (what exp048's and exp050's
+    # grades booked, and the rubric items they judged) x 2,167 items x 1.15 +
+    # 2.00 = 165.45, so 170. USD 475 = 305 solve + 170 grading, and attempts
+    # start while booked solve spend <= 257. An attempt that reports no usage
+    # books 48, a 429 on its first request included, and so does each
+    # sub-agent thread: the line has room for one of them at that pace, not
+    # for two. The experiment file sets relay_max_runs 0, so every relay leg
+    # waits for a person.
+    SolRun(
+        experiment_id="exp060_a62_head45",
+        grading_config_name="exp060_v2_sol_max",
+        task_count=45,
+        ordered_task_ids_sha256="431445866c61a815b0562268ad7324d68580ecc24c1732a2c873c27eb7b0ea71",
+        approval=('owner 2026-12-22 ("보내", 16:56 UTC: the 45 tasks of exp048 and exp050 on gpt-6.2-astra,'
+                  ' USD 475 = 305 solve + 170 grading)'),
+        ceiling_usd=Decimal("475"),
+        grading_reserve_usd=Decimal("170"),
+        attempt_reserve_usd=Decimal("48"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA62_LIST_20261222,
+        model=ASTRA62_MODEL,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
