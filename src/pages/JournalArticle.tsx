@@ -42,8 +42,10 @@ import {
 import {
   getJournalArticle,
   journalArticles,
+  journalTerms,
   lensLabels,
   type JournalArticle as JournalArticleData,
+  type JournalBackground,
   type JournalEvidence,
   type JournalLens,
 } from '../data/journal'
@@ -670,6 +672,31 @@ function SuccessDataSource({ benchmark }: { benchmark: ReadySuccessBenchmark }) 
   )
 }
 
+function ArticleBackground({ background }: { background: JournalBackground }) {
+  return (
+    <section className="border-b border-dash-border" aria-labelledby="note-background-heading">
+      <div className="max-w-[760px] mx-auto px-4 md:px-6 py-10 md:py-14">
+        <h2 id="note-background-heading" className="font-journal-serif text-[22px] md:text-[26px] leading-[1.4] text-dash-heading mb-5">읽기 전에</h2>
+        <div className="space-y-4">
+          {background.paragraphs.map((paragraph) => (
+            <p key={paragraph} className="text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text">{paragraph}</p>
+          ))}
+        </div>
+        {background.terms.length > 0 && (
+          <dl className="mt-8 border-t border-dash-border divide-y divide-dash-border">
+            {background.terms.map((key) => (
+              <div key={key} className="grid gap-1 py-4 md:grid-cols-[210px_1fr] md:gap-6">
+                <dt className="text-[13px]/[1.75] font-semibold break-keep text-dash-heading">{journalTerms[key].term}</dt>
+                <dd className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary">{journalTerms[key].meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function BenchmarkDataState({ message, error }: { message: string; error?: boolean }) {
   return (
     <div className="max-w-[1080px] mx-auto px-4 md:px-6 py-8 md:py-10">
@@ -839,12 +866,14 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             <h1 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.13] tracking-normal text-balance break-keep text-dash-heading mb-6">{article.title}</h1>
             <p className="max-w-[720px] text-[15px] md:text-[17px] text-dash-text-secondary leading-[1.8] break-keep mb-7">{article.dek}</p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-dash-border text-[11px] text-dash-text-muted">
-              <span>{article.publishedAt}</span>
-              <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {article.readingMinutes}분</span>
-              <span className="inline-flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5" /> {article.relatedExperiments.length} experiments</span>
+              <span>{article.publishedAt} 작성{article.revisedAt ? ` · ${article.revisedAt} 고쳐 씀` : ''}</span>
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> 읽는 데 {article.readingMinutes}분</span>
+              <span className="inline-flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5" /> 실험 {article.relatedExperiments.length}개</span>
             </div>
           </div>
         </header>
+
+        {article.background && <ArticleBackground background={article.background} />}
 
         {article.hero && (!usesReportBenchmark || benchmarkReady) && (
           <NoteHeroVisual
@@ -902,14 +931,9 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         )}
 
         {citationsReady && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
-          {readyPromptBenchmark && <BenchmarkDataSource rows={readyPromptBenchmark.rows} generated={generated} />}
-          {readyRuntimeBenchmark && <RuntimeDataSource benchmark={readyRuntimeBenchmark} />}
-          {readyIntegrityBenchmark && <IntegrityDataSource benchmark={readyIntegrityBenchmark} />}
-          {readyPerceptionBenchmark && <PerceptionDataSource benchmark={readyPerceptionBenchmark} />}
-          {readySuccessBenchmark && <SuccessDataSource benchmark={readySuccessBenchmark} />}
           <div className="mb-14 md:mb-16">
             <div className="flex items-center gap-3 mb-4" aria-hidden="true">
-              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">THESIS</span>
+              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">한 줄 요약</span>
               <span className="h-px w-10 bg-emerald-500/40" />
             </div>
             <blockquote className="border-l-2 border-emerald-500 pl-4 md:pl-7 py-1 font-journal-serif text-[19px] md:text-[25px] leading-[1.75] md:leading-[1.65] tracking-normal text-pretty break-keep text-dash-heading">
@@ -1064,6 +1088,13 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   </div>
                 </div>
               )})}
+            </div>
+            <div className="mt-10">
+              {readyPromptBenchmark && <BenchmarkDataSource rows={readyPromptBenchmark.rows} generated={generated} />}
+              {readyRuntimeBenchmark && <RuntimeDataSource benchmark={readyRuntimeBenchmark} />}
+              {readyIntegrityBenchmark && <IntegrityDataSource benchmark={readyIntegrityBenchmark} />}
+              {readyPerceptionBenchmark && <PerceptionDataSource benchmark={readyPerceptionBenchmark} />}
+              {readySuccessBenchmark && <SuccessDataSource benchmark={readySuccessBenchmark} />}
             </div>
           </section>
 

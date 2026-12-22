@@ -24,6 +24,62 @@ export interface JournalSection {
   benchmarkNarrative?: 'prompt-complexity-results' | 'runtime-incident' | 'runtime-policy' | 'runtime-results' | 'integrity-observation' | 'integrity-available-files' | 'integrity-qa-failed' | 'integrity-comparison' | 'integrity-decision' | 'perception-baseline' | 'perception-audio' | 'perception-sandbox' | 'perception-results' | 'perception-failure' | 'perception-decision' | 'success-expectation' | 'success-status' | 'success-workbook' | 'success-briefing' | 'success-interpretation' | 'success-decision'
 }
 
+/**
+ * Terms every note may need, defined once so that no two notes explain the
+ * same word differently. An article lists the keys its reader needs in
+ * `background.terms`; the page prints them under "읽기 전에".
+ */
+export const journalTerms = {
+  gdpval: {
+    term: 'GDPval',
+    meaning: 'OpenAI가 공개한 실제 업무 과제 모음입니다. 공개된 과제는 220개이고, 9개 산업의 44개 직업에서 나왔습니다. 과제마다 업무 지시와 참고 파일이 있고, AI는 엑셀, 문서, 발표 자료 같은 결과 파일을 만들어 내야 합니다.',
+  },
+  experiment: {
+    term: '실험 번호 (exp003, exp026 …)',
+    meaning: '모델, 지시문, 실행 환경을 한 가지로 정해 놓고 과제를 처음부터 끝까지 돌린 실행 한 번에 붙인 이름입니다.',
+  },
+  successRate: {
+    term: '성공률',
+    meaning: '우리 실행 프로그램이 "성공"으로 기록한 과제의 비율입니다. 결과물이 좋다는 뜻은 아닙니다.',
+  },
+  selfQa: {
+    term: '자체 점검 점수 (Self-QA)',
+    meaning: '결과물을 만든 바로 그 모델에게 다시 보여 주고 10점 만점으로 매기게 한 점수입니다. 다른 사람이나 다른 모델이 채점한 점수가 아닙니다.',
+  },
+  prompt: {
+    term: '프롬프트',
+    meaning: '모델에게 주는 업무 지시문입니다.',
+  },
+  subprocess: {
+    term: '직접 실행 (subprocess)',
+    meaning: '모델이 써 준 파이썬 코드를 우리 실행 서버에서 별도 프로그램으로 바로 돌리는 방식입니다.',
+  },
+  codeInterpreter: {
+    term: '코드 인터프리터 (code interpreter)',
+    meaning: 'Azure가 준비해 둔 실행 환경 안에서 모델이 코드를 돌리는 방식입니다. 환경은 Azure가 관리합니다.',
+  },
+  sandbox: {
+    term: '샌드박스 (sandbox)',
+    meaning: '필요한 도구를 미리 넣어 둔 격리된 실행 공간입니다. 이 프로젝트에서는 Docker 컨테이너로 만들었습니다.',
+  },
+  resumeRound: {
+    term: '재실행 회차 (resume round)',
+    meaning: '한 번 다 돌린 뒤에 끝내지 못한 과제만 모아 다시 돌리는 단계입니다.',
+  },
+  reasoning: {
+    term: '추론 강도 (reasoning effort)',
+    meaning: '모델이 답하기 전에 얼마나 오래 생각하게 할지 정하는 설정입니다.',
+  },
+} as const
+
+export type JournalTermKey = keyof typeof journalTerms
+
+/** What a reader who has never seen this project needs before the first number. */
+export interface JournalBackground {
+  paragraphs: string[]
+  terms: JournalTermKey[]
+}
+
 export interface JournalEvidence {
   id?: string
   label: string
@@ -78,7 +134,10 @@ export interface JournalArticle {
   thesis: string
   thesisCitations?: string[]
   lens: JournalLens
+  background?: JournalBackground
   publishedAt: string
+  /** The day the text was last rewritten. The measurements keep their own dates. */
+  revisedAt?: string
   period: string
   readingMinutes: number
   relatedExperiments: string[]
