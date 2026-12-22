@@ -375,7 +375,7 @@ def test_astra_provider_settings_refuse_drift(fixed_auth, changes):
         controls.SolLongContextProviderSettings.from_settings(_astra_settings(**changes))
 
 
-@pytest.mark.parametrize("model", ["gpt-6.2-astra", "gpt-6-astra-2026-09-03", "GPT-6-ASTRA", "gpt-5.4"])
+@pytest.mark.parametrize("model", ["gpt-6.3-astra", "gpt-6-astra-2026-09-03", "GPT-6-ASTRA", "gpt-5.4"])
 def test_provider_settings_for_a_model_without_an_exact_profile_refuse(fixed_auth, model):
     with pytest.raises(controls.SolLongContextRefused, match="^sol_batch_request_drift$"):
         controls.SolLongContextProviderSettings.from_settings(_settings(model=model))
