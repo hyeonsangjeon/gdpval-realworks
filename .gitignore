@@ -72,6 +72,9 @@ batch-runner/scripts/*
 # *recorded outcomes* reclassify to; this one places the calls that produce the
 # response bodies nobody stored, which is the only way to see why they failed.
 !batch-runner/scripts/diagnose_audio_format_failure.py
+# Run by .github/workflows/audio-listening-probe.yml, in the free job as well as
+# the paid one: ten questions to the audio model before another audio solve.
+!batch-runner/scripts/probe_audio_listening.py
 !batch-runner/scripts/build_speech_verification_set.py
 !batch-runner/scripts/check_dev_host_migration_triggers.py
 !batch-runner/scripts/analyze_required_item_definition.py

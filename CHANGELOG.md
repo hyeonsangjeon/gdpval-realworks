@@ -13,6 +13,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-22: the audio sample's inputs (`docs/astra-preregistration-amendment-11.md`). gpt-audio-1.5 refused three of
+  the seven files exp054 sent. All three are cut off at 33,554,432 bytes in `openai/gdpval` itself, with a header that
+  promises more. `batch-runner/audio_listening_copies.py` writes small MP3 copies of what the files really hold.
+  `batch-runner/scripts/probe_audio_listening.py` with `.github/workflows/audio-listening-probe.yml` asks
+  gpt-audio-1.5 about them once, in at most ten requests: which of five numbered clips is which, with five silent
+  clips as the control. exp055 is held until the owner decides on a rerun.
 - 2026-12-22: `batch-runner/ghcp_ahp_dns_check.py`, a $0 check of why host names do not resolve in the network-on
   Codex sandbox (exp044, exp046), and its 15 machine records in `batch-runner/docs/ghcp_dns_check_20261222/`. On 14 of
   15 GitHub-hosted `ubuntu-24.04` machines `/etc/resolv.conf` is a symlink into `/run`, which the sandbox does not
