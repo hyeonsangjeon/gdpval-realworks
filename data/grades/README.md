@@ -70,13 +70,14 @@ Check D of `scripts/check-grading-analysis.mjs` (`KNOWN_SUBFOLDERS`) warns on a 
 
 - Holds: the parts list of a composed card. Today one file, `exp042_sol_full220.json`: the four
   Sol stage grades (exp037, exp039, exp040, exp041) read as one 220-task card.
-- Written by: `scripts/compose_sol220_report.py` (line 69).
+- Written by: `scripts/compose_full220.py`, from the names of the runs. exp042's file names
+  `scripts/compose_sol220_report.py`, which hands it exp042's runs and the bytes they were pinned to.
 - Read by: `aggregate-grades.mjs` (`readCompositeSpecs`, `composeGrades`). The build stops if a
   part is missing, changed or unpublished. The dashboard shows the composed card.
   `COMPOSED_PART_GRADE_IDS` in `src/lib/officialExperimentScope.js` lists the same stems.
-- Pinned by: `scripts/__tests__/a-measurement-made-of-four-runs-is-not-one-run.test.mjs:47`,
-  `scripts/__tests__/test_compose_sol220_report.py:32`,
-  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py:70`.
+- Pinned by: `scripts/__tests__/a-measurement-made-of-four-runs-is-not-one-run.test.mjs`,
+  `scripts/__tests__/test_compose_full220.py`, `scripts/__tests__/test_compose_sol220_report.py` and
+  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py`.
 
 ### `_diagnostic/`
 

@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: `scripts/compose_full220.py` composes one dashboard entry for a model's 220 tasks from the names of the
+  runs that solved them: the first attempts, the one retry run and the record that holds their readouts. Task lists,
+  models and grading configs come from `sol_batch_controls.RUNS`, dataset revisions from the grades. It refuses, naming
+  every problem at once, a run without exactly one final grade, a grade by another judge or under another config, a
+  task list that is not the registered one, first attempts that do not hold each of the 220 tasks once, a readout that
+  no longer matches its grades, and a retry that leaves out a task it should take. `scripts/compose_sol220_report.py`
+  is now that builder with exp042's pins; exp042's two files come out byte for byte as they were.
 - 2026-12-23: gpt-6.2-astra on the batch path, and its first run, registered and approved
   (`docs/astra62-preregistration.md`). `exp060_a62_head45` solves the 45 tasks that gpt-6-astra and gpt-5.6-sol solved
   in December (exp048's 20, then exp050's 25). It is set up as gpt-6-astra was and judged by gpt-5.6-sol at max.
