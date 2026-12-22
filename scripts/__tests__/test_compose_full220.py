@@ -9,6 +9,7 @@ the entry says, and every set of runs the builder must refuse.
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import shutil
 from fractions import Fraction
@@ -36,7 +37,7 @@ def made(tmp_path_factory) -> Path:
     root = tree.build(tmp_path_factory.mktemp("astra220"), builder)
     with pytest.MonkeyPatch.context() as monkeypatch:
         tree.register(monkeypatch, builder, tree.retried_tasks(tree.LOST))
-        tree.write_readouts(root, builder)
+        builder.write_readouts(ASTRA, root)
     return root
 
 
@@ -343,7 +344,7 @@ def test_a_missing_run_leaves_tasks_out_and_a_double_task_is_refused(changed, mo
 
 def test_the_readouts_must_be_of_these_grades_and_marked_by_one_grader(changed):
     (changed / tree.RECORD / "with_retry.json").rename(changed / "kept.json")
-    assert "with_retry.json is missing: run scripts/sol_stage_readout.py" in refusal(changed)
+    assert "with_retry.json is missing: --readouts writes it" in refusal(changed)
     (changed / "kept.json").rename(changed / tree.RECORD / "with_retry.json")
     # A grade that moved after the readout was made.
     edit(grade(changed, "exp048_astra_head20"), lambda value: value["tasks"][0].update(pct=12.5))
@@ -357,7 +358,7 @@ def test_the_retry_takes_every_azure_loss_and_nothing_else(tmp_path, monkeypatch
     # One loss left out of the retry round would read as the model's own zero.
     root = tree.build(tmp_path / "short", builder, retried=tree.retried_tasks(tree.LOST)[1:])
     tree.register(monkeypatch, builder, tree.retried_tasks(tree.LOST)[1:])
-    tree.write_readouts(root, builder)
+    builder.write_readouts(ASTRA, root)
     assert refusal(root) == ("exp056_astra_retry does not retry 1 of the 4 tasks it should: "
                              "be830ca0-b352-4658-a5bd-57139d6780ba (exp048_astra_head20, infrastructure)")
     # A turn that reached our own 30-minute limit is a zero, and no retry may take it: the readout says so first.
@@ -365,7 +366,7 @@ def test_the_retry_takes_every_azure_loss_and_nothing_else(tmp_path, monkeypatch
     root = tree.build(tmp_path / "limit", builder, retried=tasks)
     tree.register(monkeypatch, builder, tasks)
     with pytest.raises(SystemExit, match="exp052_astra_rest88's d025a41c-.* is turn_timeout"):
-        tree.write_readouts(root, builder)
+        builder.write_readouts(ASTRA, root)
 
 
 def test_the_command_writes_the_two_files_and_asks_for_all_of_its_names(made, tmp_path, capsys):
@@ -381,6 +382,71 @@ def test_the_command_writes_the_two_files_and_asks_for_all_of_its_names(made, tm
     printed = capsys.readouterr().out
     assert "with the retry 213 of 220" in printed
     assert "booked for solving: USD 1,064.00 on astra_list_20261216" in printed
+    with pytest.raises(SystemExit, match="is composed with its retry run, and none is named"):
+        builder.main([ASTRA.composed_id, "--first", *tree.FIRST, "--record", tree.RECORD, "--repo-root", str(root)])
     with pytest.raises(SystemExit):
-        builder.main([ASTRA.composed_id, "--first", *tree.FIRST, "--record", tree.RECORD])
-    assert "name the entry, --first, --retry and --record, or pass --check" in capsys.readouterr().err
+        builder.main([ASTRA.composed_id, "--record", tree.RECORD])
+    assert "name the entry, --first and --record, or pass --check" in capsys.readouterr().err
+
+
+# -- the steps around it -----------------------------------------------------------
+
+
+def test_the_first_attempts_alone_give_the_retry_rounds_task_list(changed, capsys):
+    before = builder.Composition(ASTRA.composed_id, ASTRA.first_attempt, None, ASTRA.record)
+    for name in builder.READOUTS:
+        (changed / tree.RECORD / name).unlink()
+    argv = [ASTRA.composed_id, "--first", *tree.FIRST, "--record", tree.RECORD, "--repo-root", str(changed)]
+    assert builder.main([*argv, "--readouts"]) == 0
+    assert (changed / tree.RECORD / "first_attempt.json").is_file()
+    assert not (changed / tree.RECORD / "with_retry.json").exists()
+    capsys.readouterr()
+    assert builder.main([*argv, "--retry-list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    controls = builder._readout_tool()._batch_runner_module("sol_batch_controls")
+    tasks = tree.retried_tasks(tree.LOST)
+    assert lines[1] == f"# ordered_task_ids_sha256 {controls.ordered_task_ids_sha256(tasks)}"
+    assert [line.split('"')[1] for line in lines if line.startswith("      - ")] == tasks
+    assert lines[2] == f'      - "{tasks[0]}"  # exp048_astra_head20: infrastructure (transport_error)'
+    # The turn that reached our own limit, and the content filter's stop, are not on it.
+    assert not any("d025a41c" in line or "74d6e8b0" in line for line in lines)
+    assert lines[-1].startswith("# exp053_astra_rest87: ") and lines[-1].endswith(" of its 830.0 committed")
+    assert before.runs == tree.FIRST
+
+
+def test_each_report_is_fetched_at_the_revision_its_final_grade_names(changed, monkeypatch, capsys):
+    asked = []
+
+    def urlopen(request, timeout):
+        asked.append(request.full_url)
+        return io.BytesIO(b'{"meta": {}}')
+
+    monkeypatch.setattr(builder.urllib.request, "urlopen", urlopen)
+    argv = [ASTRA.composed_id, "--first", *tree.FIRST, "--retry", tree.RETRY, "--record", "new", "--repo-root",
+            str(changed), "--fetch"]
+    assert builder.main(argv) == 0
+    hub = "https://huggingface.co/datasets/HyeonSang"
+    assert asked == [f"{hub}/{run}/resolve/{tree.RUNS[run].revision}/self_report.json"
+                     for run in (*tree.FIRST, tree.RETRY)]
+    assert sorted(path.name for path in (changed / "new/self_reports").iterdir()) == sorted(
+        f"{run}.self_report.json" for run in (*tree.FIRST, tree.RETRY))
+    # A copy that is already there is kept, and one that differs is never overwritten.
+    assert builder.main(argv) == 0
+    (changed / "new/self_reports/exp050_astra_ext25.self_report.json").write_text("{}", "utf-8")
+    assert builder.main(argv) == 1
+    assert "refusing to overwrite" in capsys.readouterr().err
+    # Nothing is asked for while a grade is partial.
+    asked.clear()
+    edit(grade(changed, "exp053_astra_rest87"), lambda value: value.update(run_status="partial"))
+    with pytest.raises(SystemExit, match="exp053_astra_rest87: its grade is partial"):
+        builder.main(argv)
+    assert asked == []
+
+
+def test_the_parts_are_printed_as_the_dashboards_hide_list_holds_them(capsys):
+    assert builder.main([SOL.composed_id, "--scope"]) == 0
+    scope = (REPO_ROOT / "src/lib/officialExperimentScope.js").read_text("utf-8")
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 4 and all(line in scope for line in lines)
+    with pytest.raises(SystemExit, match="exp990_nothing.json is not there yet: compose the entry first"):
+        builder.main(["exp990_nothing", "--scope"])

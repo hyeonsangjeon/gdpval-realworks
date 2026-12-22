@@ -13,6 +13,10 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: `scripts/compose_full220.py` takes the steps around a composition from the same run names: `--fetch`
+  copies each run's `self_report.json` at the revision its final grade names, `--readouts` writes the record's two
+  readouts, `--retry-list` prints the tasks one retry round should take, ready for an experiment file, and `--scope`
+  prints the parts as `src/lib/officialExperimentScope.js` lists them.
 - 2026-12-23: a composed entry made by `scripts/compose_full220.py` carries what a reader needs to not misread it
   (`meta.composition`, schema `composed-report-v2`). It names the judge, gives what the runs booked for solving and for
   judging, each on its own basis and never one sum, and names the tasks judged partly by ear through gpt-audio-1.5.

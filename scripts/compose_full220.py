@@ -17,6 +17,11 @@ attempts and the one retry run, and writes two files:
 
     python -I scripts/compose_full220.py --check   # rebuild every committed composite, write nothing
 
+The same names take the steps around it: ``--fetch`` copies the runs' reports
+into the record, ``--readouts`` writes its two readouts, ``--retry-list``
+prints the tasks the retry run should take, and ``--scope`` prints the lines
+that fold the parts' own cards into the composed one.
+
 Everything else about a run is read from what is already published: its task
 list, model and grading config from ``sol_batch_controls.RUNS``, its grade
 from ``data/grades/``, its dataset revision from that grade, and its rows from
@@ -62,12 +67,15 @@ and record why.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib
 import importlib.util
+import io
 import json
 import re
 import sys
+import urllib.request
 from collections import Counter, defaultdict
 from dataclasses import dataclass, fields
 from fractions import Fraction
@@ -118,7 +126,8 @@ class Composition:
 
     composed_id: str
     first_attempt: tuple[str, ...]
-    retry: str
+    #: None only while the retry round is still to come; two files are composed with it.
+    retry: str | None
     #: The record's folder, from the repository root; its narrative is ``<record>.md``.
     record: str
     #: The script the two files name as their builder.
@@ -131,7 +140,7 @@ class Composition:
 
     @property
     def runs(self) -> tuple[str, ...]:
-        return (*self.first_attempt, self.retry)
+        return (*self.first_attempt, *([] if self.retry is None else [self.retry]))
 
     @property
     def inputs(self) -> str:
@@ -264,26 +273,30 @@ def _task_list_problems(what: str, run: Any, tasks: list[str]) -> list[str]:
     return []
 
 
-def _read_run(name: str, role: str, repo_root: Path, inputs_dir: Path) -> tuple[Run | None, list[str]]:
-    """One run's part, report and grade, or what is missing or wrong about them."""
-    readout = _readout_tool()
-    controls = readout._batch_runner_module("sol_batch_controls")
+def _read_grade(name: str, repo_root: Path) -> tuple[Any, Path | None, bytes, list[str]]:
+    """(registry entry, path, bytes, problems) of one run's only grade in data/grades."""
+    controls = _readout_tool()._batch_runner_module("sol_batch_controls")
     run = controls.registered_run(name)
     if run is None:
-        return None, ["it is not registered in sol_batch_controls.RUNS"]
-    model = getattr(controls.profile_for_model(run.model), "slug", run.model)
+        return None, None, b"", ["it is not registered in sol_batch_controls.RUNS"]
     paths = sorted((repo_root / GRADES).glob(f"{name}__*.json"))
     if len(paths) != 1:
-        return None, ["it has no grade in data/grades" if not paths else
-                      f"it has {len(paths)} grades in data/grades, and a composition reads one: "
-                      + ", ".join(path.name for path in paths)]
-    grade_path = paths[0]
-    grade_bytes = grade_path.read_bytes()
-    grade = json.loads(grade_bytes)
-    problems = _grade_problems(run, model, grade, grade_path)
+        return run, None, b"", ["it has no grade in data/grades" if not paths else
+                                f"it has {len(paths)} grades in data/grades, and a composition reads one: "
+                                + ", ".join(path.name for path in paths)]
+    raw = paths[0].read_bytes()
+    model = getattr(controls.profile_for_model(run.model), "slug", run.model)
+    return run, paths[0], raw, _grade_problems(run, model, json.loads(raw), paths[0])
+
+
+def _read_run(name: str, role: str, repo_root: Path, inputs_dir: Path) -> tuple[Run | None, list[str]]:
+    """One run's part, report and grade, or what is missing or wrong about them."""
+    run, grade_path, grade_bytes, problems = _read_grade(name, repo_root)
+    if grade_path is None:
+        return None, problems
     report_path = inputs_dir / f"{name}.self_report.json"
     if not report_path.is_file():
-        return None, problems + [f"its self_report.json is not in {inputs_dir}"]
+        return None, problems + [f"its self_report.json is not in {inputs_dir} (--fetch gets it)"]
     report_bytes = report_path.read_bytes()
     report = json.loads(report_bytes)
     meta = report.get("meta") or {}
@@ -295,6 +308,7 @@ def _read_run(name: str, role: str, repo_root: Path, inputs_dir: Path) -> tuple[
     problems += _task_list_problems("its self_report.json", run, rows)
     if problems:
         return None, problems
+    grade = json.loads(grade_bytes)
     part = Part(name, role, grade["source_inference_revision"], _sha256(report_bytes), grade_path.stem,
                 _sha256(grade_bytes))
     return Run(part, report, grade), []
@@ -376,7 +390,7 @@ def read_readouts(composition: Composition, repo_root: Path = REPO_ROOT,
     for index, name in enumerate(READOUTS):
         path = Path(repo_root) / composition.record / name
         if not path.is_file():
-            raise SystemExit(f"{path} is missing: run scripts/sol_stage_readout.py over the same runs first")
+            raise SystemExit(f"{path} is missing: --readouts writes it with scripts/sol_stage_readout.py")
         raw = path.read_bytes()
         if sha256 is not None and _sha256(raw) != sha256[index]:
             _refuse(f"{path} sha256", sha256[index], _sha256(raw))
@@ -857,6 +871,8 @@ def compose(composition: Composition, repo_root: Path = REPO_ROOT, inputs_dir: P
             pins: tuple[Part, ...] = (), readout_sha256: tuple[str, str] | None = None) -> tuple[bytes, bytes]:
     """(payload bytes, grade spec bytes), deterministic: no timestamp, order fixed by the runs and their lists."""
     repo_root = Path(repo_root)
+    if composition.retry is None:
+        raise SystemExit(f"{composition.composed_id} is composed with its retry run, and none is named")
     runs = load(composition, repo_root, inputs_dir, pins)
     parts = tuple(run.part for run in runs.values())
     reports = {name: run.report for name, run in runs.items()}
@@ -997,6 +1013,101 @@ def compose(composition: Composition, repo_root: Path = REPO_ROOT, inputs_dir: P
     return serialize(payload), serialize(spec)
 
 
+# --------------------------------------------------------------------------- the steps around it
+
+def fetch(wanted: list[tuple[str, str, str | None]], inputs_dir: Path) -> int:
+    """Public GET of each (run, dataset revision, known sha256 or None)'s self_report.json; never overwrites."""
+    inputs_dir.mkdir(parents=True, exist_ok=True)
+    for name, revision, sha256 in wanted:
+        target = inputs_dir / f"{name}.self_report.json"
+        url = f"https://huggingface.co/datasets/{HF_USER}/{name}/resolve/{revision}/self_report.json"
+        request = urllib.request.Request(url, headers={"User-Agent": "gdpval-realworks-compose/1"})
+        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - fixed https host
+            body = response.read()
+        digest = _sha256(body)
+        if sha256 is not None and digest != sha256:
+            print(f"{url}: sha256 {digest}, expected {sha256}", file=sys.stderr)
+            return 1
+        if target.exists():
+            if target.read_bytes() != body:
+                print(f"{target} exists and differs from {url}; refusing to overwrite", file=sys.stderr)
+                return 1
+            print(f"= {target} (already that file)")
+            continue
+        target.write_bytes(body)
+        print(f"+ {target} ({len(body)} bytes, sha256 {digest})")
+    return 0
+
+
+def graded_revisions(composition: Composition, repo_root: Path) -> list[tuple[str, str, str | None]]:
+    """What ``fetch`` needs for each run: the dataset revision its final grade names."""
+    wanted, problems = [], []
+    for name in composition.runs:
+        _run, path, raw, found = _read_grade(name, repo_root)
+        problems += [f"  - {name}: {problem}" for problem in found]
+        if path is not None:
+            wanted.append((name, str(json.loads(raw).get("source_inference_revision")), None))
+    if problems:
+        raise SystemExit("not every run has its final grade:\n" + "\n".join(problems))
+    return wanted
+
+
+def write_readouts(composition: Composition, repo_root: Path) -> list[Path]:
+    """The record's readouts, by scripts/sol_stage_readout.py over these runs; first_attempt.json alone without a retry.
+
+    A run's committed controls records go in with it, so the readout can count
+    its tokens and served-model notifications.
+    """
+    tool = _readout_tool()
+    runs = load(composition, repo_root)
+    written = []
+    for name, names in zip(READOUTS, (composition.first_attempt, composition.runs)):
+        if name == READOUTS[1] and composition.retry is None:
+            break
+        out = repo_root / composition.record / name
+        argv = ["--repo-root", str(repo_root), "--denominator", str(len(json.loads(
+            (repo_root / CATALOG).read_text(encoding="utf-8"))["tasks"])), "--json", str(out)]
+        for run in names:
+            argv += ["--stage", run, str(repo_root / GRADES / f"{runs[run].part.grade_id}.json"),
+                     str(repo_root / composition.inputs / f"{run}.self_report.json")]
+            for record in controls_records(run, repo_root):
+                argv += ["--controls-record", run, str(record)]
+        if name == READOUTS[1]:
+            argv += ["--retry-stage", composition.retry]
+        # The tool also prints its summary, which is in the file.
+        with contextlib.redirect_stdout(io.StringIO()):
+            tool.main(argv)
+        written.append(out)
+    return written
+
+
+def retry_list(composition: Composition, repo_root: Path) -> str:
+    """The tasks one retry round should take, from first_attempt.json: ready for an experiment file's task_ids."""
+    tool = _readout_tool()
+    readout = json.loads((repo_root / composition.record / READOUTS[0]).read_text(encoding="utf-8"))
+    catalog = json.loads((repo_root / CATALOG).read_text(encoding="utf-8"))["tasks"]
+    items = {task["task_id"]: task["rubric_item_count"] for task in catalog}
+    lost = [task for task in readout["tasks"] if task["cause"] in tool.RETRY_REPLACES]
+    ids = [task["task_id"] for task in lost]
+    controls = tool._batch_runner_module("sol_batch_controls")
+    lines = [f"# {len(ids)} tasks, {sum(items[task] for task in ids):,} catalogue rubric items",
+             f"# ordered_task_ids_sha256 {controls.ordered_task_ids_sha256(ids)}"]
+    lines += [f'      - "{task["task_id"]}"  # {task["stage"]}: {task["cause"]} ({task["error_category"]})'
+              for task in lost]
+    lines += [f"# {stage['stage']}: {stage['committed_usd']} of its {stage['ceiling_usd']} committed"
+              for stage in readout["summary"]["stages"]]
+    return "\n".join(lines)
+
+
+def scope_lines(composed_id: str, repo_root: Path) -> str:
+    """The composed card's parts as COMPOSED_PART_GRADE_IDS in src/lib/officialExperimentScope.js lists them."""
+    path = repo_root / SPECS / f"{composed_id}.json"
+    if not path.is_file():
+        raise SystemExit(f"{path} is not there yet: compose the entry first")
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    return "\n".join(f"  ['{part['grade_id']}', '{composed_id}']," for part in spec["parts"])
+
+
 # --------------------------------------------------------------------------- CLI
 
 def _first_difference(mine: bytes, theirs: bytes) -> str:
@@ -1102,10 +1213,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare-with", metavar="ID", help="a committed composite to set the entry beside")
     parser.add_argument("--drift-from", metavar="FILE",
                         help="with --compare-with: the readout that measured the judge's drift between the two")
-    parser.add_argument("--check", action="store_true",
-                        help="rebuild the committed composites (or the one named) from their own run names and "
-                             "compare; write nothing")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
+    steps = parser.add_mutually_exclusive_group()
+    steps.add_argument("--fetch", action="store_true",
+                       help="first: copy each run's self_report.json, at the revision its grade names, into the record "
+                            "(public GET)")
+    steps.add_argument("--readouts", action="store_true",
+                       help="then: write the record's readouts; without --retry, first_attempt.json alone")
+    steps.add_argument("--retry-list", action="store_true",
+                       help="before the retry run exists: print the tasks it should take, from first_attempt.json")
+    steps.add_argument("--scope", action="store_true",
+                       help="after: print the parts as src/lib/officialExperimentScope.js lists them")
+    steps.add_argument("--check", action="store_true",
+                       help="rebuild the committed composites (or the one named) from their own run names and "
+                            "compare; write nothing")
     args = parser.parse_args(argv)
     repo_root = args.repo_root
     if args.check:
@@ -1117,12 +1238,26 @@ def main(argv: list[str] | None = None) -> int:
         plans = [committed(path, repo_root) for path in specs]
         return max(check(repo_root, tuple(zip((plan.payload, plan.grade_spec), compose(plan, repo_root))))
                    for plan in plans)
-    if not (args.composed_id and args.first and args.retry and args.record):
-        parser.error("name the entry, --first, --retry and --record, or pass --check")
+    if args.scope:
+        if not args.composed_id:
+            parser.error("--scope names the entry")
+        print(scope_lines(args.composed_id, repo_root))
+        return 0
+    if not (args.composed_id and args.first and args.record):
+        parser.error("name the entry, --first and --record, or pass --check")
     if args.drift_from and not args.compare_with:
         parser.error("--drift-from goes with --compare-with")
     plan = Composition(args.composed_id, tuple(args.first), args.retry, args.record.rstrip("/"),
                        compare_with=args.compare_with, drift_from=args.drift_from)
+    if args.fetch:
+        return fetch(graded_revisions(plan, repo_root), repo_root / plan.inputs)
+    if args.readouts:
+        for path in write_readouts(plan, repo_root):
+            print(f"+ {path}")
+        return 0
+    if args.retry_list:
+        print(retry_list(plan, repo_root))
+        return 0
     outputs = compose(plan, repo_root)
     write(repo_root, tuple(zip((plan.payload, plan.grade_spec), outputs)))
     print(describe(json.loads(outputs[0])["meta"]))

@@ -209,7 +209,7 @@ def build(root: Path, builder, *, lost: dict[str, dict[str, tuple[str, int]]] | 
           retried: list[str] | None = None) -> Path:
     """The tree: five runs' grades, journals and reports, and the committed Sol 220 beside them.
 
-    Write the two readouts next, with the runs registered (``register``).
+    The builder's ``write_readouts`` comes next, with the retry run registered (``register``).
     """
     controls = builder._readout_tool()._batch_runner_module("sol_batch_controls")
     lost = lost_by_default() if lost is None else lost
@@ -254,14 +254,3 @@ def register(monkeypatch, builder, tasks: list[str]) -> None:
         entry for entry in grading.APPROVALS if entry.experiment_id != RETRY) + (twin,))
     monkeypatch.setattr(readout._batch_runner_module("step8_grade"), "compute_grader_source_hash",
                         lambda relative, config, batch_root=None: SOURCE_HASH)
-
-
-def write_readouts(root: Path, builder, retried: bool = True) -> None:
-    """first_attempt.json and with_retry.json, by scripts/sol_stage_readout.py over the tree's runs."""
-    readout = builder._readout_tool()
-    for name in ("first_attempt", "with_retry") if retried else ("first_attempt",):
-        argv = ["--repo-root", str(root), "--denominator", "220", "--json", str(root / RECORD / f"{name}.json")]
-        for run in (*FIRST, RETRY) if name == "with_retry" else FIRST:
-            argv += ["--stage", run, str(root / "data/grades" / grade_name(run)),
-                     str(root / RECORD / "self_reports" / f"{run}.self_report.json")]
-        readout.main(argv + (["--retry-stage", RETRY] if name == "with_retry" else []))

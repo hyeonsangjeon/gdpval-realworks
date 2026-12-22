@@ -26,7 +26,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import sys
-import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -104,31 +103,6 @@ def compose(repo_root: Path = REPO_ROOT, inputs_dir: Path | None = None) -> tupl
     return FULL220.compose(COMPOSITION, repo_root, inputs_dir, PARTS, READOUT_SHA256)
 
 
-def fetch(inputs_dir: Path) -> int:
-    """Public GET of each part's self_report.json at its pinned revision; never overwrites."""
-    inputs_dir.mkdir(parents=True, exist_ok=True)
-    for part in PARTS:
-        target = inputs_dir / f"{part.experiment_id}.self_report.json"
-        url = (f"https://huggingface.co/datasets/{FULL220.HF_USER}/{part.experiment_id}/resolve/"
-               f"{part.revision}/self_report.json")
-        request = urllib.request.Request(url, headers={"User-Agent": "gdpval-realworks-compose/1"})
-        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 - fixed https host
-            body = response.read()
-        digest = FULL220._sha256(body)
-        if digest != part.self_report_sha256:
-            print(f"{url}: sha256 {digest}, expected {part.self_report_sha256}", file=sys.stderr)
-            return 1
-        if target.exists():
-            if target.read_bytes() != body:
-                print(f"{target} exists and differs from the pinned file; refusing to overwrite", file=sys.stderr)
-                return 1
-            print(f"= {target} (already the pinned file)")
-            continue
-        target.write_bytes(body)
-        print(f"+ {target} ({len(body)} bytes, sha256 {digest[:12]}…)")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--check", action="store_true", help="rebuild in memory and compare; write nothing")
@@ -137,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--inputs-dir", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.fetch:
-        return fetch(args.inputs_dir if args.inputs_dir is not None else args.repo_root / INPUTS)
+        return FULL220.fetch([(part.experiment_id, part.revision, part.self_report_sha256) for part in PARTS],
+                             args.inputs_dir if args.inputs_dir is not None else args.repo_root / INPUTS)
     outputs = tuple(zip((COMPOSITION.payload, COMPOSITION.grade_spec), compose(args.repo_root, args.inputs_dir)))
     return (FULL220.check if args.check else FULL220.write)(args.repo_root, outputs)
 
