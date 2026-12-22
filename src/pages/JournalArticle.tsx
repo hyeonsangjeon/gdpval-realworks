@@ -142,28 +142,65 @@ function resolvePromptComplexityArticle(article: JournalArticleData, benchmark: 
   }
 }
 
+/** '2026-05-18' as the notes write a date inside a sentence: '5월 18일'. */
+const formatMonthDay = (isoDate: string) => {
+  const [, month, day] = isoDate.slice(0, 10).split('-').map(Number)
+  return `${month}월 ${day}일`
+}
+
+/** A report duration such as '501m 32s' as hours and minutes: '8시간 21분'. */
+const formatHours = (duration: string) => {
+  const minutes = Number.parseInt(duration, 10)
+  return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`
+}
+
+/** The same duration with its own units: '501분 32초'. */
+const formatMinutes = (duration: string) => duration.replace('m', '분').replace('s', '초')
+
+const executionModeLabels: Record<string, string> = {
+  subprocess: '직접 실행',
+  code_interpreter: '코드 인터프리터',
+  sandbox: '샌드박스',
+}
+
+const missingIdentityLabels: Record<string, string> = {
+  execution_git_sha: '실행 프로그램의 버전',
+  input_dataset_revision: '과제 데이터의 버전',
+  azure_model_revision: 'Azure가 제공한 모델의 세부 버전',
+  runner_environment_identity: '실행 서버의 환경',
+}
+
+/**
+ * exp013 tasks recorded as a success although the self-check scored them under
+ * the pass mark of 5. No data file carries this count, so it is written here
+ * and integrity-note.test.mjs recounts it from the checked-in report table.
+ */
+const EXP013_SUCCESS_BELOW_PASS_MARK = 47
+
 function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRuntimeBenchmark) {
-  const firstRound = benchmark.exp026.recoveryRounds[0]
-  const secondRound = benchmark.exp026.recoveryRounds[1]
+  const [exp008, exp010, exp025, exp026] = benchmark.rows
+  const [firstRound, secondRound] = exp026.recoveryRounds
   const policy = benchmark.currentPolicy
   const incident = benchmark.incident
+  const incidentDay = formatMonthDay(incident.started_at)
+  const exp026QaFailed = exp026.totalTasks - exp026.successCount - exp026.errorCount
 
   return {
     metrics: [
-      { value: String(benchmark.exp026.totalTasks), label: '서로 다른 실제 업무', note: undefined },
-      { value: `${policy.job_timeout_minutes}분`, label: 'workflow job cap', note: undefined },
-      { value: `약 ${incident.approx_minute}분`, label: `${incident.policy.step_timeout_minutes}분 step hard stop`, note: undefined },
+      { value: `${exp026.totalTasks}개`, label: '실험마다 돌린 과제', note: undefined },
+      { value: `${policy.job_timeout_minutes}분`, label: '실행 한 번의 시간 한도', note: undefined },
+      { value: `약 ${incident.approx_minute}분`, label: `${incidentDay}에 꺼진 시점`, note: undefined },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `사건 당시 ${incident.policy.step_timeout_minutes}분 step hard timeout과 수정 후 ${policy.watchdog_minutes}분 watchdog, ${policy.step_timeout_minutes}분 step ceiling, ${policy.job_timeout_minutes}분 job cap 비교`,
-      caption: `사건 당시 ${incident.policy.step_timeout_minutes}분 step hard stop에서 ${incident.event}이 발생했다. 수정 후 condition_a 경로는 ${policy.watchdog_minutes}분 watchdog, ${policy.step_timeout_minutes}분 step ceiling, ${policy.job_timeout_minutes}분 job cap으로 분리됐다.`,
+      alt: `${incidentDay} 실행은 과제를 돌리는 단계의 ${incident.policy.step_timeout_minutes}분 한도에 걸려 강제로 꺼졌고, 고친 뒤에는 ${policy.watchdog_minutes}분에 스스로 멈추며 단계 한도 ${policy.step_timeout_minutes}분과 실행 한도 ${policy.job_timeout_minutes}분이 그 뒤에 있음을 보여 주는 시간표`,
+      caption: `${incidentDay}에는 과제를 돌리는 단계가 ${incident.policy.step_timeout_minutes}분 한도에 걸려 강제로 꺼졌습니다. 고친 뒤에는 ${policy.watchdog_minutes}분이 되면 프로그램이 스스로 멈추고 다음 실행에 넘깁니다. 과제를 돌리는 단계의 한도는 ${policy.step_timeout_minutes}분, 준비와 정리까지 포함한 실행 전체의 한도는 ${policy.job_timeout_minutes}분입니다.`,
     } : undefined,
     chart: article.comparisonChart ? {
       ...article.comparisonChart,
-      description: `첫 round는 ${firstRound.attempted}개 중 ${firstRound.recovered}개를 회복했고, 두 번째 round는 ${secondRound.attempted}개 중 ${secondRound.recovered}개를 회복했다.`,
-      data: benchmark.exp026.recoveryRounds.map((round) => ({
-        label: `Round ${round.round}`,
+      description: `7월의 ${exp026.shortId}이 다시 돌린 과제 ${exp026.retriedCount}개의 결과입니다. ${firstRound.recovered}개는 재실행 1회차에서 성공해 끝났고, 2회차까지 간 ${secondRound.attempted}개 중에서는 ${secondRound.recovered}개만 성공했습니다.`,
+      data: exp026.recoveryRounds.map((round) => ({
+        label: round.round === 1 ? '1회차에서 끝남' : `${round.round}회차까지 감`,
         primary: round.recovered,
         secondary: round.stillFailed,
       })),
@@ -173,18 +210,21 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
         return {
           ...section,
           paragraphs: [
-            `GDPVal의 ${benchmark.exp026.totalTasks}개 작업은 짧은 문서 작성부터 스프레드시트 계산, 프레젠테이션, 코드와 미디어 처리까지 섞여 있다. 한 작업의 평균 시간만 보고 전체 실행 시간을 예상하면 긴 꼬리 작업이 사라진다.`,
-            `${incident.experiment_id}의 resume round는 당시 ${incident.policy.step_timeout_minutes}분 step hard timeout에 닿아 약 ${incident.approx_minute}분 지점에서 ${incident.event}로 끝났다. job cap까지 남은 시간이 있었지만, 프로세스가 강제 종료되어 마지막 상태를 다음 실행으로 넘기지 못했다.`,
+            '과제마다 걸리는 시간이 크게 달라서, 몇 개만 돌려 보고 전체 시간을 어림하기는 어렵습니다. exp026에서 세계은행의 경제 전망을 기사로 쓰는 과제는 20초, 순간이동 장치 속 배우가 사라지는 영화 장면을 합성하는 과제는 14분이 걸렸습니다. 과제는 한 번에 하나씩 차례로 돌기 때문에 이 시간이 모두 쌓입니다. 결과를 점검하고, 오류가 나면 다시 시도하는 시간도 더해집니다.',
+            `3월의 ${exp008.shortId}은 ${formatHours(exp008.duration)}, ${exp010.shortId}은 ${formatHours(exp010.duration)}이 걸려 각각 실행 한 번으로 끝났습니다. 더 긴 실험은 여러 번의 실행으로 나눕니다. 실행 하나가 제한 시간 전에 멈추면, 다음 실행이 남은 과제부터 이어받습니다. 이 글에서는 이것을 "이어 돌리기"라고 부르겠습니다.`,
+            `${incidentDay}, ${incident.experiment_id}를 돌리던 실행이 약 ${incident.approx_minute}분 만에 강제로 꺼졌습니다(${incident.event}). ${exp025.totalTasks}개를 한 바퀴 도는 데 약 250분이 걸렸고, 오류가 났거나 자체 점검에서 떨어진 86개를 다시 돌리다가 63번째에서 멈췄습니다. 실행 전체의 한도인 ${incident.policy.job_timeout_minutes}분까지는 시간이 남아 있었습니다. 하지만 과제를 돌리는 단계에는 ${incident.policy.step_timeout_minutes}분 한도를 따로 걸어 두었고, 여기에 먼저 걸렸습니다.`,
+            `꺼지면서 다음 실행에 넘겨줄 기회도 사라졌습니다. 이어받게 하려면 프로그램이 "남은 과제가 있다"고 적어 두고 멈춰야 하는데, 갑자기 꺼져서 그러지 못했습니다. 뒤따르는 단계는 남은 과제가 0개라고 읽었고, 다음 실행은 시작되지 않았습니다. 결국 ${exp025.totalTasks}개를 처음부터 다시 돌려야 했습니다.`,
           ],
-          callout: `여기서 ${policy.job_timeout_minutes}분은 GitHub Actions 전체에 보편적으로 적용되는 규칙이라는 뜻이 아니라, 이 기록의 workflow와 runner에서 작동한 job cap을 가리킨다.`,
+          callout: `이 글의 ${policy.job_timeout_minutes}분은 이 프로젝트의 실행 설정에 걸린 한도입니다. GitHub Actions를 쓰는 모든 곳에 똑같이 적용되는 규칙이라는 뜻은 아닙니다.`,
         }
       }
       if (section.benchmarkNarrative === 'runtime-policy') {
         return {
           ...section,
           paragraphs: [
-            `중단 사건 뒤 Resume Round에도 watchdog이 들어갔고 step ceiling은 ${incident.fix.step_timeout_before_minutes}분에서 ${incident.fix.step_timeout_after_minutes}분으로 넓어졌다. 현재 workflow의 condition_a 경로에서 watchdog은 기본 ${policy.watchdog_minutes}분이며, step timeout까지 명목상 ${policy.step_timeout_headroom_minutes}분의 간격이 있다. 그러나 watchdog은 태스크 사이에서만 확인되고 job cap은 setup부터 계산되므로, 이 간격이 checkpoint upload나 relay dispatch 시간을 보장하지는 않는다. exp008과 exp010은 이 수정 전에 실행됐으므로 현재 정책의 결과로 읽지 않는다.`,
-            '이 구조는 작업 실행과 workflow 수명을 분리했다. 한 번의 runner가 전체 실험을 소유하지 않고, 여러 runner가 동일한 실험 상태를 이어받을 수 있게 됐다.',
+            '제한 시간이 되기 전에 스스로 멈추려면 시간을 재는 타이머가 필요합니다. 타이머는 이미 있었지만, 과제를 처음 돌리는 동안에만 시간을 확인했습니다. 실패한 과제를 다시 돌리는 재실행 단계에서는 확인하지 않았습니다. 그래서 재실행이 길어졌을 때 스스로 멈추지 못했습니다.',
+            `${formatMonthDay(incident.fix.applied_at)}에 두 가지를 고쳤습니다. 재실행 단계에서도 과제를 하나 시작할 때마다 시간을 확인하게 했고, 과제를 돌리는 단계의 한도를 ${incident.fix.step_timeout_before_minutes}분에서 ${incident.fix.step_timeout_after_minutes}분으로 늘렸습니다. 타이머는 ${policy.watchdog_minutes}분이 되면 프로그램을 멈추므로 계산상 ${policy.step_timeout_headroom_minutes}분이 남습니다. 결과를 올리고 다음 실행을 시작시키는 데 쓸 시간입니다.`,
+            `다만 이 ${policy.step_timeout_headroom_minutes}분이 반드시 남는다고 보장할 수는 없습니다. 타이머는 과제와 과제 사이에서만 시간을 보기 때문에, 긴 과제를 돌리던 중이면 ${policy.watchdog_minutes}분을 넘겨서야 멈춥니다. 실행 전체의 ${policy.job_timeout_minutes}분은 도구를 설치하는 준비 시간부터 세므로, 단계 한도보다 먼저 끝날 수도 있습니다.`,
           ],
         }
       }
@@ -192,8 +232,10 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
         return {
           ...section,
           paragraphs: [
-            `relay는 장시간 실행을 이어갈 수 있게 했지만 모든 실패를 해결하지는 않았다. ${benchmark.exp026.shortId} report에서 첫 resume round는 시도한 ${firstRound.attempted}개 작업 중 ${firstRound.recovered}개를 회복했고 ${firstRound.stillFailed}개를 남겼다. 두 번째 round는 ${secondRound.attempted}개 중 ${secondRound.recovered}개를 회복하고 ${secondRound.stillFailed}개를 남겼다.`,
-            `최종 report는 ${benchmark.exp026.totalTasks}개 중 ${benchmark.exp026.successCount}개 success, ${benchmark.exp026.errorCount}개 명시적 실행 오류, ${benchmark.exp026.retriedCount}개 재시도를 기록한다. 복구 가능성은 높아졌지만 반복 시도가 남은 작업을 균일하게 해결하지는 못했다.`,
+            `타이머를 고친 뒤에 돌린 실험은 ${exp025.shortId}와 ${exp026.shortId}입니다. ${exp025.shortId}는 실행 두 번을 이어 ${formatHours(exp025.duration)} 만에 ${exp025.totalTasks}개를 다 돌았습니다. 3월의 exp008과 exp010은 고치기 전에 돌렸고 제한에 걸리지도 않았으니, 새 방식이 통했다는 근거로 삼지 않습니다.`,
+            `${exp026.shortId}은 실행 여덟 번을 이어 끝났습니다. 기록된 시간은 ${formatHours(exp026.duration)}이지만 그동안 계속 돌아간 것은 아닙니다. 이어 돌리기를 다섯 번까지만 하도록 정해 두었는데 그 안에 끝나지 않아 7월 11일에 멈췄습니다. 13일에 한도를 열 번으로 늘려 사람이 다시 시작할 때까지 이틀쯤 멈춰 있었습니다.`,
+            `${exp026.shortId} 보고서에는 다시 돌린 과제가 ${exp026.retriedCount}개로 적혀 있습니다. ${firstRound.recovered}개는 재실행 1회차에서 성공했고, 나머지 ${secondRound.attempted}개는 2회차까지 갔습니다. 2회차에서는 ${secondRound.recovered}개만 성공했습니다. 끝내 남은 ${secondRound.stillFailed}개 가운데 ${exp026QaFailed}개는 자체 점검에서 합격선을 넘지 못했고, ${exp026.errorCount}개는 실행하다 오류가 났습니다.`,
+            `최종 기록은 ${exp026.totalTasks}개 중 성공 ${exp026.successCount}개입니다. 다시 돌리면 성공이 늘어나지만, 남은 과제까지 계속 풀어 주지는 못했습니다. 2회차에서 왜 잘 풀리지 않았는지는 이 기록만으로 알 수 없습니다.`,
           ],
         }
       }
@@ -204,22 +246,24 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
 
 function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIntegrityBenchmark) {
   const { before, after, observedGapPctPoints, successDifference } = benchmark
-  const missingIdentityLabels = benchmark.interpretation.missing_execution_identities.join(', ')
+  const gapPoints = Math.abs(observedGapPctPoints).toFixed(1)
+  const missingIdentities = benchmark.interpretation.missing_execution_identities
+    .map((identity) => missingIdentityLabels[identity] ?? identity)
+    .join(', ')
 
   return {
     metrics: [
-      { value: `${before.successRatePct.toFixed(1)}%`, label: `${before.shortId} 관측 완료율`, note: undefined },
-      { value: `${after.successRatePct.toFixed(1)}%`, label: `${after.shortId} 관측 완료율`, note: undefined },
-      { value: `${observedGapPctPoints.toFixed(1)}%p`, label: '관측 차이', note: '인과 효과 추정치 아님' },
+      { value: `${before.successRatePct.toFixed(1)}%`, label: `3월 ${before.shortId}의 성공률`, note: `${before.totalTasks}개 중 ${before.successCount}개` },
+      { value: `${after.successRatePct.toFixed(1)}%`, label: `5월 ${after.shortId}의 성공률`, note: `${after.totalTasks}개 중 ${after.successCount}개` },
+      { value: `${observedGapPctPoints.toFixed(1)}%p`, label: '두 성공률의 차이', note: '고친 효과를 잰 값이 아님' },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `${before.shortId} ${before.successRatePct.toFixed(1)}퍼센트와 ${after.shortId} ${after.successRatePct.toFixed(1)}퍼센트의 관측 차이 및 success 기록 규칙 변화`,
-      caption: `${before.shortId}는 ${before.successCount}/${before.totalTasks}, ${after.shortId}는 ${after.successCount}/${after.totalTasks} success를 기록했다. 관측 차이는 ${observedGapPctPoints.toFixed(1)}%p이며 수정의 인과 효과 추정치가 아니다.`,
+      alt: `고치기 전의 ${before.shortId}은 성공률 ${before.successRatePct.toFixed(1)}퍼센트이고 점검에서 떨어진 과제도 성공으로 남을 수 있었으며, 고친 뒤의 ${after.shortId}는 ${after.successRatePct.toFixed(1)}퍼센트이고 떨어진 과제를 점검 탈락으로 적는다는 비교`,
+      caption: `두 실험 사이에 "성공"으로 적는 규칙이 바뀌었습니다. 성공률은 ${gapPoints}%포인트 낮아졌지만, 이것은 두 기록의 차이일 뿐 프로그램을 고친 효과를 잰 값이 아닙니다.`,
     } : undefined,
     chart: article.comparisonChart ? {
       ...article.comparisonChart,
-      description: `${before.shortId}와 ${after.shortId} report snapshot의 관측 완료율이다. 두 실행 사이에서 success와 retry의 기록 규칙도 바뀌었다.`,
       data: benchmark.rows.map((row) => ({
         label: `${row.shortId} · ${row.date}`,
         primary: row.successRatePct,
@@ -230,17 +274,9 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            `${before.shortId} report는 ${before.successCount}/${before.totalTasks}, ${before.successRatePct.toFixed(1)}% 완료율을 기록했다. 같은 checked-in condition과 execution 설정의 ${after.shortId} report는 ${after.successCount}/${after.totalTasks}, ${after.successRatePct.toFixed(1)}%였다. 두 snapshot의 관측 차이는 ${observedGapPctPoints.toFixed(1)}%p, success 수 차이는 ${successDifference}개다.`,
-            `함께 달라진 것은 숫자만이 아니다. ${benchmark.history.applied_at}의 PR #38 전후로 _AVAILABLE_FILES가 실제 실행 파일에 반영되는 방식과 determined QA failure가 기록되는 상태가 바뀌었다. 이 글은 관측값과 판정 규칙을 함께 보되, 하나를 다른 하나의 원인으로 단정하지 않는다.`,
-          ],
-        }
-      }
-      if (section.benchmarkNarrative === 'integrity-available-files') {
-        return {
-          ...section,
-          paragraphs: [
-            '수정 전 subprocess runner는 reference 파일 목록을 `_AVAILABLE_FILES` 헤더로 조합했지만, 그보다 먼저 원본 `solution.py`를 디스크에 썼다. 메모리의 문자열은 바뀌어도 subprocess가 읽는 파일은 다시 저장되지 않았다.',
-            '수정 후에는 헤더가 붙은 코드를 실행 전에 다시 기록했다. 이 fix는 약속한 실행 환경과 실제 실행 파일을 일치시킨다. 다만 그 변화가 각 task의 성공률을 어느 방향으로 얼마나 움직였는지는 paired 결과 없이 배분할 수 없다.',
+            `3월의 ${before.shortId}은 ${before.totalTasks}개 가운데 ${before.successCount}개를 성공으로 기록했습니다. 성공률로는 ${before.successRatePct.toFixed(1)}%입니다. 같은 설정으로 5월에 다시 돌린 ${after.shortId}는 ${after.successCount}개, ${after.successRatePct.toFixed(1)}%였습니다. 성공이 ${Math.abs(successDifference)}개, 성공률로는 ${gapPoints}%포인트 줄었습니다.`,
+            `줄어든 만큼 다른 두 항목이 늘었습니다. 자체 점검에서 떨어졌다는 뜻의 "점검 탈락"은 3월에 ${before.residualCount}개였는데 5월에는 ${after.residualCount}개이고, 실행 오류는 ${before.errorCount}개에서 ${after.errorCount}개가 됐습니다. 보고서 첫머리의 요약에는 이 ${after.residualCount}개가 왜 빠졌는지 나오지 않습니다. 과제별 표까지 열어 봐야 모두 "점검 탈락"임을 알 수 있습니다.`,
+            `두 실험 사이에 프로그램도 바뀌었습니다. ${formatMonthDay(benchmark.history.applied_at)}에 고친 것 가운데 이 비교와 관계있는 것은 두 가지입니다. 하나는 점검에서 떨어진 과제를 기록하는 방법이고, 다른 하나는 모델이 쓴 코드에 참고 파일 목록을 붙여 주는 부분입니다. 아래에서 하나씩 보겠지만, 이 변화가 숫자를 바꾼 원인이라고 단정하지는 않겠습니다.`,
           ],
         }
       }
@@ -248,8 +284,19 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            '수정 전에도 `qa_failed`는 재시도 가능한 상태 목록에 있었다. 그러나 Self-QA 점수가 기준 미달인 채 재시도를 소진했을 때 `best_result`의 상태를 바꾸지 않아 determined QA failure가 success로 남을 수 있었다.',
-            `수정 후에는 그 경우를 qa_failed로 기록해 resume 대상과 summary에 드러냈다. 단, QA API나 parse가 실패해 판정 자체가 undetermined인 경우는 의도적으로 success에 남는다. report summary만 보면 ${before.shortId}의 success·명시적 error 이외 잔여 상태는 ${before.residualCount}개, ${after.shortId}는 ${after.residualCount}개지만, 이 잔여 수를 모두 qa_failed라고 부르지는 않는다.`,
+            '두 실험에서 자체 점검의 합격선은 10점 만점에 5점입니다. 정해 둔 횟수 안에 5점을 받지 못한 과제는 "점검 탈락"으로 적고 재실행 회차에서 다시 돌리기로 되어 있었습니다. 그런데 고치기 전의 코드는 점수가 모자라도 "성공"이라는 기록을 바꾸지 않았습니다. 그래서 점검에서 떨어진 과제가 "성공"으로 남을 수 있었습니다.',
+            `3월 보고서의 과제별 표를 세어 보면 "성공" ${before.successCount}개 가운데 ${EXP013_SUCCESS_BELOW_PASS_MARK}개가 5점 미만입니다. 그중에는 공공기관의 AI와 자동화를 다룬 학술 논문 다섯 편을 찾아 한 쪽짜리 표로 정리하는 과제가 있습니다. 모델은 자기가 만든 문서에 실제 논문 대신 임시로 채운 항목이 들어 있다고 지적하며 2점을 줬습니다. 그래도 기록은 "성공"이었습니다.`,
+            `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 기록됐습니다. 5월의 "성공" ${after.successCount}개에는 5점 미만이 하나도 없습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개를 3월 표에서 찾아보면 모두 "성공"으로 적혀 있습니다.`,
+            '예외가 하나 있습니다. 점검을 맡긴 요청이 실패했거나 모델의 답을 읽지 못해 점수가 아예 없는 과제는 고친 뒤에도 "성공"으로 둡니다. 결과물이 나쁘다고 확인된 것은 아니기 때문입니다. 두 보고서의 "성공"에는 모두 점수가 있어서, 여기에 해당하는 과제는 없었습니다.',
+          ],
+        }
+      }
+      if (section.benchmarkNarrative === 'integrity-available-files') {
+        return {
+          ...section,
+          paragraphs: [
+            '과제에는 엑셀이나 PDF 같은 참고 파일이 딸려 오기도 합니다. 우리 프로그램은 모델이 쓴 코드를 실행하기 전에, 어떤 파일이 있는지 적은 목록을 코드 맨 위에 붙입니다. 그런데 고치기 전에는 코드를 먼저 저장하고 나서 목록을 붙였고, 붙인 뒤에 다시 저장하지 않았습니다. 실제로 실행된 것은 목록이 없는 코드였습니다.',
+            '고친 뒤에는 목록까지 붙인 코드를 다시 저장하고 실행합니다. 다만 이것이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다. 다른 조건을 그대로 두고 이 부분만 바꿔 돌려 본 결과가 없기 때문입니다.',
           ],
         }
       }
@@ -257,8 +304,9 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            `두 experiment YAML의 data filter, condition_a, execution projection은 같다. 모델은 ${before.model}, mode는 ${before.executionMode}, task 수는 ${before.totalTasks}개다. 그래서 두 관측값을 같은 계열의 서로 다른 측정 세대로 놓을 수는 있다.`,
-            `그러나 ${missingIdentityLabels}가 report에 남아 있지 않다. 실행 날짜와 환경도 다르고 seed는 고정되지 않았다. 따라서 ${observedGapPctPoints.toFixed(1)}%p를 모델 회귀나 PR #38의 순수 효과라고 부르는 것은 증거 범위를 넘는다.`,
+            `두 실험의 설정 파일에서 과제 범위, 모델과 지시문, 실행 설정은 똑같습니다. 모델은 ${before.model}, 실행 방식은 ${executionModeLabels[before.executionMode] ?? before.executionMode}, 과제는 ${before.totalTasks}개입니다. 그래서 같은 실험의 두 기록으로 나란히 놓을 수는 있습니다.`,
+            `하지만 두 숫자는 같은 것을 센 값이 아닙니다. 3월의 "성공"에는 5점 미만인 과제가 섞여 있고, 5월에는 그런 과제를 최대 두 번 더 돌려 본 뒤에도 5점이 안 되면 "성공"에서 뺐습니다. 3월 결과에서 5점 이상만 세면 ${before.successCount - EXP013_SUCCESS_BELOW_PASS_MARK}개로 5월보다 오히려 적습니다. 다만 5월에는 다시 해 볼 기회가 더 있었으므로, 5월이 나아졌다고 볼 수도 없습니다.`,
+            `왜 줄었는지 가려내는 데 필요한 정보도 빠져 있습니다. ${missingIdentities}이 보고서에 적혀 있지 않습니다. 두 실험은 날짜와 실행 환경도 다르고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
           ],
         }
       }
@@ -266,8 +314,9 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            '이후 비교에서는 모델·프롬프트·reasoning뿐 아니라 runner와 상태 판정 세대도 조건으로 기록한다. success의 정의가 바뀐 경계에는 pinned code와 적용일을 함께 남긴다.',
-            '과거 결과를 지우지 않는다. 대신 어떤 규칙 아래 생성됐는지를 표시하고, 재현에 필요한 실행 정체성이 없으면 인과 문장을 멈춘다. 낮은 수치를 좋다고 부르는 대신, 무엇을 측정했는지 더 정확히 말하는 쪽을 택한다.',
+            '이후의 비교에서는 모델과 지시문 같은 설정뿐 아니라, 어떤 프로그램으로 돌렸고 무엇을 "성공"으로 세었는지도 실험 조건으로 적습니다. 규칙이 바뀐 곳에는 그때의 코드와 날짜를 함께 남깁니다.',
+            '지난 결과를 지우지는 않습니다. 대신 어떤 규칙으로 센 숫자인지 표시하고, 다시 확인할 정보가 없으면 원인을 말하지 않습니다. 성공률이 낮아진 것을 좋은 일이라고 하지도 않겠습니다. 무엇을 센 숫자인지 정확히 밝히는 쪽을 택했습니다.',
+            '이 글에서 믿어도 되는 것은 두 보고서에 적힌 숫자와, 그 사이에 세는 규칙이 바뀌었다는 사실까지입니다. 5점이라는 합격선도 모델이 스스로 매긴 점수에 그은 것이라, 결과물이 실제로 쓸 만한지는 말해 주지 않습니다. 두 실험 모두 2026년 12월 22일까지 외부 채점을 받지 않았습니다.',
           ],
         }
       }
@@ -509,29 +558,29 @@ function BenchmarkDataSource({ rows, generated }: { rows: PromptComplexityBenchm
 function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) {
   const repo = 'https://github.com/hyeonsangjeon/gdpval-realworks'
   return (
-    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="Runtime evidence source">
+    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글에 쓴 실행 시간 데이터">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">RUNTIME EVIDENCE</span>
+        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글에 쓴 데이터</span>
         <a href={`${import.meta.env.BASE_URL}generated/runtime-note.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          runtime-note.json <ExternalLink className="h-3 w-3" />
+          시간 한도와 사건 기록 (runtime-note.json) <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${import.meta.env.BASE_URL}generated/reports-index.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          reports-index.json <ExternalLink className="h-3 w-3" />
+          실험 보고서 모음 (reports-index.json) <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/blob/main/${benchmark.sources.workflow}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          workflow YAML <ExternalLink className="h-3 w-3" />
+          지금 쓰는 실행 설정 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/actions/runs/${benchmark.incident.action_run_id}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          incident run <ExternalLink className="h-3 w-3" />
+          강제로 꺼진 실행 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/blob/${benchmark.incident.workflow_commit}/${benchmark.sources.workflow}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          incident workflow <ExternalLink className="h-3 w-3" />
+          그날의 실행 설정 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/commit/${benchmark.incident.fix.commit}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          watchdog fix <ExternalLink className="h-3 w-3" />
+          타이머를 고친 코드 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/blob/${benchmark.incident.source_record_commit}/CHANGELOG.md`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          incident record <ExternalLink className="h-3 w-3" />
+          사건을 적어 둔 기록 <ExternalLink className="h-3 w-3" />
         </a>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
@@ -539,13 +588,13 @@ function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) 
           <ExperimentDetailLink
             key={row.shortId}
             experimentId={row.shortId}
-            label={`${row.shortId} · ${row.executionMode} · ${row.duration}`}
-            className="inline-flex items-center gap-1 font-mono hover:text-emerald-600 dark:hover:text-emerald-400"
+            label={`${row.shortId} · ${executionModeLabels[row.executionMode] ?? row.executionMode} · ${formatMinutes(row.duration)}`}
+            className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
           />
         ))}
       </div>
       <div className="mt-3 text-dash-text-muted">
-        290분 watchdog은 현재 workflow의 condition_a 경로 기준이다. duration은 실험 전체 경과시간이며, relay가 이어진 exp025·exp026에서는 한 job의 실행 시간과 같지 않다.
+        지금 실행 설정에서 타이머의 기본값은 {benchmark.currentPolicy.watchdog_minutes}분, 단계 한도는 {benchmark.currentPolicy.step_timeout_minutes}분입니다. 둘 다 실험의 첫 번째 조건(condition_a)을 돌리는 단계에 걸린 값입니다. 걸린 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다.
       </div>
     </aside>
   )
@@ -555,26 +604,26 @@ function IntegrityDataSource({ benchmark }: { benchmark: ReadyIntegrityBenchmark
   const repo = 'https://github.com/hyeonsangjeon/gdpval-realworks'
   const history = benchmark.history
   return (
-    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="Integrity evidence source">
+    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글에 쓴 비교 데이터">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">INTEGRITY EVIDENCE</span>
+        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글에 쓴 데이터</span>
         <a href={`${import.meta.env.BASE_URL}generated/integrity-note.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          integrity-note.json <ExternalLink className="h-3 w-3" />
+          두 실험의 비교 기록 (integrity-note.json) <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${import.meta.env.BASE_URL}generated/reports-index.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          reports-index.json <ExternalLink className="h-3 w-3" />
+          실험 보고서 모음 (reports-index.json) <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/blob/${history.parent_commit}/batch-runner/core/subprocess_runner.py`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          pre-fix runner <ExternalLink className="h-3 w-3" />
+          고치기 전의 실행 코드 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/commit/${history.core_fix_commit}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          core fix <ExternalLink className="h-3 w-3" />
+          두 문제를 고친 코드 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/commit/${history.followup_commit}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          follow-up <ExternalLink className="h-3 w-3" />
+          뒤이어 정리한 코드 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/commit/${history.merge_commit}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          PR #38 merge <ExternalLink className="h-3 w-3" />
+          PR #38 전체 <ExternalLink className="h-3 w-3" />
         </a>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
@@ -582,13 +631,13 @@ function IntegrityDataSource({ benchmark }: { benchmark: ReadyIntegrityBenchmark
           <ExperimentDetailLink
             key={row.shortId}
             experimentId={row.shortId}
-            label={`${row.shortId} · ${row.successCount}/${row.totalTasks} · ${row.successRatePct.toFixed(1)}%`}
-            className="inline-flex items-center gap-1 font-mono hover:text-emerald-600 dark:hover:text-emerald-400"
+            label={`${row.shortId} · ${row.totalTasks}개 중 ${row.successCount}개 성공 · ${row.successRatePct.toFixed(1)}%`}
+            className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
           />
         ))}
       </div>
       <div className="mt-3 text-dash-text-muted">
-        report는 배포 시점 snapshot이다. 실행 당시 Git SHA·입력 revision·Azure model revision·runner environment가 없어 관측 차이를 수정의 인과 효과로 배분하지 않는다.
+        보고서의 숫자는 이 사이트를 배포할 때 모은 값입니다. 실행 당시의 프로그램 버전, 과제 데이터 버전, Azure 모델의 세부 버전, 서버 환경이 남아 있지 않아, 두 성공률의 차이를 프로그램을 고친 효과라고 말하지 않습니다.
       </div>
     </aside>
   )
@@ -895,23 +944,23 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         {usesPromptBenchmark && promptBenchmark?.status === 'invalid' && (
           <BenchmarkDataState error message={`실험 결과 파일에 적힌 ${promptBenchmark.invalidIds.join(', ')}의 숫자가 서로 맞지 않아 글을 보여 드릴 수 없습니다.`} />
         )}
-        {usesRuntimeBenchmark && (reportsLoading || runtimeLoading) && <BenchmarkDataState message="runtime 근거 데이터를 불러오는 중입니다." />}
-        {usesRuntimeBenchmark && reportsError && <BenchmarkDataState error message={`runtime report를 불러오지 못했습니다: ${reportsError}`} />}
-        {usesRuntimeBenchmark && runtimeError && <BenchmarkDataState error message={`runtime policy를 불러오지 못했습니다: ${runtimeError}`} />}
+        {usesRuntimeBenchmark && (reportsLoading || runtimeLoading) && <BenchmarkDataState message="이 글에 쓴 실행 시간 데이터를 불러오는 중입니다." />}
+        {usesRuntimeBenchmark && reportsError && <BenchmarkDataState error message={`실험 보고서를 불러오지 못해 본문을 보여 드릴 수 없습니다: ${reportsError}`} />}
+        {usesRuntimeBenchmark && runtimeError && <BenchmarkDataState error message={`실행 시간 기록을 불러오지 못해 본문을 보여 드릴 수 없습니다: ${runtimeError}`} />}
         {usesRuntimeBenchmark && runtimeBenchmark?.status === 'missing' && (
-          <BenchmarkDataState error message={`runtime report에서 ${runtimeBenchmark.missingIds.join(', ')} 행을 찾지 못했습니다.`} />
+          <BenchmarkDataState error message={`실험 보고서 모음에 ${runtimeBenchmark.missingIds.join(', ')} 결과가 없어 본문을 보여 드릴 수 없습니다.`} />
         )}
         {usesRuntimeBenchmark && runtimeBenchmark?.status === 'invalid' && (
-          <BenchmarkDataState error message={`runtime 근거의 ${runtimeBenchmark.invalidSources.join(', ')} 항목이 유효하지 않습니다.`} />
+          <BenchmarkDataState error message={`${runtimeBenchmark.invalidSources.join(', ')} 데이터가 예상과 달라 본문을 보여 드릴 수 없습니다.`} />
         )}
-        {usesIntegrityBenchmark && (reportsLoading || integrityLoading) && <BenchmarkDataState message="integrity 근거 데이터를 불러오는 중입니다." />}
-        {usesIntegrityBenchmark && reportsError && <BenchmarkDataState error message={`integrity report를 불러오지 못했습니다: ${reportsError}`} />}
-        {usesIntegrityBenchmark && integrityError && <BenchmarkDataState error message={`integrity history를 불러오지 못했습니다: ${integrityError}`} />}
+        {usesIntegrityBenchmark && (reportsLoading || integrityLoading) && <BenchmarkDataState message="이 글에 쓴 비교 데이터를 불러오는 중입니다." />}
+        {usesIntegrityBenchmark && reportsError && <BenchmarkDataState error message={`실험 보고서를 불러오지 못해 본문을 보여 드릴 수 없습니다: ${reportsError}`} />}
+        {usesIntegrityBenchmark && integrityError && <BenchmarkDataState error message={`두 실험의 비교 기록을 불러오지 못해 본문을 보여 드릴 수 없습니다: ${integrityError}`} />}
         {usesIntegrityBenchmark && integrityBenchmark?.status === 'missing' && (
-          <BenchmarkDataState error message={`integrity report에서 ${integrityBenchmark.missingIds.join(', ')} 행을 찾지 못했습니다.`} />
+          <BenchmarkDataState error message={`실험 보고서 모음에 ${integrityBenchmark.missingIds.join(', ')} 결과가 없어 본문을 보여 드릴 수 없습니다.`} />
         )}
         {usesIntegrityBenchmark && integrityBenchmark?.status === 'invalid' && (
-          <BenchmarkDataState error message={`integrity 근거의 ${integrityBenchmark.invalidSources.join(', ')} 항목이 유효하지 않습니다.`} />
+          <BenchmarkDataState error message={`${integrityBenchmark.invalidSources.join(', ')} 데이터가 예상과 달라 본문을 보여 드릴 수 없습니다.`} />
         )}
         {usesPerceptionBenchmark && (reportsLoading || perceptionLoading) && <BenchmarkDataState message="perception 근거 데이터를 불러오는 중입니다." />}
         {usesPerceptionBenchmark && reportsError && <BenchmarkDataState error message={`perception report를 불러오지 못했습니다: ${reportsError}`} />}

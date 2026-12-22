@@ -159,11 +159,11 @@ test('runtime article keeps reflective chapter rhythm without static chart value
   assert.match(article, /readingStyle: 'reflective'/)
   assert.match(article, /metrics: \[\]/)
   assert.match(article, /data: \[\]/)
-  assert.match(article, /label: '사건'[\s\S]*heading: '같은 220개, 서로 다른 시간'/)
-  assert.match(article, /label: '편향'[\s\S]*heading: '빠른 작업만 남는 편향'/)
-  assert.match(article, /label: '대응'[\s\S]*heading: 'Checkpoint, watchdog, relay'/)
-  assert.match(article, /label: '결과'[\s\S]*heading: '복구가 만든 새로운 경계'/)
-  assert.match(article, /label: '결정'[\s\S]*heading: '시간 제한도 실험 조건이다'/)
+  assert.match(article, /label: '사건'[\s\S]*heading: '5시간 반을 돌린 실험이 꺼졌습니다'/)
+  assert.match(article, /label: '위험'[\s\S]*heading: '꺼질 때마다 처음부터 돌리면 뒤쪽 과제가 빠집니다'/)
+  assert.match(article, /label: '고친 것'[\s\S]*heading: '재실행 단계에는 타이머가 없었습니다'/)
+  assert.match(article, /label: '결과'[\s\S]*heading: '끝까지 돌았지만 모두 성공하지는 못했습니다'/)
+  assert.match(article, /label: '정리'[\s\S]*heading: '시간 제한도 실험 조건으로 적습니다'/)
   assert.match(article, /benchmarkNarrative: 'runtime-incident'/)
   assert.match(article, /benchmarkNarrative: 'runtime-policy'/)
   assert.match(article, /benchmarkNarrative: 'runtime-results'/)
@@ -184,14 +184,15 @@ test('runtime hero and article resolve visuals and prose from source data', asyn
   ])
   const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('function IntegrityVisual'))
 
-  assert.match(runtimeHero, /MAY 18 · INCIDENT/)
-  assert.match(runtimeHero, /AFTER MAY 20 FIX/)
+  assert.match(runtimeHero, /5월 18일 · 강제로 꺼진 실행/)
+  assert.match(runtimeHero, /5월 20일에 고친 뒤/)
   assert.match(runtimeHero, /scaleX\(currentPolicy\.watchdog_minutes\)/)
   assert.match(runtimeHero, /incident\.approx_minute/)
   assert.match(runtimeHero, /incident\.policy\.step_timeout_minutes/)
   assert.match(runtimeHero, /currentPolicy\.step_timeout_minutes/)
   assert.match(runtimeHero, /currentPolicy\.job_timeout_minutes/)
   assert.doesNotMatch(runtimeHero, /value: '290'|value: '330'|value: '350'|value: '360'/)
+  assert.doesNotMatch(runtimeHero, /(?:290|330|350|360)분/)
   assert.match(page, /useRuntimeNote\(usesRuntimeBenchmark\)/)
   assert.match(page, /selectRuntimeNoteBenchmark\(reports, runtimeNote\)/)
   assert.match(page, /resolveRuntimeArticle\(article, readyRuntimeBenchmark\)/)
@@ -203,9 +204,92 @@ test('runtime hero and article resolve visuals and prose from source data', asyn
   assert.match(page, /blob\/\$\{benchmark\.incident\.source_record_commit\}\/CHANGELOG\.md/)
   assert.match(page, /space-y-20 md:space-y-28/)
   assert.match(page, /text-\[16px\]\/\[2\.05\]/)
-  assert.match(page, /현재 workflow의 condition_a 경로/)
-  assert.match(page, /exp008과 exp010은 이 수정 전에 실행됐으므로/)
-  assert.match(page, /relay가 이어진 exp025·exp026에서는 한 job의 실행 시간과 같지 않다/)
+  assert.match(page, /지금 실행 설정에서 타이머의 기본값은 \{benchmark\.currentPolicy\.watchdog_minutes\}분/)
+  assert.match(page, /실험의 첫 번째 조건\(condition_a\)을 돌리는 단계에 걸린 값입니다/)
+  assert.match(page, /exp008과 exp010은 고치기 전에 돌렸고 제한에 걸리지도 않았으니/)
+  assert.match(page, /여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다/)
+})
+
+// The dek, the background, the thesis and a few examples are plain text, so the
+// numbers they name cannot come from the page's data. These two tests read the
+// checked-in records instead and fail when the text and the records part ways.
+const EXP026_REPORT = 'batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md'
+
+const parseTaskRows = (report) => {
+  const start = report.indexOf('## Task Results')
+  const table = report.slice(start, report.indexOf('\n## ', start + 1))
+  return [...table.matchAll(/^\| \d+ \| `([0-9a-f]{8})…` \|[^|]*\|[^|]*\| \S+ (\w+) \|[^|]*\|[^|]*\| ([^|]+) \| (\d+)ms \|$/gm)]
+    .map(([, id, status, qa, ms]) => ({ id, status, qa: qa === '-' ? null : Number.parseInt(qa, 10), ms: Number(ms) }))
+}
+
+test('runtime article text names the counts the report index carries', async () => {
+  const { selectRuntimeNoteBenchmark, reports, runtimeNote } = await loadRuntimeFixture()
+  const { exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
+  const journal = await readRepoFile('src/data/journal.ts')
+  const article = journal.slice(
+    journal.indexOf("...journalCatalog['360-minute-experiment']"),
+    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
+  )
+  const thesis = article.match(/\n    thesis: '([^']+)'/)[1]
+  const background = article.slice(article.indexOf('background: {'), article.indexOf('\n    thesis:'))
+
+  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.ok(thesis.includes(`다시 돌린 ${exp026.retriedCount}개 가운데 ${exp026.recoveryRounds[1].stillFailed}개`))
+  assert.ok(background.includes(`업무 과제 ${exp026.totalTasks}개`))
+  assert.ok(background.includes(`${currentPolicy.job_timeout_minutes}분, 곧 ${currentPolicy.job_timeout_minutes / 60}시간`))
+  assert.equal(incident.approx_minute / 60, 5.5)
+  assert.match(article, /5시간 반 만에 꺼졌고/)
+})
+
+test('runtime article text names the times and limits the checked-in records carry', async () => {
+  const [page, journal, report, changelog, config] = await Promise.all([
+    readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/data/journal.ts'),
+    readRepoFile(EXP026_REPORT),
+    readRepoFile('CHANGELOG.md'),
+    readRepoFile('batch-runner/experiments/exp026_sandbox_skills_multimodal.yaml'),
+  ])
+  const prose = page.slice(page.indexOf('function resolveRuntimeArticle'), page.indexOf('function resolveIntegrityArticle'))
+  const rows = parseTaskRows(report)
+  const seconds = (id) => rows.find((row) => row.id === id).ms / 1000
+  const sectorSeconds = (sector) => Number(report.match(new RegExp(`^\\| ${sector} \\|.*\\| ([\\d,]+)ms \\|$`, 'm'))[1].replace(',', '')) / 1000
+
+  assert.equal(rows.length, 220)
+  assert.ok(prose.includes(`기사로 쓰는 과제는 ${Math.round(seconds('3baa0009'))}초`))
+  assert.ok(prose.includes(`합성하는 과제는 ${Math.floor(seconds('a941b6d8') / 60)}분`))
+  assert.ok(journal.includes(`정보 산업의 과제는 평균 ${Math.round(sectorSeconds('Information'))}초, 제조업 과제는 평균 ${Math.round(sectorSeconds('Manufacturing'))}초`))
+
+  // "Neither a success nor an error" is worded as a failed self-check, so every such row has to be one.
+  assert.equal(rows.filter((row) => row.status === 'qa_failed').length, 14)
+  assert.deepEqual([...new Set(rows.map((row) => row.status))].sort(), ['error', 'qa_failed', 'success'])
+
+  assert.match(changelog, /Round 0 finished ~250min,\s+Resume Round 1 SIGKILLed at ~330min with no relay/)
+  assert.match(prose, /약 250분이 걸렸고/)
+  assert.match(config, /needs manual relay 6 continuation[\s\S]*relay_max_runs: 10/)
+  assert.match(prose, /다섯 번까지만 하도록 정해 두었는데[\s\S]*한도를 열 번으로 늘려/)
+})
+
+test('runtime article maps inline citations to unique evidence IDs', async () => {
+  const journal = await readRepoFile('src/data/journal.ts')
+  const article = journal.slice(
+    journal.indexOf("...journalCatalog['360-minute-experiment']"),
+    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
+  )
+  const evidenceStart = article.indexOf('\n    evidence: [')
+  const evidenceSource = article.slice(evidenceStart)
+  const evidenceIds = [...evidenceSource.matchAll(/\bid: '([^']+)'/g)].map((match) => match[1])
+  const citedIds = [...article.slice(0, evidenceStart).matchAll(new RegExp(`'(${evidenceIds.join('|')})'`, 'g'))]
+    .map((match) => match[1])
+
+  assert.equal(evidenceIds.length, 12)
+  assert.equal(new Set(evidenceIds).size, evidenceIds.length)
+  assert.deepEqual([...new Set(citedIds)].sort(), [...evidenceIds].sort())
+  assert.equal((article.match(/paragraphCitations:/g) ?? []).length, 5)
+  assert.match(evidenceSource, /href: `\$\{REPO\}\/CHANGELOG\.md`/)
+  assert.match(evidenceSource, /href: `\$\{HF_EXP026\}\/blob\/main\/self_report\.json`/)
+  assert.match(evidenceSource, /href: `\$\{REPO\}\/batch-runner\/results\/exp025_GPT54_high_postfix\/report\/report\.md`/)
+  assert.match(evidenceSource, /href: `\$\{RUNTIME_COMMIT\}\/62471a4a682b2f2439bba81a7eb24335a8f4931f`/)
+  assert.match(journal, /const RUNTIME_SOURCE_SHA = '4371ed67b1ae4bfff5392f0d29fab7a52e1effd0'/)
 })
 
 test('exp026 requires Docker and never advertises local fallback', async () => {

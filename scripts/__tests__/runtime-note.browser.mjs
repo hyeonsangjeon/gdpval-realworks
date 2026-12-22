@@ -8,12 +8,14 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const runtimePath = new URL('../../public/generated/runtime-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 const chapterTitles = [
-  '같은 220개, 서로 다른 시간',
-  '빠른 작업만 남는 편향',
-  'Checkpoint, watchdog, relay',
-  '복구가 만든 새로운 경계',
-  '시간 제한도 실험 조건이다',
+  '5시간 반을 돌린 실험이 꺼졌습니다',
+  '꺼질 때마다 처음부터 돌리면 뒤쪽 과제가 빠집니다',
+  '재실행 단계에는 타이머가 없었습니다',
+  '끝까지 돌았지만 모두 성공하지는 못했습니다',
+  '시간 제한도 실험 조건으로 적습니다',
 ]
+const chartTitle = 'exp026에서 다시 돌린 과제는 어떻게 됐나'
+const sourceName = '이 글에 쓴 실행 시간 데이터'
 
 const clone = (value) => structuredClone(value)
 
@@ -22,8 +24,10 @@ async function assertBenchmarkHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: 'exp026 resume round별 회복 결과' }).count(), 0)
-  assert.equal(await page.getByRole('complementary', { name: 'Runtime evidence source' }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
+  assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
+  assert.equal(await page.locator('[data-citation-id]').count(), 0)
+  assert.equal(await page.locator('[data-evidence-id]').count(), 0)
 }
 
 async function main() {
@@ -49,7 +53,7 @@ async function main() {
 
   try {
     await page.goto(`${base}/notes/360-minute-experiment`)
-    const source = page.getByRole('complementary', { name: 'Runtime evidence source' })
+    const source = page.getByRole('complementary', { name: sourceName })
     await source.waitFor()
     assert.equal(await source.locator('a').count(), 11)
     const exp026Links = page.locator('a[href="https://hyeonsangjeon.github.io/gdpval-realworks/experiments/exp026"]')
@@ -58,14 +62,21 @@ async function main() {
       assert.equal(await link.getAttribute('target'), '_blank')
       assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
     }
-    assert.equal(await page.getByRole('heading', { name: '같은 220개, 서로 다른 시간', exact: true }).count(), 1)
-    assert.equal(await page.getByRole('img', { name: /330분 step hard timeout/ }).count(), 1)
+    for (const title of chapterTitles) {
+      assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
+    }
+    assert.equal(await page.getByRole('heading', { name: '읽기 전에', exact: true }).count(), 1)
+    assert.equal(await page.getByRole('img', { name: /단계의 330분 한도에 걸려 강제로 꺼졌고/ }).count(), 1)
+    const citationHrefs = await page.locator('[data-citation-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
+    assert.ok(citationHrefs.length > 0)
+    for (const href of new Set(citationHrefs)) assert.equal(await page.locator(href).count(), 1)
+    assert.equal(await page.locator('[data-evidence-id]').count(), 12)
     assert.deepEqual(
-      await page.getByRole('heading', { name: 'exp026 resume round별 회복 결과' })
+      await page.getByRole('heading', { name: chartTitle })
         .locator('xpath=ancestor::figure')
         .locator('.recharts-xAxis .recharts-cartesian-axis-tick-value')
         .allTextContents(),
-      ['Round 1', 'Round 2'],
+      ['1회차에서 끝남', '2회차까지 감'],
     )
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
 
@@ -86,14 +97,16 @@ async function main() {
     await page.reload()
     await source.waitFor()
     const desktopHero = page.locator('figure').first().locator('svg:visible')
-    assert.equal(await desktopHero.getByText('MAY 18 · INCIDENT', { exact: true }).count(), 1)
-    assert.equal(await desktopHero.getByText('AFTER MAY 20 FIX · CONDITION A', { exact: true }).count(), 1)
-    const labelBoxes = await desktopHero.locator('text').evaluateAll((nodes) => nodes
-      .filter((node) => ['350', '360', 'step ceiling', 'job cap', 'SIGKILL · 330 step hard stop'].includes(node.textContent ?? ''))
+    assert.equal(await desktopHero.getByText('5월 18일 · 강제로 꺼진 실행', { exact: true }).count(), 1)
+    assert.equal(await desktopHero.getByText('5월 20일에 고친 뒤', { exact: true }).count(), 1)
+    const heroLabels = ['290분', '350분', '360분', '스스로 멈춤', '단계 한도', '실행 한도', '단계 한도 330분에 걸려 강제 종료', '실행 한도 360분']
+    const labelBoxes = await desktopHero.locator('text').evaluateAll((nodes, labels) => nodes
+      .filter((node) => labels.includes(node.textContent ?? ''))
       .map((node) => {
         const box = node.getBoundingClientRect()
         return { text: node.textContent, left: box.left, right: box.right, top: box.top }
-      }))
+      }), heroLabels)
+    assert.deepEqual(labelBoxes.map((box) => box.text).sort(), [...heroLabels].sort())
     const overlaps = labelBoxes.some((box, index) => labelBoxes.some((other, otherIndex) => (
       index < otherIndex
       && Math.abs(box.top - other.top) < 4

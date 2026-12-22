@@ -18,7 +18,7 @@ export const relatedNoteLensLabels: Record<JournalLens, string> = {
 
 const relatedNoteTitles: Record<keyof typeof journalCatalog, string> = {
   'when-more-prompt-is-less': 'Does a more detailed prompt do better on real work?',
-  '360-minute-experiment': 'Running 220 real-world tasks in 360 minutes',
+  '360-minute-experiment': 'Getting through 220 work tasks under a time limit',
   'honest-pipeline-lower-score': 'Recorded as a success, but was it really one?',
   'from-audio-to-multimodal-sandbox': 'When the AI could not hear the audio files',
   'what-does-success-mean': 'Does a 90.9% success rate mean the real work succeeded?',
