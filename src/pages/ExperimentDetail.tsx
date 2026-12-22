@@ -16,10 +16,13 @@ import { useReport, HF_BASE } from '../hooks/useReports'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useTheme } from '../contexts/ThemeContext'
 import ScopeBadge from '../components/ScopeBadge'
+import ComposedReading from '../components/ComposedReading'
 import { useExperimentPrompt } from '../hooks/useExperimentPrompt'
 import { useGrades, GradeResult } from '../hooks/useGrades'
 import type { CompositeGrade } from '../hooks/useGrades'
 import {
+  bookedText,
+  comparisonView,
   composedRunLabels,
   deliverableBase,
   isComposedReport,
@@ -1405,10 +1408,11 @@ function ExperimentDetail() {
  * What a composed report was read from, and on which rows each figure stands.
  *
  * Every number comes from the payload (`meta.parts`, `meta.composition`) or
- * from the composed grade card; nothing here is a constant. No booked (ledger)
- * amount: the parts were booked on two bases, and amounts on different bases
- * are not added anywhere on this page. The readout holds them, per basis. The
- * cost card below shows usage receipts only, which are not booked amounts.
+ * from the composed grade card; nothing here is a constant. The parts were
+ * booked on two bases, and amounts on different bases are not added anywhere
+ * on this page: an entry whose payload carries them (`composed-report-v2`)
+ * shows each beside its basis, and exp042's stay in its readout. The cost card
+ * below shows usage receipts only, which are not booked amounts.
  */
 function ComposedEntryPanel({
   meta,
@@ -1432,6 +1436,7 @@ function ComposedEntryPanel({
     .join(' · ')
   const causes = countsText(composition.retry_replaces.map((r) => r.replaced_cause))
   const readout = readoutUrl(meta)
+  const booked = bookedText(meta)
   const imageOf = new Map(parts.map((p) => [p.experiment_id, p.runner_image]))
   const environmentNotes = parts
     .filter((p) => p.role === 'retry')
@@ -1459,6 +1464,11 @@ function ComposedEntryPanel({
         </p>
       </div>
       <div className="p-4 space-y-3 text-xs">
+        <ComposedReading
+          meta={meta}
+          className="text-dash-text"
+          linkClassName="text-emerald-500 hover:text-emerald-400 underline"
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-xs whitespace-nowrap" data-testid="composition-parts">
             <thead>
@@ -1529,6 +1539,7 @@ function ComposedEntryPanel({
           )}
           <p className="text-[11px] text-dash-text-secondary">The with-retry figures are this entry's headline.</p>
         </div>
+        <ComposedComparisonTable meta={meta} />
         <div data-testid="composition-superseded" className="text-dash-text-secondary leading-relaxed">
           <p>
             {composition.superseded_attempt_rows} superseded first attempt{composition.superseded_attempt_rows === 1 ? '' : 's'} ({supersededByPart}),
@@ -1548,11 +1559,18 @@ function ComposedEntryPanel({
           </details>
         </div>
         <p data-testid="composition-money" className="text-dash-text-secondary leading-relaxed">
-          Booked amounts are on two bases, so this page does not add them:{' '}
-          {Object.entries(composition.booking_bases)
-            .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
-            .join(', ')}
-          . A booked amount keeps a run within its approval limit; it is not a bill. The amounts per basis are in the{' '}
+          {booked ? (
+            <>Booked by the {parts.length} runs, on two bases, so this page does not add them: {booked}</>
+          ) : (
+            <>
+              Booked amounts are on two bases, so this page does not add them:{' '}
+              {Object.entries(composition.booking_bases)
+                .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
+                .join(', ')}
+            </>
+          )}
+          . A booked amount keeps a run within its approval limit; it is not a bill. The amounts per{' '}
+          {booked ? 'run' : 'basis'} are in the{' '}
           {readout ? (
             <a
               data-testid="composition-readout-link"
@@ -1589,6 +1607,67 @@ function ComposedEntryPanel({
         </p>
       </div>
     </motion.section>
+  )
+}
+
+/**
+ * A composed entry beside another one on the same tasks: both ways of counting,
+ * then the tasks judged for both, with the pre-registered statistic in words.
+ * The entry it is set beside is a link, never a rank. Nothing for exp042.
+ */
+function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
+  const view = comparisonView(meta)
+  if (!view) return null
+  const other = `${view.otherModel} (${view.otherShortId})`
+  return (
+    <div className="space-y-1.5" data-testid="composition-comparison">
+      <p className="text-dash-text">
+        Beside{' '}
+        <Link to={`/experiments/${view.otherShortId}`} className="text-emerald-500 hover:text-emerald-400 underline">
+          {view.otherShortId}
+        </Link>
+        , {view.otherModel} on the same tasks. Each entry's retry is counted, and differences are taken before rounding.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="text-xs">
+          <thead>
+            <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+              <th className="py-1.5 pr-6 text-left">Average score over</th>
+              <th className="py-1.5 pr-6 text-right normal-case">{meta.model}</th>
+              <th className="py-1.5 pr-6 text-right normal-case">{other}</th>
+              <th className="py-1.5 text-right">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.rows.map((row) => (
+              <tr key={row.id} className="border-b border-dash-border-subtle last:border-0" data-comparison-row={row.id}>
+                <td className="py-1.5 pr-6 text-dash-text-secondary">{row.label}</td>
+                <td className="py-1.5 pr-6 text-right font-mono text-dash-text">{row.mine}</td>
+                <td className="py-1.5 pr-6 text-right font-mono text-dash-text">{row.other}</td>
+                <td
+                  className="py-1.5 text-right font-mono text-dash-text"
+                  title={row.id === 'judged-only' ? 'Not given: the two averages are over different tasks.' : undefined}
+                >
+                  {row.difference}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-dash-text-secondary leading-relaxed" data-testid="composition-statistic">
+        {view.statistic}{' '}
+        <a
+          href={view.ruleHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-emerald-500 hover:text-emerald-400 underline"
+        >
+          How it is computed
+        </a>
+      </p>
+      <p className="text-[11px] text-dash-text-muted leading-relaxed">{view.firstAttempts} {view.caveats}</p>
+    </div>
   )
 }
 

@@ -12,6 +12,7 @@ import dataclasses
 import io
 import json
 import shutil
+import subprocess
 from fractions import Fraction
 from pathlib import Path
 
@@ -108,6 +109,21 @@ def test_a_committed_composite_that_was_edited_fails_the_check(made, tmp_path, c
     edit(root / ASTRA.payload, lambda value: value["summary"].update(success_count=220))
     assert builder.main([ASTRA.composed_id, "--check", "--repo-root", str(root)]) == 1
     assert "differs from a rebuild: first at .summary.success_count" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_dashboards_aggregator_accepts_what_the_builder_writes(entry, tmp_path):
+    # The other half of composed-report-v2: aggregate-reports.mjs stops the build on what the page could not print.
+    payload = tmp_path / "report_data.json"
+    tree.write_json(payload, entry[0])
+    check = ("import { readFileSync } from 'node:fs';"
+             "import { validateComposedReport, withProjectedCost } from './scripts/aggregate-reports.mjs';"
+             "const report = JSON.parse(readFileSync(process.argv[1], 'utf8'));"
+             "validateComposedReport(withProjectedCost(report), 'local');"
+             "console.log(report.meta.composition.schema_version);")
+    done = subprocess.run(["node", "--input-type=module", "-e", check, str(payload)], cwd=REPO_ROOT,
+                          capture_output=True, text=True, timeout=60)
+    assert (done.returncode, done.stdout.strip()) == (0, "composed-report-v2"), done.stderr
 
 
 # -- the made-up gpt-6-astra 220 ---------------------------------------------------

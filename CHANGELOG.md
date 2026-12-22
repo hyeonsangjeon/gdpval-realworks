@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: a composed entry's two pages say how to read it, from its payload. Above the figures stand which runs
+  solved it and when, beside the other entry's dates; who judged, and that the judge marks its own answers when the other
+  entry is its model's; the tasks judged partly by ear, by id, with a link to what is known about that listening; and the
+  runs nobody could check for answers by another model. The experiment page also sets the entry beside the other one, in
+  both ways of counting and on the tasks judged for both with the pre-registered lower bound in words, and gives each
+  booked amount beside its basis. The build stops on a `composed-report-v2` payload the page could not print. exp042's
+  pages carry none of it.
 - 2026-12-23: `scripts/compose_full220.py` takes the steps around a composition from the same run names: `--fetch`
   copies each run's `self_report.json` at the revision its final grade names, `--readouts` writes the record's two
   readouts, `--retry-list` prints the tasks one retry round should take, ready for an experiment file, and `--scope`
