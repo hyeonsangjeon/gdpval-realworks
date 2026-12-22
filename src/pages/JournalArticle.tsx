@@ -157,74 +157,66 @@ const formatHours = (duration: string) => {
 /** The same duration with its own units: '501분 32초'. */
 const formatMinutes = (duration: string) => duration.replace('m', '분').replace('s', '초')
 
-const executionModeLabels: Record<string, string> = {
-  subprocess: '직접 실행',
-  code_interpreter: '코드 인터프리터',
-  sandbox: '샌드박스',
-}
-
-const missingIdentityLabels: Record<string, string> = {
-  execution_git_sha: '실행 프로그램의 버전',
-  input_dataset_revision: '과제 데이터의 버전',
-  azure_model_revision: 'Azure가 제공한 모델의 세부 버전',
-  runner_environment_identity: '실행 서버의 환경',
-}
-
 /**
- * exp013 tasks recorded as a success although the self-check scored them under
- * the pass mark of 5. No data file carries this count, so it is written here
- * and integrity-note.test.mjs recounts it from the checked-in report table.
+ * Counts from the checkpoints the two experiments uploaded to Hugging Face when
+ * one run handed over to the next. No file in this repository carries them.
+ * Each was counted in `_checkpoint/progress.json` at the commit named beside it.
  */
-const EXP013_SUCCESS_BELOW_PASS_MARK = 47
+const HANDOVER_COUNTS = {
+  /** exp025 @ a33d6667 (2026-05-20): tasks with the status "pending". */
+  exp025LeftForSecondRun: 70,
+  /** exp026 @ 68023c78 (2026-07-10): tasks not "pending", and those of them that ended in "Operation not permitted". */
+  exp026FirstRun: { tried: 166, cleanupErrors: 100 },
+  /** exp026 @ 969fc465 (2026-07-11), after the sixth run: successes. */
+  exp026AtTheStop: 114,
+  /** exp026 @ f56936d6 (2026-07-13), after the seventh run: successes. */
+  exp026AfterTheFix: 194,
+}
 
 function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRuntimeBenchmark) {
   const [exp008, exp010, exp025, exp026] = benchmark.rows
-  const [firstRound, secondRound] = exp026.recoveryRounds
   const policy = benchmark.currentPolicy
   const incident = benchmark.incident
-  const incidentDay = formatMonthDay(incident.started_at)
-  const exp026QaFailed = exp026.totalTasks - exp026.successCount - exp026.errorCount
+  const jobHours = policy.job_timeout_minutes / 60
+  const notSuccessful = exp026.totalTasks - exp026.successCount
 
   return {
     metrics: [
-      { value: `${exp026.totalTasks}개`, label: '실험마다 돌린 과제', note: undefined },
-      { value: `${policy.job_timeout_minutes}분`, label: '실행 한 번의 시간 한도', note: undefined },
-      { value: `약 ${incident.approx_minute}분`, label: `${incidentDay}에 꺼진 시점`, note: undefined },
+      { value: '1번씩', label: '3월 두 실험이 쓴 실행 횟수', note: `${exp008.shortId} ${formatHours(exp008.duration)}, ${exp010.shortId} ${formatHours(exp010.duration)}` },
+      { value: '2번', label: `5월 ${exp025.shortId}가 쓴 실행 횟수`, note: `재시작 뒤 ${formatHours(exp025.duration)}` },
+      { value: '8번', label: `7월 ${exp026.shortId}이 쓴 실행 횟수`, note: `${formatHours(exp026.duration)} (이틀 멈춤)` },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `${incidentDay} 실행은 과제를 돌리는 단계의 ${incident.policy.step_timeout_minutes}분 한도에 걸려 강제로 꺼졌고, 고친 뒤에는 ${policy.watchdog_minutes}분에 스스로 멈추며 단계 한도 ${policy.step_timeout_minutes}분과 실행 한도 ${policy.job_timeout_minutes}분이 그 뒤에 있음을 보여 주는 시간표`,
-      caption: `${incidentDay}에는 과제를 돌리는 단계가 ${incident.policy.step_timeout_minutes}분 한도에 걸려 강제로 꺼졌습니다. 고친 뒤에는 ${policy.watchdog_minutes}분이 되면 프로그램이 스스로 멈추고 다음 실행에 넘깁니다. 과제를 돌리는 단계의 한도는 ${policy.step_timeout_minutes}분, 준비와 정리까지 포함한 실행 전체의 한도는 ${policy.job_timeout_minutes}분입니다.`,
+      alt: `${formatMonthDay(incident.started_at)}에는 과제를 돌리는 시간 한도 ${incident.policy.step_timeout_minutes}분에 걸려 강제로 꺼졌고, 고친 뒤에는 ${policy.watchdog_minutes}분에 스스로 멈춰서 과제를 돌리는 시간 한도 ${policy.step_timeout_minutes}분까지 ${policy.step_timeout_headroom_minutes}분이 남는다는 시간표. 실행 한 번의 한도는 두 번 다 ${policy.job_timeout_minutes}분`,
+      caption: `시간은 과제를 돌리기 시작한 때부터 잰 것이고, ${policy.job_timeout_minutes}분에는 그 전에 도구를 설치하는 준비 시간도 들어갑니다.`,
     } : undefined,
     chart: article.comparisonChart ? {
       ...article.comparisonChart,
-      description: `7월의 ${exp026.shortId}이 다시 돌린 과제 ${exp026.retriedCount}개의 결과입니다. ${firstRound.recovered}개는 재실행 1회차에서 성공해 끝났고, 2회차까지 간 ${secondRound.attempted}개 중에서는 ${secondRound.recovered}개만 성공했습니다.`,
-      data: exp026.recoveryRounds.map((round) => ({
-        label: round.round === 1 ? '1회차에서 끝남' : `${round.round}회차까지 감`,
-        primary: round.recovered,
-        secondary: round.stillFailed,
-      })),
+      description: `${exp025.shortId}는 ${exp025.successCount}개, ${exp026.shortId}은 ${exp026.successCount}개가 성공으로 끝났습니다. 두 실험 모두 빠진 과제는 없지만, 여러 번 다시 돌리고도 성공하지 못한 과제가 남았습니다.`,
+      data: [
+        { label: `5월 · ${exp025.shortId}`, primary: exp025.successCount, secondary: exp025.totalTasks - exp025.successCount },
+        { label: `7월 · ${exp026.shortId}`, primary: exp026.successCount, secondary: notSuccessful },
+      ],
     } : undefined,
     sections: article.sections.map((section) => {
       if (section.benchmarkNarrative === 'runtime-incident') {
         return {
           ...section,
           paragraphs: [
-            '과제마다 걸리는 시간이 크게 달라서, 몇 개만 돌려 보고 전체 시간을 어림하기는 어렵습니다. exp026에서 세계은행의 경제 전망을 기사로 쓰는 과제는 20초, 순간이동 장치 속 배우가 사라지는 영화 장면을 합성하는 과제는 14분이 걸렸습니다. 과제는 한 번에 하나씩 차례로 돌기 때문에 이 시간이 모두 쌓입니다. 결과를 점검하고, 오류가 나면 다시 시도하는 시간도 더해집니다.',
-            `3월의 ${exp008.shortId}은 ${formatHours(exp008.duration)}, ${exp010.shortId}은 ${formatHours(exp010.duration)}이 걸려 각각 실행 한 번으로 끝났습니다. 더 긴 실험은 여러 번의 실행으로 나눕니다. 실행 하나가 제한 시간 전에 멈추면, 다음 실행이 남은 과제부터 이어받습니다. 이 글에서는 이것을 "이어 돌리기"라고 부르겠습니다.`,
-            `${incidentDay}, ${incident.experiment_id}를 돌리던 실행이 약 ${incident.approx_minute}분 만에 강제로 꺼졌습니다(${incident.event}). ${exp025.totalTasks}개를 한 바퀴 도는 데 약 250분이 걸렸고, 오류가 났거나 자체 점검에서 떨어진 86개를 다시 돌리다가 63번째에서 멈췄습니다. 실행 전체의 한도인 ${incident.policy.job_timeout_minutes}분까지는 시간이 남아 있었습니다. 하지만 과제를 돌리는 단계에는 ${incident.policy.step_timeout_minutes}분 한도를 따로 걸어 두었고, 여기에 먼저 걸렸습니다.`,
-            `꺼지면서 다음 실행에 넘겨줄 기회도 사라졌습니다. 이어받게 하려면 프로그램이 "남은 과제가 있다"고 적어 두고 멈춰야 하는데, 갑자기 꺼져서 그러지 못했습니다. 뒤따르는 단계는 남은 과제가 0개라고 읽었고, 다음 실행은 시작되지 않았습니다. 결국 ${exp025.totalTasks}개를 처음부터 다시 돌려야 했습니다.`,
+            `실행 한 번에 쓸 수 있는 ${jobHours}시간은 GitHub가 정한 한도라 우리가 늘릴 수 없습니다(직접 마련한 서버를 연결하면 한도가 달라집니다). 그래서 3월부터는 실행 하나가 시간이 다 되기 전에 스스로 멈추고, 다음 실행이 남은 과제를 이어받게 했습니다. 이 글에서는 이것을 "이어 돌리기"라고 부르겠습니다.`,
+            `${formatMonthDay(incident.started_at)}에는 이어 돌리기가 되지 않았습니다. ${incident.experiment_id}는 ${exp025.totalTasks}개를 한 바퀴 도는 데 약 250분을 쓴 다음, 실패한 과제 86개를 다시 돌리기 시작했습니다. 그런데 63번째 과제를 돌리던 중, 시작한 지 약 ${incident.approx_minute}분 만에 실행이 강제로 꺼졌습니다. ${jobHours}시간이 다 찬 것은 아니었습니다. 과제를 돌리는 시간에는 ${incident.policy.step_timeout_minutes}분 한도를 따로 걸어 두었는데, 여기에 먼저 걸렸습니다.`,
+            `이어 돌리기는 아래 네 단계로 이뤄집니다. 이날은 2번을 하지 못한 채 꺼져서 3번과 4번도 일어나지 않았습니다. 이미 끝낸 과제의 결과도 넘겨주지 못했고, 결국 ${exp025.totalTasks}개를 처음부터 다시 돌렸습니다.`,
           ],
-          callout: `이 글의 ${policy.job_timeout_minutes}분은 이 프로젝트의 실행 설정에 걸린 한도입니다. GitHub Actions를 쓰는 모든 곳에 똑같이 적용되는 규칙이라는 뜻은 아닙니다.`,
         }
       }
       if (section.benchmarkNarrative === 'runtime-policy') {
         return {
           ...section,
           paragraphs: [
-            '제한 시간이 되기 전에 스스로 멈추려면 시간을 재는 타이머가 필요합니다. 타이머는 이미 있었지만, 과제를 처음 돌리는 동안에만 시간을 확인했습니다. 실패한 과제를 다시 돌리는 재실행 단계에서는 확인하지 않았습니다. 그래서 재실행이 길어졌을 때 스스로 멈추지 못했습니다.',
-            `${formatMonthDay(incident.fix.applied_at)}에 두 가지를 고쳤습니다. 재실행 단계에서도 과제를 하나 시작할 때마다 시간을 확인하게 했고, 과제를 돌리는 단계의 한도를 ${incident.fix.step_timeout_before_minutes}분에서 ${incident.fix.step_timeout_after_minutes}분으로 늘렸습니다. 타이머는 ${policy.watchdog_minutes}분이 되면 프로그램을 멈추므로 계산상 ${policy.step_timeout_headroom_minutes}분이 남습니다. 결과를 올리고 다음 실행을 시작시키는 데 쓸 시간입니다.`,
-            `다만 이 ${policy.step_timeout_headroom_minutes}분이 반드시 남는다고 보장할 수는 없습니다. 타이머는 과제와 과제 사이에서만 시간을 보기 때문에, 긴 과제를 돌리던 중이면 ${policy.watchdog_minutes}분을 넘겨서야 멈춥니다. 실행 전체의 ${policy.job_timeout_minutes}분은 도구를 설치하는 준비 시간부터 세므로, 단계 한도보다 먼저 끝날 수도 있습니다.`,
+            `시간이 되면 프로그램을 멈추는 타이머는 전부터 있었고, ${policy.watchdog_minutes}분에 맞춰 두었습니다. 하지만 과제를 처음 돌리는 동안에만 시간을 확인했고, 실패한 과제를 다시 돌리는 동안에는 확인하지 않았습니다. 그날은 첫 바퀴가 그보다 일찍 끝났고, 그 뒤로는 시간을 보는 곳이 없었습니다.`,
+            `${formatMonthDay(incident.fix.applied_at)}에 두 가지를 고쳤습니다. 다시 돌릴 때도 과제를 하나 시작할 때마다 시간을 확인하게 했고, 과제를 돌리는 시간 한도를 ${incident.fix.step_timeout_before_minutes}분에서 ${incident.fix.step_timeout_after_minutes}분으로 늘렸습니다. 타이머가 ${policy.watchdog_minutes}분에 프로그램을 멈추면, 결과를 올리고 다음 실행을 시작시킬 시간이 ${policy.step_timeout_headroom_minutes}분 남습니다.`,
+            `이 ${policy.step_timeout_headroom_minutes}분이 늘 남는 것은 아닙니다. 타이머는 과제와 과제 사이에서만 시간을 보기 때문에, 긴 과제를 돌리던 중이면 그만큼 늦게 멈춥니다. ${exp026.shortId}에서 순간이동 장치 속 배우가 사라지는 영화 장면을 합성하는 과제는 14분이 걸렸습니다. 또 ${policy.job_timeout_minutes}분은 도구를 설치하는 준비 시간부터 세기 때문에, 준비에 ${policy.job_timeout_minutes - policy.step_timeout_minutes}분 넘게 걸리면 ${policy.step_timeout_minutes}분을 채우기 전에 서버가 먼저 꺼집니다.`,
           ],
         }
       }
@@ -232,10 +224,10 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
         return {
           ...section,
           paragraphs: [
-            `타이머를 고친 뒤에 돌린 실험은 ${exp025.shortId}와 ${exp026.shortId}입니다. ${exp025.shortId}는 실행 두 번을 이어 ${formatHours(exp025.duration)} 만에 ${exp025.totalTasks}개를 다 돌았습니다. 3월의 exp008과 exp010은 고치기 전에 돌렸고 제한에 걸리지도 않았으니, 새 방식이 통했다는 근거로 삼지 않습니다.`,
-            `${exp026.shortId}은 실행 여덟 번을 이어 끝났습니다. 기록된 시간은 ${formatHours(exp026.duration)}이지만 그동안 계속 돌아간 것은 아닙니다. 이어 돌리기를 다섯 번까지만 하도록 정해 두었는데 그 안에 끝나지 않아 7월 11일에 멈췄습니다. 13일에 한도를 열 번으로 늘려 사람이 다시 시작할 때까지 이틀쯤 멈춰 있었습니다.`,
-            `${exp026.shortId} 보고서에는 다시 돌린 과제가 ${exp026.retriedCount}개로 적혀 있습니다. ${firstRound.recovered}개는 재실행 1회차에서 성공했고, 나머지 ${secondRound.attempted}개는 2회차까지 갔습니다. 2회차에서는 ${secondRound.recovered}개만 성공했습니다. 끝내 남은 ${secondRound.stillFailed}개 가운데 ${exp026QaFailed}개는 자체 점검에서 합격선을 넘지 못했고, ${exp026.errorCount}개는 실행하다 오류가 났습니다.`,
-            `최종 기록은 ${exp026.totalTasks}개 중 성공 ${exp026.successCount}개입니다. 다시 돌리면 성공이 늘어나지만, 남은 과제까지 계속 풀어 주지는 못했습니다. 2회차에서 왜 잘 풀리지 않았는지는 이 기록만으로 알 수 없습니다.`,
+            `고친 날 ${exp025.shortId}를 처음부터 다시 시작했습니다. 첫 실행은 실패한 과제를 다시 돌리던 중에 ${policy.watchdog_minutes}분이 되자 스스로 멈췄고, 두 번째 실행이 남은 ${HANDOVER_COUNTS.exp025LeftForSecondRun}개를 이어받아 끝냈습니다. 3월의 exp008과 exp010은 고치기 전에 실행 한 번으로 끝났으니, 이 수정이 통했다는 근거는 되지 못합니다.`,
+            `7월의 ${exp026.shortId}은 실행이 여덟 번이나 필요했습니다. 가장 큰 걸림돌은 샌드박스의 오류였습니다. 코드를 실행한 뒤 임시 파일을 지우지 못하면 그 과제가 실패로 적혀 다시 돌아야 했는데, 첫 실행에서만 과제 ${HANDOVER_COUNTS.exp026FirstRun.tried}개 가운데 ${HANDOVER_COUNTS.exp026FirstRun.cleanupErrors}개가 그랬습니다.`,
+            `자동으로 이어 돌리는 것은 다섯 번까지로 막아 두었습니다. 그래서 ${exp026.shortId}은 첫 실행까지 모두 여섯 번을 돌고 나서, 다 끝내지 못한 채 7월 11일에 멈췄습니다. 이때 성공은 ${HANDOVER_COUNTS.exp026AtTheStop}개였습니다. 13일에 샌드박스 오류를 고치고 한도를 열 번으로 늘려 사람이 다시 시작하자, 일곱 번째 실행에서 ${HANDOVER_COUNTS.exp026AfterTheFix}개, 여덟 번째 실행에서 ${exp026.successCount}개가 됐습니다. 그사이 프로그램도 고쳤으니, 성공이 늘어난 것을 다시 돌린 덕분이라고만 할 수는 없습니다.`,
+            `끝내 성공하지 못한 ${notSuccessful}개 가운데 ${exp026.errorCount}개는 실행하다 오류가 났고, ${notSuccessful - exp026.errorCount}개는 자체 점검에서 5점을 못 받았습니다. 보고서에 남은 지적을 보면 이 ${notSuccessful - exp026.errorCount}개는 대부분, 공개 매물 사이트에서 쇼핑센터를 찾는 일처럼 인터넷에서 자료를 찾아와야 하는 과제입니다. 그런데 샌드박스는 인터넷을 끊어 둔 곳이었습니다. 다만 이 지적도 모델이 쓴 것이라, 실패한 까닭을 따로 확인한 것은 아닙니다.`,
           ],
         }
       }
@@ -244,8 +236,15 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
   }
 }
 
+const missingIdentityLabels: Record<string, string> = {
+  execution_git_sha: '실행 프로그램의 버전',
+  input_dataset_revision: '과제 데이터의 버전',
+  azure_model_revision: '마이크로소프트의 클라우드(Azure)로 쓴 GPT-5.4의 세부 버전',
+  runner_environment_identity: '실행 서버의 환경',
+}
+
 function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIntegrityBenchmark) {
-  const { before, after, observedGapPctPoints, successDifference } = benchmark
+  const { before, after, observedGapPctPoints, successDifference, belowPassMarkBothTimes } = benchmark
   const gapPoints = Math.abs(observedGapPctPoints).toFixed(1)
   const missingIdentities = benchmark.interpretation.missing_execution_identities
     .map((identity) => missingIdentityLabels[identity] ?? identity)
@@ -253,30 +252,23 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
 
   return {
     metrics: [
-      { value: `${before.successRatePct.toFixed(1)}%`, label: `3월 ${before.shortId}의 성공률`, note: `${before.totalTasks}개 중 ${before.successCount}개` },
-      { value: `${after.successRatePct.toFixed(1)}%`, label: `5월 ${after.shortId}의 성공률`, note: `${after.totalTasks}개 중 ${after.successCount}개` },
-      { value: `${observedGapPctPoints.toFixed(1)}%p`, label: '두 성공률의 차이', note: '고친 효과를 잰 값이 아님' },
+      { value: `${before.successRatePct.toFixed(1)}%`, label: '3월의 성공률', note: before.shortId },
+      { value: `${after.successRatePct.toFixed(1)}%`, label: '5월의 성공률', note: after.shortId },
+      { value: `${observedGapPctPoints.toFixed(1)}%p`, label: '두 성공률의 차이', note: '이유를 하나로 말할 수 없음' },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `고치기 전의 ${before.shortId}은 성공률 ${before.successRatePct.toFixed(1)}퍼센트이고 점검에서 떨어진 과제도 성공으로 남을 수 있었으며, 고친 뒤의 ${after.shortId}는 ${after.successRatePct.toFixed(1)}퍼센트이고 떨어진 과제를 점검 탈락으로 적는다는 비교`,
-      caption: `두 실험 사이에 "성공"으로 적는 규칙이 바뀌었습니다. 성공률은 ${gapPoints}%포인트 낮아졌지만, 이것은 두 기록의 차이일 뿐 프로그램을 고친 효과를 잰 값이 아닙니다.`,
+      alt: `과제 ${before.totalTasks}개가 어떻게 기록됐는지 비교한 막대 그림. 3월의 ${before.shortId}은 성공 ${before.successCount}개 안에 자체 점검 5점 미만이 ${before.successBelowPassMark}개 들어 있고 오류가 ${before.errorCount}개. 5월의 ${after.shortId}는 성공 ${after.successCount}개, 5점 미만이라 점검 탈락으로 따로 적은 과제가 ${after.residualCount}개, 오류가 ${after.errorCount}개`,
+      caption: `막대 하나가 과제 ${before.totalTasks}개이고, 노란 부분은 모델 스스로 5점 미만을 준 과제입니다.`,
     } : undefined,
-    chart: article.comparisonChart ? {
-      ...article.comparisonChart,
-      data: benchmark.rows.map((row) => ({
-        label: `${row.shortId} · ${row.date}`,
-        primary: row.successRatePct,
-      })),
-    } : undefined,
+    chart: undefined,
     sections: article.sections.map((section) => {
       if (section.benchmarkNarrative === 'integrity-observation') {
         return {
           ...section,
           paragraphs: [
-            `3월의 ${before.shortId}은 ${before.totalTasks}개 가운데 ${before.successCount}개를 성공으로 기록했습니다. 성공률로는 ${before.successRatePct.toFixed(1)}%입니다. 같은 설정으로 5월에 다시 돌린 ${after.shortId}는 ${after.successCount}개, ${after.successRatePct.toFixed(1)}%였습니다. 성공이 ${Math.abs(successDifference)}개, 성공률로는 ${gapPoints}%포인트 줄었습니다.`,
-            `줄어든 만큼 다른 두 항목이 늘었습니다. 자체 점검에서 떨어졌다는 뜻의 "점검 탈락"은 3월에 ${before.residualCount}개였는데 5월에는 ${after.residualCount}개이고, 실행 오류는 ${before.errorCount}개에서 ${after.errorCount}개가 됐습니다. 보고서 첫머리의 요약에는 이 ${after.residualCount}개가 왜 빠졌는지 나오지 않습니다. 과제별 표까지 열어 봐야 모두 "점검 탈락"임을 알 수 있습니다.`,
-            `두 실험 사이에 프로그램도 바뀌었습니다. ${formatMonthDay(benchmark.history.applied_at)}에 고친 것 가운데 이 비교와 관계있는 것은 두 가지입니다. 하나는 점검에서 떨어진 과제를 기록하는 방법이고, 다른 하나는 모델이 쓴 코드에 참고 파일 목록을 붙여 주는 부분입니다. 아래에서 하나씩 보겠지만, 이 변화가 숫자를 바꾼 원인이라고 단정하지는 않겠습니다.`,
+            `3월에는 ${before.totalTasks}개 가운데 ${before.successCount}개가 "성공"으로 기록됐고, 같은 설정으로 5월에 다시 돌리자 ${after.successCount}개였습니다. 줄어든 ${Math.abs(successDifference)}개 가운데 ${after.errorCount - before.errorCount}개는 실행 오류가 ${before.errorCount}개에서 ${after.errorCount}개로 늘어난 몫입니다. 나머지 ${after.residualCount}개는 "점검 탈락", 곧 자체 점검에서 떨어진 과제입니다. 3월 보고서에는 이렇게 적힌 과제가 하나도 없습니다.`,
+            '오류가 왜 늘었는지는 이 기록만으로 알 수 없습니다. "점검 탈락"이 갑자기 나타난 까닭은 코드에서 찾았습니다.',
           ],
         }
       }
@@ -284,19 +276,9 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            '두 실험에서 자체 점검의 합격선은 10점 만점에 5점입니다. 정해 둔 횟수 안에 5점을 받지 못한 과제는 "점검 탈락"으로 적고 재실행 회차에서 다시 돌리기로 되어 있었습니다. 그런데 고치기 전의 코드는 점수가 모자라도 "성공"이라는 기록을 바꾸지 않았습니다. 그래서 점검에서 떨어진 과제가 "성공"으로 남을 수 있었습니다.',
-            `3월 보고서의 과제별 표를 세어 보면 "성공" ${before.successCount}개 가운데 ${EXP013_SUCCESS_BELOW_PASS_MARK}개가 5점 미만입니다. 그중에는 공공기관의 AI와 자동화를 다룬 학술 논문 다섯 편을 찾아 한 쪽짜리 표로 정리하는 과제가 있습니다. 모델은 자기가 만든 문서에 실제 논문 대신 임시로 채운 항목이 들어 있다고 지적하며 2점을 줬습니다. 그래도 기록은 "성공"이었습니다.`,
-            `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 기록됐습니다. 5월의 "성공" ${after.successCount}개에는 5점 미만이 하나도 없습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개를 3월 표에서 찾아보면 모두 "성공"으로 적혀 있습니다.`,
-            '예외가 하나 있습니다. 점검을 맡긴 요청이 실패했거나 모델의 답을 읽지 못해 점수가 아예 없는 과제는 고친 뒤에도 "성공"으로 둡니다. 결과물이 나쁘다고 확인된 것은 아니기 때문입니다. 두 보고서의 "성공"에는 모두 점수가 있어서, 여기에 해당하는 과제는 없었습니다.',
-          ],
-        }
-      }
-      if (section.benchmarkNarrative === 'integrity-available-files') {
-        return {
-          ...section,
-          paragraphs: [
-            '과제에는 엑셀이나 PDF 같은 참고 파일이 딸려 오기도 합니다. 우리 프로그램은 모델이 쓴 코드를 실행하기 전에, 어떤 파일이 있는지 적은 목록을 코드 맨 위에 붙입니다. 그런데 고치기 전에는 코드를 먼저 저장하고 나서 목록을 붙였고, 붙인 뒤에 다시 저장하지 않았습니다. 실제로 실행된 것은 목록이 없는 코드였습니다.',
-            '고친 뒤에는 목록까지 붙인 코드를 다시 저장하고 실행합니다. 다만 이것이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다. 다른 조건을 그대로 두고 이 부분만 바꿔 돌려 본 결과가 없기 때문입니다.',
+            `3월에도 점검에서 떨어진 과제는 있었습니다. 원래 계획은 그런 과제를 "점검 탈락"으로 적어 두었다가, ${before.totalTasks}개를 한 바퀴 돈 뒤에 다시 돌리는 것이었습니다. 하지만 3월의 프로그램은 코드가 오류 없이 끝나기만 하면 "성공"으로 적었고, 점수가 5점에 못 미쳐도 이 기록을 바꾸지 않았습니다. "성공"으로 적혔으니 다시 돌리지도 않았습니다.`,
+            `3월의 "성공" ${before.successCount}개 가운데 ${before.successBelowPassMark}개가 이런 과제입니다. 공공기관의 AI와 자동화를 다룬 학술 논문 다섯 편을 찾아 한 쪽짜리 표로 정리하는 과제가 그중 하나입니다. 모델은 자기가 만든 문서에 실제 논문 대신 임시로 채운 항목이 들어 있다고 지적하며 2점을 줬습니다. 그래도 기록은 "성공"이었습니다.`,
+            `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 적혔습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개는 3월에는 모두 "성공"이었습니다. 그중 ${belowPassMarkBothTimes}개는 3월에도 5점 미만이었으니, 점수는 두 번 다 합격선 아래였고 달라진 것은 기록입니다. 나머지 ${after.residualCount - belowPassMarkBothTimes}개는 3월에 5점이나 6점을 받았던 과제입니다.`,
           ],
         }
       }
@@ -304,9 +286,10 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            `두 실험의 설정 파일에서 과제 범위, 모델과 지시문, 실행 설정은 똑같습니다. 모델은 ${before.model}, 실행 방식은 ${executionModeLabels[before.executionMode] ?? before.executionMode}, 과제는 ${before.totalTasks}개입니다. 그래서 같은 실험의 두 기록으로 나란히 놓을 수는 있습니다.`,
-            `하지만 두 숫자는 같은 것을 센 값이 아닙니다. 3월의 "성공"에는 5점 미만인 과제가 섞여 있고, 5월에는 그런 과제를 최대 두 번 더 돌려 본 뒤에도 5점이 안 되면 "성공"에서 뺐습니다. 3월 결과에서 5점 이상만 세면 ${before.successCount - EXP013_SUCCESS_BELOW_PASS_MARK}개로 5월보다 오히려 적습니다. 다만 5월에는 다시 해 볼 기회가 더 있었으므로, 5월이 나아졌다고 볼 수도 없습니다.`,
-            `왜 줄었는지 가려내는 데 필요한 정보도 빠져 있습니다. ${missingIdentities}이 보고서에 적혀 있지 않습니다. 두 실험은 날짜와 실행 환경도 다르고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
+            '그렇다고 성공이 줄어든 것을 모두 규칙 탓으로 돌릴 수는 없습니다. 두 실험의 설정 파일은 과제 범위, 모델과 지시문, 실행 설정까지 똑같습니다. 추론 강도(모델이 답하기 전에 얼마나 오래 생각할지)를 높음으로 적었지만 프로그램 오류로 모델에 전달되지 않은 것도 같습니다. 하지만 설정 파일에 나오지 않는 것이 함께 달라졌습니다.',
+            `우선 다시 해 볼 기회가 달랐습니다. 3월에는 점수가 낮은 과제를 다시 돌리지 않았지만, 5월에는 세 번까지 더 돌렸습니다. 그래서 3월의 ${before.successCount}개에서 5점 미만 ${before.successBelowPassMark}개를 빼고 5월의 ${after.successCount}개와 비교하는 것도 공평하지 않습니다.`,
+            '프로그램에서 함께 고친 것도 있습니다. 엑셀이나 PDF 같은 참고 파일이 딸린 과제에서는, 모델이 쓴 코드 맨 위에 파일 이름 목록을 붙여서 실행합니다. 그런데 3월에는 목록을 붙인 코드를 저장하지 않아서 목록이 없는 코드가 돌았습니다. 참고 파일 자체는 제자리에 있었습니다. 이 수정이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다. 이 부분만 바꿔 돌려 본 적이 없기 때문입니다.',
+            `실행 당시의 정보도 다 남아 있지 않습니다. ${missingIdentities}이 보고서에 적혀 있지 않습니다. 두 실험은 날짜가 두 달 가까이 떨어져 있고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
           ],
         }
       }
@@ -314,9 +297,8 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            '이후의 비교에서는 모델과 지시문 같은 설정뿐 아니라, 어떤 프로그램으로 돌렸고 무엇을 "성공"으로 세었는지도 실험 조건으로 적습니다. 규칙이 바뀐 곳에는 그때의 코드와 날짜를 함께 남깁니다.',
-            '지난 결과를 지우지는 않습니다. 대신 어떤 규칙으로 센 숫자인지 표시하고, 다시 확인할 정보가 없으면 원인을 말하지 않습니다. 성공률이 낮아진 것을 좋은 일이라고 하지도 않겠습니다. 무엇을 센 숫자인지 정확히 밝히는 쪽을 택했습니다.',
-            '이 글에서 믿어도 되는 것은 두 보고서에 적힌 숫자와, 그 사이에 세는 규칙이 바뀌었다는 사실까지입니다. 5점이라는 합격선도 모델이 스스로 매긴 점수에 그은 것이라, 결과물이 실제로 쓸 만한지는 말해 주지 않습니다. 두 실험 모두 2026년 12월 22일까지 외부 채점을 받지 않았습니다.',
+            '지난 결과는 지우지 않고 그대로 둡니다. 대신 적는 규칙이 바뀌면 언제 무엇이 바뀌었는지, 그 앞뒤의 숫자를 비교해도 되는지를 프로그램 변경 기록에 남깁니다. 이번에는 고치기 전과 뒤의 "점검 탈락" 수를 서로 비교하지 말라고 적어 두었습니다.',
+            `정말 성공이었느냐고 묻는다면, 3월에 "성공"으로 기록된 ${before.successCount}개 가운데 ${before.successBelowPassMark}개는 모델 자신도 합격점을 주지 않은 결과였습니다. 나머지도 쓸 만한 결과라고 확인된 것은 아닙니다. 합격선은 모델이 스스로 매긴 점수에 그은 것이고, 다른 모델이 채점표로 따로 채점한 결과는 두 실험 모두 아직 없습니다(2026년 12월 22일 기준).`,
           ],
         }
       }
@@ -612,6 +594,13 @@ function BenchmarkDataSource({ rows, generated }: { rows: PromptComplexityBenchm
   )
 }
 
+/** Where the code a model wrote was run, for the data box under the time-limit note. */
+const executionPlaceLabels: Record<string, string> = {
+  subprocess: '빌린 서버에서 바로 실행',
+  code_interpreter: 'Azure가 마련한 환경에서 실행',
+  sandbox: '샌드박스에서 실행',
+}
+
 function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) {
   const repo = 'https://github.com/hyeonsangjeon/gdpval-realworks'
   return (
@@ -645,13 +634,13 @@ function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) 
           <ExperimentDetailLink
             key={row.shortId}
             experimentId={row.shortId}
-            label={`${row.shortId} · ${executionModeLabels[row.executionMode] ?? row.executionMode} · ${formatMinutes(row.duration)}`}
+            label={`${row.shortId} · ${formatMinutes(row.duration)} · ${executionPlaceLabels[row.executionMode] ?? row.executionMode}`}
             className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
           />
         ))}
       </div>
       <div className="mt-3 text-dash-text-muted">
-        지금 실행 설정에서 타이머의 기본값은 {benchmark.currentPolicy.watchdog_minutes}분, 단계 한도는 {benchmark.currentPolicy.step_timeout_minutes}분입니다. 둘 다 실험의 첫 번째 조건(condition_a)을 돌리는 단계에 걸린 값입니다. 걸린 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다.
+        지금 실행 설정에서 타이머의 기본값은 {benchmark.currentPolicy.watchdog_minutes}분, 과제를 돌리는 시간 한도는 {benchmark.currentPolicy.step_timeout_minutes}분입니다. 설정 파일의 Step 2a(condition_a) 단계에 걸린 값입니다. 위에 적은 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다.
       </div>
     </aside>
   )
@@ -694,7 +683,7 @@ function IntegrityDataSource({ benchmark }: { benchmark: ReadyIntegrityBenchmark
         ))}
       </div>
       <div className="mt-3 text-dash-text-muted">
-        보고서의 숫자는 이 사이트를 배포할 때 모은 값입니다. 실행 당시의 프로그램 버전, 과제 데이터 버전, Azure 모델의 세부 버전, 서버 환경이 남아 있지 않아, 두 성공률의 차이를 프로그램을 고친 효과라고 말하지 않습니다.
+        성공 수, 오류 수, 5점 미만인 과제 수는 실행한 날의 원본이 아니라 저장소에 지금 있는 두 보고서에서 읽어 옵니다.
       </div>
     </aside>
   )

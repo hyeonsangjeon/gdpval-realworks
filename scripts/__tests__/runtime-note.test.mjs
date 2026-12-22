@@ -160,14 +160,13 @@ test('runtime article keeps reflective chapter rhythm without static chart value
   assert.match(article, /metrics: \[\]/)
   assert.match(article, /data: \[\]/)
   assert.match(article, /label: '사건'[\s\S]*heading: '5시간 반을 돌린 실험이 꺼졌습니다'/)
-  assert.match(article, /label: '위험'[\s\S]*heading: '꺼질 때마다 처음부터 돌리면 뒤쪽 과제가 빠집니다'/)
-  assert.match(article, /label: '고친 것'[\s\S]*heading: '재실행 단계에는 타이머가 없었습니다'/)
+  assert.match(article, /label: '고친 것'[\s\S]*heading: '다시 돌리는 동안에는 시간을 확인하지 않았습니다'/)
   assert.match(article, /label: '결과'[\s\S]*heading: '끝까지 돌았지만 모두 성공하지는 못했습니다'/)
-  assert.match(article, /label: '정리'[\s\S]*heading: '시간 제한도 실험 조건으로 적습니다'/)
+  assert.match(article, /label: '정리'[\s\S]*heading: '시간 한도는 결과까지 바꿀 수 있습니다'/)
   assert.match(article, /benchmarkNarrative: 'runtime-incident'/)
   assert.match(article, /benchmarkNarrative: 'runtime-policy'/)
   assert.match(article, /benchmarkNarrative: 'runtime-results'/)
-  assert.doesNotMatch(article, /primary: 78|secondary: 20|value: '360분'|value: '약 330분'/)
+  assert.doesNotMatch(article, /primary: \d|secondary: \d|value: '/)
 
   const timelineEvent = journal.slice(
     journal.indexOf("title: '다시 돌리던 실행이 약 330분에 강제로 끊김'") - 80,
@@ -182,17 +181,18 @@ test('runtime hero and article resolve visuals and prose from source data', asyn
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/pages/JournalArticle.tsx'),
   ])
-  const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('function IntegrityVisual'))
+  const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('const integrityColors'))
 
   assert.match(runtimeHero, /5월 18일 · 강제로 꺼진 실행/)
   assert.match(runtimeHero, /5월 20일에 고친 뒤/)
   assert.match(runtimeHero, /scaleX\(currentPolicy\.watchdog_minutes\)/)
-  assert.match(runtimeHero, /incident\.approx_minute/)
+  assert.match(runtimeHero, /scaleX\(incident\.approx_minute\)/)
   assert.match(runtimeHero, /incident\.policy\.step_timeout_minutes/)
   assert.match(runtimeHero, /currentPolicy\.step_timeout_minutes/)
+  assert.match(runtimeHero, /currentPolicy\.step_timeout_headroom_minutes/)
   assert.match(runtimeHero, /currentPolicy\.job_timeout_minutes/)
   assert.doesNotMatch(runtimeHero, /value: '290'|value: '330'|value: '350'|value: '360'/)
-  assert.doesNotMatch(runtimeHero, /(?:290|330|350|360)분/)
+  assert.doesNotMatch(runtimeHero, /(?:60|250|290|330|350|360)분/)
   assert.match(page, /useRuntimeNote\(usesRuntimeBenchmark\)/)
   assert.match(page, /selectRuntimeNoteBenchmark\(reports, runtimeNote\)/)
   assert.match(page, /resolveRuntimeArticle\(article, readyRuntimeBenchmark\)/)
@@ -205,9 +205,14 @@ test('runtime hero and article resolve visuals and prose from source data', asyn
   assert.match(page, /space-y-20 md:space-y-28/)
   assert.match(page, /text-\[16px\]\/\[2\.05\]/)
   assert.match(page, /지금 실행 설정에서 타이머의 기본값은 \{benchmark\.currentPolicy\.watchdog_minutes\}분/)
-  assert.match(page, /실험의 첫 번째 조건\(condition_a\)을 돌리는 단계에 걸린 값입니다/)
-  assert.match(page, /exp008과 exp010은 고치기 전에 돌렸고 제한에 걸리지도 않았으니/)
+  assert.match(page, /설정 파일의 Step 2a\(condition_a\) 단계에 걸린 값입니다/)
   assert.match(page, /여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다/)
+  assert.match(page, /실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다/)
+
+  // The bars are the four counts of the two reports, not typed values.
+  const chart = page.slice(page.indexOf('function resolveRuntimeArticle'), page.indexOf("section.benchmarkNarrative === 'runtime-incident'"))
+  assert.match(chart, /primary: exp025\.successCount, secondary: exp025\.totalTasks - exp025\.successCount/)
+  assert.match(chart, /primary: exp026\.successCount, secondary: notSuccessful/)
 })
 
 // The dek, the background, the thesis and a few examples are plain text, so the
@@ -222,73 +227,130 @@ const parseTaskRows = (report) => {
     .map(([, id, status, qa, ms]) => ({ id, status, qa: qa === '-' ? null : Number.parseInt(qa, 10), ms: Number(ms) }))
 }
 
+const runtimeArticleSource = (journal) => journal.slice(
+  journal.indexOf("...journalCatalog['360-minute-experiment']"),
+  journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
+)
+const runtimeProseSource = (page) => page.slice(
+  page.indexOf('const HANDOVER_COUNTS'),
+  page.indexOf('function resolveIntegrityArticle'),
+)
+
 test('runtime article text names the counts the report index carries', async () => {
   const { selectRuntimeNoteBenchmark, reports, runtimeNote } = await loadRuntimeFixture()
-  const { exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
-  const journal = await readRepoFile('src/data/journal.ts')
-  const article = journal.slice(
-    journal.indexOf("...journalCatalog['360-minute-experiment']"),
-    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
-  )
+  const { rows, exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
+  const article = runtimeArticleSource(await readRepoFile('src/data/journal.ts'))
   const thesis = article.match(/\n    thesis: '([^']+)'/)[1]
   const background = article.slice(article.indexOf('background: {'), article.indexOf('\n    thesis:'))
 
   assert.match(article, /revisedAt: '2026-12-22'/)
-  assert.ok(thesis.includes(`다시 돌린 ${exp026.retriedCount}개 가운데 ${exp026.recoveryRounds[1].stillFailed}개`))
+  assert.ok(thesis.includes(`여러 번 다시 돌리고도 ${exp026.totalTasks - exp026.successCount}개가 끝내 성공하지 못했습니다`))
   assert.ok(background.includes(`업무 과제 ${exp026.totalTasks}개`))
   assert.ok(background.includes(`${currentPolicy.job_timeout_minutes}분, 곧 ${currentPolicy.job_timeout_minutes / 60}시간`))
   assert.equal(incident.approx_minute / 60, 5.5)
-  assert.match(article, /5시간 반 만에 꺼졌고/)
+  assert.match(article, /5시간 반 만에 강제로 꺼졌고/)
+
+  // The report marks 105 reruns, but a task handed over to the next run and run
+  // again there gets no mark. So the count may appear once, with that limit.
+  assert.ok(article.includes(`성공 ${exp026.successCount}개, 오류 ${exp026.errorCount}개가 적혀 있습니다. 다시 돌렸다는 표시는 ${exp026.retriedCount}개에 있지만`))
+  assert.match(article, /실제로 다시 돌린 과제는 이보다 많습니다/)
+  assert.equal(article.split(`${exp026.retriedCount}개`).length - 1, 1)
+
+  // Two March experiments that fit into one run each.
+  for (const row of rows.slice(0, 2)) {
+    assert.ok(Number.parseInt(row.duration, 10) < currentPolicy.job_timeout_minutes)
+    assert.ok(article.includes(`${row.duration.replace('m', '분').replace('s', '초')}로 적혀 있습니다`))
+  }
 })
 
 test('runtime article text names the times and limits the checked-in records carry', async () => {
-  const [page, journal, report, changelog, config] = await Promise.all([
+  const [page, journal, hero, report, changelog, config] = await Promise.all([
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/data/journal.ts'),
+    readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile(EXP026_REPORT),
     readRepoFile('CHANGELOG.md'),
     readRepoFile('batch-runner/experiments/exp026_sandbox_skills_multimodal.yaml'),
   ])
-  const prose = page.slice(page.indexOf('function resolveRuntimeArticle'), page.indexOf('function resolveIntegrityArticle'))
+  const article = runtimeArticleSource(journal)
+  const prose = runtimeProseSource(page)
   const rows = parseTaskRows(report)
   const seconds = (id) => rows.find((row) => row.id === id).ms / 1000
   const sectorSeconds = (sector) => Number(report.match(new RegExp(`^\\| ${sector} \\|.*\\| ([\\d,]+)ms \\|$`, 'm'))[1].replace(',', '')) / 1000
 
   assert.equal(rows.length, 220)
-  assert.ok(prose.includes(`기사로 쓰는 과제는 ${Math.round(seconds('3baa0009'))}초`))
-  assert.ok(prose.includes(`합성하는 과제는 ${Math.floor(seconds('a941b6d8') / 60)}분`))
-  assert.ok(journal.includes(`정보 산업의 과제는 평균 ${Math.round(sectorSeconds('Information'))}초, 제조업 과제는 평균 ${Math.round(sectorSeconds('Manufacturing'))}초`))
+  assert.ok(prose.includes(`합성하는 과제는 ${Math.floor(seconds('a941b6d8') / 60)}분이 걸렸습니다`))
+  assert.ok(article.includes(`정보 산업 과제는 평균 ${Math.round(sectorSeconds('Information'))}초, 제조업 과제는 평균 ${Math.round(sectorSeconds('Manufacturing'))}초`))
 
   // "Neither a success nor an error" is worded as a failed self-check, so every such row has to be one.
   assert.equal(rows.filter((row) => row.status === 'qa_failed').length, 14)
   assert.deepEqual([...new Set(rows.map((row) => row.status))].sort(), ['error', 'qa_failed', 'success'])
+  assert.ok(rows.filter((row) => row.status === 'qa_failed').every((row) => row.qa < 5))
+
+  // Why those tasks failed is the report's own reading, and the note says so.
+  assert.match(report, /depends on live external sourcing[\s\S]*?in most qa_failed tasks/)
+  assert.match(report, /`0818571f…` — score 3\/10\n- Did not source 5-10 active listings/)
+  assert.match(prose, /대부분, 공개 매물 사이트에서 쇼핑센터를 찾는 일처럼 인터넷에서 자료를 찾아와야 하는 과제입니다/)
+  assert.match(prose, /이 지적도 모델이 쓴 것이라, 실패한 까닭을 따로 확인한 것은 아닙니다/)
 
   assert.match(changelog, /Round 0 finished ~250min,\s+Resume Round 1 SIGKILLed at ~330min with no relay/)
-  assert.match(prose, /약 250분이 걸렸고/)
+  assert.match(prose, /약 250분을 쓴 다음/)
+  assert.match(hero, /\nconst STOPPED_RUN_FIRST_PASS_MINUTES = 250\n/)
   assert.match(config, /needs manual relay 6 continuation[\s\S]*relay_max_runs: 10/)
-  assert.match(prose, /다섯 번까지만 하도록 정해 두었는데[\s\S]*한도를 열 번으로 늘려/)
+  assert.match(prose, /다섯 번까지로 막아 두었습니다[\s\S]*첫 실행까지 모두 여섯 번을 돌고[\s\S]*한도를 열 번으로 늘려/)
+
+  // No file here carries the checkpoint counts. The page and the evidence list state them separately and must agree.
+  const count = (pattern) => prose.match(pattern).slice(1).map(Number)
+  const [leftOver] = count(/exp025LeftForSecondRun: (\d+)/)
+  const [tried, cleanupErrors] = count(/exp026FirstRun: \{ tried: (\d+), cleanupErrors: (\d+) \}/)
+  const [atTheStop] = count(/exp026AtTheStop: (\d+)/)
+  const [afterTheFix] = count(/exp026AfterTheFix: (\d+)/)
+  assert.ok(article.includes(`남은 과제가 ${leftOver}개로 적혀 있습니다`))
+  assert.ok(article.includes(`돌려 본 ${tried}개 가운데 ${cleanupErrors}개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일 파일에 ${atTheStop}개, 13일 파일에 ${afterTheFix}개입니다`))
+})
+
+test('runtime article keeps its limits and stays within its evidence', async () => {
+  const [page, journal] = await Promise.all([
+    readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/data/journal.ts'),
+  ])
+  const article = runtimeArticleSource(journal)
+  const prose = runtimeProseSource(page)
+
+  assert.match(prose, /직접 마련한 서버를 연결하면 한도가 달라집니다/)
+  assert.match(prose, /이 \$\{policy\.step_timeout_headroom_minutes\}분이 늘 남는 것은 아닙니다/)
+  assert.match(prose, /\$\{policy\.job_timeout_minutes\}분은 도구를 설치하는 준비 시간부터 세기 때문에/)
+  assert.match(prose, /exp008과 exp010은 고치기 전에 실행 한 번으로 끝났으니, 이 수정이 통했다는 근거는 되지 못합니다/)
+  assert.match(prose, /성공이 늘어난 것을 다시 돌린 덕분이라고만 할 수는 없습니다/)
+  assert.match(article, /"성공"은 우리 프로그램이 남긴 기록이고, 결과물이 좋다는 뜻은 아닙니다/)
+  assert.match(article, /다른 모델이 채점표로 따로 채점한 결과는 네 실험 모두 아직 없습니다\(2026년 12월 22일 기준\)/)
+
+  // A round number starts again in every run, so it does not say how often a task was rerun.
+  assert.doesNotMatch(`${article}\n${prose}`, /[12]회차|재실행/)
+  // The settings files name a reasoning effort, but the value never reached the model.
+  assert.doesNotMatch(`${article}\n${prose}`, /추론 강도/)
 })
 
 test('runtime article maps inline citations to unique evidence IDs', async () => {
   const journal = await readRepoFile('src/data/journal.ts')
-  const article = journal.slice(
-    journal.indexOf("...journalCatalog['360-minute-experiment']"),
-    journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
-  )
+  const article = runtimeArticleSource(journal)
   const evidenceStart = article.indexOf('\n    evidence: [')
   const evidenceSource = article.slice(evidenceStart)
   const evidenceIds = [...evidenceSource.matchAll(/\bid: '([^']+)'/g)].map((match) => match[1])
   const citedIds = [...article.slice(0, evidenceStart).matchAll(new RegExp(`'(${evidenceIds.join('|')})'`, 'g'))]
     .map((match) => match[1])
 
-  assert.equal(evidenceIds.length, 12)
+  assert.equal(evidenceIds.length, 17)
   assert.equal(new Set(evidenceIds).size, evidenceIds.length)
-  assert.deepEqual([...new Set(citedIds)].sort(), [...evidenceIds].sort())
-  assert.equal((article.match(/paragraphCitations:/g) ?? []).length, 5)
+  // Numbered in the order a reader meets them.
+  assert.deepEqual([...new Set(citedIds)], evidenceIds)
+  assert.equal((article.match(/paragraphCitations:/g) ?? []).length, 4)
   assert.match(evidenceSource, /href: `\$\{REPO\}\/CHANGELOG\.md`/)
   assert.match(evidenceSource, /href: `\$\{HF_EXP026\}\/blob\/main\/self_report\.json`/)
   assert.match(evidenceSource, /href: `\$\{REPO\}\/batch-runner\/results\/exp025_GPT54_high_postfix\/report\/report\.md`/)
   assert.match(evidenceSource, /href: `\$\{RUNTIME_COMMIT\}\/62471a4a682b2f2439bba81a7eb24335a8f4931f`/)
+  assert.match(evidenceSource, /blob\/36b0e5bed5e9be2622e505f68d3746eec1b6cc12\/\.github\/workflows\/batch-run\.yml#L42-L355/)
+  assert.match(evidenceSource, /href: 'https:\/\/docs\.github\.com\/en\/actions\/reference\/limits'/)
   assert.match(journal, /const RUNTIME_SOURCE_SHA = '4371ed67b1ae4bfff5392f0d29fab7a52e1effd0'/)
 })
 

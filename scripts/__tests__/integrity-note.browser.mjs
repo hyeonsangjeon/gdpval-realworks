@@ -8,13 +8,12 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const integrityPath = new URL('../../public/generated/integrity-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 const chapterTitles = [
-  '같은 실험인데 성공이 줄었습니다',
+  '같은 설정으로 돌렸는데 성공이 줄었습니다',
   '점검에서 떨어진 과제도 "성공"이었습니다',
-  '참고 파일 목록이 빠진 채 돌고 있었습니다',
-  '이 숫자로 말할 수 있는 것과 없는 것',
-  '숫자 옆에 규칙을 함께 적습니다',
+  '줄어든 이유를 하나로 말할 수는 없습니다',
+  '3월의 "성공"과 5월의 "성공"은 뜻이 다릅니다',
 ]
-const chartTitle = '고치기 전과 고친 뒤의 성공률'
+const pictureTitle = '과제 220개가 어떻게 기록됐나'
 const sourceName = '이 글에 쓴 비교 데이터'
 const mobileNavName = '고치기 전과 고친 뒤의 실험 페이지'
 
@@ -39,11 +38,35 @@ async function assertIntegrityHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
+  assert.equal(await page.getByText(pictureTitle, { exact: true }).count(), 0)
+  assert.equal(await page.locator('[data-tasks]').count(), 0)
   assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
   assert.equal(await page.getByRole('navigation', { name: mobileNavName }).count(), 0)
   assert.equal(await page.locator('[data-citation-id]').count(), 0)
   assert.equal(await page.locator('[data-evidence-id]').count(), 0)
+}
+
+/** The three parts of one bar, counted from the report index: passed the self-check, under 5 points, error. */
+function expectedBar(reportsIndex, shortId) {
+  const report = reportsIndex.reports.find((entry) => entry.short_id === shortId)
+  const errorIds = new Set(report.error_tasks.map((task) => task.task_id))
+  const scores = Object.entries(report.task_qa).filter(([taskId]) => !errorIds.has(taskId)).map(([, score]) => score)
+  return [scores.filter((score) => score >= 5).length, scores.filter((score) => score < 5).length, errorIds.size]
+}
+
+/** Each bar carries the counts of its report, and its parts are as long as those counts. */
+async function assertBars(bars, reportsIndex) {
+  const parts = await bars.evaluateAll((nodes) => nodes.map((node) => ({
+    tasks: Number(node.getAttribute('data-tasks')),
+    width: node.getBoundingClientRect().width,
+  })))
+  const expected = [...expectedBar(reportsIndex, 'exp013'), ...expectedBar(reportsIndex, 'exp025')]
+  assert.deepEqual(parts.map((part) => part.tasks), expected)
+  for (const bar of [parts.slice(0, 3), parts.slice(3)]) {
+    assert.equal(bar.reduce((sum, part) => sum + part.tasks, 0), 220)
+    const width = bar.reduce((sum, part) => sum + part.width, 0)
+    for (const part of bar) assert.ok(Math.abs(part.width / width - part.tasks / 220) < 0.005, `${part.tasks} tasks drawn ${part.width} of ${width} wide`)
+  }
 }
 
 async function main() {
@@ -74,9 +97,9 @@ async function main() {
     await page.unroute('**/generated/integrity-note.json*')
     assert.equal(await source.locator('a').count(), 8)
     const citations = page.locator('[data-citation-id]')
-    assert.equal(await citations.count(), 37)
+    assert.equal(await citations.count(), 31)
     const citationTargets = page.locator('[id^="citation-"]')
-    assert.equal(await citationTargets.count(), 37)
+    assert.equal(await citationTargets.count(), 31)
     const citationDomIds = await citationTargets.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(citationDomIds).size, citationDomIds.length)
     const citationHrefs = await citations.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -102,7 +125,7 @@ async function main() {
     await exp013Backref.click()
     await waitForCitationVisible(page, 'citation-thesis-exp013-tasks')
     const evidence = page.locator('[data-evidence-id]')
-    assert.equal(await evidence.count(), 14)
+    assert.equal(await evidence.count(), 16)
     const evidenceDomIds = await evidence.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(evidenceDomIds).size, evidenceDomIds.length)
     for (const evidenceId of await evidence.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-evidence-id')))) {
@@ -111,7 +134,7 @@ async function main() {
       assert.match(page.url(), new RegExp(`#evidence-${evidenceId}$`))
     }
     const exp013Backrefs = exp013Evidence.locator('a[href^="#citation-"]')
-    assert.equal(await exp013Backrefs.count(), 6)
+    assert.equal(await exp013Backrefs.count(), 4)
     const returnHref = await exp013Backrefs.nth(1).getAttribute('href')
     await exp013Backrefs.nth(1).click()
     assert.match(page.url(), new RegExp(`${returnHref}$`))
@@ -132,32 +155,34 @@ async function main() {
     )
     assert.deepEqual(
       await page.getByRole('navigation', { name: mobileNavName }).getByRole('link').allTextContents(),
-      ['95.9%exp013고치기 전220개 중 211개', '82.3%exp025고친 뒤220개 중 181개'],
+      [
+        '3월 · exp013 (고치기 전)오류 없이 끝나면 성공성공 211개, 그중 5점 미만 47개. 오류 9개',
+        '5월 · exp025 (고친 뒤)점검도 5점 이상이어야 성공성공 181개. 5점 미만이라 점검 탈락 22개. 오류 17개',
+      ],
+    )
+    await assertBars(page.getByRole('navigation', { name: mobileNavName }).locator('[data-tasks]'), reportsIndex)
+    assert.deepEqual(
+      await page.locator('.grid.grid-cols-3.border-y .font-mono').allTextContents(),
+      ['95.9%', '82.3%', '-13.6%p'],
     )
     for (const title of chapterTitles) {
       assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
     }
-    const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
-    assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['exp013 · 2026-03-27', 'exp025 · 2026-05-20'])
+    // One picture carries the counts, so no chart repeats them.
+    assert.equal(await page.locator('.recharts-wrapper').count(), 0)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
-    await page.evaluate(() => {
-      globalThis.__integrityChartMutations = 0
-      new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.target instanceof SVGElement && record.target.closest('.recharts-wrapper')) globalThis.__integrityChartMutations += 1
-        }
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['d', 'width', 'height', 'transform'] })
-    })
-    await page.waitForTimeout(600)
-    assert.equal(await page.evaluate(() => globalThis.__integrityChartMutations), 0)
 
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.reload()
     await source.waitFor()
     const hero = page.locator('figure').first().locator('svg:visible')
-    for (const text of ['95.9%', '82.3%', '-13.6%p', '고친 효과를 잰 값이 아님']) {
-      assert.equal(await hero.getByText(text, { exact: true }).count(), 1)
+    for (const text of [
+      pictureTitle, '성공 211개', '성공 181개', '5점 미만 47개', '점검 탈락 22개', '오류 9개', '오류 17개',
+      '적는 규칙이 달라서 두 "성공"을 그대로 비교할 수 없습니다',
+    ]) {
+      assert.equal(await hero.getByText(text, { exact: true }).count(), 1, text)
     }
+    await assertBars(hero.locator('[data-tasks]'), reportsIndex)
     const firstSection = page.getByRole('heading', { name: chapterTitles[0], exact: true }).locator('xpath=ancestor::section')
     assert.equal(await firstSection.locator('h2').evaluate((node) => getComputedStyle(node).fontSize), '34px')
     assert.equal(await firstSection.locator('p').first().evaluate((node) => getComputedStyle(node).lineHeight), '34.85px')
@@ -167,7 +192,7 @@ async function main() {
     const availableEvidence = page.locator('[data-evidence-id="available-files-before"]')
     await availableEvidence.waitFor()
     await availableEvidence.getByRole('link', { name: /본문 1로 돌아가기/ }).click()
-    await waitForCitationVisible(page, 'citation-section-3-paragraph-1-available-files-before')
+    await waitForCitationVisible(page, 'citation-section-3-paragraph-3-available-files-before')
 
     const invalidSource = clone(integrityNote)
     invalidSource.interpretation.causal_attribution = true
