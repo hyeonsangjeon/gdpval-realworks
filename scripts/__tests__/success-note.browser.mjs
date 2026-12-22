@@ -12,10 +12,10 @@ const chapterTitles = [
   '과제 두 개를 골라 파일을 직접 열었다',
   '엑셀은 열렸지만 회사가 대부분 빠져 있었다',
   '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했다',
-  '"성공"이라는 기록만 보고 결과물을 넘길 수는 없다',
+  '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없다',
   '네 가지 질문에 따로 답하기로 했다',
 ]
-const chartTitle = '모델이 두 결과물에 스스로 매긴 점수'
+const chartTitle = '과제마다 모델이 스스로 매긴 점수'
 const sourceName = '이 글의 숫자가 나온 곳'
 
 const clone = (value) => structuredClone(value)
@@ -78,34 +78,35 @@ async function main() {
       assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
     }
     const taskSection = page.getByRole('heading', { name: chapterTitles[1], exact: true }).locator('xpath=ancestor::section')
-    assert.match(await taskSection.innerText(), /2점을 받아 "점검 탈락"으로[\s\S]*9점을 받아 "성공"으로[\s\S]*확인할 질문은 세 가지로 정했습니다[\s\S]*실행이 끝났는가[\s\S]*파일이 열리는가[\s\S]*부탁한 핵심 내용이 들어 있는가/)
+    assert.match(await taskSection.innerText(), /2점을 받아 "점검 탈락"으로[\s\S]*9점을 받아 "성공"으로[\s\S]*아래 네 가지를 물었습니다[\s\S]*"모름"으로 남겼습니다[\s\S]*실행:[\s\S]*파일:[\s\S]*내용:[\s\S]*품질:/)
+    assert.equal(await taskSection.locator('li').count(), 4)
     // The rule behind "성공" is in the box before the first number.
     const background = page.getByRole('region', { name: '읽기 전에' })
-    assert.match(await background.innerText(), /실제 업무 과제 220개[\s\S]*10점 만점에 5점 이상이면 성공입니다[\s\S]*사람이나 다른 모델이 결과물을 확인하는 단계는 없었습니다/)
+    assert.match(await background.innerText(), /실제 업무 과제 220개[\s\S]*10점 만점에 5점 이상이면 성공입니다[\s\S]*사람이나 다른 모델이 결과물을 확인한 것은 아닙니다[\s\S]*exp026은 아직 거치지 않았습니다/)
     const workbookSection = page.getByRole('heading', { name: chapterTitles[2], exact: true }).locator('xpath=ancestor::section')
-    assert.match(await workbookSection.innerText(), /2025년 4월 11일[\s\S]*시트가 5개[\s\S]*35곳뿐이었고[\s\S]*인터넷을 막아 뒀습니다[\s\S]*성공 200개에 들어가지 않았습니다[\s\S]*500곳 가운데 465곳, 93%/)
+    assert.match(await workbookSection.innerText(), /500곳을 모은 S&P 500[\s\S]*2025년 4월 11일을 기준으로[\s\S]*시트가 5개[\s\S]*35개 종목에서 끝났습니다[\s\S]*인터넷을 막아 둔 곳[\s\S]*성공 200개에 들어가지 않았습니다/)
     const hypothesisSection = page.getByRole('heading', { name: chapterTitles[4], exact: true }).locator('xpath=ancestor::section')
     const hypothesisText = await hypothesisSection.innerText()
-    assert.match(hypothesisText, /처음 생각은 맞지 않았습니다[\s\S]*200개가 모두 나쁘다는 뜻은 아닙니다[\s\S]*나머지가 어떤지는 모릅니다[\s\S]*90\.9%라는 숫자만 보고[\s\S]*알게 된 것은 세 가지입니다[\s\S]*회사 465곳이 없었습니다[\s\S]*채점을 대신하지 못합니다/)
+    assert.match(hypothesisText, /처음 생각은 이 기록으로는 뒷받침되지 않았습니다[\s\S]*200개가 모두 나쁘다는 뜻은 아닙니다[\s\S]*나머지가 어떤지는 모릅니다[\s\S]*출처가 하나도 없는 발표 자료에는 9점을 줬습니다[\s\S]*확인을 건너뛸 수는 없습니다/)
     assert.doesNotMatch(hypothesisText, /프로세스가 끝났다는 신호|실행이 끝났음을 보여줬다|완료율|실행 경로를 완료/)
-    assert.equal(await hypothesisSection.locator('li').count(), 3)
     const rootSection = page.getByRole('heading', { name: chapterTitles[5], exact: true }).locator('xpath=ancestor::section')
     const rootText = await rootSection.innerText()
-    assert.match(rootText, /문제가 모델에만 있지는 않았습니다[\s\S]*"성공" 한 칸에 모아 적었습니다[\s\S]*"성공으로 기록된 비율"로만 남기고[\s\S]*exp026을 채점한 기록은 저장소에 없습니다/)
+    assert.match(rootText, /모델만 탓할 일은 아니었습니다[\s\S]*"성공" 한 칸에 모아 적은 것도 우리였습니다[\s\S]*"성공으로 기록된 비율"이라고만 부르고[\s\S]*규칙은 그대로입니다[\s\S]*2026년 12월 22일까지 exp026은 채점하지 않았습니다/)
     assert.doesNotMatch(rootText, /완료율|실행 경로를 완료/)
-    assert.equal(await rootSection.locator('li').count(), 4)
     const resultSection = page.getByRole('heading', { name: chapterTitles[3], exact: true }).locator('xpath=ancestor::section')
-    assert.match(await resultSection.innerText(), /파워포인트 32장과 PDF 32쪽이 모두 열렸고[\s\S]*분량과 구성은 확인할 수 있었습니다[\s\S]*요청을 제대로 지켰는지는 "모름"으로 남겼습니다/)
+    assert.match(await resultSection.innerText(), /파워포인트 32장과 PDF 32쪽이 모두 열렸고[\s\S]*어느 장에도 출처가 적혀 있지 않았고[\s\S]*내용이 믿을 만한지는 "모름"으로 남겼습니다[\s\S]*보태는 것을 고려하라는 내용입니다/)
     const mobileHero = page.getByRole('img', { name: /S&P 500 기업 엑셀은 점검 탈락/ })
-    assert.match(await mobileHero.innerText(), /점검 탈락[\s\S]*회사 500곳 중 35곳[\s\S]*자체 점검 2점[\s\S]*성공[\s\S]*32장과 PDF 32쪽 열림[\s\S]*자체 점검 9점[\s\S]*따로 채점한 기록은 둘 다 없습니다/)
+    assert.match(await mobileHero.innerText(), /점검 탈락[\s\S]*500곳 중 35개 종목만 있음[\s\S]*자체 점검 2점[\s\S]*성공[\s\S]*파워포인트 32장, PDF 32쪽 열림[\s\S]*자체 점검 9점[\s\S]*따로 채점한 기록은 둘 다 없습니다/)
     const metrics = page.locator('.grid.grid-cols-3.border-y')
     const metricsText = await metrics.innerText()
-    assert.match(metricsText, /200\/220[\s\S]*"성공"으로 기록된 과제[\s\S]*성공률 90\.9%[\s\S]*35\/500[\s\S]*7\.0% · 점검 탈락 과제[\s\S]*미확인[\s\S]*따로 채점한 기록 없음/)
+    assert.match(metricsText, /200\/220[\s\S]*"성공"으로 기록된 과제[\s\S]*점검 탈락 14개, 오류 6개[\s\S]*105개[\s\S]*다시 돌린 과제[\s\S]*2개[\s\S]*파일을 직접 열어 본 과제/)
     assert.doesNotMatch(metricsText, /완료율|실행 경로를 완료/)
     const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
-    assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['S&P 500 기업 엑셀', '핀테크 발표 자료'])
-    assert.equal(await page.locator('[data-citation-id]').count(), 45)
-    assert.equal(await page.locator('[data-evidence-id]').count(), 15)
+    assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['2점', '3점', '4점', '5점', '6점', '7점', '8점', '9점', '10점'])
+    assert.match(await chart.innerText(), /5점부터 "성공"이고, 오류로 끝난 6개는 점수가 없어 뺐습니다[\s\S]*엑셀은 2점, 발표 자료는 9점을 받았습니다/)
+    assert.equal(await page.getByRole('img', { name: /^과제마다 모델이 스스로 매긴 점수\. .*4점: 성공 0개, 점검 탈락 6개\. 5점: 성공 39개, 점검 탈락 0개/ }).count(), 1)
+    assert.equal(await page.locator('[data-citation-id]').count(), 39)
+    assert.equal(await page.locator('[data-evidence-id]').count(), 16)
 
     const artifactCitation = page.locator('[data-citation-id="workbook-artifact"]').first()
     await artifactCitation.click()
@@ -135,7 +136,7 @@ async function main() {
     await page.reload()
     await source.waitFor()
     const desktopHero = page.locator('figure').first().locator('svg:visible')
-    for (const text of ['점검 탈락', '성공', '열림 · 시트 5개', '회사 500곳 중 35곳', '열림 · 파워포인트 32장, PDF 32쪽', '결과물을 따로 채점한 기록: 둘 다 없음']) {
+    for (const text of ['점검 탈락', '성공', '열림 · 시트 5개', '500곳 중 35개 종목만 있음', '열림 · 파워포인트 32장, PDF 32쪽', '세 주제 있음 · 내용이 맞는지는 모름', '결과물을 따로 채점한 기록: 둘 다 없음']) {
       assert.equal(await desktopHero.getByText(text, { exact: true }).count(), 1)
     }
     const heroBox = await desktopHero.boundingBox()

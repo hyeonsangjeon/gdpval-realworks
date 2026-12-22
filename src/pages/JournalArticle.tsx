@@ -312,19 +312,13 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
   const exp012Audio = architecture.exp012.preprocessors[0]
   const exp026Video = architecture.exp026.preprocessors[1]
   const total = exp011.information.total
-  const formatDay = (date: string) => {
-    const [, month, day] = date.split('-').map(Number)
-    return `${month}월 ${day}일`
-  }
   const formatSeconds = (milliseconds: number) => `${(milliseconds / 1000).toFixed(1)}초`
   const formatModel = (model: string) => model.replace(/^gpt/, 'GPT')
-  const stepNames: Record<string, string> = { audio: '소리', video: '영상' }
-  const successSequence = benchmark.rows.map((row) => row.information.success)
-  const stepSequence = benchmark.rows.map((row) => row.perceptionPaths.length)
+  const successSequence = benchmark.rows.map((row) => row.information.success).join('개, ')
   const missingRecordNames: Record<string, string> = {
     execution_git_sha: '실행한 코드의 버전',
     input_dataset_revision: '과제 데이터의 버전',
-    azure_model_revision: 'Azure 모델의 버전',
+    azure_model_revision: '모델의 세부 버전',
     runner_environment_identity: '실행 서버의 환경',
   }
   const missingRecords = interpretation.missing_execution_identities
@@ -336,43 +330,29 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
   const audioTaskCount = 4
   const videoTaskCount = 1
   const passingScore = 5
-  const sameRuleSuccess = [20, 19, 23]
-  const audioTaskScores = [
-    { task: '드럼 녹음에 맞춰 새 반주 만들기', scores: [6, 6, 6] },
-    { task: '어긋난 색소폰 녹음의 위치를 맞춰 다시 섞기', scores: [6, 6, 6] },
-    { task: '베이스의 틀린 음을 고쳐 다시 섞기', scores: [6, 6, 7] },
-    { task: '컴퓨터 그래픽 회사의 홍보 영상 편집하기', scores: [3, 3, 6] },
-  ]
+  // The same four self-check scores in exp011 and in exp012: drums, saxophone, bass, showreel.
+  const audioTaskScores = [6, 6, 6, 3]
 
   return {
     metrics: [
-      { value: successSequence.join('→'), label: `${total}개 중 성공으로 기록된 과제`, note: '세 실험을 순서대로' },
-      { value: stepSequence.join('→'), label: '듣거나 보는 단계의 수', note: '설정에 넣은 수이고 쓴 횟수가 아님' },
-      { value: formatSeconds(exp026.information.avgLatencyMs), label: `${exp026.shortId}에서 과제 하나에 걸린 평균 시간`, note: [exp011, exp012].map((row) => `${row.shortId} ${formatSeconds(row.information.avgLatencyMs)}`).join(' · ') },
+      { value: `${audioTaskCount}개`, label: '소리 파일이 딸린 과제', note: '듣는 모델을 쓸 수 있음' },
+      { value: `${videoTaskCount}개`, label: '영상 파일이 딸린 과제', note: '보는 단계를 쓸 수 있음' },
+      { value: `${total - audioTaskCount - videoTaskCount}개`, label: '둘 다 없는 과제', note: '듣거나 볼 것이 없음' },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `세 실험을 나란히 놓은 그림. ${exp011.shortId}은 도구만 알려 주고 ${total}개 중 ${exp011.information.success}개 성공, ${exp012.shortId}는 소리를 듣는 모델을 더해 ${exp012.information.success}개 성공, ${exp026.shortId}은 소리와 영상을 모두 분석하고 샌드박스에서 돌려 ${exp026.information.success}개 성공`,
-      caption: `카드마다 모델에게 더해 준 것과, 정보 산업 과제 ${total}개 중 "성공"으로 기록된 수를 적었습니다. 듣거나 보는 단계가 ${stepSequence.join('개, ')}개로 느는 동안 성공은 ${successSequence.join('개, ')}개였습니다. 모델과 실행 방식도 함께 바뀌었으므로, 단계를 늘려서 성공이 줄었다는 뜻은 아닙니다.`,
+      alt: `세 실험을 나란히 놓은 그림. ${exp011.shortId}은 도구만 알려 주고 정보 산업 과제 ${total}개 중 ${exp011.information.success}개 성공, ${exp012.shortId}는 소리를 듣는 모델을 더해 ${exp012.information.success}개 성공, ${exp026.shortId}은 소리도 듣고 영상도 보게 하면서 모델과 실행 방식까지 바꿔 ${exp026.information.success}개 성공`,
     } : undefined,
-    chart: article.comparisonChart ? {
-      ...article.comparisonChart,
-      title: `정보 산업 과제 ${total}개의 성공률과 자체 점검 점수`,
-      description: `왼쪽부터 ${benchmark.rows.map((row) => row.shortId).join(', ')}입니다. 막대는 "성공"으로 기록된 비율로, ${benchmark.rows.map((row) => `${row.information.successRatePct.toFixed(1)}%`).join(', ')}입니다. 선은 모델이 자기 결과물에 10점 만점으로 매긴 점수의 평균으로, ${benchmark.rows.map((row) => `${row.information.avgQaScore.toFixed(2)}점`).join(', ')}입니다.`,
-      data: benchmark.rows.map((row) => ({
-        label: row.perceptionPaths.length ? row.perceptionPaths.map((step) => stepNames[step] ?? step).join('+') : '도구만',
-        primary: row.information.successRatePct,
-        secondary: row.information.avgQaScore,
-      })),
-    } : undefined,
+    // No chart: its two measures are the ones already printed on the three cards of the picture.
+    chart: undefined,
     sections: article.sections.map((section) => {
       if (section.benchmarkNarrative === 'perception-baseline') {
         return {
           ...section,
           paragraphs: [
-            `${formatDay(exp011.date)}의 ${exp011.shortId}은 소리 파일을 여는 문제부터 풀려고 한 실험입니다. 그전에는 모델이 24비트로 녹음된 WAV 파일을 열다가 오류를 내는 일이 있었습니다. 그래서 소리, 영상, 문서를 다루는 도구를 실행 서버에 설치하고, 지시문에 도구 목록과 사용법을 적어 줬습니다.`,
-            `그래도 모델이 소리를 들은 것은 아닙니다. 우리 프로그램은 과제에 엑셀이나 워드 파일이 딸려 있으면 내용을 글로 뽑아 모델에게 보여 줍니다. 소리 파일은 이름과 크기만 알려 주고, 미리 보기를 지원하지 않는다고 적어 넘겼습니다.`,
-            `그런데도 정보 산업 과제 ${total}개 중 ${exp011.information.success}개가 "성공"으로 기록됐습니다. 모델이 자기 결과물에 매긴 자체 점검 점수(Self-QA)는 10점 만점에 평균 ${exp011.information.avgQaScore.toFixed(2)}점이었습니다. 이 숫자들은 실행 결과를 적은 것이고, 모델이 소리에서 무엇을 알아챘는지는 재지 않았습니다.`,
+            `${exp011.shortId}은 도구를 알려 주면 오류로 끝나던 과제가 나아지는지 본 실험입니다. 음질이 높은 녹음 파일(24비트 WAV)을 열지 못하는 것이 그런 오류의 한 예였습니다. 그래서 여러 도구를 실행 서버에 설치하고, 지시문에 그 목록과 사용법을 적어 줬습니다.`,
+            `그래도 모델이 소리를 들은 것은 아닙니다. 우리 프로그램은 엑셀이나 워드 파일의 내용은 글로 뽑아 모델에게 보여 주지만, 소리 파일은 이름과 크기만 알려 줍니다.`,
+            `그런데도 정보 산업 과제 ${total}개 중 ${exp011.information.success}개가 "성공"으로 기록됐습니다. 이때는 실행이 오류 없이 끝나기만 하면 성공으로 적었기 때문입니다. 모델이 자기 결과물에 점수를 매기는 자체 점검(Self-QA)에서도 소리 파일은 이름과 크기만 보였습니다. 그러니 이 숫자는 완성된 소리가 제대로 됐는지를 말해 주지 않습니다.`,
           ],
         }
       }
@@ -380,10 +360,9 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
         return {
           ...section,
           paragraphs: [
-            `${formatDay(exp012.date)}의 ${exp012.shortId}에서는 소리를 들을 수 있는 모델 ${exp012Audio.deployment}를 함께 썼습니다. 과제에 소리 파일이 있으면 이 모델이 업무 지시와 소리를 먼저 받아, 들은 내용을 글로 적습니다. 그 글을 지시문 앞에 붙여 원래 모델에게 넘기는 방식입니다.`,
-            `정보 산업 과제 ${exp012.information.total}개를 돌려 ${exp012.information.success}개가 성공했고, 자체 점검은 평균 ${exp012.information.avgQaScore.toFixed(2)}점이었습니다. 그런데 소리 파일이 딸린 과제는 ${total}개 중 ${audioTaskCount}개뿐입니다. 나머지 ${total - audioTaskCount}개는 듣는 모델을 부를 일이 없는 과제였습니다.`,
-            `확인할 수 있는 것은 소리 파일이 있으면 듣는 모델을 부르도록 설정했다는 사실까지입니다. 실제로 몇 번 불렀고 어떤 답이 왔는지는 알 수 없습니다. 과제별 기록을 남기지 않았기 때문입니다.`,
-            `설정 파일과 보고서가 서로 맞지 않는 곳도 있습니다. 설정 파일은 소리가 중요한 과제가 ${architecture.exp012.header_declared_audio_heavy_tasks}개라고 적었지만, 무엇을 센 숫자인지 설명이 없습니다. 작성일은 ${formatDay(architecture.exp012.config_created_at)}인데 보고서 날짜는 ${formatDay(exp012.date)}입니다. 보고서가 세계표준시를 써서 생긴 차이로 보이지만, 확인할 기록이 없어 그대로 적어 둡니다.`,
+            `${exp012.shortId}에서는 소리를 들을 수 있는 모델 ${exp012Audio.deployment}를 함께 썼습니다. 과제에 소리 파일이 있으면 이 모델이 업무 지시와 소리를 먼저 받아, 들은 내용을 글로 적습니다. 결과물을 만드는 ${formatModel(exp012.model)}은 그 글을 지시문과 함께 읽습니다. 듣게 하면 나아지는지 비교하려고, 만드는 모델과 실행 방식은 ${exp011.shortId}과 같게 두었습니다.`,
+            `소리 파일이 딸린 과제는 ${audioTaskCount}개입니다. 드럼 녹음에 맞춰 새 반주를 만드는 일, 어긋난 색소폰 녹음을 제자리에 맞춰 다시 섞는 일, 베이스의 틀린 음을 고치는 일, 음악에 맞춰 컴퓨터 그래픽 회사의 홍보 영상을 편집하는 일입니다. 네 과제는 ${exp011.shortId}과 ${exp012.shortId}에서 모두 "성공"이었고, 자체 점검 점수도 차례로 ${audioTaskScores.map((score) => `${score}점`).join(', ')}으로 똑같았습니다.`,
+            `그렇다고 들려줘도 소용없다고 말할 수는 없습니다. 자체 점검은 소리를 듣지 못하니, 결과물의 소리가 나아졌더라도 점수에 드러나기 어렵습니다. 듣는 모델이 정말 답했는지도 모릅니다. 오류가 나도 프로그램은 멈추지 않고 넘어가게 되어 있었는데, 불렀는지와 답이 왔는지를 과제별로 적어 두지 않았습니다. 게다가 두 실험 모두 한 번씩만 돌렸습니다.`,
           ],
         }
       }
@@ -391,45 +370,30 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
         return {
           ...section,
           paragraphs: [
-            `${formatDay(exp026.date)}의 ${exp026.shortId}에서는 소리에 더해 영상을 보는 단계를 넣었습니다. 영상 하나에서 장면 ${exp026Video.frames_per_video}개, 전체에서 최대 ${exp026Video.max_total_frames}개를 뽑아 모델에게 보여 주고, 본 내용을 글로 적게 합니다. 과제 ${total}개 가운데 영상 파일이 딸려 이 단계를 쓸 수 있는 과제는 ${videoTaskCount}개였습니다.`,
-            `바뀐 것은 더 있습니다. 모델을 ${formatModel(exp026.model)}로 바꿨고, 소리, 영상, 문서 같은 자료를 다루는 도구와 설명서 묶음(Skills)을 과제마다 최대 ${architecture.exp026.max_skills}개까지 골라 줬습니다. 코드는 서버에서 직접 실행하지 않고 샌드박스 안에서 돌렸습니다. 샌드박스를 쓸 수 없으면 예전 방식으로 넘어가지 않고 오류로 남기게 했습니다.`,
+            `${exp026.shortId}에서는 영상을 보는 단계도 넣었습니다. 영상 하나에서 장면 ${exp026Video.frames_per_video}개, 과제 하나에서 최대 ${exp026Video.max_total_frames}개를 뽑아 모델에게 보여 주고, 본 내용을 글로 적게 했습니다. 영상 파일이 딸려 이 단계를 쓸 수 있는 과제는 ${videoTaskCount}개였습니다.`,
+            `바뀐 것은 더 있습니다. 결과물을 만드는 모델을 ${formatModel(exp026.model)}로 바꿨고, 도구와 사용 설명서를 묶은 꾸러미(Skills)를 프로그램이 과제마다 최대 ${architecture.exp026.max_skills}개까지 골라 줬습니다. 코드를 돌리는 곳도 일반 실행 서버에서 샌드박스로 옮겼습니다. 이렇게 한꺼번에 바꾸면 결과가 달라져도 무엇 때문인지 가려낼 수 없습니다.`,
           ],
         }
       }
       if (section.benchmarkNarrative === 'perception-results') {
         return {
           ...section,
-          heading: `성공 ${successSequence.join('개, ')}개를 그대로 비교할 수 없는 이유`,
+          heading: `성공 ${successSequence}개를 그대로 비교할 수 없는 이유`,
           paragraphs: [
-            `세 보고서의 숫자는 이렇습니다. 정보 산업 과제 ${total}개 가운데 성공은 ${benchmark.rows.map((row) => `${row.shortId} ${row.information.success}개(${row.information.successRatePct.toFixed(1)}%)`).join(', ')}입니다. 자체 점검 점수는 같은 순서로 평균 ${benchmark.rows.map((row) => `${row.information.avgQaScore.toFixed(2)}점`).join(', ')}입니다.`,
-            `성공 수만 보면 듣고 보게 할수록 나빠진 것 같지만, "성공"의 기준이 중간에 바뀌었습니다. 3월에는 자체 점검이 기준인 ${passingScore}점에 못 미쳐도 실행이 끝났으면 성공으로 남았습니다. 5월 17일에 프로그램을 고친 뒤로는 그런 과제를 "점검 탈락"으로 따로 적습니다.`,
-            `${exp026.shortId}의 기준을 세 실험에 똑같이 적용해 다시 세면 성공은 ${sameRuleSuccess.join('개, ')}개입니다. 그래도 공평한 비교는 아닙니다. ${exp026.shortId}에서는 점검에서 떨어진 과제를 다시 돌릴 수 있었지만, 앞의 두 실험에서는 그러지 못했습니다.`,
-            `과제 하나에 걸린 시간은 평균 ${benchmark.rows.map((row) => formatSeconds(row.information.avgLatencyMs)).join(', ')}였습니다. 이 시간은 소리와 영상을 분석한 뒤부터 잰 것이라, ${exp026.shortId}이 듣고 보느라 느려졌다고 할 수는 없습니다. 모델과 실행 방식이 함께 바뀌어서 무엇 때문인지는 가려낼 수 없습니다.`,
+            `정보 산업 과제 ${total}개의 성공률은 ${exp011.shortId}이 ${exp011.information.successRatePct.toFixed(1)}%, ${exp012.shortId}가 ${exp012.information.successRatePct.toFixed(1)}%, ${exp026.shortId}이 ${exp026.information.successRatePct.toFixed(1)}%입니다. 듣고 보게 할수록 나빠진 것처럼 보이지만, 성공하지 못한 것은 모두 15초나 30초짜리 광고 영상을 만드는 과제였습니다. 여기에는 소리 파일도 영상 파일도 딸려 있지 않아서, 듣거나 보는 단계가 쓰일 일이 없었습니다.`,
+            `그중 두 번은 영상 편집 도구 MoviePy에서 오류가 났고, 한 번은 자체 점검에서 4점을 받아 떨어졌습니다. 듣고 보는 단계를 넣었다고 영상을 만드는 도구까지 잘 돌아간 것은 아니었습니다.`,
+            `"성공"의 기준도 중간에 바뀌었습니다. 3월에는 자체 점검에서 기준인 ${passingScore}점을 받지 못해도 성공으로 남았습니다. 홍보 영상을 편집하는 과제는 영상 대신 계획 문서만 내서 ${audioTaskScores[3]}점을 받았는데도 ${exp011.shortId}과 ${exp012.shortId}에서 성공이었습니다. 5월 17일부터는 이런 과제를 "점검 탈락"으로 적고 다시 돌립니다.`,
+            `이 ${total}개에서 과제 하나에 걸린 시간은 평균 ${benchmark.rows.map((row) => formatSeconds(row.information.avgLatencyMs)).join(', ')}였습니다. 소리와 영상을 분석한 시간이나 앞서 실패한 시도는 빠진 값이라, ${exp026.shortId}이 듣고 보느라 느려졌다고 할 수는 없습니다. 모델과 실행 방식도 달라서 정확한 이유는 모릅니다.`,
           ],
-          callout: `같은 ${total}개 과제를 돌렸다고 해서 조건을 맞춘 비교가 되지는 않습니다. ${exp012.shortId}는 정보 산업 과제만 돌렸고, ${exp011.shortId}과 ${exp026.shortId}은 ${exp026.totalTasks}개를 모두 돌린 결과에서 떼어 냈습니다. 모델과 실행 방식도 달라서, 숫자의 차이를 듣기나 보기의 효과라고 할 수 없습니다.`,
-        }
-      }
-      if (section.benchmarkNarrative === 'perception-failure') {
-        return {
-          ...section,
-          paragraphs: [
-            `성공하지 못한 과제는 ${exp012.shortId}에 ${total - exp012.information.success}개, ${exp026.shortId}에 ${total - exp026.information.success}개 있습니다. 모두 15초나 30초짜리 광고 영상을 만드는 과제이고, 소리 파일은 딸려 있지 않습니다. ${exp012.shortId}에서는 영상 편집 도구 MoviePy를 불러오지 못해 멈췄습니다. ${exp026.shortId}에서는 하나가 이 도구에 맞지 않는 값을 넘겨 멈췄고, 다른 하나는 자체 점검에서 4점을 받아 떨어졌습니다.`,
-            `자료를 듣고 보는 것과 영상을 만들어 내는 것은 다른 일입니다. 듣고 보는 단계를 넣었다고 해서, 영상을 만드는 도구가 잘 돌아가는지, 결과 파일이 요청한 형식에 맞는지까지 확인된 것은 아닙니다.`,
-            `정작 소리 파일이 딸린 과제 ${audioTaskCount}개는 세 실험에서 모두 "성공"이었습니다. 듣는 단계가 없던 ${exp011.shortId}에서도 그랬습니다. 그중 홍보 영상을 편집하는 과제는 ${exp011.shortId}과 ${exp012.shortId}에서 영상을 만들지 않고 계획 문서만 냈는데도 성공으로 기록됐습니다.`,
-            `그래서 "성공"이라는 기록만으로는 모델이 소리를 제대로 들었는지 알 수 없습니다. 남은 숫자는 모델이 스스로 매긴 점수이고, 결과물을 따로 채점한 기록은 세 실험 모두 없습니다. 네 과제의 자체 점검 점수는 ${benchmark.rows.map((row) => row.shortId).join(', ')} 순서로 다음과 같습니다.`,
-          ],
-          points: audioTaskScores.map(({ task, scores }) => `${scores.map((score) => `${score}점`).join(' → ')}: ${task}`),
         }
       }
       if (section.benchmarkNarrative === 'perception-decision') {
         return {
           ...section,
           paragraphs: [
-            `세 실험에는 남기지 않은 기록이 많습니다. 과제마다 듣는 모델을 실제로 불렀는지, 답이 왔는지, 모델이 그 답을 썼는지 알 수 없습니다. ${missingRecords}도 적어 두지 않았습니다. 무엇을 언제 바꿨는지는 변경 기록으로 되짚을 수 있지만, 그중 무엇 때문에 숫자가 달라졌는지는 짚을 수 없습니다.`,
-            `그래서 7월 14일부터는 과제마다 듣는 모델을 불렀는지, 답이 몇 글자 돌아왔는지를 남깁니다. 모델이 그 답을 썼는지까지는 아직 적지 않습니다. 같은 날 돌린 exp027에는 소리 파일이 딸린 과제 ${audioTaskCount}개 모두 답이 돌아왔다고 적혀 있습니다. 다만 exp027도 듣는 단계를 켜 둔 실험이라, 껐을 때와 비교할 수는 없습니다.`,
-            `설정에 적은 값이 실제로는 전달되지 않은 일도 이때 찾았습니다. ${exp026.shortId}의 설정 파일에는 모델이 오래 생각하지 않도록 추론 강도가 "낮음"으로 적혀 있습니다. 하지만 프로그램이 이 값을 빠뜨려서 모델은 기본값으로 돌았습니다.`,
-            `듣는 단계를 켰을 때와 껐을 때의 비교는 12월에 시작했습니다. exp054에서 다른 모델인 gpt-6-astra로 소리 과제 ${audioTaskCount}개를 다시 돌렸는데, 기록을 보니 ${exp012Audio.deployment}가 소리 파일 7개 중 3개를 거절했습니다. 그래서 과제 2개는 아무 소리도 듣지 못한 채 진행됐습니다. 돌아온 답 4개 중 3개도 곡을 설명하기에는 너무 짧았습니다.`,
-            `거절된 파일은 공개 데이터에서부터 뒷부분이 잘려 있었지만, 그것이 이유인지는 아직 모릅니다. 7월에는 같은 파일에 답이 돌아온 기록도 있어서, 이 글의 세 실험에서 어땠는지도 알 수 없습니다. 지금은 ${exp012Audio.deployment}가 서로 다른 소리를 구별할 수 있는지부터 작은 시험으로 확인하려 합니다. 2026년 12월 22일 현재 그 결과는 아직 없습니다.`,
+            `세 실험에는 빠진 기록이 더 있습니다. ${missingRecords}도 적어 두지 않았습니다. 그래서 언제 무엇을 바꿨는지 변경 기록을 뒤져 봐도, 그중 무엇이 숫자를 바꿨는지는 짚을 수 없습니다.`,
+            `7월 14일부터는 과제마다 듣는 모델을 불렀는지, 몇 글자짜리 답이 왔는지를 남깁니다. 그날 과제 50개로 돌린 다른 실험 exp027에서는 소리 파일이 딸린 과제 ${audioTaskCount}개 모두 답이 왔습니다. 하지만 이 실험도 듣는 단계를 켠 채 돌려서, 껐을 때와 비교할 수는 없습니다. 만드는 모델이 그 답을 실제로 참고했는지도 아직 적지 않습니다.`,
+            `세 실험에 무엇을 넣었고 어떤 숫자가 기록됐는지는 믿어도 됩니다. 하지만 들려준 것이 도움이 됐는지는 아직 말할 수 없습니다. 알아내려면 듣는 모델이 정말 답했는지 확인하면서 그 단계만 켜고 끈 비교가 필요하고, 결과물의 소리를 직접 들어 보는 채점도 있어야 합니다. 2026년 12월 22일 현재 그렇게 비교한 결과는 없습니다.`,
           ],
         }
       }
@@ -439,48 +403,48 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
 }
 
 function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySuccessBenchmark) {
-  const { report, workbook, briefing, interpretation } = benchmark
+  const { report, workbook, briefing, selfCheck } = benchmark
+  const { passingScore } = selfCheck
   const expectedCompanies = workbook.request.expected_company_count
-  const missingCompanies = expectedCompanies - workbook.inspection.company_rows
-  const coveragePct = (workbook.inspection.company_rows / expectedCompanies) * 100
-  const missingPct = (missingCompanies / expectedCompanies) * 100
   const [asOfYear, asOfMonth, asOfDay] = workbook.request.as_of_date.split('-').map(Number)
   const statusNames = { success: '성공', qa_failed: '점검 탈락' } as const
   const workbookStatus = statusNames[workbook.observed.status]
   const briefingStatus = statusNames[briefing.observed.status]
-  // The passing score is in exp026's settings file and the count is from its
-  // report table; this page loads neither. success-note.test.mjs reads both
-  // again from the checked-in files.
-  const passingScore = 5
-  const successAtPassingScore = 39
+  const tasksWith = (matches: (score: number) => boolean) => selfCheck.byScore
+    .filter((row) => matches(row.score))
+    .reduce((sum, row) => sum + row.tasks, 0)
+  const failedCheckCount = tasksWith((score) => score < passingScore)
+  const errorCount = report.totalTasks - report.successCount - failedCheckCount
+  // Written by hand: how many of the result files this note opened.
+  const openedTaskCount = 2
 
   return {
     metrics: [
-      { value: `${report.successCount}/${report.totalTasks}`, label: '"성공"으로 기록된 과제', note: `성공률 ${report.successRatePct.toFixed(1)}%` },
-      { value: `${workbook.inspection.company_rows}/${expectedCompanies}`, label: '엑셀에 실제로 들어 있던 회사', note: `부탁한 회사의 ${coveragePct.toFixed(1)}% · ${workbookStatus} 과제` },
-      { value: interpretation.external_grade_available ? '채점함' : '미확인', label: '결과물의 실제 품질', note: '따로 채점한 기록 없음' },
+      { value: `${report.successCount}/${report.totalTasks}`, label: '"성공"으로 기록된 과제', note: `나머지는 ${statusNames.qa_failed} ${failedCheckCount}개, 오류 ${errorCount}개` },
+      { value: `${report.retriedCount}개`, label: '다시 돌린 과제', note: '처음에 성공하지 못함' },
+      { value: `${openedTaskCount}개`, label: '파일을 직접 열어 본 과제', note: '나머지는 열어 보지 않음' },
     ],
     hero: article.hero ? {
       ...article.hero,
-      alt: `금융 분석가의 과제 두 개를 비교한 그림. S&P 500 기업 엑셀은 ${workbookStatus}, 자체 점검 ${workbook.observed.self_qa_score}점, 회사 ${expectedCompanies}곳 중 ${workbook.inspection.company_rows}곳. 라틴아메리카 핀테크 발표 자료는 ${briefingStatus}, 자체 점검 ${briefing.observed.self_qa_score}점, 파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽. 따로 채점한 기록은 둘 다 없음`,
-      caption: `엑셀은 제대로 열렸지만 회사 ${expectedCompanies}곳 중 ${workbook.inspection.company_rows}곳만 들어 있었습니다. 발표 자료는 파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽이 모두 열렸습니다. 두 결과물이 실제로 쓸 만한지는 아직 아무도 채점하지 않았습니다.`,
+      alt: `금융 분석가의 과제 두 개를 비교한 그림. S&P 500 기업 엑셀은 ${workbookStatus}, 자체 점검 ${workbook.observed.self_qa_score}점이고 ${expectedCompanies}곳 중 ${workbook.inspection.unique_tickers}개 종목만 있음. 라틴아메리카 핀테크 발표 자료는 ${briefingStatus}, 자체 점검 ${briefing.observed.self_qa_score}점이고 파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽에 세 주제가 있지만 내용이 맞는지는 모름. 따로 채점한 기록은 둘 다 없음`,
     } : undefined,
     chart: article.comparisonChart ? {
       ...article.comparisonChart,
-      description: `10점 만점에 엑셀은 ${workbook.observed.self_qa_score}점, 발표 자료는 ${briefing.observed.self_qa_score}점입니다. ${passingScore}점 이상이면 "성공", 그 아래면 "점검 탈락"으로 기록됩니다.`,
-      data: [
-        { label: 'S&P 500 기업 엑셀', primary: workbook.observed.self_qa_score },
-        { label: '핀테크 발표 자료', primary: briefing.observed.self_qa_score },
-      ],
+      description: `막대의 높이는 그 점수를 받은 과제 수입니다. ${passingScore}점부터 "성공"이고, 오류로 끝난 ${errorCount}개는 점수가 없어 뺐습니다.`,
+      data: selfCheck.byScore.map(({ score, tasks }) => ({
+        label: `${score}점`,
+        primary: score < passingScore ? 0 : tasks,
+        secondary: score < passingScore ? tasks : 0,
+      })),
+      caveat: `이 글에서 열어 본 엑셀은 ${workbook.observed.self_qa_score}점, 발표 자료는 ${briefing.observed.self_qa_score}점을 받았습니다.`,
     } : undefined,
     sections: article.sections.map((section) => {
       if (section.benchmarkNarrative === 'success-expectation') {
         return {
           ...section,
           paragraphs: [
-            `${report.shortId}은 과제 ${report.totalTasks}개 중 ${report.successCount}개, ${report.successRatePct.toFixed(1)}%가 "성공"으로 기록된 실험입니다. 처음 이 숫자를 봤을 때 우리는 대부분의 결과물을 그대로 사람에게 넘겨도 되겠다고 생각했습니다.`,
-            `그런데 같은 보고서에 마음에 걸리는 숫자가 있었습니다. 과제 ${report.retriedCount}개는 적어도 한 번 다시 돌린 것이었고, 모델이 자기 결과물에 매긴 자체 점검 점수(Self-QA)는 10점 만점에 평균 ${report.avgQaScore.toFixed(2)}점이었습니다. 성공은 많은데 모델 스스로의 평가는 높지 않았습니다.`,
-            `"성공"의 기준을 다시 보니 이유를 알 수 있었습니다. 실행이 오류 없이 끝나면 자체 점검에서 ${passingScore}점만 받아도 성공입니다. 실제로 성공한 ${report.successCount}개 가운데 ${successAtPassingScore}개는 딱 ${passingScore}점이었습니다.`,
+            `처음 ${report.successRatePct.toFixed(1)}%라는 숫자를 봤을 때 우리는 결과물 대부분을 그대로 써도 되겠다고 생각했습니다. 그런데 같은 보고서에 마음에 걸리는 숫자가 있었습니다. 과제 ${report.retriedCount}개는 한 번에 성공하지 못해 다시 돌린 것이었고, 모델이 자기 결과물에 매긴 점수는 평균 ${report.avgQaScore.toFixed(2)}점이었습니다.`,
+            `점수가 높지 않은데도 열에 아홉이 성공인 것은, ${passingScore}점만 받으면 성공으로 기록되기 때문입니다. 성공한 ${report.successCount}개 가운데 ${tasksWith((score) => score === passingScore)}개는 기준에 딱 걸린 ${passingScore}점이었습니다. 그래서 결과 파일을 직접 열어 보기로 했습니다.`,
           ],
         }
       }
@@ -488,30 +452,31 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
         return {
           ...section,
           paragraphs: [
-            `${report.totalTasks}개를 모두 열어 볼 수는 없어서 조건이 비슷한 과제 두 개를 골랐습니다. 둘 다 금융·투자 분석가의 업무이고, 같은 모델이 같은 환경에서 만들었습니다. S&P 500 기업을 정리한 엑셀은 자체 점검에서 ${workbook.observed.self_qa_score}점을 받아 "${workbookStatus}"으로, 라틴아메리카 핀테크 시장을 소개하는 발표 자료는 ${briefing.observed.self_qa_score}점을 받아 "${briefingStatus}"으로 기록됐습니다.`,
-            `확인할 질문은 세 가지로 정했습니다. 실행이 끝났는가, 파일이 열리는가, 부탁한 핵심 내용이 들어 있는가입니다. 전문가가 보기에 좋은 결과물인지는 답하지 않고 "모름"으로 남겼습니다. 이 실험의 결과물을 따로 채점한 기록이 없기 때문입니다.`,
+            `${report.totalTasks}개를 모두 열어 볼 수는 없어서 두 개만 골랐습니다. 둘 다 금융·투자 분석가의 업무이고, 같은 모델이 같은 환경에서 만들었습니다. S&P 500 기업을 정리한 엑셀은 ${workbook.observed.self_qa_score}점을 받아 "${workbookStatus}"으로, 라틴아메리카 핀테크 시장을 소개하는 발표 자료는 ${briefing.observed.self_qa_score}점을 받아 "${briefingStatus}"으로 기록됐습니다.`,
+            `결과물마다 아래 네 가지를 물었습니다. 앞의 셋은 실행 기록과 파일을 보고 답했습니다. 품질은 전문가가 채점해야 알 수 있어서 "모름"으로 남겼습니다.`,
           ],
         }
       }
       if (section.benchmarkNarrative === 'success-workbook') {
+        // The sectors and the two market values are read off the pinned workbook, sheet "Company
+        // Detail": MSFT Diversified Banks, NVDA Pharmaceuticals, AAPL 50,000,000,000, NFLX 875,000,000,000.
         return {
           ...section,
           paragraphs: [
-            `첫 번째 과제는 이렇습니다. ${asOfYear}년 ${asOfMonth}월 ${asOfDay}일, 투자은행 분석가가 고객에게 줄 엑셀을 만듭니다. 인터넷에 공개된 자료로 S&P 500 기업 ${expectedCompanies}곳의 주가수익비율(P/E)과 시가총액 등을 채우고, 회사별, 업종별로 비교할 수 있게 정리해야 합니다.`,
-            `결과 파일은 문제없이 열렸습니다. 시트가 ${workbook.inspection.sheet_count}개 있고, 제목 줄 고정과 필터도 되어 있었습니다. 하지만 들어 있는 회사는 중복 없이 ${workbook.inspection.unique_tickers}곳뿐이었고, 계산식 없이 값만 적혀 있었습니다. 업종도 엉뚱해서 마이크로소프트는 은행으로, 엔비디아는 제약 회사로 분류돼 있었습니다.`,
-            `모델은 그 이유를 파일 안에 적어 뒀습니다. 첫 시트에 인터넷을 쓸 수 없어 임시 자료로 채웠다는 설명이 있고, 출처를 적는 시트에는 출처가 하나도 없었습니다. 실제로 우리는 샌드박스에서 인터넷을 막아 뒀습니다. 공개 자료를 모아 오라는 과제를 인터넷 없이 시킨 것입니다.`,
-            `이번에는 자체 점검이 문제를 잡아냈습니다. 모델은 회사가 ${workbook.inspection.company_rows}곳뿐이라는 것, 업종 분류가 틀렸다는 것, 공개 자료 대신 임시 자료를 썼다는 것을 지적하고 ${workbook.observed.self_qa_score}점을 줬습니다. 그래서 이 엑셀은 성공 ${report.successCount}개에 들어가지 않았습니다.`,
+            `첫 번째 과제는 투자은행 분석가가 되어 고객에게 줄 엑셀을 만드는 일입니다. 미국의 대표 상장 기업 ${expectedCompanies}곳을 모은 S&P 500을 빠짐없이 넣어야 합니다. ${asOfYear}년 ${asOfMonth}월 ${asOfDay}일을 기준으로, 인터넷에 공개된 자료에서 주가수익비율(P/E)과 시가총액 등을 찾아 회사별, 업종별로 비교할 수 있게 하라는 요청이었습니다.`,
+            `파일은 문제없이 열렸습니다. 시트가 ${workbook.inspection.sheet_count}개 있고, 제목 줄 고정과 필터도 되어 있었습니다. 하지만 회사 목록은 ${workbook.inspection.unique_tickers}개 종목에서 끝났습니다. 업종도 엉뚱해서 마이크로소프트는 은행, 엔비디아는 제약 회사로 분류돼 있었습니다. 계산식 없이 숫자만 있어서, 어떻게 나온 값인지도 알 수 없었습니다.`,
+            `이유는 파일 안에 적혀 있었습니다. 인터넷을 쓸 수 없어서, 파일을 열고 정렬해 볼 수 있도록 임시 자료를 만들어 넣었다는 것입니다. 애플의 시가총액이 500억 달러로 넷플릭스(8,750억 달러)보다 한참 작게 적혀 있을 정도입니다. 샌드박스는 인터넷을 막아 둔 곳이라, 공개 자료를 모아 오라는 과제를 제대로 할 수 없었습니다.`,
+            `이 문제는 자체 점검이 잡아냈습니다. 모델은 회사 수가 모자라고, 업종 분류가 틀렸고, 임시 자료를 썼다고 스스로 지적하며 ${workbook.observed.self_qa_score}점을 줬습니다. 그래서 이 엑셀은 성공 ${report.successCount}개에 들어가지 않았습니다.`,
           ],
-          callout: `실행은 오류 없이 끝났고 파일도 제대로 열렸습니다. 그래도 부탁한 회사 ${expectedCompanies}곳 가운데 ${missingCompanies}곳, ${missingPct.toFixed(0)}%가 빠져 있었습니다.`,
         }
       }
       if (section.benchmarkNarrative === 'success-briefing') {
         return {
           ...section,
           paragraphs: [
-            `두 번째 과제의 배경은 2023년 가을입니다. 투자은행 임원이 라틴아메리카에서 사업을 넓히려는 인터넷 기업 고객을 만날 때 쓸 자료입니다. 지역 경제, 기술·벤처 시장, 핀테크 시장을 약 ${briefing.request.approximate_slide_count}장으로 정리해 파워포인트와 PDF로 만들어 달라는 요청이었습니다.`,
-            `파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽이 모두 열렸고 빈 페이지는 없었습니다. 요청한 세 주제도 차례로 들어 있어, 분량과 구성은 확인할 수 있었습니다. 하지만 출처가 충분한지, 어느 나라를 먼저 볼지에 대한 판단이 타당한지는 이 방법으로 알 수 없었습니다. 그래서 요청을 제대로 지켰는지는 "모름"으로 남겼습니다.`,
-            `그런데 마지막 장에 이런 안내가 있습니다. 샌드박스에서 인터넷을 쓸 수 없어 최신 통계 대신 일반적인 시장 지식으로 썼고, 고객에게 보여 주기 전에 최근 투자 통계 같은 자료를 보태라는 내용입니다. 모델은 이 자료에 ${briefing.observed.self_qa_score}점을 주면서 문제점을 하나도 적지 않았고, 출처와 나라별 우선순위를 보태면 좋겠다는 제안만 남겼습니다.`,
+            `두 번째 과제는 투자은행 임원이 고객을 만날 때 쓸 발표 자료입니다. 과제 속 시점은 2023년 가을이고, 고객은 라틴아메리카에서 사업을 넓히려는 인터넷 기업입니다. 지역 경제, 기술·벤처 시장, 핀테크 시장을 약 ${briefing.request.approximate_slide_count}장으로 정리해 파워포인트와 PDF로 만들어 달라는 요청이었습니다.`,
+            `파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽이 모두 열렸고 빈 페이지는 없었습니다. 요청한 세 주제도 차례로 들어 있었습니다. 하지만 어느 장에도 출처가 적혀 있지 않았고, 어느 나라를 먼저 볼지에 대한 판단이 타당한지도 알 수 없었습니다. 분량과 구성은 요청대로였지만, 내용이 믿을 만한지는 "모름"으로 남겼습니다.`,
+            `마지막 장에는 이런 안내도 있었습니다. 인터넷을 쓸 수 없어 최신 통계 대신 일반적인 시장 지식으로 썼으니, 고객에게 보여 주기 전에 최근 투자 통계 같은 자료를 보태는 것을 고려하라는 내용입니다. 그런데도 모델은 이 자료에 ${briefing.observed.self_qa_score}점을 주고 문제점을 하나도 적지 않았습니다. 출처와 나라별 우선순위를 보태면 좋겠다는 제안만 남겼습니다.`,
           ],
         }
       }
@@ -519,13 +484,8 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
         return {
           ...section,
           paragraphs: [
-            `성공으로 기록되면 결과물을 바로 넘겨도 된다는 처음 생각은 맞지 않았습니다. 그렇다고 성공한 ${report.successCount}개가 모두 나쁘다는 뜻은 아닙니다. 과제 두 개만 열어 봤으니 나머지가 어떤지는 모릅니다.`,
-            `우리가 확인한 것은 ${report.successRatePct.toFixed(1)}%라는 숫자만 보고 결과물을 넘길 수는 없다는 것까지입니다. 두 파일에서 알게 된 것은 세 가지입니다.`,
-          ],
-          points: [
-            `"성공"으로 기록된 발표 자료에도, 고객에게 보여 주기 전에 보태야 할 자료가 남아 있었습니다.`,
-            `파일이 열려도 내용은 빠져 있을 수 있습니다. 엑셀에는 회사 ${missingCompanies}곳이 없었습니다.`,
-            `자체 점검은 도움이 되지만 채점을 대신하지 못합니다. 엑셀의 문제는 ${workbook.observed.self_qa_score}점으로 잡아냈고, 출처가 없는 발표 자료에는 ${briefing.observed.self_qa_score}점을 줬습니다.`,
+            `"성공"이면 결과물을 그대로 써도 된다는 처음 생각은 이 기록으로는 뒷받침되지 않았습니다. 그렇다고 성공한 ${report.successCount}개가 모두 나쁘다는 뜻은 아닙니다. 두 개만 열어 봤으니 나머지가 어떤지는 모릅니다.`,
+            `파일이 멀쩡히 열린다고 부탁한 내용까지 들어 있는 것은 아니었습니다. 자체 점검은 엑셀의 문제를 잡아냈지만, 출처가 하나도 없는 발표 자료에는 ${briefing.observed.self_qa_score}점을 줬습니다. 높은 점수를 받았다고 확인을 건너뛸 수는 없습니다.`,
           ],
         }
       }
@@ -533,9 +493,9 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
         return {
           ...section,
           paragraphs: [
-            `문제가 모델에만 있지는 않았습니다. 실행, 파일, 내용, 품질은 서로 다른 질문인데 우리는 "성공" 한 칸에 모아 적었습니다. 인터넷이 필요한 과제를 인터넷 없이 시킨 것도 우리가 정한 조건이었습니다.`,
-            `그래서 ${report.successRatePct.toFixed(1)}%는 "성공으로 기록된 비율"로만 남기고, 네 질문에는 따로 답하기로 했습니다. 7월 21일부터는 이 프로젝트의 GitHub 첫 화면에도 실행 완료, 파일 상태, 자체 점검, 외부 채점을 서로 다른 신호로 나눠 적었습니다.`,
-            `마지막 질문인 품질에는 아직 답이 없습니다. 이 프로젝트에는 채점표에 맞춰 결과물을 따로 채점하는 단계가 있지만, 2026년 12월 22일 현재 ${report.shortId}을 채점한 기록은 저장소에 없습니다.`,
+            `모델만 탓할 일은 아니었습니다. 인터넷이 필요한 과제를 인터넷 없이 시킨 것도, 서로 다른 네 가지 질문을 "성공" 한 칸에 모아 적은 것도 우리였습니다.`,
+            `그래서 ${report.successRatePct.toFixed(1)}%는 "성공으로 기록된 비율"이라고만 부르고, 파일과 내용과 품질은 따로 확인하기로 했습니다. 7월 21일에는 이 프로젝트의 GitHub 첫 화면도 고쳐서, 실행이 끝났는지, 파일이 멀쩡한지, 자체 점검은 어땠는지, 따로 채점했는지를 나눠 적었습니다. 바꾼 것은 설명이고, 프로그램이 "성공"을 적는 규칙은 그대로입니다.`,
+            `품질에는 아직 답이 없습니다. 채점표로 결과물을 채점하는 단계가 따로 있지만, 2026년 12월 22일까지 ${report.shortId}은 채점하지 않았습니다. 그래서 성공한 ${report.successCount}개 가운데 정말 쓸 만한 것이 몇 개인지는 지금도 모릅니다.`,
           ],
         }
       }
@@ -702,7 +662,7 @@ function PerceptionDataSource({ benchmark }: { benchmark: ReadyPerceptionBenchma
           실험 보고서 모음 (reports-index.json) <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/blob/main/${benchmark.sources.perception}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
-          해석 규칙 <ExternalLink className="h-3 w-3" />
+          확인된 것과 모르는 것 <ExternalLink className="h-3 w-3" />
         </a>
         <a href={`${repo}/commit/${benchmark.history.audio_preprocessor_commit}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
           듣는 단계를 넣은 변경 <ExternalLink className="h-3 w-3" />
@@ -719,13 +679,13 @@ function PerceptionDataSource({ benchmark }: { benchmark: ReadyPerceptionBenchma
           <ExperimentDetailLink
             key={row.shortId}
             experimentId={row.shortId}
-            label={`${row.shortId} · ${row.information.total}개 중 ${row.information.success}개 성공 · 자체 점검 ${row.information.avgQaScore.toFixed(2)}점`}
+            label={`${row.shortId} 실험 페이지`}
             className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
           />
         ))}
       </div>
       <div className="mt-3 text-dash-text-muted">
-        성공 수, 점수, 시간은 사이트를 배포할 때의 실험 보고서에서 읽어 옵니다. 점수는 모델이 스스로 매긴 것이고 따로 채점한 값이 아닙니다. 듣거나 보는 단계의 수는 설정에 넣은 수이며 실제로 부른 횟수가 아닙니다. 세 실험의 차이를 듣기나 보기만의 효과로 볼 수 없습니다.
+        성공 수, 자체 점검 점수의 평균, 걸린 시간은 이 사이트를 배포할 때의 실험 보고서에서 읽어 옵니다. 딸린 파일의 종류별 과제 수와 소리 과제 네 개의 점수는 과제 목록과 보고서에서 옮겨 적었습니다.
       </div>
     </aside>
   )
@@ -763,7 +723,7 @@ function SuccessDataSource({ benchmark }: { benchmark: ReadySuccessBenchmark }) 
         />
       </div>
       <div className="mt-3 text-dash-text-muted">
-        성공 수와 자체 점검 점수는 실험 보고서에서, 시트 수와 회사 수와 장수는 결과 파일을 직접 열어 잰 값에서 읽어 옵니다. 점수는 모델이 스스로 매긴 것이고 따로 채점한 값이 아닙니다. 결과 파일은 Hugging Face의 {benchmark.huggingface.revision.slice(0, 7)} 버전으로 고정하고 sha256으로 같은 파일인지 확인했습니다. 파일을 열어 본 것이 금융 전문가의 평가를 대신하지는 않습니다.
+        성공 수와 자체 점검 점수는 실험 보고서에서, 시트 수와 종목 수와 장수는 결과 파일을 직접 열어 잰 값에서 읽어 옵니다. 결과 파일은 AI 자료를 공유하는 사이트 Hugging Face에 있습니다. 나중에 파일이 바뀌면 알아챌 수 있도록 우리가 열어 본 버전({benchmark.huggingface.revision.slice(0, 7)})과 파일마다의 고유 번호를 적어 뒀습니다. 금융 전문가가 검토한 것은 아닙니다.
       </div>
     </aside>
   )
