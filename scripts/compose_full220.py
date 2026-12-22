@@ -76,6 +76,7 @@ import importlib.util
 import io
 import json
 import re
+import statistics
 import sys
 import urllib.request
 from collections import Counter, defaultdict
@@ -281,6 +282,8 @@ def _read_grade(name: str, repo_root: Path) -> tuple[Any, Path | None, bytes, li
     run = controls.registered_run(name)
     if run is None:
         return None, None, b"", ["it is not registered in sol_batch_controls.RUNS"]
+    if run.preprocessors_sha256 or run.listening_notes:
+        return run, None, b"", ["it was solved with notes from an audio model, which no other run of a 220 had"]
     paths = sorted((repo_root / GRADES).glob(f"{name}__*.json"))
     if len(paths) != 1:
         return run, None, b"", ["it has no grade in data/grades" if not paths else
@@ -529,7 +532,13 @@ def _basename(path: str) -> str:
 
 
 def _cross_check(rows: list[dict], readout: dict, grades: dict[str, dict[str, dict]], what: str) -> None:
-    """The composed rows against the readout's, and the readout's scores against the grades it claims to read."""
+    """The composed rows against the readout's, and the readout's causes, scores and averages counted again.
+
+    A cause or an average taken over as the readout gives it would carry a
+    mistake of the readout into the entry: another denominator, or our own
+    time limit filed as a fault of Azure's.
+    """
+    tool = _readout_tool()
     tasks = readout["tasks"]
     if [r["task_id"] for r in rows] != [t["task_id"] for t in tasks]:
         raise SystemExit(f"{what}: the composed rows are not the readout's rows in the readout's order")
@@ -541,12 +550,20 @@ def _cross_check(rows: list[dict], readout: dict, grades: dict[str, dict[str, di
             ("status", row.get("status"), task["status"]),
             ("error_category", (row.get("observability") or {}).get("error_category"), task["error_category"]),
             ("files", [_basename(p) for p in row.get("deliverable_files") or []], task["files"]),
-            ("judged", judged, task["cause"] == "judged"),
+            ("cause", tool._cause(marked, row), task["cause"]),
             ("score", float(marked.get("pct") or 0.0) if judged else 0.0, task["pct"]),
         )
         for name, mine, theirs in checks:
             if mine != theirs:
                 _refuse(f"{what} {row['task_id']} {name}", theirs, mine)
+    # sol_stage_readout.summarise's own two lines, over the rows just checked.
+    counted = {
+        "score_fixed_denominator": round(sum(task["pct"] for task in tasks) / len(tasks), 2),
+        "score_judged_only": round(statistics.mean(t["pct"] for t in tasks if t["cause"] == "judged"), 2),
+    }
+    for name, average in counted.items():
+        if readout["summary"][name] != average:
+            _refuse(f"{what} {name}", average, readout["summary"][name])
 
 
 def _losses(first_attempt: dict, composition: Composition, repo_root: Path) -> tuple[list[dict], list[str]]:

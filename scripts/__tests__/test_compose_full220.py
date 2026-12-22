@@ -370,6 +370,33 @@ def test_the_readouts_must_be_of_these_grades_and_marked_by_one_grader(changed):
     assert refusal(changed) == "the runs were not marked by one grader: the stages differ in judge"
 
 
+@pytest.mark.parametrize("name, change, reason", [
+    # Readouts made with --denominator 200: every row is right and the average is not.
+    ("with_retry", lambda v: v["summary"].update(score_fixed_denominator=91.99),
+     "with retry score_fixed_denominator: expected "),
+    ("first_attempt", lambda v: v["summary"].update(score_judged_only=99.0),
+     "first attempt score_judged_only: expected "),
+    # Our own 30-minute limit, called a fault of Azure's.
+    ("first_attempt", lambda v: next(t for t in v["tasks"] if t["task_id"].startswith("d025a41c")).update(
+        cause="infrastructure"), "cause: expected infrastructure, found turn_timeout"),
+])
+def test_a_readouts_causes_and_averages_are_counted_again(changed, name, change, reason):
+    edit(changed / tree.RECORD / f"{name}.json", change)
+    assert reason in refusal(changed)
+
+
+def test_a_run_solved_with_notes_from_an_audio_model_is_no_part_of_a_220(changed, monkeypatch):
+    # exp054, exp055, exp057 and exp058, by their registry entries: before a grade or a report is looked for.
+    for run in ("exp054_astra_audio4", "exp055_sol_audio4", "exp057_astra_notes3", "exp058_sol_notes3"):
+        assert builder._read_grade(run, REPO_ROOT)[3] == [
+            "it was solved with notes from an audio model, which no other run of a 220 had"]
+    # And as the retry run, with exactly the tasks the first attempts lost.
+    controls = builder._readout_tool()._batch_runner_module("sol_batch_controls")
+    run = dataclasses.replace(controls.RUNS[tree.RETRY], listening_notes={"a": "0" * 64})
+    monkeypatch.setattr(controls, "RUNS", {**controls.RUNS, tree.RETRY: run})
+    assert "  - exp056_astra_retry: it was solved with notes from an audio model" in refusal(changed)
+
+
 def test_the_retry_takes_every_azure_loss_and_nothing_else(tmp_path, monkeypatch):
     # One loss left out of the retry round would read as the model's own zero.
     root = tree.build(tmp_path / "short", builder, retried=tree.retried_tasks(tree.LOST)[1:])
