@@ -177,25 +177,26 @@ function PerceptionVisual({
   benchmark: ReadyPerceptionBenchmark
 }) {
   const stages = [
-    { row: benchmark.exp011, x: 55, title: 'PACKAGES', detail: 'package notice · subprocess', color: '#059669' },
-    { row: benchmark.exp012, x: 450, title: 'CONDITIONAL AUDIO', detail: benchmark.architecture.exp012.preprocessors[0].trigger, color: '#2563eb' },
-    { row: benchmark.exp026, x: 845, title: 'AUDIO + VIDEO', detail: `sandbox · max ${benchmark.architecture.exp026.max_skills} skills`, color: '#b45309' },
+    { row: benchmark.exp011, x: 55, title: '도구만 알려 줌', detail: '소리 파일은 이름과 크기만 전달', color: '#059669' },
+    { row: benchmark.exp012, x: 450, title: '소리를 듣는 모델 추가', detail: '소리 파일이 딸린 과제에만 사용', color: '#2563eb' },
+    { row: benchmark.exp026, x: 845, title: '소리도 듣고 영상도 봄', detail: `샌드박스 · 도구 묶음 최대 ${benchmark.architecture.exp026.max_skills}개`, color: '#b45309' },
   ]
   return (
     <>
-      <text x="55" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="18">CONFIGURED PATHS · OBSERVED INFORMATION ROW</text>
-      <text x="1145" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="end">architecture change ≠ causal effect</text>
+      <text x="55" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="18">모델에게 더해 준 것과, 성공으로 기록된 과제 수</text>
+      <text x="1145" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">모델과 실행 방식도 함께 바뀌었음</text>
       {stages.map((stage) => (
         <g key={stage.row.shortId}>
           <rect x={stage.x} y="100" width="300" height="286" rx="8" fill="hsl(var(--dash-card))" stroke={stage.color} strokeWidth="2" />
           <text x={stage.x + 24} y="140" fill="hsl(var(--dash-text-secondary))" fontSize="14">{stage.row.shortId} · {stage.row.date}</text>
-          <text x={stage.x + 24} y="180" fill="hsl(var(--dash-heading))" fontSize="19" fontWeight="700">{stage.title}</text>
-          <text x={stage.x + 24} y="208" fill="hsl(var(--dash-text-secondary))" fontSize="13">{stage.detail}</text>
-          <text x={stage.x + 24} y="260" fill="hsl(var(--dash-heading))" fontSize="44" fontWeight="700">{stage.row.information.success} / {stage.row.information.total}</text>
-          <text x={stage.x + 24} y="292" fill="hsl(var(--dash-text-secondary))" fontSize="14">Information success</text>
+          <text x={stage.x + 276} y="140" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="end">{stage.row.model.replace(/^gpt/, 'GPT')}</text>
+          <text x={stage.x + 24} y="180" fill="hsl(var(--dash-heading))" fontSize="20" fontWeight="700">{stage.title}</text>
+          <text x={stage.x + 24} y="207" fill="hsl(var(--dash-text-secondary))" fontSize="14">{stage.detail}</text>
+          <text x={stage.x + 24} y="262" fill="hsl(var(--dash-heading))" fontSize="44" fontWeight="700">{stage.row.information.success} / {stage.row.information.total}</text>
+          <text x={stage.x + 24} y="294" fill="hsl(var(--dash-text-secondary))" fontSize="14">성공으로 기록된 정보 산업 과제</text>
           <line x1={stage.x + 24} x2={stage.x + 276} y1="316" y2="316" stroke="hsl(var(--dash-border))" />
-          <text x={stage.x + 24} y="348" fill="hsl(var(--dash-heading))" fontSize="17">Self-QA {stage.row.information.avgQaScore.toFixed(2)}</text>
-          <text x={stage.x + 276} y="348" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">{stage.row.perceptionPaths.length} path{stage.row.perceptionPaths.length === 1 ? '' : 's'}</text>
+          <text x={stage.x + 24} y="350" fill="hsl(var(--dash-heading))" fontSize="16">자체 점검 {stage.row.information.avgQaScore.toFixed(2)}점</text>
+          <text x={stage.x + 276} y="350" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">듣기·보기 단계 {stage.row.perceptionPaths.length}개</text>
         </g>
       ))}
       {[355, 750].map((startX) => (
@@ -220,51 +221,56 @@ function PerceptionVisual({
   )
 }
 
+const taskStatusNames: Record<ReadySuccessBenchmark['workbook' | 'briefing']['observed']['status'], string> = {
+  success: '성공',
+  qa_failed: '점검 탈락',
+}
+
 function TaskContrastVisual({ benchmark }: { benchmark: ReadySuccessBenchmark }) {
   const { workbook, briefing } = benchmark
   const cards = [
     {
       x: 70,
-      title: 'S&P 500 WORKBOOK',
+      title: 'S&P 500 기업 엑셀',
       color: '#e11d48',
       rows: [
-        ['TASK STATUS', workbook.observed.status],
-        ['INTEGRITY', `${workbook.inspection.sheet_count} sheets · open`],
-        ['FIDELITY', `${workbook.inspection.company_rows} / ${workbook.request.expected_company_count} companies`],
-        ['SELF-QA', `${workbook.observed.self_qa_score} / 10`],
+        ['기록된 상태', taskStatusNames[workbook.observed.status]],
+        ['파일', `열림 · 시트 ${workbook.inspection.sheet_count}개`],
+        ['부탁한 내용', `회사 ${workbook.request.expected_company_count}곳 중 ${workbook.inspection.company_rows}곳`],
+        ['자체 점검', `10점 만점에 ${workbook.observed.self_qa_score}점`],
       ],
     },
     {
       x: 660,
-      title: 'LATAM FINTECH BRIEFING',
+      title: '라틴아메리카 핀테크 발표 자료',
       color: '#059669',
       rows: [
-        ['TASK STATUS', briefing.observed.status],
-        ['INTEGRITY', `${briefing.inspection.slide_count} slides · ${briefing.inspection.page_count} pages`],
-        ['FIDELITY', 'structure observed'],
-        ['SELF-QA', `${briefing.observed.self_qa_score} / 10`],
+        ['기록된 상태', taskStatusNames[briefing.observed.status]],
+        ['파일', `열림 · 파워포인트 ${briefing.inspection.slide_count}장, PDF ${briefing.inspection.page_count}쪽`],
+        ['부탁한 내용', '분량과 구성만 확인함'],
+        ['자체 점검', `10점 만점에 ${briefing.observed.self_qa_score}점`],
       ],
     },
   ]
   return (
     <>
-      <text x="70" y="54" fill="hsl(var(--dash-text-secondary))" fontSize="18">ONE STATUS CANNOT CARRY FOUR QUESTIONS</text>
-      <text x="1130" y="54" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="end">same occupation · different evidence burden</text>
+      <text x="70" y="54" fill="hsl(var(--dash-text-secondary))" fontSize="18">직접 열어 본 결과 파일 두 개</text>
+      <text x="1130" y="54" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">둘 다 금융·투자 분석가의 과제</text>
       {cards.map((card) => (
         <g key={card.title}>
           <rect x={card.x} y="86" width="470" height="300" rx="8" fill="hsl(var(--dash-card))" stroke={card.color} strokeWidth="2" />
-          <text x={card.x + 24} y="126" fill="hsl(var(--dash-heading))" fontSize="19" fontWeight="700">{card.title}</text>
+          <text x={card.x + 24} y="128" fill="hsl(var(--dash-heading))" fontSize="20" fontWeight="700">{card.title}</text>
           {card.rows.map(([label, value], index) => (
             <g key={label}>
-              <text x={card.x + 24} y={174 + index * 48} fill="hsl(var(--dash-text-secondary))" fontSize="12">{label}</text>
-              <text x={card.x + 174} y={174 + index * 48} fill="hsl(var(--dash-heading))" fontSize={index === 2 ? 18 : 20} fontWeight={index === 3 ? 700 : 500}>{value}</text>
-              {index < card.rows.length - 1 && <line x1={card.x + 24} x2={card.x + 446} y1={190 + index * 48} y2={190 + index * 48} stroke="hsl(var(--dash-border))" />}
+              <text x={card.x + 24} y={184 + index * 52} fill="hsl(var(--dash-text-secondary))" fontSize="14">{label}</text>
+              <text x={card.x + 134} y={184 + index * 52} fill="hsl(var(--dash-heading))" fontSize="18" fontWeight={index === 0 ? 700 : 500}>{value}</text>
+              {index < card.rows.length - 1 && <line x1={card.x + 24} x2={card.x + 446} y1={204 + index * 52} y2={204 + index * 52} stroke="hsl(var(--dash-border))" />}
             </g>
           ))}
         </g>
       ))}
-      <rect x="420" y="406" width="360" height="34" rx="4" fill="#b45309" opacity="0.12" />
-      <text x="600" y="428" fill="hsl(var(--dash-heading))" fontSize="14" textAnchor="middle">EXTERNAL QUALITY · UNKNOWN</text>
+      <rect x="390" y="406" width="420" height="34" rx="4" fill="#b45309" opacity="0.12" />
+      <text x="600" y="428" fill="hsl(var(--dash-heading))" fontSize="14" textAnchor="middle">결과물을 따로 채점한 기록: 둘 다 없음</text>
     </>
   )
 }
@@ -417,31 +423,36 @@ function MobileVisualSummary({
 
   if (variant === 'perception') {
     if (!perceptionBenchmark) return null
-    const stageLabels = ['packages', 'audio*', 'audio+video']
+    const stageLabels = ['도구만 알려 줌', '소리를 듣는 모델 추가', '소리도 듣고 영상도 봄']
+    const cardClass = 'min-w-0 border border-dash-border bg-dash-card px-1.5 py-4 text-center'
     return (
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
-        <div className="font-mono text-[11px] text-dash-text-secondary mb-5">CONFIGURED PATHS · OBSERVED ROW</div>
-        <nav className="grid grid-cols-3 gap-2" aria-label="perception 단계별 실험 상세">
-          {perceptionBenchmark.rows.map((row, index) => (
-            isExternalExperimentHref(getExperimentHref(row.shortId)) ? (
-              <a key={row.shortId} href={getExperimentHref(row.shortId)} target="_blank" rel="noopener noreferrer" className="min-w-0 border border-dash-border bg-dash-card px-2 py-4 text-center" aria-label={`${row.shortId} 실험 상세 보기`}>
+        <div className="text-[12px] text-dash-text-secondary mb-5">모델에게 더해 준 것과, 성공으로 기록된 과제 수</div>
+        <nav className="grid grid-cols-3 gap-2" aria-label="세 실험의 상세 기록">
+          {perceptionBenchmark.rows.map((row, index) => {
+            const href = getExperimentHref(row.shortId)
+            const content = (
+              <>
                 <div className="font-mono text-xs font-semibold text-dash-heading">{row.shortId}</div>
-                <div className="mt-1 min-h-8 text-[10px]/4 text-dash-text-secondary break-words">{stageLabels[index]}</div>
+                <div className="mt-1 min-h-8 text-[10px]/4 text-dash-text-secondary break-keep">{stageLabels[index]}</div>
                 <div className="mt-3 font-mono text-xl font-semibold text-dash-heading">{row.information.success}/{row.information.total}</div>
-                <div className="mt-2 text-[10px]/4 text-dash-text-secondary">QA {row.information.avgQaScore.toFixed(2)} · {row.perceptionPaths.length} path</div>
+                <div className="mt-2 text-[10px]/4 text-dash-text-secondary break-keep">자체 점검 {row.information.avgQaScore.toFixed(2)}점</div>
+                <div className="text-[10px]/4 text-dash-text-secondary break-keep">듣기·보기 {row.perceptionPaths.length}개</div>
+              </>
+            )
+            return isExternalExperimentHref(href) ? (
+              <a key={row.shortId} href={href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={`${row.shortId} 실험 상세 보기`}>
+                {content}
               </a>
             ) : (
-              <Link key={row.shortId} to={getExperimentHref(row.shortId)} className="min-w-0 border border-dash-border bg-dash-card px-2 py-4 text-center" aria-label={`${row.shortId} 실험 상세 보기`}>
-                <div className="font-mono text-xs font-semibold text-dash-heading">{row.shortId}</div>
-                <div className="mt-1 min-h-8 text-[10px]/4 text-dash-text-secondary break-words">{stageLabels[index]}</div>
-                <div className="mt-3 font-mono text-xl font-semibold text-dash-heading">{row.information.success}/{row.information.total}</div>
-                <div className="mt-2 text-[10px]/4 text-dash-text-secondary">QA {row.information.avgQaScore.toFixed(2)} · {row.perceptionPaths.length} path</div>
+              <Link key={row.shortId} to={href} className={cardClass} aria-label={`${row.shortId} 실험 상세 보기`}>
+                {content}
               </Link>
             )
-          ))}
+          })}
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-dash-text-secondary">configured path 수와 Information success는 인과 관계가 아니다.</p>
+        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">모델과 실행 방식도 함께 바뀌어서, 숫자의 차이를 듣기나 보기의 효과라고 할 수 없습니다.</p>
       </div>
     )
   }
@@ -451,20 +462,20 @@ function MobileVisualSummary({
     const { workbook, briefing } = successBenchmark
     return (
       <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
-        <div className="font-mono text-[11px] text-dash-text-secondary mb-5">FOUR LAYERS · TWO TASKS</div>
+        <div className="text-[12px] text-dash-text-secondary mb-5">직접 열어 본 결과 파일 두 개</div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="border border-rose-700/70 bg-rose-500/10 p-4">
-            <div className="text-xs text-dash-text-secondary">S&amp;P 500 workbook</div>
-            <div className="mt-3 font-mono text-lg font-semibold text-rose-600 dark:text-rose-400">{workbook.observed.status}</div>
-            <div className="mt-3 text-[11px]/[1.7] text-dash-text-secondary">open · {workbook.inspection.sheet_count} sheets<br />{workbook.inspection.company_rows}/{workbook.request.expected_company_count} companies<br />Self-QA {workbook.observed.self_qa_score}/10</div>
+          <div className="border border-rose-700/70 bg-rose-500/10 p-3.5">
+            <div className="min-h-10 text-xs/5 break-keep text-dash-text-secondary">S&amp;P 500 기업 엑셀</div>
+            <div className="mt-2 text-lg font-semibold text-rose-600 dark:text-rose-400">{taskStatusNames[workbook.observed.status]}</div>
+            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">파일 열림, 시트 {workbook.inspection.sheet_count}개<br />회사 {workbook.request.expected_company_count}곳 중 {workbook.inspection.company_rows}곳<br />자체 점검 {workbook.observed.self_qa_score}점</div>
           </div>
-          <div className="border border-emerald-700/70 bg-emerald-500/10 p-4">
-            <div className="text-xs text-dash-text-secondary">LatAm briefing</div>
-            <div className="mt-3 font-mono text-lg font-semibold text-emerald-700 dark:text-emerald-400">{briefing.observed.status}</div>
-            <div className="mt-3 text-[11px]/[1.7] text-dash-text-secondary">PPTX {briefing.inspection.slide_count} · PDF {briefing.inspection.page_count}<br />structure observed<br />Self-QA {briefing.observed.self_qa_score}/10</div>
+          <div className="border border-emerald-700/70 bg-emerald-500/10 p-3.5">
+            <div className="min-h-10 text-xs/5 break-keep text-dash-text-secondary">라틴아메리카 핀테크 발표 자료</div>
+            <div className="mt-2 text-lg font-semibold text-emerald-700 dark:text-emerald-400">{taskStatusNames[briefing.observed.status]}</div>
+            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">{briefing.inspection.slide_count}장과 PDF {briefing.inspection.page_count}쪽 열림<br />분량과 구성만 확인<br />자체 점검 {briefing.observed.self_qa_score}점</div>
           </div>
         </div>
-        <p className="mt-5 text-center text-xs/[1.7] text-dash-text-secondary">external quality · unknown</p>
+        <p className="mt-5 text-center text-xs/[1.7] break-keep text-dash-text-secondary">결과물을 따로 채점한 기록은 둘 다 없습니다.</p>
       </div>
     )
   }
