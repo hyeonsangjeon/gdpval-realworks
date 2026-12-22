@@ -329,6 +329,14 @@ async function composedEntry(browser, base) {
       parts.length,
     )
 
+    // The Grade column holds the card's own score for each task, and no judged entry says "pending".
+    const gradeOf = (task) => (task.avg_score == null ? 'not judged'
+      : typeof task.pct_exact === 'number' ? `${task.pct_exact.toFixed(1)}%` : `${(task.avg_score * 100).toFixed(0)}%`)
+    const gradeColumn = await page.locator('[data-task-grade]')
+      .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.textContent.trim()]))
+    assert.deepEqual(gradeColumn.sort(), composite.tasks.map((task) => [task.task_id, gradeOf(task)]).sort())
+    assert.equal(gradeColumn.filter(([, text]) => text === 'not judged').length, 7)
+
     // 2. One task with files from each part: every link into that part's dataset.
     let modalChecked = false
     for (const part of parts) {
@@ -347,6 +355,8 @@ async function composedEntry(browser, base) {
         `${part.experiment_id}: file links`,
       )
       assert.equal(await page.locator('[data-testid="deliverables-not-published"]').count(), 0)
+      const external = await page.locator('[data-testid="external-grade"]').innerText()
+      assert.ok(external.includes(gradeOf(composite.tasks.find((task) => task.task_id === row.task_id))), external)
       const partLine = await page.locator('[data-testid="task-part"]').innerText()
       assert.ok(partLine.includes(part.experiment_id), `${row.task_id}: the modal does not name its part`)
       assert.ok(partLine.includes(part.revision.slice(0, 8)), `${row.task_id}: the modal does not name the revision`)

@@ -18,7 +18,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import ScopeBadge from '../components/ScopeBadge'
 import ComposedReading from '../components/ComposedReading'
 import { useExperimentPrompt } from '../hooks/useExperimentPrompt'
-import { useGrades, GradeResult } from '../hooks/useGrades'
+import { useGrades, GradeResult, TaskGrade } from '../hooks/useGrades'
 import type { CompositeGrade } from '../hooks/useGrades'
 import {
   bookedText,
@@ -75,6 +75,7 @@ import {
   summaryTotalCell,
 } from '../lib/cost'
 import { fmtScore } from '../lib/format'
+import { formatTaskScorePct } from '../data/scoreBands'
 import { getJournalLinksForExperiment } from '../data/journalLinks'
 import { relatedNoteLensLabels, relatedNoteTitle } from '../data/relatedNoteLabels'
 
@@ -131,6 +132,11 @@ function qaColor(score: number | null) {
   if (score >= 7) return '#10b981'
   if (score >= 5) return '#f59e0b'
   return '#ef4444'
+}
+
+/** The judge's score for one task, "not judged" when its grade holds none, or null while the run has no grade for it. */
+function taskGradeText(grade: TaskGrade | undefined): string | null {
+  return grade ? formatTaskScorePct(grade) ?? 'not judged' : null
 }
 
 function formatDuration(ms: number | null | undefined) {
@@ -256,6 +262,7 @@ function ExperimentDetail() {
     }
     return { receipts, attempted }
   }, [gradeRow])
+  const gradedTasks = useMemo(() => new Map((gradeRow?.tasks ?? []).map((t) => [t.task_id, t])), [gradeRow])
   const problemSolvingSummary = report?.cost_summary?.problem_solving_cost ?? null
   const gradingSummary = gradeRow?.cost_summary?.grading_cost ?? null
 
@@ -1319,6 +1326,7 @@ function ExperimentDetail() {
                     'grading_cost',
                     { ran: gradingCosts.attempted.has(task.task_id) },
                   )
+                  const gradeText = taskGradeText(gradedTasks.get(task.task_id))
                   return (
                   <tr
                     key={task.task_id}
@@ -1352,10 +1360,14 @@ function ExperimentDetail() {
                         <span className="text-dash-text-faint">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
-                        pending
-                      </span>
+                    <td className="px-3 py-2 text-right whitespace-nowrap" data-task-grade={task.task_id}>
+                      {gradeText ? (
+                        <span className="font-mono text-dash-text">{gradeText}</span>
+                      ) : (
+                        <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
+                          pending
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-dash-text-muted">
                       {task.latency_ms ? `${(task.latency_ms / 1000).toFixed(1)}s` : '—'}
@@ -1399,6 +1411,7 @@ function ExperimentDetail() {
               deliverablesOnHub={deliverablesAreOnHub(meta)}
               gradingCost={gradingCosts.receipts.get(selectedTask.task_id) ?? null}
               gradingRan={gradingCosts.attempted.has(selectedTask.task_id)}
+              gradeText={taskGradeText(gradedTasks.get(selectedTask.task_id))}
               onClose={() => setSelectedTask(null)}
             />
           )}
@@ -1885,6 +1898,7 @@ function TaskDetailModal({
   deliverablesOnHub,
   gradingCost,
   gradingRan,
+  gradeText,
   onClose,
 }: {
   task: TaskResult
@@ -1895,6 +1909,8 @@ function TaskDetailModal({
   deliverablesOnHub: boolean
   gradingCost: CostReceipt | null
   gradingRan: boolean
+  /** See `taskGradeText`. */
+  gradeText: string | null
   onClose: () => void
 }) {
   const [showPrompt, setShowPrompt] = useState(false)
@@ -2228,10 +2244,16 @@ function TaskDetailModal({
               </div>
             </div>
             {/* External Grade — shows "Awaiting Grade" when null */}
-            <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center">
+            <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center" data-testid="external-grade">
               <div className="text-[10px] text-dash-text-muted uppercase mb-1">External Grade</div>
-              <div className="text-2xl font-bold text-dash-text-faint">—</div>
-              <div className="text-[10px] text-amber-400/60 mt-0.5">⏳ Awaiting Grade</div>
+              {gradeText ? (
+                <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-dash-text-faint">—</div>
+                  <div className="text-[10px] text-amber-400/60 mt-0.5">⏳ Awaiting Grade</div>
+                </>
+              )}
             </div>
           </div>
 

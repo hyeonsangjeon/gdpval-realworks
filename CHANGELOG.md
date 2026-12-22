@@ -27,6 +27,8 @@ entries land under a fresh dated heading the day they merge to `main`.
   partly by ear now also gives the rubric items that got no verdict and are left out of its score.
 - 2026-12-23: the leaderboard's first column is "#", not "Rank", and the table says "newest first". Its rows are in
   date order, so the newest run stood at rank 1 whatever its result.
+- 2026-12-23: an experiment's task table and task window show the judge's score of each task, or "not judged". Both
+  held a fixed text, so every task of every judged run said "pending" and "Awaiting Grade".
 - 2026-12-23: a composed entry's page fits a tablet and a laptop. Its name lists its runs and did not wrap, so exp042's
   page was 1,178 px wide on every screen from 768 px to 1,100 px, and a five-run entry's would have been 1,314 px. The
   name now wraps, and the header's dataset links show from 1,024 px; the same links are in the composition table.
