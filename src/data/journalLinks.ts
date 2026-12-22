@@ -8,10 +8,10 @@ export interface JournalLink {
 }
 
 export const lensLabels: Record<JournalLens, string> = {
-  experiment: '실험 회고',
-  engineering: '엔지니어링 노트',
-  task: '작업 해부',
-  domain: '도메인 관찰',
+  experiment: '실험 돌아보기',
+  engineering: '만드는 과정',
+  task: '결과물 열어 보기',
+  domain: '업무 분야 이야기',
 }
 
 export const journalCatalog = {

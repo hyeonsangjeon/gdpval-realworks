@@ -1041,7 +1041,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         {citationsReady && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
           <div className="mb-14 md:mb-16">
             <div className="flex items-center gap-3 mb-4" aria-hidden="true">
-              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">한 줄 요약</span>
+              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">요약</span>
               <span className="h-px w-10 bg-emerald-500/40" />
             </div>
             <blockquote className="border-l-2 border-emerald-500 pl-4 md:pl-7 py-1 font-journal-serif text-[19px] md:text-[25px] leading-[1.75] md:leading-[1.65] tracking-normal text-pretty break-keep text-dash-heading">
@@ -1105,7 +1105,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 {section.points && (
                   <ul className="mt-7 border-y border-dash-border divide-y divide-dash-border">
                     {section.points.map((point, pointIndex) => (
-                      <li key={point} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-dash-text-secondary">
+                      <li key={point} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-pretty break-keep text-dash-text-secondary">
                         <span className="font-mono text-[10px] text-emerald-500 pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
                         <span>{point}</span>
                       </li>
@@ -1115,7 +1115,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 {section.callout && (
                   <div className={isReflective
                     ? 'mt-10 border-y border-dash-border px-1 md:px-6 py-6 font-journal-serif text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text-secondary'
-                    : 'mt-8 bg-dash-surface/60 border-y border-dash-border px-5 py-5 text-[13px] md:text-sm text-dash-text leading-7'}>
+                    : 'mt-8 bg-dash-surface/60 border-y border-dash-border px-5 py-5 text-[13px] md:text-sm text-pretty break-keep text-dash-text leading-7'}>
                     {section.callout}
                     <InlineCitations
                       evidenceIds={section.calloutCitations}
@@ -1177,7 +1177,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                       <span className="text-[13px] font-medium text-dash-heading group-hover/source:text-emerald-600 dark:group-hover/source:text-emerald-400">{source.label}</span>
                       <ExternalLink className="w-3.5 h-3.5 text-dash-text-faint group-hover/source:text-emerald-500 flex-shrink-0 mt-0.5" />
                     </a>
-                    <div className="text-xs text-dash-text-secondary leading-[1.7]">{source.detail}</div>
+                    <div className="text-xs text-pretty break-keep text-dash-text-secondary leading-[1.7]">{source.detail}</div>
                     {source.source && <div className="mt-2 font-mono text-[10px]/[1.6] text-dash-text-faint break-all">{source.source}</div>}
                     {backrefs.length > 0 && (
                       <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={`${source.label} 본문 복귀 링크`}>
