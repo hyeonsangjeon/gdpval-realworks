@@ -1,0 +1,272 @@
+{
+  "capture": {
+    "catalog": "held-1m",
+    "client": {
+      "approvals_denied": {
+        "count": 1
+      },
+      "counts": {
+        "admitted_or_observed_turns": 1,
+        "answered_inputs": 0,
+        "denied_approvals": 1,
+        "frames_with_lone_surrogates": 0,
+        "model_requests": "not_reported",
+        "observed_tool_calls": 37,
+        "observed_turns": 1,
+        "wire_bytes_unredacted": 64975719,
+        "wire_frames": 4025
+      },
+      "elapsed_seconds": 309.218205821,
+      "inputs_answered": {
+        "count": 0,
+        "questions": 0
+      },
+      "reason_codes": [
+        "token_ledger_usage_missing"
+      ],
+      "status": "stopped"
+    },
+    "final_answer": {
+      "bytes": 167,
+      "sha256": "b83d87d0b9615fc34b2313ea686d6dd36890de2f44b8558fefa04597f41b02c4"
+    },
+    "handshake": {
+      "client_turns_sent": 1,
+      "counts": {
+        "denials_sent": 1,
+        "events": 6254,
+        "host_notifications": 2,
+        "input_answers_sent": 0,
+        "max_queue_depth": 2233,
+        "ping_errors": 0,
+        "ping_replies": 16,
+        "pings_sent": 16,
+        "reverse_request_errors": 0,
+        "reverse_requests": 16,
+        "root_frames": 3
+      },
+      "host_notification_methods": {
+        "ping": 16,
+        "root/sessionAdded": 1,
+        "root/sessionSummaryChanged": 1
+      },
+      "idle_read_timeouts": 169,
+      "limits": {
+        "event_queue": 4096,
+        "host_log_tail_bytes": 262144,
+        "message_bytes": 33554432,
+        "ping_seconds": 15,
+        "port_seconds": 2400,
+        "startup_seconds": 120,
+        "task_seconds": 1800
+      },
+      "requested_session_policy": {
+        "codex.networkAccessEnabled": true
+      },
+      "resolved_session_config": {
+        "values": {
+          "codex.networkAccessEnabled": true,
+          "codex.permissionsPreset": "default",
+          "isolation": "folder",
+          "mode": "interactive"
+        }
+      }
+    },
+    "input_identity": {
+      "bundle_sha256": "f962e09d42b86fd68fe199850582092b3c2d252e5fbb1f1a521cdc5cf1bd174b",
+      "developer_instructions_sha256": "f8300fb85d3bd1231d9dd548817a941aa938fb42d6c8c7a1cd8dea7abece97a4",
+      "plan_sha256": "d7f8fac2a5dba701160026b07dd7a1fb6962008add5c332c4637be5a8d024870",
+      "prompt_delivery": "exact_developer_then_newline_then_exact_original_prompt",
+      "prompt_sha256": "93c975a12dba13dc194d410225bf41da3aa58e45bf9cbc963d0426b0edd2ec14",
+      "reference_sha256": {
+        "reference_files/bb09ca2a9999b404d7fced9202b42949/Work Time Study - Source.xlsx": "bb09ca2a9999b404d7fced9202b42949cd9f142f39554e254bac77b3686dae9e"
+      },
+      "task_id": "2ea2e5b5-257f-42e6-a7dc-93763f28b19d"
+    },
+    "mode": "paid",
+    "outcome": "systemic_stop",
+    "outputs": {
+      "bytes": 97588,
+      "files": 2,
+      "phase": "complete"
+    },
+    "reason_codes": [
+      "token_ledger_usage_missing"
+    ],
+    "run": {
+      "github_sha": "5b203d2433f7d3c2aa200c6559f09b57058f0801",
+      "run_attempt": "1",
+      "run_id": "47760821176"
+    },
+    "schema": "ghcp-ahp-live-task-capture-v1",
+    "served_settings": {
+      "mismatches": [],
+      "native_launches": [
+        {
+          "kind": "native_started",
+          "override_keys": [
+            "model_providers.vscode-proxy.name",
+            "model_providers.vscode-proxy.base_url",
+            "model_providers.vscode-proxy.wire_api",
+            "model_providers.vscode-proxy.env_key",
+            "model_providers.vscode-proxy.requires_openai_auth",
+            "model_providers.vscode-proxy.supports_websockets",
+            "shell_environment_policy.set.AI_AGENT",
+            "features.tool_call_mcp_elicitation",
+            "features.image_generation",
+            "model",
+            "model_provider",
+            "model_reasoning_effort",
+            "model_context_window",
+            "model_catalog_json",
+            "features.cwd_relative_turn_diffs",
+            "default_permissions",
+            "permissions.vscode-runtime",
+            "permissions.vscode-workspace",
+            "permissions.vscode-workspace-network",
+            "permissions.vscode-workspace-read-only",
+            "analytics.enabled",
+            "feedback.enabled",
+            "otel.log_user_prompt",
+            "otel.trace_exporter",
+            "otel.exporter",
+            "otel.metrics_exporter"
+          ],
+          "sequence": 2
+        }
+      ],
+      "reason_codes": [],
+      "request_count": 39,
+      "thread_resumes": [],
+      "thread_start_results": [
+        {
+          "approval": "on-request",
+          "error": false,
+          "method": "thread/start",
+          "permission_profile": "vscode-workspace",
+          "sandbox": {
+            "exclude_slash_tmp": true,
+            "exclude_tmpdir_env_var": false,
+            "network": false,
+            "type": "workspaceWrite",
+            "writable_roots": 0
+          },
+          "sequence": 4,
+          "thread_id": "thread-1"
+        },
+        {
+          "approval": "on-request",
+          "error": false,
+          "method": "thread/start",
+          "permission_profile": "vscode-workspace-network",
+          "sandbox": {
+            "exclude_slash_tmp": true,
+            "exclude_tmpdir_env_var": false,
+            "network": true,
+            "type": "workspaceWrite",
+            "writable_roots": 0
+          },
+          "sequence": 7,
+          "thread_id": "thread-2"
+        }
+      ],
+      "thread_starts": [
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "vscode-workspace",
+          "sandbox": "not_reported",
+          "sequence": 3
+        },
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "vscode-workspace-network",
+          "sandbox": "not_reported",
+          "sequence": 6
+        }
+      ],
+      "turn_starts": [
+        {
+          "approval": "on-request",
+          "approvals_reviewer": "user",
+          "permissions": "not_reported",
+          "sandbox_policy": "not_reported",
+          "sequence": 8,
+          "thread_id": "thread-2"
+        }
+      ],
+      "verified": true
+    },
+    "status": "stopped",
+    "task_id": "2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+    "thread_policy": {
+      "fields": [
+        "model_provider",
+        "approval",
+        "sandbox",
+        "network",
+        "permission_profile",
+        "thread_start.approvals_reviewer",
+        "thread_start.web_search",
+        "turn_start.approval",
+        "turn_start.permissions",
+        "turn_start.sandbox_policy",
+        "turn_start.approvals_reviewer"
+      ],
+      "reasons": [],
+      "results_observed": 2,
+      "turn_starts_observed": 1
+    },
+    "timing": {
+      "controller_started_epoch": 1796624455.4245157,
+      "host_ready_monotonic": 324.215409,
+      "host_stopped_monotonic": 573.246642887,
+      "job_seconds_left_at_start": 3297.4739401340485,
+      "job_seconds_left_at_turn": 3293.291132926941
+    },
+    "toolchain": {
+      "native_binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+      "observed": {
+        "home_writable": true,
+        "imports": {
+          "PIL": "13.0.0",
+          "PyPDF2": "3.0.1",
+          "docx": "1.2.0",
+          "fpdf": "2.9.0",
+          "matplotlib": "3.11.2",
+          "numpy": "2.5.5",
+          "pandas": "3.1.2",
+          "pdfplumber": "0.11.11",
+          "reportlab": "5.1.3"
+        },
+        "optional_imports": {
+          "openpyxl": "3.1.5",
+          "pptx": "1.0.2",
+          "scipy": "1.18.1",
+          "xlsxwriter": "3.3.5"
+        },
+        "python": "3.12.3",
+        "soffice": {
+          "pdf": false,
+          "returncode": 1,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        },
+        "soffice_bare": {
+          "pdf": false,
+          "returncode": 1,
+          "stderr_tail": "ERROR: no valid pipe path found.\n"
+        }
+      },
+      "probe_passed": true
+    },
+    "transcript": {
+      "bytes": 129498911,
+      "sha256": "87ca9420ecea1c06977857dee1e55f21c5d2424426ff45bdf6d5c807a1615c6e"
+    }
+  },
+  "schema": "ghcp-capture-extract-v1",
+  "source_artifact_digest": "sha256:286be8ca5cecab34bf1e1c56f699a4d467b57f10793ae61c17d194046bc86802",
+  "source_artifact_id": 16034578430,
+  "source_capture_json_sha256": "94fcc32cc2485969d0d80bdd76550704264f1046e1f1b074555e4708e2d0a689"
+}
