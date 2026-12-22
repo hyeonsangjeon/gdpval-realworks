@@ -11,7 +11,9 @@ attempts and the one retry run, and writes two files:
     python -I scripts/compose_full220.py exp059_astra_full220 \\
         --first exp048_astra_head20 exp050_astra_ext25 exp052_astra_rest88 exp053_astra_rest87 \\
         --retry exp056_astra_retry \\
-        --record batch-runner/docs/run_records/astra220_readout_<date>
+        --record batch-runner/docs/run_records/astra220_readout_<date> \\
+        --compare-with exp042_sol_full220 \\
+        --drift-from batch-runner/docs/run_records/astra_p2_readout_20261219/p2_readout.json
 
     python -I scripts/compose_full220.py --check   # rebuild every committed composite, write nothing
 
@@ -44,6 +46,14 @@ Which rows each figure counts:
   row, the superseded first attempts included, so a failed attempt that
   consumed tokens does not disappear from the record.
 
+An entry also carries what a reader needs to not misread it (``meta.composition``,
+schema ``composed-report-v2``): the judge; what the runs booked, each side on
+its own basis and never one sum; the tasks judged partly by ear, through
+gpt-audio-1.5; and, given another composite, the comparison
+docs/astra-preregistration.md fixes: both ways of counting side by side, and
+section 7's statistic on the tasks judged for both. exp042 was published
+before this and stays ``composed-report-v1``.
+
 Receipts are projected with ``batch-runner/core/cost_projection.py``. A change
 to that module's rules fails ``scripts/__tests__/test_compose_full220.py`` on
 purpose: regenerate and say so in the CHANGELOG, or keep the committed payload
@@ -60,6 +70,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, fields
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +100,10 @@ ADDITIVE_COST_COUNTS = ("total_tasks", "receipt_tasks", "measured_tasks", "compl
                         "unavailable_tasks", "not_run_tasks", "failed_task_count", "failed_measured_tasks",
                         "successful_deliverables")
 COST_FIELDS = ("problem_solving_cost", "grading_cost")
+#: The tool step 8 notes on a rubric item the judge heard through gpt-audio-1.5, and what is known of its hearing.
+AUDIO_TOOL = "audio_judge"
+AUDIO_EVIDENCE = "docs/astra-preregistration-amendment-12.md"
+PREREGISTRATION = "docs/astra-preregistration.md"
 #: ``<record>/`` files, in the order the readout is made.
 READOUTS = ("first_attempt.json", "with_retry.json")
 
@@ -107,6 +122,11 @@ class Composition:
     record: str
     #: The script the two files name as their builder.
     builder: str = BUILDER
+    #: Another committed composite this one is set beside, or None.
+    compare_with: str | None = None
+    #: The readout whose panel regrade measured the judge's drift between the two (``drift_noise.drift``), or None.
+    drift_from: str | None = None
+    schema_version: str = "composed-report-v2"
 
     @property
     def runs(self) -> tuple[str, ...]:
@@ -146,6 +166,18 @@ class Run:
     grade: dict
 
 
+@dataclass(frozen=True)
+class Other:
+    """The committed composite an entry is set beside."""
+
+    composed_id: str
+    model: str
+    first_attempt: dict
+    with_retry: dict
+    grades: dict[str, dict[str, dict]]   # run -> task -> grade row
+    dates: tuple[str, ...]               # its runs' start dates, sorted
+
+
 def load_script(name: str):
     """A module of the root ``scripts/`` folder, loaded by path: under ``python -I`` that folder is not importable."""
     key = f"_compose_full220_{name}"
@@ -161,6 +193,11 @@ def load_script(name: str):
 def _readout_tool():
     """scripts/sol_stage_readout.py: the registries, the cause table and the retry rule."""
     return load_script("sol_stage_readout")
+
+
+def _statistic_tool():
+    """scripts/astra_p2_readout.py: the pre-registration's section 7, unchanged since P2."""
+    return load_script("astra_p2_readout")
 
 
 def _cost_projection():
@@ -595,6 +632,162 @@ def _compose_cost(parts: tuple[Part, ...], reports: dict[str, dict], attempts: l
     return cost_summary
 
 
+# --------------------------------------------------------------------------- what keeps an entry from being misread
+
+def _booked(with_retry: dict) -> list[dict]:
+    """What the runs booked, solving and judging each on its own basis: two bases are never one sum."""
+    summary = with_retry["summary"]
+    usd = summary["usd"]
+    blocks = usd.get("by_basis") or {usd["booking_basis"]: {**usd, "stages": [s["stage"] for s in summary["stages"]]}}
+    return [{"what": what, "basis": basis, "usd": block[field],
+             "runs": block.get(f"{field}_stages", block.get("stages"))}
+            for what, field in (("solving", "solve"), ("judging", "grading"))
+            for basis, block in sorted(blocks.items()) if block[field] is not None]
+
+
+def _read_other(composed_id: str, repo_root: Path) -> Other:
+    """The composite to set an entry beside, read at the bytes its own parts file pins."""
+    spec_path = repo_root / SPECS / f"{composed_id}.json"
+    if not spec_path.is_file():
+        raise SystemExit(f"{composed_id} is not a committed composite ({spec_path})")
+    plan = committed(spec_path, repo_root)
+    first_attempt, with_retry = read_readouts(plan, repo_root)
+    grades = {}
+    for part in json.loads(spec_path.read_text(encoding="utf-8"))["parts"]:
+        raw = (repo_root / GRADES / f"{part['grade_id']}.json").read_bytes()
+        if _sha256(raw) != part["grade_sha256"]:
+            _refuse(f"{composed_id}'s part {part['experiment_id']} sha256", part["grade_sha256"], _sha256(raw))
+        grades[part["experiment_id"]] = {task["task_id"]: task for task in json.loads(raw)["tasks"]}
+    meta = json.loads((repo_root / plan.payload).read_text(encoding="utf-8"))["meta"]
+    return Other(composed_id, meta["model"], first_attempt, with_retry, grades,
+                 tuple(sorted(part["date"] for part in meta["parts"])))
+
+
+def paired(mine: list[dict], theirs: list[dict], order: list[str]) -> dict:
+    """docs/astra-preregistration.md section 7 on two readouts' task rows: mine minus theirs, judged for both.
+
+    The mean difference and its one-sided 95% paired-bootstrap lower bound
+    (seed 20261217, 100,000 resamples), exact and to two decimals. ``order``
+    is the order the deltas are drawn from: the first attempts' task lists, in
+    the order of the runs, which begins with the 45 of P2 and P2b.
+    """
+    tool = _statistic_tool()
+
+    def rows(tasks: list[dict]) -> dict:
+        return {task["task_id"]: tool.Row(
+            task_id=task["task_id"], judged=task["cause"] == "judged",
+            pct_h=tool.hundredths(task["pct"]) if task["cause"] == "judged" else None) for task in tasks}
+
+    a, b = rows(mine), rows(theirs)
+    deltas = tool.pairs(a, b, order)
+    result = tool.statistic(deltas)
+
+    def mean(side: dict) -> float:
+        return float(tool.two_dp(Fraction(sum(side[task].pct_h for task, _delta in deltas), 100 * len(deltas))))
+
+    return {
+        "tasks": result["n"], "this": mean(a), "other": mean(b),
+        "mean_difference": float(result["mean"]), "lower_bound": float(result["lb"]),
+        "mean_difference_exact": result["mean_exact"], "lower_bound_exact": result["lb_exact"],
+        "higher": sum(delta > 0 for _task, delta in deltas), "lower": sum(delta < 0 for _task, delta in deltas),
+        "equal": sum(delta == 0 for _task, delta in deltas),
+        "rule": PREREGISTRATION, "seed": tool.SEED, "resamples": tool.RESAMPLES,
+        "order": "the first attempts' task lists, in the order of the runs",
+    }
+
+
+def _both_ways(mine: dict, theirs: dict) -> dict:
+    """The two ways of counting, side by side: every unjudged task as 0, and judged tasks only.
+
+    The first covers the same tasks on both sides, so it has a difference,
+    taken before rounding. The second does not: each side leaves out its own
+    unjudged tasks, and ``paired`` is what compares the two there.
+    """
+    tool = _statistic_tool()
+    a, b = mine["summary"], theirs["summary"]
+    total = [sum(tool.hundredths(task["pct"]) for task in readout["tasks"]) for readout in (mine, theirs)]
+    return {
+        "unjudged_as_zero": {
+            "this": a["score_fixed_denominator"], "other": b["score_fixed_denominator"],
+            "difference": float(tool.two_dp(Fraction(total[0] - total[1], 100 * len(mine["tasks"]))))},
+        "judged_only": {"this": a["score_judged_only"], "other": b["score_judged_only"],
+                        **{key: sum(task["cause"] == "judged" for task in readout["tasks"])
+                           for key, readout in (("this_tasks", mine), ("other_tasks", theirs))}},
+    }
+
+
+def _comparison(composition: Composition, first_attempt: dict, with_retry: dict, other: Other,
+                repo_root: Path) -> dict:
+    """The entry beside another one, on the same tasks and under the same judge; anything else is refused."""
+    for what, mine, theirs in (("first attempt", first_attempt, other.first_attempt),
+                               ("with retry", with_retry, other.with_retry)):
+        if {task["task_id"] for task in mine["tasks"]} != {task["task_id"] for task in theirs["tasks"]}:
+            raise SystemExit(f"{what}: {composition.composed_id} and {other.composed_id} do not hold the same tasks")
+    judges = {json.dumps(grader["judge"], sort_keys=True) for readout in (with_retry, other.with_retry)
+              for grader in readout["summary"]["graders"]}
+    if len(judges) != 1:
+        raise SystemExit(f"{composition.composed_id} and {other.composed_id} were not marked by the same judge, "
+                         f"prompt and rubric: {' and '.join(sorted(judges))}")
+    drift = None
+    if composition.drift_from is not None:
+        measured = json.loads((repo_root / composition.drift_from).read_text(encoding="utf-8"))["drift_noise"]["drift"]
+        drift = {"tasks": measured["n"], "mean": float(measured["mean"]), "record": composition.drift_from}
+    return {
+        "with": other.composed_id,
+        "model": other.model,
+        "solved": {"first": other.dates[0], "last": other.dates[-1]},
+        "first_attempt": _both_ways(first_attempt, other.first_attempt),
+        "with_retry": _both_ways(with_retry, other.with_retry),
+        "judged_for_both": paired(with_retry["tasks"], other.with_retry["tasks"],
+                                  [task["task_id"] for task in first_attempt["tasks"]]),
+        "judge_drift": drift,
+    }
+
+
+def _heard(task: dict) -> tuple[int, int]:
+    """(rubric items the judge heard, those of them without a verdict) in one grade row."""
+    items = [item for item in task.get("items") or [] if AUDIO_TOOL in (item.get("tools_used") or [])]
+    return len(items), sum(1 for item in items if item.get("score_excluded"))
+
+
+def _listening(runs: dict[str, Run], rows: list[dict], other: Other | None) -> dict:
+    """The tasks judged partly by ear, in this entry or in the one beside it, and by which model."""
+    models = {((run.grade["judge"].get("perception") or {}).get("audio") or {}).get("model") for run in runs.values()}
+    if len(models) != 1:
+        raise SystemExit(f"the runs were heard by different models: {', '.join(sorted(map(str, models)))}")
+    grades = {name: {task["task_id"]: task for task in run.grade["tasks"]} for name, run in runs.items()}
+    mine = {row["task_id"]: _heard(grades[row["part"]][row["task_id"]]) for row in rows}
+    theirs = {} if other is None else {task["task_id"]: _heard(other.grades[task["stage"]][task["task_id"]])
+                                       for task in other.with_retry["tasks"]}
+    occupation = {row["task_id"]: row.get("occupation") for row in rows}
+    tasks = []
+    for task_id in sorted(mine):
+        if not mine[task_id][0] and not theirs.get(task_id, (0, 0))[0]:
+            continue
+        entry = {"task_id": task_id, "occupation": occupation[task_id],
+                 "items": mine[task_id][0], "without_verdict": mine[task_id][1]}
+        if other is not None:
+            entry.update(other_items=theirs[task_id][0], other_without_verdict=theirs[task_id][1])
+        tasks.append(entry)
+    return {"model": models.pop(), "evidence": AUDIO_EVIDENCE, "tasks": tasks}
+
+
+def _reading(composition: Composition, runs: dict[str, Run], rows: list[dict], first_attempt: dict, with_retry: dict,
+             repo_root: Path) -> dict:
+    """What ``composed-report-v2`` adds to ``meta.composition``; nothing for v1."""
+    if composition.schema_version == "composed-report-v1":
+        return {}
+    other = None if composition.compare_with is None else _read_other(composition.compare_with, repo_root)
+    return {
+        "judge": {"model": JUDGE_MODEL, "reasoning_effort": JUDGE_EFFORT},
+        "booked": _booked(with_retry),
+        "listening": _listening(runs, rows, other),
+        "comparison": None if other is None else _comparison(composition, first_attempt, with_retry, other, repo_root),
+    }
+
+
+# --------------------------------------------------------------------------- the two files
+
 def _names(composition: Composition, model: str, tasks: int, retried: int) -> dict[str, str]:
     """How the entry is written, from its runs: the leaderboard's name, the card's label."""
     first = " + ".join(_short(name) for name in composition.first_attempt)
@@ -718,7 +911,7 @@ def compose(composition: Composition, repo_root: Path = REPO_ROOT, inputs_dir: P
             "narrative_reasoning_effort": None,
             "parts": parts_meta,
             "composition": {
-                "schema_version": "composed-report-v1",
+                "schema_version": composition.schema_version,
                 "builder": composition.builder,
                 "readout": f"{composition.record}.md",
                 "readout_json": f"{composition.record}/with_retry.json",
@@ -736,6 +929,7 @@ def compose(composition: Composition, repo_root: Path = REPO_ROOT, inputs_dir: P
                 "booking_bases": {basis: [p.experiment_id for p in parts if basis_of[p.experiment_id] == basis]
                                   for basis in sorted({basis_of[p.experiment_id] for p in parts})},
                 "narrative": _narrative_note(parts, reports),
+                **_reading(composition, runs, rows, first_attempt, with_retry, repo_root),
             },
         },
         "summary": summary,
@@ -818,15 +1012,42 @@ def write(repo_root: Path, outputs: tuple[tuple[str, bytes], ...]) -> int:
     return 0
 
 
-def committed(spec_path: Path) -> Composition:
-    """The composition a committed parts file describes: its own run names, record and builder."""
+def describe(meta: dict) -> str:
+    """The entry's main figures, one per line, to read against the record before anything is committed."""
+    composition = meta["composition"]
+    lines = [f"{meta['experiment_name']}",
+             f"  solved: first attempts {composition['first_attempt']['success_count']}, with the retry "
+             f"{composition['with_retry']['success_count']} of {composition['with_retry']['total_tasks']}"]
+    comparison = composition["comparison"]
+    if comparison is not None:
+        for key, what in (("first_attempt", "first attempts"), ("with_retry", "with the retry")):
+            zero, only = comparison[key]["unjudged_as_zero"], comparison[key]["judged_only"]
+            lines.append(f"  {what}: {zero['this']:.2f} with unjudged tasks as 0, {only['this']:.2f} on the "
+                         f"{only['this_tasks']} judged ({comparison['with']}: {zero['other']:.2f}, "
+                         f"{only['other']:.2f} on {only['other_tasks']})")
+        both = comparison["judged_for_both"]
+        lines.append(f"  judged for both ({both['tasks']}): {both['mean_difference']:+.2f}, one-sided 95% lower bound "
+                     f"{both['lower_bound']:+.2f}")
+    lines += [f"  booked for {entry['what']}: USD {entry['usd']:,.2f} on {entry['basis']}"
+              for entry in composition["booked"]]
+    lines.append(f"  judged partly by ear ({composition['listening']['model']}): "
+                 + " ".join(task["task_id"][:8] for task in composition["listening"]["tasks"]))
+    return "\n".join(lines)
+
+
+def committed(spec_path: Path, repo_root: Path = REPO_ROOT) -> Composition:
+    """The composition two committed files describe: their own run names, record, builder and comparison."""
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    payload = Path(repo_root) / f"batch-runner/results/{spec['id']}/report/report_data.json"
+    published = json.loads(payload.read_text(encoding="utf-8"))["meta"]["composition"]
+    comparison = published.get("comparison") or {}
     names = {role: tuple(p["experiment_id"] for p in spec["parts"] if p["role"] == role)
              for role in ("first_attempt", "retry")}
     if len(names["retry"]) != 1:
         raise SystemExit(f"{spec_path}: a composition has exactly one retry run, not {len(names['retry'])}")
     return Composition(spec["id"], names["first_attempt"], names["retry"][0], spec["readout"].removesuffix(".md"),
-                       spec["written_by"])
+                       spec["written_by"], comparison.get("with"), (comparison.get("judge_drift") or {}).get("record"),
+                       published["schema_version"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -835,6 +1056,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--first", nargs="+", default=[], metavar="RUN", help="the first-attempt runs, in order")
     parser.add_argument("--retry", metavar="RUN", help="the retry run")
     parser.add_argument("--record", metavar="DIR", help="the record's folder, from the repository root")
+    parser.add_argument("--compare-with", metavar="ID", help="a committed composite to set the entry beside")
+    parser.add_argument("--drift-from", metavar="FILE",
+                        help="with --compare-with: the readout that measured the judge's drift between the two")
     parser.add_argument("--check", action="store_true",
                         help="rebuild the committed composites (or the one named) from their own run names and "
                              "compare; write nothing")
@@ -847,13 +1071,19 @@ def main(argv: list[str] | None = None) -> int:
             specs = [path for path in specs if path.stem == args.composed_id]
         if not specs:
             parser.error("no committed composite to check")
-        plans = [committed(path) for path in specs]
+        plans = [committed(path, repo_root) for path in specs]
         return max(check(repo_root, tuple(zip((plan.payload, plan.grade_spec), compose(plan, repo_root))))
                    for plan in plans)
     if not (args.composed_id and args.first and args.retry and args.record):
         parser.error("name the entry, --first, --retry and --record, or pass --check")
-    plan = Composition(args.composed_id, tuple(args.first), args.retry, args.record.rstrip("/"))
-    return write(repo_root, tuple(zip((plan.payload, plan.grade_spec), compose(plan, repo_root))))
+    if args.drift_from and not args.compare_with:
+        parser.error("--drift-from goes with --compare-with")
+    plan = Composition(args.composed_id, tuple(args.first), args.retry, args.record.rstrip("/"),
+                       compare_with=args.compare_with, drift_from=args.drift_from)
+    outputs = compose(plan, repo_root)
+    write(repo_root, tuple(zip((plan.payload, plan.grade_spec), outputs)))
+    print(describe(json.loads(outputs[0])["meta"]))
+    return 0
 
 
 if __name__ == "__main__":

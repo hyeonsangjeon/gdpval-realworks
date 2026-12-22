@@ -48,8 +48,9 @@ COMPOSITION = FULL220.Composition(
     first_attempt=("exp037_sol_first25", "exp039_sol_next98", "exp040_sol_last97"),
     retry="exp041_sol_retry10",
     record="batch-runner/docs/run_records/sol220_readout_20261128",
-    # What the two published files name as their builder.
+    # What the two published files name as their builder, and the version they were published in.
     builder="scripts/compose_sol220_report.py",
+    schema_version="composed-report-v1",
 )
 INPUTS = COMPOSITION.inputs
 #: The two readouts, in FULL220.READOUTS' order: first_attempt.json, with_retry.json.

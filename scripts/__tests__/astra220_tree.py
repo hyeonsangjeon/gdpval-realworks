@@ -30,6 +30,8 @@ FIRST = ("exp048_astra_head20", "exp050_astra_ext25", "exp052_astra_rest88", "ex
 RETRY = "exp056_astra_retry"
 SOL = "exp042_sol_full220"
 SOL_RECORD = "batch-runner/docs/run_records/sol220_readout_20261128"
+#: P2's readout, whose panel regrade measured the judge's drift since November.
+P2_READOUT = "batch-runner/docs/run_records/astra_p2_readout_20261219/p2_readout.json"
 TENANT = "tenant_observed_20261126"
 RUBRIC = "11e7900cdcac61bc4daf59e65feb238acda98fbf"
 RENDERER = {"libreoffice_binary": "soffice", "libreoffice_version": "LibreOffice 24.2.7.2", "pymupdf_version": "2.1"}
@@ -226,6 +228,7 @@ def build(root: Path, builder, *, lost: dict[str, dict[str, tuple[str, int]]] | 
     for run in FIRST:
         _link(root, f"batch-runner/experiments/{run}.yaml")
     _link(root, "batch-runner/experiments/execution_envelope")
+    _link(root, str(Path(P2_READOUT).parent))
     # exp042, published: its parts file, grades, record and leaderboard payload.
     spec = json.loads((REPO_ROOT / f"data/grades/_composite/{SOL}.json").read_text("utf-8"))
     for relative in (f"data/grades/_composite/{SOL}.json", SOL_RECORD, f"batch-runner/results/{SOL}",

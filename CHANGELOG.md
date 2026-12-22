@@ -13,6 +13,14 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: a composed entry made by `scripts/compose_full220.py` carries what a reader needs to not misread it
+  (`meta.composition`, schema `composed-report-v2`). It names the judge, gives what the runs booked for solving and for
+  judging, each on its own basis and never one sum, and names the tasks judged partly by ear through gpt-audio-1.5.
+  With `--compare-with` it is set beside another composite on the same tasks and under the same judge: both ways of
+  counting for the first attempts and with the retry, and the pre-registration's section 7 statistic on the tasks judged
+  for both, with the judge's measured drift beside it. The statistic is `scripts/astra_p2_readout.py`'s own, and on P2
+  and P2b's records it gives the differences from exp042 those two readouts published. exp042 stays
+  `composed-report-v1`, unchanged.
 - 2026-12-23: `scripts/compose_full220.py` composes one dashboard entry for a model's 220 tasks from the names of the
   runs that solved them: the first attempts, the one retry run and the record that holds their readouts. Task lists,
   models and grading configs come from `sol_batch_controls.RUNS`, dataset revisions from the grades. It refuses, naming

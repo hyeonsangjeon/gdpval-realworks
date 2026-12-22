@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import shutil
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -21,8 +22,11 @@ from test_compose_sol220_report import compose as sol
 REPO_ROOT = Path(__file__).resolve().parents[2]
 builder = sol.FULL220
 SOL = builder.Composition("exp042_sol_full220", ("exp037_sol_first25", "exp039_sol_next98", "exp040_sol_last97"),
-                          "exp041_sol_retry10", tree.SOL_RECORD, builder="scripts/compose_sol220_report.py")
+                          "exp041_sol_retry10", tree.SOL_RECORD, builder="scripts/compose_sol220_report.py",
+                          schema_version="composed-report-v1")
 ASTRA = builder.Composition(tree.COMPOSED_ID, tree.FIRST, tree.RETRY, tree.RECORD)
+#: The entry as it will be published, set beside Sol's. Its bootstrap takes seconds, so one fixture composes it.
+BESIDE_SOL = dataclasses.replace(ASTRA, compare_with=tree.SOL, drift_from=tree.P2_READOUT)
 RETRIED = ["be830ca0", "61f546a8", "99ac6944", "24d1e93f"]
 
 
@@ -52,7 +56,7 @@ def changed(made, tmp_path) -> Path:
 def entry(made) -> tuple[dict, dict]:
     with pytest.MonkeyPatch.context() as monkeypatch:
         tree.register(monkeypatch, builder, tree.retried_tasks(tree.LOST))
-        payload, spec = builder.compose(ASTRA, made)
+        payload, spec = builder.compose(BESIDE_SOL, made)
     return json.loads(payload), json.loads(spec)
 
 
@@ -76,7 +80,8 @@ def refusal(root: Path, composition=ASTRA) -> str:
 
 
 def test_sols_published_composite_comes_out_byte_for_byte_from_its_run_names():
-    # No pin, no name and no text of exp042's is handed over: four run names, its record and its builder's path.
+    # No pin, no name and no text of exp042's is handed over: four run names, its record, its builder's path and the
+    # version it was published in.
     payload, spec = builder.compose(SOL, REPO_ROOT)
     assert payload == (REPO_ROOT / SOL.payload).read_bytes()
     assert spec == (REPO_ROOT / SOL.grade_spec).read_bytes()
@@ -147,10 +152,105 @@ def test_the_figures_are_recounted_over_the_220_not_added_up(entry):
     assert payload["file_generation"]["composition"]["retry"]["part"] == tree.RETRY
 
 
-def test_a_solve_and_its_judging_on_two_bases_name_the_solves_basis(entry):
+def test_booked_amounts_stay_on_their_own_basis(entry, made):
     payload, _spec = entry
-    assert payload["meta"]["composition"]["booking_bases"] == {"astra_list_20261216": [*tree.FIRST, tree.RETRY]}
+    composition = payload["meta"]["composition"]
+    runs = [*tree.FIRST, tree.RETRY]
+    assert composition["booking_bases"] == {"astra_list_20261216": runs}
     assert {part["booking_basis"] for part in payload["meta"]["parts"]} == {"astra_list_20261216"}
+    # 224 solve attempts at 4.75 and half a dollar for each of the 211 judged rows, on two bases and never one sum.
+    assert composition["booked"] == [
+        {"what": "solving", "basis": "astra_list_20261216", "usd": 1064.0, "runs": runs},
+        {"what": "judging", "basis": tree.TENANT, "usd": 105.5, "runs": runs}]
+    readout = json.loads((made / tree.RECORD / "with_retry.json").read_text("utf-8"))
+    assert readout["summary"]["usd"]["solve"] is readout["summary"]["usd"]["grading"] is None
+
+
+# -- beside Sol's 220 --------------------------------------------------------------
+
+
+def test_the_statistic_is_the_preregistrations_on_decembers_own_records():
+    # The secondary comparators P2 and P2b published (gpt-6-astra minus exp042), from their stage readouts.
+    records = REPO_ROOT / "batch-runner/docs/run_records"
+    rows = [task for relative in ("astra_p2_readout_20261219/stage_readouts/exp048_astra_head20.readout.json",
+                                  "astra_p2b_readout_20261220/stage_readouts/exp050_astra_ext25.readout.json")
+            for task in json.loads((records / relative).read_text("utf-8"))["tasks"]]
+    theirs = json.loads((REPO_ROOT / tree.SOL_RECORD / "with_retry.json").read_text("utf-8"))["tasks"]
+    for count, published in ((20, "astra_p2_readout_20261219/p2_readout.json"),
+                             (45, "astra_p2b_readout_20261220/p2b_readout.json")):
+        secondary = json.loads((records / published).read_text("utf-8"))["secondary"]
+        mine = builder.paired(rows[:count], theirs, [task["task_id"] for task in rows[:count]])
+        assert (mine["tasks"], mine["mean_difference_exact"], mine["lower_bound_exact"]) == (
+            secondary["n"], secondary["mean_exact"], secondary["lb_exact"])
+        assert (f"{mine['mean_difference']:.2f}", f"{mine['lower_bound']:.2f}") == (secondary["mean"], secondary["lb"])
+
+
+def test_the_comparison_shows_both_ways_of_counting_and_the_tasks_judged_for_both(entry, made):
+    payload, _spec = entry
+    comparison = payload["meta"]["composition"]["comparison"]
+    assert (comparison["with"], comparison["model"]) == (tree.SOL, "gpt-5.6-sol")
+    assert comparison["solved"] == {"first": "2026-11-10", "last": "2026-11-27"}
+    mine = {name: json.loads((made / tree.RECORD / f"{name}.json").read_text("utf-8"))
+            for name in ("first_attempt", "with_retry")}
+    for name, sols in (("first_attempt", (79.63, 86.3, 203)), ("with_retry", (83.71, 86.46, 213))):
+        judged = [Fraction(str(task["pct"])) for task in mine[name]["tasks"] if task["cause"] == "judged"]
+        both = comparison[name]
+        only = both["judged_only"]
+        assert (both["unjudged_as_zero"]["other"], only["other"], only["other_tasks"]) == sols
+        assert only["this_tasks"] == len(judged) and only["this"] == round(float(sum(judged) / len(judged)), 2)
+        zero = both["unjudged_as_zero"]
+        assert zero["this"] == round(float(sum(judged) / 220), 2)
+        assert abs(zero["this"] - zero["other"] - zero["difference"]) < 0.0101
+    # The mean difference, counted here from the two readouts' rows: every task judged in both, no other.
+    sol = {task["task_id"]: task for task in json.loads(
+        (REPO_ROOT / tree.SOL_RECORD / "with_retry.json").read_text("utf-8"))["tasks"]}
+    deltas = [Fraction(str(task["pct"])) - Fraction(str(sol[task["task_id"]]["pct"]))
+              for task in mine["with_retry"]["tasks"]
+              if task["cause"] == "judged" and sol[task["task_id"]]["cause"] == "judged"]
+    both = comparison["judged_for_both"]
+    assert both["tasks"] == len(deltas) == 211 == both["higher"] + both["lower"] + both["equal"]
+    assert Fraction(both["mean_difference_exact"]) == sum(deltas) / len(deltas)
+    assert abs(both["this"] - both["other"] - both["mean_difference"]) < 0.0101
+    assert both["lower_bound"] < both["mean_difference"]
+    assert (both["seed"], both["resamples"], both["rule"]) == (20261217, 100_000, "docs/astra-preregistration.md")
+    # Section 5: the judge's drift, printed beside the difference.
+    assert comparison["judge_drift"] == {"tasks": 20, "mean": 0.62, "record": tree.P2_READOUT}
+
+
+def test_the_six_tasks_judged_by_ear_are_named(entry):
+    payload, _spec = entry
+    listening = payload["meta"]["composition"]["listening"]
+    assert listening["model"] == "gpt-audio-1.5"
+    assert (REPO_ROOT / listening["evidence"]).is_file()
+    # Counted from the grades of both entries. 57 rubric items, 21 of them without a verdict, on Sol's side.
+    heard = [(task["task_id"][:8], task["other_items"], task["other_without_verdict"]) for task in listening["tasks"]]
+    assert heard == [
+        ("38889c3b", 7, 2), ("4b894ae3", 6, 4), ("75401f7c", 12, 1), ("c94452e4", 5, 1), ("e222075d", 5, 1),
+        ("ff85ee58", 22, 12)]
+    # The made-up set holds Sol's rows, so it was heard on the same items.
+    assert all((task["items"], task["without_verdict"]) == (task["other_items"], task["other_without_verdict"])
+               for task in listening["tasks"])
+    assert listening["tasks"][0]["occupation"] == "Audio and Video Technicians"
+
+
+def test_an_entry_beside_nothing_and_exp042_carry_no_comparison(made):
+    payload, _spec = builder.compose(ASTRA, made)
+    composition = json.loads(payload)["meta"]["composition"]
+    assert composition["schema_version"] == "composed-report-v2" and composition["comparison"] is None
+    assert composition["judge"] == {"model": "gpt-5.6-sol", "reasoning_effort": "max"}
+    assert "other_items" not in composition["listening"]["tasks"][0]
+    exp042 = json.loads((REPO_ROOT / SOL.payload).read_text("utf-8"))["meta"]["composition"]
+    assert not {"judge", "booked", "listening", "comparison"} & set(exp042)
+
+
+def test_a_comparison_needs_the_same_tasks_and_the_same_judge(changed):
+    readout = changed / tree.RECORD / "with_retry.json"
+    kept = readout.read_text("utf-8")
+    edit(readout, lambda value: value["summary"]["graders"][0]["judge"].update(prompt_version="v3"))
+    assert "were not marked by the same judge, prompt and rubric" in refusal(changed, BESIDE_SOL)
+    readout.write_text(kept, "utf-8")
+    assert "exp035_codex_foundry_full220 is not a committed composite" in refusal(
+        changed, dataclasses.replace(ASTRA, compare_with="exp035_codex_foundry_full220"))
 
 
 # -- what it refuses ---------------------------------------------------------------
@@ -252,7 +352,11 @@ def test_the_command_writes_the_two_files_and_asks_for_all_of_its_names(made, tm
     assert builder.main(argv) == 0
     payload, spec = builder.compose(ASTRA, root)
     assert (root / ASTRA.payload).read_bytes() == payload and (root / ASTRA.grade_spec).read_bytes() == spec
-    capsys.readouterr()
+    # The two files say how they were composed, which is all --check needs.
+    assert builder.committed(root / ASTRA.grade_spec, root) == ASTRA
+    printed = capsys.readouterr().out
+    assert "with the retry 213 of 220" in printed
+    assert "booked for solving: USD 1,064.00 on astra_list_20261216" in printed
     with pytest.raises(SystemExit):
         builder.main([ASTRA.composed_id, "--first", *tree.FIRST, "--record", tree.RECORD])
     assert "name the entry, --first, --retry and --record, or pass --check" in capsys.readouterr().err
