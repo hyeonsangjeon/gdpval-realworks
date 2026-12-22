@@ -13,6 +13,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-22: `batch-runner/docs/ghcp_live_records_20261222/` keeps the GHCP live records of the two
+  LibreOffice rehearsals (R1 47509619801, R2 47512317430) and of exp044 to exp046 before GitHub deletes the
+  artifacts (2027-01-04 to 2027-01-13). It holds the 27 evidence zips byte for byte, including the ten
+  `lo-diag.json` records, and an extract of each of the 15 exp044 to exp046 task captures GitHub still held,
+  written by `ghcp_capture_extracts.py` as for exp043. `manifest.json` lists every file with its artifact id and GitHub
+  digest, the T1/T2 strace rows of each rehearsal, and the 36 receipt and rehearsal-capture artifacts it does
+  not hold. The capture of exp044 0818571f in run 47838591227 was deleted on 2026-12-09 and has no extract.
+  `tests/test_the_ghcp_live_records_20261222_match_their_artifacts.py` recomputes the evidence entries from the
+  zips, pins the manifest, checks the README's rehearsal rows against every record, runs the extractor's check on every extract, and, with
+  `GHCP_CAPTURE_ZIPS`, rebuilds each extract from its capture zip.
 - 2026-12-21: the audio sample (`docs/astra-preregistration-amendment-10.md`). The owner asked to run
   gpt-6-astra and gpt-5.6-sol once more on the four base-corpus tasks with audio reference files, with
   gpt-audio-1.5 in front, and compare. Two runs are registered in `sol_batch_controls.RUNS` and
