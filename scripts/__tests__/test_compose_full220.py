@@ -213,8 +213,32 @@ def test_the_comparison_shows_both_ways_of_counting_and_the_tasks_judged_for_bot
     assert abs(both["this"] - both["other"] - both["mean_difference"]) < 0.0101
     assert both["lower_bound"] < both["mean_difference"]
     assert (both["seed"], both["resamples"], both["rule"]) == (20261217, 100_000, "docs/astra-preregistration.md")
+    # Section 11: exp048's controls records are committed (P2's record), so it was checked; the made-up rest was not.
+    assert comparison["served_model"] == {"checked": [tree.FIRST[0]], "not_checked": [*tree.FIRST[1:], tree.RETRY]}
     # Section 5: the judge's drift, printed beside the difference.
     assert comparison["judge_drift"] == {"tasks": 20, "mean": 0.62, "record": tree.P2_READOUT}
+
+
+def test_a_task_another_model_may_have_answered_holds_the_comparison(changed):
+    # exp050's committed records, with one notification that a different model took over.
+    source = REPO_ROOT / "batch-runner/docs/run_records/astra_p2b_readout_20261220/controls_records"
+    target = changed / tree.RECORD / "controls_records"
+    target.mkdir()
+    for path in source.glob("exp050_astra_ext25.run-*.json"):
+        shutil.copy(path, target)
+    runs = builder.load(ASTRA, changed)
+    first_attempt, with_retry = builder.read_readouts(ASTRA, changed)
+    served = builder._served(runs, first_attempt, with_retry, changed)
+    assert served["checked"] == ["exp048_astra_head20", "exp050_astra_ext25"]
+    first, last = builder.controls_records("exp050_astra_ext25", changed)
+    edit(last, lambda value: value["attempts"][0].update(model_reroutes={"count": 1, "unreadable": 0, "pairs": [
+        {"from_model": "gpt-6-astra", "to_model": "gpt-5.2", "count": 1, "dated_form_of_requested": False}]}))
+    with pytest.raises(SystemExit, match="exp050_astra_ext25: another model may have answered .*holds the readout"):
+        builder._served(runs, first_attempt, with_retry, changed)
+    # A relay leg left out would leave its tasks unchecked.
+    last.unlink()
+    with pytest.raises(SystemExit, match="have no admitted attempt in the controls records given"):
+        builder._served(runs, first_attempt, with_retry, changed)
 
 
 def test_the_six_tasks_judged_by_ear_are_named(entry):

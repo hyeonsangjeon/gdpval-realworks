@@ -104,6 +104,7 @@ COST_FIELDS = ("problem_solving_cost", "grading_cost")
 AUDIO_TOOL = "audio_judge"
 AUDIO_EVIDENCE = "docs/astra-preregistration-amendment-12.md"
 PREREGISTRATION = "docs/astra-preregistration.md"
+RECORDS = "batch-runner/docs/run_records"
 #: ``<record>/`` files, in the order the readout is made.
 READOUTS = ("first_attempt.json", "with_retry.json")
 
@@ -716,7 +717,44 @@ def _both_ways(mine: dict, theirs: dict) -> dict:
     }
 
 
-def _comparison(composition: Composition, first_attempt: dict, with_retry: dict, other: Other,
+def controls_records(name: str, repo_root: Path) -> list[Path]:
+    """The run's committed controls records, one per relay leg, the first leg first."""
+    paths = (repo_root / RECORDS).glob(f"*/controls_records/{name}.run-*.sol_batch_controls_condition_a.json")
+    return sorted(paths, key=lambda path: int(path.name.split(".run-", 1)[1].split("-", 1)[0]))
+
+
+def _served(runs: dict[str, Run], first_attempt: dict, with_retry: dict, repo_root: Path) -> dict:
+    """Which runs are known to have been answered by the model they asked for (section 11 of the pre-registration).
+
+    A task another model may have answered is in no difference, and only the
+    controls records say so. A run whose records are committed is checked the
+    way P2b's were: every relay leg, every attempted task, every notification.
+    A run without any is named as not checked.
+    """
+    tool = load_script("astra_p2b_readout")
+    checked, not_checked = [], []
+    for name, run in runs.items():
+        paths = controls_records(name, repo_root)
+        if not paths:
+            not_checked.append(name)
+            continue
+        attempts, problems = tool.load_controls(name, [json.loads(path.read_text("utf-8")) for path in paths],
+                                                run.report["meta"]["ordered_task_ids"])
+        if problems:
+            raise SystemExit("; ".join(problems))
+        readout = with_retry if run.part.role == "retry" else first_attempt
+        tool.controls_cover(name, {task["task_id"]: tool.Row(
+            task_id=task["task_id"], judged=False, pct_h=None, cls=tool.SSR.outcome_class(task))
+            for task in readout["tasks"] if task["stage"] == name}, attempts)
+        doubtful = set().union(*tool.P2.reroute_tasks(attempts))
+        if doubtful:
+            raise SystemExit(f"{name}: another model may have answered {', '.join(sorted(doubtful))}; section 11 of "
+                             f"{PREREGISTRATION} holds the readout until the owner answers")
+        checked.append(name)
+    return {"checked": checked, "not_checked": not_checked}
+
+
+def _comparison(composition: Composition, runs: dict[str, Run], first_attempt: dict, with_retry: dict, other: Other,
                 repo_root: Path) -> dict:
     """The entry beside another one, on the same tasks and under the same judge; anything else is refused."""
     for what, mine, theirs in (("first attempt", first_attempt, other.first_attempt),
@@ -740,6 +778,7 @@ def _comparison(composition: Composition, first_attempt: dict, with_retry: dict,
         "with_retry": _both_ways(with_retry, other.with_retry),
         "judged_for_both": paired(with_retry["tasks"], other.with_retry["tasks"],
                                   [task["task_id"] for task in first_attempt["tasks"]]),
+        "served_model": _served(runs, first_attempt, with_retry, repo_root),
         "judge_drift": drift,
     }
 
@@ -782,7 +821,8 @@ def _reading(composition: Composition, runs: dict[str, Run], rows: list[dict], f
         "judge": {"model": JUDGE_MODEL, "reasoning_effort": JUDGE_EFFORT},
         "booked": _booked(with_retry),
         "listening": _listening(runs, rows, other),
-        "comparison": None if other is None else _comparison(composition, first_attempt, with_retry, other, repo_root),
+        "comparison": None if other is None else _comparison(composition, runs, first_attempt, with_retry, other,
+                                                            repo_root),
     }
 
 
@@ -1028,6 +1068,9 @@ def describe(meta: dict) -> str:
         both = comparison["judged_for_both"]
         lines.append(f"  judged for both ({both['tasks']}): {both['mean_difference']:+.2f}, one-sided 95% lower bound "
                      f"{both['lower_bound']:+.2f}")
+        if comparison["served_model"]["not_checked"]:
+            lines.append("  not checked for answers by another model (no controls records): "
+                         + ", ".join(comparison["served_model"]["not_checked"]))
     lines += [f"  booked for {entry['what']}: USD {entry['usd']:,.2f} on {entry['basis']}"
               for entry in composition["booked"]]
     lines.append(f"  judged partly by ear ({composition['listening']['model']}): "
