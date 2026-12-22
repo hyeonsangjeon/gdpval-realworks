@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import type { JournalHero } from '../../data/journal'
 import { getExperimentHref, isExternalExperimentHref } from '../../data/journalLinks'
+import KoreanText from './KoreanText'
 import type { PromptComplexityBenchmarkRow } from '../../lib/promptComplexityBenchmark'
 import type { RuntimeNoteBenchmarkSelection } from '../../lib/runtimeNoteBenchmark'
 import type { IntegrityNoteSelection } from '../../lib/integrityNoteBenchmark'
@@ -107,7 +108,7 @@ const integrityColors = { passed: '#10b981', belowPassMark: '#f59e0b', error: '#
 
 /** Both experiments as one bar of all their tasks, split by what the self-check said. */
 const integrityBars = (benchmark: ReadyIntegrityBenchmark) => [
-  { row: benchmark.before, name: `3월 · ${benchmark.before.shortId} (고치기 전)`, rule: '코드가 오류 없이 끝나면 "성공"', shortRule: '오류 없이 끝나면 성공' },
+  { row: benchmark.before, name: `3월 · ${benchmark.before.shortId} (고치기 전)`, rule: '코드가 오류 없이 끝나고 파일이 나오면 "성공"', shortRule: '오류 없이 파일이 나오면 성공' },
   { row: benchmark.after, name: `5월 · ${benchmark.after.shortId} (고친 뒤)`, rule: '자체 점검도 5점 이상이어야 "성공"', shortRule: '점검도 5점 이상이어야 성공' },
 ].map((bar) => ({
   ...bar,
@@ -183,7 +184,7 @@ function PerceptionVisual({
           <text x={stage.x + 24} y="294" fill="hsl(var(--dash-text-secondary))" fontSize="14">성공으로 기록된 정보 산업 과제</text>
           <line x1={stage.x + 24} x2={stage.x + 276} y1="316" y2="316" stroke="hsl(var(--dash-border))" />
           <text x={stage.x + 24} y="350" fill="hsl(var(--dash-heading))" fontSize="16">자체 점검 {stage.row.information.avgQaScore.toFixed(2)}점</text>
-          <text x={stage.x + 276} y="350" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">{stage.row.perceptionPaths.length ? '불렀는지 기록 없음' : '듣는 모델 없음'}</text>
+          <text x={stage.x + 276} y="350" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">{stage.row.perceptionPaths.length ? '썼는지 기록 없음' : '듣는 모델 없음'}</text>
         </g>
       ))}
       {[355, 750].map((startX) => (
@@ -350,13 +351,13 @@ function MobileVisualSummary({
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
         <div className="text-[12px] text-dash-text-secondary mb-5">지시문이 시킨 일과 성공한 과제 수</div>
-        <nav className="grid grid-cols-3 gap-2" aria-label="지시문별 실험 결과 화면">
+        <nav className="grid grid-cols-3 gap-2" aria-label="지시문별 실험 페이지">
           {promptBenchmark.map((row, index) => (
             <Link
               key={row.shortId}
               to={getExperimentHref(row.shortId)}
               className={`min-w-0 border px-2 py-4 text-center ${styles[index]}`}
-              aria-label={`${row.name} ${row.shortId} 실험 결과 보기`}
+              aria-label={`${row.name} ${row.shortId} 실험 페이지 보기`}
             >
               <div className="text-[12px] font-semibold break-keep text-dash-heading">{row.name}</div>
               <div className="mt-1 text-[11px]/[1.55] break-keep text-dash-text-secondary">{row.shortId}<br />{row.mobileMode}<br />{row.mobileChecks}</div>
@@ -408,7 +409,7 @@ function MobileVisualSummary({
         <div className="text-[12px] text-dash-text-secondary mb-5">과제 {integrityBenchmark.before.totalTasks}개가 어떻게 기록됐나</div>
         <nav className="space-y-6" aria-label="고치기 전과 고친 뒤의 실험 페이지">
           {integrityBars(integrityBenchmark).map(({ row, name, shortRule, segments }) => (
-            <Link key={row.shortId} to={getExperimentHref(row.shortId)} className="block" aria-label={`${row.shortId} 실험 상세 보기`}>
+            <Link key={row.shortId} to={getExperimentHref(row.shortId)} className="block" aria-label={`${row.shortId} 실험 페이지 보기`}>
               <div className="text-[13px] font-semibold text-dash-heading">{name}</div>
               <div className="mt-0.5 text-[11px] break-keep text-dash-text-secondary">{shortRule}</div>
               <div className="mt-2 flex h-7 border border-dash-border-active" aria-hidden="true">
@@ -437,7 +438,7 @@ function MobileVisualSummary({
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
         <div className="text-[12px] text-dash-text-secondary mb-5">모델에게 더해 준 것과, 성공으로 기록된 과제 수</div>
-        <nav className="grid grid-cols-3 gap-2" aria-label="세 실험의 상세 기록">
+        <nav className="grid grid-cols-3 gap-2" aria-label="세 실험의 실험 페이지">
           {perceptionBenchmark.rows.map((row, index) => {
             const href = getExperimentHref(row.shortId)
             const content = (
@@ -449,17 +450,17 @@ function MobileVisualSummary({
               </>
             )
             return isExternalExperimentHref(href) ? (
-              <a key={row.shortId} href={href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={`${row.shortId} 실험 상세 보기`}>
+              <a key={row.shortId} href={href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={`${row.shortId} 실험 페이지 보기`}>
                 {content}
               </a>
             ) : (
-              <Link key={row.shortId} to={href} className={cardClass} aria-label={`${row.shortId} 실험 상세 보기`}>
+              <Link key={row.shortId} to={href} className={cardClass} aria-label={`${row.shortId} 실험 페이지 보기`}>
                 {content}
               </Link>
             )
           })}
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{perceptionBenchmark.exp026.shortId}에서는 모델과 실행 방식도 바뀌었습니다. 듣는 모델을 실제로 불렀는지는 기록이 없습니다.</p>
+        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{perceptionBenchmark.exp026.shortId}에서는 모델과 실행 방식도 바뀌었습니다. 듣는 모델을 실제로 썼는지는 기록이 없습니다.</p>
       </div>
     )
   }
@@ -544,7 +545,7 @@ export default function NoteHeroVisual({
         >
           {hero.captionsSrc && <track kind="captions" src={resolveAsset(hero.captionsSrc)} srcLang="ko" label="한국어" />}
         </video>
-        <figcaption className="mt-3 text-xs/[1.7] text-dash-text-secondary">{hero.caption}</figcaption>
+        <figcaption className="mt-3 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary"><KoreanText>{hero.caption}</KoreanText></figcaption>
       </figure>
     )
   }
@@ -564,7 +565,7 @@ export default function NoteHeroVisual({
           {hero.variant === 'sandbox' && <SandboxVisual />}
         </svg>
       </div>
-      <figcaption className="mt-3 text-xs/[1.7] text-dash-text-secondary">{hero.caption}</figcaption>
+      <figcaption className="mt-3 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary"><KoreanText>{hero.caption}</KoreanText></figcaption>
     </figure>
   )
 }

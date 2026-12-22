@@ -238,13 +238,14 @@ const runtimeProseSource = (page) => page.slice(
 
 test('runtime article text names the counts the report index carries', async () => {
   const { selectRuntimeNoteBenchmark, reports, runtimeNote } = await loadRuntimeFixture()
-  const { rows, exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
+  const { rows, exp025, exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
   const article = runtimeArticleSource(await readRepoFile('src/data/journal.ts'))
   const thesis = article.match(/\n    thesis: '([^']+)'/)[1]
   const background = article.slice(article.indexOf('background: {'), article.indexOf('\n    thesis:'))
 
   assert.match(article, /revisedAt: '2026-12-22'/)
-  assert.ok(thesis.includes(`여러 번 다시 돌리고도 ${exp026.totalTasks - exp026.successCount}개가 끝내 성공하지 못했습니다`))
+  // Both experiments left tasks behind, so naming one of them would read as if the other had none.
+  assert.ok(thesis.includes(`exp025에서는 ${exp025.totalTasks - exp025.successCount}개, exp026에서는 ${exp026.totalTasks - exp026.successCount}개가 여러 번 다시 돌리고도 끝내 성공하지 못했습니다`))
   assert.ok(background.includes(`업무 과제 ${exp026.totalTasks}개`))
   assert.ok(background.includes(`${currentPolicy.job_timeout_minutes}분, 곧 ${currentPolicy.job_timeout_minutes / 60}시간`))
   assert.equal(incident.approx_minute / 60, 5.5)
@@ -306,7 +307,7 @@ test('runtime article text names the times and limits the checked-in records car
   const [atTheStop] = count(/exp026AtTheStop: (\d+)/)
   const [afterTheFix] = count(/exp026AfterTheFix: (\d+)/)
   assert.ok(article.includes(`남은 과제가 ${leftOver}개로 적혀 있습니다`))
-  assert.ok(article.includes(`돌려 본 ${tried}개 가운데 ${cleanupErrors}개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일 파일에 ${atTheStop}개, 13일 파일에 ${afterTheFix}개입니다`))
+  assert.ok(article.includes(`돌려 본 ${tried}개 가운데 ${cleanupErrors}개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일에 마지막으로 올린 파일에 ${atTheStop}개, 13일에 올린 파일에 ${afterTheFix}개입니다`))
 })
 
 test('runtime article keeps its limits and stays within its evidence', async () => {
@@ -320,7 +321,9 @@ test('runtime article keeps its limits and stays within its evidence', async () 
   assert.match(prose, /직접 마련한 서버를 연결하면 한도가 달라집니다/)
   assert.match(prose, /이 \$\{policy\.step_timeout_headroom_minutes\}분이 늘 남는 것은 아닙니다/)
   assert.match(prose, /\$\{policy\.job_timeout_minutes\}분은 도구를 설치하는 준비 시간부터 세기 때문에/)
-  assert.match(prose, /exp008과 exp010은 고치기 전에 실행 한 번으로 끝났으니, 이 수정이 통했다는 근거는 되지 못합니다/)
+  assert.match(prose, /exp008과 exp010도 \$\{exp008\.totalTasks\}개를 끝까지 돌았지만, 고치기 전에 실행 한 번으로 끝난 실험이라 이번에 고친 것이 효과가 있었는지는 보여 주지 못합니다/)
+  // The run that was killed was an exp025 run too, so the count of two says that it leaves it out.
+  assert.match(prose, /value: '2번', label: `5월 \$\{exp025\.shortId\}가 쓴 실행 횟수`, note: `\$\{formatHours\(exp025\.duration\)\} \(꺼진 실행은 빼고 셈\)`/)
   assert.match(prose, /성공이 늘어난 것을 다시 돌린 덕분이라고만 할 수는 없습니다/)
   assert.match(article, /"성공"은 우리 프로그램이 남긴 기록이고, 결과물이 좋다는 뜻은 아닙니다/)
   assert.match(article, /다른 모델이 채점표로 따로 채점한 결과는 네 실험 모두 아직 없습니다\(2026년 12월 22일 기준\)/)

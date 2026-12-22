@@ -202,7 +202,7 @@ test('prompt-complexity hero reflects the source five-step design', async () => 
   assert.match(benchmark, /'2 · 이미지를 프로그램으로 검사하기'/)
   assert.match(hero, /promptBenchmark\.map/)
   assert.match(hero, /getExperimentHref\(row\.shortId\)/)
-  assert.match(promptSummary, /aria-label="지시문별 실험 결과 화면"/)
+  assert.match(promptSummary, /aria-label="지시문별 실험 페이지"/)
   assert.doesNotMatch(promptSummary, /role="img"/)
   assert.doesNotMatch(hero, /success: '211 \/ 220'|\['Baseline', '기본 계약', '95\.9%'/)
   assert.doesNotMatch(hero, /checks: [367]/)
@@ -260,7 +260,7 @@ test('legacy journal routes and the public exp026 detail link stay canonical', a
     article,
     /function ExperimentDetailLink[\s\S]*target="_blank" rel="noopener noreferrer"/,
   )
-  assert.match(article, /<ExperimentDetailLink[\s\S]*experimentId="exp026"[\s\S]*label="exp026 상세"/)
+  assert.match(article, /<ExperimentDetailLink[\s\S]*experimentId="exp026"[\s\S]*label="exp026 실험 페이지"/)
 })
 
 // ── The prose ──
@@ -318,10 +318,8 @@ test('the two notes open with their background and cite every paragraph in readi
   const page = await readSource('src/pages/JournalArticle.tsx')
   const resolvedParagraphs = functionSource(page, 'resolvePromptComplexityArticle').match(/^ {8}`.*`,$/gm) ?? []
 
-  const wordInText = {
-    gdpval: 'GDPval', experiment: 'exp0', successRate: '성공률', selfQa: '자체 점검', subprocess: '직접 실행',
-    codeInterpreter: '코드 인터프리터', sandbox: '샌드박스', resumeRound: '재실행 회차', reasoning: '추론 강도', prompt: '프롬프트',
-  }
+  const wordInText = { gdpval: 'GDPval', experiment: 'exp0', successRate: '성공률', selfQa: '자체 점검', sandbox: '샌드박스' }
+  assert.deepEqual(Object.keys(journalTerms).sort(), Object.keys(wordInText).sort())
   const sentences = (text) => text.match(/[다까]\.(?=\s|$)/g)?.length ?? 0
 
   for (const slug of PROSE_NOTES) {
@@ -377,9 +375,9 @@ test('numbers typed into the prompt note match the reports, settings and grade i
   contains(text, `실패한 ${exp005.error_tasks.length}개 가운데 ${scoreLine.length}개가 자신감 숫자 때문에 멈췄습니다`)
   assert.equal(failedWith(exp003, noProgram).length + failedWith(exp003, scoreInCode).length, 0)
   assert.equal(failedWith(exp005, noProgram).length, 0)
-  const stopped = [...new Set([...missingProgram, ...scoreLine])]
-  contains(text, `이렇게 멈춘 ${stopped.length}개는 모두 짧은 지시문으로는 성공했던 과제입니다`)
-  assert.ok(stopped.every((id) => !failedIds(exp003).has(id)))
+  contains(text, `이 ${scoreLine.length}개와 앞의 ${missingProgram.length}개는 모두 짧은 지시문으로는 성공했던 과제입니다`)
+  assert.ok([...missingProgram, ...scoreLine].every((id) => !failedIds(exp003).has(id)))
+  assert.ok(scoreLine.every((id) => !missingProgram.includes(id)), 'a task is counted under both causes')
   assert.ok(missingProgram.every((id) => !failedIds(exp005).has(id)), 'one of the seven still failed once LibreOffice was there')
   // The two tasks named as examples are among the seven, and every one of the seven asks for a PDF.
   for (const id of ['211d0093', 'a69be28f']) assert.ok(missingProgram.some((task) => task.startsWith(id)), id)
@@ -446,7 +444,12 @@ test('numbers typed into the prompt note match the reports, settings and grade i
     import(new URL('../../src/lib/officialExperimentScope.js', import.meta.url)),
   ])
   const official = grades.find((grade) => OFFICIAL_GRADE_IDS.has(grade.id) && grade.id.startsWith('exp003_'))
-  contains(text, `이 실험의 성공률은 ${exp003.summary.success_rate_pct}%, 결과물 ${official.summary.graded_tasks}개를 채점한 점수는 평균 ${official.summary.avg_score_pct}%입니다`)
+  contains(text, `이 실험은 ${exp003.summary.total_tasks}개 중 ${won(exp003)}개가 성공했지만(${exp003.summary.success_rate_pct}%), ${official.summary.graded_tasks}개 과제를 모두 채점한 점수는 평균 ${official.summary.avg_score_pct}%입니다`)
+  // The tasks that stopped on an error are in that average, each as a zero.
+  const { tasks: gradedTasks } = JSON.parse(await readSource(`data/grades/${official.id}.json`))
+  const zeros = gradedTasks.filter((task) => failedIds(exp003).has(task.task_id) && task.pct === 0)
+  assert.equal(zeros.length, exp003.error_tasks.length)
+  contains(text, `실패한 ${zeros.length}개는 0점으로 들어 있습니다`)
   assert.ok(!grades.some((grade) => /^exp00[45]_/.test(grade.id)), 'a second run of the three has a grade now')
 })
 
@@ -476,10 +479,17 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   const media = exp011.sector_breakdown.find((sector) => sector.sector === 'Information')
   assert.equal(media.success, media.total)
   contains(text, `과제 ${exp012.summary.total_tasks}개만 돌려 ${exp012.summary.success_count}개가 성공했는데, 듣는 모델이 없던 exp011에서는 같은 ${media.total}개가 모두 성공했습니다`)
+  // Four of the 25 have sound to hear, and the one that failed is not among them.
+  const { tasks: catalog } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
+  const withSound = catalog.filter((task) => task.sector === 'Information' && task.reference_file_extensions.some((extension) => /^\.(?:wav|mp3|aif|aiff|m4a|flac)$/i.test(extension)))
+  assert.equal(exp012.error_tasks.length, 1)
+  assert.ok(!withSound.some((task) => failedIds(exp012).has(task.task_id)))
+  contains(text, `소리 파일이 딸린 과제는 ${withSound.length}개뿐이고 실패한 ${exp012.error_tasks.length}개에는 소리 파일이 없어서, 소리를 들려준 것이 도움이 됐는지는 알 수 없습니다`)
 
   // exp026 counts a result the model scored below 5 as a failure.
   const { summary } = exp026
-  contains(text, `성공하지 못한 ${summary.retried_count}개를 두 번까지 다시 돌려 ${summary.success_count}개가 성공했습니다(${summary.success_rate_pct}%)`)
+  contains(text, `샌드박스에서 돌려 ${summary.success_count}개가 성공했습니다(exp026, ${summary.success_rate_pct}%)`)
+  contains(text, `다시 돌린 과제가 적어도 ${summary.retried_count}개입니다`)
   contains(text, `${summary.total_tasks - summary.success_count}개는 실행 오류가 ${summary.error_count}개, 자체 점검에서 떨어진 것이 ${belowBar(exp026).length}개입니다`)
   assert.equal(summary.success_count + summary.error_count + belowBar(exp026).length, summary.total_tasks)
   contains(text, `3월의 ${exp008.summary.success_rate_pct}%보다 낮지만`)
@@ -507,7 +517,15 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   contains(note.comparisonChart.description, `양쪽 모두 ${without.primary}개로 같았습니다`)
   const { group_a_non_success_union: failedBefore, group_b_media_controls: mediaControls, group_c_general_controls: otherControls } = config.selection
   contains(text, `성공하지 못한 ${failedBefore}개에, 두 번 다 성공한 ${mediaControls + otherControls}개를 더해 골랐습니다`)
-  assert.deepEqual([config, sandboxConfig].map((entry) => entry.execution.resume_max_rounds), [2, 2])
+  // "두 번까지" is true of exp027 alone. exp026 was handed from run to run, and every run counts its
+  // rounds from 1 again, so its failed tasks went round more often and 105 is only the number marked.
+  assert.equal(config.execution.resume_max_rounds, 2)
+  assert.equal(sandboxConfig.execution.relay_max_runs, 10)
+  const rerunCode = await readAtCommit('8d5631bd4a0497ecf15c4d7cf2aabad69206fb86', 'batch-runner/step2_run_inference.py')
+  assert.match(rerunCode, /for round_num in range\(1, resume_max_rounds \+ 1\):/)
+  assert.match(rerunCode, /result = _run_task_with_qa\(task\)\n\s+progress\["results"\]\.append\(result\)/)
+  contains(note.comparisonChart.caveat, 'exp027은 두 번까지이고, 여러 번 나눠 돌린 exp026은 그보다 많습니다')
+  contains(text, '다시 돌린 횟수도 exp026이 더 많아서')
   assert.equal(config.condition_a.model.reasoning_effort, null)
 
   const [paired, trial, spec] = await Promise.all([
@@ -520,7 +538,8 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   contains(text, '둘 다 성공한 19개 과제에 평균 84.8초가 걸려, 65.7초인 샌드박스 없는 쪽보다 느렸습니다')
   const video = sandboxConfig.condition_a.preprocessors.find((step) => step.type === 'video_analyzer')
   assert.equal(video.model.deployment, 'gpt-5.4')
-  contains(text, `GPT-5.4가 영상마다 장면 ${video.frames_per_video}장을 뽑아`)
+  // Our program picks the stills out of the film. The model only looks at them.
+  contains(text, `우리 프로그램이 영상마다 장면 ${video.frames_per_video}장을 뽑고, GPT-5.4가 그 장면을 먼저 봅니다`)
   contains(text, `5GB에서 ${sandboxConfig.execution.sandbox.memory_gb}GB로`)
   assert.match(trial, /Round 0 OOM \(exit 137, 5 GB container limit\)/)
   assert.match(trial, /\*\*Video preprocessor was skipped in both rounds of B\.\*\*/)
@@ -529,7 +548,7 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   for (const limit of [
     '3월과 7월의 성공률은 바로 비교할 수 없고', '어느 쪽도 결과물이 좋다는 뜻은 아닙니다', '4개 차이는 우연일 수도 있습니다',
     '샌드박스 덕분이라고 잘라 말할 수는 없습니다', '220개 전체에서도 같은 차이가 난다고 볼 수 없습니다', '무엇이 도움이 됐는지도 알 수 없습니다',
-    '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질도 아직 모릅니다', '도움이 되는지는 이 시험으로 알 수 없습니다', '아직 답이 없습니다',
+    '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질도 아직 모릅니다', '도움이 되는지는 이 시험으로 알 수 없습니다', '아직 답이 없습니다', '결과물을 따로 채점한 값이 아닙니다',
   ]) contains(text, limit)
 })
 
@@ -630,11 +649,15 @@ test('numbers typed into the note cards, the question list and the timeline matc
     assert.ok(sentences(entry.finding) <= 2 && sentences(entry.caveat) <= 2, entry.id)
   }
 
+  // exp003 has a grade, so "not measured" would be wrong of all three. It is true of the long instruction.
+  for (const text of [noteCards['when-more-prompt-is-less'].limit, group('prompt-strategy'), article('when-more-prompt-is-less').thesis]) {
+    contains(text, '긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다')
+  }
   contains(noteCards['when-more-prompt-is-less'].answer, `${failures('exp003')}개에서 ${failures('exp004')}개로`)
   contains(noteCards['honest-pipeline-lower-score'].answer, `${count('exp013')}개에서 ${count('exp025')}개로`)
-  contains(noteCards['360-minute-experiment'].limit, `7월 실험의 ${failures('exp026')}개는`)
-  contains(noteCards['why-build-a-sandbox'].answer, article('why-build-a-sandbox').thesis.match(/없이는 (\d+개)/)[1])
-  contains(noteCards['why-build-a-sandbox'].answer, article('why-build-a-sandbox').thesis.match(/샌드박스에서는 (\d+개)/)[1])
+  contains(noteCards['360-minute-experiment'].limit, `5월 실험의 ${failures('exp025')}개, 7월 실험의 ${failures('exp026')}개는`)
+  const [, sameTasks, withoutSandbox, insideSandbox] = article('why-build-a-sandbox').thesis.match(/같은 (\d+)개 과제가 샌드박스 없이는 (\d+)개, 샌드박스에서는 (\d+)개/)
+  contains(noteCards['why-build-a-sandbox'].answer, `같은 과제 ${sameTasks}개를 돌려 보니 직접 만든 작업 공간에서는 ${insideSandbox}개, 그 공간 없이는 ${withoutSandbox}개가 성공했습니다`)
 
   contains(group('prompt-strategy'), `${count('exp003')}개에서 ${count('exp004')}개로`)
   contains(group('subprocess-reliability'), `${['exp006', 'exp007', 'exp008'].map((id) => `${failures(id)}개`).join(', ')}로 줄어 exp008에서는 220개 중 ${count('exp008')}개, ${rate('exp008')}%가 성공했습니다`)
@@ -646,16 +669,20 @@ test('numbers typed into the note cards, the question list and the timeline matc
   const { tasks } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
   const withSound = tasks.filter((task) => task.sector === 'Information' && task.reference_file_extensions.some((extension) => /^\.(?:wav|mp3|aif|aiff|m4a|flac)$/i.test(extension)))
   contains(group('domain-perception'), `소리 파일이 딸린 과제도 ${withSound.length}개뿐이었습니다`)
-  contains(noteCards['from-audio-to-multimodal-sandbox'].limit, `소리 파일이 딸린 과제가 ${withSound.length}개뿐이라`)
+  contains(noteCards['from-audio-to-multimodal-sandbox'].limit, `소리 파일이 딸린 과제가 ${withSound.length}개뿐이고`)
   // These four may not claim an effect: the comparison moved more than one thing, or nothing at all.
   for (const id of ['execution-mode', 'domain-perception', 'integrity-boundary', 'sandbox-transition']) {
     assert.notEqual(experimentGroups.find((entry) => entry.id === id).state, 'finding', id)
   }
   // March kept these as successes; from May a score under 5 is a failure. The exp013/exp025 note says the same.
   contains(group('integrity-boundary'), `${rate('exp013')}%에서 ${rate('exp025')}%로`)
-  contains(group('integrity-boundary'), `3월의 성공 ${count('exp013')}개에는 5월 기준이면 탈락했을 과제가 ${count('exp013') - passed('exp013')}개`)
-  contains(article('honest-pipeline-lower-score').thesis, `3월의 "성공" ${count('exp013')}개에는 자체 점검에서 합격선에 못 미친 과제가 ${count('exp013') - passed('exp013')}개`)
+  contains(group('integrity-boundary'), `3월의 성공 ${count('exp013')}개에는 모델이 스스로 5점 미만을 줘서 5월부터는 성공으로 세지 않는 과제가 ${count('exp013') - passed('exp013')}개`)
+  contains(article('honest-pipeline-lower-score').thesis, `3월의 "성공" ${count('exp013')}개에는 자체 점검에서 기준 점수에 못 미친 과제가 ${count('exp013') - passed('exp013')}개`)
   contains(group('sandbox-transition'), article('why-build-a-sandbox').thesis.split('. ')[0])
+  contains(group('sandbox-transition'), `적어도 ${report('exp026').summary.retried_count}개를 다시 돌려야 했고, 결과물은 따로 채점하지 않았습니다`)
+  // The models of the reasoning runs, by the names their reports use.
+  const familyNames = ['exp013', 'exp017', 'exp021'].map((id) => report(id).meta.model.replace(/^gpt/, 'GPT'))
+  for (const text of [group('reasoning-effort'), event('2026-03-24')]) contains(text, `${familyNames.join(', ')}마다`)
 
   contains(event('2026-02-25'), `긴 지시문(exp004)의 성공이 짧은 지시문(exp003)보다 ${count('exp003') - count('exp004')}개 적었습니다`)
   const seconds = (id) => (report(id).summary.avg_latency_ms / 1000).toFixed(1)
@@ -670,22 +697,95 @@ test('numbers typed into the note cards, the question list and the timeline matc
   assert.equal(handOver.stdout.trim(), '2026-03-05')
   contains(event('2026-05-20'), `${rate('exp013')}%에서 ${rate('exp025')}%로`)
 
-  // A task keeps only its last round, so round 1 lists the tasks that ended there, not all that were tried.
-  const rounds = report('exp026').recovery_stats.resume_rounds.per_round
+  // The round numbers start again in every run, so they do not say how often a task was run. The page may not use them.
   const { summary } = report('exp026')
+  const scoredTooLow = Object.values(report('exp026').task_qa).filter((score) => score < 5).length
   const finished = event('2026-07-13')
   contains(finished, `220개 중 ${summary.success_count}개, ${summary.success_rate_pct}%가 성공`)
-  contains(finished, `${summary.retried_count}개를 두 번까지 다시 돌렸습니다`)
-  assert.equal(rounds[1].attempted + rounds[2].attempted, summary.retried_count)
-  contains(finished, `첫 번째에 ${rounds[1].recovered}개가 성공했고, 남은 ${rounds[2].attempted}개를 한 번 더 돌려 ${rounds[2].recovered}개가`)
-  contains(finished, `끝내 성공하지 못한 ${rounds[2].still_failed}개 가운데 ${summary.error_count}개는 실행 오류이고 ${rounds[2].still_failed - summary.error_count}개는`)
-  contains(finished, `평균 ${summary.avg_qa_score}점`)
+  contains(finished, `다시 돌린 과제는 적어도 ${summary.retried_count}개입니다`)
+  assert.equal(failures('exp026') - summary.error_count, scoredTooLow)
+  contains(finished, `끝내 성공하지 못한 ${failures('exp026')}개 가운데 ${summary.error_count}개는 실행 오류이고 ${scoredTooLow}개는`)
+  contains(finished, `이 점수의 평균은 ${summary.avg_qa_score}점`)
   const fifty = article('why-build-a-sandbox').thesis.match(/같은 (\d+)개 과제가 샌드박스 없이는 (\d+)개, 샌드박스에서는 (\d+)개/)
   contains(event('2026-07-14'), `같은 ${fifty[1]}개 과제에서 샌드박스를 쓴 exp026은 ${fifty[3]}개, 쓰지 않은 exp027은 ${fifty[2]}개가 성공했습니다`)
 
   const dates = timelineEvents.map((entry) => entry.date)
   assert.ok(dates.every((date) => /^2026-\d\d-\d\d$/.test(date)))
   assert.deepEqual(dates, [...dates].sort())
+})
+
+test('every page says the same about how often exp026 was rerun', async () => {
+  const { journalArticles, noteCards, experimentGroups, timelineEvents, report } = await loadProse()
+  const page = await readSource('src/pages/JournalArticle.tsx')
+  const { retried_count: marked } = report('exp026').summary
+  const texts = [
+    JSON.stringify(journalArticles), JSON.stringify(noteCards), JSON.stringify(experimentGroups), JSON.stringify(timelineEvents), page,
+  ]
+  for (const text of texts) {
+    // Not a count of first failures, not a limit of two, and no split by round.
+    assert.doesNotMatch(text, /105개를 두 번까지|처음 한 번에 성공하지 못한 105개|105개는 한 번에|(?:78|27)개가? (?:성공|남)/)
+  }
+  // Each time the number is given, the same sentence says it is a lower bound.
+  const sentences = texts.flatMap((text) => text.split(/(?<=[다까]\.) |\\n|\n/)).filter((sentence) => sentence.includes(`${marked}개`))
+  assert.equal(sentences.length, 4)
+  for (const sentence of sentences) assert.match(sentence, new RegExp(`적어도 ${marked}개|표시는 ${marked}개에 있지만`), sentence)
+  assert.match(functionSource(page, 'resolveSuccessArticle'), /다시 돌린 과제가 적어도 \$\{report\.retriedCount\}개였고/)
+  assert.match(functionSource(page, 'resolveSuccessArticle'), /label: '다시 돌렸다고 표시된 과제', note: '실제로는 더 많음'/)
+})
+
+test('the shared words of the notes are true of the runs they describe', async () => {
+  const { journalTerms, journalArticles, report } = await loadProse()
+  const { tasks } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
+  const withReferences = tasks.filter((task) => task.reference_file_extensions.length > 0)
+  contains(journalTerms.gdpval.meaning, `공개된 과제는 ${tasks.length}개이고, ${new Set(tasks.map((task) => task.sector)).size}개 산업의 ${new Set(tasks.map((task) => task.occupation)).size}개 직업에서 나왔습니다`)
+  contains(journalTerms.gdpval.meaning, `${withReferences.length}개에는 참고 파일도 딸려 있습니다`)
+  assert.ok(tasks.some((task) => task.deliverable_file_extensions.length === 0), 'every task asks for a file now, so "대부분" is too weak')
+
+  // What counts as a success, and the day the rule changed. A file that never came was an error before and after.
+  const { successRate } = journalTerms
+  contains(successRate.meaning, '코드가 오류 없이 끝나고 필요한 파일이 나오면 성공입니다')
+  contains(successRate.meaning, '2026년 5월 17일에 규칙을 바꾼 뒤로는 자체 점검 점수도 10점 만점에 5점 이상이어야 합니다')
+  contains(successRate.meaning, '결과물이 좋다는 뜻은 아닙니다')
+  const infer = 'batch-runner/step2_run_inference.py'
+  const [before, after] = await Promise.all([
+    readAtCommit('4ba399f9f9528ab355b2c8fc6d703aa14b310414^', infer), readAtCommit('4ba399f9f9528ab355b2c8fc6d703aa14b310414', infer),
+  ])
+  for (const code of [before, after]) assert.match(code, /if needs_files and not deliverable_files:\s+return \{\s+"task_id": task_id,\s+"status": "error"/)
+  assert.doesNotMatch(before, /best_result\["status"\] = "qa_failed"/)
+  assert.match(after, /best_result\["status"\] = "qa_failed"/)
+  assert.ok(Object.entries(report('exp013').task_qa).some(([, score]) => score < 5))
+
+  // Every entry is printed somewhere, so none can go stale unread.
+  const printed = new Set(journalArticles.flatMap((entry) => entry.background.terms))
+  assert.deepEqual([...printed].sort(), Object.keys(journalTerms).sort())
+})
+
+test('the shared page parts are in Korean, name where they lead, and keep words whole', async () => {
+  const { journalArticles } = await loadProse()
+  const [page, list, hero, chart, helper] = await Promise.all([
+    readSource('src/pages/JournalArticle.tsx'), readSource('src/pages/Journal.tsx'), readSource('src/components/notes/NoteHeroVisual.tsx'),
+    readSource('src/components/notes/NoteComparisonChart.tsx'), readSource('src/components/notes/KoreanText.tsx'),
+  ])
+  assert.doesNotMatch(`${page}\n${list}`, /title="[A-Za-z ]+"/)
+  assert.match(page, /title="글 목록으로 돌아가기"/)
+  // A source leads back to a named place, not to "본문 01".
+  assert.match(page, /registerBackrefs\(article\.thesisCitations, 'thesis', '요약'\)/)
+  assert.match(page, /`\$\{sectionName\}, \$\{paragraphIndex \+ 1\}번째 문단`/)
+  assert.doesNotMatch(page, /본문 \{String\(/)
+  // One form of date above every title, with the same words after it.
+  assert.match(page, /\{article\.period\}에 돌린 실험/)
+  for (const entry of journalArticles) assert.match(entry.period, /^2026년 \d+월(?:(?:~|과 )\d+월)?$/, entry.slug)
+  // Line numbers wrap at a space, and words are not cut in two on a phone.
+  assert.doesNotMatch(page, /break-all/)
+  assert.match(page, /\[overflow-wrap:anywhere\]"><KoreanText>\{source\.source\}/)
+  assert.equal(hero.match(/<figcaption className="[^"]*text-pretty break-keep[^"]*">/g)?.length, 2)
+  assert.match(chart, /<h2 className="[^"]*break-keep[^"]*">\{chart\.title\}/)
+  assert.equal((page.match(/<div className="mt-3 text-pretty break-keep text-dash-text-muted">/g) ?? []).length, 6)
+  // "95.9%가", "(Self-QA)에서" and a model name each stay on one line.
+  const together = new RegExp(helper.match(/KEEP_TOGETHER = \/(.+)\/\n/)[1])
+  assert.deepEqual('성공률 95.9%가 나왔고(84.8초)는 아닙니다'.split(together), ['성공률 ', '95.9%가', ' 나왔고(', '84.8초)는', ' 아닙니다'])
+  assert.deepEqual('GPT-5.2-chat으로 돌리고 gpt-audio-1.5를'.split(together), ['', 'GPT-5.2-chat', '으로 돌리고 ', 'gpt-audio-1.5', '를'])
+  assert.deepEqual('exp003.yaml · L47-L60, L99'.split(together), ['exp003.yaml · ', 'L47-L60', ', L99'])
 })
 
 test('the notes this file covers speak to a reader who has never seen the project', async () => {

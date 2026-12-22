@@ -188,15 +188,23 @@ test('perception article starts with background and keeps every limit in plain K
   assert.match(article, /revisedAt: '2026-12-22'/)
 
   // What the runs cannot show, in words a newcomer knows.
-  assert.match(article, /실제로 불렀는지 적어 두지 않았고 결과물을 따로 채점한 기록도 없어서, 들려준 것이 도움이 됐는지는 알 수 없습니다/)
+  assert.match(article, /실제로 썼는지 적어 두지 않았고 결과물을 따로 채점한 기록도 없어서, 들려준 것이 도움이 됐는지는 알 수 없습니다/)
   assert.match(article, /exp012는 정보 산업 과제 25개만 돌린 실험이고, 220개를 모두 돌린 exp011과 exp026에서는 그 25개만 떼어 봅니다/)
   assert.match(resolver, /이 숫자는 완성된 소리가 제대로 됐는지를 말해 주지 않습니다/)
   assert.match(resolver, /그렇다고 들려줘도 소용없다고 말할 수는 없습니다\. 자체 점검은 소리를 듣지 못하니/)
-  assert.match(resolver, /불렀는지와 답이 왔는지를 과제별로 적어 두지 않았습니다\. 게다가 두 실험 모두 한 번씩만 돌렸습니다/)
+  assert.match(resolver, /그 모델을 썼는지, 답이 왔는지를 과제별로 적어 두지 않았습니다\. 게다가 두 실험 모두 한 번씩만 돌렸습니다/)
   assert.match(resolver, /한꺼번에 바꾸면 결과가 달라져도 무엇 때문인지 가려낼 수 없습니다/)
   assert.match(resolver, /영상을 만드는 도구까지 잘 돌아간 것은 아니었습니다/)
   assert.match(resolver, /"성공"의 기준도 중간에 바뀌었습니다/)
-  assert.match(resolver, /앞서 실패한 시도는 빠진 값이라/)
+  // The clock leaves out listening and looking. It does not leave out a failed attempt that was repaired
+  // inside the sandbox, so the note may not say that it does.
+  assert.match(resolver, /소리와 영상을 분석한 시간은 들어 있지 않으니/)
+  assert.match(resolver, /듣고 보느라 느려졌다고 할 수는 없습니다\. 모델과 실행 방식도 달라서 정확한 이유는 모릅니다/)
+  assert.doesNotMatch(resolver, /실패한 시도는 빠진/)
+  // Only the settings are known, and these three were not the only runs with a listener.
+  assert.match(resolver, /어떤 도구와 단계를 설정했고 어떤 숫자가 기록됐는지는 확인할 수 있습니다/)
+  assert.match(article, /여러 번 시험했고, 이 글은 그중 2026년 3월과 7월의 실험 세 개를 다룹니다/)
+  assert.match(article, /이 글의 처음 두 실험에서 소리 파일이 딸린 과제 4개는/)
   assert.match(resolver, /missing_execution_identities/)
   assert.match(resolver, /들려준 것이 도움이 됐는지는 아직 말할 수 없습니다/)
   // exp011 and exp012 ran the same model in the same way. Only exp026 changed both, and both pictures say so.
@@ -326,7 +334,7 @@ test('the source list keeps what the settings files and the report disagree on',
   const stamp = new Date(report.match(/\*\*Generated At\*\* \| (\S+\+00:00) \|/)[1])
   assert.equal(stamp.toISOString().slice(0, 10), '2026-03-08')
   assert.match(new Date(stamp.getTime() + 9 * 60 * 60 * 1000).toISOString(), /^2026-03-09T0[0-6]:/)
-  assert.match(detailOf('exp012-report'), /세계표준시라서 3월 8일이고, 한국 시간으로는 3월 9일 새벽입니다/)
+  assert.match(detailOf('exp012-report'), /세계 표준시라서 3월 8일이고, 한국 시간으로는 3월 9일 새벽입니다/)
   // A setting that was written down but never sent.
   assert.match(exp026Yaml, /reasoning_effort: "low"/)
   assert.match(bridge, /`exp026` declared\s+`reasoning_effort: low`, but `step1_prepare_tasks\.py` omitted that field/)
@@ -347,14 +355,15 @@ test('perception article maps detailed inline evidence and pinned source links',
     'exp011-config', 'file-preview', 'success-rule', 'self-check-view',
     'exp012-config', 'audio-history', 'exp027-record', 'exp026-config',
     'sandbox-history', 'docker-history', 'exp026-runner', 'exp026-report',
-    'exp026-failure', 'latency-clock', 'listening-record',
+    'exp026-failure', 'latency-clock', 'listening-record', 'grades-today',
   ]
   const citationIds = [...citations.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))].map((match) => match[1])
 
-  assert.equal(evidenceIds.length, 19)
-  assert.equal(new Set(evidenceIds).size, 19)
+  assert.equal(evidenceIds.length, 20)
+  assert.equal(new Set(evidenceIds).size, 20)
   assert.deepEqual(evidenceIds, expectedIds)
-  assert.equal(citationIds.length, 46)
+  assert.equal(citationIds.length, 47)
+  assert.match(article, /tree\/\$\{REWRITE_SOURCE_SHA\}\/data\/grades/)
   // Every source is cited, and the list is numbered in the order a reader meets the citations.
   assert.deepEqual([...new Set(citationIds)], expectedIds)
   assert.match(citations, /benchmarkNarrative: 'perception-results'[\s\S]*paragraphCitations: \[\s+\['exp011-report', 'exp012-report', 'exp026-report', 'audio-tasks'\],\s+\['exp012-report', 'exp026-report', 'exp026-failure'\],/)

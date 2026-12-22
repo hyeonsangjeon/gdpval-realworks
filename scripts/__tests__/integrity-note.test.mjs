@@ -197,6 +197,11 @@ test('integrity article text names the counts the two report tables carry', asyn
   const article = integrityArticleSource(journal)
   const prose = integrityProseSource(page)
   const { before, after, belowPassMarkBothTimes } = fixture.selectIntegrityNoteBenchmark(fixture.reports, fixture.note)
+  const reportDate = (shortId) => {
+    const [, month, day] = fixture.reports.find((report) => report.short_id === shortId).meta.date.split('-').map(Number)
+    return `(${shortId}, 보고서 날짜 ${month}월 ${day}일)`
+  }
+  assert.ok(article.includes(`3월에 돌린 실험${reportDate('exp013')}과 5월에 돌린 실험${reportDate('exp025')}을 비교합니다`))
 
   assert.equal(march.size, 220)
   assert.deepEqual([...march.keys()].sort(), [...may.keys()].sort())
@@ -232,7 +237,7 @@ test('integrity article text names the counts the two report tables carry', asyn
   assert.match(prose, /개는 3월에 5점이나 6점을 받았던 과제입니다/)
 
   assert.ok(article.includes(`3월의 ${marchSuccess.length}개에서 5월의 ${maySuccess.length}개로`))
-  assert.ok(article.includes(`3월의 "성공" ${marchSuccess.length}개에는 자체 점검에서 합격선에 못 미친 과제가 ${marchBelowPassMark.length}개`))
+  assert.ok(article.includes(`3월의 "성공" ${marchSuccess.length}개에는 자체 점검에서 기준 점수에 못 미친 과제가 ${marchBelowPassMark.length}개`))
   assert.ok(article.includes(`5월의 ${maySuccess.length}개에는 하나도 없습니다`))
   assert.ok(article.includes(`"성공"으로 적힌 ${marchSuccess.length}줄 가운데 ${marchBelowPassMark.length}줄이 5점 미만`))
   assert.ok(article.includes(`"성공" ${maySuccess.length}줄에는 5점 미만이 없고, "점검 탈락"(qa_failed)이 ${mayQaFailed.length}줄`))
@@ -265,7 +270,7 @@ test('integrity article keeps its limits in plain words', async () => {
   assert.match(prose, /오류가 왜 늘었는지는 이 기록만으로 알 수 없습니다/)
   assert.match(prose, /개를 빼고 5월의 \$\{after\.successCount\}개와 비교하는 것도 공평하지 않습니다/)
   assert.match(prose, /모델이 매번 같은 답을 내도록 고정하지도 않았습니다/)
-  assert.match(prose, /합격선은 모델이 스스로 매긴 점수에 그은 것이고, 다른 모델이 채점표로 따로 채점한 결과는 두 실험 모두 아직 없습니다\(2026년 12월 22일 기준\)/)
+  assert.match(prose, /합격인지 아닌지는 모델이 스스로 매긴 점수로 정한 것입니다\. 다른 모델이 채점표로 따로 채점한 결과는 두 실험 모두 아직 없습니다\(2026년 12월 22일 기준\)/)
   assert.match(article, /성공이 줄어든 까닭이 모델인지 프로그램을 고친 것인지는 이 기록만으로 말할 수 없습니다/)
   assert.match(article, /점수를 아예 받지 못한 과제는 고친 뒤에도 "성공"으로 둔다는 설명이 있는데, 이 글의 두 실험에는 그런 과제가 없었습니다/)
   assert.match(article, /Azure의 GPT-5\.4만 쓴 두 실험의 비교에는 해당하지 않습니다/)
@@ -274,7 +279,9 @@ test('integrity article keeps its limits in plain words', async () => {
 
   // Both settings files say "high", but the value never reached the model. The note may not claim it did.
   assert.match(bridgeDocument, /omitted that field from the\s+prepared condition/)
-  assert.match(prose, /추론 강도\([^)]+\)를 높음으로 적었지만 프로그램 오류로 모델에 전달되지 않은 것도 같습니다/)
+  assert.match(prose, /두 파일 모두 추론 강도\([^)]+\)를 높음으로 적었지만, 프로그램 오류 때문에 두 번 다 모델에 전달되지 않았습니다/)
+  // Checked in the code, so it may not read as a guess.
+  assert.doesNotMatch(prose, /않은 것도 같습니다/)
   assert.equal(`${article}\n${prose}`.match(/높음/g).length, 1)
 })
 
@@ -325,8 +332,8 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
   assert.equal((citationSource.match(/callout/g) ?? []).length, 0)
   assert.match(journal, /const INTEGRITY_SOURCE_SHA = '4371ed67b1ae4bfff5392f0d29fab7a52e1effd0'/)
   assert.match(article, /subprocess_runner\.py@2b41c06 · L244-L272/)
-  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp013_GPT54_reasoning_high\/report\/report\.md#L82-L305/)
-  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp025_GPT54_high_postfix\/report\/report\.md#L80-L303/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp013_GPT54_reasoning_high\/report\/report\.md#task-results/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp025_GPT54_high_postfix\/report\/report\.md#task-results/)
   assert.match(article, /step2_run_inference\.py@4e0e43d · L1147-L1166/)
   assert.match(article, /step2_run_inference\.py@6e00015 · L1250-L1364/)
   assert.match(article, /step1_prepare_tasks\.py@2b41c06 · L81-L89/)
@@ -337,7 +344,7 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
   assert.match(page, /data-citation-id=\{evidenceId\}/)
   assert.match(page, /data-evidence-id=\{sourceId\}/)
   assert.match(page, /className="inline-block scroll-mt-24"/)
-  assert.match(page, /본문 \{String\(backrefIndex \+ 1\)\.padStart\(2, '0'\)\}/)
+  assert.match(page, /<ArrowLeft className="w-2\.5 h-2\.5" \/> \{place\}/)
 })
 
 test('journal citation validator rejects malformed reference contracts', async () => {

@@ -144,20 +144,24 @@ test('success article resolves all observations from evidence without static mea
   for (const narrative of ['expectation', 'status', 'workbook', 'briefing', 'interpretation', 'decision']) {
     assert.match(article, new RegExp(`benchmarkNarrative: 'success-${narrative}'`))
   }
-  assert.match(article, /label: '시작'[\s\S]*heading: '90\.9%를 보고 일이 끝났다고 생각했다'/)
-  assert.match(article, /label: '확인 방법'[\s\S]*heading: '과제 두 개를 골라 파일을 직접 열었다'/)
-  assert.match(article, /label: '첫 번째 결과물'[\s\S]*heading: '엑셀은 열렸지만 회사가 대부분 빠져 있었다'/)
-  assert.match(article, /label: '두 번째 결과물'[\s\S]*heading: '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했다'/)
-  assert.match(article, /label: '알게 된 것'[\s\S]*heading: '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없다'/)
-  assert.match(article, /label: '바꾼 것'[\s\S]*heading: '네 가지 질문에 따로 답하기로 했다'/)
+  assert.match(article, /label: '시작'[\s\S]*heading: '90\.9%를 보고 일이 끝났다고 생각했습니다'/)
+  assert.match(article, /label: '확인 방법'[\s\S]*heading: '과제 두 개를 골라 파일을 직접 열었습니다'/)
+  assert.match(article, /label: '첫 번째 결과물'[\s\S]*heading: '엑셀은 열렸지만 회사가 대부분 빠져 있었습니다'/)
+  assert.match(article, /label: '두 번째 결과물'[\s\S]*heading: '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했습니다'/)
+  assert.match(article, /label: '알게 된 것'[\s\S]*heading: '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없습니다'/)
+  assert.match(article, /label: '바꾼 것'[\s\S]*heading: '네 가지 질문에 따로 답하기로 했습니다'/)
 
   // What "성공" means is spelled out before the first number, and again where it is used.
-  assert.match(article, /실행이 오류 없이 끝나고, 모델이 자기 결과물에 스스로 매긴 점수가 10점 만점에 5점 이상이면 성공입니다/)
+  assert.match(article, /코드가 오류 없이 끝나 필요한 파일이 나오고, 모델이 자기 결과물에 스스로 매긴 점수\(자체 점검\)가 10점 만점에 5점 이상이면 성공입니다/)
   assert.match(article, /사람이나 다른 모델이 결과물을 확인한 것은 아닙니다\. 따로 채점하는 단계가 있지만, exp026은 아직 거치지 않았습니다/)
   assert.match(successResolver, /\$\{passingScore\}점만 받으면 성공으로 기록되기 때문입니다/)
   // Four questions, asked once and counted the same way everywhere.
   assert.match(successResolver, /결과물마다 아래 네 가지를 물었습니다/)
   assert.match(successResolver, /품질은 전문가가 채점해야 알 수 있어서 "모름"으로 남겼습니다/)
+  // The third question stayed open for the presentation, and the note says so where it asks it.
+  assert.match(successResolver, /발표 자료가 부탁한 내용을 제대로 갖췄는지는 답하지 못했습니다/)
+  // The front page explains the four signals. It does not list them for every experiment.
+  assert.match(successResolver, /각각 무엇을 말해 주고 무엇은 말해 주지 못하는지 나눠 적은 표를 넣었습니다/)
   assert.match(article, /benchmarkNarrative: 'success-status'[\s\S]*?points: \[\s+'실행: [^']+',\s+'파일: [^']+',\s+'내용: [^']+',\s+'품질: [^']+',\s+\]/)
   // The spreadsheet failed its self-check: it must never read as one of the successes.
   assert.match(article, /탈락한 엑셀에는/)

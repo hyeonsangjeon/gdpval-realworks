@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTheme } from '../contexts/ThemeContext'
+import KoreanText from '../components/notes/KoreanText'
 import NoteComparisonChart from '../components/notes/NoteComparisonChart'
 import NoteHeroVisual from '../components/notes/NoteHeroVisual'
 import { useReports } from '../hooks/useReports'
@@ -67,6 +68,7 @@ type ReadySuccessBenchmark = Extract<SuccessBenchmarkSelection, { status: 'ready
 
 const citationAnchorId = (prefix: string, evidenceId: string) => `citation-${prefix}-${evidenceId}`
 const evidenceAnchorId = (evidenceId: string) => `evidence-${evidenceId}`
+const sectionNumber = (sectionIndex: number) => String(sectionIndex + 1).padStart(2, '0')
 
 function InlineCitations({
   evidenceIds,
@@ -130,7 +132,7 @@ function resolvePromptComplexityArticle(article: JournalArticleData, benchmark: 
         `성공률은 ${short.name}이 ${short.successRatePct.toFixed(1)}%, ${long.name}이 ${long.successRatePct.toFixed(1)}%, ${revised.name}이 ${revised.successRatePct.toFixed(1)}%입니다. 실패한 과제는 ${failedCount(short)}개에서 ${failedCount(long)}개, ${failedCount(revised)}개로 늘었습니다.`,
         `이것은 실패한 과제를 다시 돌린 뒤의 숫자입니다. ${revised.shortId}는 다시 돌린 횟수가 한 번 적으니, 처음 한 번에 실패한 과제로 비교하는 편이 공평합니다. 그 수도 ${benchmark.rows.map((row) => `${row.retriedCount}개`).join(', ')}로 긴 지시문 쪽이 많았습니다.`,
         `긴 지시문은 두 번 돌렸고, 위의 숫자는 두 번째 것입니다. 먼저 돌렸을 때는 처음 한 번에 68개가 실패했고, 한 번 다시 돌린 뒤 191개가 성공했습니다(86.8%). 두 번 다 70개 안팎이 실패했으니, 한 번 돌린 짧은 지시문의 ${short.retriedCount}개와 벌어진 차이를 우연만으로 설명하기는 어렵습니다.`,
-        `모델이 자기 결과물에 매긴 점수도 오르지 않았습니다. 10점 만점에 평균 ${benchmark.rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. 다만 이 점수는 성공한 과제에만 있고 모델이 스스로 매긴 것이라, 결과물의 질을 말해 주지는 않습니다.`,
+        `모델이 자기 결과물에 스스로 매긴 점수(자체 점검)도 오르지 않았습니다. 10점 만점에 평균 ${benchmark.rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. 다만 이 점수는 성공한 과제에만 있고 다른 누가 채점한 것도 아니라서, 결과물의 질을 말해 주지는 않습니다.`,
       ],
     } : section),
   }
@@ -177,7 +179,7 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
   return {
     metrics: [
       { value: '1번씩', label: '3월 두 실험이 쓴 실행 횟수', note: `${exp008.shortId} ${formatHours(exp008.duration)}, ${exp010.shortId} ${formatHours(exp010.duration)}` },
-      { value: '2번', label: `5월 ${exp025.shortId}가 쓴 실행 횟수`, note: `재시작 뒤 ${formatHours(exp025.duration)}` },
+      { value: '2번', label: `5월 ${exp025.shortId}가 쓴 실행 횟수`, note: `${formatHours(exp025.duration)} (꺼진 실행은 빼고 셈)` },
       { value: '8번', label: `7월 ${exp026.shortId}이 쓴 실행 횟수`, note: `${formatHours(exp026.duration)} (이틀 멈춤)` },
     ],
     hero: article.hero ? {
@@ -218,10 +220,10 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
         return {
           ...section,
           paragraphs: [
-            `고친 날 ${exp025.shortId}를 처음부터 다시 시작했습니다. 첫 실행은 실패한 과제를 다시 돌리던 중에 ${policy.watchdog_minutes}분이 되자 스스로 멈췄고, 두 번째 실행이 남은 ${HANDOVER_COUNTS.exp025LeftForSecondRun}개를 이어받아 끝냈습니다. 3월의 exp008과 exp010은 고치기 전에 실행 한 번으로 끝났으니, 이 수정이 통했다는 근거는 되지 못합니다.`,
-            `7월의 ${exp026.shortId}은 실행이 여덟 번이나 필요했습니다. 가장 큰 걸림돌은 샌드박스의 오류였습니다. 코드를 실행한 뒤 임시 파일을 지우지 못하면 그 과제가 실패로 적혀 다시 돌아야 했는데, 첫 실행에서만 과제 ${HANDOVER_COUNTS.exp026FirstRun.tried}개 가운데 ${HANDOVER_COUNTS.exp026FirstRun.cleanupErrors}개가 그랬습니다.`,
+            `고친 날 ${exp025.shortId}를 처음부터 다시 시작했습니다. 첫 실행은 실패한 과제를 다시 돌리던 중에 ${policy.watchdog_minutes}분이 되자 스스로 멈췄고, 두 번째 실행이 남은 ${HANDOVER_COUNTS.exp025LeftForSecondRun}개를 이어받아 끝냈습니다. 3월의 exp008과 exp010도 ${exp008.totalTasks}개를 끝까지 돌았지만, 고치기 전에 실행 한 번으로 끝난 실험이라 이번에 고친 것이 효과가 있었는지는 보여 주지 못합니다.`,
+            `7월의 ${exp026.shortId}은 실행이 여덟 번이나 필요했습니다. 가장 큰 걸림돌은 샌드박스의 오류였습니다. 코드를 실행한 뒤 임시 파일을 지우지 못하면 그 과제가 실패로 적혀 다시 돌려야 했습니다. 첫 실행은 시간이 다 될 때까지 ${exp026.totalTasks}개 가운데 ${HANDOVER_COUNTS.exp026FirstRun.tried}개를 돌렸는데, 그중 ${HANDOVER_COUNTS.exp026FirstRun.cleanupErrors}개가 그랬습니다.`,
             `자동으로 이어 돌리는 것은 다섯 번까지로 막아 두었습니다. 그래서 ${exp026.shortId}은 첫 실행까지 모두 여섯 번을 돌고 나서, 다 끝내지 못한 채 7월 11일에 멈췄습니다. 이때 성공은 ${HANDOVER_COUNTS.exp026AtTheStop}개였습니다. 13일에 샌드박스 오류를 고치고 한도를 열 번으로 늘려 사람이 다시 시작하자, 일곱 번째 실행에서 ${HANDOVER_COUNTS.exp026AfterTheFix}개, 여덟 번째 실행에서 ${exp026.successCount}개가 됐습니다. 그사이 프로그램도 고쳤으니, 성공이 늘어난 것을 다시 돌린 덕분이라고만 할 수는 없습니다.`,
-            `끝내 성공하지 못한 ${notSuccessful}개 가운데 ${exp026.errorCount}개는 실행하다 오류가 났고, ${notSuccessful - exp026.errorCount}개는 자체 점검에서 5점을 못 받았습니다. 보고서에 남은 지적을 보면 이 ${notSuccessful - exp026.errorCount}개는 대부분, 공개 매물 사이트에서 쇼핑센터를 찾는 일처럼 인터넷에서 자료를 찾아와야 하는 과제입니다. 그런데 샌드박스는 인터넷을 끊어 둔 곳이었습니다. 다만 이 지적도 모델이 쓴 것이라, 실패한 까닭을 따로 확인한 것은 아닙니다.`,
+            `끝내 성공하지 못한 ${notSuccessful}개 가운데 ${exp026.errorCount}개는 실행하다 오류가 났고, ${notSuccessful - exp026.errorCount}개는 자체 점검 점수가 5점보다 낮았습니다. 보고서에 남은 지적을 보면 이 ${notSuccessful - exp026.errorCount}개는 대부분, 공개 매물 사이트에서 쇼핑센터를 찾는 일처럼 인터넷에서 자료를 찾아와야 하는 과제입니다. 그런데 샌드박스는 인터넷을 끊어 둔 곳이었습니다. 다만 이 지적도 모델이 쓴 것이라, 실패한 까닭을 따로 확인한 것은 아닙니다.`,
           ],
         }
       }
@@ -230,10 +232,11 @@ function resolveRuntimeArticle(article: JournalArticleData, benchmark: ReadyRunt
   }
 }
 
+/** What the reports of the early runs do not carry, as two of the notes name it. */
 const missingIdentityLabels: Record<string, string> = {
-  execution_git_sha: '실행 프로그램의 버전',
+  execution_git_sha: '실행한 프로그램의 버전',
   input_dataset_revision: '과제 데이터의 버전',
-  azure_model_revision: '마이크로소프트의 클라우드(Azure)로 쓴 GPT-5.4의 세부 버전',
+  azure_model_revision: '모델의 세부 버전',
   runner_environment_identity: '실행 서버의 환경',
 }
 
@@ -270,9 +273,9 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            `3월에도 점검에서 떨어진 과제는 있었습니다. 원래 계획은 그런 과제를 "점검 탈락"으로 적어 두었다가, ${before.totalTasks}개를 한 바퀴 돈 뒤에 다시 돌리는 것이었습니다. 하지만 3월의 프로그램은 코드가 오류 없이 끝나기만 하면 "성공"으로 적었고, 점수가 5점에 못 미쳐도 이 기록을 바꾸지 않았습니다. "성공"으로 적혔으니 다시 돌리지도 않았습니다.`,
+            `3월에도 점검에서 떨어진 과제는 있었습니다. 원래 계획은 그런 과제를 "점검 탈락"으로 적어 두었다가, ${before.totalTasks}개를 한 바퀴 돈 뒤에 다시 돌리는 것이었습니다. 하지만 3월의 프로그램은 코드가 오류 없이 끝나고 필요한 파일이 나오기만 하면 "성공"으로 적었고, 점수가 5점에 못 미쳐도 이 기록을 바꾸지 않았습니다. "성공"으로 적혔으니 다시 돌리지도 않았습니다.`,
             `3월의 "성공" ${before.successCount}개 가운데 ${before.successBelowPassMark}개가 이런 과제입니다. 공공기관의 AI와 자동화를 다룬 학술 논문 다섯 편을 찾아 한 쪽짜리 표로 정리하는 과제가 그중 하나입니다. 모델은 자기가 만든 문서에 실제 논문 대신 임시로 채운 항목이 들어 있다고 지적하며 2점을 줬습니다. 그래도 기록은 "성공"이었습니다.`,
-            `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 적혔습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개는 3월에는 모두 "성공"이었습니다. 그중 ${belowPassMarkBothTimes}개는 3월에도 5점 미만이었으니, 점수는 두 번 다 합격선 아래였고 달라진 것은 기록입니다. 나머지 ${after.residualCount - belowPassMarkBothTimes}개는 3월에 5점이나 6점을 받았던 과제입니다.`,
+            `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 적혔습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개는 3월에는 모두 "성공"이었습니다. 그중 ${belowPassMarkBothTimes}개는 3월에도 5점 미만이었으니, 점수는 두 번 다 기준에 못 미쳤고 달라진 것은 기록입니다. 나머지 ${after.residualCount - belowPassMarkBothTimes}개는 3월에 5점이나 6점을 받았던 과제입니다.`,
           ],
         }
       }
@@ -280,10 +283,10 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
         return {
           ...section,
           paragraphs: [
-            '그렇다고 성공이 줄어든 것을 모두 규칙 탓으로 돌릴 수는 없습니다. 두 실험의 설정 파일은 과제 범위, 모델과 지시문, 실행 설정까지 똑같습니다. 추론 강도(모델이 답하기 전에 얼마나 오래 생각할지)를 높음으로 적었지만 프로그램 오류로 모델에 전달되지 않은 것도 같습니다. 하지만 설정 파일에 나오지 않는 것이 함께 달라졌습니다.',
+            '그렇다고 성공이 줄어든 것을 모두 규칙 탓으로 돌릴 수는 없습니다. 두 실험의 설정 파일은 과제 범위, 모델과 지시문, 실행 설정까지 똑같습니다. 두 파일 모두 추론 강도(모델이 답하기 전에 얼마나 오래 생각할지)를 높음으로 적었지만, 프로그램 오류 때문에 두 번 다 모델에 전달되지 않았습니다. 하지만 설정 파일에 나오지 않는 것이 함께 달라졌습니다.',
             `우선 다시 해 볼 기회가 달랐습니다. 3월에는 점수가 낮은 과제를 다시 돌리지 않았지만, 5월에는 세 번까지 더 돌렸습니다. 그래서 3월의 ${before.successCount}개에서 5점 미만 ${before.successBelowPassMark}개를 빼고 5월의 ${after.successCount}개와 비교하는 것도 공평하지 않습니다.`,
             '프로그램에서 함께 고친 것도 있습니다. 엑셀이나 PDF 같은 참고 파일이 딸린 과제에서는, 모델이 쓴 코드 맨 위에 파일 이름 목록을 붙여서 실행합니다. 그런데 3월에는 목록을 붙인 코드를 저장하지 않아서 목록이 없는 코드가 돌았습니다. 참고 파일 자체는 제자리에 있었습니다. 이 수정이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다. 이 부분만 바꿔 돌려 본 적이 없기 때문입니다.',
-            `실행 당시의 정보도 다 남아 있지 않습니다. ${missingIdentities}이 보고서에 적혀 있지 않습니다. 두 실험은 날짜가 두 달 가까이 떨어져 있고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
+            `실행 당시의 정보도 다 남아 있지 않습니다. 보고서에는 ${missingIdentities}이 적혀 있지 않습니다. 두 실험은 날짜가 두 달 가까이 떨어져 있고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
           ],
         }
       }
@@ -292,7 +295,7 @@ function resolveIntegrityArticle(article: JournalArticleData, benchmark: ReadyIn
           ...section,
           paragraphs: [
             '지난 결과는 지우지 않고 그대로 둡니다. 대신 적는 규칙이 바뀌면 언제 무엇이 바뀌었는지, 그 앞뒤의 숫자를 비교해도 되는지를 프로그램 변경 기록에 남깁니다. 이번에는 고치기 전과 뒤의 "점검 탈락" 수를 서로 비교하지 말라고 적어 두었습니다.',
-            `정말 성공이었느냐고 묻는다면, 3월에 "성공"으로 기록된 ${before.successCount}개 가운데 ${before.successBelowPassMark}개는 모델 자신도 합격점을 주지 않은 결과였습니다. 나머지도 쓸 만한 결과라고 확인된 것은 아닙니다. 합격선은 모델이 스스로 매긴 점수에 그은 것이고, 다른 모델이 채점표로 따로 채점한 결과는 두 실험 모두 아직 없습니다(2026년 12월 22일 기준).`,
+            `정말 성공이었느냐고 묻는다면, 3월에 "성공"으로 기록된 ${before.successCount}개 가운데 ${before.successBelowPassMark}개는 모델 자신도 합격점을 주지 않은 결과였습니다. 나머지도 쓸 만한 결과라고 확인된 것은 아닙니다. 합격인지 아닌지는 모델이 스스로 매긴 점수로 정한 것입니다. 다른 모델이 채점표로 따로 채점한 결과는 두 실험 모두 아직 없습니다(2026년 12월 22일 기준).`,
           ],
         }
       }
@@ -309,14 +312,8 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
   const formatSeconds = (milliseconds: number) => `${(milliseconds / 1000).toFixed(1)}초`
   const formatModel = (model: string) => model.replace(/^gpt/, 'GPT')
   const successSequence = benchmark.rows.map((row) => row.information.success).join('개, ')
-  const missingRecordNames: Record<string, string> = {
-    execution_git_sha: '실행한 코드의 버전',
-    input_dataset_revision: '과제 데이터의 버전',
-    azure_model_revision: '모델의 세부 버전',
-    runner_environment_identity: '실행 서버의 환경',
-  }
   const missingRecords = interpretation.missing_execution_identities
-    .map((identity) => missingRecordNames[identity] ?? identity)
+    .map((identity) => missingIdentityLabels[identity] ?? identity)
     .join(', ')
   // Counted from the task catalog and the pinned report tables, which this page
   // does not load. perception-note.test.mjs counts them again from the
@@ -344,9 +341,9 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
         return {
           ...section,
           paragraphs: [
-            `${exp011.shortId}은 도구를 알려 주면 오류로 끝나던 과제가 나아지는지 본 실험입니다. 음질이 높은 녹음 파일(24비트 WAV)을 열지 못하는 것이 그런 오류의 한 예였습니다. 그래서 여러 도구를 실행 서버에 설치하고, 지시문에 그 목록과 사용법을 적어 줬습니다.`,
+            `${exp011.shortId}은 모델에게 쓸 수 있는 도구를 알려 주면, 전에는 오류로 끝나던 과제가 나아지는지 본 실험입니다. 음질이 높은 녹음 파일(24비트 WAV)을 열지 못하는 것이 그런 오류의 한 예였습니다. 그래서 코드를 돌리는 우리 서버에 여러 도구를 설치하고, 지시문에 그 목록과 사용법을 적어 줬습니다.`,
             `그래도 모델이 소리를 들은 것은 아닙니다. 우리 프로그램은 엑셀이나 워드 파일의 내용은 글로 뽑아 모델에게 보여 주지만, 소리 파일은 이름과 크기만 알려 줍니다.`,
-            `그런데도 정보 산업 과제 ${total}개 중 ${exp011.information.success}개가 "성공"으로 기록됐습니다. 이때는 실행이 오류 없이 끝나기만 하면 성공으로 적었기 때문입니다. 모델이 자기 결과물에 점수를 매기는 자체 점검(Self-QA)에서도 소리 파일은 이름과 크기만 보였습니다. 그러니 이 숫자는 완성된 소리가 제대로 됐는지를 말해 주지 않습니다.`,
+            `그런데도 정보 산업 과제 ${total}개 중 ${exp011.information.success}개가 "성공"으로 기록됐습니다. 이때는 코드가 오류 없이 끝나고 필요한 파일이 나오기만 하면 성공으로 적었기 때문입니다. 모델이 자기 결과물에 점수를 매기는 자체 점검에서도 소리 파일은 이름과 크기만 보였습니다. 그러니 이 숫자는 완성된 소리가 제대로 됐는지를 말해 주지 않습니다.`,
           ],
         }
       }
@@ -356,7 +353,7 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
           paragraphs: [
             `${exp012.shortId}에서는 소리를 들을 수 있는 모델 ${exp012Audio.deployment}를 함께 썼습니다. 과제에 소리 파일이 있으면 이 모델이 업무 지시와 소리를 먼저 받아, 들은 내용을 글로 적습니다. 결과물을 만드는 ${formatModel(exp012.model)}은 그 글을 지시문과 함께 읽습니다. 듣게 하면 나아지는지 비교하려고, 만드는 모델과 실행 방식은 ${exp011.shortId}과 같게 두었습니다.`,
             `소리 파일이 딸린 과제는 ${audioTaskCount}개입니다. 드럼 녹음에 맞춰 새 반주를 만드는 일, 어긋난 색소폰 녹음을 제자리에 맞춰 다시 섞는 일, 베이스의 틀린 음을 고치는 일, 음악에 맞춰 컴퓨터 그래픽 회사의 홍보 영상을 편집하는 일입니다. 네 과제는 ${exp011.shortId}과 ${exp012.shortId}에서 모두 "성공"이었고, 자체 점검 점수도 차례로 ${audioTaskScores.map((score) => `${score}점`).join(', ')}으로 똑같았습니다.`,
-            `그렇다고 들려줘도 소용없다고 말할 수는 없습니다. 자체 점검은 소리를 듣지 못하니, 결과물의 소리가 나아졌더라도 점수에 드러나기 어렵습니다. 듣는 모델이 정말 답했는지도 모릅니다. 오류가 나도 프로그램은 멈추지 않고 넘어가게 되어 있었는데, 불렀는지와 답이 왔는지를 과제별로 적어 두지 않았습니다. 게다가 두 실험 모두 한 번씩만 돌렸습니다.`,
+            `그렇다고 들려줘도 소용없다고 말할 수는 없습니다. 자체 점검은 소리를 듣지 못하니, 결과물의 소리가 나아졌더라도 점수에 드러나기 어렵습니다. 듣는 모델이 정말 답했는지도 모릅니다. 듣는 모델에서 오류가 나도 프로그램은 멈추지 않고 넘어가게 되어 있었는데, 그 모델을 썼는지, 답이 왔는지를 과제별로 적어 두지 않았습니다. 게다가 두 실험 모두 한 번씩만 돌렸습니다.`,
           ],
         }
       }
@@ -364,8 +361,8 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
         return {
           ...section,
           paragraphs: [
-            `${exp026.shortId}에서는 영상을 보는 단계도 넣었습니다. 영상 하나에서 장면 ${exp026Video.frames_per_video}개, 과제 하나에서 최대 ${exp026Video.max_total_frames}개를 뽑아 모델에게 보여 주고, 본 내용을 글로 적게 했습니다. 영상 파일이 딸려 이 단계를 쓸 수 있는 과제는 ${videoTaskCount}개였습니다.`,
-            `바뀐 것은 더 있습니다. 결과물을 만드는 모델을 ${formatModel(exp026.model)}로 바꿨고, 도구와 사용 설명서를 묶은 꾸러미(Skills)를 프로그램이 과제마다 최대 ${architecture.exp026.max_skills}개까지 골라 줬습니다. 코드를 돌리는 곳도 일반 실행 서버에서 샌드박스로 옮겼습니다. 이렇게 한꺼번에 바꾸면 결과가 달라져도 무엇 때문인지 가려낼 수 없습니다.`,
+            `${exp026.shortId}에서는 영상을 보는 단계도 넣었습니다. 우리 프로그램이 영상 하나에서 장면 ${exp026Video.frames_per_video}장, 과제 하나에서 최대 ${exp026Video.max_total_frames}장을 뽑아 모델에게 보여 주면, 모델이 본 내용을 글로 적습니다. 영상 파일이 딸려 이 단계를 쓸 수 있는 과제는 ${videoTaskCount}개였습니다.`,
+            `바뀐 것은 더 있습니다. 결과물을 만드는 모델을 ${formatModel(exp026.model)}로 바꿨고, 과제에 맞는 도구 설명서(Skills)를 과제마다 최대 ${architecture.exp026.max_skills}개까지 붙여 줬습니다. 코드를 돌리는 곳도 우리 서버에서 샌드박스로 옮겼습니다. 이렇게 한꺼번에 바꾸면 결과가 달라져도 무엇 때문인지 가려낼 수 없습니다.`,
           ],
         }
       }
@@ -376,8 +373,8 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
           paragraphs: [
             `정보 산업 과제 ${total}개의 성공률은 ${exp011.shortId}이 ${exp011.information.successRatePct.toFixed(1)}%, ${exp012.shortId}가 ${exp012.information.successRatePct.toFixed(1)}%, ${exp026.shortId}이 ${exp026.information.successRatePct.toFixed(1)}%입니다. 듣고 보게 할수록 나빠진 것처럼 보이지만, 성공하지 못한 것은 모두 15초나 30초짜리 광고 영상을 만드는 과제였습니다. 여기에는 소리 파일도 영상 파일도 딸려 있지 않아서, 듣거나 보는 단계가 쓰일 일이 없었습니다.`,
             `그중 두 번은 영상 편집 도구 MoviePy에서 오류가 났고, 한 번은 자체 점검에서 4점을 받아 떨어졌습니다. 듣고 보는 단계를 넣었다고 영상을 만드는 도구까지 잘 돌아간 것은 아니었습니다.`,
-            `"성공"의 기준도 중간에 바뀌었습니다. 3월에는 자체 점검에서 기준인 ${passingScore}점을 받지 못해도 성공으로 남았습니다. 홍보 영상을 편집하는 과제는 영상 대신 계획 문서만 내서 ${audioTaskScores[3]}점을 받았는데도 ${exp011.shortId}과 ${exp012.shortId}에서 성공이었습니다. 5월 17일부터는 이런 과제를 "점검 탈락"으로 적고 다시 돌립니다.`,
-            `이 ${total}개에서 과제 하나에 걸린 시간은 평균 ${benchmark.rows.map((row) => formatSeconds(row.information.avgLatencyMs)).join(', ')}였습니다. 소리와 영상을 분석한 시간이나 앞서 실패한 시도는 빠진 값이라, ${exp026.shortId}이 듣고 보느라 느려졌다고 할 수는 없습니다. 모델과 실행 방식도 달라서 정확한 이유는 모릅니다.`,
+            `"성공"의 기준도 중간에 바뀌었습니다. 3월에는 자체 점검 점수가 기준인 ${passingScore}점보다 낮아도 성공으로 남았습니다. 홍보 영상을 편집하는 과제는 영상 대신 계획 문서만 내서 ${audioTaskScores[3]}점을 받았는데도 ${exp011.shortId}과 ${exp012.shortId}에서 성공이었습니다. 5월 17일부터는 이런 과제를 "점검 탈락"으로 적고 다시 돌립니다.`,
+            `이 ${total}개에서 과제 하나에 걸린 시간은 차례로 평균 ${benchmark.rows.map((row) => formatSeconds(row.information.avgLatencyMs)).join(', ')}였습니다. 소리와 영상을 분석한 시간은 들어 있지 않으니, ${exp026.shortId}이 듣고 보느라 느려졌다고 할 수는 없습니다. 모델과 실행 방식도 달라서 정확한 이유는 모릅니다.`,
           ],
         }
       }
@@ -386,8 +383,8 @@ function resolvePerceptionArticle(article: JournalArticleData, benchmark: ReadyP
           ...section,
           paragraphs: [
             `세 실험에는 빠진 기록이 더 있습니다. ${missingRecords}도 적어 두지 않았습니다. 그래서 언제 무엇을 바꿨는지 변경 기록을 뒤져 봐도, 그중 무엇이 숫자를 바꿨는지는 짚을 수 없습니다.`,
-            `7월 14일부터는 과제마다 듣는 모델을 불렀는지, 몇 글자짜리 답이 왔는지를 남깁니다. 그날 과제 50개로 돌린 다른 실험 exp027에서는 소리 파일이 딸린 과제 ${audioTaskCount}개 모두 답이 왔습니다. 하지만 이 실험도 듣는 단계를 켠 채 돌려서, 껐을 때와 비교할 수는 없습니다. 만드는 모델이 그 답을 실제로 참고했는지도 아직 적지 않습니다.`,
-            `세 실험에 무엇을 넣었고 어떤 숫자가 기록됐는지는 믿어도 됩니다. 하지만 들려준 것이 도움이 됐는지는 아직 말할 수 없습니다. 알아내려면 듣는 모델이 정말 답했는지 확인하면서 그 단계만 켜고 끈 비교가 필요하고, 결과물의 소리를 직접 들어 보는 채점도 있어야 합니다. 2026년 12월 22일 현재 그렇게 비교한 결과는 없습니다.`,
+            `7월 14일부터는 과제마다 듣는 모델을 썼는지, 몇 글자짜리 답이 왔는지를 남깁니다. 그날 과제 50개로 돌린 다른 실험 exp027에서는 소리 파일이 딸린 과제 ${audioTaskCount}개 모두 답이 왔습니다. 하지만 이 실험도 듣는 단계를 켠 채 돌려서, 껐을 때와 비교할 수는 없습니다. 만드는 모델이 그 답을 실제로 참고했는지도 아직 적지 않습니다.`,
+            `세 실험에 어떤 도구와 단계를 설정했고 어떤 숫자가 기록됐는지는 확인할 수 있습니다. 하지만 들려준 것이 도움이 됐는지는 아직 말할 수 없습니다. 알아내려면 듣는 단계만 켜고 끄면서 같은 과제를 돌려 비교하고, 그때 듣는 모델이 정말 답했는지도 확인해야 합니다. 결과물의 소리를 직접 들어 보는 채점도 필요합니다. 2026년 12월 22일 현재 그렇게 비교한 결과는 없습니다.`,
           ],
         }
       }
@@ -415,7 +412,7 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
   return {
     metrics: [
       { value: `${report.successCount}/${report.totalTasks}`, label: '"성공"으로 기록된 과제', note: `나머지는 ${statusNames.qa_failed} ${failedCheckCount}개, 오류 ${errorCount}개` },
-      { value: `${report.retriedCount}개`, label: '다시 돌린 과제', note: '처음에 성공하지 못함' },
+      { value: `${report.retriedCount}개`, label: '다시 돌렸다고 표시된 과제', note: '실제로는 더 많음' },
       { value: `${openedTaskCount}개`, label: '파일을 직접 열어 본 과제', note: '나머지는 열어 보지 않음' },
     ],
     hero: article.hero ? {
@@ -437,7 +434,7 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
         return {
           ...section,
           paragraphs: [
-            `처음 ${report.successRatePct.toFixed(1)}%라는 숫자를 봤을 때 우리는 결과물 대부분을 그대로 써도 되겠다고 생각했습니다. 그런데 같은 보고서에 마음에 걸리는 숫자가 있었습니다. 과제 ${report.retriedCount}개는 한 번에 성공하지 못해 다시 돌린 것이었고, 모델이 자기 결과물에 매긴 점수는 평균 ${report.avgQaScore.toFixed(2)}점이었습니다.`,
+            `처음 ${report.successRatePct.toFixed(1)}%라는 숫자를 봤을 때 우리는 결과물 대부분을 그대로 써도 되겠다고 생각했습니다. 그런데 같은 보고서에 마음에 걸리는 숫자가 있었습니다. 한 번에 성공하지 못해 다시 돌린 과제가 적어도 ${report.retriedCount}개였고, 모델이 자기 결과물에 매긴 점수는 평균 ${report.avgQaScore.toFixed(2)}점이었습니다.`,
             `점수가 높지 않은데도 열에 아홉이 성공인 것은, ${passingScore}점만 받으면 성공으로 기록되기 때문입니다. 성공한 ${report.successCount}개 가운데 ${tasksWith((score) => score === passingScore)}개는 기준에 딱 걸린 ${passingScore}점이었습니다. 그래서 결과 파일을 직접 열어 보기로 했습니다.`,
           ],
         }
@@ -447,7 +444,7 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
           ...section,
           paragraphs: [
             `${report.totalTasks}개를 모두 열어 볼 수는 없어서 두 개만 골랐습니다. 둘 다 금융·투자 분석가의 업무이고, 같은 모델이 같은 환경에서 만들었습니다. S&P 500 기업을 정리한 엑셀은 ${workbook.observed.self_qa_score}점을 받아 "${workbookStatus}"으로, 라틴아메리카 핀테크 시장을 소개하는 발표 자료는 ${briefing.observed.self_qa_score}점을 받아 "${briefingStatus}"으로 기록됐습니다.`,
-            `결과물마다 아래 네 가지를 물었습니다. 앞의 셋은 실행 기록과 파일을 보고 답했습니다. 품질은 전문가가 채점해야 알 수 있어서 "모름"으로 남겼습니다.`,
+            `결과물마다 아래 네 가지를 물었습니다. 앞의 셋은 실행 기록과 파일을 보고 따져 봤습니다. 다만 발표 자료가 부탁한 내용을 제대로 갖췄는지는 답하지 못했습니다. 품질은 전문가가 채점해야 알 수 있어서 "모름"으로 남겼습니다.`,
           ],
         }
       }
@@ -488,7 +485,7 @@ function resolveSuccessArticle(article: JournalArticleData, benchmark: ReadySucc
           ...section,
           paragraphs: [
             `모델만 탓할 일은 아니었습니다. 인터넷이 필요한 과제를 인터넷 없이 시킨 것도, 서로 다른 네 가지 질문을 "성공" 한 칸에 모아 적은 것도 우리였습니다.`,
-            `그래서 ${report.successRatePct.toFixed(1)}%는 "성공으로 기록된 비율"이라고만 부르고, 파일과 내용과 품질은 따로 확인하기로 했습니다. 7월 21일에는 이 프로젝트의 GitHub 첫 화면도 고쳐서, 실행이 끝났는지, 파일이 멀쩡한지, 자체 점검은 어땠는지, 따로 채점했는지를 나눠 적었습니다. 바꾼 것은 설명이고, 프로그램이 "성공"을 적는 규칙은 그대로입니다.`,
+            `그래서 ${report.successRatePct.toFixed(1)}%는 "성공으로 기록된 비율"이라고만 부르고, 파일과 내용과 품질은 따로 확인하기로 했습니다. 7월 21일에는 이 프로젝트의 GitHub 첫 화면에, 실행 완료, 파일 상태, 자체 점검, 외부 채점이 각각 무엇을 말해 주고 무엇은 말해 주지 못하는지 나눠 적은 표를 넣었습니다. 바꾼 것은 설명이고, 프로그램이 "성공"을 적는 규칙은 그대로입니다.`,
             `품질에는 아직 답이 없습니다. 채점표로 결과물을 채점하는 단계가 따로 있지만, 2026년 12월 22일까지 ${report.shortId}은 채점하지 않았습니다. 그래서 성공한 ${report.successCount}개 가운데 정말 쓸 만한 것이 몇 개인지는 지금도 모릅니다.`,
           ],
         }
@@ -523,31 +520,31 @@ function BenchmarkDataSource({ benchmark, generated }: { benchmark: ReadyPromptB
   const { rows, completionDeltaPctPoints } = benchmark
   const [short, , revised] = rows
   return (
-    <aside className="mb-10 border-y border-dash-border py-4 text-[11px]/[1.7] text-dash-text-secondary" aria-label="이 글의 숫자가 나온 곳">
+    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글의 숫자가 나온 곳">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">숫자가 나온 곳</span>
+        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글의 숫자가 나온 곳</span>
         <a
           href={`${import.meta.env.BASE_URL}generated/reports-index.json`}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
         >
-          실험 결과 모음 (reports-index.json) <ExternalLink className="h-3 w-3" />
+          실험 보고서 모음 (reports-index.json) <ExternalLink className="h-3 w-3" />
         </a>
         {rows.map((row) => (
           <ExperimentDetailLink
             key={row.shortId}
             experimentId={row.shortId}
-            label={`${row.shortId} 결과 화면`}
-            className="inline-flex items-center gap-1 font-mono hover:text-emerald-600 dark:hover:text-emerald-400"
+            label={`${row.shortId} 실험 페이지`}
+            className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
           />
         ))}
       </div>
-      <div className="mt-2 text-pretty break-keep text-dash-text-muted">
-        성공한 과제 수, 처음 한 번에 실패한 과제 수, 실패한 이유, 자체 점검 점수는 이 파일에서 바로 읽어 옵니다. 그림에 적은 지시문의 내용은 실험 설정 파일에서 옮겨 적었습니다. {revised.shortId}의 성공률은 {short.shortId}보다 {Math.abs(completionDeltaPctPoints).toFixed(1)}%포인트 낮습니다(반올림하기 전 값으로 계산).{generated ? ` 이 파일은 ${generated.slice(0, 16).replace('T', ' ')} UTC에 만들었습니다.` : ''}
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
+        성공한 과제 수, 처음 한 번에 실패한 과제 수, 실패한 이유, 자체 점검 점수는 이 파일에서 바로 읽어 옵니다. 그림에 적은 지시문의 내용은 실험 설정 파일에서 옮겨 적었습니다. {revised.shortId}의 성공률은 {short.shortId}보다 <span className="whitespace-nowrap">{Math.abs(completionDeltaPctPoints).toFixed(1)}%포인트</span> 낮습니다(반올림하기 전 값으로 계산).{generated ? ` 이 파일은 ${generated.slice(0, 16).replace('T', ' ')} UTC에 만들었습니다.` : ''}
       </div>
-      <div className="mt-2 text-pretty break-keep text-dash-text-muted">
-        실험 결과 화면에는 세 지시문이 {rows.map((row) => row.condition).join(', ')}라는 이름으로 나옵니다. Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다.
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
+        실험 페이지에는 세 지시문이 {rows.map((row) => row.condition).join(', ')}라는 이름으로 나옵니다. Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다.
       </div>
     </aside>
   )
@@ -563,9 +560,9 @@ const executionPlaceLabels: Record<string, string> = {
 function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) {
   const repo = 'https://github.com/hyeonsangjeon/gdpval-realworks'
   return (
-    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글에 쓴 실행 시간 데이터">
+    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글의 숫자가 나온 곳">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글에 쓴 데이터</span>
+        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글의 숫자가 나온 곳</span>
         <a href={`${import.meta.env.BASE_URL}generated/runtime-note.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
           시간 한도와 사건 기록 (runtime-note.json) <ExternalLink className="h-3 w-3" />
         </a>
@@ -598,7 +595,7 @@ function RuntimeDataSource({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) 
           />
         ))}
       </div>
-      <div className="mt-3 text-dash-text-muted">
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
         지금 실행 설정에서 타이머의 기본값은 {benchmark.currentPolicy.watchdog_minutes}분, 과제를 돌리는 시간 한도는 {benchmark.currentPolicy.step_timeout_minutes}분입니다. 설정 파일의 Step 2a(condition_a) 단계에 걸린 값입니다. 위에 적은 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다.
       </div>
     </aside>
@@ -609,9 +606,9 @@ function IntegrityDataSource({ benchmark }: { benchmark: ReadyIntegrityBenchmark
   const repo = 'https://github.com/hyeonsangjeon/gdpval-realworks'
   const history = benchmark.history
   return (
-    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글에 쓴 비교 데이터">
+    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label="이 글의 숫자가 나온 곳">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글에 쓴 데이터</span>
+        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">이 글의 숫자가 나온 곳</span>
         <a href={`${import.meta.env.BASE_URL}generated/integrity-note.json`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400">
           두 실험의 비교 기록 (integrity-note.json) <ExternalLink className="h-3 w-3" />
         </a>
@@ -641,8 +638,8 @@ function IntegrityDataSource({ benchmark }: { benchmark: ReadyIntegrityBenchmark
           />
         ))}
       </div>
-      <div className="mt-3 text-dash-text-muted">
-        성공 수, 오류 수, 5점 미만인 과제 수는 실행한 날의 원본이 아니라 저장소에 지금 있는 두 보고서에서 읽어 옵니다.
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
+        성공 수, 오류 수, 5점 미만인 과제 수는 실행한 날의 원본이 아니라 지금 저장소에 있는 두 보고서에서 읽어 옵니다.
       </div>
     </aside>
   )
@@ -683,7 +680,7 @@ function PerceptionDataSource({ benchmark }: { benchmark: ReadyPerceptionBenchma
           />
         ))}
       </div>
-      <div className="mt-3 text-dash-text-muted">
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
         성공 수, 자체 점검 점수의 평균, 걸린 시간은 이 사이트를 배포할 때의 실험 보고서에서 읽어 옵니다. 딸린 파일의 종류별 과제 수와 소리 과제 네 개의 점수는 과제 목록과 보고서에서 옮겨 적었습니다.
       </div>
     </aside>
@@ -717,11 +714,11 @@ function SuccessDataSource({ benchmark }: { benchmark: ReadySuccessBenchmark }) 
         </a>
         <ExperimentDetailLink
           experimentId="exp026"
-          label="exp026 상세"
+          label="exp026 실험 페이지"
           className="inline-flex items-center gap-1 hover:text-emerald-600 dark:hover:text-emerald-400"
         />
       </div>
-      <div className="mt-3 text-dash-text-muted">
+      <div className="mt-3 text-pretty break-keep text-dash-text-muted">
         성공 수와 자체 점검 점수는 실험 보고서에서, 시트 수와 종목 수와 장수는 결과 파일을 직접 열어 잰 값에서 읽어 옵니다. 결과 파일은 AI 자료를 공유하는 사이트 Hugging Face에 있습니다. 나중에 파일이 바뀌면 알아챌 수 있도록 우리가 열어 본 버전({benchmark.huggingface.revision.slice(0, 7)})과 파일마다의 고유 번호를 적어 뒀습니다. 금융 전문가가 검토한 것은 아닙니다.
       </div>
     </aside>
@@ -735,7 +732,7 @@ function ArticleBackground({ background }: { background: JournalBackground }) {
         <h2 id="note-background-heading" className="font-journal-serif text-[22px] md:text-[26px] leading-[1.4] text-dash-heading mb-5">읽기 전에</h2>
         <div className="space-y-4">
           {background.paragraphs.map((paragraph) => (
-            <p key={paragraph} className="text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text">{paragraph}</p>
+            <p key={paragraph} className="text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text"><KoreanText>{paragraph}</KoreanText></p>
           ))}
         </div>
         {background.terms.length > 0 && (
@@ -743,7 +740,7 @@ function ArticleBackground({ background }: { background: JournalBackground }) {
             {background.terms.map((key) => (
               <div key={key} className="grid gap-1 py-4 md:grid-cols-[210px_1fr] md:gap-6">
                 <dt className="text-[13px]/[1.75] font-semibold break-keep text-dash-heading">{journalTerms[key].term}</dt>
-                <dd className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary">{journalTerms[key].meaning}</dd>
+                <dd className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KoreanText>{journalTerms[key].meaning}</KoreanText></dd>
               </div>
             ))}
           </dl>
@@ -826,8 +823,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
       <div className="min-h-screen bg-dash-page flex items-center justify-center px-4">
         <div className="text-center">
           <BookOpen className="w-8 h-8 text-dash-text-faint mx-auto mb-4" />
-          <h1 className="text-lg font-semibold text-dash-heading mb-2">기록을 찾을 수 없습니다</h1>
-          <Link to="/notes" className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline">기록으로 돌아가기</Link>
+          <h1 className="text-lg font-semibold text-dash-heading mb-2">글을 찾을 수 없습니다</h1>
+          <Link to="/notes" className="text-sm text-emerald-600 dark:text-emerald-400 hover:underline">글 목록으로 돌아가기</Link>
         </div>
       </div>
     )
@@ -857,7 +854,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
   if (citationError) {
     return (
       <div lang="ko" className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
-        <BenchmarkDataState error message={`본문 인용 계약이 유효하지 않습니다: ${citationError}`} />
+        <BenchmarkDataState error message={`본문의 근거 표시가 서로 맞지 않아 글을 보여 드릴 수 없습니다: ${citationError}`} />
       </div>
     )
   }
@@ -866,22 +863,24 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
       article.evidence.flatMap((source, index) => source.id ? [[source.id, { source, index }] as const] : []),
     )
     : new Map<string, { source: JournalEvidence; index: number }>()
-  const citationBackrefs = new Map<string, string[]>()
-  const registerBackrefs = (evidenceIds: string[] | undefined, prefix: string) => {
+  const citationBackrefs = new Map<string, { anchorId: string; place: string }[]>()
+  const registerBackrefs = (evidenceIds: string[] | undefined, prefix: string, place: string) => {
     for (const evidenceId of evidenceIds ?? []) {
       if (!evidenceLookup.has(evidenceId)) continue
       const refs = citationBackrefs.get(evidenceId) ?? []
-      refs.push(citationAnchorId(prefix, evidenceId))
+      refs.push({ anchorId: citationAnchorId(prefix, evidenceId), place })
       citationBackrefs.set(evidenceId, refs)
     }
   }
   if (citationsReady) {
-    registerBackrefs(article.thesisCitations, 'thesis')
+    registerBackrefs(article.thesisCitations, 'thesis', '요약')
     displayedSections.forEach((section, sectionIndex) => {
+      // The same number and label the section carries above its heading.
+      const sectionName = [sectionNumber(sectionIndex), section.label].filter(Boolean).join(' ')
       section.paragraphCitations?.forEach((evidenceIds, paragraphIndex) => {
-        registerBackrefs(evidenceIds, `section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`)
+        registerBackrefs(evidenceIds, `section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`, `${sectionName}, ${paragraphIndex + 1}번째 문단`)
       })
-      registerBackrefs(section.calloutCitations, `section-${sectionIndex + 1}-callout`)
+      registerBackrefs(section.calloutCitations, `section-${sectionIndex + 1}-callout`, `${sectionName}, 덧붙인 글`)
     })
   }
 
@@ -892,7 +891,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
           <button
             onClick={() => navigate('/notes')}
             className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-            title="Back to notes"
+            title="글 목록으로 돌아가기"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -917,10 +916,10 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium ${lensStyles[article.lens]}`}>
                 {lensLabels[article.lens]}
               </span>
-              <span className="text-[11px] text-dash-text-muted">{article.period}</span>
+              <span className="text-[11px] break-keep text-dash-text-muted">{article.period}에 돌린 실험</span>
             </div>
-            <h1 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.13] tracking-normal text-balance break-keep text-dash-heading mb-6">{article.title}</h1>
-            <p className="max-w-[720px] text-[15px] md:text-[17px] text-dash-text-secondary leading-[1.8] break-keep mb-7">{article.dek}</p>
+            <h1 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.13] tracking-normal text-balance break-keep text-dash-heading mb-6"><KoreanText>{article.title}</KoreanText></h1>
+            <p className="max-w-[720px] text-[15px] md:text-[17px] text-dash-text-secondary leading-[1.8] text-pretty break-keep mb-7"><KoreanText>{article.dek}</KoreanText></p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-dash-border text-[11px] text-dash-text-muted">
               <span>{article.publishedAt} 작성{article.revisedAt ? ` · ${article.revisedAt} 고쳐 씀` : ''}</span>
               <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> 읽는 데 {article.readingMinutes}분</span>
@@ -993,7 +992,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               <span className="h-px w-10 bg-emerald-500/40" />
             </div>
             <blockquote className="border-l-2 border-emerald-500 pl-4 md:pl-7 py-1 font-journal-serif text-[19px] md:text-[25px] leading-[1.75] md:leading-[1.65] tracking-normal text-pretty break-keep text-dash-heading">
-              {article.thesis}
+              <KoreanText>{article.thesis}</KoreanText>
               <InlineCitations evidenceIds={article.thesisCitations} prefix="thesis" evidenceLookup={evidenceLookup} />
             </blockquote>
           </div>
@@ -1003,8 +1002,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               {displayedMetrics.map((metric) => (
                 <div key={metric.label} className="py-6 md:py-7 px-2 md:px-4 text-center border-r border-dash-border last:border-r-0">
                   <div className="font-mono text-xl md:text-[28px] font-semibold text-dash-heading mb-2">{metric.value}</div>
-                  <div className="text-[10px] md:text-xs text-dash-text-muted leading-[1.5]">{metric.label}</div>
-                  {metric.note && <div className="text-[9px] text-dash-text-faint mt-1.5">{metric.note}</div>}
+                  <div className="text-[10px] md:text-xs text-balance break-keep text-dash-text-muted leading-[1.5]">{metric.label}</div>
+                  {metric.note && <div className="text-[10px]/[1.5] text-balance break-keep text-dash-text-muted mt-1.5">{metric.note}</div>}
                 </div>
               ))}
             </div>
@@ -1020,7 +1019,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 <div className={isReflective ? 'mb-8 md:mb-10' : 'mb-6 md:mb-8'}>
                   <div className={isReflective ? 'flex items-center gap-3 mb-4' : 'flex items-center gap-3 mb-3'} aria-hidden="true">
                     <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                      {String(sectionIndex + 1).padStart(2, '0')}
+                      {sectionNumber(sectionIndex)}
                     </span>
                     <span className="h-px w-8 bg-dash-border-active" />
                     {section.label && (
@@ -1030,7 +1029,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   <h2 className={isReflective
                     ? 'max-w-[660px] font-journal-serif text-[28px] md:text-[34px] leading-[1.42] tracking-normal text-balance break-keep text-dash-heading'
                     : 'font-journal-serif text-[26px] md:text-[30px] leading-[1.35] tracking-normal text-balance break-keep text-dash-heading'}>
-                    {section.heading}
+                    <KoreanText>{section.heading}</KoreanText>
                   </h2>
                 </div>
                 <div className={isReflective ? 'space-y-7 md:space-y-8' : 'space-y-5'}>
@@ -1041,7 +1040,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                         ? `max-w-[700px] text-[16px]/[2.05] md:text-[17px]/[2.05] text-pretty break-keep ${paragraphIndex === 0 ? 'text-dash-heading' : 'text-dash-text'}`
                         : 'text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text'}
                     >
-                      {paragraph}
+                      <KoreanText>{paragraph}</KoreanText>
                       <InlineCitations
                         evidenceIds={section.paragraphCitations?.[paragraphIndex]}
                         prefix={`section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`}
@@ -1055,7 +1054,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                     {section.points.map((point, pointIndex) => (
                       <li key={point} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-pretty break-keep text-dash-text-secondary">
                         <span className="font-mono text-[10px] text-emerald-500 pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
-                        <span>{point}</span>
+                        <span><KoreanText>{point}</KoreanText></span>
                       </li>
                     ))}
                   </ul>
@@ -1064,7 +1063,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   <div className={isReflective
                     ? 'mt-10 border-y border-dash-border px-1 md:px-6 py-6 font-journal-serif text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text-secondary'
                     : 'mt-8 bg-dash-surface/60 border-y border-dash-border px-5 py-5 text-[13px] md:text-sm text-pretty break-keep text-dash-text leading-7'}>
-                    {section.callout}
+                    <KoreanText>{section.callout}</KoreanText>
                     <InlineCitations
                       evidenceIds={section.calloutCitations}
                       prefix={`section-${sectionIndex + 1}-callout`}
@@ -1122,21 +1121,21 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                       rel={source.href.startsWith('http') ? 'noopener noreferrer' : undefined}
                       className="group/source grid grid-cols-[1fr_auto] gap-3 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                     >
-                      <span className="text-[13px] font-medium text-dash-heading group-hover/source:text-emerald-600 dark:group-hover/source:text-emerald-400">{source.label}</span>
+                      <span className="text-[13px] font-medium text-pretty break-keep text-dash-heading group-hover/source:text-emerald-600 dark:group-hover/source:text-emerald-400">{source.label}</span>
                       <ExternalLink className="w-3.5 h-3.5 text-dash-text-faint group-hover/source:text-emerald-500 flex-shrink-0 mt-0.5" />
                     </a>
-                    <div className="text-xs text-pretty break-keep text-dash-text-secondary leading-[1.7]">{source.detail}</div>
-                    {source.source && <div className="mt-2 font-mono text-[10px]/[1.6] text-dash-text-faint break-all">{source.source}</div>}
+                    <div className="text-xs text-pretty break-keep text-dash-text-secondary leading-[1.7]"><KoreanText>{source.detail}</KoreanText></div>
+                    {source.source && <div className="mt-2 font-mono text-[10px]/[1.6] text-dash-text-faint [overflow-wrap:anywhere]"><KoreanText>{source.source}</KoreanText></div>}
                     {backrefs.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={`${source.label} 본문 복귀 링크`}>
-                        {backrefs.map((backref, backrefIndex) => (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="이 근거를 인용한 곳">
+                        {backrefs.map(({ anchorId, place }) => (
                           <a
-                            key={backref}
-                            href={`#${backref}`}
-                            aria-label={`${source.label}을 인용한 본문 ${backrefIndex + 1}로 돌아가기`}
-                            className="inline-flex min-h-6 items-center gap-1 px-1 py-1 font-mono text-[9px] text-dash-text-muted hover:text-emerald-600 dark:hover:text-emerald-400"
+                            key={anchorId}
+                            href={`#${anchorId}`}
+                            aria-label={`${place}${place.endsWith('글') ? '로' : '으로'} 돌아가기 (근거: ${source.label})`}
+                            className="inline-flex min-h-6 items-center gap-1 py-1 text-[10px] whitespace-nowrap text-dash-text-muted hover:text-emerald-600 dark:hover:text-emerald-400"
                           >
-                            <ArrowLeft className="w-2.5 h-2.5" /> 본문 {String(backrefIndex + 1).padStart(2, '0')}
+                            <ArrowLeft className="w-2.5 h-2.5" /> {place}
                           </a>
                         ))}
                       </div>
@@ -1157,7 +1156,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
           {related.length > 0 && (
             <section className="mt-20 pt-9 border-t border-dash-border">
               <div className="flex items-center gap-4 mb-6">
-                <h2 className="font-journal-serif text-xl text-dash-heading">같이 읽을 기록</h2>
+                <h2 className="font-journal-serif text-xl text-dash-heading">같이 읽을 글</h2>
                 <span className="h-px flex-1 bg-dash-border" aria-hidden="true" />
               </div>
               <div className="grid md:grid-cols-2 gap-4">

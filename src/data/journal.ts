@@ -21,7 +21,7 @@ export interface JournalSection {
   points?: string[]
   callout?: string
   calloutCitations?: string[]
-  benchmarkNarrative?: 'prompt-complexity-results' | 'runtime-incident' | 'runtime-policy' | 'runtime-results' | 'integrity-observation' | 'integrity-available-files' | 'integrity-qa-failed' | 'integrity-comparison' | 'integrity-decision' | 'perception-baseline' | 'perception-audio' | 'perception-sandbox' | 'perception-results' | 'perception-failure' | 'perception-decision' | 'success-expectation' | 'success-status' | 'success-workbook' | 'success-briefing' | 'success-interpretation' | 'success-decision'
+  benchmarkNarrative?: 'prompt-complexity-results' | 'runtime-incident' | 'runtime-policy' | 'runtime-results' | 'integrity-observation' | 'integrity-qa-failed' | 'integrity-comparison' | 'integrity-decision' | 'perception-baseline' | 'perception-audio' | 'perception-sandbox' | 'perception-results' | 'perception-decision' | 'success-expectation' | 'success-status' | 'success-workbook' | 'success-briefing' | 'success-interpretation' | 'success-decision'
 }
 
 /**
@@ -32,43 +32,23 @@ export interface JournalSection {
 export const journalTerms = {
   gdpval: {
     term: 'GDPval',
-    meaning: 'OpenAI가 공개한 실제 업무 과제 모음입니다. 공개된 과제는 220개이고, 9개 산업의 44개 직업에서 나왔습니다. 과제마다 업무 지시와 참고 파일이 있고, AI는 엑셀, 문서, 발표 자료 같은 결과 파일을 만들어 내야 합니다.',
+    meaning: 'OpenAI가 공개한 실제 업무 과제 모음입니다. 공개된 과제는 220개이고, 9개 산업의 44개 직업에서 나왔습니다. 과제마다 업무 지시가 있고, 125개에는 참고 파일도 딸려 있습니다. 대부분의 과제에서 AI는 엑셀, 문서, 발표 자료 같은 결과 파일을 만들어 내야 합니다.',
   },
   experiment: {
     term: '실험 번호 (exp003, exp026 …)',
-    meaning: '모델, 지시문, 실행 환경을 한 가지로 정해 놓고 과제를 처음부터 끝까지 돌린 실행 한 번에 붙인 이름입니다.',
+    meaning: '실험의 이름입니다. 모델과 지시문, 실행 방법을 정해 실험을 새로 만들 때마다 번호를 붙였습니다.',
   },
   successRate: {
     term: '성공률',
-    meaning: '우리 실행 프로그램이 "성공"으로 기록한 과제의 비율입니다. 결과물이 좋다는 뜻은 아닙니다.',
+    meaning: '우리 프로그램이 "성공"으로 적은 과제의 비율입니다. 코드가 오류 없이 끝나고 필요한 파일이 나오면 성공입니다. 2026년 5월 17일에 규칙을 바꾼 뒤로는 자체 점검 점수도 10점 만점에 5점 이상이어야 합니다. 어느 쪽이든 결과물이 좋다는 뜻은 아닙니다.',
   },
   selfQa: {
     term: '자체 점검 점수 (Self-QA)',
     meaning: '결과물을 만든 바로 그 모델에게 다시 보여 주고 10점 만점으로 매기게 한 점수입니다. 다른 사람이나 다른 모델이 채점한 점수가 아닙니다.',
   },
-  prompt: {
-    term: '프롬프트',
-    meaning: '모델에게 주는 업무 지시문입니다.',
-  },
-  subprocess: {
-    term: '직접 실행 (subprocess)',
-    meaning: '모델이 써 준 파이썬 코드를 우리 실행 서버에서 별도 프로그램으로 바로 돌리는 방식입니다.',
-  },
-  codeInterpreter: {
-    term: '코드 인터프리터 (code interpreter)',
-    meaning: 'Azure가 준비해 둔 실행 환경 안에서 모델이 코드를 돌리는 방식입니다. 환경은 Azure가 관리합니다.',
-  },
   sandbox: {
     term: '샌드박스 (sandbox)',
-    meaning: '필요한 도구를 미리 넣어 둔 격리된 실행 공간입니다. 이 프로젝트에서는 Docker 컨테이너로 만들었습니다.',
-  },
-  resumeRound: {
-    term: '재실행 회차 (resume round)',
-    meaning: '한 번 다 돌린 뒤에 끝내지 못한 과제만 모아 다시 돌리는 단계입니다.',
-  },
-  reasoning: {
-    term: '추론 강도 (reasoning effort)',
-    meaning: '모델이 답하기 전에 얼마나 오래 생각하게 할지 정하는 설정입니다.',
+    meaning: '모델이 쓴 코드를 돌리려고 우리가 만든 격리된 작업 공간입니다. 필요한 도구를 미리 넣어 두고 인터넷은 끊었습니다.',
   },
 } as const
 
@@ -205,12 +185,12 @@ export const journalArticles: JournalArticle[] = [
     background: {
       paragraphs: [
         '이 프로젝트는 사람이 하던 일을 AI가 얼마나 해내는지 알아보려고, GDPval이라는 업무 과제 220개를 여러 모델에게 시켜 보고 기록합니다. 전자제품 매장 직원들이 쓸 하루 업무 점검표를 만드는 일, 청바지 회사의 지역별 판매 실적을 발표 자료로 정리하는 일 같은 과제가 있습니다.',
-        '이 글은 2026년 2월 26일부터 28일 사이에 GPT-5.2-chat으로 돌린 실험 세 개를 비교합니다. 시킨 과제는 같고, 과제 뒤에 붙인 지시문이 다릅니다. 짧은 지시문(exp003), 결과물을 점검하라는 긴 지시문(exp004), 그것을 조금 고친 지시문(exp005)입니다. 모델이 파일을 만드는 코드를 써 내면, 그 코드가 오류 없이 끝나고 필요한 파일이 나왔을 때 성공으로 셌습니다. 내용이 좋은지는 따지지 않았습니다.',
-        '긴 지시문은 GDPval을 만든 연구진의 논문에 실린 것입니다. 논문에는 GPT-5에게 이 지시문을 줬더니, 평가자가 사람 전문가의 결과물보다 GPT-5의 결과물을 고른 비율이 5%포인트 올랐다고 적혀 있습니다. 다만 논문은 인터넷 요청을 열어 주고, 답을 네 개 만들어 가장 나은 것을 고르는 방법도 함께 썼습니다. 우리 실험에는 둘 다 없었습니다.',
+        '이 글은 2026년 2월 26일부터 28일 사이에 GPT-5.2-chat으로 돌린 실험 세 개를 비교합니다. 시킨 과제는 같고, 과제 뒤에 붙인 지시문(프롬프트)이 다릅니다. 짧은 지시문(exp003), 결과물을 점검하라는 긴 지시문(exp004), 그것을 조금 고친 지시문(exp005)입니다. 모델이 파일을 만드는 코드를 써 주면, 우리는 GitHub에서 빌려 쓰는 서버(이 글에서는 "우리 서버")에서 그 코드를 돌립니다. 코드가 오류 없이 끝나고 필요한 파일이 나오면 성공으로 셌고, 내용이 좋은지는 따지지 않았습니다.',
+        '긴 지시문은 GDPval을 만든 연구진의 논문에 실린 것입니다. 논문에는 GPT-5에게 이 지시문을 줬더니, 평가자가 사람 전문가의 결과물보다 GPT-5의 결과물을 고른 비율이 5%포인트 올랐다고 적혀 있습니다. 다만 논문에서는 모델이 인터넷에서 자료를 가져올 수 있게 해 주고, 답을 네 개 만들어 가장 나은 것을 고르는 방법도 함께 썼습니다. 우리는 둘 다 하지 않았습니다.',
       ],
-      terms: ['gdpval', 'selfQa'],
+      terms: ['gdpval'],
     },
-    thesis: '논문에 실린 긴 지시문을 붙이자 성공한 과제가 220개 중 211개에서 200개로 줄었습니다. 늘어난 실패는 대부분 지시문이 시킨 일이 우리 실행 방식과 맞지 않아 생겼고, 결과물이 더 좋아졌는지는 재지 않아서 모릅니다.',
+    thesis: '논문에 실린 긴 지시문을 붙이자 성공한 과제가 220개 중 211개에서 200개로 줄었는데, 늘어난 실패는 대부분 지시문이 시킨 일이 우리 실행 방식과 맞지 않아 생겼습니다. 긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다.',
     thesisCitations: ['exp003-report', 'exp004-report'],
     publishedAt: '2026-07-16',
     revisedAt: '2026-12-22',
@@ -233,20 +213,18 @@ export const journalArticles: JournalArticle[] = [
       primary: { label: '그 밖의 실패', unit: '개', color: '#2563eb' },
       secondary: { label: '긴 지시문이 시킨 일을 하다 난 실패', unit: '개', color: '#b45309' },
       data: [],
-      caveat: '긴 지시문이 시킨 일은 LibreOffice라는 프로그램으로 PDF를 만들고, 답 끝에 자신감 숫자를 적고, 페이지 수를 검사하는 것입니다. 실패한 과제는 exp003과 exp004에서 두 번까지, exp005에서 한 번만 다시 돌렸습니다.',
+      caveat: '"긴 지시문이 시킨 일을 하다 난 실패"로 센 것은 세 가지입니다. LibreOffice라는 문서 프로그램으로 PDF를 만들다가 멈춘 것, 얼마나 자신 있는지 답 끝에 적을 숫자를 코드 안에 적어서 멈춘 것, 페이지 수를 검사하다가 멈춘 것입니다. 실패한 과제는 exp003과 exp004에서 두 번까지, exp005에서 한 번만 다시 돌렸습니다.',
     },
     sections: [
       {
         label: '실험',
         heading: '같은 과제에 지시문을 바꿔 붙였습니다',
         paragraphs: [
-          '모델은 엑셀이나 PDF를 직접 만들지 못합니다. 파일을 만드는 파이썬 코드를 써 주면, 우리가 GitHub에서 빌려 쓰는 서버(이 글에서는 "우리 서버")로 그 코드를 돌려 결과 파일을 얻습니다.',
-          '짧은 지시문은 영어 108단어입니다. 설명만 하지 말고 실제 파일을 만들고, 참고 파일부터 살피고, 무엇을 만들었는지 짧게 적으라는 내용입니다.',
-          '긴 지시문은 여기에 논문의 지시문을 더한 것으로, 883단어라 여덟 배쯤 깁니다. PDF는 LibreOffice라는 문서 프로그램으로 만들고, 제출하기 전에 다섯 단계 점검을 반드시 하라고 합니다. 결과물을 이미지로 바꿔 글자가 잘리거나 겹친 곳이 없는지 보라는 식입니다. 답의 맨 끝에는 얼마나 자신 있는지를 0부터 100 사이 숫자로 적으라고도 합니다.',
+          '짧은 지시문은 영어 108단어입니다. 설명만 하지 말고 실제 파일을 만들고, 무엇을 만들었는지 짧게 적으라는 내용입니다.',
+          '긴 지시문은 여기에 논문의 지시문을 더한 것으로, 883단어라 여덟 배쯤 깁니다. PDF는 LibreOffice로 만들고, 제출하기 전에 다섯 단계 점검을 반드시 하라고 합니다. 결과물을 이미지로 바꿔 글자가 잘리거나 겹친 곳이 없는지 보라는 식입니다. 답의 맨 끝에는 얼마나 자신 있는지를 0부터 100 사이 숫자로 적으라고도 합니다.',
           'exp005에서는 이미지를 보라는 두 번째 단계를 고쳤습니다. 우리 방식에서는 모델이 이미지를 볼 수 없어서, 이미지의 크기와 색을 프로그램으로 검사하라고 바꿨습니다. 이때 서버에 LibreOffice도 설치했고, 실패한 과제를 다시 돌리는 횟수는 두 번에서 한 번으로 줄였습니다.',
         ],
         paragraphCitations: [
-          ['run-server', 'run-once-code'],
           ['exp003-config'],
           ['exp004-config', 'paper-prompt'],
           ['exp005-config', 'libreoffice-added'],
@@ -270,17 +248,15 @@ export const journalArticles: JournalArticle[] = [
         paragraphs: [
           '하나는 서버에 없는 프로그램입니다. 긴 지시문은 PDF를 반드시 LibreOffice로 만들라고 하는데, exp004를 돌릴 때 우리 서버에는 이 프로그램이 없었습니다. 실패한 20개 가운데 7개가 여기서 멈췄습니다. 앞에서 예로 든 점검표와 발표 자료를 포함해 모두 결과물을 PDF로 내야 하는 과제였습니다.',
           '다른 하나는 답 끝에 적으라고 한 자신감 숫자입니다. 모델이 이 숫자를 코드 안에 적는 바람에, 서버가 "CONFIDENCE[85]" 같은 줄을 명령으로 읽고 멈췄습니다. exp004를 먼저 돌렸을 때는 실패한 29개 가운데 13개, 두 번째에는 20개 가운데 2개가 이렇게 끝났습니다.',
-          'LibreOffice를 설치한 exp005에서는 앞의 7개가 모두 성공했습니다. 하지만 이번에는 실패한 21개 가운데 7개가 자신감 숫자 때문에 멈췄습니다. 이렇게 멈춘 14개는 모두 짧은 지시문으로는 성공했던 과제입니다.',
-          '다섯 단계 점검도 논문에서처럼 돌아가지 않았습니다. 논문은 결과물이 나아진 이유 가운데 하나로 모델이 결과물을 이미지로 열어 확인한 것을 꼽습니다. 우리 방식에서는 모델이 코드를 한 번에 다 써서 넘긴 뒤에야 서버가 돌리기 때문에, 결과를 보고 고칠 기회가 없습니다.',
-          'exp005에서 유언장을 쓰는 과제가 그랬습니다. 모델은 "페이지 수가 범위를 벗어나면 멈춘다"는 검사를 코드에 넣었고, 오류 내용을 알려 주고 한 번 다시 돌린 뒤에도 이 검사에 걸려 실패로 끝났습니다.',
+          'LibreOffice를 설치한 exp005에서는 앞의 7개가 모두 성공했습니다. 하지만 이번에는 실패한 21개 가운데 7개가 자신감 숫자 때문에 멈췄습니다. 이 7개와 앞의 7개는 모두 짧은 지시문으로는 성공했던 과제입니다.',
+          '다섯 단계 점검도 논문에서처럼 돌아가지 않았습니다. 논문은 결과물이 나아진 이유 가운데 하나로 모델이 결과물을 이미지로 열어 확인한 것을 꼽습니다. 우리 방식에서는 모델이 코드를 한 번에 다 써서 넘긴 뒤에야 서버가 돌리기 때문에, 결과를 보고 고칠 기회가 없습니다. exp005에서 유언장을 쓰는 과제는 모델이 코드에 넣은 "페이지 수가 범위를 벗어나면 멈춘다"는 검사에 걸렸고, 오류 내용을 알려 주고 다시 돌려도 실패했습니다.',
           '나머지는 대부분 짧은 지시문에서도 나오던 실수입니다. 엑셀의 열 이름을 잘못 짐작하거나 코드의 따옴표를 닫지 않은 경우입니다. 이런 실수까지 긴 지시문 때문에 늘었는지는 알 수 없습니다.',
         ],
         paragraphCitations: [
-          ['exp004-report', 'libreoffice-added', 'gdpval-tasks'],
+          ['exp004-report', 'run-server', 'libreoffice-added', 'gdpval-tasks'],
           ['exp004-first-errors', 'exp004-report'],
           ['exp005-report', 'exp003-report'],
-          ['paper-effect', 'run-once-code'],
-          ['exp005-report', 'step2-code'],
+          ['paper-effect', 'run-once-code', 'exp005-report', 'step2-code'],
           ['exp003-report', 'exp004-report'],
         ],
       },
@@ -290,14 +266,14 @@ export const journalArticles: JournalArticle[] = [
         paragraphs: [
           'exp003과 exp004 사이에 우리가 바꾼 것은 지시문뿐입니다. 모델 이름, 프로그램, 다시 돌리는 횟수는 같았습니다. 그래서 이 모델을 우리 방식으로 돌릴 때 논문의 지시문을 그대로 붙이자 실패가 늘었다고 말할 수 있습니다.',
           '하지만 긴 지시문이 늘 나쁘다고 말할 수는 없습니다. 다른 모델이나 다른 실행 환경에서는 결과가 다를 수 있습니다. exp005는 지시문, LibreOffice, 다시 돌리는 횟수가 한꺼번에 바뀌어서 무엇이 얼마나 영향을 줬는지 가려낼 수 없습니다.',
-          '결과물이 좋아졌는지도 모릅니다. 2026년 12월 현재 세 실험 가운데 다른 모델이 채점표로 따로 채점한 것은 exp003뿐입니다. 이 실험의 성공률은 95.9%, 결과물 220개를 채점한 점수는 평균 57.3%입니다. 성공했다고 결과물까지 좋은 것은 아닙니다.',
+          '결과물이 좋아졌는지도 모릅니다. 2026년 12월 현재 세 실험 가운데 다른 모델이 채점표로 따로 채점한 것은 exp003뿐입니다. 이 실험은 220개 중 211개가 성공했지만(95.9%), 220개 과제를 모두 채점한 점수는 평균 57.3%입니다. 실패한 9개는 0점으로 들어 있습니다. 성공했다고 결과물까지 좋은 것은 아닙니다.',
         ],
         paragraphCitations: [
           ['same-program'],
           ['exp005-config', 'libreoffice-added'],
           ['grades-folder', 'exp003-grade'],
         ],
-        callout: '같은 비교를 Azure가 관리하는 환경에서도 하려고 exp001과 exp002를 준비했지만, 남아 있는 결과가 없어서 이 글에서는 다루지 않았습니다.',
+        callout: 'Azure가 관리하는 환경에서도 같은 비교를 하려고 exp001과 exp002를 준비했지만, 그 결과가 남아 있지 않아 이 글에서는 다루지 않았습니다.',
         calloutCitations: ['exp001-config', 'exp002-config'],
       },
       {
@@ -327,29 +303,15 @@ export const journalArticles: JournalArticle[] = [
     evidence: [
       {
         id: 'exp003-report',
-        label: 'exp003 결과 보고서',
+        label: 'exp003 보고서',
         detail: '짧은 지시문으로 돌린 결과입니다. 과제별 성공 여부와 점수, 실패한 9개의 이유가 있습니다.',
         href: `${REPO}/batch-runner/results/exp003_GPT52Chat_baseline_runner_exec/report/report.md`,
       },
       {
         id: 'exp004-report',
-        label: 'exp004 결과 보고서',
+        label: 'exp004 보고서',
         detail: '긴 지시문으로 두 번째 돌린 결과입니다. 실패 분석(Failure Analysis)에 LibreOffice를 찾지 못해 멈춘 과제 7개의 번호가 있습니다.',
         href: `${REPO}/batch-runner/results/exp004_GPT52Chat_elicit_runner_exec/report/report.md`,
-      },
-      {
-        id: 'run-server',
-        label: '실행 설정 파일',
-        detail: 'exp004를 돌릴 때의 설정입니다. GitHub이 빌려주는 서버(ubuntu-latest)에서 돌리도록 적은 줄이 있습니다.',
-        source: 'batch-run.yml@83d206d · L31',
-        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/83d206db875e5db1ead4c89de7f66d265a560108/.github/workflows/batch-run.yml#L31',
-      },
-      {
-        id: 'run-once-code',
-        label: '모델의 코드를 한 번 돌리는 부분',
-        detail: 'exp004를 돌릴 때의 프로그램입니다. 모델의 답을 한 번 받아 코드를 꺼내고 그대로 돌립니다. 답의 길이를 4,000토큰으로 묶은 줄도 여기에 있습니다.',
-        source: 'subprocess_runner.py@83d206d · L92-L131',
-        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/83d206db875e5db1ead4c89de7f66d265a560108/batch-runner/core/subprocess_runner.py#L92-L131',
       },
       {
         id: 'exp003-config',
@@ -387,7 +349,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp005-report',
-        label: 'exp005 결과 보고서',
+        label: 'exp005 보고서',
         detail: '고친 긴 지시문으로 돌린 결과입니다. 실패 분석에 자신감 숫자가 코드에 섞여 멈춘 과제 7개의 번호가 있습니다.',
         href: `${REPO}/batch-runner/results/exp005_GPT52Chat_elicit_v2_runner_exec/report/report.md`,
       },
@@ -403,6 +365,13 @@ export const journalArticles: JournalArticle[] = [
         label: '대시보드의 실험 목록',
         detail: '실험별 성공 수, 성공률, 자체 점검 점수(QA Score)가 한 표(Leaderboard)에 있습니다. 이 글에 나온 실험은 날짜가 일러서 표의 뒤쪽 장에 있습니다.',
         href: 'https://hyeonsangjeon.github.io/gdpval-realworks/',
+      },
+      {
+        id: 'run-server',
+        label: '실행 설정 파일',
+        detail: 'exp004를 돌릴 때의 설정입니다. GitHub가 빌려주는 서버(ubuntu-latest)에서 돌리도록 적은 줄이 있습니다.',
+        source: 'batch-run.yml@83d206d · L31',
+        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/83d206db875e5db1ead4c89de7f66d265a560108/.github/workflows/batch-run.yml#L31',
       },
       {
         id: 'gdpval-tasks',
@@ -424,6 +393,13 @@ export const journalArticles: JournalArticle[] = [
         href: 'https://arxiv.org/html/2510.04374#S3.SS4',
       },
       {
+        id: 'run-once-code',
+        label: '모델의 코드를 한 번 돌리는 부분',
+        detail: 'exp004를 돌릴 때의 프로그램입니다. 모델의 답을 한 번 받아 코드를 꺼내고 그대로 돌립니다. 답의 길이를 4,000토큰으로 묶은 줄도 여기에 있습니다.',
+        source: 'subprocess_runner.py@83d206d · L92-L131',
+        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/83d206db875e5db1ead4c89de7f66d265a560108/batch-runner/core/subprocess_runner.py#L92-L131',
+      },
+      {
         id: 'step2-code',
         label: '성공을 정하고 다시 돌리는 프로그램',
         detail: '오류 없이 끝났는지, 필요한 파일이 나왔는지 보고 성공을 정하는 부분입니다. 실패한 과제를 다시 돌릴 때 오류 내용을 넘기는 줄은 1163번째입니다.',
@@ -439,14 +415,14 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'grades-folder',
-        label: '따로 채점한 결과가 모인 폴더',
+        label: '따로 채점한 결과를 모아 둔 폴더',
         detail: '대부분의 파일 이름이 채점한 실험의 번호로 시작합니다. 세 실험 가운데 여기에 있는 것은 exp003뿐입니다.',
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/tree/main/data/grades',
       },
       {
         id: 'exp003-grade',
         label: 'exp003을 따로 채점한 결과',
-        detail: '2026년 8월에 GPT-5.6 Sol이 220개 결과물을 채점표로 채점한 기록입니다. 평균 점수 57.3%가 맨 위에 있습니다.',
+        detail: '2026년 8월에 GPT-5.6 Sol이 220개 과제를 모두 채점표로 채점한 기록입니다. 평균 점수 57.3%가 맨 위에 있습니다.',
         href: `${REPO}/data/grades/grade__3e5a32b2733a3602c739ab81f6309a5d8fde44b2451406abda87c1d09e30a134.analysis.md`,
       },
       {
@@ -469,7 +445,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp006-report',
-        label: 'exp006 결과 보고서',
+        label: 'exp006 보고서',
         detail: '줄인 점검으로 돌린 결과입니다. 실패한 17개의 이유가 있습니다.',
         href: `${REPO}/batch-runner/results/exp006_GPT52Chat_token16k_lite_elicit/report/report.md`,
       },
@@ -482,7 +458,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp007-report',
-        label: 'exp007 결과 보고서',
+        label: 'exp007 보고서',
         detail: '자신감 숫자를 지우게 한 뒤의 결과입니다. 실패한 11개의 이유가 있고, 그 숫자 때문에 멈춘 과제는 없습니다.',
         href: `${REPO}/batch-runner/results/exp007_GPT52Chat_token16k_elicit_v2/report/report.md`,
       },
@@ -499,13 +475,13 @@ export const journalArticles: JournalArticle[] = [
     dek: 'AI에게 업무 과제 220개를 차례로 시키면 몇 시간씩 걸립니다. 2026년 5월에는 그렇게 돌리던 실험이 시간 한도에 걸려 5시간 반 만에 강제로 꺼졌고, 처음부터 다시 돌려야 했습니다. 이 글은 그날 이어서 돌리지 못한 까닭과, 고친 뒤에 돌린 실험 두 개의 결과를 다룹니다.',
     background: {
       paragraphs: [
-        '이 프로젝트는 OpenAI가 공개한 실제 업무 과제 220개(GDPval)를 여러 AI 모델에게 시켜 보고 그 결과를 기록합니다. 모델이 코드를 쓰면 우리 프로그램이 그 코드를 실행해 엑셀, 문서, 영상 같은 결과 파일을 얻고, 같은 모델에게 결과물을 보여 주며 10점 만점으로 점수를 매기게 합니다. 이것이 자체 점검입니다. 220개를 한 바퀴 돌고 나면 실패한 과제만 모아 다시 돌립니다. 오류가 난 과제가 실패한 과제이고, 5월부터는 자체 점검에서 5점을 못 받은 과제도 여기에 넣습니다.',
+        '이 프로젝트는 OpenAI가 공개한 실제 업무 과제 220개(GDPval)를 여러 AI 모델에게 시켜 보고 그 결과를 기록합니다. 모델이 코드를 쓰면 우리 프로그램이 그 코드를 실행해 엑셀, 문서, 영상 같은 결과 파일을 얻고, 같은 모델에게 결과물을 보여 주며 10점 만점으로 점수를 매기게 합니다. 이것이 자체 점검입니다. 220개를 한 바퀴 돌고 나면 실패한 과제만 모아 다시 돌립니다. 우리는 오류가 난 과제를 실패로 보고, 5월부터는 자체 점검 점수가 5점보다 낮은 과제도 실패로 봅니다.',
         '실험은 GitHub가 빌려주는 서버에서 돌립니다. GitHub Actions라는 서비스입니다. 서버를 한 번 빌려서 돌리는 것을 이 글에서는 "실행 한 번"이라고 부르겠습니다. 실행 한 번은 360분, 곧 6시간을 넘길 수 없고, 그 안에서 과제를 돌리는 시간에는 더 짧은 한도를 따로 걸어 두었습니다. 그래서 오래 걸리는 실험 하나를 끝내려면 실행이 여러 번 필요합니다.',
-        '이 글에는 220개를 모두 돌린 실험 네 개가 나옵니다. 3월의 exp008과 exp010은 GPT-5.2-chat으로 돌렸고, 각각 실행 한 번 안에 끝나서 시간 한도에 걸린 적이 없습니다. 5월의 exp025는 GPT-5.4로 돌렸고, 강제로 꺼진 것이 이 실험입니다. 7월의 exp026도 GPT-5.4로 돌렸지만, 모델이 쓴 코드를 샌드박스(필요한 도구를 미리 넣어 둔 격리된 실행 공간)에서 실행했고 도구 설명서와 영상 분석도 더했습니다.',
+        '이 글에는 220개를 모두 돌린 실험 네 개가 나옵니다. 3월의 exp008과 exp010은 GPT-5.2-chat으로 돌렸고, 각각 실행 한 번 안에 끝나서 시간 한도에 걸린 적이 없습니다. 5월의 exp025는 GPT-5.4로 돌렸고, 강제로 꺼진 것이 이 실험입니다. 7월의 exp026도 GPT-5.4로 돌렸지만, 모델이 쓴 코드를 샌드박스(필요한 도구를 미리 넣어 둔 격리된 작업 공간)에서 실행했습니다. 모델에게 도구 설명서를 주고, 영상의 내용을 먼저 글로 적어 넘기는 단계도 더했습니다.',
       ],
       terms: [],
     },
-    thesis: '실패한 과제를 다시 돌릴 때도 시간을 확인하도록 고친 뒤, 이 글의 두 실험(exp025, exp026)은 실행을 이어 가며 과제 220개를 끝까지 돌았습니다. 그래도 exp026에서는 여러 번 다시 돌리고도 20개가 끝내 성공하지 못했습니다.',
+    thesis: '실패한 과제를 다시 돌릴 때도 시간을 확인하도록 고친 뒤, 이 글의 두 실험(exp025, exp026)은 실행을 이어 가며 과제 220개를 끝까지 돌았습니다. 그래도 exp025에서는 39개, exp026에서는 20개가 여러 번 다시 돌리고도 끝내 성공하지 못했습니다.',
     thesisCitations: ['changelog', 'exp025-report', 'exp026-self-report'],
     publishedAt: '2026-07-15',
     revisedAt: '2026-12-22',
@@ -542,7 +518,7 @@ export const journalArticles: JournalArticle[] = [
         points: [
           '과제가 하나 끝날 때마다 결과를 파일에 적습니다.',
           '시간이 다 되기 전에 스스로 멈추고, 남은 과제를 표시해 둡니다.',
-          '남은 과제가 있으면 그때까지의 결과를 외부 저장소에 올리고 다음 실행을 시작시킵니다.',
+          '남은 과제가 있으면 그때까지의 결과를 외부 저장소(Hugging Face)에 올리고 다음 실행을 시작시킵니다.',
           '다음 실행은 성공한 과제를 건너뛰고, 남은 과제와 실패한 과제를 돌립니다.',
         ],
         benchmarkNarrative: 'runtime-incident',
@@ -574,7 +550,7 @@ export const journalArticles: JournalArticle[] = [
         label: '정리',
         heading: '시간 한도는 결과까지 바꿀 수 있습니다',
         paragraphs: [
-          '이번에는 220개를 모두 채웠으니 빠진 과제가 없습니다. 하지만 과제는 정해진 순서대로 하나씩 돌기 때문에, 한 바퀴를 다 돌기 전에 꺼진 실험을 그대로 셌다면 뒤쪽 과제가 통째로 빠졌을 것입니다. 오래 걸리는 분야의 과제가 더 많이 빠질 수도 있습니다. exp026에서 영상 제작이나 언론 같은 정보 산업 과제는 평균 144초, 제조업 과제는 평균 79초가 걸렸습니다.',
+          '이번에는 220개를 모두 채웠으니 빠진 과제가 없습니다. 하지만 과제는 정해진 순서대로 하나씩 돌기 때문에, 한 바퀴를 다 돌기 전에 꺼진 실험의 결과를 그대로 썼다면 뒤쪽 과제가 통째로 빠졌을 것입니다. 오래 걸리는 분야의 과제가 더 많이 빠질 수도 있습니다. exp026에서 영상 제작이나 언론 같은 정보 산업 과제는 평균 144초, 제조업 과제는 평균 79초가 걸렸습니다.',
           '이 글에서 확인한 것은 네 실험이 모두 220개를 끝까지 돌았다는 것입니다. "성공"은 우리 프로그램이 남긴 기록이고, 결과물이 좋다는 뜻은 아닙니다. 다른 모델이 채점표로 따로 채점한 결과는 네 실험 모두 아직 없습니다(2026년 12월 22일 기준).',
         ],
         paragraphCitations: [['exp025-report', 'exp026-self-report', 'exp026-times'], ['grades-folder']],
@@ -601,7 +577,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'github-limits',
-        label: 'GitHub의 실행 시간 제한 안내',
+        label: 'GitHub의 실행 시간 한도 안내',
         detail: '영어 문서입니다. 한 번에 돌릴 수 있는 시간이 GitHub가 빌려주는 서버는 최대 6시간, 직접 마련한 서버는 최대 5일이고, 요청해도 늘려 주지 않는다고 적혀 있습니다.',
         source: 'docs.github.com · Actions limits',
         href: 'https://docs.github.com/en/actions/reference/limits',
@@ -609,7 +585,7 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'relay-start',
         label: '이어 돌리기를 처음 넣은 코드 (3월 5일)',
-        detail: '제한 시간 전에 멈추고, 중간 결과를 올리고, 다음 실행을 시작시키는 기능이 이때 들어갔습니다.',
+        detail: '시간 한도 전에 멈추고, 중간 결과를 올리고, 다음 실행을 시작시키는 기능이 이때 들어갔습니다.',
         source: 'commit b78c857 · 2026-03-05',
         href: `${RUNTIME_COMMIT}/b78c857f8c66e0fc2e5babe869ab6be75b5baea4`,
       },
@@ -632,7 +608,7 @@ export const journalArticles: JournalArticle[] = [
         label: 'exp026 보고서의 시간 기록',
         detail: '산업별 평균 시간과 과제마다 걸린 시간이 나옵니다. 모델이 코드를 쓰고 그 코드가 실행되는 동안만 잰 값입니다. 본문의 영화 합성 과제는 135번입니다.',
         source: `report.md@${RUNTIME_SOURCE_SHA.slice(0, 7)} · L68-L305`,
-        href: `${RUNTIME_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L68-L305`,
+        href: `${RUNTIME_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#sector-breakdown`,
       },
       {
         id: 'gdpval-tasks',
@@ -665,14 +641,14 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'exp026-handover',
         label: 'exp026이 중간 결과를 올린 기록',
-        detail: '중간 결과(_checkpoint/progress.json)를 일곱 번 올리고 최종 결과를 올렸습니다. 첫 번째 파일에는 돌려 본 166개 가운데 100개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일 파일에 114개, 13일 파일에 194개입니다. 두 날짜 사이에 비어 있는 이틀도 보입니다.',
+        detail: '중간 결과(_checkpoint/progress.json)를 일곱 번 올리고 최종 결과를 올렸습니다. 첫 번째 파일에는 돌려 본 166개 가운데 100개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일에 마지막으로 올린 파일에 114개, 13일에 올린 파일에 194개입니다. 두 날짜 사이에 비어 있는 이틀도 보입니다.',
         source: 'HyeonSang/exp026_sandbox_skills_multimodal · commits',
         href: `${HF_EXP026}/commits/main`,
       },
       {
         id: 'relay-limit',
         label: '샌드박스 오류를 고치고 이어 돌리기 한도를 늘린 코드 (7월 13일)',
-        detail: '샌드박스의 임시 파일을 지우지 못하던 권한 오류를 고쳤습니다. 같은 커밋에서 이어 돌리는 횟수(relay_max_runs)를 5에서 10으로 바꾸고, 여섯 번째는 사람이 시작해야 한다고 적었습니다.',
+        detail: '샌드박스의 임시 파일을 지우지 못하던 권한 오류를 고쳤습니다. 같은 커밋에서 이어 돌리는 횟수(relay_max_runs)를 5에서 10으로 바꾸고, 여섯 번째 이어 돌리기(일곱 번째 실행)는 사람이 시작해야 한다고 적었습니다.',
         source: 'commit 8d5631b · 2026-07-13',
         href: `${RUNTIME_COMMIT}/8d5631bd4a0497ecf15c4d7cf2aabad69206fb86`,
       },
@@ -681,7 +657,7 @@ export const journalArticles: JournalArticle[] = [
         label: 'exp026 보고서의 실패 분석',
         detail: '성공하지 못한 과제들의 까닭을 모델이 정리한 부분입니다. 둘째 문단에, 점검에서 떨어진 과제 대부분이 인터넷 자료가 필요한 과제였다고 적혀 있습니다. 과제마다 남은 지적은 같은 보고서의 QA Issues에 있습니다.',
         source: `report.md@${RUNTIME_SOURCE_SHA.slice(0, 7)} · L1546-L1554`,
-        href: `${RUNTIME_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L1546-L1554`,
+        href: `${RUNTIME_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#failure-analysis`,
       },
       {
         id: 'sandbox-network',
@@ -701,16 +677,16 @@ export const journalArticles: JournalArticle[] = [
   },
   {
     ...journalCatalog['honest-pipeline-lower-score'],
-    dek: 'AI에게 업무 과제 220개를 같은 설정으로 두 번 맡겼더니, "성공"으로 기록된 과제가 3월의 211개에서 5월의 181개로 줄었습니다. 그런데 그 사이에 우리는 AI가 스스로 낮은 점수를 준 결과물까지 "성공"으로 적던 문제를 고쳤습니다. 줄어든 숫자를 어떻게 읽어야 하는지 적었습니다.',
+    dek: 'AI에게 업무 과제 220개를 같은 설정으로 두 번 맡겼더니, "성공"으로 기록된 과제가 3월의 211개에서 5월의 181개로 줄었습니다. 그런데 그사이에 우리는 AI가 스스로 낮은 점수를 준 결과물까지 "성공"으로 적던 문제를 고쳤습니다. 줄어든 숫자를 어떻게 읽어야 하는지 적었습니다.',
     background: {
       paragraphs: [
-        '이 프로젝트는 OpenAI가 공개한 실제 업무 과제 220개(GDPval)를 여러 AI 모델에게 시켜 보고 그 결과를 기록합니다. 모델이 코드를 쓰면 우리 프로그램이 그 코드를 실행해 엑셀이나 문서 같은 결과 파일을 얻습니다. 그다음 같은 모델에게 결과물을 보여 주고 점수를 매기게 합니다. 이 자체 점검의 합격선은 10점 만점에 5점입니다.',
-        '이 글은 3월에 돌린 실험(exp013)과 5월에 돌린 실험(exp025)을 비교합니다. 둘 다 GPT-5.4에게 220개를 모두 맡겼고, 설정 파일에 적은 지시문과 점검 기준도 똑같습니다. 글에 나오는 숫자는 실험이 끝날 때 프로그램이 만든 보고서에서 가져왔습니다.',
-        '같은 설정으로 다시 돌린 것은 그 사이에 프로그램을 고쳤기 때문입니다. 3월의 프로그램은 모델이 스스로 5점 미만을 준 결과물도 "성공"으로 적고 있었습니다. 5월 17일에 이 문제를 고친 뒤, 숫자가 어떻게 달라지는지 보려고 한 번 더 돌렸습니다.',
+        '이 프로젝트는 OpenAI가 공개한 실제 업무 과제 220개(GDPval)를 여러 AI 모델에게 시켜 보고 그 결과를 기록합니다. 모델이 코드를 쓰면 우리 프로그램이 그 코드를 실행해 엑셀이나 문서 같은 결과 파일을 얻습니다. 그다음 같은 모델에게 결과물을 보여 주고 점수를 매기게 합니다. 이 자체 점검의 기준 점수는 10점 만점에 5점입니다.',
+        '이 글은 3월에 돌린 실험(exp013, 보고서 날짜 3월 27일)과 5월에 돌린 실험(exp025, 보고서 날짜 5월 20일)을 비교합니다. 둘 다 GPT-5.4에게 220개를 모두 맡겼고, 설정 파일에 적은 지시문과 점검 기준도 똑같습니다. 글에 나오는 숫자는 실험이 끝난 뒤 프로그램이 만들어 저장소에 넣어 둔 보고서에서 가져왔습니다.',
+        '같은 설정으로 다시 돌린 것은 그사이에 프로그램을 고쳤기 때문입니다. 3월의 프로그램은 모델이 스스로 5점 미만을 준 결과물도 "성공"으로 적고 있었습니다. 5월 17일에 이 문제를 고친 뒤, 숫자가 어떻게 달라지는지 보려고 한 번 더 돌렸습니다.',
       ],
       terms: ['successRate', 'selfQa'],
     },
-    thesis: '3월의 "성공" 211개에는 자체 점검에서 합격선에 못 미친 과제가 47개 들어 있었고, 5월의 181개에는 하나도 없습니다. 적는 규칙이 달라졌고 실행 당시의 정보도 다 남아 있지 않아서, 성공이 줄어든 까닭이 모델인지 프로그램을 고친 것인지는 이 기록만으로 말할 수 없습니다.',
+    thesis: '3월의 "성공" 211개에는 자체 점검에서 기준 점수에 못 미친 과제가 47개 들어 있었고, 5월의 181개에는 하나도 없습니다. 적는 규칙이 달라졌고 실행 당시의 정보도 다 남아 있지 않아서, 성공이 줄어든 까닭이 모델인지 프로그램을 고친 것인지는 이 기록만으로 말할 수 없습니다.',
     thesisCitations: ['exp013-tasks', 'exp025-tasks', 'measurement-contract'],
     publishedAt: '2026-07-15',
     revisedAt: '2026-12-22',
@@ -723,7 +699,7 @@ export const journalArticles: JournalArticle[] = [
       kind: 'visual',
       variant: 'integrity',
       alt: '3월의 exp013과 5월의 exp025에서 과제 220개가 각각 어떻게 기록됐는지 나란히 보여 주는 막대 그림',
-      caption: '막대 하나가 과제 전체이고, 노란 부분은 자체 점검에서 합격선을 못 넘은 과제입니다.',
+      caption: '막대 하나가 과제 전체이고, 노란 부분은 모델 스스로 5점 미만을 준 과제입니다.',
     },
     sections: [
       {
@@ -776,19 +752,19 @@ export const journalArticles: JournalArticle[] = [
         label: 'exp013 과제별 결과표',
         detail: '과제 220개의 상태와 자체 점검 점수가 한 줄에 하나씩 나옵니다. "성공"으로 적힌 211줄 가운데 47줄이 5점 미만입니다. 본문의 논문 과제는 6번입니다.',
         source: `report.md@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L82-L305`,
-        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp013_GPT54_reasoning_high/report/report.md#L82-L305`,
+        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp013_GPT54_reasoning_high/report/report.md#task-results`,
       },
       {
         id: 'exp025-tasks',
         label: 'exp025 과제별 결과표',
         detail: '같은 표의 5월 결과입니다. "성공" 181줄에는 5점 미만이 없고, "점검 탈락"(qa_failed)이 22줄 있습니다. 이 22개는 보고서 첫머리의 요약에는 나오지 않습니다. 논문 과제는 여기서도 6번입니다.',
         source: `report.md@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L80-L303`,
-        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp025_GPT54_high_postfix/report/report.md#L80-L303`,
+        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp025_GPT54_high_postfix/report/report.md#task-results`,
       },
       {
         id: 'measurement-contract',
         label: '이 비교에 대해 우리가 적어 둔 메모',
-        detail: '두 실험의 성공률이 다르고 그 사이에 적는 규칙도 바뀌었다는 것, 실행 당시의 프로그램과 과제 데이터, 모델의 세부 버전과 서버 환경이 남아 있지 않아 원인을 말하지 않기로 한 것이 적혀 있습니다.',
+        detail: '두 실험의 성공률이 다르고, 그사이에 적는 규칙도 바뀌었다고 적혀 있습니다. 실행 당시의 프로그램과 과제 데이터, 모델의 세부 버전, 서버 환경이 남아 있지 않아서 원인은 말하지 않기로 했다는 내용도 있습니다.',
         source: `integrity-incidents.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L1-L46`,
         href: `${INTEGRITY_SOURCE}/data/notes/integrity-incidents.yaml#L1-L46`,
       },
@@ -809,14 +785,14 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'qa-failed-before',
         label: '고치기 전: 점수가 모자라도 "성공"으로 두던 코드',
-        detail: '자체 점검에서 합격선에 못 미친 결과를, 상태를 바꾸지 않고 그대로 내보냅니다. 화면에 "saving as success"라고 적는 줄도 보입니다.',
+        detail: '자체 점검에서 기준 점수에 못 미친 결과를, 상태를 바꾸지 않고 그대로 내보냅니다. 화면에 "saving as success"라고 적는 줄도 보입니다.',
         source: 'step2_run_inference.py@2b41c06 · L1146-L1158',
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${INTEGRITY_PARENT}/batch-runner/step2_run_inference.py#L1146-L1158`,
       },
       {
         id: 'exp013-config',
         label: 'exp013 설정 파일',
-        detail: '모델과 지시문, 자체 점검의 합격선(min_score: 5), 실행 시간과 다시 돌리는 횟수가 적혀 있습니다. 모델의 답을 고정하는 값(seed)은 비어 있습니다.',
+        detail: '모델과 지시문, 자체 점검의 기준 점수(min_score: 5), 코드 실행에 쓸 수 있는 시간의 한도와 다시 돌리는 횟수가 적혀 있습니다. 모델의 답을 고정하는 값(seed)은 비어 있습니다.',
         source: `exp013_GPT54_reasoning_high.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L33-L214`,
         href: `${INTEGRITY_SOURCE}/batch-runner/experiments/exp013_GPT54_reasoning_high.yaml#L33-L214`,
       },
@@ -832,12 +808,12 @@ export const journalArticles: JournalArticle[] = [
         label: '논문 과제의 자체 점검 기록 (3월)',
         detail: '모델이 자기 결과에 2점을 주며 남긴 지적입니다. 실제 논문 대신 임시 항목이 들어 있다고 적혀 있습니다. 과제 지시문의 원문은 GDPval 공개 자료에서 task_id가 f84ea6ac로 시작하는 과제입니다.',
         source: `report.md@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L339-L343`,
-        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp013_GPT54_reasoning_high/report/report.md#L339-L343`,
+        href: `${INTEGRITY_SOURCE}/batch-runner/results/exp013_GPT54_reasoning_high/report/report.md?plain=1#L339-L343`,
       },
       {
         id: 'qa-failed-after',
         label: '고친 뒤: "점검 탈락"으로 적는 코드',
-        detail: '합격선에 못 미친 결과의 상태를 qa_failed로 바꿉니다. 그래야 다시 돌릴 과제와 요약 숫자에 잡힙니다. 점수를 아예 받지 못한 과제는 고친 뒤에도 "성공"으로 둔다는 설명이 있는데, 이 글의 두 실험에는 그런 과제가 없었습니다.',
+        detail: '기준 점수에 못 미친 결과의 상태를 qa_failed로 바꿉니다. 그래야 다시 돌릴 과제와 요약 숫자에 잡힙니다. 점수를 아예 받지 못한 과제는 고친 뒤에도 "성공"으로 둔다는 설명이 있는데, 이 글의 두 실험에는 그런 과제가 없었습니다.',
         source: 'step2_run_inference.py@4e0e43d · L1147-L1166',
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${INTEGRITY_FIX}/batch-runner/step2_run_inference.py#L1147-L1166`,
       },
@@ -887,20 +863,20 @@ export const journalArticles: JournalArticle[] = [
   },
   {
     ...journalCatalog['from-audio-to-multimodal-sandbox'],
-    dek: '녹음 파일을 고치는 일을 AI에게 맡겼는데, 그 AI는 소리를 듣지 못했습니다. 그래서 다른 모델이 먼저 듣고 글로 적어 주게 했고, 나중에는 영상도 같은 방식으로 보게 했습니다. 세 번의 실험에서 무엇이 달라졌는지, 왜 아직 "들려주니 나아졌다"고 말할 수 없는지를 적었습니다.',
+    dek: '녹음 파일을 고치는 일을 AI에게 맡겼는데, 그 AI는 소리를 듣지 못했습니다. 그래서 다른 모델이 먼저 듣고 글로 적어 주게 했고, 나중에는 영상도 같은 방식으로 보게 했습니다. 세 실험에서 무엇이 달라졌는지, 왜 아직 "들려주니 나아졌다"고 말할 수 없는지를 적었습니다.',
     background: {
       paragraphs: [
         'GDPval RealWorks는 OpenAI가 공개한 실제 업무 과제 220개를 AI에게 맡겨 보고, 그 과정과 결과를 기록하는 프로젝트입니다. 이 글은 그중 녹음, 영상 편집, 기사 작성 같은 정보 산업 과제 25개를 다룹니다. 데모 곡의 베이스 연주에서 틀린 음을 찾아 고치고, 다른 악기와 다시 섞어 달라는 과제가 한 예입니다.',
-        '우리가 쓴 모델은 글로 된 지시를 읽고 파이썬 코드를 써서 결과 파일을 만듭니다. 소리 파일이 있으면 코드로 길이나 음량을 잴 수는 있지만, 직접 듣지는 못합니다. 무엇을 더해 주면 이런 과제를 해낼 수 있을지, 2026년 3월과 7월에 세 번 시험했습니다.',
+        '우리가 쓴 모델은 글로 된 지시를 읽고 파이썬 코드를 써서 결과 파일을 만듭니다. 소리 파일이 있으면 코드로 길이나 음량을 잴 수는 있지만, 직접 듣지는 못합니다. 무엇을 더해 주면 이런 과제를 해낼 수 있을지 여러 번 시험했고, 이 글은 그중 2026년 3월과 7월의 실험 세 개를 다룹니다.',
         '3월 5일의 exp011에서는 소리, 영상, 문서를 다루는 도구를 설치해 줬습니다. 3월 8일의 exp012에서는 소리를 들을 수 있는 다른 모델이 먼저 듣고 글로 적어 주게 했습니다. 7월 10일의 exp026에서는 영상도 같은 방식으로 보게 하면서, 결과물을 만드는 모델을 GPT-5.2-chat에서 GPT-5.4로 바꿨습니다. exp012는 정보 산업 과제 25개만 돌린 실험이고, 220개를 모두 돌린 exp011과 exp026에서는 그 25개만 떼어 봅니다.',
       ],
-      terms: ['gdpval', 'experiment', 'successRate', 'selfQa', 'sandbox'],
+      terms: ['experiment', 'successRate', 'selfQa', 'sandbox'],
     },
-    thesis: '소리 파일이 딸린 과제 4개는 소리를 듣는 모델을 붙이기 전에도 뒤에도 모두 "성공"으로 기록됐습니다. 하지만 그 모델을 실제로 불렀는지 적어 두지 않았고 결과물을 따로 채점한 기록도 없어서, 들려준 것이 도움이 됐는지는 알 수 없습니다.',
+    thesis: '이 글의 처음 두 실험에서 소리 파일이 딸린 과제 4개는, 소리를 듣는 모델이 없을 때도 있을 때도 모두 "성공"으로 기록됐습니다. 하지만 그 모델을 실제로 썼는지 적어 두지 않았고 결과물을 따로 채점한 기록도 없어서, 들려준 것이 도움이 됐는지는 알 수 없습니다.',
     thesisCitations: ['audio-tasks', 'exp011-report', 'exp012-report', 'perception-contract'],
     publishedAt: '2026-07-15',
     revisedAt: '2026-12-22',
-    period: '2026년 3월과 7월의 실험',
+    period: '2026년 3월과 7월',
     readingMinutes: 6,
     benchmark: { kind: 'perception' },
     readingStyle: 'reflective',
@@ -914,7 +890,7 @@ export const journalArticles: JournalArticle[] = [
     sections: [
       {
         label: '첫 번째 실험',
-        heading: '파일을 여는 도구는 줬지만 소리를 들려주지는 못했다',
+        heading: '파일을 여는 도구는 줬지만 소리를 들려주지는 못했습니다',
         benchmarkNarrative: 'perception-baseline',
         paragraphs: [],
         paragraphCitations: [
@@ -925,7 +901,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '두 번째 실험',
-        heading: '다른 모델이 먼저 듣고 글로 적어 주게 했다',
+        heading: '다른 모델이 먼저 듣고 글로 적어 주게 했습니다',
         benchmarkNarrative: 'perception-audio',
         paragraphs: [],
         paragraphCitations: [
@@ -936,7 +912,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '세 번째 실험',
-        heading: '영상도 보게 하면서 다른 것까지 함께 바꿨다',
+        heading: '영상도 보게 하면서 다른 것까지 함께 바꿨습니다',
         benchmarkNarrative: 'perception-sandbox',
         paragraphs: [],
         paragraphCitations: [
@@ -958,13 +934,13 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '그 뒤',
-        heading: '이제는 듣는 모델을 불렀는지 과제마다 적는다',
+        heading: '이제는 듣는 모델을 썼는지 과제마다 적습니다',
         benchmarkNarrative: 'perception-decision',
         paragraphs: [],
         paragraphCitations: [
           ['perception-contract', 'audio-history', 'sandbox-history', 'docker-history'],
           ['listening-record', 'exp027-record'],
-          ['perception-contract'],
+          ['perception-contract', 'grades-today'],
         ],
       },
     ],
@@ -986,14 +962,14 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'exp012-report',
         label: 'exp012 보고서',
-        detail: '정보 산업 과제 25개만 돌린 결과입니다. 과제별 상태와 점수, 실패한 과제의 이유를 볼 수 있고, 따로 채점한 점수는 없습니다. 보고서의 날짜는 세계표준시라서 3월 8일이고, 한국 시간으로는 3월 9일 새벽입니다.',
+        detail: '정보 산업 과제 25개만 돌린 결과입니다. 과제별 상태와 점수, 실패한 과제의 이유를 볼 수 있고, 따로 채점한 점수는 없습니다. 보고서의 날짜는 세계 표준시라서 3월 8일이고, 한국 시간으로는 3월 9일 새벽입니다.',
         source: `report.md@${PERCEPTION_SOURCE_SHA.slice(0, 7)} · L1-L72`,
         href: `${PERCEPTION_SOURCE}/batch-runner/results/exp012_GPT52Chat_audio_multiagent/report/report.md#L1-L72`,
       },
       {
         id: 'perception-contract',
         label: '세 실험에서 확인된 것과 모르는 것',
-        detail: '이 글을 쓰려고 정리한 파일입니다. 듣는 모델을 실제로 부른 횟수와 따로 채점한 품질은 "모름"으로, 숫자가 달라진 원인은 "말할 수 없음"으로 적혀 있습니다. 실행할 때 적어 두지 않은 네 가지도 나옵니다.',
+        detail: '이 글을 쓰려고 정리한 파일입니다. 듣는 모델을 실제로 쓴 횟수와 따로 채점한 품질은 "모름"으로, 숫자가 달라진 원인은 "말할 수 없음"으로 적혀 있습니다. 실행할 때 적어 두지 않은 네 가지도 나옵니다.',
         source: 'data/notes/perception-pipeline.yaml',
         href: `${REPO}/data/notes/perception-pipeline.yaml`,
       },
@@ -1028,14 +1004,14 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'exp012-config',
         label: 'exp012 설정 파일',
-        detail: '소리 파일이 있을 때만 gpt-audio-1.5를 부르고, 그 답을 지시문 앞에 붙이라는 설정입니다. exp011과 비교하려고 만든 실험이라는 설명도 있습니다. 머리말에는 소리가 중요한 과제가 17개라고 적혀 있지만, 무엇을 센 숫자인지 설명이 없습니다. 작성일은 3월 9일로, 보고서의 날짜와 하루 다릅니다.',
+        detail: '소리 파일이 있을 때만 gpt-audio-1.5에게 들려주고, 그 답을 지시문 앞에 붙이라는 설정입니다. exp011과 비교하려고 만든 실험이라는 설명도 있습니다. 머리말에는 소리가 중요한 과제가 17개라고 적혀 있지만, 무엇을 센 숫자인지 설명이 없습니다. 작성일은 3월 9일로, 보고서의 날짜와 하루 다릅니다.',
         source: `exp012_GPT52Chat_audio_multiagent.yaml@${PERCEPTION_SOURCE_SHA.slice(0, 7)} · L1-L18, L147-L165`,
         href: `${PERCEPTION_SOURCE}/batch-runner/experiments/exp012_GPT52Chat_audio_multiagent.yaml#L1-L165`,
       },
       {
         id: 'audio-history',
         label: '소리를 듣는 단계를 처음 넣은 변경',
-        detail: '한국 시간으로 2026년 3월 9일 새벽의 코드 변경이고, exp012는 이 변경이 들어온 뒤에 돌렸습니다. 듣는 모델을 부르는 코드와 exp012 설정 파일이 함께 들어왔습니다. 듣는 모델에서 오류가 나면 답을 비워 둔 채 계속 진행한다는 설명도 볼 수 있습니다.',
+        detail: '한국 시간으로 2026년 3월 9일 새벽의 코드 변경이고, exp012는 이 변경이 들어온 뒤에 돌렸습니다. 듣는 모델을 쓰는 코드와 exp012 설정 파일이 함께 들어왔습니다. 듣는 모델에서 오류가 나면 답을 비워 둔 채 계속 진행한다는 설명도 볼 수 있습니다.',
         source: `${AUDIO_PREPROCESSOR_COMMIT.slice(0, 7)} · 2026-03-09`,
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/commit/${AUDIO_PREPROCESSOR_COMMIT}`,
       },
@@ -1049,14 +1025,14 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'exp026-config',
         label: 'exp026 설정 파일',
-        detail: '모델 GPT-5.4, 소리와 영상을 분석하는 단계, 영상에서 뽑는 장면 수, 도구와 설명서 꾸러미(Skills), 샌드박스 설정이 한 파일에 있습니다. 모델이 답하기 전에 얼마나 오래 생각할지 정하는 값(추론 강도)은 "low(낮음)"로 적혀 있지만, 이 값은 모델에 전달되지 않았습니다.',
+        detail: '모델 GPT-5.4, 소리와 영상을 분석하는 단계, 영상에서 뽑는 장면 수, 도구 설명서(Skills), 샌드박스 설정이 한 파일에 있습니다. 모델이 답하기 전에 얼마나 오래 생각할지 정하는 값(추론 강도)은 "low(낮음)"로 적혀 있지만, 이 값은 모델에 전달되지 않았습니다.',
         source: `exp026_sandbox_skills_multimodal.yaml@${PERCEPTION_SOURCE_SHA.slice(0, 7)} · L50-L270`,
         href: `${PERCEPTION_SOURCE}/batch-runner/experiments/exp026_sandbox_skills_multimodal.yaml#L50-L270`,
       },
       {
         id: 'sandbox-history',
         label: '샌드박스와 영상 분석을 넣은 변경',
-        detail: '2026년 7월 7일의 코드 변경입니다. 샌드박스, 도구와 설명서 꾸러미, 영상을 보는 단계가 한꺼번에 들어온 것을 볼 수 있습니다.',
+        detail: '2026년 7월 7일의 코드 변경입니다. 샌드박스, 도구 설명서, 영상을 보는 단계가 한꺼번에 들어온 것을 볼 수 있습니다.',
         source: `${SANDBOX_MULTIMODAL_COMMIT.slice(0, 7)} · 2026-07-07`,
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/commit/${SANDBOX_MULTIMODAL_COMMIT}`,
       },
@@ -1086,7 +1062,7 @@ export const journalArticles: JournalArticle[] = [
         label: 'exp026에서 영상 과제가 멈춘 이유',
         detail: '보고서의 실패 분석 부분입니다. 광고 영상 과제 하나가 영상 편집 도구 MoviePy에 맞지 않는 값을 넘겨 멈췄다고 적혀 있습니다.',
         source: `report.md@${PERCEPTION_SOURCE_SHA.slice(0, 7)} · L1548`,
-        href: `${PERCEPTION_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L1548`,
+        href: `${PERCEPTION_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md?plain=1#L1548`,
       },
       {
         id: 'latency-clock',
@@ -1098,28 +1074,35 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'listening-record',
         label: '과제별로 듣기 기록을 남기기 시작한 변경',
-        detail: '2026년 7월 14일의 코드 변경입니다. 듣거나 보는 단계를 불렀는지, 답이 몇 글자였는지를 과제마다 적게 했습니다. 함께 들어온 문서 EXP027_SUBPROCESS_BRIDGE50.md에는 exp026의 추론 강도 값이 모델에 전달되지 않았다는 설명이 있습니다.',
+        detail: '2026년 7월 14일의 코드 변경입니다. 듣거나 보는 단계를 거쳤는지, 답이 몇 글자였는지를 과제마다 적게 했습니다. 함께 들어온 문서 EXP027_SUBPROCESS_BRIDGE50.md에는 exp026의 추론 강도 값이 모델에 전달되지 않았다는 설명이 있습니다.',
         source: `${PREPROCESSOR_RECORD_COMMIT.slice(0, 7)} · 2026-07-14`,
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/commit/${PREPROCESSOR_RECORD_COMMIT}`,
+      },
+      {
+        id: 'grades-today',
+        label: '2026년 12월 22일의 채점 파일 목록',
+        detail: '이 글을 고쳐 쓴 날의 채점 결과 폴더입니다. 이 글의 세 실험을 채점한 파일도, 듣는 단계를 켜고 끈 비교를 채점한 파일도 없습니다.',
+        source: `data/grades@${REWRITE_SOURCE_SHA.slice(0, 7)}`,
+        href: `https://github.com/hyeonsangjeon/gdpval-realworks/tree/${REWRITE_SOURCE_SHA}/data/grades`,
       },
     ],
   },
   {
     ...journalCatalog['what-does-success-mean'],
-    dek: 'AI에게 실제 업무 과제 220개를 맡겼더니 200개가 "성공"으로 기록됐습니다. 이 말을 믿어도 되는지 보려고, 탈락으로 기록된 과제와 성공으로 기록된 과제를 하나씩 골라 결과 파일을 직접 열었습니다. 탈락한 엑셀에는 부탁한 회사 대부분이 빠져 있었고, 성공한 발표 자료는 모양은 갖췄지만 내용이 맞는지 확인한 기록이 없었습니다.',
+    dek: 'AI에게 실제 업무 과제 220개를 맡겼더니 200개가 "성공"으로 기록됐습니다. 이 말을 믿어도 되는지 보려고, 탈락으로 기록된 과제와 성공으로 기록된 과제를 하나씩 골라 결과 파일을 직접 열었습니다. 탈락한 엑셀에는 넣어 달라고 한 회사가 대부분 빠져 있었고, 성공한 발표 자료는 모양은 갖췄지만 내용이 맞는지 확인한 기록이 없었습니다.',
     background: {
       paragraphs: [
-        'GDPval RealWorks는 OpenAI가 공개한 실제 업무 과제 220개를 AI에게 맡겨 보고, 그 과정과 결과 파일을 공개하는 프로젝트입니다. 이 글은 2026년 7월에 돌린 실험 exp026을 다룹니다. GPT-5.4가 과제마다 파이썬 코드를 쓰고, 그 코드를 인터넷이 막힌 샌드박스 안에서 돌려 엑셀이나 발표 자료를 만드는 방식이었습니다.',
-        '우리 프로그램은 과제마다 "성공"인지 아닌지를 적습니다. 실행이 오류 없이 끝나고, 모델이 자기 결과물에 스스로 매긴 점수가 10점 만점에 5점 이상이면 성공입니다. 5점에 못 미치면 "점검 탈락"으로 적습니다. 사람이나 다른 모델이 결과물을 확인한 것은 아닙니다. 따로 채점하는 단계가 있지만, exp026은 아직 거치지 않았습니다.',
+        'GDPval RealWorks는 OpenAI가 공개한 실제 업무 과제 220개를 AI에게 맡겨 보고, 그 과정과 결과 파일을 공개하는 프로젝트입니다. 이 글은 2026년 7월에 돌린 실험 exp026을 다룹니다. GPT-5.4가 과제마다 파이썬 코드를 쓰고, 그 코드를 샌드박스(필요한 도구를 미리 넣어 두고 인터넷은 막은 작업 공간)에서 돌려 엑셀이나 발표 자료를 만드는 방식이었습니다.',
+        '우리 프로그램은 과제마다 "성공"인지 아닌지를 적습니다. 코드가 오류 없이 끝나 필요한 파일이 나오고, 모델이 자기 결과물에 스스로 매긴 점수(자체 점검)가 10점 만점에 5점 이상이면 성공입니다. 5점에 못 미치면 "점검 탈락"으로 적습니다. 사람이나 다른 모델이 결과물을 확인한 것은 아닙니다. 따로 채점하는 단계가 있지만, exp026은 아직 거치지 않았습니다.',
         '이렇게 센 exp026의 성공률이 90.9%입니다. 이 숫자만 보고 AI가 만든 파일을 고객이나 동료에게 그대로 줘도 되는지 알고 싶었습니다.',
       ],
-      terms: ['gdpval', 'experiment', 'successRate', 'selfQa', 'sandbox'],
+      terms: [],
     },
     thesis: '성공률 90.9%는 오류 없이 끝났고 모델이 스스로 5점 이상을 준 과제의 비율입니다. 성공으로 기록된 발표 자료에도 인터넷 없이 일반 지식으로 썼다는 설명이 붙어 있었고, 따로 채점한 기록이 없어 그대로 써도 되는지는 아직 모릅니다.',
     thesisCitations: ['exp026-summary', 'success-rule', 'passing-score', 'briefing-artifacts', 'grades-today'],
     publishedAt: '2026-07-15',
     revisedAt: '2026-12-22',
-    period: '2026년 7월의 실험',
+    period: '2026년 7월',
     readingMinutes: 6,
     benchmark: { kind: 'success' },
     readingStyle: 'reflective',
@@ -1141,7 +1124,7 @@ export const journalArticles: JournalArticle[] = [
     sections: [
       {
         label: '시작',
-        heading: '90.9%를 보고 일이 끝났다고 생각했다',
+        heading: '90.9%를 보고 일이 끝났다고 생각했습니다',
         benchmarkNarrative: 'success-expectation',
         paragraphs: [],
         paragraphCitations: [
@@ -1151,7 +1134,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '확인 방법',
-        heading: '과제 두 개를 골라 파일을 직접 열었다',
+        heading: '과제 두 개를 골라 파일을 직접 열었습니다',
         benchmarkNarrative: 'success-status',
         paragraphs: [],
         paragraphCitations: [
@@ -1167,7 +1150,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '첫 번째 결과물',
-        heading: '엑셀은 열렸지만 회사가 대부분 빠져 있었다',
+        heading: '엑셀은 열렸지만 회사가 대부분 빠져 있었습니다',
         benchmarkNarrative: 'success-workbook',
         paragraphs: [],
         paragraphCitations: [
@@ -1179,7 +1162,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '두 번째 결과물',
-        heading: '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했다',
+        heading: '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했습니다',
         benchmarkNarrative: 'success-briefing',
         paragraphs: [],
         paragraphCitations: [
@@ -1190,7 +1173,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '알게 된 것',
-        heading: '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없다',
+        heading: '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없습니다',
         benchmarkNarrative: 'success-interpretation',
         paragraphs: [],
         paragraphCitations: [
@@ -1200,7 +1183,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         label: '바꾼 것',
-        heading: '네 가지 질문에 따로 답하기로 했다',
+        heading: '네 가지 질문에 따로 답하기로 했습니다',
         benchmarkNarrative: 'success-decision',
         paragraphs: [],
         paragraphCitations: [
@@ -1214,7 +1197,7 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'exp026-summary',
         label: 'exp026 보고서의 요약',
-        detail: '성공한 과제 수, 다시 돌린 과제 수, 자체 점검 평균 점수가 적힌 부분입니다. 아래로 내리면 과제 220개의 상태와 점수 표가 있습니다. 따로 채점하기 전의 숫자입니다. 보고서에는 만든 파일이 0개라고도 적혀 있는데, 과제별 표에 나온 파일 수와 맞지 않아 이 글에서는 쓰지 않았습니다.',
+        detail: '성공한 과제 수, 다시 돌린 과제 수, 자체 점검 평균 점수가 적힌 부분입니다. 다시 돌린 과제는 표시가 남은 것만 센 수라 실제로는 더 많습니다. 아래로 내리면 과제 220개의 상태와 점수 표가 있습니다. 따로 채점하기 전의 숫자입니다. 보고서에는 만든 파일이 0개라고도 적혀 있는데, 과제별 표에 나온 파일 수와 맞지 않아 이 글에서는 쓰지 않았습니다.',
         source: `report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L1-L56`,
         href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L1-L56`,
       },
@@ -1251,14 +1234,14 @@ export const journalArticles: JournalArticle[] = [
         label: 'S&P 500 엑셀 과제의 기록',
         detail: '보고서의 과제 표에서 이 과제가 적힌 한 줄입니다. 상태(qa_failed, 점검 탈락), 다시 돌렸는지, 파일 수, 자체 점검 점수, 걸린 시간을 볼 수 있습니다.',
         source: `report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L221`,
-        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L221`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md?plain=1#L221`,
       },
       {
         id: 'briefing-row',
         label: '발표 자료 과제의 기록',
         detail: '보고서의 과제 표에서 이 과제가 적힌 한 줄입니다. 상태(success, 성공), 다시 돌렸는지, 파일 수, 자체 점검 점수, 걸린 시간을 볼 수 있습니다.',
         source: `report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L223`,
-        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L223`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md?plain=1#L223`,
       },
       {
         id: 'success-contract',
@@ -1293,7 +1276,7 @@ export const journalArticles: JournalArticle[] = [
         label: '모델이 자기 엑셀에서 찾은 문제',
         detail: '자체 점검이 적은 세 가지 지적입니다. 회사 수가 모자라고, 업종 분류가 틀렸고, 공개 자료 대신 임시 자료를 썼다고 되어 있습니다.',
         source: `report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L1073-L1077`,
-        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md#L1073-L1077`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md?plain=1#L1073-L1077`,
       },
       {
         id: 'sandbox-network',
@@ -1330,11 +1313,11 @@ export const journalArticles: JournalArticle[] = [
     dek: '모델은 엑셀이나 발표 자료를 직접 만들지 못합니다. 파일을 만드는 코드를 써 주면 누군가 그 코드를 돌려야 합니다. 그 장소를 우리 서버, Azure, 직접 만든 작업 공간으로 바꿔 보면서 무엇이 나아졌고 무엇이 남았는지 적었습니다.',
     background: {
       paragraphs: [
-        '이 프로젝트는 사람이 하던 일을 AI가 얼마나 해내는지 알아보려고, GDPval이라는 업무 과제 220개를 여러 모델에게 시켜 보고 기록합니다. S&P 500 기업 500곳의 주가 지표를 엑셀로 정리하는 과제도 있고, 색소폰 녹음을 곡에 다시 맞춰 음악 파일로 내보내는 과제도 있습니다.',
-        '모델이 쓴 파이썬 코드를 돌린 장소는 세 곳입니다. GitHub에서 빌려 쓰는 우리 서버, Azure가 관리하는 환경, 우리가 직접 만든 작업 공간(샌드박스)입니다.',
-        '2026년 2월 말부터 7월 중순까지의 실험 가운데 장소와 관계있는 것만 골랐습니다. 3월까지는 GPT-5.2-chat을 썼고, 코드가 오류 없이 끝나고 필요한 파일이 나오면 성공으로 셌습니다. 5월부터는 GPT-5.4를 썼고, 모델이 자기 결과물에 10점 만점에 5점 이상을 줘야 성공으로 셌습니다. 그래서 3월과 7월의 성공률은 바로 비교할 수 없고, 어느 쪽도 결과물이 좋다는 뜻은 아닙니다.',
+        '이 프로젝트는 사람이 하던 일을 AI가 얼마나 해내는지 알아보려고, OpenAI가 공개한 업무 과제 220개(GDPval)를 여러 모델에게 시켜 보고 기록합니다. S&P 500 기업 500곳의 주가 지표를 엑셀로 정리하는 과제가 한 예입니다.',
+        '모델이 쓴 파이썬 코드를 돌린 장소는 세 곳입니다. GitHub에서 빌려 쓰는 우리 서버, 마이크로소프트의 클라우드 Azure가 관리하는 환경, 우리가 직접 만든 작업 공간(샌드박스)입니다.',
+        '2026년 2월 말부터 7월 중순까지의 실험 가운데 장소와 관계있는 것만 골랐습니다. 그중 2월과 3월의 실험은 GPT-5.2-chat으로 돌렸고, 코드가 오류 없이 끝나고 필요한 파일이 나오면 성공으로 셌습니다. 5월과 7월의 실험은 GPT-5.4로 돌렸고, 모델이 자기 결과물에 스스로 매긴 점수(자체 점검)도 10점 만점에 5점 이상이어야 성공으로 셌습니다. 그래서 3월과 7월의 성공률은 바로 비교할 수 없고, 어느 쪽도 결과물이 좋다는 뜻은 아닙니다.',
       ],
-      terms: ['gdpval', 'selfQa'],
+      terms: [],
     },
     thesis: '같은 50개 과제가 샌드박스 없이는 23개, 샌드박스에서는 30개 성공했습니다. 하지만 전에 실패한 과제를 주로 골랐고 여러 조건이 함께 달라졌으며 한 번씩만 돌려서, 샌드박스 덕분이라고 잘라 말할 수는 없습니다.',
     thesisCitations: ['paired-analysis'],
@@ -1360,21 +1343,21 @@ export const journalArticles: JournalArticle[] = [
         { label: '샌드박스 없이 (exp027)', primary: 14, secondary: 13 },
         { label: '샌드박스에서 (exp026)', primary: 14, secondary: 6 },
       ],
-      caveat: '두 실험 모두 GPT-5.4로 돌렸고, 실패한 과제는 두 번까지 다시 돌렸습니다. 자체 점검은 모델이 스스로 매긴 점수이고, 결과물을 따로 채점한 값이 아닙니다.',
+      caveat: '두 실험 모두 GPT-5.4로 돌렸습니다. 다만 실패한 과제를 다시 돌린 횟수는 다릅니다. exp027은 두 번까지이고, 여러 번 나눠 돌린 exp026은 그보다 많습니다. 자체 점검은 결과물을 따로 채점한 값이 아닙니다.',
     },
     sections: [
       {
         label: '출발',
         heading: '우리 서버에서 바로 돌리기로 했습니다',
         paragraphs: [
-          '처음에는 Azure가 관리하는 환경에서 실험하려고 했습니다. 2월 25일에 GitHub에서 빌려 쓰는 우리 서버에서 바로 돌리는 방식으로 바꿨고, 다음 날의 exp003부터 이 방식을 썼습니다. 어떤 프로그램을 깔지 우리가 정할 수 있고, 코드가 멈추면 오류 기록이 남는다는 점이 좋았습니다.',
-          '대신 준비도 모두 우리 몫이었습니다. 필요한 프로그램을 미리 깔고, 참고 파일을 제자리에 두고, 너무 오래 걸리는 코드는 멈춰야 합니다. 2월 27일의 exp004에서는 LibreOffice라는 문서 프로그램이 서버에 없어서 7개 과제가 멈췄습니다.',
-          '지시문과 제한 시간, 다시 돌리는 횟수를 손본 뒤 3월 3일의 exp008에서는 220개 중 215개가 성공했습니다(97.7%). 끝내 실패한 5개 가운데 4개는 모델이 엑셀의 열 이름을 잘못 짐작한 경우였습니다. 모델이 코드를 한 번에 써서 넘기니 그 자리에서 고칠 수 없었고, 오류 내용을 알려 주며 두 번 더 돌려도 성공하지 못했습니다.',
+          '먼저 준비한 exp001과 exp002는 Azure가 관리하는 환경에서 돌리려던 실험입니다. 그런데 2월 25일에 우리 서버에서 바로 돌리는 방식으로 바꿨고, 다음 날의 exp003부터 이 방식을 썼습니다. 어떤 프로그램을 깔지 우리가 정할 수 있고, 코드가 멈추면 오류 기록이 남는다는 점이 좋았습니다.',
+          '대신 준비도 모두 우리 몫이었습니다. 2월 27일의 exp004에서는 LibreOffice라는 문서 프로그램이 서버에 없어서 7개 과제가 멈췄습니다.',
+          '지시문과 시간 한도, 다시 돌리는 횟수를 손본 뒤 3월 3일의 exp008에서는 220개 중 215개가 성공했습니다(97.7%). 끝내 실패한 5개 가운데 4개는 모델이 엑셀의 열 이름을 잘못 짐작한 경우였습니다. 모델이 코드를 한 번에 써서 넘기니 그 자리에서 고칠 수 없었고, 오류 내용을 알려 주며 두 번 더 돌려도 성공하지 못했습니다.',
         ],
         paragraphCitations: [
           ['azure-plan', 'server-start', 'run-server'],
-          ['run-once-code', 'exp004-report'],
-          ['config-folder', 'exp008-report'],
+          ['exp004-report'],
+          ['config-folder', 'exp008-report', 'run-once-code'],
         ],
       },
       {
@@ -1383,7 +1366,7 @@ export const journalArticles: JournalArticle[] = [
         paragraphs: [
           '3월 4일의 exp010은 exp008의 설정에서 장소만 Azure로 바꾼 실험입니다. 219개가 성공해 4개 늘었습니다(99.5%). 대신 과제 하나에 걸린 시간은 평균 29.4초에서 39.1초로 길어졌습니다.',
           'Azure 환경에서는 모델이 코드를 돌려 보고, 오류가 나면 고쳐서 다시 돌릴 수 있습니다. exp008에서 열 이름 때문에 실패한 4개 가운데 3개가 여기서는 성공했으니 이 점이 도움이 됐을 수 있습니다.',
-          '하지만 4개 차이는 우연일 수도 있습니다. 두 실험은 한 번씩만 돌렸고, 자동으로 붙는 기본 안내문과 성공을 세는 기준도 달랐습니다. 우리 서버에서는 코드가 오류 없이 끝나야 성공이지만, Azure 쪽은 도중에 오류가 나도 파일이 나오면 성공입니다.',
+          '하지만 4개 차이는 우연일 수도 있습니다. 두 실험은 한 번씩만 돌렸고, 우리 프로그램이 과제마다 자동으로 붙이는 안내문과 성공을 세는 기준도 달랐습니다. 우리 서버에서는 코드가 오류 없이 끝나야 성공이지만, Azure 쪽은 도중에 오류가 나도 파일이 나오면 성공입니다.',
           '5월부터 쓴 기준대로 모델이 스스로 5점 이상을 준 것만 세면 exp008이 168개, exp010이 147개로 순서가 뒤집힙니다. 그래서 어느 쪽이 낫다고 말하기는 어렵습니다.',
         ],
         paragraphCitations: [
@@ -1397,15 +1380,15 @@ export const journalArticles: JournalArticle[] = [
         label: '이유',
         heading: '그런데도 직접 만들기로 한 이유',
         paragraphs: [
-          'Azure 환경은 안을 들여다볼 수 없고, 어떤 프로그램을 깔아 둘지도 우리가 정하지 못합니다. Azure 연결에서만 쓸 수 있어서, 다른 회사 모델은 같은 조건에 놓고 비교할 수도 없습니다.',
-          '우리 서버에 도구를 더 까는 것으로는 부족했습니다. 3월 5일의 exp011에서는 소리, 문서, 지도를 다루는 파이썬 도구 80개쯤을 더 깔았지만, 성공은 210개로 exp008보다 5개 적었습니다.',
-          '3월 8일의 exp012에서는 소리를 듣는 모델이 소리 파일을 먼저 듣고 내용을 적어 주게 했습니다. 녹음, 영상 편집, 기사 작성 같은 과제 25개만 돌려 24개가 성공했는데, 듣는 모델이 없던 exp011에서는 같은 25개가 모두 성공했습니다.',
-          '그래서 두 방식의 좋은 점을 합친 공간을 직접 만들기로 했습니다. 우리 서버처럼 무엇을 깔지 우리가 정하고, Azure 환경처럼 틀리면 고쳐 쓸 기회를 주는 공간입니다. 나중에 같은 조건으로 다시 돌릴 수 있게 하는 것도 목표였습니다.',
+          'Azure 환경은 안을 들여다볼 수 없고, 어떤 프로그램을 깔아 둘지도 우리가 정하지 못합니다. 게다가 Azure를 거쳐 부르는 모델만 쓸 수 있어서, 다른 회사 모델은 같은 조건에 놓고 비교할 수도 없습니다.',
+          '우리 서버에 도구를 더 깔아 봤지만 성공이 늘지는 않았습니다. 3월 5일의 exp011에서는 소리, 문서, 지도를 다루는 파이썬 도구 80개쯤을 더 깔았는데, 성공은 210개로 exp008보다 5개 적었습니다.',
+          '3월 8일의 exp012에서는 소리를 듣는 다른 모델이 소리 파일을 먼저 듣고 글로 적어 주게 했습니다. 녹음, 영상 편집, 기사 작성 같은 과제 25개만 돌려 24개가 성공했는데, 듣는 모델이 없던 exp011에서는 같은 25개가 모두 성공했습니다. 다만 소리 파일이 딸린 과제는 4개뿐이고 실패한 1개에는 소리 파일이 없어서, 소리를 들려준 것이 도움이 됐는지는 알 수 없습니다.',
+          '그래서 두 방식의 좋은 점을 합친 공간을 직접 만들기로 했습니다. 우리 서버처럼 무엇을 깔지 우리가 정하고, Azure 환경처럼 틀리면 고쳐 쓸 기회를 주는 공간입니다.',
         ],
         paragraphCitations: [
           ['run-place-spec', 'runner-readme'],
           ['exp011-config', 'exp011-report'],
-          ['exp012-config', 'exp012-report', 'exp011-report'],
+          ['exp012-config', 'exp012-report', 'exp011-report', 'gdpval-tasks'],
           ['sandbox-readme'],
         ],
       },
@@ -1421,26 +1404,26 @@ export const journalArticles: JournalArticle[] = [
           ['sandbox-readme', 'exp026-config'],
         ],
         points: [
-          '필요한 도구 확인: 과제에 어떤 도구가 필요한지, 깔려 있는지 모델에게 알려 줍니다.',
+          '필요한 도구 확인: 과제에 필요한 도구가 깔려 있는지 모델에게 알려 줍니다.',
           '도구 설명서: 소리, 영상, 문서, 이미지, 데이터 설명서 가운데 과제에 맞는 것을 붙여 줍니다.',
-          '먼저 듣고 보기: 소리는 다른 모델이 먼저 듣고, 영상은 GPT-5.4가 영상마다 장면 8장을 뽑아 먼저 본 뒤 알아낸 것을 글로 적어 줍니다. 영상을 보는 단계는 이때 처음 넣었습니다.',
+          '먼저 듣고 보기: 소리는 소리를 듣는 다른 모델이 먼저 듣습니다. 영상은 우리 프로그램이 영상마다 장면 8장을 뽑고, GPT-5.4가 그 장면을 먼저 봅니다. 알아낸 것은 글로 적어 과제에 붙입니다. 영상을 보는 단계는 이때 처음 넣었습니다.',
         ],
-        callout: '본격적으로 돌리기 전인 7월 1일에 과제 6개로 시험했습니다. 657MB짜리 영상을 합성하다가 메모리가 모자라 멈춘 일이 있어서 한도를 5GB에서 8GB로 늘렸습니다. 영상을 보는 단계는 필요한 도구가 깔려 있지 않아 한 번도 돌지 않았습니다. 그래서 이 단계가 도움이 되는지는 이 시험으로 알 수 없습니다.',
+        callout: '본격적으로 돌리기 전인 7월 1일에 과제 6개로 시험했습니다. 영상을 합성하다가 메모리가 모자라 멈춘 과제가 있어서 한도를 5GB에서 8GB로 늘렸습니다. 영상을 보는 단계는 필요한 도구가 없어 한 번도 돌지 않았으니, 도움이 되는지는 이 시험으로 알 수 없습니다.',
         calloutCitations: ['smoke-test', 'exp026-config'],
       },
       {
         label: '결과',
-        heading: '200개가 성공했지만 105개는 한 번에 되지 않았습니다',
+        heading: '200개가 성공했지만 100개 넘게 다시 돌려야 했습니다',
         paragraphs: [
-          '7월 10일부터 13일까지 220개 과제를 모두 샌드박스에서 돌렸습니다(exp026). 처음 한 번에 성공하지 못한 105개를 두 번까지 다시 돌려 200개가 성공했습니다(90.9%). 끝내 성공하지 못한 20개는 실행 오류가 6개, 자체 점검에서 떨어진 것이 14개입니다.',
+          '7월 10일부터 13일까지 220개 과제를 모두 샌드박스에서 돌려 200개가 성공했습니다(exp026, 90.9%). 실험이 길어 여러 번 나눠 돌리면서 실패한 과제를 그때마다 다시 돌렸고, 이렇게 다시 돌린 과제가 적어도 105개입니다. 7월 13일에는 샌드박스가 임시 파일을 지우지 못하던 오류도 고쳤습니다. 끝내 성공하지 못한 20개는 실행 오류가 6개, 자체 점검에서 떨어진 것이 14개입니다.',
           '3월의 97.7%보다 낮지만 샌드박스가 더 나쁘다는 뜻은 아닙니다. 모델이 다르고, 3월의 규칙이라면 점검에서 떨어진 14개도 성공으로 셌을 것입니다.',
-          '그래서 7월 14일에 과제 50개를 샌드박스 없이 돌려 비교했습니다(exp027). 모델은 같은 GPT-5.4이고, 얼마나 오래 생각하게 할지도 둘 다 기본값입니다. 과제는 5월의 exp025나 7월의 exp026에서 성공하지 못한 42개에, 두 번 다 성공한 8개를 더해 골랐습니다. 어디서 차이가 나는지 찾으려는 시험이라 220개를 다 돌리지는 않았습니다.',
+          '그래서 7월 14일에 과제 50개를 샌드박스 없이 돌려 비교했습니다(exp027). 모델은 같은 GPT-5.4이고, 얼마나 오래 생각하게 할지도 둘 다 기본값입니다. 과제는 5월의 exp025나 7월의 exp026에서 성공하지 못한 42개에, 두 번 다 성공한 8개를 더해 골랐습니다.',
           '샌드박스 쪽이 7개 더 성공했고, 줄어든 것은 실행 오류였습니다. 대신 둘 다 성공한 19개 과제에 평균 84.8초가 걸려, 65.7초인 샌드박스 없는 쪽보다 느렸습니다. 모델이 스스로 매긴 점수는 비슷했습니다.',
-          '그래도 샌드박스 덕분이라고 잘라 말할 수는 없습니다. 전에 실패한 과제를 주로 골랐으니 220개 전체에서도 같은 차이가 난다고 볼 수 없습니다. 작업 공간, 도구 설명서, 고쳐 쓰기, 지시문이 한꺼번에 달라져서 무엇이 도움이 됐는지도 알 수 없습니다. 각각 한 번씩만 돌려서 우연이 얼마나 섞였는지도 모릅니다.',
+          '그래도 샌드박스 덕분이라고 잘라 말할 수는 없습니다. 전에 실패한 과제를 주로 골랐으니 220개 전체에서도 같은 차이가 난다고 볼 수 없습니다. 작업 공간, 도구 설명서, 고쳐 쓰기, 지시문이 한꺼번에 달라졌고 다시 돌린 횟수도 exp026이 더 많아서, 무엇이 도움이 됐는지도 알 수 없습니다. 각각 한 번씩만 돌려서 우연이 얼마나 섞였는지도 모릅니다.',
           '결과물의 질도 아직 모릅니다. 2026년 12월 현재 이 글에 나온 실험 가운데 다른 모델이 채점표로 따로 채점한 것은 exp003뿐입니다.',
         ],
         paragraphCitations: [
-          ['exp026-report', 'exp026-self-report'],
+          ['exp026-report', 'exp026-self-report', 'sandbox-fix'],
           ['success-rule', 'exp008-report'],
           ['paired-analysis', 'exp027-plan'],
           ['paired-analysis', 'exp027-report'],
@@ -1454,7 +1437,7 @@ export const journalArticles: JournalArticle[] = [
         paragraphs: [
           '우리가 인터넷을 끊어 두었으니, 자료를 찾아야 하는 과제는 모델이 제대로 풀 방법이 없었습니다. 공개 매물 사이트에서 쇼핑센터를 찾는 과제에서는 실제 매물을 가져오지 못했고, S&P 500 과제에서는 시장 자료 대신 임시로 만든 값을 넣었습니다.',
           '코드 실수도 남았습니다. 실행 오류 6개 가운데 3개는 소프트웨어 개발 과제에서 모델이 따옴표를 닫지 않은 경우였습니다. 그래서 7월 15일부터는 코드를 돌리기 전에 문법을 검사하고, 틀렸으면 한 번 고쳐 쓰게 합니다.',
-          '어느 장소가 더 나은지도 아직 답이 없습니다. 9월에 과제 5개로 장소만 바꿔 비교하려 했지만 Azure 쪽이 접속을 거절당해 결과가 나오지 않았습니다. 그래도 샌드박스에서는 어떤 도구가 깔려 있고 인터넷이 되는지가 정해져 있어서, 나중에 같은 조건으로 다시 돌려 볼 수 있습니다.',
+          '어느 장소가 더 나은지도 아직 답이 없습니다. 9월에 과제 5개로 장소만 바꿔 비교하려 했지만, Azure가 우리 요청을 모두 거절해서 Azure 쪽 결과를 얻지 못했습니다. 그래도 샌드박스에서는 어떤 도구가 깔려 있고 인터넷이 되는지가 정해져 있어서, 나중에 같은 조건으로 다시 돌려 볼 수 있습니다.',
         ],
         paragraphCitations: [
           ['sandbox-readme', 'exp026-report', 'gdpval-tasks'],
@@ -1473,7 +1456,7 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'azure-plan',
         label: 'exp001 설정 파일',
-        detail: '2월 24일에 만든 첫 설정입니다. 97번째 줄에 Azure의 코드 인터프리터에서 돌린다고 적혀 있습니다.',
+        detail: '2월 24일에 만든 설정입니다. 97번째 줄에 Azure의 코드 인터프리터에서 돌린다고 적혀 있습니다.',
         source: 'exp001_GPT52Chat_baseline.yaml · L10, L97',
         href: `${REPO}/batch-runner/experiments/exp001_GPT52Chat_baseline.yaml#L97`,
       },
@@ -1487,20 +1470,13 @@ export const journalArticles: JournalArticle[] = [
       {
         id: 'run-server',
         label: '실행 설정 파일',
-        detail: 'exp008을 돌릴 때의 설정입니다. GitHub이 빌려주는 서버(ubuntu-latest)에서 돌리도록 적은 줄이 있습니다.',
+        detail: 'exp008을 돌릴 때의 설정입니다. GitHub가 빌려주는 서버(ubuntu-latest)에서 돌리도록 적은 줄이 있습니다.',
         source: 'batch-run.yml@ee757e3 · L31',
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/ee757e376a895b09e20deef4d7b8d47e06dc8874/.github/workflows/batch-run.yml#L31',
       },
       {
-        id: 'run-once-code',
-        label: '서버에서 바로 돌리는 프로그램',
-        detail: 'exp008을 돌릴 때의 코드입니다. 모델의 답을 한 번 받아 코드를 꺼내고, 임시 폴더에서 한 번 돌립니다. 오류가 나면 실패로 적고 오류 내용을 남깁니다.',
-        source: 'subprocess_runner.py@ee757e3',
-        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/ee757e376a895b09e20deef4d7b8d47e06dc8874/batch-runner/core/subprocess_runner.py',
-      },
-      {
         id: 'exp004-report',
-        label: 'exp004 결과 보고서',
+        label: 'exp004 보고서',
         detail: '실패 분석(Failure Analysis)에 LibreOffice를 찾지 못해 멈춘 과제 7개의 번호가 있습니다.',
         source: 'report.md · L1385-L1393',
         href: `${REPO}/batch-runner/results/exp004_GPT52Chat_elicit_runner_exec/report/report.md#failure-analysis`,
@@ -1513,9 +1489,16 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp008-report',
-        label: 'exp008 결과 보고서',
+        label: 'exp008 보고서',
         detail: '우리 서버에서 바로 돌린 결과입니다. 과제별 자체 점검 점수와, 끝내 실패한 5개의 이유가 있습니다.',
         href: `${REPO}/batch-runner/results/exp008_GPT52Chat_resume2_elicit_v2/report/report.md`,
+      },
+      {
+        id: 'run-once-code',
+        label: '서버에서 바로 돌리는 프로그램',
+        detail: 'exp008을 돌릴 때의 코드입니다. 모델의 답을 한 번 받아 코드를 꺼내고, 임시 폴더에서 한 번 돌립니다. 오류가 나면 실패로 적고 오류 내용을 남깁니다.',
+        source: 'subprocess_runner.py@ee757e3',
+        href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/ee757e376a895b09e20deef4d7b8d47e06dc8874/batch-runner/core/subprocess_runner.py',
       },
       {
         id: 'exp010-config',
@@ -1526,14 +1509,14 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp010-report',
-        label: 'exp010 결과 보고서',
+        label: 'exp010 보고서',
         detail: '같은 설정을 Azure의 코드 인터프리터에서 돌린 결과입니다. 과제별 자체 점검 점수도 있습니다.',
         href: `${REPO}/batch-runner/results/exp010_GPT52Chat_resume2_elicit_v2/report/report.md`,
       },
       {
         id: 'runner-readme',
         label: '실행 방식 설명서',
-        detail: '코드 인터프리터에서는 모델이 오류를 고쳐 다시 돌릴 수 있다는 것과, Azure 연결에서만 쓸 수 있다는 것이 적혀 있습니다.',
+        detail: '코드 인터프리터에서는 모델이 오류를 고쳐 다시 돌릴 수 있다는 것과, Azure를 거쳐 부르는 모델만 쓸 수 있다는 것이 적혀 있습니다.',
         source: 'batch-runner/README_KR.md · L278-L320',
         href: `${REPO}/batch-runner/README_KR.md?plain=1#L278-L320`,
       },
@@ -1559,21 +1542,27 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp011-report',
-        label: 'exp011 결과 보고서',
+        label: 'exp011 보고서',
         detail: '도구를 더 깔고 돌린 결과입니다. 220개 중 210개가 성공했고, 정보 산업(Information) 과제 25개는 모두 성공했습니다.',
         href: `${REPO}/batch-runner/results/exp011_GPT52Chat_domain_packages/report/report.md`,
       },
       {
         id: 'exp012-config',
         label: 'exp012 설정 파일',
-        detail: '소리 파일이 있는 과제에서 소리를 듣는 모델을 먼저 부르도록 한 설정이 있습니다.',
+        detail: '소리 파일이 있는 과제에서는 소리를 듣는 모델이 먼저 듣도록 한 설정이 있습니다.',
         href: `${REPO}/batch-runner/experiments/exp012_GPT52Chat_audio_multiagent.yaml`,
       },
       {
         id: 'exp012-report',
-        label: 'exp012 결과 보고서',
+        label: 'exp012 보고서',
         detail: '소리를 듣는 모델을 더해 정보 산업 과제 25개를 돌린 결과입니다. 24개가 성공했습니다.',
         href: `${REPO}/batch-runner/results/exp012_GPT52Chat_audio_multiagent/report/report.md`,
+      },
+      {
+        id: 'gdpval-tasks',
+        label: 'GDPval 공개 과제 모음',
+        detail: '220개 과제의 원문과 참고 파일이 있습니다. S&P 500 엑셀은 과제 번호 8079e27d, 쇼핑센터 찾기는 0818571f로 찾을 수 있습니다. 소리 파일이 딸린 과제는 ff85ee58, 38889c3b, 4b894ae3, 75401f7c 네 개입니다. exp012에서 실패한 c94452e4에는 PDF와 PSD 파일만 있습니다.',
+        href: 'https://huggingface.co/datasets/openai/gdpval',
       },
       {
         id: 'sandbox-readme',
@@ -1596,7 +1585,7 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp026-report',
-        label: 'exp026 결과 보고서',
+        label: 'exp026 보고서',
         detail: '샌드박스에서 220개를 돌린 결과입니다. 실패 분석에 실행 오류 6개의 이유와, 인터넷 자료가 필요한 과제가 왜 안 됐는지가 있습니다.',
         href: `${REPO}/batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md`,
       },
@@ -1605,6 +1594,13 @@ export const journalArticles: JournalArticle[] = [
         label: 'exp026 공개 데이터',
         detail: '과제별 지시문, 성공 여부, 자체 점검 점수, 만든 파일 목록이 들어 있는 원본입니다.',
         href: `${HF_EXP026}/blob/main/self_report.json`,
+      },
+      {
+        id: 'sandbox-fix',
+        label: '샌드박스 오류를 고치고 이어 돌리는 한도를 늘린 기록',
+        detail: 'exp026을 돌리던 7월 13일의 변경입니다. 샌드박스의 임시 파일을 지우지 못하던 오류를 고쳤고, 실험을 나눠 이어 돌릴 수 있는 횟수를 5에서 10으로 늘렸습니다.',
+        source: '8d5631b · 2026-07-13',
+        href: `${RUNTIME_COMMIT}/8d5631bd4a0497ecf15c4d7cf2aabad69206fb86`,
       },
       {
         id: 'success-rule',
@@ -1622,21 +1618,15 @@ export const journalArticles: JournalArticle[] = [
       },
       {
         id: 'exp027-report',
-        label: 'exp027 결과 보고서',
+        label: 'exp027 보고서',
         detail: '샌드박스 없이 50개 과제를 돌린 결과입니다.',
         href: `${REPO}/batch-runner/results/exp027_GPT54_default_subprocess_bridge50/report/report.md`,
       },
       {
         id: 'grade-list',
-        label: '따로 채점한 결과가 모인 폴더',
+        label: '따로 채점한 결과를 모아 둔 폴더',
         detail: '대부분의 파일 이름이 채점한 실험의 번호로 시작합니다. 이 글에 나온 실험 가운데 여기에 있는 것은 exp003뿐입니다. 안쪽 폴더에 있는 exp026c는 비용 기록을 시험하려고 과제 하나만 돌린 다른 실험입니다.',
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/tree/main/data/grades',
-      },
-      {
-        id: 'gdpval-tasks',
-        label: 'GDPval 공개 과제 모음',
-        detail: '220개 과제의 원문과 참고 파일이 있습니다. S&P 500 엑셀은 과제 번호 8079e27d, 색소폰 녹음은 ff85ee58, 쇼핑센터 찾기는 0818571f로 찾을 수 있습니다.',
-        href: 'https://huggingface.co/datasets/openai/gdpval',
       },
       {
         id: 'syntax-check',
@@ -1657,27 +1647,27 @@ export const journalArticles: JournalArticle[] = [
 export const noteCards: Record<keyof typeof journalCatalog, { answer: string; limit: string }> = {
   'when-more-prompt-is-less': {
     answer: '논문에 실린 긴 지시문을 붙이자 실패한 과제가 9개에서 20개로 늘었습니다.',
-    limit: '결과물의 질은 재지 않아서, 일을 더 잘했는지는 모릅니다.',
+    limit: '긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다.',
   },
   '360-minute-experiment': {
-    answer: '5월에 한 실험이 시간 제한에 걸려 꺼졌습니다. 원인을 고친 뒤에는 두 실험이 220개를 끝까지 돌았습니다.',
-    limit: '끝까지 돌았어도 7월 실험의 20개는 성공하지 못했습니다.',
+    answer: '5월에 한 실험이 시간 한도에 걸려 꺼졌습니다. 원인을 고친 뒤에는 두 실험이 220개를 끝까지 돌았습니다.',
+    limit: '끝까지 돌았어도 5월 실험의 39개, 7월 실험의 20개는 성공하지 못했습니다.',
   },
   'honest-pipeline-lower-score': {
-    answer: '같은 설정으로 다시 돌리자 성공이 211개에서 181개로 줄었습니다. 그 사이 성공을 세는 규칙도 엄격해졌습니다.',
+    answer: '같은 설정으로 다시 돌리자 성공이 211개에서 181개로 줄었습니다. 그사이 성공을 세는 규칙도 엄격해졌습니다.',
     limit: '이 숫자만으로 모델이 나빠졌다고 말할 수는 없습니다.',
   },
   'from-audio-to-multimodal-sandbox': {
     answer: '다른 모델이 먼저 듣고 글로 적어 주게 했지만 성공한 과제는 늘지 않았습니다.',
-    limit: '소리 파일이 딸린 과제가 4개뿐이라, 도움이 됐는지는 아직 모릅니다.',
+    limit: '소리 파일이 딸린 과제가 4개뿐이고 결과물을 따로 채점하지도 않아서, 도움이 됐는지는 아직 모릅니다.',
   },
   'what-does-success-mean': {
     answer: '결과 파일 두 개를 직접 열어 봤습니다. 성공이라는 기록만 보고 결과물을 넘길 수는 없었습니다.',
     limit: '220개 가운데 두 개만 열어 봤으니 나머지가 어떤지는 모릅니다.',
   },
   'why-build-a-sandbox': {
-    answer: '골라 낸 과제 50개를 돌리니 직접 만든 공간 없이는 23개, 그 안에서는 30개가 성공했습니다.',
-    limit: '여러 조건이 함께 달라져서 무엇 덕분인지는 모릅니다.',
+    answer: '같은 과제 50개를 돌려 보니 직접 만든 작업 공간에서는 30개, 그 공간 없이는 23개가 성공했습니다.',
+    limit: '전에 실패한 과제를 주로 골랐고 여러 조건이 함께 달라져서, 무엇 덕분인지는 모릅니다.',
   },
 }
 
@@ -1686,8 +1676,8 @@ export const experimentGroups: ExperimentGroup[] = [
     id: 'prompt-strategy',
     question: '점검하라는 긴 지시문을 주면 일을 더 잘할까?',
     experiments: ['exp003', 'exp004', 'exp005'],
-    finding: '성공한 과제는 오히려 220개 중 211개에서 200개로 줄었습니다. 서버에 없는 프로그램을 쓰라고 했고, 답 끝에 적게 한 숫자가 코드에 섞였습니다.',
-    caveat: '결과물의 질은 재지 않아서, 일을 더 잘했는지는 모릅니다.',
+    finding: '성공한 과제는 오히려 220개 중 211개에서 200개로 줄었습니다. 지시문이 서버에 없는 프로그램을 쓰라고 했고, 모델이 답 끝에 따로 적어야 할 숫자를 코드에 섞어 적어서 멈춘 과제가 많았습니다.',
+    caveat: '긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다.',
     articleSlug: 'when-more-prompt-is-less',
     state: 'finding',
   },
@@ -1711,10 +1701,10 @@ export const experimentGroups: ExperimentGroup[] = [
   },
   {
     id: 'domain-perception',
-    question: '소리를 듣고 영상을 보게 해 주면 그런 과제를 더 잘할까?',
+    question: 'AI가 소리를 듣고 영상을 볼 수 있게 해 주면, 음악이나 영상 과제를 더 잘할까?',
     experiments: ['exp011', 'exp012', 'exp026'],
     finding: '아직 모릅니다. 녹음, 영상 편집, 기사 작성 같은 과제 25개에서 성공은 25개, 24개, 23개로 늘지 않았습니다.',
-    caveat: '세 실험은 모델도, 성공을 세는 기준도 달랐습니다. 소리 파일이 딸린 과제도 4개뿐이었습니다.',
+    caveat: '마지막 exp026은 앞의 두 실험과 모델도, 성공을 세는 기준도 달랐습니다. 소리 파일이 딸린 과제도 4개뿐이었습니다.',
     articleSlug: 'from-audio-to-multimodal-sandbox',
     state: 'open',
   },
@@ -1722,7 +1712,7 @@ export const experimentGroups: ExperimentGroup[] = [
     id: 'reasoning-effort',
     question: '더 오래 생각하게 하면 결과가 좋아질까?',
     experiments: ['exp013~exp024'],
-    finding: '이 실험들로는 알 수 없습니다. GPT-5.4, GPT-5.2, GPT-5.4-mini마다 얼마나 오래 생각할지를 네 가지로 설정했지만, 그 설정이 모델에 전달되지 않아 결과가 남은 10개가 모두 기본값으로 돌았습니다.',
+    finding: '이 실험들로는 알 수 없습니다. GPT-5.4, GPT-5.2-chat, GPT-5.4-mini마다 얼마나 오래 생각할지를 네 가지로 설정했지만, 그 설정이 모델에 전달되지 않아 결과가 남은 10개가 모두 기본값으로 돌았습니다.',
     caveat: '나머지 exp015와 exp016은 결과가 남아 있지 않습니다. 답을 얻으려면 다시 돌리고 결과물도 채점해야 합니다.',
     state: 'open',
   },
@@ -1730,7 +1720,7 @@ export const experimentGroups: ExperimentGroup[] = [
     id: 'integrity-boundary',
     question: '성공률이 떨어졌다면 모델이 나빠진 걸까?',
     experiments: ['exp013', 'exp025'],
-    finding: '그렇게 말할 수 없습니다. 같은 설정으로 다시 돌리자 95.9%에서 82.3%로 떨어졌지만, 3월의 성공 211개에는 5월 기준이면 탈락했을 과제가 47개 들어 있었습니다.',
+    finding: '그렇게 말할 수 없습니다. 같은 설정으로 다시 돌리자 95.9%에서 82.3%로 떨어졌지만, 3월의 성공 211개에는 모델이 스스로 5점 미만을 줘서 5월부터는 성공으로 세지 않는 과제가 47개 들어 있었습니다.',
     caveat: '실행한 프로그램과 모델의 정확한 버전을 적어 두지 않아서, 얼마만큼이 기준 때문인지는 계산할 수 없습니다.',
     articleSlug: 'honest-pipeline-lower-score',
     state: 'caution',
@@ -1740,7 +1730,7 @@ export const experimentGroups: ExperimentGroup[] = [
     question: '작업 공간(샌드박스)을 따로 만들어 주면 더 많이 성공할까?',
     experiments: ['exp025', 'exp026', 'exp027'],
     finding: '같은 50개 과제가 샌드박스 없이는 23개, 샌드박스에서는 30개 성공했습니다.',
-    caveat: '전에 실패한 과제를 주로 골랐고 여러 조건이 함께 달라져서, 무엇 덕분인지는 모릅니다.',
+    caveat: '전에 실패한 과제를 주로 골랐고 여러 조건이 함께 달라져서, 무엇 덕분인지는 모릅니다. 샌드박스에서도 220개 가운데 적어도 105개를 다시 돌려야 했고, 결과물은 따로 채점하지 않았습니다.',
     articleSlug: 'why-build-a-sandbox',
     state: 'caution',
   },
@@ -1766,7 +1756,7 @@ export const timelineEvents: TimelineEvent[] = [
   {
     date: '2026-03-24',
     title: '더 오래 생각하면 나아지는지 보는 실험 12개를 계획',
-    description: 'GPT-5.4, GPT-5.2, GPT-5.4-mini마다 얼마나 오래 생각할지(추론 강도)를 네 가지로 정했습니다. 그런데 이 설정이 모델에 전달되지 않았다는 것을 7월 14일에야 알았습니다. 결과가 남은 것은 10개인데, 이 실험들로는 더 오래 생각하면 나아지는지 알 수 없습니다. exp015와 exp016은 결과가 남아 있지 않습니다.',
+    description: 'GPT-5.4, GPT-5.2-chat, GPT-5.4-mini마다 얼마나 오래 생각할지(추론 강도)를 네 가지로 정했습니다. 그런데 이 설정이 모델에 전달되지 않았다는 것을 7월 14일에야 알았습니다. 결과가 남은 것은 10개인데, 이 실험들로는 더 오래 생각하면 나아지는지 알 수 없습니다. exp015와 exp016은 결과가 남아 있지 않습니다.',
     experiments: ['exp013~exp024'],
     articleSlugs: [],
     kind: 'experiment',
@@ -1782,7 +1772,7 @@ export const timelineEvents: TimelineEvent[] = [
   {
     date: '2026-05-18',
     title: '다시 돌리던 실행이 약 330분에 강제로 끊김',
-    description: 'exp025에서 실패한 과제를 다시 돌리다가 시간 제한에 걸려, 처음부터 다시 돌려야 했습니다. 제한 전에 멈추고 다음 실행에 넘기는 기능은 3월 5일부터 있었지만, 실패한 과제를 다시 돌리는 동안에는 시간을 재지 않았습니다. 이틀 뒤 이 단계에서도 시간을 재도록 고쳤습니다.',
+    description: 'exp025에서 실패한 과제를 다시 돌리다가 시간 한도에 걸려, 처음부터 다시 돌려야 했습니다. 한도 전에 멈추고 다음 실행에 넘기는 기능은 3월 5일부터 있었지만, 실패한 과제를 다시 돌리는 동안에는 시간을 재지 않았습니다. 이틀 뒤 이 단계에서도 시간을 재도록 고쳤습니다.',
     experiments: ['exp025'],
     articleSlugs: ['360-minute-experiment'],
     kind: 'incident',
@@ -1790,7 +1780,7 @@ export const timelineEvents: TimelineEvent[] = [
   {
     date: '2026-05-20',
     title: '고친 프로그램으로 exp025를 처음부터 다시 돌림',
-    description: 'GPT-5.4로 3월의 exp013과 똑같은 설정을 다시 돌린 실험입니다. 성공률은 95.9%에서 82.3%로 떨어졌습니다. 그 사이 성공을 세는 규칙도 엄격해져서, 모델이 나빠졌다고 말할 수는 없습니다.',
+    description: 'GPT-5.4로 3월의 exp013과 똑같은 설정을 다시 돌린 실험입니다. 성공률은 95.9%에서 82.3%로 떨어졌습니다. 그사이 성공을 세는 규칙도 엄격해져서, 모델이 나빠졌다고 말할 수는 없습니다.',
     experiments: ['exp013', 'exp025'],
     articleSlugs: ['honest-pipeline-lower-score'],
     kind: 'experiment',
@@ -1798,7 +1788,7 @@ export const timelineEvents: TimelineEvent[] = [
   {
     date: '2026-07-10',
     title: '직접 만든 작업 공간(샌드박스)에서 220개 과제를 돌리기 시작',
-    description: '필요한 도구를 미리 넣어 둔 공간에서 GPT-5.4로 exp026을 시작했습니다. 과제에 맞는 도구 설명서를 붙여 주고, 소리와 영상은 먼저 듣고 본 내용을 글로 적어 넘기게 했습니다.',
+    description: '필요한 도구를 미리 넣어 둔 공간에서 GPT-5.4로 exp026을 시작했습니다. 과제에 맞는 도구 설명서를 붙여 주고, 과제를 풀기 전에 소리는 소리를 듣는 모델이 듣고 영상은 GPT-5.4가 본 뒤, 그 내용을 글로 적어 넘기게 했습니다.',
     experiments: ['exp026'],
     articleSlugs: ['why-build-a-sandbox', 'from-audio-to-multimodal-sandbox'],
     kind: 'experiment',
@@ -1806,7 +1796,7 @@ export const timelineEvents: TimelineEvent[] = [
   {
     date: '2026-07-13',
     title: 'exp026이 끝남: 220개 중 200개, 90.9%가 성공',
-    description: '처음 한 번에 성공하지 못한 105개를 두 번까지 다시 돌렸습니다. 첫 번째에 78개가 성공했고, 남은 27개를 한 번 더 돌려 7개가 성공했습니다. 끝내 성공하지 못한 20개 가운데 6개는 실행 오류이고 14개는 자체 점검에서 떨어졌습니다. 모델이 스스로 매긴 점수는 평균 6.24점(10점 만점)이었습니다.',
+    description: '실험이 길어 여러 번 나눠 돌렸고, 그때마다 실패한 과제를 다시 돌렸습니다. 다시 돌린 과제는 적어도 105개입니다. 끝내 성공하지 못한 20개 가운데 6개는 실행 오류이고 14개는 모델이 스스로 매긴 점수가 기준에 못 미쳤습니다. 이 점수의 평균은 6.24점(10점 만점)이었습니다.',
     experiments: ['exp026'],
     articleSlugs: ['360-minute-experiment', 'what-does-success-mean', 'why-build-a-sandbox'],
     kind: 'experiment',

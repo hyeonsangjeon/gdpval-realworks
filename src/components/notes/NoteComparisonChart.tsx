@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import { useReducedMotion } from 'framer-motion'
 import type { JournalComparisonChart, JournalChartSeries } from '../../data/journal'
+import KoreanText from './KoreanText'
 
 const tickStyle = { fill: 'hsl(var(--dash-text-secondary))', fontSize: 11 }
 const tooltipStyle = {
@@ -54,8 +55,8 @@ export default function NoteComparisonChart({ chart }: { chart: JournalCompariso
     <figure className="mb-16 md:mb-20 border-y border-dash-border py-7 md:py-9">
       <div className="mb-6">
         <div className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 mb-2">비교</div>
-        <h2 className="font-journal-serif text-[22px] md:text-[26px] leading-[1.4] text-dash-heading mb-3">{chart.title}</h2>
-        <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary">{chart.description}</p>
+        <h2 className="font-journal-serif text-[22px] md:text-[26px] leading-[1.4] text-balance break-keep text-dash-heading mb-3">{chart.title}</h2>
+        <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KoreanText>{chart.description}</KoreanText></p>
       </div>
       <div className="h-[280px] w-full" role="img" aria-label={ariaLabel}>
         <ResponsiveContainer width="100%" height="100%">
@@ -126,7 +127,7 @@ export default function NoteComparisonChart({ chart }: { chart: JournalCompariso
           </p>
         ))}
       </div>
-      {chart.caveat && <figcaption className="mt-4 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{chart.caveat}</figcaption>}
+      {chart.caveat && <figcaption className="mt-4 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary"><KoreanText>{chart.caveat}</KoreanText></figcaption>}
     </figure>
   )
 }

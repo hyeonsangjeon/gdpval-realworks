@@ -14,7 +14,7 @@ const chapterTitles = [
   '3월의 "성공"과 5월의 "성공"은 뜻이 다릅니다',
 ]
 const pictureTitle = '과제 220개가 어떻게 기록됐나'
-const sourceName = '이 글에 쓴 비교 데이터'
+const sourceName = '이 글의 숫자가 나온 곳'
 const mobileNavName = '고치기 전과 고친 뒤의 실험 페이지'
 
 const clone = (value) => structuredClone(value)
@@ -120,7 +120,8 @@ async function main() {
     const exp013Evidence = page.locator('[data-evidence-id="exp013-tasks"]')
     await exp013Evidence.waitFor()
     assert.match(await exp013Evidence.innerText(), /report\.md@4371ed6 · L82-L305/)
-    const exp013Backref = exp013Evidence.getByRole('link', { name: /본문 1로 돌아가기/ })
+    const exp013Backref = exp013Evidence.getByRole('link', { name: /^요약으로 돌아가기/ })
+    assert.equal(await exp013Backref.innerText(), '요약')
     assert.equal(await exp013Backref.getAttribute('href'), '#citation-thesis-exp013-tasks')
     await exp013Backref.click()
     await waitForCitationVisible(page, 'citation-thesis-exp013-tasks')
@@ -134,7 +135,8 @@ async function main() {
       assert.match(page.url(), new RegExp(`#evidence-${evidenceId}$`))
     }
     const exp013Backrefs = exp013Evidence.locator('a[href^="#citation-"]')
-    assert.equal(await exp013Backrefs.count(), 4)
+    // Each link back says where it leads: the number and label over the section, and the paragraph.
+    assert.deepEqual((await exp013Backrefs.allInnerTexts()).map((text) => text.trim()), ['요약', '02 기록 규칙, 2번째 문단', '02 기록 규칙, 3번째 문단', '04 정리, 2번째 문단'])
     const returnHref = await exp013Backrefs.nth(1).getAttribute('href')
     await exp013Backrefs.nth(1).click()
     assert.match(page.url(), new RegExp(`${returnHref}$`))
@@ -156,7 +158,7 @@ async function main() {
     assert.deepEqual(
       await page.getByRole('navigation', { name: mobileNavName }).getByRole('link').allTextContents(),
       [
-        '3월 · exp013 (고치기 전)오류 없이 끝나면 성공성공 211개, 그중 5점 미만 47개. 오류 9개',
+        '3월 · exp013 (고치기 전)오류 없이 파일이 나오면 성공성공 211개, 그중 5점 미만 47개. 오류 9개',
         '5월 · exp025 (고친 뒤)점검도 5점 이상이어야 성공성공 181개. 5점 미만이라 점검 탈락 22개. 오류 17개',
       ],
     )
@@ -191,7 +193,7 @@ async function main() {
     await desktopCitation.click()
     const availableEvidence = page.locator('[data-evidence-id="available-files-before"]')
     await availableEvidence.waitFor()
-    await availableEvidence.getByRole('link', { name: /본문 1로 돌아가기/ }).click()
+    await availableEvidence.getByRole('link', { name: /^03 비교, 3번째 문단으로 돌아가기/ }).click()
     await waitForCitationVisible(page, 'citation-section-3-paragraph-3-available-files-before')
 
     const invalidSource = clone(integrityNote)

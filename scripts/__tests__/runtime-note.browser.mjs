@@ -14,7 +14,7 @@ const chapterTitles = [
   '시간 한도는 결과까지 바꿀 수 있습니다',
 ]
 const chartTitle = '고친 뒤 두 실험은 어떻게 끝났나'
-const sourceName = '이 글에 쓴 실행 시간 데이터'
+const sourceName = '이 글의 숫자가 나온 곳'
 
 const clone = (value) => structuredClone(value)
 

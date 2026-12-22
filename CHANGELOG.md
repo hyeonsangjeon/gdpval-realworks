@@ -11,6 +11,21 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- 2026-12-23: the six Korean Field Notes, the list at `/notes` and its timeline are rewritten for a reader who has
+  never heard of this project. Each note opens with what the project is, which runs it covers and what a success
+  counts as, and takes about 5 to 6 minutes. Each source in a note's list links back to a named place ("02 결과,
+  1번째 문단"), and words and line numbers no longer break in the middle on a phone.
+- 2026-12-23: facts the old notes had wrong are corrected against the reports, settings, commits and public
+  checkpoints. exp026 did not rerun 105 tasks in two rounds: at least 105 went round again over eight runs. The
+  LibreOffice setup came in after exp004, not with it. The reasoning setting written into exp013 to exp026 never
+  reached a model before 2026-07-14, so those runs say nothing about reasoning effort. The hand-over between runs
+  dates from 2026-03-05. The workbook in the 90.9% note holds 35 tickers, not 35 companies.
+- 2026-12-23: the measurements on the pages are still read from the generated data. The note tests recount the numbers
+  typed into the prose wherever the record is checked in. The counts taken from exp025's and exp026's public checkpoints
+  on Hugging Face name their commit in the code instead.
+
 ### Added
 
 - 2026-12-22: the audio sample's inputs (`docs/astra-preregistration-amendment-11.md`). gpt-audio-1.5 refused three of

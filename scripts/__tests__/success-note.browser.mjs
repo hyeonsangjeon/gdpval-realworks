@@ -8,12 +8,12 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const successPath = new URL('../../public/generated/success-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 const chapterTitles = [
-  '90.9%를 보고 일이 끝났다고 생각했다',
-  '과제 두 개를 골라 파일을 직접 열었다',
-  '엑셀은 열렸지만 회사가 대부분 빠져 있었다',
-  '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했다',
-  '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없다',
-  '네 가지 질문에 따로 답하기로 했다',
+  '90.9%를 보고 일이 끝났다고 생각했습니다',
+  '과제 두 개를 골라 파일을 직접 열었습니다',
+  '엑셀은 열렸지만 회사가 대부분 빠져 있었습니다',
+  '발표 자료는 모양을 갖췄지만 내용은 확인하지 못했습니다',
+  '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없습니다',
+  '네 가지 질문에 따로 답하기로 했습니다',
 ]
 const chartTitle = '과제마다 모델이 스스로 매긴 점수'
 const sourceName = '이 글의 숫자가 나온 곳'
@@ -67,7 +67,7 @@ async function main() {
     await page.unroute('**/generated/success-note.json*')
 
     assert.equal(await source.locator('a').count(), 7)
-    const exp026Detail = source.getByRole('link', { name: 'exp026 상세', exact: true })
+    const exp026Detail = source.getByRole('link', { name: 'exp026 실험 페이지', exact: true })
     assert.equal(
       await exp026Detail.getAttribute('href'),
       'https://hyeonsangjeon.github.io/gdpval-realworks/experiments/exp026',
@@ -78,7 +78,7 @@ async function main() {
       assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
     }
     const taskSection = page.getByRole('heading', { name: chapterTitles[1], exact: true }).locator('xpath=ancestor::section')
-    assert.match(await taskSection.innerText(), /2점을 받아 "점검 탈락"으로[\s\S]*9점을 받아 "성공"으로[\s\S]*아래 네 가지를 물었습니다[\s\S]*"모름"으로 남겼습니다[\s\S]*실행:[\s\S]*파일:[\s\S]*내용:[\s\S]*품질:/)
+    assert.match(await taskSection.innerText(), /2점을 받아 "점검 탈락"으로[\s\S]*9점을 받아 "성공"으로[\s\S]*아래 네 가지를 물었습니다[\s\S]*제대로 갖췄는지는 답하지 못했습니다[\s\S]*"모름"으로 남겼습니다[\s\S]*실행:[\s\S]*파일:[\s\S]*내용:[\s\S]*품질:/)
     assert.equal(await taskSection.locator('li').count(), 4)
     // The rule behind "성공" is in the box before the first number.
     const background = page.getByRole('region', { name: '읽기 전에' })
@@ -99,7 +99,7 @@ async function main() {
     assert.match(await mobileHero.innerText(), /점검 탈락[\s\S]*500곳 중 35개 종목만 있음[\s\S]*자체 점검 2점[\s\S]*성공[\s\S]*파워포인트 32장, PDF 32쪽 열림[\s\S]*자체 점검 9점[\s\S]*따로 채점한 기록은 둘 다 없습니다/)
     const metrics = page.locator('.grid.grid-cols-3.border-y')
     const metricsText = await metrics.innerText()
-    assert.match(metricsText, /200\/220[\s\S]*"성공"으로 기록된 과제[\s\S]*점검 탈락 14개, 오류 6개[\s\S]*105개[\s\S]*다시 돌린 과제[\s\S]*2개[\s\S]*파일을 직접 열어 본 과제/)
+    assert.match(metricsText, /200\/220[\s\S]*"성공"으로 기록된 과제[\s\S]*점검 탈락 14개, 오류 6개[\s\S]*105개[\s\S]*다시 돌렸다고 표시된 과제[\s\S]*실제로는 더 많음[\s\S]*2개[\s\S]*파일을 직접 열어 본 과제/)
     assert.doesNotMatch(metricsText, /완료율|실행 경로를 완료/)
     const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
     assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['2점', '3점', '4점', '5점', '6점', '7점', '8점', '9점', '10점'])
@@ -117,7 +117,7 @@ async function main() {
       await artifactEvidence.locator('a').first().getAttribute('href'),
       'https://huggingface.co/datasets/HyeonSang/exp026_sandbox_skills_multimodal/blob/47aed3c0b13eaa90eb02803bec9d5c75e559f416/deliverable_files/8079e27d-b6f3-4f75-a9b5-db27903c798d/sp500_pe_deep_dive.xlsx',
     )
-    const backref = artifactEvidence.getByRole('link', { name: /본문 1로 돌아가기/ })
+    const backref = artifactEvidence.getByRole('link', { name: /^03 첫 번째 결과물, 2번째 문단으로 돌아가기/ })
     assert.equal(await backref.getAttribute('href'), '#citation-section-3-paragraph-2-workbook-artifact')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
 

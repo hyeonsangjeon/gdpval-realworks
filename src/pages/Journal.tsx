@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import KoreanText from '../components/notes/KoreanText'
 import { useTheme } from '../contexts/ThemeContext'
 import {
   experimentGroups,
@@ -45,7 +46,7 @@ const kindMeta: Record<TimelineEvent['kind'], { label: string; dot: string; text
 const readingNotes = [
   {
     term: '실험 번호',
-    meaning: 'exp003 같은 번호는 실험의 이름입니다. 모델과 지시문, 실행 방법을 정해 과제를 한 바퀴 돌릴 때마다 번호를 붙였습니다.',
+    meaning: 'exp003 같은 번호는 실험의 이름입니다. 모델과 지시문, 실행 방법을 정해 실험을 새로 만들 때마다 번호를 붙였습니다.',
   },
   {
     term: '성공',
@@ -60,17 +61,6 @@ const readingNotes = [
     meaning: '대부분 한 번씩만 돌린 실험입니다. 같은 조건으로 네 번 돌렸을 때도 성공률이 94.5%에서 97.3%까지 달랐으니, 몇 %포인트 차이는 우연일 수 있습니다.',
   },
 ]
-
-/** A line can break between "%" and the Korean ending after it, which leaves a lone "가" on the next line. */
-function KoreanText({ children }: { children: string }) {
-  return (
-    <>
-      {children.split(/(\d[\d.]*%[가-힣]+)/).map((part, index) => (
-        index % 2 === 1 ? <span key={index} className="whitespace-nowrap">{part}</span> : part
-      ))}
-    </>
-  )
-}
 
 export default function Journal() {
   const navigate = useNavigate()
@@ -136,7 +126,7 @@ export default function Journal() {
             className="group block rounded-lg border border-emerald-600/40 bg-dash-card p-5 md:p-6 hover:border-emerald-600 transition-colors"
           >
             <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-3">처음이라면 이 글부터</div>
-            <div className="font-journal-serif text-[21px] leading-[1.45] text-pretty break-keep text-dash-heading">{startHere.title}</div>
+            <div className="font-journal-serif text-[21px] leading-[1.45] text-pretty break-keep text-dash-heading"><KoreanText>{startHere.title}</KoreanText></div>
             <div className="mt-4 flex items-center justify-between text-xs text-dash-text-secondary">
               <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> 읽는 데 {startHere.readingMinutes}분</span>
               <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">읽기 <ArrowRight className="w-3.5 h-3.5" /></span>
@@ -297,7 +287,7 @@ export default function Journal() {
                             to={`/notes/${slug}`}
                             className="text-[11px] break-keep text-emerald-700 dark:text-emerald-400 hover:underline"
                           >
-                            자세한 글: {article.title}
+                            자세한 글: <KoreanText>{article.title}</KoreanText>
                           </Link>
                         ) : null
                       })}
