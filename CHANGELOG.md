@@ -13,6 +13,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: a check of the second Foundry address before gpt-6.2-astra solves there.
+  `.github/workflows/foundry-endpoint-check.yml` runs `batch-runner/scripts/check_foundry_endpoint.py` by hand. The
+  free run calls nothing: it says whether the secret `FOUNDRY_ENDPOINT_EASTUS` is set and has the right form, and
+  prints the fingerprint of its host. The paid run signs in through GitHub OIDC and sends one Responses request (at
+  most 200 output tokens, less than one cent). It is refused unless that host is the one the workflow pins. No
+  solve uses the address yet.
 - 2026-12-22: the audio rerun, registered and approved (`docs/astra-preregistration-amendment-12.md`).
   The listening test ran (run 51037238329). gpt-audio-1.5 put the right label on 21 of 25 clips with sound. Its tempos
   and sections did not follow the sound, and its lengths were typically about half the real ones.

@@ -1,0 +1,152 @@
+name: Foundry Endpoint Check
+
+# Does the second Foundry address take our GitHub sign-in and answer?
+#
+# gpt-6.2-astra will solve on a second Foundry resource, in East US. Its address
+# is the repository secret FOUNDRY_ENDPOINT_EASTUS, in the form
+# https://<account>.openai.azure.com/openai/v1/. This checks it before the first
+# solve there. batch-runner/scripts/check_foundry_endpoint.py is the whole of it.
+#
+# The dry run calls nothing on Azure: it says whether the secret is set and has
+# the right form, and prints the fingerprint of its host. The paid job follows
+# it, only from main, only on run attempt 1, only with paid_confirmed, and only
+# if that fingerprint is the one pinned below. A paid dispatch or re-run that
+# misses one of these ends red and sends nothing. The paid job sends one request
+# of a few words, which costs less than one cent. Azure refuses its sign-in to a
+# runner on AWS, so on such a runner the paid job stops before it with a notice:
+# dispatch it again.
+#
+# This repository is public. Never write the address or the resource's name here
+# or in a repository variable, which GitHub prints unmasked.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check the secret and print the fingerprint of its host. No Azure call, no cost.'
+        required: true
+        type: boolean
+        default: true
+      paid_confirmed:
+        description: 'With dry_run off: send one request (less than one cent).'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-endpoint-check
+  cancel-in-progress: false
+
+env:
+  DEPLOYMENT: gpt-6.2-astra
+  # The second Foundry resource, computed from the host the owner deployed on
+  # (2026-12-23). The dry run measures the secret's host and must print the same.
+  EXPECTED_HOST_FINGERPRINT: 'sha256:b21fd351d55e7ea3'
+
+jobs:
+  dry-run:
+    name: Secret and fingerprint (no Azure call, no cost)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Refuse a paid dispatch that is unconfirmed, not from main or has no pinned host
+        if: ${{ !inputs.dry_run && (!inputs.paid_confirmed || github.ref != 'refs/heads/main' || env.EXPECTED_HOST_FINGERPRINT == '') }}
+        run: |
+          echo "::error::dry_run is off, but paid_confirmed is not checked, the run is not from main, or EXPECTED_HOST_FINGERPRINT is empty. Nothing was sent."
+          exit 1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+          cache-dependency-path: batch-runner/requirements.txt
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          pip install -r requirements.txt
+      - name: Test the refusals and the one request
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python -m pytest -q tests/test_foundry_endpoint_check.py
+      - name: Check the secret and print the fingerprint
+        env:
+          AZURE_OPENAI_V1_ENDPOINT: ${{ secrets.FOUNDRY_ENDPOINT_EASTUS }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python scripts/check_foundry_endpoint.py
+
+  ask:
+    name: One request (paid, less than one cent)
+    needs: dry-run
+    if: ${{ !inputs.dry_run && inputs.paid_confirmed && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Not in the job's own if, because GitHub counts a skipped job as a success,
+      # and not in the free job, because "Re-run failed jobs" starts only this one.
+      - name: Refuse a re-run
+        if: ${{ github.run_attempt != '1' }}
+        run: |
+          echo "::error::This is a re-run. Nothing was sent. Dispatch the paid check again."
+          exit 1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - id: place
+        name: Stop before the sign-in on a runner outside Azure
+        run: |
+          set -euo pipefail
+          cloud="$(cd batch-runner && python3 -c 'import ghcp_ahp_live_placement as p; print(p.read_placement().get("cloud", "unknown"))')"
+          echo "cloud=$cloud" >> "$GITHUB_OUTPUT"
+          if [ "$cloud" != azure ]; then
+            echo "::notice::This runner is on '$cloud'. Nothing was sent. Dispatch the paid check again."
+          fi
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        if: ${{ steps.place.outputs.cloud == 'azure' }}
+        with:
+          python-version: '3.10'
+          cache: 'pip'
+          cache-dependency-path: batch-runner/requirements.txt
+      - name: Install dependencies
+        if: ${{ steps.place.outputs.cloud == 'azure' }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          pip install -r requirements.txt
+      - name: Azure Login (OIDC)
+        if: ${{ steps.place.outputs.cloud == 'azure' }}
+        uses: azure/login@f5d393ae46f8fde4be8b75f32e3fc50e654ad0ca # v3.0.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify Azure OIDC session identity
+        if: ${{ steps.place.outputs.cloud == 'azure' }}
+        env:
+          AZURE_AI_EXPECTED_CLIENT_ID: ${{ vars.AZURE_AI_EXPECTED_CLIENT_ID }}
+          AZURE_AI_EXPECTED_TENANT_ID: ${{ vars.AZURE_AI_EXPECTED_TENANT_ID }}
+          AZURE_AI_EXPECTED_SUBSCRIPTION_ID: ${{ vars.AZURE_AI_EXPECTED_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python scripts/azure_oidc_identity_preflight.py --verify-session
+      - name: Send one request
+        if: ${{ steps.place.outputs.cloud == 'azure' }}
+        timeout-minutes: 5
+        env:
+          AZURE_AI_ROUTE_PROFILE: direct-v1
+          AZURE_OPENAI_V1_ENDPOINT: ${{ secrets.FOUNDRY_ENDPOINT_EASTUS }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python scripts/check_foundry_endpoint.py --ask "$DEPLOYMENT"
