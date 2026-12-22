@@ -107,7 +107,8 @@ def test_a_look_up_newer_than_the_readouts_is_refused(root):
 
 @pytest.mark.parametrize("entry, message", [
     (tree.looked_up(EXP053, OWN_ERROR, log_line=FULL), "its log line names no fault that section 6"),
-    (tree.looked_up(EXP053, OWN_ERROR, verdict="azure"), "its verdict is azure, not azure_fault or not_azure"),
+    (tree.looked_up(EXP053, OWN_ERROR, verdict="azure"),
+     "its verdict is azure, not azure_fault, azure_timeout or not_azure"),
     (tree.looked_up(EXP053, OWN_ERROR, log_line=tree.looked_up(EXP052, BUSY)["log_line"]),
      f"its log line is not {OWN_ERROR}'s failure"),
     (tree.looked_up(EXP053, OWN_ERROR, log_line="[sol-batch] 0112fc9b attempt 1: high demand, then it went on"),
@@ -118,8 +119,10 @@ def test_a_look_up_newer_than_the_readouts_is_refused(root):
     ({**NOT_AZURE, "run_id": "1"}, f"{OWN_ERROR} in run 1, and its row is run 53000000001's"),
     (tree.looked_up(EXP052, OWN_ERROR), "which is not one of that stage's tasks"),
     # Its run recorded these two: the content filter, and a broken connection.
-    (tree.looked_up(EXP053, "74d6e8b0-f334-4e7e-af55-c095d5d4d1a6"), "and its row is content_filter, not a failure"),
-    (tree.looked_up(EXP052, "99ac6944-4ec6-4848-959c-a460ac705c6f"), "and its row is infrastructure, not a failure"),
+    (tree.looked_up(EXP053, "74d6e8b0-f334-4e7e-af55-c095d5d4d1a6"),
+     "as azure_fault, and its row is content_filter, not unclassified_failure"),
+    (tree.looked_up(EXP052, "99ac6944-4ec6-4848-959c-a460ac705c6f", verdict="not_azure"),
+     "as not_azure, and its row is infrastructure, not turn_timeout or unclassified_failure"),
 ])
 def test_a_wrong_look_up_is_refused(root, entry, message):
     tree.write_look_ups(root, entry)

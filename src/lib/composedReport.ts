@@ -58,6 +58,7 @@ export interface ComposedMetaLike {
   /** `judge` to `comparison` are `composed-report-v2` only; exp042 carries none of them. */
   composition?: {
     readout?: string
+    retry_replaces?: { task_id: string; replaced_cause: string }[]
     judge?: { model: string; reasoning_effort: string }
     booked?: { what: string; basis: string; usd: number; runs: string[] }[]
     listening?: {
@@ -225,6 +226,7 @@ export function crossRunRetryNote(row: ComposedRowLike): string | null {
 const CAUSE_MEANINGS: Record<string, string> = {
   infrastructure: 'the run recorded a fault of the service, the connection or the machine',
   unclassified_failure: 'the run recorded no cause, and its job log names a fault on the Azure side',
+  azure_timeout: 'a request to Azure timed out before our own time limit ("request timed out" or HTTP 408)',
 }
 
 /** Each cause code among these attempts with its meaning, in the order the codes first appear. */
@@ -237,7 +239,7 @@ export function causeMeanings(replaced: { replaced_cause: string }[]): { code: s
 // ── What a composed entry's reader needs to not misread it (composed-report-v2) ──
 
 export interface ReadingNote {
-  id: 'runs' | 'judge' | 'listening' | 'served-model'
+  id: 'runs' | 'azure-timeout' | 'judge' | 'listening' | 'served-model'
   text: string
   /** Tasks the note names, by the first eight characters of their id. */
   tasks?: { id: string; title: string }[]
@@ -265,9 +267,10 @@ function anyOf(ids: string[]): string {
 
 /**
  * The notes that stand above a composed entry's figures, in the order they
- * matter: which runs and when, who judged, what was judged by ear, and what was
- * not checked. Every fact is the payload's. Empty for exp042, which was
- * published before a payload carried them.
+ * matter: which runs and when, which retries rest on a rule written after the
+ * losses, who judged, what was judged by ear, and what was not checked. Every
+ * fact is the payload's. Empty for exp042, which was published before a
+ * payload carried them.
  */
 export function readingNotes(meta: ComposedMetaLike | null | undefined): ReadingNote[] {
   const { judge, listening, comparison } = meta?.composition ?? {}
@@ -284,13 +287,25 @@ export function readingNotes(meta: ComposedMetaLike | null | undefined): Reading
         ? ` ${shortPartId(comparison.with)} (${comparison.model}) was solved `
           + `${dateRange([comparison.solved.first, comparison.solved.last])}.`
         : ''),
-  }, {
+  }]
+  const cut = (meta?.composition?.retry_replaces ?? []).filter((r) => r.replaced_cause === 'azure_timeout')
+  if (cut.length > 0) {
+    notes.push({
+      id: 'azure-timeout',
+      text: `${cut.length} of the retried tasks ended on a request to Azure that timed out ("request timed out" or HTTP `
+        + `408) before our own time limit. ${cut.length === 1 ? 'It counts' : 'They count'} as lost on the Azure side by a `
+        + 'rule written after the losses were known:',
+      tasks: cut.map((r) => ({ id: r.task_id.slice(0, 8), title: r.task_id })),
+      link: { label: 'The rule', href: `${REPO_BLOB_MAIN}/docs/astra-preregistration-amendment-13.md` },
+    })
+  }
+  notes.push({
     id: 'judge',
     text: `Judged by ${judge.model} at effort ${judge.reasoning_effort}.`
       + (comparison?.model === judge.model
         ? ` ${shortPartId(comparison.with)} is that model's own entry, so in the comparison the judge marks its own answers.`
         : ''),
-  }]
+  })
   if (listening && listening.tasks.length > 0) {
     const one = listening.tasks.length === 1
     notes.push({

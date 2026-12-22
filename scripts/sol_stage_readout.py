@@ -45,12 +45,13 @@ after the stages it retries. A retry stage's row replaces an earlier
 stage's row for the same task only when that earlier row is an
 ``infrastructure`` or ``unclassified_failure`` zero (the cause table's
 INFRASTRUCTURE and UNCLASSIFIED categories: provider- or runner-side
-faults, and failures that name no cause). A retry over any other row (a
-judged task, a content-filter, grader-side, timeout or model zero) refuses,
-and so does a retry-stage task that replaced nothing. A retry stage does not
-take the USD-gate rule: its row over an earlier ``usd_gate`` (or
-``sol_gate``) zero refuses; register a later ordinary stage for those. Each
-replacement is listed under
+faults, and failures that name no cause), or a timeout that
+``docs/astra-lost-tasks.json`` gives to Azure (below). A retry over any
+other row (a judged task, a content-filter, grader-side, other timeout or
+model zero) refuses, and so does a retry-stage task that replaced nothing.
+A retry stage does not take the USD-gate rule: its row over an earlier
+``usd_gate`` (or ``sol_gate``) zero refuses; register a later ordinary stage
+for those. Each replacement is listed under
 ``retried_after_infrastructure_or_unclassified_zero`` with the stage and
 cause it replaced. The replaced row leaves the scores and every per-task
 figure (``solve_per_task_*`` and the projection's ``attempted_sample``,
@@ -120,12 +121,18 @@ attempts and the model/rerouted counts. Without it the output is what it was
 before.
 
 ``docs/astra-lost-tasks.json`` holds what the job log said about a failure
-whose run recorded no cause (section 6 of the pre-registration): the GitHub
-run, the line, and a verdict, ``azure_fault`` or ``not_azure``. A stage's
-entries are printed under ``looked_up``, so its record holds each line a
-resolution rests on, and an entry whose row is not that failure refuses. The
-row's cause does not change; ``scripts/compose_full220.py`` reads the
-verdicts. Without an entry the output carries no such key.
+whose run recorded no cause (section 6 of the pre-registration), or that ended
+on a timeout which was not our own limit: the GitHub run, the line, and a
+verdict. A stage's entries are printed under ``looked_up``, so its record holds
+each line a resolution rests on, and an entry whose row is not that failure
+refuses. ``azure_fault`` and ``not_azure`` leave the row's cause as it is;
+``scripts/compose_full220.py`` reads them. ``azure_timeout`` (amendment 13)
+is a request to Azure that timed out before the run's own limit
+(``execution.timeout``), on "request timed out", which step 2 files under
+``timeout`` like that limit, or on HTTP 408. Such a row becomes an
+``azure_timeout`` zero: counted with infrastructure for R2, ``azure_side`` in
+the measures. A timeout is never Azure's by its category alone. Without an
+entry the output carries no such key.
 
 ``one_grader`` holds when every stage was graded by this tree's grader source
 closure with its own config (the grade's grader_source_hash equals step 8's
@@ -171,16 +178,19 @@ def _load_causes():
 CAUSES = _load_causes()
 INFRASTRUCTURE = CAUSES.INFRASTRUCTURE
 UNCLASSIFIED = CAUSES.UNCLASSIFIED
-#: The zero_cause_of causes of those two category sets: the only earlier rows
-#: a --retry-stage row may replace.
-RETRY_REPLACES = frozenset({"infrastructure", "unclassified_failure"})
-#: What the job log said about each failure whose run recorded no cause, and the two verdicts.
+#: What the job log said about each failure whose run did not say whose it was, and the three verdicts.
 LOST_TASKS = Path("docs/astra-lost-tasks.json")
-AZURE_FAULT, NOT_AZURE = "azure_fault", "not_azure"
+AZURE_FAULT, AZURE_TIMEOUT, NOT_AZURE = "azure_fault", "azure_timeout", "not_azure"
+#: The zero_cause_of causes of those two category sets, and a timeout the list gives to Azure (amendment 13): the
+#: only earlier rows a --retry-stage row may replace.
+RETRY_REPLACES = frozenset({"infrastructure", "unclassified_failure", AZURE_TIMEOUT})
 #: The faults section 6 of docs/astra-preregistration.md counts as Azure's. A line without one cannot be an
 #: ``azure_fault``; a line with one may still be ``not_azure``, because Codex reports other endings in these words too.
 AZURE_FAULTS = re.compile(r"status (?:5\d\d|429)\b|high demand|rate limit|stream disconnected|transport error"
                           r"|error decoding response body", re.IGNORECASE)
+#: The two messages amendment 13 adds to them, and the cause the shared table gives a row that ended on each.
+AZURE_TIMEOUTS = {"the Codex turn failed: request timed out": "turn_timeout",
+                  "the Codex turn failed: unexpected status 408 ": "unclassified_failure"}
 DOCUMENT_EXTENSIONS = frozenset({".pdf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".csv", ".md", ".txt",
                                  ".html", ".htm", ".json", ".eml", ".msg", ".zip"})
 EMAIL_EXTENSIONS = frozenset({".eml", ".msg"})
@@ -425,10 +435,16 @@ def writer_journal(grade: dict, grade_path: Path) -> tuple[str, str, str]:
     return run_id, attempt, f"run-{run_id}-{attempt}.combined_usd.jsonl"
 
 
-def _cause(marked: dict, solved: dict) -> str:
-    """Judged by step 8's own rule (a grade row with no error), or the shared table's cause of the zero."""
+def _cause(marked: dict, solved: dict, entry: dict[str, str] | None = None) -> str:
+    """Judged by step 8's own rule (a grade row with no error), or why the row is a zero.
+
+    ``entry`` is what the job log said about it, if it was looked up. Only an
+    ``azure_timeout`` there changes the shared table's answer.
+    """
     if not marked.get("error"):
         return "judged"
+    if entry is not None and entry["verdict"] == AZURE_TIMEOUT:
+        return AZURE_TIMEOUT
     return CAUSES.zero_cause_of(marked.get("error"), (solved.get("observability") or {}).get("error_category"))
 
 
@@ -451,28 +467,46 @@ def lost_tasks(repo_root: Path) -> dict[str, dict[str, dict[str, str]]]:
             raise SystemExit(f"{where}: its log line is not {task_id}'s failure")
         if "://" in line:
             raise SystemExit(f"{where}: its log line holds an address, and the list is public")
-        if entry["verdict"] not in (AZURE_FAULT, NOT_AZURE):
-            raise SystemExit(f"{where}: its verdict is {entry['verdict']}, not {AZURE_FAULT} or {NOT_AZURE}")
+        if entry["verdict"] not in (AZURE_FAULT, AZURE_TIMEOUT, NOT_AZURE):
+            raise SystemExit(f"{where}: its verdict is {entry['verdict']}, not {AZURE_FAULT}, {AZURE_TIMEOUT} or "
+                             f"{NOT_AZURE}")
         if entry["verdict"] == AZURE_FAULT and not AZURE_FAULTS.search(line):
             raise SystemExit(f"{where}: its log line names no fault that section 6 of the pre-registration counts as "
                              "Azure's")
+        if entry["verdict"] == AZURE_TIMEOUT and not any(message in line for message in AZURE_TIMEOUTS):
+            raise SystemExit(f"{where}: its log line does not end on \"request timed out\" or HTTP 408")
         if task_id in looked_up[stage]:
             raise SystemExit(f"{path} names {stage}'s {task_id} twice")
         looked_up[stage][task_id] = entry
     return dict(looked_up)
 
 
-def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | None) -> None:
-    """Refuse a looked-up failure unless its row is that failure: no cause recorded, and in the same GitHub run."""
+def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | None, own_limit: int) -> None:
+    """Refuse a looked-up failure unless its row is that failure, in the same GitHub run and before our own limit."""
     where = f"{LOST_TASKS} names {entry['experiment_id']}'s {entry['task_id']}"
     if solved is None:
         raise SystemExit(f"{where}, which is not one of that stage's tasks")
-    if cause != "unclassified_failure":
-        raise SystemExit(f"{where}, and its row is {cause}, not a failure without a cause")
+    fits = {AZURE_FAULT: {"unclassified_failure"}, NOT_AZURE: {"unclassified_failure", "turn_timeout"},
+            AZURE_TIMEOUT: {row for message, row in AZURE_TIMEOUTS.items() if message in entry["log_line"]}}
+    if cause not in fits[entry["verdict"]]:
+        raise SystemExit(f"{where} as {entry['verdict']}, and its row is {cause}, not "
+                         f"{' or '.join(sorted(fits[entry['verdict']]))}")
+    seconds = (solved.get("latency_ms") or 0) / 1000
+    if entry["verdict"] == AZURE_TIMEOUT and not 0 < seconds < own_limit:
+        raise SystemExit(f"{where}, and its turn ran {seconds:g} s: only one that ended before the run's own limit of "
+                         f"{own_limit} s is Azure's")
     evidence = (solved.get("observability") or {}).get("runner_evidence") or {}
     run_id = (evidence.get("observation") or {}).get("run_id")
     if run_id != entry["run_id"]:
         raise SystemExit(f"{where} in run {entry['run_id']}, and its row is run {run_id}'s")
+
+
+def own_limit_seconds(experiment_id: str, batch_root: Path) -> int:
+    """The run's own limit for one turn: ``execution.timeout`` in its experiment file."""
+    import yaml
+
+    path = batch_root / "experiments" / f"{experiment_id}.yaml"
+    return int(yaml.safe_load(path.read_text(encoding="utf-8"))["execution"]["timeout"])
 
 
 def read_stage(experiment_id: str, grade_path: Path, report_path: Path, journals: Path,
@@ -530,13 +564,15 @@ def read_stage(experiment_id: str, grade_path: Path, report_path: Path, journals
         "wall_timeout_minutes": run.wall_timeout_minutes,
         **registered_money(experiment_id),
     }
-    looked_up = lost_tasks((BATCH_RUNNER if batch_root is None else batch_root).parent).get(experiment_id, {})
+    root = BATCH_RUNNER if batch_root is None else batch_root
+    looked_up = lost_tasks(root.parent).get(experiment_id, {})
     if looked_up:
         stage["looked_up"] = list(looked_up.values())
         solves = {solved["task_id"]: solved for solved in report["task_results"]}
         for task_id, entry in looked_up.items():
             solved = solves.get(task_id)
-            _check_lost_task(entry, solved, None if solved is None else _cause(graded[task_id], solved))
+            _check_lost_task(entry, solved, None if solved is None else _cause(graded[task_id], solved),
+                             own_limit_seconds(experiment_id, root))
     rows = []
     for solved in report["task_results"]:
         task_id = solved["task_id"]
@@ -547,7 +583,7 @@ def read_stage(experiment_id: str, grade_path: Path, report_path: Path, journals
         metrics = observability.get("budget_metrics") or {}
         # The row's booking, or the lost booking the preflight counts for it.
         booked = metrics.get("conservative_cost_usd") if "conservative_cost_usd" in metrics else lost.get(task_id, 0)
-        cause = _cause(marked, solved)
+        cause = _cause(marked, solved, looked_up.get(task_id))
         judged = cause == "judged"
         stems: dict[str, set[str]] = defaultdict(set)
         for name in files:
@@ -581,8 +617,8 @@ def union(rows: list[dict], retry_stages: frozenset[str] = frozenset(),
 
     A later stage's row replaces an earlier USD-gate refusal. A row of a
     ``retry_stages`` stage replaces an earlier stage's row only when that row
-    is an infrastructure or unclassified_failure zero, and must replace one.
-    Any other repeat refuses.
+    is an infrastructure or unclassified_failure zero or a timeout the list
+    gives to Azure, and must replace one. Any other repeat refuses.
     """
     kept: dict[str, dict] = {}
     rerun: list[str] = []
@@ -603,7 +639,8 @@ def union(rows: list[dict], retry_stages: frozenset[str] = frozenset(),
             if earlier["cause"] not in RETRY_REPLACES:
                 raise SystemExit(f"a task appears in two stages; a union counts every task once: retry stage "
                                  f"{row['stage']} may replace only an infrastructure or unclassified_failure "
-                                 f"zero, and {earlier['stage']}'s {task_id} is {earlier['cause']}")
+                                 f"zero, or a timeout {LOST_TASKS} gives to Azure, and {earlier['stage']}'s "
+                                 f"{task_id} is {earlier['cause']}")
             retried.append({"task_id": task_id, "replaced_stage": earlier["stage"],
                             "replaced_cause": earlier["cause"], "cause": row["cause"]})
             del kept[task_id]
@@ -857,7 +894,8 @@ def summarise(rows: list[dict], denominator: int, remaining_tasks: int | None, r
     if looked_up:
         summary["looked_up"] = looked_up
     # The harness's own refusals are not the model's: counted as infrastructure.
-    infrastructure = sum(causes.get(cause, 0) for cause in ("infrastructure", "sol_gate", "unclassified_failure"))
+    infrastructure = sum(causes.get(cause, 0) for cause in ("infrastructure", "sol_gate", "unclassified_failure",
+                                                            AZURE_TIMEOUT))
     refusals = sum(1 for row in with_files if row["cause"] == "grader_refusal")
     summary["rules"] = {
         "R1": refusals == 0,
@@ -898,6 +936,8 @@ def outcome_class(row: dict) -> str:
         return "grader_side"
     if cause == "content_filter":
         return "content_filter"
+    if cause == AZURE_TIMEOUT:
+        return "azure_side"
     if category in TIMEOUT_CATEGORIES:
         return "timeout"
     if category in ATTEMPT_BUDGET_CATEGORIES:
@@ -985,12 +1025,15 @@ def stage_measures(rows: list[dict], records: list[dict], attempts: dict[str, li
     pairs: Counter[tuple[str, str, Any, bool]] = Counter()
     threads: Counter[tuple[str, str]] = Counter()
     unsized_threads = 0
+    # A retry's row may stand where the lost one was, so the record is what remembers it.
+    azures = {(entry["experiment_id"], entry["task_id"]) for record in records
+              for entry in record.get("looked_up", ()) if entry["verdict"] == AZURE_TIMEOUT}
     for stage, stage_rows in measured.items():
         record = next(entry for entry in records if entry["stage"] == stage)
         limit = _short_limit(record["booking_basis"])
         for row in stage_rows:
             attempts_seen += 1
-            if row.get("error_category") in TIMEOUT_CATEGORIES:
+            if row.get("error_category") in TIMEOUT_CATEGORIES and (stage, row.get("task_id")) not in azures:
                 timeouts += 1
             totals = per_task[(stage, str(row.get("task_id")))]
             inputs = _count(row.get("input_tokens")) or 0
@@ -1075,7 +1118,7 @@ def main(argv: list[str] | None = None) -> int:
                              "data/grades/_combined_usd/EXPERIMENT_ID")
     parser.add_argument("--retry-stage", action="append", default=[], metavar="EXPERIMENT_ID",
                         help="this --stage, passed after the stages it retries, replaces their infrastructure "
-                             "and unclassified_failure zeros, and nothing else")
+                             "and unclassified_failure zeros and the timeouts that are Azure's, and nothing else")
     parser.add_argument("--measures", action="store_true",
                         help="add the pre-registered measures (always on when a stage is not a Sol stage)")
     parser.add_argument("--controls-record", nargs=2, action="append", default=[],

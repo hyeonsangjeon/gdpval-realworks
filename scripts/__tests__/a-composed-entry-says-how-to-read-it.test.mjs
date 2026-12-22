@@ -111,6 +111,26 @@ test('each cause code the page prints comes with its meaning', () => {
   assert.deepEqual(lib.causeMeanings(codes.filter((r) => r.replaced_cause === 'infrastructure')).map((c) => c.code), ['infrastructure']);
 });
 
+test('a retry that rests on the rule written after the losses says so', () => {
+  const retried = (n) => meta((_m, c) => {
+    c.retry_replaces.slice(0, n).forEach((r) => { r.replaced_cause = 'azure_timeout'; });
+  });
+  const notes = lib.readingNotes(retried(2));
+  assert.deepEqual(notes.map((note) => note.id), ['runs', 'azure-timeout', 'judge', 'listening', 'served-model']);
+  const note = notes[1];
+  assert.equal(note.text, '2 of the retried tasks ended on a request to Azure that timed out ("request timed out" or HTTP '
+    + '408) before our own time limit. They count as lost on the Azure side by a rule written after the losses were known:');
+  assert.deepEqual(note.tasks.map((task) => task.id),
+    exp042.meta.composition.retry_replaces.slice(0, 2).map((r) => r.task_id.slice(0, 8)));
+  assert.equal(note.link.href, `${BLOB}/docs/astra-preregistration-amendment-13.md`);
+  readFileSync(join(ROOT, 'docs/astra-preregistration-amendment-13.md'));
+  assert.ok(textOf(retried(1), 'azure-timeout').startsWith('1 of the retried tasks ended'));
+  assert.ok(textOf(retried(1), 'azure-timeout').includes('It counts as lost'));
+  assert.deepEqual(lib.causeMeanings([{ replaced_cause: 'azure_timeout' }]), [{
+    code: 'azure_timeout', meaning: 'a request to Azure timed out before our own time limit ("request timed out" or HTTP 408)',
+  }]);
+});
+
 // ── the comparison ────────────────────────────────────────────────────────
 
 test('the comparison gives both ways of counting, and the tasks judged for both with their statistic', () => {

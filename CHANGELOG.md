@@ -11,6 +11,18 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- 2026-12-23: in gpt-6-astra's 220, a request to Azure that timed out before our own 30-minute limit counts as lost on
+  the Azure side, so the one retry round takes it (`docs/astra-preregistration-amendment-13.md`). Two exp052 tasks ended
+  on "request timed out", and the owner said on 2026-12-22 to solve those two again. Two more ended on HTTP 408. He was
+  not asked about them: that they count too is the amendment's reading of the pre-registration. The rule was written
+  after the losses were known, and says so. Step 2 files "request timed out" and our own limit under one category, so
+  `docs/astra-lost-tasks.json` gives each such loss to Azure by its GitHub run and log line (`azure_timeout`). The
+  readout, the composite builder and `aggregate-grades.mjs` accept those and no other timeout, and nothing is composed
+  while an early timeout is not looked up. A composed entry's pages say how many of its retries rest on this, and name
+  them. No published figure changes.
+
 ### Fixed
 
 - 2026-12-23: `scripts/compose_full220.py` retries a failure without a recorded cause only when its job log names a fault

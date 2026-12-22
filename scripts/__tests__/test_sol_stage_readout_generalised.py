@@ -137,6 +137,7 @@ def test_the_sol_measures_are_added_only_when_asked(tmp_path, monkeypatch):
     ("grader_other", None, "grader_side"),
     ("content_filter", "content_filtered", "content_filter"),
     ("turn_timeout", "timeout", "timeout"),
+    ("azure_timeout", "timeout", "azure_side"),
     ("model_other", "task_deadline_exhausted", "timeout"),
     ("model_other", "task_attempt_budget_exhausted", "task_attempt_budget_exhausted"),
     ("infrastructure", "transport_error", "azure_side"),

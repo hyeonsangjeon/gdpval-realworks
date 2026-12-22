@@ -650,11 +650,11 @@ function partsFixture(overrides = {}) {
   return { grades, contents, spec };
 }
 
-function composeFixture(contents, spec) {
+function composeFixture(contents, spec, azureTimeouts) {
   const entries = Object.entries(contents).map(([stem, content]) => ({ file: `${stem}.json`, content }));
   const { results, failures } = collectGrades(entries);
   assert.deepEqual(failures, []);
-  return composeGrades([{ file: 'exp-composed.json', spec }], entries, results);
+  return composeGrades([{ file: 'exp-composed.json', spec }], entries, results, new Map(), azureTimeouts);
 }
 
 test('a composed card reads its parts with the retry overlay', () => {
@@ -713,6 +713,49 @@ test('a composed card refuses every part it cannot stand on', () => {
         && /is not dropped/.test(err.message),
       name,
     );
+  }
+});
+
+// docs/astra-preregistration-amendment-13.md: a retry may replace a timeout only
+// when docs/astra-lost-tasks.json gives it to Azure, by its run and its task both.
+test('a composed card replaces a timeout only when the list gives it to Azure', () => {
+  const { contents, spec } = partsFixture();
+  spec.retry_replaces[0].replaced_cause = 'azure_timeout';
+  const [card] = composeFixture(contents, spec, new Set(['exp-a t2']));
+  assert.equal(card.summary.graded_tasks, 3);
+  assert.equal(card.composite.retry_replaces[0].replaced_cause, 'azure_timeout');
+  for (const named of [undefined, new Set(), new Set(['exp-a t1', 'exp-b t2'])]) {
+    assert.throws(() => composeFixture(contents, spec, named),
+      /docs\/astra-lost-tasks\.json does not give exp-a's t2 to Azure, so its timeout stays a zero/);
+  }
+  // Step 2's own word for our time limit is no cause a retry may replace, named or not.
+  spec.retry_replaces[0].replaced_cause = 'turn_timeout';
+  assert.throws(() => composeFixture(contents, spec, new Set(['exp-a t2'])), /replaced_cause must be infrastructure/);
+});
+
+test('the real script reads the list from docs/', async () => {
+  const { grades, spec } = partsFixture();
+  spec.retry_replaces[0].replaced_cause = 'azure_timeout';
+  const root = await scratchTree(
+    { 'a.json': JSON.stringify(grades.a), 'b.json': JSON.stringify(grades.b), 'r.json': JSON.stringify(grades.r) },
+    { 'exp-composed.json': spec },
+  );
+  try {
+    const without = await runAggregate(root);
+    assert.equal(without.code, 1, 'a timeout nobody looked up must fail the build');
+    assert.match(without.stderr, /does not give exp-a's t2 to Azure/);
+    await mkdir(join(root, 'docs'), { recursive: true });
+    const withVerdict = async (verdict) => {
+      await writeFile(join(root, 'docs', 'astra-lost-tasks.json'),
+        JSON.stringify({ schema_version: 'astra-lost-tasks-v1', tasks: [{ experiment_id: 'exp-a', task_id: 't2', verdict }] }));
+      return runAggregate(root);
+    };
+    const refused = await withVerdict('not_azure');
+    assert.equal(refused.code, 1, "a timeout that was looked up and is not Azure's must fail the build");
+    const named = await withVerdict('azure_timeout');
+    assert.equal(named.code, 0, named.stderr);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 
