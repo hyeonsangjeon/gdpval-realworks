@@ -17,7 +17,7 @@ export const lensLabels: Record<JournalLens, string> = {
 export const journalCatalog = {
   'when-more-prompt-is-less': {
     slug: 'when-more-prompt-is-less',
-    title: '프롬프트를 더 복잡하게 만들면 실제 업무를 더 잘할까',
+    title: '지시문을 더 자세히 쓰면 AI가 일을 더 잘할까',
     lens: 'experiment',
     relatedExperiments: ['exp003', 'exp004', 'exp005'],
   },
@@ -47,9 +47,9 @@ export const journalCatalog = {
   },
   'why-build-a-sandbox': {
     slug: 'why-build-a-sandbox',
-    title: 'subprocess만으로는 부족했다: sandbox를 만든 이유',
+    title: 'AI가 일할 작업 공간을 직접 만든 이유',
     lens: 'experiment',
-    relatedExperiments: ['exp003', 'exp008', 'exp010', 'exp011', 'exp012', 'exp025', 'exp026'],
+    relatedExperiments: ['exp003', 'exp008', 'exp010', 'exp011', 'exp012', 'exp025', 'exp026', 'exp027'],
   },
 } satisfies Record<string, JournalLink>
 

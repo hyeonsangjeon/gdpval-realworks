@@ -30,9 +30,9 @@ const lensStyles: Record<JournalLens, string> = {
 }
 
 const stateMeta = {
-  finding: { label: '관찰됨', icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
-  open: { label: '열린 질문', icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  caution: { label: '비교 주의', icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
+  finding: { label: '답을 얻음', icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
+  open: { label: '아직 모름', icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
+  caution: { label: '비교할 때 주의', icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
 }
 
 export default function Journal() {
@@ -53,14 +53,14 @@ export default function Journal() {
           <button
             onClick={() => navigate('/')}
             className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-            title="Back to dashboard"
+            title="대시보드로 돌아가기"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <BookOpen className="w-5 h-5 text-emerald-500" />
           <div>
             <h1 className="text-base font-semibold text-dash-heading">RealWorks Field Notes</h1>
-            <p className="text-xs text-dash-text-muted">Independent experiments, decisions, and lessons</p>
+            <p className="text-xs break-keep text-dash-text-muted">AI에게 실제 업무를 시켜 본 실험의 기록</p>
           </div>
           <button
             onClick={toggleTheme}
@@ -77,26 +77,27 @@ export default function Journal() {
           <div className="max-w-4xl">
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-5">
               <FlaskConical className="w-4 h-4" />
-              OpenAI GDPVal을 활용한 독립 프로젝트 기록
+              OpenAI가 공개한 GDPval 과제로 해 본 독립 프로젝트
             </div>
             <h2 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.15] tracking-normal text-balance break-keep text-dash-heading mb-5">
-              숫자 뒤에 남은 질문과 결정을 기록합니다
+              AI에게 실제 업무를 시켜 보고 알게 된 것들
             </h2>
-            <p className="max-w-[700px] text-[15px]/[1.8] md:text-[17px]/[1.8] text-dash-text-secondary">
-              어떤 실험을 왜 묶었는지, 실패가 다음 설계를 어떻게 바꿨는지, AI가 실제 전문 업무에서
-              어디까지 수행했는지를 근거와 함께 돌아봅니다.
+            <p className="max-w-[720px] text-[15px]/[1.8] md:text-[17px]/[1.8] text-pretty break-keep text-dash-text-secondary">
+              GDPval은 회계 정리, 보고서 쓰기, 음악과 영상 편집처럼 사람이 하던 일 220가지를 모은 과제입니다.
+              이 과제를 여러 모델에게 여러 방법으로 시켜 보면서 무엇이 됐고 무엇이 안 됐는지, 그래서 무엇을 고쳤는지를
+              근거와 함께 적었습니다.
             </p>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 mt-8 text-xs text-dash-text-muted">
-            <span><strong className="font-mono text-dash-heading">{experimentGroups.length}</strong> question tracks</span>
-            <span><strong className="font-mono text-dash-heading">{journalArticles.length}</strong> published notes</span>
-            <span><strong className="font-mono text-dash-heading">{timelineEvents.length}</strong> timeline events</span>
+            <span>질문 <strong className="font-mono text-dash-heading">{experimentGroups.length}</strong>개</span>
+            <span>글 <strong className="font-mono text-dash-heading">{journalArticles.length}</strong>편</span>
+            <span>날짜별 기록 <strong className="font-mono text-dash-heading">{timelineEvents.length}</strong>건</span>
           </div>
         </div>
       </section>
 
       <main className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-16">
-        <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label="기록 탐색 방식">
+        <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label="글을 찾는 방법">
           <button
             onClick={() => changeView('questions')}
             aria-pressed={view === 'questions'}
@@ -111,7 +112,7 @@ export default function Journal() {
             className={`inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors ${view === 'timeline' ? 'bg-dash-card-active text-dash-heading' : 'text-dash-text-muted hover:text-dash-heading'}`}
           >
             <CalendarDays className="w-4 h-4" />
-            타임라인
+            날짜별
           </button>
         </div>
 
@@ -120,8 +121,8 @@ export default function Journal() {
             <section>
               <div className="flex items-end justify-between gap-4 mb-6">
                 <div>
-                  <p className="text-[10px] uppercase text-dash-text-muted mb-2">Featured note</p>
-                  <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">이번 기록</h3>
+                  <p className="text-[11px] text-dash-text-muted mb-2">추천</p>
+                  <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">먼저 읽을 글</h3>
                 </div>
                 <Wrench className="w-5 h-5 text-blue-500" />
               </div>
@@ -137,10 +138,10 @@ export default function Journal() {
                     <h4 className="font-journal-serif text-[28px] md:text-[40px] leading-[1.2] tracking-normal text-balance break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-4">
                       {featured.title}
                     </h4>
-                    <p className="max-w-[720px] text-[15px]/[1.8] text-dash-text-secondary">{featured.dek}</p>
+                    <p className="max-w-[720px] text-[15px]/[1.8] text-pretty break-keep text-dash-text-secondary">{featured.dek}</p>
                   </div>
                   <div className="flex md:flex-col md:items-end gap-3 text-xs text-dash-text-muted">
-                    <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {featured.readingMinutes}분</span>
+                    <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> 읽는 데 {featured.readingMinutes}분</span>
                     <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">읽기 <ArrowRight className="w-3.5 h-3.5" /></span>
                   </div>
                 </div>
@@ -149,9 +150,13 @@ export default function Journal() {
 
             <section>
               <div className="mb-7">
-                <p className="text-[10px] uppercase text-dash-text-muted mb-2">Question tracks</p>
-                <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">실험을 묶는 질문</h3>
-                <p className="text-[13px]/[1.7] text-dash-text-muted mt-3">하나의 설정이 아니라 하나의 의사결정을 기준으로 묶었습니다.</p>
+                <p className="text-[11px] text-dash-text-muted mb-2">질문별 정리</p>
+                <h3 className="font-journal-serif text-xl md:text-2xl break-keep text-dash-heading">무엇이 궁금했고, 무엇을 알게 됐나</h3>
+                <p className="max-w-[760px] text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3">
+                  exp003 같은 번호는 모델, 지시문, 실행 방법을 정해 놓고 과제를 처음부터 끝까지 한 번 돌린 실험의 이름입니다.
+                  같은 질문에 답하려고 돌린 실험끼리 묶고, 알게 된 것과 읽을 때 조심할 점을 적었습니다.
+                  성공률은 우리 프로그램이 성공으로 적은 과제의 비율이고, 결과물이 좋다는 뜻은 아닙니다.
+                </p>
               </div>
               <div className="border-t border-dash-border">
                 {experimentGroups.map((group) => {
@@ -191,8 +196,8 @@ export default function Journal() {
 
             <section>
               <div className="mb-7">
-                <p className="text-[10px] uppercase text-dash-text-muted mb-2">All notes</p>
-                <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">관점별 기록</h3>
+                <p className="text-[11px] text-dash-text-muted mb-2">전체 글</p>
+                <h3 className="font-journal-serif text-xl md:text-2xl break-keep text-dash-heading">글로 자세히 적은 것</h3>
               </div>
               <div className="grid md:grid-cols-2 gap-5">
                 {journalArticles.map((article) => (
@@ -213,7 +218,7 @@ export default function Journal() {
                     <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mb-6">{article.dek}</p>
                     <div className="flex items-center justify-between text-[10px] text-dash-text-muted">
                       <span>{article.relatedExperiments.join(' · ')}</span>
-                      <span className="inline-flex items-center gap-1">{article.readingMinutes}분 <ArrowRight className="w-3 h-3" /></span>
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">읽는 데 {article.readingMinutes}분 <ArrowRight className="w-3 h-3" /></span>
                     </div>
                   </Link>
                 ))}
@@ -223,10 +228,12 @@ export default function Journal() {
         ) : (
           <section className="max-w-4xl">
             <div className="mb-10">
-              <p className="text-[10px] uppercase text-dash-text-muted mb-2">Chronological record</p>
-              <h3 className="font-journal-serif text-[28px] md:text-[32px] leading-[1.35] tracking-normal break-keep text-dash-heading">실패와 결정의 시간순 기록</h3>
-              <p className="text-[13px]/[1.75] text-dash-text-secondary mt-3 max-w-2xl">
-                최종 결과가 중간 실패를 덮지 않도록, 당시 알았던 사실과 이후의 결론을 분리해 남깁니다.
+              <p className="text-[11px] text-dash-text-muted mb-2">날짜별 정리</p>
+              <h3 className="font-journal-serif text-[28px] md:text-[32px] leading-[1.35] tracking-normal text-balance break-keep text-dash-heading">언제 무엇을 했고, 무엇이 잘못됐나</h3>
+              <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3 max-w-2xl">
+                마지막 결과만 보면 중간에 무엇이 잘못됐는지 알 수 없습니다. 그래서 그때 한 일을 날짜별로 적고,
+                나중에 알게 된 것은 언제 알았는지 따로 밝혔습니다. 2026년 2월부터 7월까지, exp003부터 exp027까지의 기록입니다.
+                점의 색은 초록이 실험, 빨강이 문제, 파랑이 결정입니다.
               </p>
             </div>
             <div className="relative border-l border-dash-border ml-2 md:ml-[132px]">
@@ -240,7 +247,7 @@ export default function Journal() {
                     <GitCommitHorizontal className="hidden md:block w-4 h-4 text-dash-text-faint mt-0.5 flex-shrink-0" />
                     <div>
                       <h4 className="font-journal-serif text-[17px] md:text-[18px] leading-[1.5] md:leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading mb-3">{event.title}</h4>
-                      <p className="text-[13px]/[1.75] text-dash-text-secondary mb-4">{event.description}</p>
+                      <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mb-4">{event.description}</p>
                       <div className="flex flex-wrap items-center gap-2">
                         {event.experiments.map((experiment) => (
                           <span key={experiment} className="font-mono text-[10px] text-dash-text-muted bg-dash-card border border-dash-border rounded px-1.5 py-0.5">
@@ -253,9 +260,9 @@ export default function Journal() {
                             <Link
                               key={slug}
                               to={`/notes/${slug}`}
-                              className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline"
+                              className="text-[11px] break-keep text-emerald-700 dark:text-emerald-400 hover:underline"
                             >
-                              기록: {article.title}
+                              자세한 글: {article.title}
                             </Link>
                           ) : null
                         })}

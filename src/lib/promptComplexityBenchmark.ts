@@ -5,6 +5,8 @@ export const PROMPT_COMPLEXITY_REPORT_IDS = ['exp003', 'exp004', 'exp005'] as co
 export type PromptComplexityReportId = (typeof PROMPT_COMPLEXITY_REPORT_IDS)[number]
 
 interface PromptComplexityPresentation {
+  /** What the note calls this instruction. The report calls it `condition`. */
+  name: string
   mode: string
   mobileMode: string
   steps: string[]
@@ -20,25 +22,28 @@ const presentationById: Record<PromptComplexityReportId, PromptComplexityDefinit
   exp003: {
     expectedCondition: 'Baseline',
     expectedExecutionMode: 'subprocess',
-    mode: 'BASIC OUTPUT CONTRACT',
-    mobileMode: '기본 계약',
-    steps: ['CREATE FILE', 'INSPECT INPUT', 'TEXT SUMMARY'],
+    name: '짧은 지시문',
+    mode: '영어 108단어',
+    mobileMode: '108단어',
+    steps: ['실제 파일을 만들 것', '참고 파일부터 살필 것', '만든 것을 짧게 적을 것'],
     color: '#2563eb',
   },
   exp004: {
     expectedCondition: 'Elicit',
     expectedExecutionMode: 'subprocess',
-    mode: 'FIVE MANDATORY STEPS',
-    mobileMode: '5단계 검사',
-    steps: ['1 · RENDER TO PNG', '2 · DISPLAY PNG', '3 · PROGRAM CHECK', '4 · MATCH REQUEST', '5 · FINAL FILE CHECK'],
+    name: '긴 지시문',
+    mode: '883단어 · 다섯 단계 점검',
+    mobileMode: '883단어',
+    steps: ['1 · 결과물을 이미지로 바꾸기', '2 · 이미지를 보고 확인하기', '3 · 잘림과 빈 페이지 검사하기', '4 · 요청과 맞춰 보기', '5 · 제출할 파일 열어 보기'],
     color: '#b45309',
   },
   exp005: {
     expectedCondition: 'Elicit v2',
     expectedExecutionMode: 'subprocess',
-    mode: 'SAME FIVE STEPS · NEW STEP 2',
-    mobileMode: 'STEP 2 교체',
-    steps: ['1 · RENDER TO PNG', '2 · PILLOW CHECK', '3 · PROGRAM CHECK', '4 · MATCH REQUEST', '5 · FINAL FILE CHECK'],
+    name: '고친 긴 지시문',
+    mode: '848단어 · 두 번째 단계만 고침',
+    mobileMode: '848단어',
+    steps: ['1 · 결과물을 이미지로 바꾸기', '2 · 이미지를 프로그램으로 검사하기', '3 · 잘림과 빈 페이지 검사하기', '4 · 요청과 맞춰 보기', '5 · 제출할 파일 열어 보기'],
     color: '#be123c',
   },
 }
@@ -49,6 +54,11 @@ export interface PromptComplexityBenchmarkRow extends PromptComplexityPresentati
   executionMode: string
   successCount: number
   totalTasks: number
+  /**
+   * Tasks that failed the first pass. Every one of them is run again, so this
+   * is the failure count before any re-run, whatever the re-run limit was.
+   */
+  retriedCount: number
   successRatePct: number
   avgQaScore: number
 }
@@ -95,9 +105,11 @@ function isValidBenchmarkReport(
   if (meta.condition_name !== presentation.expectedCondition) return false
   if (meta.execution_mode !== presentation.expectedExecutionMode) return false
 
-  const { total_tasks: totalTasks, success_count: successCount, success_rate_pct: successRate, avg_qa_score: avgQaScore } = summary
+  const { total_tasks: totalTasks, success_count: successCount, retried_count: retriedCount, success_rate_pct: successRate, avg_qa_score: avgQaScore } = summary
   if (!Number.isInteger(totalTasks) || totalTasks <= 0) return false
   if (!Number.isInteger(successCount) || successCount < 0 || successCount > totalTasks) return false
+  // A task still failing at the end failed the first pass too.
+  if (!Number.isInteger(retriedCount) || retriedCount < totalTasks - successCount || retriedCount > totalTasks) return false
   if (!Number.isFinite(successRate) || successRate < 0 || successRate > 100) return false
   // Number.isFinite(null) is already false, so an unmeasured score has always
   // been rejected here. Spelling the null out keeps that deliberate.
@@ -142,8 +154,10 @@ export function selectPromptComplexityBenchmark(
       executionMode: report.meta.execution_mode,
       successCount: report.summary.success_count,
       totalTasks: report.summary.total_tasks,
+      retriedCount: report.summary.retried_count,
       successRatePct: report.summary.success_rate_pct,
       avgQaScore: report.summary.avg_qa_score,
+      name: presentationById[shortId].name,
       mode: presentationById[shortId].mode,
       mobileMode: presentationById[shortId].mobileMode,
       steps: presentationById[shortId].steps,

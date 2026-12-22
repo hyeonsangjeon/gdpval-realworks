@@ -170,8 +170,8 @@ test('runtime article keeps reflective chapter rhythm without static chart value
   assert.doesNotMatch(article, /primary: 78|secondary: 20|value: '360분'|value: '약 330분'/)
 
   const timelineEvent = journal.slice(
-    journal.indexOf("title: '장시간 resume가 약 330분에 종료'") - 80,
-    journal.indexOf("title: '장시간 resume가 약 330분에 종료'") + 180,
+    journal.indexOf("title: '다시 돌리던 실행이 약 330분에 강제로 끊김'") - 80,
+    journal.indexOf("title: '다시 돌리던 실행이 약 330분에 강제로 끊김'") + 180,
   )
   assert.match(timelineEvent, /date: '2026-05-18'/)
   assert.doesNotMatch(timelineEvent, /2026-05-17/)

@@ -12,64 +12,41 @@ const resolveAsset = (src: string) => (
   src.startsWith('http') ? src : `${import.meta.env.BASE_URL}${src.replace(/^\/+/, '')}`
 )
 
-function PromptComplexityVisual({
-  reduceMotion,
-  benchmark,
-}: {
-  reduceMotion: boolean | null
-  benchmark: PromptComplexityBenchmarkRow[]
-}) {
+function PromptComplexityVisual({ benchmark }: { benchmark: PromptComplexityBenchmarkRow[] }) {
   const cards = benchmark.map((row, index) => ({
     ...row,
     x: 70 + index * 380,
-    title: `${row.shortId} · ${row.condition.toUpperCase()}`,
-    success: `${row.successCount} / ${row.totalTasks}`,
-    qa: `Self-QA ${row.avgQaScore.toFixed(2)}`,
+    title: `${row.shortId} · ${row.name}`,
+    success: `${row.successCount}개 성공`,
+    detail: `${row.totalTasks}개 중 · 자체 점검 평균 ${row.avgQaScore.toFixed(2)}점`,
   }))
 
   return (
     <>
-      <text x="70" y="62" fill="hsl(var(--dash-text-secondary))" fontSize="18">BASELINE → FIVE-STEP ELICIT → HEADLESS ADAPTATION</text>
-      <text x="1130" y="62" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">prompt structure from experiment YAML</text>
+      <text x="70" y="56" fill="hsl(var(--dash-text-secondary))" fontSize="19">지시문이 시킨 일과 성공한 과제 수</text>
       {cards.map((card) => (
         <g key={card.title}>
-          <rect x={card.x} y="105" width="300" height="280" rx="8" fill="hsl(var(--dash-card))" stroke={card.color} strokeWidth="2" />
-          <text x={card.x + 24} y="145" fill="hsl(var(--dash-heading))" fontSize="18" fontWeight="700">{card.title}</text>
-          <text x={card.x + 24} y="174" fill="hsl(var(--dash-text-secondary))" fontSize="12">{card.mode}</text>
+          <rect x={card.x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={card.color} strokeWidth="2" />
+          <text x={card.x + 24} y="122" fill="hsl(var(--dash-heading))" fontSize="19" fontWeight="700">{card.title}</text>
+          <text x={card.x + 24} y="148" fill="hsl(var(--dash-text-secondary))" fontSize="14">{card.mode}</text>
           {card.steps.map((step, index) => (
             <g key={step}>
               <rect
                 x={card.x + 24}
-                y={190 + index * 23}
+                y={166 + index * 30}
                 width="252"
-                height="18"
+                height="25"
                 rx="3"
                 fill={card.color}
-                opacity={step.includes('PILLOW') || step.includes('DISPLAY') ? 0.26 : 0.1}
+                opacity={card.steps.length > 3 && index === 1 ? 0.26 : 0.1}
               />
-              <text x={card.x + 32} y={203 + index * 23} fill="hsl(var(--dash-heading))" fontSize="11">{step}</text>
+              <text x={card.x + 34} y={183 + index * 30} fill="hsl(var(--dash-heading))" fontSize="13.5">{step}</text>
             </g>
           ))}
-          <text x={card.x + 24} y="330" fill="hsl(var(--dash-heading))" fontSize="28" fontWeight="700">{card.success}</text>
-          <text x={card.x + 24} y="360" fill="hsl(var(--dash-text-secondary))" fontSize="16">{card.qa}</text>
+          <text x={card.x + 24} y="366" fill="hsl(var(--dash-heading))" fontSize="29" fontWeight="700">{card.success}</text>
+          <text x={card.x + 24} y="396" fill="hsl(var(--dash-text-secondary))" fontSize="14">{card.detail}</text>
         </g>
       ))}
-      {reduceMotion ? (
-        <line x1="70" x2="1130" y1="260" y2="260" stroke="hsl(var(--dash-heading))" strokeWidth="2" opacity="0.35" />
-      ) : (
-        <motion.line
-          x1="70"
-          x2="1130"
-          y1="188"
-          y2="188"
-          stroke="hsl(var(--dash-heading))"
-          strokeWidth="2"
-          strokeDasharray="8 8"
-          initial={{ y: 0, opacity: 0.15 }}
-          animate={{ y: [0, 110], opacity: [0.15, 0.55, 0.15] }}
-          transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      )}
     </>
   )
 }
@@ -270,43 +247,45 @@ function TaskContrastVisual({ benchmark }: { benchmark: ReadySuccessBenchmark })
 }
 
 function SandboxVisual({ reduceMotion }: { reduceMotion: boolean | null }) {
-  const skills = ['audio', 'video', 'document', 'image', 'data']
+  const tools = ['소리', '영상', '문서', '이미지', '데이터']
   return (
     <>
-      <text x="120" y="72" fill="hsl(var(--dash-text-secondary))" fontSize="18">FROM A PROCESS TO A CONTROLLED WORKSPACE</text>
-      <rect x="100" y="142" width="310" height="210" rx="6" fill="hsl(var(--dash-card))" stroke="hsl(var(--dash-border-active))" strokeWidth="2" />
-      <text x="255" y="188" fill="hsl(var(--dash-heading))" fontSize="26" textAnchor="middle">subprocess</text>
-      {['deps?', 'paths?', 'cleanup?'].map((label, index) => (
-        <text key={label} x="255" y={236 + index * 38} fontSize="18" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">{label}</text>
+      <text x="100" y="66" fill="hsl(var(--dash-text-secondary))" fontSize="19">모델이 쓴 코드를 어디서 돌렸나</text>
+      <rect x="100" y="142" width="330" height="216" rx="6" fill="hsl(var(--dash-card))" stroke="hsl(var(--dash-border-active))" strokeWidth="2" />
+      <text x="265" y="188" fill="hsl(var(--dash-heading))" fontSize="22" textAnchor="middle" fontWeight="700">우리 서버에서 바로</text>
+      {['필요한 도구가 깔려 있나?', '참고 파일은 제자리에 있나?', '끝난 뒤에 치워지나?'].map((label, index) => (
+        <text key={label} x="265" y={236 + index * 38} fontSize="17" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">{label}</text>
       ))}
-      <path d="M450 247 H620" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
-      <path d="M600 233 L624 247 L600 261" fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
+      <path d="M466 250 H620" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
+      <path d="M600 236 L624 250 L600 264" fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
       {reduceMotion ? (
-        <circle cx="600" cy="247" r="8" fill="#2563eb" />
+        <circle cx="600" cy="250" r="8" fill="#2563eb" />
       ) : (
         <motion.circle
-          cx="470"
-          cy="247"
+          cx="480"
+          cy="250"
           r="8"
           fill="#2563eb"
-          animate={{ x: [0, 130], opacity: [0.3, 1, 0.3] }}
+          animate={{ x: [0, 120], opacity: [0.3, 1, 0.3] }}
           transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
         />
       )}
-      <rect x="660" y="110" width="440" height="280" rx="10" fill="hsl(var(--dash-card))" stroke="#10b981" strokeWidth="3" />
-      <path d="M660 166 H1100" stroke="#10b981" strokeWidth="2" opacity="0.5" />
-      <circle cx="690" cy="138" r="7" fill="#f43f5e" />
-      <circle cx="716" cy="138" r="7" fill="#f59e0b" />
-      <circle cx="742" cy="138" r="7" fill="#10b981" />
-      <text x="880" y="145" fill="hsl(var(--dash-heading))" fontSize="22" textAnchor="middle">Docker sandbox</text>
-      {skills.map((skill, index) => (
-        <g key={skill}>
-          <rect x={696 + (index % 3) * 126} y={198 + Math.floor(index / 3) * 76} width="106" height="52" rx="5" fill="#10b981" opacity="0.14" />
-          <text x={749 + (index % 3) * 126} y={231 + Math.floor(index / 3) * 76} fill="hsl(var(--dash-text))" fontSize="15" textAnchor="middle">{skill}</text>
+      <rect x="660" y="104" width="440" height="300" rx="10" fill="hsl(var(--dash-card))" stroke="#10b981" strokeWidth="3" />
+      <path d="M660 160 H1100" stroke="#10b981" strokeWidth="2" opacity="0.5" />
+      <circle cx="690" cy="132" r="7" fill="#f43f5e" />
+      <circle cx="716" cy="132" r="7" fill="#f59e0b" />
+      <circle cx="742" cy="132" r="7" fill="#10b981" />
+      <text x="922" y="139" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle" fontWeight="700">직접 만든 작업 공간 (샌드박스)</text>
+      {tools.map((tool, index) => (
+        <g key={tool}>
+          <rect x={696 + (index % 3) * 126} y={192 + Math.floor(index / 3) * 72} width="106" height="52" rx="5" fill="#10b981" opacity="0.14" />
+          <text x={749 + (index % 3) * 126} y={224 + Math.floor(index / 3) * 72} fill="hsl(var(--dash-text))" fontSize="16" textAnchor="middle">{tool}</text>
         </g>
       ))}
-      <rect x="948" y="274" width="106" height="52" rx="5" fill="#3b82f6" opacity="0.14" />
-      <text x="1001" y="307" fill="hsl(var(--dash-text))" fontSize="15" textAnchor="middle">validation</text>
+      <rect x="948" y="264" width="106" height="52" rx="5" fill="#3b82f6" opacity="0.14" />
+      <text x="1001" y="296" fill="hsl(var(--dash-text))" fontSize="16" textAnchor="middle">결과물 검사</text>
+      <text x="880" y="354" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">과제마다 새로 열고, 끝나면 버립니다</text>
+      <text x="880" y="380" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">인터넷은 끊어 두었습니다</text>
     </>
   )
 }
@@ -338,23 +317,23 @@ function MobileVisualSummary({
     return (
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
-        <div className="font-mono text-[11px] text-dash-text-secondary mb-5">BASELINE → 5-STEP ELICIT → HEADLESS</div>
-        <nav className="grid grid-cols-3 gap-2" aria-label="프롬프트 전략별 실험 상세">
+        <div className="text-[12px] text-dash-text-secondary mb-5">지시문별 성공률</div>
+        <nav className="grid grid-cols-3 gap-2" aria-label="지시문별 실험 결과 화면">
           {promptBenchmark.map((row, index) => (
             <Link
               key={row.shortId}
               to={getExperimentHref(row.shortId)}
               className={`min-w-0 border px-2 py-4 text-center ${styles[index]}`}
-              aria-label={`${row.shortId} ${row.condition} 실험 상세 보기`}
+              aria-label={`${row.name} ${row.shortId} 실험 결과 보기`}
             >
-              <div className="text-[11px] font-medium text-dash-text-secondary">{row.condition}</div>
-              <div className="mt-1 text-[10px] leading-4 text-dash-text-secondary">{row.mobileMode}</div>
+              <div className="text-[11px] font-medium break-keep text-dash-text-secondary">{row.name}</div>
+              <div className="mt-1 text-[10px] leading-4 break-keep text-dash-text-secondary">{row.shortId}<br />{row.mobileMode}</div>
               <div className="mt-3 font-mono text-xl font-semibold text-dash-heading">{row.successRatePct.toFixed(1)}%</div>
-              <div className="mt-2 text-[11px] text-dash-text-secondary">QA {row.avgQaScore.toFixed(2)}</div>
+              <div className="mt-2 text-[11px] text-dash-text-secondary">점검 {row.avgQaScore.toFixed(2)}점</div>
             </Link>
           ))}
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">5단계 도입 뒤 완료율은 낮았고, STEP 2 교체 뒤 Self-QA는 baseline 수준으로 돌아왔다.</p>
+        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">긴 지시문을 붙이자 성공률이 낮아졌습니다. 모델이 스스로 매긴 점검 점수는 떨어졌다가 돌아왔습니다.</p>
       </div>
     )
   }
@@ -471,17 +450,17 @@ function MobileVisualSummary({
 
   return (
     <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
-      <div className="font-mono text-[11px] text-dash-text-secondary mb-5">A CONTROLLED WORKSPACE</div>
+      <div className="text-[12px] text-dash-text-secondary mb-5">모델이 쓴 코드를 어디서 돌렸나</div>
       <div className="grid grid-cols-[0.8fr_auto_1.2fr] items-center gap-3">
         <div className="border border-dash-border bg-dash-card p-4 text-center">
-          <div className="font-mono text-sm font-semibold text-dash-heading">subprocess</div>
-          <div className="mt-3 text-[11px]/[1.7] text-amber-700 dark:text-amber-400">deps?<br />paths?<br />cleanup?</div>
+          <div className="text-sm font-semibold break-keep text-dash-heading">우리 서버에서 바로</div>
+          <div className="mt-3 text-[11px]/[1.7] break-keep text-amber-700 dark:text-amber-400">도구 있나?<br />파일 있나?<br />치워지나?</div>
         </div>
         <div className="text-xl text-dash-text-muted" aria-hidden="true">→</div>
         <div className="border border-emerald-700/70 bg-emerald-500/10 p-4">
-          <div className="font-mono text-sm font-semibold text-dash-heading">Docker sandbox</div>
+          <div className="text-sm font-semibold break-keep text-dash-heading">직접 만든 작업 공간</div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[11px] text-dash-text-secondary">
-            {['audio', 'video', 'document', 'data', 'image', 'validation'].map((label) => (
+            {['소리', '영상', '문서', '데이터', '이미지', '검사'].map((label) => (
               <span key={label} className="bg-dash-card px-1 py-1.5">{label}</span>
             ))}
           </div>
@@ -536,7 +515,7 @@ export default function NoteHeroVisual({
       <div className="hidden md:block overflow-hidden border-y border-dash-border bg-dash-surface">
         <svg viewBox="0 0 1200 460" role="img" aria-label={hero.alt} className="block w-full aspect-[12/5]">
           {hero.variant === 'prompt-complexity' && promptBenchmark && (
-            <PromptComplexityVisual reduceMotion={reduceMotion} benchmark={promptBenchmark} />
+            <PromptComplexityVisual benchmark={promptBenchmark} />
           )}
           {hero.variant === 'runtime' && runtimeBenchmark && <RuntimeVisual reduceMotion={reduceMotion} benchmark={runtimeBenchmark} />}
           {hero.variant === 'integrity' && integrityBenchmark && <IntegrityVisual benchmark={integrityBenchmark} />}
