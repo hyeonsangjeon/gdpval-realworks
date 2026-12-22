@@ -76,8 +76,9 @@ Check D of `scripts/check-grading-analysis.mjs` (`KNOWN_SUBFOLDERS`) warns on a 
   part is missing, changed or unpublished. The dashboard shows the composed card.
   `COMPOSED_PART_GRADE_IDS` in `src/lib/officialExperimentScope.js` lists the same stems.
 - Pinned by: `scripts/__tests__/a-measurement-made-of-four-runs-is-not-one-run.test.mjs`,
-  `scripts/__tests__/test_compose_full220.py`, `scripts/__tests__/test_compose_sol220_report.py` and
-  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py`.
+  `scripts/__tests__/test_compose_full220.py`, `scripts/__tests__/test_compose_sol220_report.py`,
+  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py` and
+  `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` (exp059 is reserved for gpt-6-astra's 220).
 
 ### `_diagnostic/`
 

@@ -13,6 +13,11 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: exp059 is reserved for gpt-6-astra's 220 tasks, composed from exp048, exp050, exp052 and exp053 and one
+  retry run once the last of them are graded. `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` keeps the
+  number from becoming a run, `.gitignore` lets its report be committed, and the tests that took exp042 for the only
+  composed entry hold with a second one beside it: the hidden cards must be exactly the parts every composite lists.
+  The browser test read "the" composed row on two tabs, which would have stopped the deploy that publishes exp059.
 - 2026-12-23: a composed entry's two pages say how to read it, from its payload. Above the figures stand which runs
   solved it and when, beside the other entry's dates; who judged, and that the judge marks its own answers when the other
   entry is its model's; the tasks judged partly by ear, by id, with a link to what is known about that listening; and the

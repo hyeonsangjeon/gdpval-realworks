@@ -422,13 +422,15 @@ async function composedEntry(browser, base) {
     // 5. The Trends and Execution Errors tabs: four runs, not one.
     await page.goto(`${base}/`)
     await page.getByRole('button', { name: /Trends/ }).first().click()
-    const trendDuration = await page.locator('[data-testid="trend-composed-duration"]').innerText()
+    // exp042's own rows: another composed entry may stand beside it.
+    const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
+      .locator('[data-testid="trend-composed-duration"]').innerText()
     assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
-    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]').innerText()
+    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
     await assertNoHangul(page, '/ Trends tab')
     await page.getByRole('button', { name: /Execution Errors/ }).first().click()
-    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]').innerText()
+    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
     await assertNoHangul(page, '/ Execution Errors tab')
 

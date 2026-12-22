@@ -27,7 +27,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -290,9 +290,17 @@ test('the build published the card', async () => {
 
 // ── B. what the default grading view hides ────────────────────────────────
 
-test("the hidden parts are exactly the composite's parts", () => {
-  assert.deepEqual([...COMPOSED_PART_GRADE_IDS.keys()], spec.parts.map((p) => p.grade_id));
-  for (const value of COMPOSED_PART_GRADE_IDS.values()) assert.equal(value, spec.id);
+test("the hidden parts are exactly the composites' parts", () => {
+  const folder = join(ROOT, 'data', 'grades', '_composite');
+  const listed = readdirSync(folder).filter((file) => file.endsWith('.json'))
+    .map((file) => readJson(join(folder, file)))
+    .flatMap(({ id, parts }) => parts.map((part) => [part.grade_id, id]));
+  assert.deepEqual([...COMPOSED_PART_GRADE_IDS].sort(), listed.sort());
+  // exp042's are among them, in the order its parts file gives.
+  assert.deepEqual(
+    [...COMPOSED_PART_GRADE_IDS].filter(([, owner]) => owner === spec.id).map(([id]) => id),
+    spec.parts.map((p) => p.grade_id),
+  );
   for (const part of spec.parts) assert.equal(composedEntryOfGradeId(part.grade_id), spec.id);
 });
 
@@ -338,9 +346,12 @@ test('exp042 is one leaderboard row served from this build', async () => {
     first_attempt_error_count: 15,
     error_count: 5,
   });
+  // A row carries it exactly when its report was composed.
+  const composed = new Set(index.reports
+    .filter((r) => r.meta.publication_plan === 'composed_from_parts').map((r) => r.short_id));
   const others = index.cross_experiment.experiments.filter((e) => e.short_id !== 'exp042');
-  assert.ok(others.length > 0);
-  for (const other of others) assert.equal('composed' in other, false, other.short_id);
+  assert.ok(others.some((other) => !composed.has(other.short_id)));
+  for (const other of others) assert.equal('composed' in other, composed.has(other.short_id), other.short_id);
 });
 
 test('where one run\'s date, duration and retries would go, a composed row says what they are', async () => {
