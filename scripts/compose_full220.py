@@ -36,9 +36,11 @@ whole registered task list; unless the first attempts hold each of the 220
 tasks exactly once; and unless the retry run replaces every row it may and
 nothing else. A retry part's row replaces an earlier part's row only when the
 readout calls that row a zero a retry may replace
-(``sol_stage_readout.RETRY_REPLACES``). The composed rows are checked row by
-row against the readouts and the grades, so the three cannot drift apart
-without failing.
+(``sol_stage_readout.RETRY_REPLACES``), and a failure whose run recorded no
+cause only when ``docs/astra-lost-tasks.json`` holds its line in the job log
+as a fault of Azure's (section 6 of docs/astra-preregistration.md). The
+composed rows are checked row by row against the readouts and the grades, so
+the three cannot drift apart without failing.
 
 Which rows each figure counts:
 
@@ -547,14 +549,50 @@ def _cross_check(rows: list[dict], readout: dict, grades: dict[str, dict[str, di
                 _refuse(f"{what} {row['task_id']} {name}", theirs, mine)
 
 
-def _check_retry_is_whole(first_attempt: dict, replaces: dict[str, dict], retry: str) -> None:
-    """One retry round covers every zero a retry may replace; one left out would read as the model's."""
-    lost = {task["task_id"]: task for task in first_attempt["tasks"]
-            if task["cause"] in _readout_tool().RETRY_REPLACES}
+def _losses(first_attempt: dict, composition: Composition, repo_root: Path) -> tuple[list[dict], list[str]]:
+    """(the first attempts' rows one retry round takes, a line for each row still to be looked up).
+
+    A failure whose run recorded no cause is Azure's only when its job log
+    says so. exp042's were looked up in its readout, before there was a list.
+    """
+    tool = _readout_tool()
+    listed = tool.lost_tasks(repo_root)
+    takes, unknown = [], []
+    for task in first_attempt["tasks"]:
+        if task["cause"] == "unclassified_failure" and composition.schema_version != "composed-report-v1":
+            entry = listed.get(task["stage"], {}).get(task["task_id"])
+            if entry is None:
+                unknown.append(f"LOOK UP {task['stage']}'s {task['task_id']}: its run recorded no cause "
+                               f"({task['error_category']}). Find its line in the job log and add it to "
+                               f"{tool.LOST_TASKS} with a verdict")
+            elif entry["verdict"] == tool.AZURE_FAULT:
+                takes.append(task)
+        elif task["cause"] in tool.RETRY_REPLACES:
+            takes.append(task)
+    return takes, unknown
+
+
+def _check_retry_is_whole(first_attempt: dict, replaces: dict[str, dict], composition: Composition,
+                          repo_root: Path) -> None:
+    """One retry round takes every loss that is Azure's and no other; one left out would read as the model's."""
+    tool, retry = _readout_tool(), composition.retry
+    listed = tool.lost_tasks(repo_root)
+    if first_attempt["summary"].get("looked_up", []) != [
+            entry for run in composition.first_attempt for entry in listed.get(run, {}).values()]:
+        raise SystemExit(f"{tool.LOST_TASKS} and {READOUTS[0]} do not hold the same look-ups: --readouts writes the "
+                         "readouts again")
+    takes, unknown = _losses(first_attempt, composition, repo_root)
+    if unknown:
+        raise SystemExit("\n".join([f"{composition.composed_id} cannot be composed yet:", *unknown]))
+    lost = {task["task_id"]: task for task in takes}
     left_out = [task for task_id, task in lost.items() if task_id not in replaces]
     if left_out:
         raise SystemExit(f"{retry} does not retry {len(left_out)} of the {len(lost)} tasks it should: "
                          + ", ".join(f"{task['task_id']} ({task['stage']}, {task['cause']})" for task in left_out))
+    not_azure = [task_id for task_id in replaces if task_id not in lost]
+    if not_azure:
+        raise SystemExit(f"{retry} retries {', '.join(not_azure)}, and {tool.LOST_TASKS} says that the job log names "
+                         "no fault of Azure's: it stays a zero")
 
 
 def _minutes_seconds(text: str) -> int:
@@ -886,7 +924,7 @@ def compose(composition: Composition, repo_root: Path = REPO_ROOT, inputs_dir: P
     rows, superseded, first_rows = overlay(parts, reports, replaces)
     _cross_check(rows, with_retry, grades, "with retry")
     _cross_check(first_rows, first_attempt, grades, "first attempt")
-    _check_retry_is_whole(first_attempt, replaces, composition.retry)
+    _check_retry_is_whole(first_attempt, replaces, composition, repo_root)
 
     summary = compute_summary(rows)
     first_summary = compute_summary(first_rows)
@@ -1087,7 +1125,7 @@ def retry_list(composition: Composition, repo_root: Path) -> str:
     readout = json.loads((repo_root / composition.record / READOUTS[0]).read_text(encoding="utf-8"))
     catalog = json.loads((repo_root / CATALOG).read_text(encoding="utf-8"))["tasks"]
     items = {task["task_id"]: task["rubric_item_count"] for task in catalog}
-    lost = [task for task in readout["tasks"] if task["cause"] in tool.RETRY_REPLACES]
+    lost, unknown = _losses(readout, composition, repo_root)
     ids = [task["task_id"] for task in lost]
     controls = tool._batch_runner_module("sol_batch_controls")
     lines = [f"# {len(ids)} tasks, {sum(items[task] for task in ids):,} catalogue rubric items",
@@ -1096,7 +1134,8 @@ def retry_list(composition: Composition, repo_root: Path) -> str:
               for task in lost]
     lines += [f"# {stage['stage']}: {stage['committed_usd']} of its {stage['ceiling_usd']} committed"
               for stage in readout["summary"]["stages"]]
-    return "\n".join(lines)
+    # Not on the list above, and the list is not whole until each of them is looked up.
+    return "\n".join(lines + [f"# {line}" for line in unknown])
 
 
 def scope_lines(composed_id: str, repo_root: Path) -> str:

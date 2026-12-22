@@ -1,0 +1,42 @@
+{
+  "schema_version": "astra-lost-tasks-v1",
+  "what": "Tasks that ended on a failure whose cause their run did not record. Each was looked up in the job log of its GitHub run, and stands here with that line.",
+  "verdicts": {
+    "azure_fault": "The line names a fault that section 6 of docs/astra-preregistration.md counts as Azure's. The one retry round solves the task again.",
+    "not_azure": "The line names no such fault. The task stays a zero, and the stage holds and asks its owner."
+  },
+  "tasks": [
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "dfb4e0cd-a0b7-454e-b943-0dd586c2764c",
+      "verdict": "azure_fault",
+      "run_id": "50785610103",
+      "logged_at": "2026-12-21T11:53:15.3334089Z",
+      "log_line": "[sol-batch] dfb4e0cd attempt 1: booked 9.60051750 (settled_partial); app-server window 1000000; last request input tokens 30187; tier short at 30187; solve spend 81.35615412 ✗ the Codex turn failed: stream disconnected before completion: idle timeout waiting for SSE, mem=216MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "c94452e4-39cd-4846-b73a-ab75933d1ad7",
+      "verdict": "azure_fault",
+      "run_id": "50854748317",
+      "logged_at": "2026-12-21T18:12:36.8340527Z",
+      "log_line": "[sol-batch] c94452e4 attempt 1: booked 11.54271511 (settled_partial); app-server window 1000000; last request input tokens 60623; tier short at 60623; solve spend 214.73215273 ✗ the Codex turn failed: We're currently experiencing high demand, which may cause temporary errors., mem=222MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "e996036e-8287-4e7f-8d0a-90a57cb53c45",
+      "verdict": "azure_fault",
+      "run_id": "50891061259",
+      "logged_at": "2026-12-21T21:30:20.1970181Z",
+      "log_line": "[sol-batch] e996036e attempt 1: booked 11.72469113 (settled_partial); app-server window 1000000; last request input tokens 57179; tier short at 57179; solve spend 289.65076681 ✗ the Codex turn failed: We're currently experiencing high demand, which may cause temporary errors., mem=212MB"
+    },
+    {
+      "experiment_id": "exp053_astra_rest87",
+      "task_id": "6d2c8e55-fe20-45c6-bdaf-93e676868503",
+      "verdict": "azure_fault",
+      "run_id": "50991320966",
+      "logged_at": "2026-12-22T08:49:40.3288090Z",
+      "log_line": "[sol-batch] 6d2c8e55 attempt 1: booked 13.60350810 (settled_partial); app-server window 1000000; last request input tokens 95032; tier short at 95032; solve spend 54.85458617 ✗ the Codex turn failed: stream disconnected before completion: The system is currently experiencing high demand and cannot process your request. Your request exceeds the maximum usage size allowed during peak load. For improved capacity reliability, consider switching to Provisioned Throughput., mem=215MB"
+    }
+  ]
+}

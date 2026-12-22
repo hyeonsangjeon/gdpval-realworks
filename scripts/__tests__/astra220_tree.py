@@ -199,6 +199,19 @@ def _write_journal(root: Path, run: str, grade: dict, rates_sha256: str) -> None
     path.write_text("".join(json.dumps({**line, "seq": seq}) + "\n" for seq, line in enumerate(lines)), "utf-8")
 
 
+def looked_up(run: str, task_id: str, **changes: str) -> dict[str, str]:
+    """One entry of docs/astra-lost-tasks.json for a made-up loss."""
+    return {"experiment_id": run, "task_id": task_id, "verdict": "azure_fault", "run_id": RUNS[run].solver,
+            "logged_at": f"{RUNS[run].date}T10:00:00Z",
+            "log_line": f"[sol-batch] {task_id[:8]} attempt 1: booked 1.00 ✗ the Codex turn failed: We're currently "
+                        "experiencing high demand", **changes}
+
+
+def write_look_ups(root: Path, *entries: dict[str, str], **document: str) -> None:
+    write_json(root / "docs/astra-lost-tasks.json",
+               {"schema_version": "astra-lost-tasks-v1", "tasks": list(entries), **document})
+
+
 def _link(root: Path, relative: str) -> None:
     target = root / relative
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -225,6 +238,8 @@ def build(root: Path, builder, *, lost: dict[str, dict[str, tuple[str, int]]] | 
         copy = root / "batch-runner/grading_configs" / f"{run[:6]}_v2_sol_max.yaml"
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text(text.replace("exp053", run[:6]) if not config.is_file() else text, encoding="utf-8")
+    write_look_ups(root, *(looked_up(run, task) for run in FIRST for task in tasks_of(run)
+                           if lost[run].get(task[:8], ("",))[0] == "turn_failed"))
     for run in FIRST:
         _link(root, f"batch-runner/experiments/{run}.yaml")
     _link(root, "batch-runner/experiments/execution_envelope")

@@ -13,6 +13,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-23: `scripts/compose_full220.py` retries a failure without a recorded cause only when its job log names a fault
+  of Azure's (section 6 of `docs/astra-preregistration.md`). It asked for every such row, so a conversation that no
+  longer fit the context window would have been solved again as if Azure had failed. `docs/astra-lost-tasks.json` holds
+  each look-up with its GitHub run, its log line and a verdict. `--retry-list` names every row still to be looked up, and
+  the entry is refused until none is left. Section 6 covers four losses of gpt-6-astra's 220 so far: one silent stream
+  and three refusals for load. exp042's nine were looked up in its readout and stay as they are.
 - 2026-12-23: a composed entry's page fits a tablet and a laptop. Its name lists its runs and did not wrap, so exp042's
   page was 1,178 px wide on every screen from 768 px to 1,100 px, and a five-run entry's would have been 1,314 px. The
   name now wraps, and the header's dataset links show from 1,024 px; the same links are in the composition table.
