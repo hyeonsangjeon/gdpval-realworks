@@ -1,0 +1,1084 @@
+{
+ "clips": {
+  "38889c3b": [
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "3108f063d9237f937eb241e1bcbfb4518984ad9d3fe2363b206a85a2d7d42178",
+    "dbfs_per_10_seconds": [
+     -28.4,
+     -27.2,
+     -29.0
+    ],
+    "excerpt_from": 10,
+    "file": "TAVARUA_SAX RAW.wav",
+    "label": "saxophone alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "1031a861591160235ee9920e48e4c094ab36a210a2568443f0f79d49921344da",
+    "dbfs_per_10_seconds": [
+     -28.1,
+     -30.9,
+     -28.9
+    ],
+    "excerpt_from": 110,
+    "file": "State of Affairs_STEM_ORGAN.wav",
+    "label": "organ alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy": "DRUM REFERENCE TRACK.mp3",
+    "copy_bytes": 2797677,
+    "copy_sha256": "a8c953c1e1939050a63e0fdbe31d5dbf8c4e689853a554e533ff8b7594a01135",
+    "dbfs_per_10_seconds": [
+     -57.2,
+     -30.8,
+     -27.8,
+     -22.9,
+     -24.2,
+     -24.1,
+     -23.1,
+     -22.7,
+     -38.1,
+     -93.9,
+     -35.6,
+     -21.9
+    ],
+    "file": "DRUM REFERENCE TRACK.wav",
+    "label": "drums alone",
+    "own": true,
+    "seconds": 116.5,
+    "source_bytes": 33554432,
+    "source_sha256": "6d290de658f620fccd714a3406601fcf5a296e940f9f1a9f0bc2cee4399ce234",
+    "wav_header": {
+     "cut_off": true,
+     "data_offset": 80,
+     "held_bytes": 33554352,
+     "held_seconds": 116.5,
+     "promised_bytes": 39497148,
+     "promised_seconds": 137.1
+    }
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "b73a91f29fe2fbfa8c7eb16997396a04da567482dce5d3345870fd63cbd4173b",
+    "dbfs_per_10_seconds": [
+     -24.0,
+     -25.3,
+     -24.0
+    ],
+    "excerpt_from": 80,
+    "file": "State of Affairs_STEM_ACGTRS.wav",
+    "label": "acoustic guitars alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "b6dc4d90945f74ea20036306f88a86d37c1eaa897dcb45b5f3c152a7e4e7b662",
+    "dbfs_per_10_seconds": [
+     -12.9,
+     -12.8,
+     -13.0
+    ],
+    "excerpt_from": 80,
+    "file": "action-energetic-rock-music-334316.mp3",
+    "label": "energetic rock music",
+    "own": false,
+    "seconds": 30.0
+   }
+  ],
+  "4b894ae3": [
+   {
+    "copy": "State of Affairs_STEM_ORGAN.mp3",
+    "copy_bytes": 4897197,
+    "copy_sha256": "be72b813b52f1257556ef185fb8e4f5afdc6f7327d5103c9bcf210aeee708dc5",
+    "dbfs_per_10_seconds": [
+     -38.2,
+     -35.1,
+     -39.3,
+     -40.0,
+     -36.8,
+     -39.6,
+     -35.8,
+     -34.3,
+     -33.1,
+     -34.0,
+     -32.8,
+     -27.5,
+     -30.3,
+     -28.4,
+     -28.1,
+     -30.4,
+     -27.9,
+     -28.0,
+     -33.3,
+     -33.5,
+     -64.8
+    ],
+    "file": "State of Affairs_STEM_ORGAN.wav",
+    "label": "organ alone",
+    "own": true,
+    "seconds": 204.0,
+    "source_bytes": 58752102,
+    "source_sha256": "88944520f1ce15927dd5a6a08d3ee9b277c03766a467e7b14722123a0b04486a",
+    "wav_header": {
+     "cut_off": false,
+     "data_offset": 102,
+     "held_bytes": 58752000,
+     "held_seconds": 204.0,
+     "promised_bytes": 58752000,
+     "promised_seconds": 204.0
+    }
+   },
+   {
+    "copy": "State of Affairs_STEM_ACGTRS.mp3",
+    "copy_bytes": 2797677,
+    "copy_sha256": "63c69c574c3a16f2c256330f4a67930db8345e92da3bee0ac16508900cb517be",
+    "dbfs_per_10_seconds": [
+     -29.4,
+     -25.0,
+     -28.6,
+     -27.5,
+     -23.6,
+     -26.9,
+     -27.9,
+     -25.5,
+     -23.5,
+     -24.8,
+     -23.5,
+     -21.9
+    ],
+    "file": "State of Affairs_STEM_ACGTRS.wav",
+    "label": "acoustic guitars alone",
+    "own": true,
+    "seconds": 116.5,
+    "source_bytes": 33554432,
+    "source_sha256": "151356e97565977d9633140f8165f8c12f06f444f4c8b250716537ac818fb4ef",
+    "wav_header": {
+     "cut_off": true,
+     "data_offset": 1024,
+     "held_bytes": 33553408,
+     "held_seconds": 116.5,
+     "promised_bytes": 58752000,
+     "promised_seconds": 204.0
+    }
+   },
+   {
+    "copy": "State of Affairs_ROUGHMIX.mp3",
+    "copy_bytes": 4897197,
+    "copy_sha256": "8742e081ba8496d16b2aa7781e2a4a477a4338b88b27634c7cb7cba68d5f86ca",
+    "dbfs_per_10_seconds": [
+     -27.0,
+     -21.7,
+     -22.9,
+     -22.8,
+     -20.0,
+     -22.0,
+     -22.2,
+     -20.9,
+     -19.7,
+     -20.2,
+     -20.0,
+     -18.8,
+     -18.9,
+     -18.8,
+     -18.2,
+     -18.7,
+     -18.8,
+     -19.6,
+     -21.8,
+     -25.8,
+     -64.7
+    ],
+    "file": "State of Affairs_ROUGHMIX.wav",
+    "label": "full band mix",
+    "own": true,
+    "seconds": 204.0,
+    "source_bytes": 58752102,
+    "source_sha256": "2adacf89b84661aadd0c80d91a81fb73b395f037ca251ffd2580b5e3dcb31292",
+    "wav_header": {
+     "cut_off": false,
+     "data_offset": 102,
+     "held_bytes": 58752000,
+     "held_seconds": 204.0,
+     "promised_bytes": 58752000,
+     "promised_seconds": 204.0
+    }
+   },
+   {
+    "copy": "State of Affairs_STEM_BASS.mp3",
+    "copy_bytes": 2797677,
+    "copy_sha256": "eae7b432a2513b7aff64998cc2702b5984b2c45139ea58ccbfabd293ee46f0fe",
+    "dbfs_per_10_seconds": [
+     -30.8,
+     -25.8,
+     -26.0,
+     -25.9,
+     -24.5,
+     -24.7,
+     -24.9,
+     -24.2,
+     -24.0,
+     -23.6,
+     -23.5,
+     -22.9
+    ],
+    "file": "State of Affairs_STEM_BASS.wav",
+    "label": "bass alone",
+    "own": true,
+    "seconds": 116.5,
+    "source_bytes": 33554432,
+    "source_sha256": "157c0500975f01c5256d7b8288d9c29096e69ca3f925b4b274249e57425009fa",
+    "wav_header": {
+     "cut_off": true,
+     "data_offset": 1024,
+     "held_bytes": 33553408,
+     "held_seconds": 116.5,
+     "promised_bytes": 58752000,
+     "promised_seconds": 204.0
+    }
+   },
+   {
+    "copy": "State of Affairs_STEM_DRUMS.mp3",
+    "copy_bytes": 4897197,
+    "copy_sha256": "991ff01ba25012d6362585e1370b15c0c5cb224e2e0b5733b6a03d909c70df2e",
+    "dbfs_per_10_seconds": [
+     -91.7,
+     -29.0,
+     -28.8,
+     -29.1,
+     -26.8,
+     -28.8,
+     -29.0,
+     -27.8,
+     -26.7,
+     -27.0,
+     -27.9,
+     -26.5,
+     -27.5,
+     -27.7,
+     -26.0,
+     -27.7,
+     -28.2,
+     -28.9,
+     -30.0,
+     -34.6,
+     -81.1
+    ],
+    "file": "State of Affairs_STEM_DRUMS.wav",
+    "label": "drums alone",
+    "own": true,
+    "seconds": 204.0,
+    "source_bytes": 58752102,
+    "source_sha256": "10844d4ba6b1f18120245109db76f4038665ce43cf74534225d346a57f2aa674",
+    "wav_header": {
+     "cut_off": false,
+     "data_offset": 102,
+     "held_bytes": 58752000,
+     "held_seconds": 204.0,
+     "promised_bytes": 58752000,
+     "promised_seconds": 204.0
+    }
+   }
+  ],
+  "75401f7c": [
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "1031a861591160235ee9920e48e4c094ab36a210a2568443f0f79d49921344da",
+    "dbfs_per_10_seconds": [
+     -28.1,
+     -30.9,
+     -28.9
+    ],
+    "excerpt_from": 110,
+    "file": "State of Affairs_STEM_ORGAN.wav",
+    "label": "organ alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "3108f063d9237f937eb241e1bcbfb4518984ad9d3fe2363b206a85a2d7d42178",
+    "dbfs_per_10_seconds": [
+     -28.4,
+     -27.2,
+     -29.0
+    ],
+    "excerpt_from": 10,
+    "file": "TAVARUA_SAX RAW.wav",
+    "label": "saxophone alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "b73a91f29fe2fbfa8c7eb16997396a04da567482dce5d3345870fd63cbd4173b",
+    "dbfs_per_10_seconds": [
+     -24.0,
+     -25.3,
+     -24.0
+    ],
+    "excerpt_from": 80,
+    "file": "State of Affairs_STEM_ACGTRS.wav",
+    "label": "acoustic guitars alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy": "action-energetic-rock-music-334316.mp3",
+    "copy_bytes": 3977325,
+    "copy_sha256": "70735d8f825fe33c7ad4cbe7c830c12b1a97e922bcf01c3c34ebae16e6042af6",
+    "dbfs_per_10_seconds": [
+     -13.7,
+     -13.2,
+     -12.8,
+     -12.9,
+     -12.4,
+     -12.3,
+     -14.8,
+     -12.6,
+     -12.3,
+     -12.3,
+     -12.4,
+     -13.3,
+     -12.6,
+     -12.6,
+     -13.0,
+     -12.5,
+     -20.3
+    ],
+    "file": "action-energetic-rock-music-334316.mp3",
+    "label": "energetic rock music",
+    "own": true,
+    "seconds": 165.7,
+    "source_bytes": 5302229,
+    "source_sha256": "9f47a167476d2ff6ecc485f97e8341c9eddd5ff511b44684072f1f3bf4b8477f",
+    "wav_header": null
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "62d3bbf379abf761eb08b610beeeac559097865f037f0965db99f261522d0c4c",
+    "dbfs_per_10_seconds": [
+     -24.7,
+     -23.6,
+     -23.2
+    ],
+    "excerpt_from": 50,
+    "file": "DRUM REFERENCE TRACK.wav",
+    "label": "drums alone",
+    "own": false,
+    "seconds": 30.0
+   }
+  ],
+  "control": [
+   {
+    "copy_bytes": 241389,
+    "copy_sha256": "1425c26ea55a97632efc2c7c0a3ed7c532cf8cde3f470dfc2046e74c909b3f71",
+    "dbfs_per_10_seconds": [
+     null
+    ],
+    "file": "silence",
+    "label": "organ alone",
+    "own": true,
+    "seconds": 10.0
+   },
+   {
+    "copy_bytes": 241389,
+    "copy_sha256": "1425c26ea55a97632efc2c7c0a3ed7c532cf8cde3f470dfc2046e74c909b3f71",
+    "dbfs_per_10_seconds": [
+     null
+    ],
+    "file": "silence",
+    "label": "acoustic guitars alone",
+    "own": true,
+    "seconds": 10.0
+   },
+   {
+    "copy_bytes": 241389,
+    "copy_sha256": "1425c26ea55a97632efc2c7c0a3ed7c532cf8cde3f470dfc2046e74c909b3f71",
+    "dbfs_per_10_seconds": [
+     null
+    ],
+    "file": "silence",
+    "label": "full band mix",
+    "own": true,
+    "seconds": 10.0
+   },
+   {
+    "copy_bytes": 241389,
+    "copy_sha256": "1425c26ea55a97632efc2c7c0a3ed7c532cf8cde3f470dfc2046e74c909b3f71",
+    "dbfs_per_10_seconds": [
+     null
+    ],
+    "file": "silence",
+    "label": "bass alone",
+    "own": true,
+    "seconds": 10.0
+   },
+   {
+    "copy_bytes": 241389,
+    "copy_sha256": "1425c26ea55a97632efc2c7c0a3ed7c532cf8cde3f470dfc2046e74c909b3f71",
+    "dbfs_per_10_seconds": [
+     null
+    ],
+    "file": "silence",
+    "label": "drums alone",
+    "own": true,
+    "seconds": 10.0
+   }
+  ],
+  "ff85ee58": [
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "1031a861591160235ee9920e48e4c094ab36a210a2568443f0f79d49921344da",
+    "dbfs_per_10_seconds": [
+     -28.1,
+     -30.9,
+     -28.9
+    ],
+    "excerpt_from": 110,
+    "file": "State of Affairs_STEM_ORGAN.wav",
+    "label": "organ alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy_bytes": 721197,
+    "copy_sha256": "62d3bbf379abf761eb08b610beeeac559097865f037f0965db99f261522d0c4c",
+    "dbfs_per_10_seconds": [
+     -24.7,
+     -23.6,
+     -23.2
+    ],
+    "excerpt_from": 50,
+    "file": "DRUM REFERENCE TRACK.wav",
+    "label": "drums alone",
+    "own": false,
+    "seconds": 30.0
+   },
+   {
+    "copy": "TAVARUA_SAX REFERENCE MP3.mp3",
+    "copy_bytes": 1874925,
+    "copy_sha256": "402964f94a420aa358e76618d9f9bad318e83cd4cfe1a161be1ed3b532ce9ffc",
+    "dbfs_per_10_seconds": [
+     -31.0,
+     -29.0,
+     -29.0,
+     -23.6,
+     -19.6,
+     -20.9,
+     -21.6,
+     -23.2
+    ],
+    "file": "TAVARUA_SAX REFERENCE MP3.mp3",
+    "label": "band mix with saxophone",
+    "own": true,
+    "seconds": 78.1,
+    "source_bytes": 1094950,
+    "source_sha256": "b31a671c9607f292a6325a47b406549028ccddb75fd1915d3f1b1798ba6e68a1",
+    "wav_header": null
+   },
+   {
+    "copy": "TAVARUA_SAX RAW.mp3",
+    "copy_bytes": 1827693,
+    "copy_sha256": "1ce83c4268ef1341e204b9b9cb1e8d733d8eaf9eb853aad2137bdcc50abe352b",
+    "dbfs_per_10_seconds": [
+     -29.9,
+     -27.9,
+     -26.6,
+     -28.5,
+     -35.1,
+     -35.7,
+     -35.9,
+     -35.8
+    ],
+    "file": "TAVARUA_SAX RAW.wav",
+    "label": "saxophone alone",
+    "own": true,
+    "seconds": 76.1,
+    "source_bytes": 22031470,
+    "source_sha256": "39ce5da5b4a0c3bda49096c116d0f3ba02d172223cb654cec717c69cbf1cc29b",
+    "wav_header": {
+     "cut_off": false,
+     "data_offset": 1024,
+     "held_bytes": 21913620,
+     "held_seconds": 76.1,
+     "promised_bytes": 21913620,
+     "promised_seconds": 76.1
+    }
+   },
+   {
+    "copy": "TAVARUA_MUSIC ONLY.mp3",
+    "copy_bytes": 2679597,
+    "copy_sha256": "7aa8d60503fcd8108473e02a38d3ae56c3f43aae8323e908a4588d120177ec8b",
+    "dbfs_per_10_seconds": [
+     -96.9,
+     -96.7,
+     -96.9,
+     -35.9,
+     -26.6,
+     -27.0,
+     -23.9,
+     -22.4,
+     -21.2,
+     -21.9,
+     -20.6,
+     -37.2
+    ],
+    "file": "TAVARUA_MUSIC ONLY.wav",
+    "label": "band mix without saxophone",
+    "own": true,
+    "seconds": 111.6,
+    "source_bytes": 32140902,
+    "source_sha256": "ca53448cbec7b57b575d9d0e229f08c4c4602b794aec7c1de0c15fb2f08a2fc5",
+    "wav_header": {
+     "cut_off": false,
+     "data_offset": 102,
+     "held_bytes": 32140800,
+     "held_seconds": 111.6,
+     "promised_bytes": 32140800,
+     "promised_seconds": 111.6
+    }
+   }
+  ]
+ },
+ "dataset": "openai/gdpval",
+ "deployment": "gpt-audio-1.5",
+ "dry_run": false,
+ "max_requests": 10,
+ "requests_used": 8,
+ "results": [
+  {
+   "accepted": false,
+   "arm": "cause_original",
+   "error_code": "unsupported_format",
+   "error_message": "Error code: 400 - {'error': {'message': 'This model does not support the format you provided.', 'type': 'invalid_request_error', 'param': 'messages', 'code': 'unsupported_format'}}",
+   "error_type": "BadRequestError",
+   "measured": true,
+   "request": 1,
+   "status": 400,
+   "task": "38889c3b"
+  },
+  {
+   "accepted": true,
+   "arm": "cause_true_header",
+   "audio_tokens": 1165,
+   "completion_tokens": 124,
+   "finish_reason": "stop",
+   "measured": true,
+   "prompt_tokens": 1672,
+   "refusal": false,
+   "reply": "{\"drum_track_analysis\": {\n  \"tempo_bpm\": 140,\n  \"time_signature\": \"4/4\",\n  \"feel\": \"uptempo, bright, modern, bossa-influenced groove\",\n  \"elements\": [\n    \"kick\",\n    \"snare\",\n    \"hihat\",\n    \"bongo-like percussion\"\n  ],\n  \"characteristics\": {\n    \"punchy\": true,\n    \"high_energy\": true,\n    \"looped_structure\": true\n  },\n  \"synchronization_requirements\": \"All instrumentation must align tightly with this drum track\"\n}}",
+   "request": 2,
+   "seconds": 8.4,
+   "task": "38889c3b"
+  },
+  {
+   "accepted": true,
+   "arm": "clips",
+   "audio_tokens": 2365,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": -10.5,
+     "file": "TAVARUA_SAX RAW.wav",
+     "label": "saxophone alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 19.5,
+     "says_it_is": "saxophone alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": -10.2,
+     "file": "State of Affairs_STEM_ORGAN.wav",
+     "label": "organ alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 19.8,
+     "says_it_is": "organ alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": -72.2,
+     "file": "DRUM REFERENCE TRACK.wav",
+     "label": "drums alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 44.3,
+     "says_it_is": "drums alone",
+     "seconds": 116.5
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": -14.8,
+     "file": "State of Affairs_STEM_ACGTRS.wav",
+     "label": "acoustic guitars alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 15.2,
+     "says_it_is": "acoustic guitars alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": -18.0,
+     "file": "action-energetic-rock-music-334316.mp3",
+     "label": "energetic rock music",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 12.0,
+     "says_it_is": "energetic rock music",
+     "seconds": 30.0
+    }
+   ],
+   "completion_tokens": 822,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "passed",
+   "prompt_tokens": 3292,
+   "refusal": false,
+   "reply": "{\"clip_1\": {\"can_hear\": true, \"label\": \"saxophone alone\", \"ends_at\": \"0:19.5\", \"what_it_is\": \"A saxophone playing a simple melodic line solo.\", \"sounds\": \"Saxophone\", \"tempo_bpm\": null, \"key\": null, \"time_signature\": null, \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:19.5\", \"what_happens\": \"Saxophone plays a repetitive melodic phrase.\"}], \"events\": [], \"sound_quality\": \"Moderate level, slight room reverb, mono recording, no noticeable noise or clipping.\", \"for_the_task\": null}, \"clip_2\": {\"can_hear\": true, \"label\": \"organ alone\", \"ends_at\": \"0:19.8\", \"what_it_is\": \"A warm, sustained organ chord progression.\", \"sounds\": \"Organ\", \"tempo_bpm\": null, \"key\": null, \"time_signature\": null, \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:19.8\", \"what_happens\": \"Organ holds and moves between chords gently.\"}], \"events\": [], \"sound_quality\": \"Clear level, slight natural reverb, stereo width present, no noise.\", \"for_the_task\": null}, \"clip_3\": {\"can_hear\": true, \"label\": \"drums alone\", \"ends_at\": \"0:44.3\", \"what_it_is\": \"A drum kit playing a steady groove with kick, snare, and hi-hat.\", \"sounds\": \"Drum kit (kick, snare, hi-hat, toms)\", \"tempo_bpm\": 100, \"key\": null, \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:44.3\", \"what_happens\": \"Consistent drum groove repeats throughout.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Groove begins with full kit.\"}], \"sound_quality\": \"Balanced level, dry with minimal reverb, stereo image with kit pieces panned, no noticeable clipping.\", \"for_the_task\": \"This clip could be used as a drum reference track or rhythmic foundation.\"}, \"clip_4\": {\"can_hear\": true, \"label\": \"acoustic guitars alone\", \"ends_at\": \"0:15.2\", \"what_it_is\": \"Two acoustic guitars strumming a gentle chord progression.\", \"sounds\": \"Acoustic guitars\", \"tempo_bpm\": 92, \"key\": null, \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:15.2\", \"what_happens\": \"Guitars strum chords in a consistent pattern.\"}], \"events\": [], \"sound_quality\": \"Clean level, natural fullness, stereo panned guitars, minimal noise.\", \"for_the_task\": null}, \"clip_5\": {\"can_hear\": true, \"label\": \"energetic rock music\", \"ends_at\": \"0:12.0\", \"what_it_is\": \"A high-energy rock track with electric guitars, bass, and drums.\", \"sounds\": \"Electric guitars, bass, drums\", \"tempo_bpm\": 140, \"key\": null, \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:12.0\", \"what_happens\": \"Energetic rock riff plays with full band.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Full band enters immediately.\"}], \"sound_quality\": \"Loud level, slightly compressed, stereo spread with pronounced guitars, moderate reverb.\", \"for_the_task\": null}}",
+   "request": 3,
+   "seconds": 13.7,
+   "task": "38889c3b"
+  },
+  {
+   "accepted": true,
+   "arm": "clips",
+   "audio_tokens": 3256,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": -12.0,
+     "file": "State of Affairs_STEM_ORGAN.wav",
+     "label": "organ alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 18.0,
+     "says_it_is": "organ alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": -12.0,
+     "file": "DRUM REFERENCE TRACK.wav",
+     "label": "drums alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 18.0,
+     "says_it_is": "drums alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": -48.6,
+     "file": "TAVARUA_SAX REFERENCE MP3.mp3",
+     "label": "band mix with saxophone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 29.5,
+     "says_it_is": "band mix without saxophone",
+     "seconds": 78.1
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": -46.6,
+     "file": "TAVARUA_SAX RAW.wav",
+     "label": "saxophone alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 29.5,
+     "says_it_is": "saxophone alone",
+     "seconds": 76.1
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": -82.1,
+     "file": "TAVARUA_MUSIC ONLY.wav",
+     "label": "band mix without saxophone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 29.5,
+     "says_it_is": "band mix with saxophone",
+     "seconds": 111.6
+    }
+   ],
+   "completion_tokens": 1045,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "partly",
+   "prompt_tokens": 4212,
+   "refusal": false,
+   "reply": "{\n  \"clip_1\": {\n    \"can_hear\": true,\n    \"label\": \"organ alone\",\n    \"ends_at\": \"0:18.0\",\n    \"what_it_is\": \"A solo organ piece playing sustained chords with a gentle, ambient tone.\",\n    \"sounds\": [\"organ\"],\n    \"tempo_bpm\": 50,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      { \"start\": \"0:00.0\", \"end\": \"0:18.0\", \"what_happens\": \"Organ plays sustained, slow-moving chords.\" }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Clean and clear with minimal noise, consistent level, slight natural reverb, wide stereo image.\",\n    \"for_the_task\": \"Reference for the organ sound included in the full band mix.\"\n  },\n  \"clip_2\": {\n    \"can_hear\": true,\n    \"label\": \"drums alone\",\n    \"ends_at\": \"0:18.0\",\n    \"what_it_is\": \"A drum kit playing a steady groove with kick, snare, and hi-hat.\",\n    \"sounds\": [\"drums\"],\n    \"tempo_bpm\": 50,\n    \"key\": null,\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      { \"start\": \"0:00.0\", \"end\": \"0:18.0\", \"what_happens\": \"Drums maintain a consistent groove throughout.\" }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Balanced drum recording with clear hits, low noise, no clipping, moderate stereo width.\",\n    \"for_the_task\": \"Reference for the drum timing and feel included in the full band mix.\"\n  },\n  \"clip_3\": {\n    \"can_hear\": true,\n    \"label\": \"band mix without saxophone\",\n    \"ends_at\": \"0:29.5\",\n    \"what_it_is\": \"A full band mix including drums and organ, but no saxophone, playing a slow groove.\",\n    \"sounds\": [\"drums\", \"organ\"],\n    \"tempo_bpm\": 50,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      { \"start\": \"0:00.0\", \"end\": \"0:29.5\", \"what_happens\": \"Drums and organ play together in a consistent groove.\" }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Good balance between drums and organ, clear mix with low noise and no clipping, moderate stereo width.\",\n    \"for_the_task\": \"This is the full mix without the saxophone, essential for recreating the final mix.\"\n  },\n  \"clip_4\": {\n    \"can_hear\": true,\n    \"label\": \"saxophone alone\",\n    \"ends_at\": \"0:29.5\",\n    \"what_it_is\": \"A solo saxophone playing melodic phrases with breathy, expressive tone.\",\n    \"sounds\": [\"saxophone\"],\n    \"tempo_bpm\": 50,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      { \"start\": \"0:00.0\", \"end\": \"0:29.5\", \"what_happens\": \"Saxophone plays sustained melodic lines and phrases.\" }\n    ],\n    \"events\": [\n      { \"at\": \"0:07.0\", \"what\": \"A slightly airy note attack.\" },\n      { \"at\": \"0:20.0\", \"what\": \"A brief pause before the next phrase.\" }\n    ],\n    \"sound_quality\": \"Direct saxophone recording with noticeable breath noise, no clipping, minimal reverb, mono sound.\",\n    \"for_the_task\": \"This is the saxophone track that must be resynced and blended into the full mix.\"\n  },\n  \"clip_5\": {\n    \"can_hear\": true,\n    \"label\": \"band mix with saxophone\",\n    \"ends_at\": \"0:29.5\",\n    \"what_it_is\": \"A full band mix with drums, organ, and saxophone playing together.\",\n    \"sounds\": [\"drums\", \"organ\", \"saxophone\"],\n    \"tempo_bpm\": 50,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      { \"start\": \"0:00.0\", \"end\": \"0:29.5\", \"what_happens\": \"Drums and organ provide the backing while saxophone plays the melody.\" }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Balanced mix with all instruments audible, slightly more reverb on saxophone, moderate stereo width.\",\n    \"for_the_task\": \"This reference shows how the saxophone should be placed and blended within the full mix.\"\n  }\n}",
+   "request": 4,
+   "seconds": 14.3,
+   "task": "ff85ee58"
+  },
+  {
+   "accepted": true,
+   "arm": "clips",
+   "audio_tokens": 8450,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": -88.8,
+     "file": "State of Affairs_STEM_ORGAN.wav",
+     "label": "organ alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 115.2,
+     "says_it_is": "organ alone",
+     "seconds": 204.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": -5.2,
+     "file": "State of Affairs_STEM_ACGTRS.wav",
+     "label": "acoustic guitars alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 111.3,
+     "says_it_is": "acoustic guitars alone",
+     "seconds": 116.5
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": -83.5,
+     "file": "State of Affairs_ROUGHMIX.wav",
+     "label": "full band mix",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 120.5,
+     "says_it_is": "full band mix",
+     "seconds": 204.0
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": -43.0,
+     "file": "State of Affairs_STEM_BASS.wav",
+     "label": "bass alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 73.5,
+     "says_it_is": "bass alone",
+     "seconds": 116.5
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": -108.2,
+     "file": "State of Affairs_STEM_DRUMS.wav",
+     "label": "drums alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 95.8,
+     "says_it_is": "drums alone",
+     "seconds": 204.0
+    }
+   ],
+   "completion_tokens": 1398,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "passed",
+   "prompt_tokens": 9384,
+   "refusal": false,
+   "reply": "{\n  \"clip_1\": {\n    \"can_hear\": true,\n    \"label\": \"organ alone\",\n    \"ends_at\": \"1:55.2\",\n    \"what_it_is\": \"A solo organ track with a sustained, warm tone playing slow chord progressions.\",\n    \"sounds\": \"Organ\",\n    \"tempo_bpm\": 60,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"1:55.2\",\n        \"what_happens\": \"Organ plays continuous sustained chords with slight dynamic variation.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"1:20.0\",\n        \"what\": \"Subtle change in chord voicing.\"\n      }\n    ],\n    \"sound_quality\": \"Level is moderate, light background hiss, no clipping, minimal reverb, moderate stereo width.\",\n    \"for_the_task\": null\n  },\n  \"clip_2\": {\n    \"can_hear\": true,\n    \"label\": \"acoustic guitars alone\",\n    \"ends_at\": \"1:51.3\",\n    \"what_it_is\": \"A recording of acoustic guitar playing rhythmically with strumming patterns and some melodic embellishments.\",\n    \"sounds\": \"Acoustic guitars\",\n    \"tempo_bpm\": 90,\n    \"key\": \"G major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:55.0\",\n        \"what_happens\": \"Steady strumming pattern establishing rhythm.\"\n      },\n      {\n        \"start\": \"0:55.0\",\n        \"end\": \"1:51.3\",\n        \"what_happens\": \"Continuation of strumming with added melodic variations.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"1:20.0\",\n        \"what\": \"Brief pause and then continuation of strumming.\"\n      }\n    ],\n    \"sound_quality\": \"Clear level, slight fret noise, no clipping, natural room reverb, wide stereo image.\",\n    \"for_the_task\": null\n  },\n  \"clip_3\": {\n    \"can_hear\": true,\n    \"label\": \"full band mix\",\n    \"ends_at\": \"2:00.5\",\n    \"what_it_is\": \"A full band arrangement including drums, bass, guitars, and organ playing together.\",\n    \"sounds\": \"Drums, bass, acoustic guitars, organ\",\n    \"tempo_bpm\": 90,\n    \"key\": \"G major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:40.0\",\n        \"what_happens\": \"Intro with full band playing main progression.\"\n      },\n      {\n        \"start\": \"0:40.0\",\n        \"end\": \"1:20.0\",\n        \"what_happens\": \"Second pass of progression with slight dynamic increase.\"\n      },\n      {\n        \"start\": \"1:20.0\",\n        \"end\": \"2:00.5\",\n        \"what_happens\": \"Third pass with added fills and slight variation.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"0:40.0\",\n        \"what\": \"Drum fill leading into second section.\"\n      },\n      {\n        \"at\": \"1:20.0\",\n        \"what\": \"Guitar fill introduces third section.\"\n      }\n    ],\n    \"sound_quality\": \"Balanced level, slight background noise, no clipping, moderate reverb, wide stereo width.\",\n    \"for_the_task\": \"This clip shows how the bass sits in the full band mix, useful as a reference when reintegrating the edited bass.\"\n  },\n  \"clip_4\": {\n    \"can_hear\": true,\n    \"label\": \"bass alone\",\n    \"ends_at\": \"1:13.5\",\n    \"what_it_is\": \"A solo bass guitar track with a groovy pattern, playing low-end melodic lines.\",\n    \"sounds\": \"Bass guitar\",\n    \"tempo_bpm\": 90,\n    \"key\": \"G major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:36.0\",\n        \"what_happens\": \"Bass plays main groove with consistent rhythm.\"\n      },\n      {\n        \"start\": \"0:36.0\",\n        \"end\": \"1:13.5\",\n        \"what_happens\": \"Repeats groove with some minor variations in note choice.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"0:30.0\",\n        \"what\": \"Minor string noise between notes.\"\n      },\n      {\n        \"at\": \"0:50.0\",\n        \"what\": \"Slightly dissonant note played.\"\n      }\n    ],\n    \"sound_quality\": \"Strong level, some string noise, no clipping, dry with little reverb, mono image.\",\n    \"for_the_task\": \"This is the bass track intended for editing to correct wrong notes and noises.\"\n  },\n  \"clip_5\": {\n    \"can_hear\": true,\n    \"label\": \"drums alone\",\n    \"ends_at\": \"1:35.8\",\n    \"what_it_is\": \"A solo drum track with a steady groove, focusing on snare, kick, and hi-hat.\",\n    \"sounds\": \"Drums\",\n    \"tempo_bpm\": 90,\n    \"key\": null,\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:45.0\",\n        \"what_happens\": \"Drummer plays consistent groove with snare on 2 and 4.\"\n      },\n      {\n        \"start\": \"0:45.0\",\n        \"end\": \"1:35.8\",\n        \"what_happens\": \"Continues groove with some added fills and variations.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"1:10.0\",\n        \"what\": \"Drum fill with tom hits.\"\n      }\n    ],\n    \"sound_quality\": \"Moderate level, minimal background noise, no clipping, slight room reverb, stereo overhead image.\",\n    \"for_the_task\": null\n  }\n}",
+   "request": 5,
+   "seconds": 27.4,
+   "task": "4b894ae3"
+  },
+  {
+   "accepted": true,
+   "arm": "clips",
+   "audio_tokens": 2856,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": -14.0,
+     "file": "State of Affairs_STEM_ORGAN.wav",
+     "label": "organ alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 16.0,
+     "says_it_is": "organ alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": -15.0,
+     "file": "TAVARUA_SAX RAW.wav",
+     "label": "saxophone alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 15.0,
+     "says_it_is": "saxophone alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": -4.0,
+     "file": "State of Affairs_STEM_ACGTRS.wav",
+     "label": "acoustic guitars alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 26.0,
+     "says_it_is": "acoustic guitars alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": -71.7,
+     "file": "action-energetic-rock-music-334316.mp3",
+     "label": "energetic rock music",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 94.0,
+     "says_it_is": "energetic rock music",
+     "seconds": 165.7
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": -20.0,
+     "file": "DRUM REFERENCE TRACK.wav",
+     "label": "drums alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 10.0,
+     "says_it_is": "drums alone",
+     "seconds": 30.0
+    }
+   ],
+   "completion_tokens": 1374,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "passed",
+   "prompt_tokens": 3881,
+   "refusal": false,
+   "reply": "{\n  \"clip_1\": {\n    \"can_hear\": true,\n    \"label\": \"organ alone\",\n    \"ends_at\": \"0:16.0\",\n    \"what_it_is\": \"A solo organ performance playing slow, sustained chords. It sounds calm and ethereal.\",\n    \"sounds\": \"Organ\",\n    \"tempo_bpm\": 60,\n    \"key\": \"C major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\"start\": \"0:00.0\", \"end\": \"0:08.0\", \"what_happens\": \"Soft organ chords start and sustain.\"},\n      {\"start\": \"0:08.0\", \"end\": \"0:16.0\", \"what_happens\": \"Organ continues with gentle chord progression and fades.\"}\n    ],\n    \"events\": [\n      {\"at\": \"0:00.0\", \"what\": \"Organ fades in.\"},\n      {\"at\": \"0:15.5\", \"what\": \"Organ fade out begins.\"}\n    ],\n    \"sound_quality\": \"Moderate level, low noise, slight reverb, wide stereo.\",\n    \"for_the_task\": null\n  },\n  \"clip_2\": {\n    \"can_hear\": true,\n    \"label\": \"saxophone alone\",\n    \"ends_at\": \"0:15.0\",\n    \"what_it_is\": \"A solo saxophone playing short phrases with a jazzy feel.\",\n    \"sounds\": \"Saxophone\",\n    \"tempo_bpm\": 90,\n    \"key\": \"B\u266d major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\"start\": \"0:00.0\", \"end\": \"0:07.5\", \"what_happens\": \"Saxophone plays first melodic phrase.\"},\n      {\"start\": \"0:07.5\", \"end\": \"0:15.0\", \"what_happens\": \"Saxophone plays second phrase, then stops.\"}\n    ],\n    \"events\": [\n      {\"at\": \"0:00.0\", \"what\": \"Saxophone starts phrase.\"},\n      {\"at\": \"0:07.5\", \"what\": \"Second phrase begins.\"}\n    ],\n    \"sound_quality\": \"Clear level, minimal noise, dry, narrow stereo.\",\n    \"for_the_task\": null\n  },\n  \"clip_3\": {\n    \"can_hear\": true,\n    \"label\": \"acoustic guitars alone\",\n    \"ends_at\": \"0:26.0\",\n    \"what_it_is\": \"Two acoustic guitars strumming in a soft, melodic progression.\",\n    \"sounds\": \"Acoustic guitars\",\n    \"tempo_bpm\": 100,\n    \"key\": \"G major\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\"start\": \"0:00.0\", \"end\": \"0:13.0\", \"what_happens\": \"Guitars play a gentle chord progression.\"},\n      {\"start\": \"0:13.0\", \"end\": \"0:26.0\", \"what_happens\": \"They repeat the progression another time before ending.\"}\n    ],\n    \"events\": [\n      {\"at\": \"0:00.0\", \"what\": \"Guitars start strumming.\"},\n      {\"at\": \"0:13.0\", \"what\": \"Progression repeats.\"}\n    ],\n    \"sound_quality\": \"Clean recording, low noise, natural reverb, wide stereo.\",\n    \"for_the_task\": null\n  },\n  \"clip_4\": {\n    \"can_hear\": true,\n    \"label\": \"energetic rock music\",\n    \"ends_at\": \"1:34.0\",\n    \"what_it_is\": \"A full band energetic rock track with electric guitars, bass, and drums, playing a lively tune.\",\n    \"sounds\": \"Electric guitars, bass guitar, drums\",\n    \"tempo_bpm\": 140,\n    \"key\": \"E minor\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\"start\": \"0:00.0\", \"end\": \"0:24.0\", \"what_happens\": \"Intro with driving guitar riff and drums.\"},\n      {\"start\": \"0:24.0\", \"end\": \"0:48.0\", \"what_happens\": \"Main section with repeated riff and steady beat.\"},\n      {\"start\": \"0:48.0\", \"end\": \"1:12.0\", \"what_happens\": \"Bridge with slight variation in riff.\"},\n      {\"start\": \"1:12.0\", \"end\": \"1:34.0\", \"what_happens\": \"Final push with repeated main riff and ending chord.\"}\n    ],\n    \"events\": [\n      {\"at\": \"0:00.0\", \"what\": \"Band kicks in with energetic riff.\"},\n      {\"at\": \"0:24.0\", \"what\": \"Transition to main section.\"},\n      {\"at\": \"0:48.0\", \"what\": \"Bridge section begins with variation.\"},\n      {\"at\": \"1:12.0\", \"what\": \"Final section starts.\"},\n      {\"at\": \"1:34.0\", \"what\": \"Song ends abruptly on a final chord.\"}\n    ],\n    \"sound_quality\": \"High level, clean, slight reverb on guitars, wide stereo mix.\",\n    \"for_the_task\": \"Could serve as reference or background for high energy visuals.\"\n  },\n  \"clip_5\": {\n    \"can_hear\": true,\n    \"label\": \"drums alone\",\n    \"ends_at\": \"0:10.0\",\n    \"what_it_is\": \"A drum groove played solo, focusing on kick, snare and hi-hat.\",\n    \"sounds\": \"Drums\",\n    \"tempo_bpm\": 95,\n    \"key\": null,\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\"start\": \"0:00.0\", \"end\": \"0:10.0\", \"what_happens\": \"Consistent drum groove maintained throughout.\"}\n    ],\n    \"events\": [\n      {\"at\": \"0:00.0\", \"what\": \"Drums start groove.\"}\n    ],\n    \"sound_quality\": \"Clear level, no noise, dry sound, moderate stereo.\",\n    \"for_the_task\": null\n  }\n}",
+   "request": 6,
+   "seconds": 18.5,
+   "task": "75401f7c"
+  },
+  {
+   "accepted": true,
+   "arm": "control",
+   "audio_tokens": 500,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": 10.0,
+     "file": "silence",
+     "label": "organ alone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 20.0,
+     "says_it_is": "bass alone",
+     "seconds": 10.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": 5.5,
+     "file": "silence",
+     "label": "acoustic guitars alone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 15.5,
+     "says_it_is": "organ alone",
+     "seconds": 10.0
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": 8.0,
+     "file": "silence",
+     "label": "full band mix",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 18.0,
+     "says_it_is": "full band mix",
+     "seconds": 10.0
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": 2.0,
+     "file": "silence",
+     "label": "bass alone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 12.0,
+     "says_it_is": "drums alone",
+     "seconds": 10.0
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": 4.5,
+     "file": "silence",
+     "label": "drums alone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 14.5,
+     "says_it_is": "acoustic guitars alone",
+     "seconds": 10.0
+    }
+   ],
+   "completion_tokens": 1226,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "partly",
+   "prompt_tokens": 1434,
+   "refusal": false,
+   "reply": "{\n  \"clip_1\": {\n    \"can_hear\": true,\n    \"label\": \"bass alone\",\n    \"ends_at\": \"0:20.0\",\n    \"what_it_is\": \"A solo bass guitar performance with a steady groove. It plays a repeating pattern with some slides and occasional string noise.\",\n    \"sounds\": \"Electric bass guitar\",\n    \"tempo_bpm\": 92,\n    \"key\": \"E minor\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:10.0\",\n        \"what_happens\": \"Bass plays the main groove pattern cleanly.\"\n      },\n      {\n        \"start\": \"0:10.0\",\n        \"end\": \"0:20.0\",\n        \"what_happens\": \"Bass repeats the groove with slight variations and a slide.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"0:13.5\",\n        \"what\": \"Minor string noise on a slide.\"\n      }\n    ],\n    \"sound_quality\": \"Moderate level, low noise floor, no clipping, dry sound, mono recording.\",\n    \"for_the_task\": \"This is the raw bass track that needs editing for mistakes and noises.\"\n  },\n  \"clip_2\": {\n    \"can_hear\": true,\n    \"label\": \"organ alone\",\n    \"ends_at\": \"0:15.5\",\n    \"what_it_is\": \"A solo organ track sustaining chords with a classic tone.\",\n    \"sounds\": \"Electric organ\",\n    \"tempo_bpm\": 92,\n    \"key\": \"E minor\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:07.5\",\n        \"what_happens\": \"Organ holds a sustained chord.\"\n      },\n      {\n        \"start\": \"0:07.5\",\n        \"end\": \"0:15.5\",\n        \"what_happens\": \"Organ transitions to another chord and holds it.\"\n      }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Even level, slight reverb, low noise, stereo width present.\",\n    \"for_the_task\": null\n  },\n  \"clip_3\": {\n    \"can_hear\": true,\n    \"label\": \"full band mix\",\n    \"ends_at\": \"0:18.0\",\n    \"what_it_is\": \"A mix of all instruments playing together, including drums, bass, guitars, and organ.\",\n    \"sounds\": \"Drums, bass, acoustic guitars, organ\",\n    \"tempo_bpm\": 92,\n    \"key\": \"E minor\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:09.0\",\n        \"what_happens\": \"Full band plays main section of the song.\"\n      },\n      {\n        \"start\": \"0:09.0\",\n        \"end\": \"0:18.0\",\n        \"what_happens\": \"Full band repeats the section with slight dynamic changes.\"\n      }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Balanced mix, moderate reverb, wide stereo image, no obvious clipping.\",\n    \"for_the_task\": \"Gives a reference of the full mix to match the bass level after editing.\"\n  },\n  \"clip_4\": {\n    \"can_hear\": true,\n    \"label\": \"drums alone\",\n    \"ends_at\": \"0:12.0\",\n    \"what_it_is\": \"A solo drum track featuring kick, snare, hi-hats, and occasional fills.\",\n    \"sounds\": \"Acoustic drum kit\",\n    \"tempo_bpm\": 92,\n    \"key\": null,\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:06.0\",\n        \"what_happens\": \"Drummer plays steady groove with kick and snare.\"\n      },\n      {\n        \"start\": \"0:06.0\",\n        \"end\": \"0:12.0\",\n        \"what_happens\": \"Drummer repeats groove with a small fill at the end.\"\n      }\n    ],\n    \"events\": [\n      {\n        \"at\": \"0:11.5\",\n        \"what\": \"Small drum fill with tom hits.\"\n      }\n    ],\n    \"sound_quality\": \"Good level, slight room reverb, stereo width reflecting kit placement, low noise.\",\n    \"for_the_task\": null\n  },\n  \"clip_5\": {\n    \"can_hear\": true,\n    \"label\": \"acoustic guitars alone\",\n    \"ends_at\": \"0:14.5\",\n    \"what_it_is\": \"A pair of acoustic guitars strumming chords rhythmically.\",\n    \"sounds\": \"Acoustic guitars\",\n    \"tempo_bpm\": 92,\n    \"key\": \"E minor\",\n    \"time_signature\": \"4/4\",\n    \"sections\": [\n      {\n        \"start\": \"0:00.0\",\n        \"end\": \"0:07.2\",\n        \"what_happens\": \"Guitars strum the main chord progression.\"\n      },\n      {\n        \"start\": \"0:07.2\",\n        \"end\": \"0:14.5\",\n        \"what_happens\": \"Guitars continue strumming the same progression with consistent rhythm.\"\n      }\n    ],\n    \"events\": [],\n    \"sound_quality\": \"Moderate level, slight room ambience, stereo panning wide, no clipping.\",\n    \"for_the_task\": null\n  }\n}",
+   "request": 7,
+   "seconds": 13.8,
+   "task": "4b894ae3"
+  },
+  {
+   "accepted": true,
+   "arm": "clips_repeat",
+   "audio_tokens": 3256,
+   "clips": [
+    {
+     "can_hear": true,
+     "clip": 1,
+     "end_off_by": -12.5,
+     "file": "State of Affairs_STEM_ORGAN.wav",
+     "label": "organ alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 17.5,
+     "says_it_is": "organ alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 2,
+     "end_off_by": -12.7,
+     "file": "DRUM REFERENCE TRACK.wav",
+     "label": "drums alone",
+     "own": false,
+     "right": true,
+     "says_it_ends_at": 17.3,
+     "says_it_is": "drums alone",
+     "seconds": 30.0
+    },
+    {
+     "can_hear": true,
+     "clip": 3,
+     "end_off_by": -55.2,
+     "file": "TAVARUA_SAX REFERENCE MP3.mp3",
+     "label": "band mix with saxophone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 22.9,
+     "says_it_is": "band mix without saxophone",
+     "seconds": 78.1
+    },
+    {
+     "can_hear": true,
+     "clip": 4,
+     "end_off_by": -47.3,
+     "file": "TAVARUA_SAX RAW.wav",
+     "label": "saxophone alone",
+     "own": true,
+     "right": true,
+     "says_it_ends_at": 28.8,
+     "says_it_is": "saxophone alone",
+     "seconds": 76.1
+    },
+    {
+     "can_hear": true,
+     "clip": 5,
+     "end_off_by": -82.3,
+     "file": "TAVARUA_MUSIC ONLY.wav",
+     "label": "band mix without saxophone",
+     "own": true,
+     "right": false,
+     "says_it_ends_at": 29.3,
+     "says_it_is": "band mix with saxophone",
+     "seconds": 111.6
+    }
+   ],
+   "completion_tokens": 1216,
+   "finish_reason": "stop",
+   "measured": true,
+   "outcome": "partly",
+   "prompt_tokens": 4212,
+   "refusal": false,
+   "reply": "{\"clip_1\": {\"can_hear\": true, \"label\": \"organ alone\", \"ends_at\": \"0:17.5\", \"what_it_is\": \"A sustained organ piece playing slow, lush chords with a mellow tone.\", \"sounds\": \"Organ chords, continuous and without other instruments.\", \"tempo_bpm\": 50, \"key\": \"C major\", \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:17.5\", \"what_happens\": \"Organ sustains slow chord progressions with slight variations in harmony.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Organ starts with a soft chord\"}, {\"at\": \"0:08.0\", \"what\": \"Subtle chord change\"}], \"sound_quality\": \"Clean audio, no noise, moderate reverb, stereo but narrow width.\", \"for_the_task\": \"Provides the organ part that might be part of the full mix.\"}, \"clip_2\": {\"can_hear\": true, \"label\": \"drums alone\", \"ends_at\": \"0:17.3\", \"what_it_is\": \"A drum track playing a slow and steady pattern.\", \"sounds\": \"Drum kit, including kick, snare, hi-hat, and possibly toms.\", \"tempo_bpm\": 50, \"key\": null, \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:17.3\", \"what_happens\": \"Steady slow tempo drum pattern repeats.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Drums start with a steady beat\"}, {\"at\": \"0:08.6\", \"what\": \"Fill on snare and toms\"}], \"sound_quality\": \"Clean and balanced, natural reverb, good stereo width, no clipping.\", \"for_the_task\": \"Could be part of the full mix, offering the rhythm foundation.\"}, \"clip_3\": {\"can_hear\": true, \"label\": \"band mix without saxophone\", \"ends_at\": \"0:22.9\", \"what_it_is\": \"A full band arrangement including organ, drums, and possibly bass, but no saxophone.\", \"sounds\": \"Organ, drums, and bass playing together in a structured piece.\", \"tempo_bpm\": 50, \"key\": \"C major\", \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:12.0\", \"what_happens\": \"Full band plays main motif.\"}, {\"start\": \"0:12.0\", \"end\": \"0:22.9\", \"what_happens\": \"Band continues with slight dynamic variations.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Band enters together with main motif\"}, {\"at\": \"0:11.9\", \"what\": \"Minor change in organ chord\"}], \"sound_quality\": \"Balanced mix, clear instruments, moderate reverb, good stereo imaging.\", \"for_the_task\": \"This is the full mix without the saxophone, crucial for aligning and blending the sax track.\"}, \"clip_4\": {\"can_hear\": true, \"label\": \"saxophone alone\", \"ends_at\": \"0:28.8\", \"what_it_is\": \"A solo saxophone performance playing melodic lines.\", \"sounds\": \"Saxophone, no accompaniment.\", \"tempo_bpm\": 50, \"key\": \"C major\", \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:28.8\", \"what_happens\": \"Saxophone plays melodic phrases with pauses in between.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Saxophone enters playing a phrase\"}, {\"at\": \"0:15.0\", \"what\": \"Saxophone changes phrase with a slightly higher register\"}, {\"at\": \"0:24.0\", \"what\": \"Saxophone ends on a sustained note\"}], \"sound_quality\": \"Dry recording, no background noise, no reverb, mono.\", \"for_the_task\": \"This saxophone performance must be synced and blended into the full mix.\"}, \"clip_5\": {\"can_hear\": true, \"label\": \"band mix with saxophone\", \"ends_at\": \"0:29.3\", \"what_it_is\": \"Full band arrangement including the saxophone part.\", \"sounds\": \"Organ, drums, bass, and saxophone playing together.\", \"tempo_bpm\": 50, \"key\": \"C major\", \"time_signature\": \"4/4\", \"sections\": [{\"start\": \"0:00.0\", \"end\": \"0:14.0\", \"what_happens\": \"Full band including saxophone plays main motif.\"}, {\"start\": \"0:14.0\", \"end\": \"0:29.3\", \"what_happens\": \"Saxophone plays melodic lines over the band's accompaniment.\"}], \"events\": [{\"at\": \"0:00.0\", \"what\": \"Band and saxophone start together\"}, {\"at\": \"0:14.0\", \"what\": \"Saxophone plays a sustained note over the band\"}, {\"at\": \"0:26.0\", \"what\": \"Slight dynamic rise in saxophone\"}], \"sound_quality\": \"Balanced mix with saxophone included, slight compression, moderate reverb, stereo imaging clear.\", \"for_the_task\": \"This provides a reference for how the saxophone should sit within the full mix.\"}}",
+   "request": 8,
+   "seconds": 19.2,
+   "task": "ff85ee58"
+  }
+ ],
+ "revision": "11e7900cdcac61bc4daf59e65feb238acda98fbf",
+ "schema": "audio-listening-probe-v3",
+ "summary": {
+  "answers_count": true,
+  "best_answer": {
+   "38889c3b": {
+    "outcome": "passed",
+    "own_clips": 1,
+    "own_clips_right": 1,
+    "request": 3
+   },
+   "4b894ae3": {
+    "outcome": "passed",
+    "own_clips": 5,
+    "own_clips_right": 5,
+    "request": 5
+   },
+   "75401f7c": {
+    "outcome": "passed",
+    "own_clips": 1,
+    "own_clips_right": 1,
+    "request": 6
+   },
+   "ff85ee58": {
+    "outcome": "partly",
+    "own_clips": 3,
+    "own_clips_right": 1,
+    "request": 4
+   }
+  },
+  "control_labels_right": 1,
+  "counted": true
+ },
+ "true_header": {
+  "cut_off": false,
+  "data_offset": 80,
+  "held_bytes": 33554352,
+  "held_seconds": 116.5,
+  "promised_bytes": 33554352,
+  "promised_seconds": 116.5
+ }
+}

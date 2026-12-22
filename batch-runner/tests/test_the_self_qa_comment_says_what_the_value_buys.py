@@ -150,12 +150,14 @@ def test_the_silent_ones_are_still_silent(qa_budgets):
     extension, are the thirty-first and thirty-second. exp052_astra_rest88 and
     exp053_astra_rest87, the Astra 220 completion on the same path, are the
     thirty-third and thirty-fourth. exp054_astra_audio4 and exp055_sol_audio4,
-    the audio sample on the same path, are the thirty-fifth and thirty-sixth. The
+    the audio sample on the same path, are the thirty-fifth and thirty-sixth.
+    exp057_astra_notes3 and exp058_sol_notes3, its rerun with saved notes, are
+    the thirty-seventh and thirty-eighth. The
     number counts files, so adding one moves it, and moving it here in the same
     change that adds the file is the visible decision this pin asks for.
     """
     silent = [c for _, _, v, c in qa_budgets if v <= 1 and not c.strip()]
-    assert len(silent) == 36
+    assert len(silent) == 38
 
 
 def test_the_infra_retry_comment_was_not_swept_up():

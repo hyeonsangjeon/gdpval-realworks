@@ -1,0 +1,61 @@
+[AUDIO ANALYSIS]
+Notes from another model that listened to this task's audio files: times are approximate, and exact positions must be measured in the files.
+{
+  "action-energetic-rock-music-334316.mp3": {
+    "can_hear": true,
+    "label": "energetic rock music",
+    "ends_at": "1:34.0",
+    "what_it_is": "A full band energetic rock track with electric guitars, bass, and drums, playing a lively tune.",
+    "sounds": "Electric guitars, bass guitar, drums",
+    "tempo_bpm": 140,
+    "key": "E minor",
+    "time_signature": "4/4",
+    "sections": [
+      {
+        "start": "0:00.0",
+        "end": "0:24.0",
+        "what_happens": "Intro with driving guitar riff and drums."
+      },
+      {
+        "start": "0:24.0",
+        "end": "0:48.0",
+        "what_happens": "Main section with repeated riff and steady beat."
+      },
+      {
+        "start": "0:48.0",
+        "end": "1:12.0",
+        "what_happens": "Bridge with slight variation in riff."
+      },
+      {
+        "start": "1:12.0",
+        "end": "1:34.0",
+        "what_happens": "Final push with repeated main riff and ending chord."
+      }
+    ],
+    "events": [
+      {
+        "at": "0:00.0",
+        "what": "Band kicks in with energetic riff."
+      },
+      {
+        "at": "0:24.0",
+        "what": "Transition to main section."
+      },
+      {
+        "at": "0:48.0",
+        "what": "Bridge section begins with variation."
+      },
+      {
+        "at": "1:12.0",
+        "what": "Final section starts."
+      },
+      {
+        "at": "1:34.0",
+        "what": "Song ends abruptly on a final chord."
+      }
+    ],
+    "sound_quality": "High level, clean, slight reverb on guitars, wide stereo mix.",
+    "for_the_task": "Could serve as reference or background for high energy visuals."
+  }
+}
+[/AUDIO ANALYSIS]
