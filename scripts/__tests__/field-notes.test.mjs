@@ -583,15 +583,17 @@ test('the reasoning setting reached no model from exp013 to exp026, as the list 
 
   const group = experimentGroups.find((entry) => entry.id === 'reasoning-effort')
   assert.equal(group.state, 'open')
-  assert.match(group.finding, /알 수 없습니다[\s\S]*전달되지 않아 모두 기본값으로 돌았습니다/)
-  contains(group.caveat, 'exp015와 exp016은 결과도 남아 있지 않습니다')
+  assert.match(group.finding, /이 실험들로는 알 수 없습니다/)
+  // Only the runs that left results were checked, so the page counts those and names the other two.
+  contains(group.finding, `그 설정이 모델에 전달되지 않아 결과가 남은 ${kept.length}개가 모두 기본값으로 돌았습니다`)
+  contains(group.caveat, '나머지 exp015와 exp016은 결과가 남아 있지 않습니다')
   const plan = timelineEvents.find((entry) => entry.date === '2026-03-24')
   contains(plan.title, `실험 ${planned.length}개를 계획`)
   contains(plan.description, `결과가 남은 것은 ${kept.length}개인데`)
   assert.match(plan.description, /전달되지 않았다는 것을 7월 14일에야 알았습니다[\s\S]*알 수 없습니다/)
   const fix = timelineEvents.find((entry) => entry.title.includes('전달되지 않던 문제를 고침'))
   assert.equal(fix.date, '2026-07-14')
-  contains(fix.description, `결과가 남은 실험 ${Object.keys(REPORT_COMMITS).length}개가 모두 그랬습니다`)
+  contains(fix.description, `결과가 남은 실험 ${Object.keys(REPORT_COMMITS).length}개를 돌린 프로그램을 하나씩 확인해 보니 모두 그랬습니다`)
   // The two runs the repository itself corrected in July.
   assert.match(await readSource('tasks/0714_tuesday/EXP027_SUBPROCESS_BRIDGE50.md'), /omitted that field from the\s+prepared condition/)
 
