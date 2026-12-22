@@ -23,7 +23,7 @@ export const journalCatalog = {
   },
   '360-minute-experiment': {
     slug: '360-minute-experiment',
-    title: '업무 220개를 시간 제한 안에서 끝까지 돌리기',
+    title: '업무 220개를 시간 한도 안에서 끝까지 돌리기',
     lens: 'engineering',
     relatedExperiments: ['exp008', 'exp010', 'exp025', 'exp026'],
   },
