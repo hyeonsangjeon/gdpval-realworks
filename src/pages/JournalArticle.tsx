@@ -108,35 +108,29 @@ function InlineCitations({
 function resolvePromptComplexityArticle(article: JournalArticleData, benchmark: ReadyPromptBenchmark) {
   const [short, long, revised] = benchmark.rows
   const failedCount = (row: PromptComplexityBenchmarkRow) => row.totalTasks - row.successCount
-  const successDifference = short.successCount - revised.successCount
-  const successRateDifference = Math.abs(benchmark.completionDeltaPctPoints)
-  const qaDifference = Math.abs(short.avgQaScore - revised.avgQaScore)
 
   return {
-    metrics: [
-      { value: `${short.successCount}→${long.successCount}`, label: '성공한 과제', note: `${short.totalTasks}개 중. ${short.name} → ${long.name}` },
-      { value: `${short.retriedCount}→${long.retriedCount}`, label: '처음에 실패한 과제', note: '다시 돌리기 전' },
-      { value: `${short.avgQaScore.toFixed(2)}→${long.avgQaScore.toFixed(2)}`, label: '자체 점검 점수 평균', note: '10점 만점, 성공한 과제만' },
-    ],
+    metrics: article.metrics,
     hero: article.hero ? {
       ...article.hero,
-      alt: `세 지시문이 요구한 일과 결과. ${benchmark.rows.map((row) => `${row.name}(${row.shortId}, ${row.mode})은 ${row.totalTasks}개 중 ${row.successCount}개 성공, 자체 점검 평균 ${row.avgQaScore.toFixed(2)}점`).join('. ')}.`,
+      alt: `세 지시문이 요구한 일과 결과. ${benchmark.rows.map((row) => `${row.name}(${row.shortId}, ${row.mode})은 ${row.totalTasks}개 중 ${row.successCount}개 성공`).join('. ')}.`,
     } : undefined,
     chart: article.comparisonChart ? {
       ...article.comparisonChart,
+      description: `${long.name}에서는 실패 ${failedCount(long)}개 중 ${long.instructionErrorCount}개, ${revised.name}에서는 ${failedCount(revised)}개 중 ${revised.instructionErrorCount}개가 지시문이 시킨 일을 하다가 났습니다. ${short.instructionErrorCount === 0 ? `${short.name}에는 이런 실패가 없었습니다.` : `${short.name}에서는 ${short.instructionErrorCount}개였습니다.`}`,
       data: benchmark.rows.map((row) => ({
         label: row.name,
-        primary: row.successRatePct,
-        secondary: row.avgQaScore,
+        primary: row.otherErrorCount,
+        secondary: row.instructionErrorCount,
       })),
     } : undefined,
     sections: article.sections.map((section) => section.benchmarkNarrative === 'prompt-complexity-results' ? {
       ...section,
       paragraphs: [
-        `${short.name}(${short.shortId})으로는 ${short.totalTasks}개 중 ${short.successCount}개, ${short.successRatePct.toFixed(1)}%가 성공했습니다. ${long.name}(${long.shortId})으로는 ${long.successCount}개(${long.successRatePct.toFixed(1)}%), ${revised.name}(${revised.shortId})으로는 ${revised.successCount}개(${revised.successRatePct.toFixed(1)}%)가 성공했습니다. ${revised.shortId}의 성공률은 ${short.shortId}보다 ${successRateDifference.toFixed(1)}%포인트 낮고, 과제 수로는 ${successDifference}개 적습니다. 실패한 과제로 세면 ${failedCount(short)}개에서 ${failedCount(long)}개, ${failedCount(revised)}개로 늘었습니다.`,
-        `이 숫자는 실패한 과제를 모아 한두 번 다시 돌린 뒤의 결과입니다. 다시 돌리기 전, 처음 한 번에 실패한 과제는 차례로 ${benchmark.rows.map((row) => `${row.retriedCount}개`).join(', ')}였습니다. ${revised.shortId}는 다시 돌리는 횟수가 한 번 적었으니, 세 실험을 비교하기에는 이 숫자가 더 공평합니다. 여기서도 긴 지시문 쪽이 실패가 많았습니다.`,
-        `${long.shortId}는 사실 두 번 돌렸습니다. 위의 숫자는 두 번째 실행의 것이고, 먼저 돌린 실행에서도 처음 한 번에 68개가 실패했습니다. 같은 지시문으로 두 번 돌려 68개와 ${long.retriedCount}개가 나왔으니, 짧은 지시문의 ${short.retriedCount}개와 벌어진 차이를 우연만으로 설명하기는 어렵습니다.`,
-        `모델이 자기 결과물에 매긴 점수는 평균 ${benchmark.rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. ${revised.shortId}만 보면 ${short.shortId}과 ${qaDifference.toFixed(2)}점 차이로 거의 같습니다. 하지만 이 점수는 성공한 과제에만 있습니다. 실패한 과제는 평균에서 아예 빠지기 때문에, 점수가 비슷하다고 같은 수의 일을 같은 품질로 끝냈다고 볼 수는 없습니다.`,
+        `성공률은 ${short.name}이 ${short.successRatePct.toFixed(1)}%, ${long.name}이 ${long.successRatePct.toFixed(1)}%, ${revised.name}이 ${revised.successRatePct.toFixed(1)}%입니다. 실패한 과제는 ${failedCount(short)}개에서 ${failedCount(long)}개, ${failedCount(revised)}개로 늘었습니다.`,
+        `이것은 실패한 과제를 다시 돌린 뒤의 숫자입니다. ${revised.shortId}는 다시 돌린 횟수가 한 번 적으니, 처음 한 번에 실패한 과제로 비교하는 편이 공평합니다. 그 수도 ${benchmark.rows.map((row) => `${row.retriedCount}개`).join(', ')}로 긴 지시문 쪽이 많았습니다.`,
+        `긴 지시문은 두 번 돌렸고, 위의 숫자는 두 번째 것입니다. 먼저 돌렸을 때는 처음 한 번에 68개가 실패했고, 한 번 다시 돌린 뒤 191개가 성공했습니다(86.8%). 두 번 다 70개 안팎이 실패했으니, 한 번 돌린 짧은 지시문의 ${short.retriedCount}개와 벌어진 차이를 우연만으로 설명하기는 어렵습니다.`,
+        `모델이 자기 결과물에 매긴 점수도 오르지 않았습니다. 10점 만점에 평균 ${benchmark.rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. 다만 이 점수는 성공한 과제에만 있고 모델이 스스로 매긴 것이라, 결과물의 질을 말해 주지는 않습니다.`,
       ],
     } : section),
   }
@@ -525,7 +519,9 @@ function ExperimentDetailLink({
   )
 }
 
-function BenchmarkDataSource({ rows, generated }: { rows: PromptComplexityBenchmarkRow[]; generated: string }) {
+function BenchmarkDataSource({ benchmark, generated }: { benchmark: ReadyPromptBenchmark; generated: string }) {
+  const { rows, completionDeltaPctPoints } = benchmark
+  const [short, , revised] = rows
   return (
     <aside className="mb-10 border-y border-dash-border py-4 text-[11px]/[1.7] text-dash-text-secondary" aria-label="이 글의 숫자가 나온 곳">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -548,7 +544,10 @@ function BenchmarkDataSource({ rows, generated }: { rows: PromptComplexityBenchm
         ))}
       </div>
       <div className="mt-2 text-pretty break-keep text-dash-text-muted">
-        성공한 과제 수, 처음 한 번에 실패한 과제 수, 자체 점검 점수는 이 파일에서 바로 읽어 옵니다. 각 실험의 결과 화면에도 같은 숫자가 나옵니다. 그림에 적은 지시문의 내용은 실험 설정 파일에서 옮겨 적었습니다.{generated ? ` 이 파일은 ${generated.slice(0, 16).replace('T', ' ')} UTC에 만들었습니다.` : ''}
+        성공한 과제 수, 처음 한 번에 실패한 과제 수, 실패한 이유, 자체 점검 점수는 이 파일에서 바로 읽어 옵니다. 그림에 적은 지시문의 내용은 실험 설정 파일에서 옮겨 적었습니다. {revised.shortId}의 성공률은 {short.shortId}보다 {Math.abs(completionDeltaPctPoints).toFixed(1)}%포인트 낮습니다(반올림하기 전 값으로 계산).{generated ? ` 이 파일은 ${generated.slice(0, 16).replace('T', ' ')} UTC에 만들었습니다.` : ''}
+      </div>
+      <div className="mt-2 text-pretty break-keep text-dash-text-muted">
+        실험 결과 화면에는 세 지시문이 {rows.map((row) => row.condition).join(', ')}라는 이름으로 나옵니다. Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다.
       </div>
     </aside>
   )
@@ -1147,7 +1146,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               )})}
             </div>
             <div className="mt-10">
-              {readyPromptBenchmark && <BenchmarkDataSource rows={readyPromptBenchmark.rows} generated={generated} />}
+              {readyPromptBenchmark && <BenchmarkDataSource benchmark={readyPromptBenchmark} generated={generated} />}
               {readyRuntimeBenchmark && <RuntimeDataSource benchmark={readyRuntimeBenchmark} />}
               {readyIntegrityBenchmark && <IntegrityDataSource benchmark={readyIntegrityBenchmark} />}
               {readyPerceptionBenchmark && <PerceptionDataSource benchmark={readyPerceptionBenchmark} />}

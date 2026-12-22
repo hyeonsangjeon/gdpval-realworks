@@ -18,7 +18,7 @@ function PromptComplexityVisual({ benchmark }: { benchmark: PromptComplexityBenc
     x: 70 + index * 380,
     title: `${row.shortId} · ${row.name}`,
     success: `${row.successCount}개 성공`,
-    detail: `${row.totalTasks}개 중 · 자체 점검 평균 ${row.avgQaScore.toFixed(2)}점`,
+    detail: `과제 ${row.totalTasks}개 중`,
   }))
 
   return (
@@ -262,46 +262,62 @@ function TaskContrastVisual({ benchmark }: { benchmark: ReadySuccessBenchmark })
   )
 }
 
-function SandboxVisual({ reduceMotion }: { reduceMotion: boolean | null }) {
-  const tools = ['소리', '영상', '문서', '이미지', '데이터']
+/** The three places the sandbox note tells about. Both of its pictures read them from here. */
+const runPlaces = [
+  {
+    name: '우리 서버에서 바로',
+    when: '2월부터',
+    good: ['무엇을 깔지 우리가 정함', '멈추면 오류 기록이 남음'],
+    bad: ['모델이 그 자리에서 못 고침', '없는 도구를 찾으면 멈춤'],
+    color: '#2563eb',
+  },
+  {
+    name: 'Azure가 관리하는 환경',
+    when: '3월에 비교',
+    good: ['모델이 코드를 돌려 봄', '틀리면 고쳐 다시 돌림'],
+    bad: ['안을 들여다볼 수 없음', '다른 회사 모델은 못 돌림'],
+    color: '#b45309',
+  },
+  {
+    name: '직접 만든 작업 공간',
+    when: '7월부터 · 샌드박스',
+    good: ['도구를 미리 넣어 둠', '결과 파일을 검사해 고침'],
+    bad: ['인터넷을 쓸 수 없음', '시간이 더 걸림'],
+    color: '#059669',
+  },
+]
+
+function RunPlaceLines({ x, y, label, lines }: { x: number; y: number; label: string; lines: string[] }) {
   return (
     <>
-      <text x="100" y="66" fill="hsl(var(--dash-text-secondary))" fontSize="19">모델이 쓴 코드를 어디서 돌렸나</text>
-      <rect x="100" y="142" width="330" height="216" rx="6" fill="hsl(var(--dash-card))" stroke="hsl(var(--dash-border-active))" strokeWidth="2" />
-      <text x="265" y="188" fill="hsl(var(--dash-heading))" fontSize="22" textAnchor="middle" fontWeight="700">우리 서버에서 바로</text>
-      {['필요한 도구가 깔려 있나?', '참고 파일은 제자리에 있나?', '끝난 뒤에 치워지나?'].map((label, index) => (
-        <text key={label} x="265" y={236 + index * 38} fontSize="17" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">{label}</text>
+      <text x={x} y={y} fill="hsl(var(--dash-text-secondary))" fontSize="14">{label}</text>
+      {lines.map((line, index) => (
+        <text key={line} x={x} y={y + 30 + index * 28} fill="hsl(var(--dash-heading))" fontSize="18">{line}</text>
       ))}
-      <path d="M466 250 H620" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
-      <path d="M600 236 L624 250 L600 264" fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
-      {reduceMotion ? (
-        <circle cx="600" cy="250" r="8" fill="#2563eb" />
-      ) : (
-        <motion.circle
-          cx="480"
-          cy="250"
-          r="8"
-          fill="#2563eb"
-          animate={{ x: [0, 120], opacity: [0.3, 1, 0.3] }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-        />
-      )}
-      <rect x="660" y="104" width="440" height="300" rx="10" fill="hsl(var(--dash-card))" stroke="#10b981" strokeWidth="3" />
-      <path d="M660 160 H1100" stroke="#10b981" strokeWidth="2" opacity="0.5" />
-      <circle cx="690" cy="132" r="7" fill="#f43f5e" />
-      <circle cx="716" cy="132" r="7" fill="#f59e0b" />
-      <circle cx="742" cy="132" r="7" fill="#10b981" />
-      <text x="922" y="139" fill="hsl(var(--dash-heading))" fontSize="20" textAnchor="middle" fontWeight="700">직접 만든 작업 공간 (샌드박스)</text>
-      {tools.map((tool, index) => (
-        <g key={tool}>
-          <rect x={696 + (index % 3) * 126} y={192 + Math.floor(index / 3) * 72} width="106" height="52" rx="5" fill="#10b981" opacity="0.14" />
-          <text x={749 + (index % 3) * 126} y={224 + Math.floor(index / 3) * 72} fill="hsl(var(--dash-text))" fontSize="16" textAnchor="middle">{tool}</text>
-        </g>
-      ))}
-      <rect x="948" y="264" width="106" height="52" rx="5" fill="#3b82f6" opacity="0.14" />
-      <text x="1001" y="296" fill="hsl(var(--dash-text))" fontSize="16" textAnchor="middle">결과물 검사</text>
-      <text x="880" y="354" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">과제마다 새로 열고, 끝나면 버립니다</text>
-      <text x="880" y="380" fill="hsl(var(--dash-text-secondary))" fontSize="15" textAnchor="middle">인터넷은 끊어 두었습니다</text>
+    </>
+  )
+}
+
+function SandboxVisual() {
+  return (
+    <>
+      <text x="70" y="56" fill="hsl(var(--dash-text-secondary))" fontSize="19">모델이 쓴 코드를 돌린 세 장소</text>
+      {runPlaces.map((place, index) => {
+        const x = 70 + index * 380
+        return (
+          <g key={place.name}>
+            <rect x={x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={place.color} strokeWidth="2" />
+            <text x={x + 24} y="124" fill="hsl(var(--dash-heading))" fontSize="20" fontWeight="700">{place.name}</text>
+            <text x={x + 24} y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{place.when}</text>
+            <RunPlaceLines x={x + 24} y={194} label="좋은 점" lines={place.good} />
+            <line x1={x + 24} x2={x + 276} y1="278" y2="278" stroke="hsl(var(--dash-border))" />
+            <RunPlaceLines x={x + 24} y={312} label="아쉬운 점" lines={place.bad} />
+            {index < runPlaces.length - 1 && (
+              <path d={`M${x + 320} 252 H${x + 356} M${x + 344} 240 L${x + 358} 252 L${x + 344} 264`} fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
+            )}
+          </g>
+        )
+      })}
     </>
   )
 }
@@ -333,7 +349,7 @@ function MobileVisualSummary({
     return (
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
-        <div className="text-[12px] text-dash-text-secondary mb-5">지시문별 성공률</div>
+        <div className="text-[12px] text-dash-text-secondary mb-5">지시문이 시킨 일과 성공한 과제 수</div>
         <nav className="grid grid-cols-3 gap-2" aria-label="지시문별 실험 결과 화면">
           {promptBenchmark.map((row, index) => (
             <Link
@@ -342,14 +358,13 @@ function MobileVisualSummary({
               className={`min-w-0 border px-2 py-4 text-center ${styles[index]}`}
               aria-label={`${row.name} ${row.shortId} 실험 결과 보기`}
             >
-              <div className="text-[11px] font-medium break-keep text-dash-text-secondary">{row.name}</div>
-              <div className="mt-1 text-[10px] leading-4 break-keep text-dash-text-secondary">{row.shortId}<br />{row.mobileMode}</div>
-              <div className="mt-3 font-mono text-xl font-semibold text-dash-heading">{row.successRatePct.toFixed(1)}%</div>
-              <div className="mt-2 text-[11px] text-dash-text-secondary">점검 {row.avgQaScore.toFixed(2)}점</div>
+              <div className="text-[12px] font-semibold break-keep text-dash-heading">{row.name}</div>
+              <div className="mt-1 text-[11px]/[1.55] break-keep text-dash-text-secondary">{row.shortId}<br />{row.mobileMode}<br />{row.mobileChecks}</div>
+              <div className="mt-3 text-xl font-semibold text-dash-heading">{row.successCount}개</div>
+              <div className="mt-1 text-[11px]/[1.55] break-keep text-dash-text-secondary">{row.totalTasks}개 중 성공</div>
             </Link>
           ))}
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">긴 지시문을 붙이자 성공률이 낮아졌습니다. 모델이 스스로 매긴 점검 점수는 떨어졌다가 돌아왔습니다.</p>
       </div>
     )
   }
@@ -473,22 +488,23 @@ function MobileVisualSummary({
   }
 
   return (
-    <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
-      <div className="text-[12px] text-dash-text-secondary mb-5">모델이 쓴 코드를 어디서 돌렸나</div>
-      <div className="grid grid-cols-[0.8fr_auto_1.2fr] items-center gap-3">
-        <div className="border border-dash-border bg-dash-card p-4 text-center">
-          <div className="text-sm font-semibold break-keep text-dash-heading">우리 서버에서 바로</div>
-          <div className="mt-3 text-[11px]/[1.7] break-keep text-amber-700 dark:text-amber-400">도구 있나?<br />파일 있나?<br />치워지나?</div>
-        </div>
-        <div className="text-xl text-dash-text-muted" aria-hidden="true">→</div>
-        <div className="border border-emerald-700/70 bg-emerald-500/10 p-4">
-          <div className="text-sm font-semibold break-keep text-dash-heading">직접 만든 작업 공간</div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[11px] text-dash-text-secondary">
-            {['소리', '영상', '문서', '데이터', '이미지', '검사'].map((label) => (
-              <span key={label} className="bg-dash-card px-1 py-1.5">{label}</span>
-            ))}
+    <div role="img" aria-label={alt} className="md:hidden px-4 py-6 bg-dash-surface border-y border-dash-border">
+      <div className="text-[12px] text-dash-text-secondary mb-5">모델이 쓴 코드를 돌린 세 장소</div>
+      <div className="space-y-3">
+        {runPlaces.map((place) => (
+          <div key={place.name} className="border bg-dash-card px-4 py-3.5" style={{ borderColor: place.color }}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <div className="text-[14px] font-semibold break-keep text-dash-heading">{place.name}</div>
+              <div className="text-[11px] text-dash-text-secondary">{place.when}</div>
+            </div>
+            <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12px]/[1.6] break-keep">
+              <dt className="text-dash-text-secondary">좋은 점</dt>
+              <dd className="text-dash-heading">{place.good.join(', ')}</dd>
+              <dt className="text-dash-text-secondary">아쉬운 점</dt>
+              <dd className="text-dash-heading">{place.bad.join(', ')}</dd>
+            </dl>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   )
@@ -545,7 +561,7 @@ export default function NoteHeroVisual({
           {hero.variant === 'integrity' && integrityBenchmark && <IntegrityVisual benchmark={integrityBenchmark} />}
           {hero.variant === 'perception' && perceptionBenchmark && <PerceptionVisual reduceMotion={reduceMotion} benchmark={perceptionBenchmark} />}
           {hero.variant === 'task-contrast' && successBenchmark && <TaskContrastVisual benchmark={successBenchmark} />}
-          {hero.variant === 'sandbox' && <SandboxVisual reduceMotion={reduceMotion} />}
+          {hero.variant === 'sandbox' && <SandboxVisual />}
         </svg>
       </div>
       <figcaption className="mt-3 text-xs/[1.7] text-dash-text-secondary">{hero.caption}</figcaption>
