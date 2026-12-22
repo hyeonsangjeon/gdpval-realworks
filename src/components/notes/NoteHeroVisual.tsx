@@ -158,12 +158,12 @@ function PerceptionVisual({
   const stages = [
     { row: benchmark.exp011, x: 55, title: '도구만 알려 줌', detail: '소리 파일은 이름과 크기만 전달', color: '#059669' },
     { row: benchmark.exp012, x: 450, title: '소리를 듣는 모델 추가', detail: '소리 파일이 딸린 과제에만 사용', color: '#2563eb' },
-    { row: benchmark.exp026, x: 845, title: '소리도 듣고 영상도 봄', detail: `샌드박스 · 도구 묶음 최대 ${benchmark.architecture.exp026.max_skills}개`, color: '#b45309' },
+    { row: benchmark.exp026, x: 845, title: '소리도 듣고 영상도 봄', detail: '모델도 바꾸고 샌드박스에서 실행', color: '#b45309' },
   ]
   return (
     <>
       <text x="55" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="18">모델에게 더해 준 것과, 성공으로 기록된 과제 수</text>
-      <text x="1145" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">모델과 실행 방식도 함께 바뀌었음</text>
+      <text x="1145" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">모델과 실행 방식은 {benchmark.exp026.shortId}에서만 바뀜</text>
       {stages.map((stage) => (
         <g key={stage.row.shortId}>
           <rect x={stage.x} y="100" width="300" height="286" rx="8" fill="hsl(var(--dash-card))" stroke={stage.color} strokeWidth="2" />
@@ -175,7 +175,7 @@ function PerceptionVisual({
           <text x={stage.x + 24} y="294" fill="hsl(var(--dash-text-secondary))" fontSize="14">성공으로 기록된 정보 산업 과제</text>
           <line x1={stage.x + 24} x2={stage.x + 276} y1="316" y2="316" stroke="hsl(var(--dash-border))" />
           <text x={stage.x + 24} y="350" fill="hsl(var(--dash-heading))" fontSize="16">자체 점검 {stage.row.information.avgQaScore.toFixed(2)}점</text>
-          <text x={stage.x + 276} y="350" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">듣기·보기 단계 {stage.row.perceptionPaths.length}개</text>
+          <text x={stage.x + 276} y="350" fill="hsl(var(--dash-text-secondary))" fontSize="14" textAnchor="end">{stage.row.perceptionPaths.length ? '불렀는지 기록 없음' : '듣는 모델 없음'}</text>
         </g>
       ))}
       {[355, 750].map((startX) => (
@@ -215,7 +215,7 @@ function TaskContrastVisual({ benchmark }: { benchmark: ReadySuccessBenchmark })
       rows: [
         ['기록된 상태', taskStatusNames[workbook.observed.status]],
         ['파일', `열림 · 시트 ${workbook.inspection.sheet_count}개`],
-        ['부탁한 내용', `회사 ${workbook.request.expected_company_count}곳 중 ${workbook.inspection.company_rows}곳`],
+        ['부탁한 내용', `${workbook.request.expected_company_count}곳 중 ${workbook.inspection.unique_tickers}개 종목만 있음`],
         ['자체 점검', `10점 만점에 ${workbook.observed.self_qa_score}점`],
       ],
     },
@@ -226,7 +226,7 @@ function TaskContrastVisual({ benchmark }: { benchmark: ReadySuccessBenchmark })
       rows: [
         ['기록된 상태', taskStatusNames[briefing.observed.status]],
         ['파일', `열림 · 파워포인트 ${briefing.inspection.slide_count}장, PDF ${briefing.inspection.page_count}쪽`],
-        ['부탁한 내용', '분량과 구성만 확인함'],
+        ['부탁한 내용', '세 주제 있음 · 내용이 맞는지는 모름'],
         ['자체 점검', `10점 만점에 ${briefing.observed.self_qa_score}점`],
       ],
     },
@@ -423,7 +423,6 @@ function MobileVisualSummary({
                 <div className="mt-1 min-h-8 text-[10px]/4 text-dash-text-secondary break-keep">{stageLabels[index]}</div>
                 <div className="mt-3 font-mono text-xl font-semibold text-dash-heading">{row.information.success}/{row.information.total}</div>
                 <div className="mt-2 text-[10px]/4 text-dash-text-secondary break-keep">자체 점검 {row.information.avgQaScore.toFixed(2)}점</div>
-                <div className="text-[10px]/4 text-dash-text-secondary break-keep">듣기·보기 {row.perceptionPaths.length}개</div>
               </>
             )
             return isExternalExperimentHref(href) ? (
@@ -437,7 +436,7 @@ function MobileVisualSummary({
             )
           })}
         </nav>
-        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">모델과 실행 방식도 함께 바뀌어서, 숫자의 차이를 듣기나 보기의 효과라고 할 수 없습니다.</p>
+        <p className="mt-5 text-center text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{perceptionBenchmark.exp026.shortId}에서는 모델과 실행 방식도 바뀌었습니다. 듣는 모델을 실제로 불렀는지는 기록이 없습니다.</p>
       </div>
     )
   }
@@ -452,12 +451,12 @@ function MobileVisualSummary({
           <div className="border border-rose-700/70 bg-rose-500/10 p-3.5">
             <div className="min-h-10 text-xs/5 break-keep text-dash-text-secondary">S&amp;P 500 기업 엑셀</div>
             <div className="mt-2 text-lg font-semibold text-rose-600 dark:text-rose-400">{taskStatusNames[workbook.observed.status]}</div>
-            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">파일 열림, 시트 {workbook.inspection.sheet_count}개<br />회사 {workbook.request.expected_company_count}곳 중 {workbook.inspection.company_rows}곳<br />자체 점검 {workbook.observed.self_qa_score}점</div>
+            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">파일 열림, 시트 {workbook.inspection.sheet_count}개<br />{workbook.request.expected_company_count}곳 중 {workbook.inspection.unique_tickers}개 종목만 있음<br />자체 점검 {workbook.observed.self_qa_score}점</div>
           </div>
           <div className="border border-emerald-700/70 bg-emerald-500/10 p-3.5">
             <div className="min-h-10 text-xs/5 break-keep text-dash-text-secondary">라틴아메리카 핀테크 발표 자료</div>
             <div className="mt-2 text-lg font-semibold text-emerald-700 dark:text-emerald-400">{taskStatusNames[briefing.observed.status]}</div>
-            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">{briefing.inspection.slide_count}장과 PDF {briefing.inspection.page_count}쪽 열림<br />분량과 구성만 확인<br />자체 점검 {briefing.observed.self_qa_score}점</div>
+            <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">파워포인트 {briefing.inspection.slide_count}장, PDF {briefing.inspection.page_count}쪽 열림<br />세 주제 있음<br />내용이 맞는지는 모름<br />자체 점검 {briefing.observed.self_qa_score}점</div>
           </div>
         </div>
         <p className="mt-5 text-center text-xs/[1.7] break-keep text-dash-text-secondary">결과물을 따로 채점한 기록은 둘 다 없습니다.</p>

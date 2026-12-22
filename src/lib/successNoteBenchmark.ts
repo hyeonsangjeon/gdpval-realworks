@@ -2,6 +2,8 @@ const EXPERIMENT_ID = 'exp026_sandbox_skills_multimodal'
 const WORKBOOK_ID = '8079e27d-b6f3-4f75-a9b5-db27903c798d'
 const BRIEFING_ID = '9e8607e7-a38a-491f-ace1-e5ea7dc477cb'
 const HF_REVISION = '47aed3c0b13eaa90eb02803bec9d5c75e559f416'
+/** `qa.min_score` in exp026's settings file. A task scored below it is recorded as qa_failed. */
+const PASSING_SCORE = 5 as const
 const EXPECTED_CAVEATS = [
   'report_file_generation_aggregate_is_inconsistent_with_task_artifacts',
   'retried_is_boolean_and_does_not_reveal_attempt_count',
@@ -88,6 +90,8 @@ export interface SuccessBenchmarkReady {
     retriedCount: 105
     avgQaScore: 6.24
   }
+  /** How many tasks got each self-check score, low to high. A task that ended in an error has none. */
+  selfCheck: { passingScore: 5; byScore: Array<{ score: number; tasks: number }> }
   workbook: SuccessWorkbookEvidence
   briefing: SuccessBriefingEvidence
   layers: Array<{ id: 'execution' | 'integrity' | 'fidelity' | 'quality'; question: string }>
@@ -192,6 +196,15 @@ function parseSource(value: unknown) {
   return { workbook, briefing, layers: value.success_layers, huggingface: value.huggingface, interpretation: value.interpretation, gradeInventory: value.grade_inventory, sources: value.sources }
 }
 
+function countByScore(taskQa: Record<string, unknown>) {
+  const tasksByScore = new Map<number, number>()
+  for (const score of Object.values(taskQa)) {
+    if (!isInt(score) || !isFiniteRange(score, 1, 10)) return null
+    tasksByScore.set(score, (tasksByScore.get(score) ?? 0) + 1)
+  }
+  return [...tasksByScore].sort(([left], [right]) => left - right).map(([score, tasks]) => ({ score, tasks }))
+}
+
 function parseReport(value: unknown) {
   if (!isRecord(value) || !isRecord(value.meta) || !isRecord(value.summary) || !isRecord(value.task_qa)) return null
   const meta = value.meta
@@ -200,7 +213,17 @@ function parseReport(value: unknown) {
   if (summary.total_tasks !== 220 || summary.success_count !== 200 || summary.success_rate_pct !== 90.9 || summary.retried_count !== 105 || summary.avg_qa_score !== 6.24) return null
   if (!isInt(summary.error_count) || summary.error_count !== 6 || !isFiniteRange(summary.avg_qa_score, 0, 10)) return null
   if (value.task_qa[WORKBOOK_ID] !== 2 || value.task_qa[BRIEFING_ID] !== 9) return null
-  return { shortId: 'exp026' as const, totalTasks: 220 as const, successCount: 200 as const, successRatePct: 90.9 as const, retriedCount: 105 as const, avgQaScore: 6.24 as const }
+  // The scores and the summary are two views of one run: every task that did not
+  // end in an error has a score, and the passing ones are exactly the successes.
+  const byScore = countByScore(value.task_qa)
+  if (!byScore) return null
+  const countTasks = (rows: typeof byScore) => rows.reduce((sum, row) => sum + row.tasks, 0)
+  if (countTasks(byScore) !== summary.total_tasks - summary.error_count) return null
+  if (countTasks(byScore.filter((row) => row.score >= PASSING_SCORE)) !== summary.success_count) return null
+  return {
+    report: { shortId: 'exp026' as const, totalTasks: 220 as const, successCount: 200 as const, successRatePct: 90.9 as const, retriedCount: 105 as const, avgQaScore: 6.24 as const },
+    selfCheck: { passingScore: PASSING_SCORE, byScore },
+  }
 }
 
 export function selectSuccessNoteBenchmark(reports: unknown, sourceValue: unknown): SuccessBenchmarkSelection {
@@ -210,11 +233,12 @@ export function selectSuccessNoteBenchmark(reports: unknown, sourceValue: unknow
   const matches = reports.filter((report) => isRecord(report) && report.short_id === 'exp026')
   if (matches.length === 0) return { status: 'missing', missingIds: ['exp026'] }
   if (matches.length !== 1) return { status: 'invalid', invalidSources: ['exp026'] }
-  const report = parseReport(matches[0])
-  if (!report) return { status: 'invalid', invalidSources: ['exp026'] }
+  const parsed = parseReport(matches[0])
+  if (!parsed) return { status: 'invalid', invalidSources: ['exp026'] }
   return {
     status: 'ready',
-    report,
+    report: parsed.report,
+    selfCheck: parsed.selfCheck,
     workbook: source.workbook,
     briefing: source.briefing,
     layers: source.layers as SuccessBenchmarkReady['layers'],

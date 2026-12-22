@@ -12,10 +12,8 @@ const chapterTitles = [
   '다른 모델이 먼저 듣고 글로 적어 주게 했다',
   '영상도 보게 하면서 다른 것까지 함께 바꿨다',
   '성공 25개, 24개, 23개를 그대로 비교할 수 없는 이유',
-  '실패는 영상 과제에서 나왔고, 소리 과제는 모두 "성공"이었다',
-  '설정에 넣은 것과 실제로 일어난 일을 따로 기록한다',
+  '이제는 듣는 모델을 불렀는지 과제마다 적는다',
 ]
-const chartTitle = '정보 산업 과제 25개의 성공률과 자체 점검 점수'
 const sourceName = '이 글의 숫자가 나온 곳'
 const mobileNavName = '세 실험의 상세 기록'
 
@@ -26,7 +24,6 @@ async function assertPerceptionHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
   assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
   assert.equal(await page.getByRole('navigation', { name: mobileNavName }).count(), 0)
   assert.equal(await page.locator('figure').first().locator('svg:visible').count(), 0)
@@ -65,11 +62,12 @@ async function main() {
     assert.deepEqual(
       await page.getByRole('navigation', { name: mobileNavName }).getByRole('link').allTextContents(),
       [
-        'exp011도구만 알려 줌25/25자체 점검 5.80점듣기·보기 0개',
-        'exp012소리를 듣는 모델 추가24/25자체 점검 5.79점듣기·보기 1개',
-        'exp026소리도 듣고 영상도 봄23/25자체 점검 6.00점듣기·보기 2개',
+        'exp011도구만 알려 줌25/25자체 점검 5.80점',
+        'exp012소리를 듣는 모델 추가24/25자체 점검 5.79점',
+        'exp026소리도 듣고 영상도 봄23/25자체 점검 6.00점',
       ],
     )
+    assert.equal(await page.getByText('exp026에서는 모델과 실행 방식도 바뀌었습니다. 듣는 모델을 실제로 불렀는지는 기록이 없습니다.', { exact: true }).count(), 1)
     const exp026Links = page.locator('a[href="https://hyeonsangjeon.github.io/gdpval-realworks/experiments/exp026"]')
     assert.ok(await exp026Links.count() >= 3)
     for (const link of await exp026Links.all()) {
@@ -82,26 +80,18 @@ async function main() {
     // The box before the first number: what the project is, and the words the note uses.
     const background = page.getByRole('region', { name: '읽기 전에' })
     assert.match(await background.innerText(), /실제 업무 과제 220개[\s\S]*exp011[\s\S]*exp012[\s\S]*exp026[\s\S]*자체 점검 점수 \(Self-QA\)/)
-    const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
-    assert.deepEqual(
-      await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(),
-      ['도구만', '소리', '소리+영상'],
-    )
-    assert.match(await page.locator('.grid.grid-cols-3.border-y').innerText(), /25→24→23\s+25개 중 성공으로 기록된 과제[\s\S]*0→1→2\s+듣거나 보는 단계의 수[\s\S]*144\.1초/)
-    assert.equal(await page.locator('[data-citation-id]').count(), 66)
-    const failureSection = page.getByRole('heading', { name: chapterTitles[4], exact: true }).locator('xpath=ancestor::section')
-    assert.deepEqual(
-      await failureSection.locator('p').first().locator('[data-citation-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-citation-id'))),
-      ['exp012-report', 'exp026-report', 'exp026-failure', 'audio-tasks'],
-    )
-    assert.deepEqual(await failureSection.locator('li').evaluateAll((nodes) => nodes.map((node) => node.lastElementChild.textContent)), [
-      '6점 → 6점 → 6점: 드럼 녹음에 맞춰 새 반주 만들기',
-      '6점 → 6점 → 6점: 어긋난 색소폰 녹음의 위치를 맞춰 다시 섞기',
-      '6점 → 6점 → 7점: 베이스의 틀린 음을 고쳐 다시 섞기',
-      '3점 → 3점 → 6점: 컴퓨터 그래픽 회사의 홍보 영상 편집하기',
-    ])
+    // The three tiles split the 25 tasks by what there was to hear or see. No chart repeats the cards.
+    assert.match(await page.locator('.grid.grid-cols-3.border-y').innerText(), /4개\s+소리 파일이 딸린 과제[\s\S]*1개\s+영상 파일이 딸린 과제[\s\S]*20개\s+둘 다 없는 과제/)
+    assert.equal(await page.locator('.recharts-wrapper').count(), 0)
+    assert.equal(await page.locator('[data-citation-id]').count(), 46)
+    const listeningSection = page.getByRole('heading', { name: chapterTitles[1], exact: true }).locator('xpath=ancestor::section')
+    assert.match(await listeningSection.innerText(), /모델 gpt-audio-1\.5를 함께 썼습니다[\s\S]*소리 파일이 딸린 과제는 4개입니다\. 드럼 녹음[\s\S]*색소폰[\s\S]*베이스[\s\S]*홍보 영상[\s\S]*6점, 6점, 6점, 3점으로 똑같았습니다[\s\S]*과제별로 적어 두지 않았습니다/)
     const resultsSection = page.getByRole('heading', { name: chapterTitles[3], exact: true }).locator('xpath=ancestor::section')
-    assert.match(await resultsSection.innerText(), /exp011 25개\(100\.0%\), exp012 24개\(96\.0%\), exp026 23개\(92\.0%\)[\s\S]*"성공"의 기준이 중간에 바뀌었습니다[\s\S]*20개, 19개, 23개[\s\S]*30\.1초, 25\.6초, 144\.1초[\s\S]*조건을 맞춘 비교가 되지는 않습니다/)
+    assert.deepEqual(
+      await resultsSection.locator('p').first().locator('[data-citation-id]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-citation-id'))),
+      ['exp011-report', 'exp012-report', 'exp026-report', 'audio-tasks'],
+    )
+    assert.match(await resultsSection.innerText(), /exp011이 100\.0%, exp012가 96\.0%, exp026이 92\.0%[\s\S]*듣거나 보는 단계가 쓰일 일이 없었습니다[\s\S]*"성공"의 기준도 중간에 바뀌었습니다[\s\S]*3점을 받았는데도 exp011과 exp012에서 성공이었습니다[\s\S]*30\.1초, 25\.6초, 144\.1초/)
     assert.equal(await page.locator('[data-evidence-id]').count(), 19)
     const reportCitation = page.locator('[data-citation-id="exp012-report"]').first()
     await reportCitation.click()
@@ -116,26 +106,25 @@ async function main() {
       'https://github.com/hyeonsangjeon/gdpval-realworks/blob/11f042e51c2bf517aeffd9c49deb08b2cf9477cc/batch-runner/experiments/exp012_GPT52Chat_audio_multiagent.yaml#L1-L165',
     )
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
-    await page.evaluate(() => {
-      globalThis.__perceptionChartMutations = 0
-      new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.target instanceof SVGElement && record.target.closest('.recharts-wrapper')) globalThis.__perceptionChartMutations += 1
-        }
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['d', 'width', 'height', 'transform'] })
-    })
-    await page.waitForTimeout(600)
-    assert.equal(await page.evaluate(() => globalThis.__perceptionChartMutations), 0)
 
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.reload()
     await source.waitFor()
     const desktopHero = page.locator('figure').first().locator('svg:visible')
-    for (const text of ['도구만 알려 줌', '소리를 듣는 모델 추가', '소리도 듣고 영상도 봄', '25 / 25', '24 / 25', '23 / 25', '듣기·보기 단계 0개', '듣기·보기 단계 1개', '듣기·보기 단계 2개']) {
-      assert.equal(await desktopHero.getByText(text, { exact: true }).count(), 1)
+    for (const text of ['도구만 알려 줌', '소리를 듣는 모델 추가', '소리도 듣고 영상도 봄', '25 / 25', '24 / 25', '23 / 25', '듣는 모델 없음', '모델과 실행 방식은 exp026에서만 바뀜']) {
+      assert.equal(await desktopHero.getByText(text, { exact: true }).count(), 1, text)
     }
+    assert.equal(await desktopHero.getByText('불렀는지 기록 없음', { exact: true }).count(), 2)
     const heroBox = await desktopHero.boundingBox()
     assert.ok(heroBox && heroBox.width > 900 && heroBox.height > 300)
+    // A reader who asked for less motion gets a still picture: the dots on the arrows do not move.
+    await page.evaluate(() => {
+      globalThis.__perceptionPictureMutations = 0
+      new MutationObserver((records) => { globalThis.__perceptionPictureMutations += records.length })
+        .observe(document.querySelector('figure svg'), { subtree: true, attributes: true })
+    })
+    await page.waitForTimeout(600)
+    assert.equal(await page.evaluate(() => globalThis.__perceptionPictureMutations), 0)
     const firstSection = page.getByRole('heading', { name: chapterTitles[0], exact: true }).locator('xpath=ancestor::section')
     assert.equal(await firstSection.locator('h2').evaluate((node) => getComputedStyle(node).fontSize), '34px')
     assert.equal(await firstSection.locator('p').first().evaluate((node) => getComputedStyle(node).lineHeight), '34.85px')
