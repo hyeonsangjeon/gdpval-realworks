@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import ts from 'typescript'
 import { parse } from 'yaml'
+
+import { importSource, loadNotes, textIn } from './note-text.mjs'
 
 const readSource = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -41,20 +42,6 @@ function functionSource(source, name) {
   const end = source.indexOf('\n}\n', start)
   assert.notEqual(end, -1, `${name} is never closed`)
   return source.slice(start, end + 2)
-}
-
-/** `journal.ts` imports the note catalog, so it is bundled before it is loaded. */
-async function importBundledModule(path) {
-  const { build } = createRequire(import.meta.url)('esbuild')
-  const { outputFiles } = await build({
-    entryPoints: [fileURLToPath(new URL(`../../${path}`, import.meta.url))],
-    bundle: true,
-    write: false,
-    format: 'esm',
-    platform: 'node',
-    target: 'node18',
-  })
-  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 }
 
 test('prompt-complexity selector reads the report index used by experiment details', async () => {
@@ -168,10 +155,11 @@ test('experiment detail summary uses the same report index snapshot as notes', a
 })
 
 test('prompt-complexity note keeps its experiment and navigation contracts', async () => {
-  const [journal, catalog, page] = await Promise.all([
+  const [journal, catalog, page, { noteText, benchmarks }] = await Promise.all([
     readSource('src/data/journal.ts'),
     readSource('src/data/journalLinks.ts'),
     readSource('src/pages/JournalArticle.tsx'),
+    loadNotes(),
   ])
 
   assert.match(catalog, /'when-more-prompt-is-less':[\s\S]*relatedExperiments: \['exp003', 'exp004', 'exp005'\]/)
@@ -180,38 +168,48 @@ test('prompt-complexity note keeps its experiment and navigation contracts', asy
   assert.match(journal, /benchmark: \{ kind: 'prompt-complexity' \}/)
   assert.match(journal, /benchmarkNarrative: 'prompt-complexity-results'/)
   assert.doesNotMatch(journal, /\{ label: 'exp003 Baseline', primary:/)
-  assert.match(functionSource(page, 'BenchmarkDataSource'), /Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다/)
+  const { names } = noteText.ko.prompt.dataSource(benchmarks.prompt, '')
+  assert.match(names, /세 지시문이 Baseline, Elicit, Elicit v2라는 이름으로 나옵니다\. Elicit은 다른 모델이나 서비스의 이름이 아니라, GDPval 논문의 긴 지시문을 붙였다는 표시입니다/)
+  assert.match(functionSource(page, 'BenchmarkDataSource'), /text\.prompt\.dataSource\(benchmark, [\s\S]*, names\]\}/)
   // Appendix A.3. The PDF has 29 pages and the prompt is on page 18, so the old #page=37 opened nothing.
   assert.match(journal, /https:\/\/arxiv\.org\/html\/2510\.04374#A1\.SS3/)
   assert.doesNotMatch(journal, /2510\.04374#page=/)
 })
 
 test('prompt-complexity hero reflects the source five-step design', async () => {
-  const [hero, benchmark] = await Promise.all([
+  const [hero, words, { noteText, benchmarks }] = await Promise.all([
     readSource('src/components/notes/NoteHeroVisual.tsx'),
-    readSource('src/lib/promptComplexityBenchmark.ts'),
+    readSource('src/notes/ko/when-more-prompt-is-less.ts'),
+    loadNotes(),
   ])
+  const picture = noteText.ko.prompt.picture(benchmarks.prompt)
   const promptSummary = hero.slice(
     hero.indexOf("if (variant === 'prompt-complexity')"),
     hero.indexOf("if (variant === 'runtime')"),
   )
 
-  assert.match(benchmark, /mode: '883단어 · 다섯 단계 점검'/)
-  assert.match(benchmark, /'2 · 이미지를 보고 확인하기'/)
-  assert.match(benchmark, /mode: '848단어 · 두 번째 단계만 고침'/)
-  assert.match(benchmark, /'2 · 이미지를 프로그램으로 검사하기'/)
-  assert.match(hero, /promptBenchmark\.map/)
+  assert.match(words, /mode: '883단어 · 다섯 단계 점검'/)
+  assert.match(words, /'2 · 이미지를 보고 확인하기'/)
+  assert.match(words, /mode: '848단어 · 두 번째 단계만 고침'/)
+  assert.match(words, /'2 · 이미지를 프로그램으로 검사하기'/)
+  assert.match(hero, /promptBenchmark\.rows\.map/)
   assert.match(hero, /getExperimentHref\(row\.shortId\)/)
-  assert.match(promptSummary, /aria-label="지시문별 실험 페이지"/)
+  assert.match(promptSummary, /aria-label=\{words\.cardsLabel\}/)
+  assert.equal(picture.cardsLabel, '지시문별 실험 페이지')
   assert.doesNotMatch(promptSummary, /role="img"/)
   assert.doesNotMatch(hero, /success: '211 \/ 220'|\['Baseline', '기본 계약', '95\.9%'/)
   assert.doesNotMatch(hero, /checks: [367]/)
   assert.doesNotMatch(hero, /MORE CHECKS · FEWER FINISHES/)
   // The phone has no room for the steps, so it names the checks. Both pictures count tasks, not percent.
-  for (const checks of ['점검 없음', '점검 다섯 단계', '둘째 단계만 고침']) assert.ok(benchmark.includes(`mobileChecks: '${checks}'`), checks)
-  assert.match(promptSummary, /\{row\.mobileChecks\}/)
-  assert.match(promptSummary, /\{row\.successCount\}개/)
-  assert.match(functionSource(hero, 'PromptComplexityVisual'), /\$\{row\.successCount\}개 성공/)
+  assert.deepEqual(picture.cards.map((card) => card.phone.checks), ['점검 없음', '점검 다섯 단계', '둘째 단계만 고침'])
+  assert.match(promptSummary, /\{card\.phone\.checks\}/)
+  assert.match(promptSummary, /\{card\.phone\.success\}/)
+  assert.match(functionSource(hero, 'PromptComplexityVisual'), /\{card\.success\}/)
+  for (const [index, row] of benchmarks.prompt.rows.entries()) {
+    assert.equal(picture.cards[index].phone.success, `${row.successCount}개`)
+    assert.equal(picture.cards[index].success, `${row.successCount}개 성공`)
+  }
+  assert.match(words, /success: `\$\{row\.successCount\}개 성공`/)
 })
 
 test('journal article resolves visuals from reports and links to source details', async () => {
@@ -223,10 +221,11 @@ test('journal article resolves visuals from reports and links to source details'
   assert.match(article, /selectPromptComplexityBenchmark\(reports\)/)
   assert.match(article, /useReports\(usesReportBenchmark\)/)
   assert.match(article, /<JournalArticleContent key=\{slug \?\? 'missing'\} slug=\{slug\} \/>/)
-  assert.match(article, /generated\/reports-index\.json/)
+  assert.match(article, /generatedFile\('reports-index\.json'\)/)
+  assert.match(article, /const generatedFile = \(name: string\) => `\$\{import\.meta\.env\.BASE_URL\}generated\/\$\{name\}`/)
   assert.match(article, /const href = getExperimentHref\(experimentId\)/)
   assert.match(article, /experimentId=\{row\.shortId\}/)
-  assert.match(article, /promptBenchmark=\{readyPromptBenchmark\?\.rows\}/)
+  assert.match(article, /promptBenchmark=\{readyPromptBenchmark \?\? undefined\}/)
   assert.match(article, /promptBenchmark\?\.status === 'invalid'/)
   assert.match(reportsHook, /new AbortController\(\)/)
   assert.match(reportsHook, /signal: controller\.signal/)
@@ -243,10 +242,11 @@ test('comparison chart preserves mobile labels and reduced-motion behavior', asy
 })
 
 test('legacy journal routes and the public exp026 detail link stay canonical', async () => {
-  const [app, article, links] = await Promise.all([
+  const [app, article, links, { noteText, benchmarks }] = await Promise.all([
     readSource('src/App.tsx'),
     readSource('src/pages/JournalArticle.tsx'),
     importTypeScriptModule('src/data/journalLinks.ts'),
+    loadNotes(),
   ])
 
   assert.match(app, /pathname: slug \? `\/notes\/\$\{slug\}` : '\/notes'/)
@@ -260,7 +260,8 @@ test('legacy journal routes and the public exp026 detail link stay canonical', a
     article,
     /function ExperimentDetailLink[\s\S]*target="_blank" rel="noopener noreferrer"/,
   )
-  assert.match(article, /<ExperimentDetailLink[\s\S]*experimentId="exp026"[\s\S]*label="exp026 실험 페이지"/)
+  assert.match(functionSource(article, 'SuccessDataSource'), /<ExperimentDetailLink experimentId=\{report\.shortId\} label=\{text\.page\.experimentPage\(report\.shortId\)\}/)
+  assert.equal(noteText.ko.page.experimentPage(benchmarks.success.report.shortId), 'exp026 실험 페이지')
 })
 
 // ── The prose ──
@@ -272,10 +273,11 @@ test('legacy journal routes and the public exp026 detail link stay canonical', a
 const PROSE_NOTES = ['when-more-prompt-is-less', 'why-build-a-sandbox']
 
 async function loadProse() {
-  const [journal, citations, index] = await Promise.all([
-    importBundledModule('src/data/journal.ts'),
+  const [journal, citations, index, { noteText, wholeNote }] = await Promise.all([
+    importSource('src/data/journal.ts'),
     importTypeScriptModule('src/lib/journalCitations.ts'),
     readSource('public/generated/reports-index.json').then(JSON.parse),
+    loadNotes(),
   ])
   const report = (shortId) => {
     const found = index.reports.filter((entry) => entry.short_id === shortId)
@@ -283,7 +285,9 @@ async function loadProse() {
     return found[0]
   }
   const article = (slug) => journal.journalArticles.find((entry) => entry.slug === slug)
-  return { ...journal, ...citations, report, article }
+  /** The four paragraphs of the prompt note that carry its data, as the page prints them. */
+  const promptResults = wholeNote('prompt', 'ko').sections.find((section) => section.benchmarkNarrative === 'prompt-complexity-results').paragraphs
+  return { ...journal, ...citations, report, article, korean: noteText.ko, promptResults }
 }
 
 /** Everything of an article a reader sees that is not a file name or a link. */
@@ -314,9 +318,7 @@ const failedIds = (report) => new Set(report.error_tasks.map((task) => task.task
 const contains = (text, part) => assert.ok(text.includes(part), `missing from the note: ${part}`)
 
 test('the two notes open with their background and cite every paragraph in reading order', async () => {
-  const { article, journalTerms, validateJournalCitations } = await loadProse()
-  const page = await readSource('src/pages/JournalArticle.tsx')
-  const resolvedParagraphs = functionSource(page, 'resolvePromptComplexityArticle').match(/^ {8}`.*`,$/gm) ?? []
+  const { article, journalTerms, validateJournalCitations, promptResults } = await loadProse()
 
   const wordInText = { gdpval: 'GDPval', experiment: 'exp0', successRate: '성공률', selfQa: '자체 점검', sandbox: '샌드박스' }
   assert.deepEqual(Object.keys(journalTerms).sort(), Object.keys(wordInText).sort())
@@ -338,8 +340,8 @@ test('the two notes open with their background and cite every paragraph in readi
 
     const sections = note.sections.map((section) => {
       if (section.benchmarkNarrative !== 'prompt-complexity-results') return section
-      assert.equal(resolvedParagraphs.length, section.paragraphCitations.length, 'data-driven paragraphs and citation slots differ')
-      return { ...section, paragraphs: resolvedParagraphs }
+      assert.equal(promptResults.length, section.paragraphCitations.length, 'data-driven paragraphs and citation slots differ')
+      return { ...section, paragraphs: promptResults }
     })
     for (const section of sections) {
       assert.equal(section.paragraphCitations?.length, section.paragraphs.length, `${slug}: ${section.heading}`)
@@ -356,10 +358,10 @@ test('the two notes open with their background and cite every paragraph in readi
 })
 
 test('numbers typed into the prompt note match the reports, settings and grade it cites', async () => {
-  const { article, report } = await loadProse()
+  const { article, report, korean, promptResults } = await loadProse()
   const note = article('when-more-prompt-is-less')
   const text = visibleStrings(note).join('\n')
-  const liveText = functionSource(await readSource('src/pages/JournalArticle.tsx'), 'resolvePromptComplexityArticle')
+  const liveText = promptResults.join('\n')
   const [exp003, exp004, exp005, exp006, exp007, exp008, exp009] = ['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009'].map(report)
   const won = (entry) => entry.summary.success_count
   const noProgram = /No such file or directory: '(?:libreoffice|soffice)'/
@@ -430,8 +432,7 @@ test('numbers typed into the prompt note match the reports, settings and grade i
   contains(text, `${words[1]}단어라 여덟 배쯤 깁니다`)
   assert.equal(Math.round(words[1] / words[0]), 8)
   contains(text, `${words[3]}단어 지시문을 쓴 exp008에서는 ${won(exp008)}개가, ${words[4]}단어로 줄인 exp009에서는 ${won(exp009)}개가 성공했습니다`)
-  const benchmark = await readSource('src/lib/promptComplexityBenchmark.ts')
-  for (const count of words.slice(0, 3)) assert.match(benchmark, new RegExp(`mobileMode: '${count}단어'`))
+  assert.deepEqual(Object.values(korean.prompt.instructions).map((instruction) => instruction.mobileMode), words.slice(0, 3).map((count) => `${count}단어`))
 
   const exp006Tokens = parse(await readSource('batch-runner/experiments/exp006_GPT52Chat_token16k_lite_elicit.yaml')).execution.tokens.code_generation
   contains(text, `4,000토큰에서 ${exp006Tokens.toLocaleString('en-US')}토큰으로`)
@@ -569,7 +570,7 @@ const REPORT_COMMITS = {
 }
 
 test('the reasoning setting reached no model from exp013 to exp026, as the list and the timeline say', async () => {
-  const { experimentGroups, timelineEvents, report } = await loadProse()
+  const { experimentGroups, timelineEvents, report, korean } = await loadProse()
   const experiments = await readdir(new URL('../../batch-runner/experiments', import.meta.url))
   const results = await readdir(new URL('../../batch-runner/results', import.meta.url))
   const prepare = 'batch-runner/step1_prepare_tasks.py'
@@ -618,7 +619,7 @@ test('the reasoning setting reached no model from exp013 to exp026, as the list 
 
   // Four runs under one condition: how far a success rate moves by itself.
   const rates = ['exp017', 'exp018', 'exp019', 'exp020'].map((id) => report(id).summary.success_rate_pct).sort((a, b) => a - b)
-  contains(await readSource('src/pages/Journal.tsx'), `같은 조건으로 네 번 돌렸을 때도 성공률이 ${rates[0]}%에서 ${rates.at(-1)}%까지 달랐으니`)
+  contains(korean.list.readingNotes.map((note) => note.meaning).join('\n'), `같은 조건으로 네 번 돌렸을 때도 성공률이 ${rates[0]}%에서 ${rates.at(-1)}%까지 달랐으니`)
 })
 
 test('numbers typed into the note cards, the question list and the timeline match the reports', async () => {
@@ -716,10 +717,14 @@ test('numbers typed into the note cards, the question list and the timeline matc
 
 test('every page says the same about how often exp026 was rerun', async () => {
   const { journalArticles, noteCards, experimentGroups, timelineEvents, report } = await loadProse()
-  const page = await readSource('src/pages/JournalArticle.tsx')
+  // Everything the page adds to the articles: one file per note, and one for what the pages share.
+  const [successWords, ...otherWords] = await Promise.all([
+    'what-does-success-mean', 'when-more-prompt-is-less', '360-minute-experiment', 'honest-pipeline-lower-score',
+    'from-audio-to-multimodal-sandbox', 'why-build-a-sandbox', 'shared',
+  ].map((name) => readSource(`src/notes/ko/${name}.ts`)))
   const { retried_count: marked } = report('exp026').summary
   const texts = [
-    JSON.stringify(journalArticles), JSON.stringify(noteCards), JSON.stringify(experimentGroups), JSON.stringify(timelineEvents), page,
+    JSON.stringify(journalArticles), JSON.stringify(noteCards), JSON.stringify(experimentGroups), JSON.stringify(timelineEvents), successWords, ...otherWords,
   ]
   for (const text of texts) {
     // Not a count of first failures, not a limit of two, and no split by round.
@@ -729,8 +734,8 @@ test('every page says the same about how often exp026 was rerun', async () => {
   const sentences = texts.flatMap((text) => text.split(/(?<=[다까]\.) |\\n|\n/)).filter((sentence) => sentence.includes(`${marked}개`))
   assert.equal(sentences.length, 4)
   for (const sentence of sentences) assert.match(sentence, new RegExp(`적어도 ${marked}개|표시는 ${marked}개에 있지만`), sentence)
-  assert.match(functionSource(page, 'resolveSuccessArticle'), /다시 돌린 과제가 적어도 \$\{report\.retriedCount\}개였고/)
-  assert.match(functionSource(page, 'resolveSuccessArticle'), /label: '다시 돌렸다고 표시된 과제', note: '실제로는 더 많음'/)
+  assert.match(successWords, /다시 돌린 과제가 적어도 \$\{report\.retriedCount\}개였고/)
+  assert.match(successWords, /label: '다시 돌렸다고 표시된 과제', note: '실제로는 더 많음'/)
 })
 
 test('the shared words of the notes are true of the runs they describe', async () => {
@@ -761,61 +766,66 @@ test('the shared words of the notes are true of the runs they describe', async (
 })
 
 test('the shared page parts are in Korean, name where they lead, and keep words whole', async () => {
-  const { journalArticles } = await loadProse()
+  const { journalArticles, korean } = await loadProse()
   const [page, list, hero, chart, helper] = await Promise.all([
     readSource('src/pages/JournalArticle.tsx'), readSource('src/pages/Journal.tsx'), readSource('src/components/notes/NoteHeroVisual.tsx'),
-    readSource('src/components/notes/NoteComparisonChart.tsx'), readSource('src/components/notes/KoreanText.tsx'),
+    readSource('src/components/notes/NoteComparisonChart.tsx'), readSource('src/components/notes/KeepTogether.tsx'),
   ])
   assert.doesNotMatch(`${page}\n${list}`, /title="[A-Za-z ]+"/)
-  assert.match(page, /title="글 목록으로 돌아가기"/)
+  assert.match(page, /title=\{text\.page\.toNotes\}/)
+  assert.equal(korean.page.toNotes, '글 목록으로 돌아가기')
+  assert.equal(korean.page.toDashboard, '대시보드로 돌아가기')
   // A source leads back to a named place, not to "본문 01".
-  assert.match(page, /registerBackrefs\(article\.thesisCitations, 'thesis', '요약'\)/)
-  assert.match(page, /`\$\{sectionName\}, \$\{paragraphIndex \+ 1\}번째 문단`/)
+  assert.match(page, /registerBackrefs\(article\.thesisCitations, 'thesis', text\.page\.inShort\)/)
+  assert.equal(korean.page.inShort, '요약')
+  assert.match(page, /text\.page\.paragraphOf\(sectionName, paragraphIndex \+ 1\)/)
+  assert.equal(korean.page.paragraphOf('02 결과', 1), '02 결과, 1번째 문단')
+  assert.match(page, /text\.page\.addedTo\(sectionName\)/)
+  assert.equal(korean.page.addedTo('04 한계'), '04 한계, 덧붙인 글')
+  assert.equal(korean.page.backTo('02 결과, 1번째 문단', 'exp003 보고서'), '02 결과, 1번째 문단으로 돌아가기 (근거: exp003 보고서)')
+  assert.equal(korean.page.backTo('04 한계, 덧붙인 글', 'exp001 설정 파일'), '04 한계, 덧붙인 글로 돌아가기 (근거: exp001 설정 파일)')
   assert.doesNotMatch(page, /본문 \{String\(/)
   // One form of date above every title, with the same words after it.
-  assert.match(page, /\{article\.period\}에 돌린 실험/)
+  assert.match(page, /\{text\.page\.ranIn\(article\.period\)\}/)
+  assert.equal(korean.page.ranIn('2026년 2월'), '2026년 2월에 돌린 실험')
   for (const entry of journalArticles) assert.match(entry.period, /^2026년 \d+월(?:(?:~|과 )\d+월)?$/, entry.slug)
   // Line numbers wrap at a space, and words are not cut in two on a phone.
   assert.doesNotMatch(page, /break-all/)
-  assert.match(page, /\[overflow-wrap:anywhere\]"><KoreanText>\{source\.source\}/)
+  assert.match(page, /\[overflow-wrap:anywhere\]"><KeepTogether>\{source\.source\}/)
   assert.equal(hero.match(/<figcaption className="[^"]*text-pretty break-keep[^"]*">/g)?.length, 2)
   assert.match(chart, /<h2 className="[^"]*break-keep[^"]*">\{chart\.title\}/)
-  assert.equal((page.match(/<div className="mt-3 text-pretty break-keep text-dash-text-muted">/g) ?? []).length, 6)
-  // "95.9%가", "(Self-QA)에서" and a model name each stay on one line.
+  // Every paragraph of the five data boxes is printed by one component, so all of them wrap the same way.
+  assert.match(functionSource(page, 'DataSource'), /paragraphs\.map\(\(paragraph, index\) => \(\s+<div key=\{index\} className="mt-3 text-pretty break-keep text-dash-text-muted">/)
+  assert.equal((page.match(/<DataSource\n/g) ?? []).length, 5)
+  // "95.9%가", "(Self-QA)에서", a model name, a date and a range of lines each stay on one line.
   const together = new RegExp(helper.match(/KEEP_TOGETHER = \/(.+)\/\n/)[1])
   assert.deepEqual('성공률 95.9%가 나왔고(84.8초)는 아닙니다'.split(together), ['성공률 ', '95.9%가', ' 나왔고(', '84.8초)는', ' 아닙니다'])
   assert.deepEqual('GPT-5.2-chat으로 돌리고 gpt-audio-1.5를'.split(together), ['', 'GPT-5.2-chat', '으로 돌리고 ', 'gpt-audio-1.5', '를'])
   assert.deepEqual('exp003.yaml · L47-L60, L99'.split(together), ['exp003.yaml · ', 'L47-L60', ', L99'])
+  assert.deepEqual('이 파일은 2026-12-22 18:11 UTC에'.split(together), ['이 파일은 ', '2026-12-22', ' 18:11 UTC에'])
 })
 
 test('the notes this file covers speak to a reader who has never seen the project', async () => {
   const { article, noteCards, experimentGroups, timelineEvents } = await loadProse()
-  const [list, page, hero, benchmark] = await Promise.all([
+  const [list, hero, ...words] = await Promise.all([
     readSource('src/pages/Journal.tsx'),
-    readSource('src/pages/JournalArticle.tsx'),
     readSource('src/components/notes/NoteHeroVisual.tsx'),
-    readSource('src/lib/promptComplexityBenchmark.ts'),
+    // Everything these two notes and the pages around them add to the articles: results, pictures, data box, messages, buttons.
+    readSource('src/notes/ko/when-more-prompt-is-less.ts'),
+    readSource('src/notes/ko/why-build-a-sandbox.ts'),
+    readSource('src/notes/ko/shared.ts'),
   ])
-  const korean = (source) => {
-    const lines = source.match(/[^\n]*[가-힣][^\n]*/g) ?? []
-    assert.ok(lines.length > 0, 'a part of the notes holds no Korean text, so it was not read')
-    return lines.join('\n')
+  const everyString = (source) => {
+    const strings = textIn(source)
+    assert.ok(strings.filter((string) => /[가-힣]/.test(string)).length > 10, 'a part of the notes holds no Korean text, so it was not read')
+    return strings.join('\n')
   }
-  const phone = functionSource(hero, 'MobileVisualSummary')
   const prose = [
     ...PROSE_NOTES.flatMap((slug) => visibleStrings(article(slug))),
     ...Object.values(noteCards).flatMap((card) => [card.answer, card.limit]),
     ...experimentGroups.flatMap((entry) => [entry.question, entry.finding, entry.caveat]),
     ...timelineEvents.flatMap((entry) => [entry.title, entry.description]),
-    korean(list),
-    korean(functionSource(page, 'resolvePromptComplexityArticle')),
-    korean(functionSource(page, 'BenchmarkDataSource')),
-    korean(functionSource(hero, 'PromptComplexityVisual')),
-    korean(hero.slice(hero.indexOf('const runPlaces = ['), hero.indexOf('function RunPlaceLines('))),
-    korean(functionSource(hero, 'SandboxVisual')),
-    korean(phone.slice(phone.indexOf("if (variant === 'prompt-complexity')"), phone.indexOf("if (variant === 'runtime')"))),
-    korean(phone.slice(phone.lastIndexOf('  return ('))),
-    korean(benchmark),
+    ...words.map(everyString),
   ].join('\n')
 
   for (const jargon of [
@@ -829,18 +839,22 @@ test('the notes this file covers speak to a reader who has never seen the projec
 })
 
 test('the list page says what this is, what is here and where to start before anything else', async () => {
-  const { journalArticles } = await loadProse()
-  const list = await readSource('src/pages/Journal.tsx')
+  const { journalArticles, experimentGroups, timelineEvents, korean } = await loadProse()
+  const [list, words] = await Promise.all([readSource('src/pages/Journal.tsx'), readSource('src/notes/ko/shared.ts')])
   const firstScreen = list.slice(list.indexOf('<section'), list.indexOf('<main'))
+  const intro = korean.list.intro({ notes: journalArticles.length, questions: experimentGroups.length, events: timelineEvents.length }).join('\n')
 
-  assert.match(firstScreen, /OpenAI가 GDPval이라는 이름으로 공개한 것입니다/)
-  assert.match(firstScreen, /모델이 파일을 만드는 코드를 써 주면, 우리가 그 코드를 돌려 결과 파일을 얻습니다/)
+  assert.match(firstScreen, /list\.intro\(\{ notes: articles\.length, questions: groups\.length, events: events\.length \}\)/)
+  assert.match(intro, /OpenAI가 GDPval이라는 이름으로 공개한 것입니다/)
+  assert.match(intro, /모델이 파일을 만드는 코드를 써 주면, 우리가 그 코드를 돌려 결과 파일을 얻습니다/)
   // 220 is the public part of GDPval, not all of it, so the page may not call GDPval "220 tasks".
-  assert.doesNotMatch(list, /GDPval은[^.]*220/)
-  assert.match(firstScreen, /글 \{journalArticles\.length\}편, 질문 \{experimentGroups\.length\}개의 짧은 답, 날짜별 기록 \{timelineEvents\.length\}건/)
-  assert.match(firstScreen, /to=\{`\/notes\/\$\{startHere\.slug\}`\}[\s\S]*처음이라면 이 글부터[\s\S]*\{startHere\.title\}/)
+  assert.doesNotMatch(words, /GDPval은[^.]*220/)
+  contains(intro, `글 ${journalArticles.length}편, 질문 ${experimentGroups.length}개의 짧은 답, 날짜별 기록 ${timelineEvents.length}건`)
+  assert.match(words, /글 \$\{counts\.notes\}편, 질문 \$\{counts\.questions\}개의 짧은 답, 날짜별 기록 \$\{counts\.events\}건/)
+  assert.match(firstScreen, /to=\{linkTo\(`\/notes\/\$\{startHere\.slug\}`\)\}[\s\S]*\{list\.startHere\}[\s\S]*\{startHere\.title\}/)
+  assert.equal(korean.list.startHere, '처음이라면 이 글부터')
   assert.deepEqual(journalArticles.filter((entry) => entry.featured).map((entry) => entry.slug), ['when-more-prompt-is-less'])
   // The colour of a dot is not the only sign of what an entry is.
-  for (const label of ['실험', '문제', '결정']) assert.match(list, new RegExp(`label: '${label}'`))
-  assert.match(list, /\{kind\.label\}/)
+  assert.deepEqual(korean.list.kinds, { experiment: '실험', incident: '문제', decision: '결정' })
+  assert.match(list, /\{list\.kinds\[event\.kind\]\}/)
 })

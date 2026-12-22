@@ -4,6 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 
 import { buildIntegrityNoteData } from '../aggregate-integrity-note.mjs'
+import { exportSource, loadNotes, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -130,16 +131,20 @@ const integrityArticleSource = (journal) => journal.slice(
   journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
   journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']"),
 )
-const integrityProseSource = (page) => page.slice(page.indexOf('function resolveIntegrityArticle'), page.indexOf('function resolvePerceptionArticle'))
+/** The part of the note that carries its data: `src/notes/ko/honest-pipeline-lower-score.ts`. */
+const integrityProseSource = (words) => exportSource(words, 'resolved')
 
 test('integrity article and hero resolve from evidence without static measurement values', async () => {
-  const [journal, hero, page] = await Promise.all([
+  const [journal, hero, page, words, { noteText, benchmarks, wholeNote }] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/notes/ko/honest-pipeline-lower-score.ts'),
+    loadNotes(),
   ])
   const article = integrityArticleSource(journal)
-  const prose = integrityProseSource(page)
+  const prose = integrityProseSource(words)
+  const pictureWords = words.slice(words.indexOf('const barCounts'), words.indexOf('export const dataSource'))
   const integrityHero = hero.slice(hero.indexOf('const integrityColors'), hero.indexOf('function PerceptionVisual'))
   const phoneHero = hero.slice(hero.indexOf("if (variant === 'integrity')"), hero.indexOf("if (variant === 'perception')"))
 
@@ -148,27 +153,29 @@ test('integrity article and hero resolve from evidence without static measuremen
   assert.match(article, /metrics: \[\]/)
   // The picture shows the counts. A second chart of the same two results would only repeat it.
   assert.doesNotMatch(article, /comparisonChart/)
+  assert.equal(wholeNote('integrity', 'ko').comparisonChart, undefined)
   assert.doesNotMatch(article, /95\.9|82\.3|211\/220|181\/220|13\.6|value: '66'/)
 
   // Every bar length and every number in the picture comes from the two reports.
-  assert.match(integrityHero, /tasks: bar\.row\.successCount - bar\.row\.successBelowPassMark/)
-  assert.match(integrityHero, /tasks: bar\.row\.belowPassMarkTaskIds\.length/)
-  assert.match(integrityHero, /tasks: bar\.row\.errorCount/)
-  assert.match(integrityHero, /성공 \{row\.successCount\}개/)
-  assert.match(integrityHero, /점검 탈락 \{row\.residualCount\}개/)
-  for (const source of [integrityHero, phoneHero]) {
-    assert.doesNotMatch(source, /(?:164|211|181|220|47|22|17|9)개/)
-    // The picture may not be read as a before-and-after score of the model.
-    assert.match(source, /적는 규칙이 달라서 두 "성공"을 그대로 비교할 수 없습니다/)
-  }
+  assert.match(integrityHero, /tasks: row\.successCount - row\.successBelowPassMark/)
+  assert.match(integrityHero, /tasks: row\.belowPassMarkTaskIds\.length/)
+  assert.match(integrityHero, /tasks: row\.errorCount/)
+  assert.match(integrityHero, /\[benchmark\.before, benchmark\.after\]\.map\(\(row\) => \(\{/)
+  assert.match(pictureWords, /성공 \$\{row\.successCount\}개/)
+  assert.match(pictureWords, /점검 탈락 \$\{row\.residualCount\}개/)
+  const picture = noteText.ko.integrity.picture(benchmarks.integrity)
+  assert.equal(picture.notComparable, '적는 규칙이 달라서 두 "성공"을 그대로 비교할 수 없습니다')
+  for (const source of [integrityHero, phoneHero, pictureWords]) assert.doesNotMatch(source, /(?:164|211|181|220|47|22|17|9)개/)
+  // The picture may not be read as a before-and-after score of the model.
+  for (const source of [integrityHero, phoneHero]) assert.match(source, /\{words\.notComparable\}/)
   assert.match(prose, /value: `\$\{before\.successRatePct\.toFixed\(1\)\}%`/)
   assert.match(prose, /value: `\$\{after\.successRatePct\.toFixed\(1\)\}%`/)
   assert.match(prose, /value: `\$\{observedGapPctPoints\.toFixed\(1\)\}%p`, label: '두 성공률의 차이', note: '이유를 하나로 말할 수 없음'/)
 
   assert.match(page, /useIntegrityNote\(usesIntegrityBenchmark\)/)
   assert.match(page, /selectIntegrityNoteBenchmark\(reports, integrityNote\)/)
-  assert.match(page, /resolveIntegrityArticle\(article, readyIntegrityBenchmark\)/)
-  assert.match(page, /generated\/integrity-note\.json/)
+  assert.match(page, /resolveIntegrityArticle\(article, readyIntegrityBenchmark, text\)/)
+  assert.match(page, /generatedFile\('integrity-note\.json'\)/)
 })
 
 // The thesis, the dek and the task-table counts are plain text. They are
@@ -176,8 +183,8 @@ test('integrity article and hero resolve from evidence without static measuremen
 // the page reads from the report index, so the text, the index and the reports
 // cannot part ways without a failure.
 test('integrity article text names the counts the two report tables carry', async () => {
-  const [page, journal, exp013Report, exp025Report, exp013Config, exp025Config, fixture] = await Promise.all([
-    readRepoFile('src/pages/JournalArticle.tsx'),
+  const [words, journal, exp013Report, exp025Report, exp013Config, exp025Config, fixture] = await Promise.all([
+    readRepoFile('src/notes/ko/honest-pipeline-lower-score.ts'),
     readRepoFile('src/data/journal.ts'),
     readRepoFile('batch-runner/results/exp013_GPT54_reasoning_high/report/report.md'),
     readRepoFile('batch-runner/results/exp025_GPT54_high_postfix/report/report.md'),
@@ -195,7 +202,7 @@ test('integrity article text names the counts the two report tables carry', asyn
   const may = parseTaskRows(exp025Report)
   const withStatus = (rows, status) => [...rows].filter(([, row]) => row.status === status)
   const article = integrityArticleSource(journal)
-  const prose = integrityProseSource(page)
+  const prose = integrityProseSource(words)
   const { before, after, belowPassMarkBothTimes } = fixture.selectIntegrityNoteBenchmark(fixture.reports, fixture.note)
   const reportDate = (shortId) => {
     const [, month, day] = fixture.reports.find((report) => report.short_id === shortId).meta.date.split('-').map(Number)
@@ -251,20 +258,24 @@ test('integrity article text names the counts the two report tables carry', asyn
 })
 
 test('integrity article keeps its limits in plain words', async () => {
-  const [page, journal, bridgeDocument] = await Promise.all([
-    readRepoFile('src/pages/JournalArticle.tsx'),
+  const [words, sharedWords, journal, bridgeDocument, { wholeNote }] = await Promise.all([
+    readRepoFile('src/notes/ko/honest-pipeline-lower-score.ts'),
+    readRepoFile('src/notes/ko/shared.ts'),
     readRepoFile('src/data/journal.ts'),
     readRepoFile('tasks/0714_tuesday/EXP027_SUBPROCESS_BRIDGE50.md'),
+    loadNotes(),
   ])
   const article = integrityArticleSource(journal)
-  const prose = integrityProseSource(page)
+  const prose = integrityProseSource(words)
   const { note } = await loadFixture()
 
   // Each missing identity has a Korean label, so none falls through as a code name.
+  const recordNames = exportSource(sharedWords, 'recordNames')
   for (const identity of note.interpretation.missing_execution_identities) {
-    assert.match(page, new RegExp(`\\n  ${identity}: '[^']+',`))
+    assert.match(recordNames, new RegExp(`\\n  ${identity}: '[^']+',`))
   }
-  assert.match(prose, /missing_execution_identities\s*\.map\(/)
+  assert.match(prose, /missingRecords\(benchmark\.interpretation\.missing_execution_identities\)/)
+  assert.ok(wholeNote('integrity', 'ko').sections[2].paragraphs[3].includes('보고서에는 실행한 프로그램의 버전, 과제 데이터의 버전, 모델의 세부 버전, 실행 서버의 환경이 적혀 있지 않습니다'))
   assert.match(prose, /"모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다/)
   assert.match(prose, /이 수정이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다/)
   assert.match(prose, /오류가 왜 늘었는지는 이 기록만으로 알 수 없습니다/)
@@ -282,7 +293,7 @@ test('integrity article keeps its limits in plain words', async () => {
   assert.match(prose, /두 파일 모두 추론 강도\([^)]+\)를 높음으로 적었지만, 프로그램 오류 때문에 두 번 다 모델에 전달되지 않았습니다/)
   // Checked in the code, so it may not read as a guess.
   assert.doesNotMatch(prose, /않은 것도 같습니다/)
-  assert.equal(`${article}\n${prose}`.match(/높음/g).length, 1)
+  assert.equal(`${article}\n${textIn(words).join('\n')}`.match(/높음/g).length, 1)
 })
 
 test('integrity source changes trigger the combined Field Notes browser gate', async () => {
@@ -337,10 +348,10 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
   assert.match(article, /step2_run_inference\.py@4e0e43d · L1147-L1166/)
   assert.match(article, /step2_run_inference\.py@6e00015 · L1250-L1364/)
   assert.match(article, /step1_prepare_tasks\.py@2b41c06 · L81-L89/)
-  assert.match(article, /exp013_GPT54_reasoning_high\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L33-L214/)
-  assert.match(article, /exp025_GPT54_high_postfix\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L36-L217/)
-  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp013_GPT54_reasoning_high\.yaml#L33-L214/)
-  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp025_GPT54_high_postfix\.yaml#L36-L217/)
+  assert.match(article, /exp013_GPT54_reasoning_high\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L33-L212/)
+  assert.match(article, /exp025_GPT54_high_postfix\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L36-L215/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp013_GPT54_reasoning_high\.yaml#L33-L212/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp025_GPT54_high_postfix\.yaml#L36-L215/)
   assert.match(page, /data-citation-id=\{evidenceId\}/)
   assert.match(page, /data-evidence-id=\{sourceId\}/)
   assert.match(page, /className="inline-block scroll-mt-24"/)

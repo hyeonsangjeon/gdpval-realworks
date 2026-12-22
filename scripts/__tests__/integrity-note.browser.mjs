@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
+import { assertEnglishTwin, assertOnlyTheMessage, pictureProblems, shapeOf } from './note-page.mjs'
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const integrityPath = new URL('../../public/generated/integrity-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -83,12 +85,18 @@ async function main() {
   const page = await context.newPage()
 
   try {
+    // The page also says that it is busy while its own code loads, so wait until it has asked for the data.
     let releaseIntegrity
+    let markIntercepted
+    const intercepted = new Promise((resolve) => { markIntercepted = resolve })
+    const released = new Promise((resolve) => { releaseIntegrity = resolve })
     await page.route('**/generated/integrity-note.json*', async (route) => {
-      await new Promise((resolve) => { releaseIntegrity = resolve })
+      markIntercepted()
+      await released
       await route.fulfill({ json: integrityNote })
     })
-    await page.goto(`${base}/notes/honest-pipeline-lower-score`)
+    await page.goto(`${base}/notes/honest-pipeline-lower-score?lang=ko`)
+    await intercepted
     await page.getByRole('status').waitFor()
     await assertIntegrityHidden(page)
     releaseIntegrity()
@@ -149,11 +157,11 @@ async function main() {
     )
     assert.equal(
       await page.locator('[data-evidence-id="exp013-config"] a').first().getAttribute('href'),
-      `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${CONFIG_SOURCE_SHA}/batch-runner/experiments/exp013_GPT54_reasoning_high.yaml#L33-L214`,
+      `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${CONFIG_SOURCE_SHA}/batch-runner/experiments/exp013_GPT54_reasoning_high.yaml#L33-L212`,
     )
     assert.equal(
       await page.locator('[data-evidence-id="exp025-config"] a').first().getAttribute('href'),
-      `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${CONFIG_SOURCE_SHA}/batch-runner/experiments/exp025_GPT54_high_postfix.yaml#L36-L217`,
+      `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${CONFIG_SOURCE_SHA}/batch-runner/experiments/exp025_GPT54_high_postfix.yaml#L36-L215`,
     )
     assert.deepEqual(
       await page.getByRole('navigation', { name: mobileNavName }).getByRole('link').allTextContents(),
@@ -195,6 +203,7 @@ async function main() {
     await availableEvidence.waitFor()
     await availableEvidence.getByRole('link', { name: /^03 비교, 3번째 문단으로 돌아가기/ }).click()
     await waitForCitationVisible(page, 'citation-section-3-paragraph-3-available-files-before')
+    const korean = await shapeOf(page)
 
     const invalidSource = clone(integrityNote)
     invalidSource.interpretation.causal_attribution = true
@@ -231,15 +240,33 @@ async function main() {
     await page.evaluate((url) => {
       history.pushState({}, '', url)
       dispatchEvent(new PopStateEvent('popstate'))
-    }, '/gdpval-realworks/notes/from-audio-to-multimodal-sandbox')
+    }, '/gdpval-realworks/notes/from-audio-to-multimodal-sandbox?lang=ko')
     await page.getByRole('heading', { name: 'AI가 오디오 파일을 듣지 못했을 때', exact: true }).waitFor()
     await page.route('**/generated/integrity-note.json*', (route) => route.abort())
     await page.evaluate((url) => {
       history.pushState({}, '', url)
       dispatchEvent(new PopStateEvent('popstate'))
-    }, '/gdpval-realworks/notes/honest-pipeline-lower-score')
+    }, '/gdpval-realworks/notes/honest-pipeline-lower-score?lang=ko')
     assert.match(await page.getByRole('alert').innerText(), /Failed to fetch/)
     await assertIntegrityHidden(page)
+    await page.unroute('**/generated/integrity-note.json*')
+
+    // In English: the same bars from the same two reports, and the same silence when the data is wrong.
+    await page.goto(`${base}/notes/honest-pipeline-lower-score?lang=en`)
+    await page.locator('[data-evidence-id]').first().waitFor()
+    await assertEnglishTwin(page, { title: 'Recorded as a success, but was it really one?', korean })
+    assert.deepEqual(await pictureProblems(page), [])
+    await assertBars(page.locator('figure').first().locator('svg:visible [data-tasks]'), reportsIndex)
+    await page.locator('[data-citation-id="exp013-tasks"]').first().click()
+    await page.locator('[data-evidence-id="exp013-tasks"] a[href="#citation-thesis-exp013-tasks"]').click()
+    await waitForCitationVisible(page, 'citation-thesis-exp013-tasks')
+    await page.route('**/generated/integrity-note.json*', (route) => route.fulfill({ json: invalidSource }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /integrity-note\.json/)
+    await page.unroute('**/generated/integrity-note.json*')
+    await page.route('**/generated/reports-index.json*', (route) => route.fulfill({ json: duplicateReports }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /exp013/)
   } finally {
     await context.close()
     await browser.close()

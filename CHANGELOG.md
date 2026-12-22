@@ -13,6 +13,27 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-23: the Field Notes are in English as well as in Korean: the list at `/notes`, its timeline and the six notes,
+  with the same numbers, links, sources and limits in both. A "한국어 | English" switch in the header of every page goes
+  from one to the other. The address decides the language (`?lang=ko`, `?lang=en`), then what the reader picked before,
+  then the browser: Korean for a Korean one, English for all others. Links inside the notes carry the language on. A
+  switch in the middle of an article keeps the reader's place, and Back and Forward keep the language picked last. The
+  dashboard stays English for everyone. Its Related Notes card shares the notes' English titles and category names, so
+  there too one title now reads "Does a 90.9% success rate mean the work got done?" and the categories are "Looking
+  back", "How we built it", "Opening the results" and "One field of work".
+- 2026-12-23: what the notes say is out of the page code. The Korean articles stay in `src/data/journal.ts`, the rest of
+  the Korean is in `src/notes/ko`, and the English is in `src/notes/en`, one file per note and one for the list, the
+  timeline and what the pages share. The English is typed from the Korean, so a missing string does not compile.
+  `notes-in-two-languages.test.mjs` holds the two against each other: structure, citations, links, chart values and the
+  numbers in every text. It also has a mark for each pair of texts and fails when either of the two changes, until
+  somebody has read them side by side and renewed the mark.
+- 2026-12-23: small repairs to the pages of the notes in both languages. The box over a bar of a chart wraps, so the
+  smallest phones no longer scroll sideways. "S&P 500" and dates stay on one line, and headings no longer leave a short
+  word alone on their last line. "Keep in mind" on the cards, and each link under a timeline event, have a line of their
+  own. Two sources of the note on the lower score named line ranges that ran two lines past the end of the settings
+  files of exp013 and exp025.
+- 2026-12-23: a browser that blocks site data got a blank site, because the theme was read from storage unguarded. It now
+  shows every page of the notes. The dashboard's front page still fails there, in `src/utils/onboarding.ts`.
 - 2026-12-23: the six Korean Field Notes, the list at `/notes` and its timeline are rewritten for a reader who has
   never heard of this project. Each note opens with what the project is, which runs it covers and what a success
   counts as, and takes about 5 to 6 minutes. Each source in a note's list links back to a named place ("02 결과,

@@ -4,6 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 
 import { buildRuntimeNoteData } from '../aggregate-runtime-note.mjs'
+import { exportSource, importSource, loadNotes, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -177,42 +178,59 @@ test('runtime article keeps reflective chapter rhythm without static chart value
 })
 
 test('runtime hero and article resolve visuals and prose from source data', async () => {
-  const [hero, page] = await Promise.all([
+  const [hero, page, words, { noteText, benchmarks, wholeNote }] = await Promise.all([
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/pages/JournalArticle.tsx'),
+    readRepoFile('src/notes/ko/360-minute-experiment.ts'),
+    loadNotes(),
   ])
   const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('const integrityColors'))
+  // What the picture draws is in the component, and what it says is in the note's text.
+  const pictureWords = exportSource(words, 'picture')
+  const picture = noteText.ko.runtime.picture(benchmarks.runtime)
 
-  assert.match(runtimeHero, /5월 18일 · 강제로 꺼진 실행/)
-  assert.match(runtimeHero, /5월 20일에 고친 뒤/)
+  assert.equal(picture.stoppedRun, '5월 18일 · 강제로 꺼진 실행')
+  assert.equal(picture.fixedRun, '5월 20일에 고친 뒤')
+  assert.match(runtimeHero, /\{words\.stoppedRun\}[\s\S]*\{words\.fixedRun\}/)
   assert.match(runtimeHero, /scaleX\(currentPolicy\.watchdog_minutes\)/)
   assert.match(runtimeHero, /scaleX\(incident\.approx_minute\)/)
-  assert.match(runtimeHero, /incident\.policy\.step_timeout_minutes/)
-  assert.match(runtimeHero, /currentPolicy\.step_timeout_minutes/)
-  assert.match(runtimeHero, /currentPolicy\.step_timeout_headroom_minutes/)
-  assert.match(runtimeHero, /currentPolicy\.job_timeout_minutes/)
-  assert.doesNotMatch(runtimeHero, /value: '290'|value: '330'|value: '350'|value: '360'/)
-  assert.doesNotMatch(runtimeHero, /(?:60|250|290|330|350|360)분/)
+  assert.match(runtimeHero, /scaleX\(STOPPED_RUN_FIRST_PASS_MINUTES\)/)
+  assert.match(pictureWords, /incident\.policy\.step_timeout_minutes/)
+  assert.match(pictureWords, /currentPolicy\.step_timeout_minutes/)
+  assert.match(pictureWords, /currentPolicy\.step_timeout_headroom_minutes/)
+  assert.match(pictureWords, /currentPolicy\.job_timeout_minutes/)
+  for (const source of [runtimeHero, pictureWords]) {
+    assert.doesNotMatch(source, /value: '290'|value: '330'|value: '350'|value: '360'/)
+    assert.doesNotMatch(source, /(?:60|250|290|330|350|360)분/)
+  }
+  assert.deepEqual([picture.desktop.jobLimit, picture.desktop.stepLimitBefore, picture.desktop.stopsItself, picture.desktop.spare], [
+    '실행 한 번의 한도 360분', '과제를 돌리는 시간 한도 330분', '290분에 스스로 멈춤', '여유 60분',
+  ])
   assert.match(page, /useRuntimeNote\(usesRuntimeBenchmark\)/)
   assert.match(page, /selectRuntimeNoteBenchmark\(reports, runtimeNote\)/)
-  assert.match(page, /resolveRuntimeArticle\(article, readyRuntimeBenchmark\)/)
+  assert.match(page, /resolveRuntimeArticle\(article, readyRuntimeBenchmark, text\)/)
   assert.match(page, /usesRuntimeBenchmark && !readyRuntimeBenchmark[\s\S]*\? \[\]/)
-  assert.match(page, /generated\/runtime-note\.json/)
-  assert.match(page, /actions\/runs\/\$\{benchmark\.incident\.action_run_id\}/)
-  assert.match(page, /blob\/\$\{benchmark\.incident\.workflow_commit\}/)
-  assert.match(page, /commit\/\$\{benchmark\.incident\.fix\.commit\}/)
-  assert.match(page, /blob\/\$\{benchmark\.incident\.source_record_commit\}\/CHANGELOG\.md/)
+  assert.match(page, /generatedFile\('runtime-note\.json'\)/)
+  assert.match(page, /const \{ incident, sources \} = benchmark/)
+  assert.match(page, /actions\/runs\/\$\{incident\.action_run_id\}/)
+  assert.match(page, /blob\/\$\{incident\.workflow_commit\}/)
+  assert.match(page, /commit\/\$\{incident\.fix\.commit\}/)
+  assert.match(page, /blob\/\$\{incident\.source_record_commit\}\/CHANGELOG\.md/)
   assert.match(page, /space-y-20 md:space-y-28/)
   assert.match(page, /text-\[16px\]\/\[2\.05\]/)
-  assert.match(page, /지금 실행 설정에서 타이머의 기본값은 \{benchmark\.currentPolicy\.watchdog_minutes\}분/)
-  assert.match(page, /설정 파일의 Step 2a\(condition_a\) 단계에 걸린 값입니다/)
-  assert.match(page, /여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다/)
-  assert.match(page, /실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다/)
+  const dataBox = exportSource(words, 'dataSource')
+  assert.match(page, /paragraphs=\{\[words\.explanation\]\}/)
+  assert.match(dataBox, /지금 실행 설정에서 타이머의 기본값은 \$\{currentPolicy\.watchdog_minutes\}분/)
+  assert.match(dataBox, /설정 파일의 Step 2a\(condition_a\) 단계에 걸린 값입니다/)
+  assert.match(dataBox, /여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다/)
+  assert.match(dataBox, /실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다/)
 
   // The bars are the four counts of the two reports, not typed values.
-  const chart = page.slice(page.indexOf('function resolveRuntimeArticle'), page.indexOf("section.benchmarkNarrative === 'runtime-incident'"))
-  assert.match(chart, /primary: exp025\.successCount, secondary: exp025\.totalTasks - exp025\.successCount/)
-  assert.match(chart, /primary: exp026\.successCount, secondary: notSuccessful/)
+  const [, , exp025, exp026] = benchmarks.runtime.rows
+  assert.deepEqual(wholeNote('runtime', 'ko').comparisonChart.data, [
+    { label: '5월 · exp025', primary: exp025.successCount, secondary: exp025.totalTasks - exp025.successCount },
+    { label: '7월 · exp026', primary: exp026.successCount, secondary: exp026.totalTasks - exp026.successCount },
+  ])
 })
 
 // The dek, the background, the thesis and a few examples are plain text, so the
@@ -231,10 +249,8 @@ const runtimeArticleSource = (journal) => journal.slice(
   journal.indexOf("...journalCatalog['360-minute-experiment']"),
   journal.indexOf("...journalCatalog['honest-pipeline-lower-score']"),
 )
-const runtimeProseSource = (page) => page.slice(
-  page.indexOf('const HANDOVER_COUNTS'),
-  page.indexOf('function resolveIntegrityArticle'),
-)
+/** The part of the note that carries its data: `src/notes/ko/360-minute-experiment.ts`. */
+const runtimeProseSource = (words) => exportSource(words, 'resolved')
 
 test('runtime article text names the counts the report index carries', async () => {
   const { selectRuntimeNoteBenchmark, reports, runtimeNote } = await loadRuntimeFixture()
@@ -265,16 +281,16 @@ test('runtime article text names the counts the report index carries', async () 
 })
 
 test('runtime article text names the times and limits the checked-in records carry', async () => {
-  const [page, journal, hero, report, changelog, config] = await Promise.all([
-    readRepoFile('src/pages/JournalArticle.tsx'),
+  const [words, journal, { HANDOVER_COUNTS, STOPPED_RUN_FIRST_PASS_MINUTES }, report, changelog, config] = await Promise.all([
+    readRepoFile('src/notes/ko/360-minute-experiment.ts'),
     readRepoFile('src/data/journal.ts'),
-    readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
+    importSource('src/lib/runtimeNoteBenchmark.ts'),
     readRepoFile(EXP026_REPORT),
     readRepoFile('CHANGELOG.md'),
     readRepoFile('batch-runner/experiments/exp026_sandbox_skills_multimodal.yaml'),
   ])
   const article = runtimeArticleSource(journal)
-  const prose = runtimeProseSource(page)
+  const prose = runtimeProseSource(words)
   const rows = parseTaskRows(report)
   const seconds = (id) => rows.find((row) => row.id === id).ms / 1000
   const sectorSeconds = (sector) => Number(report.match(new RegExp(`^\\| ${sector} \\|.*\\| ([\\d,]+)ms \\|$`, 'm'))[1].replace(',', '')) / 1000
@@ -296,27 +312,30 @@ test('runtime article text names the times and limits the checked-in records car
 
   assert.match(changelog, /Round 0 finished ~250min,\s+Resume Round 1 SIGKILLed at ~330min with no relay/)
   assert.match(prose, /약 250분을 쓴 다음/)
-  assert.match(hero, /\nconst STOPPED_RUN_FIRST_PASS_MINUTES = 250\n/)
+  assert.equal(STOPPED_RUN_FIRST_PASS_MINUTES, 250)
   assert.match(config, /needs manual relay 6 continuation[\s\S]*relay_max_runs: 10/)
   assert.match(prose, /다섯 번까지로 막아 두었습니다[\s\S]*첫 실행까지 모두 여섯 번을 돌고[\s\S]*한도를 열 번으로 늘려/)
 
   // No file here carries the checkpoint counts. The page and the evidence list state them separately and must agree.
-  const count = (pattern) => prose.match(pattern).slice(1).map(Number)
-  const [leftOver] = count(/exp025LeftForSecondRun: (\d+)/)
-  const [tried, cleanupErrors] = count(/exp026FirstRun: \{ tried: (\d+), cleanupErrors: (\d+) \}/)
-  const [atTheStop] = count(/exp026AtTheStop: (\d+)/)
-  const [afterTheFix] = count(/exp026AfterTheFix: (\d+)/)
+  const {
+    exp025LeftForSecondRun: leftOver, exp026FirstRun: { tried, cleanupErrors }, exp026AtTheStop: atTheStop, exp026AfterTheFix: afterTheFix,
+  } = HANDOVER_COUNTS
+  for (const name of ['exp025LeftForSecondRun', 'exp026FirstRun.tried', 'exp026FirstRun.cleanupErrors', 'exp026AtTheStop', 'exp026AfterTheFix']) {
+    assert.ok(prose.includes(`\${HANDOVER_COUNTS.${name}}개`), `${name} is not read from the shared counts`)
+  }
   assert.ok(article.includes(`남은 과제가 ${leftOver}개로 적혀 있습니다`))
   assert.ok(article.includes(`돌려 본 ${tried}개 가운데 ${cleanupErrors}개가 임시 파일 오류로 적혀 있습니다. 성공은 7월 11일에 마지막으로 올린 파일에 ${atTheStop}개, 13일에 올린 파일에 ${afterTheFix}개입니다`))
 })
 
 test('runtime article keeps its limits and stays within its evidence', async () => {
-  const [page, journal] = await Promise.all([
-    readRepoFile('src/pages/JournalArticle.tsx'),
+  const [words, journal] = await Promise.all([
+    readRepoFile('src/notes/ko/360-minute-experiment.ts'),
     readRepoFile('src/data/journal.ts'),
   ])
   const article = runtimeArticleSource(journal)
-  const prose = runtimeProseSource(page)
+  const prose = runtimeProseSource(words)
+  // The picture, the data box and the messages may not say more than the text does.
+  const everything = `${article}\n${textIn(words).join('\n')}`
 
   assert.match(prose, /직접 마련한 서버를 연결하면 한도가 달라집니다/)
   assert.match(prose, /이 \$\{policy\.step_timeout_headroom_minutes\}분이 늘 남는 것은 아닙니다/)
@@ -329,9 +348,9 @@ test('runtime article keeps its limits and stays within its evidence', async () 
   assert.match(article, /다른 모델이 채점표로 따로 채점한 결과는 네 실험 모두 아직 없습니다\(2026년 12월 22일 기준\)/)
 
   // A round number starts again in every run, so it does not say how often a task was rerun.
-  assert.doesNotMatch(`${article}\n${prose}`, /[12]회차|재실행/)
+  assert.doesNotMatch(everything, /[12]회차|재실행/)
   // The settings files name a reasoning effort, but the value never reached the model.
-  assert.doesNotMatch(`${article}\n${prose}`, /추론 강도/)
+  assert.doesNotMatch(everything, /추론 강도/)
 })
 
 test('runtime article maps inline citations to unique evidence IDs', async () => {

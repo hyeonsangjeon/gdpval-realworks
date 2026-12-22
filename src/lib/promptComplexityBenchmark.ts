@@ -4,53 +4,15 @@ export const PROMPT_COMPLEXITY_REPORT_IDS = ['exp003', 'exp004', 'exp005'] as co
 
 export type PromptComplexityReportId = (typeof PROMPT_COMPLEXITY_REPORT_IDS)[number]
 
-interface PromptComplexityPresentation {
-  /** What the note calls this instruction. The report calls it `condition`. */
-  name: string
-  mode: string
-  mobileMode: string
-  /** The phone picture has no room for the steps, so it says this instead. */
-  mobileChecks: string
-  steps: string[]
-  color: string
-}
-
-interface PromptComplexityDefinition extends PromptComplexityPresentation {
-  expectedCondition: string
-  expectedExecutionMode: string
-}
-
-const presentationById: Record<PromptComplexityReportId, PromptComplexityDefinition> = {
-  exp003: {
-    expectedCondition: 'Baseline',
-    expectedExecutionMode: 'subprocess',
-    name: '짧은 지시문',
-    mode: '영어 108단어',
-    mobileMode: '108단어',
-    mobileChecks: '점검 없음',
-    steps: ['실제 파일을 만들 것', '참고 파일부터 살필 것', '만든 것을 짧게 적을 것'],
-    color: '#2563eb',
-  },
-  exp004: {
-    expectedCondition: 'Elicit',
-    expectedExecutionMode: 'subprocess',
-    name: '긴 지시문',
-    mode: '883단어 · 다섯 단계 점검',
-    mobileMode: '883단어',
-    mobileChecks: '점검 다섯 단계',
-    steps: ['1 · 결과물을 이미지로 바꾸기', '2 · 이미지를 보고 확인하기', '3 · 잘림과 빈 페이지 검사하기', '4 · 요청과 맞춰 보기', '5 · 제출할 파일 열어 보기'],
-    color: '#b45309',
-  },
-  exp005: {
-    expectedCondition: 'Elicit v2',
-    expectedExecutionMode: 'subprocess',
-    name: '고친 긴 지시문',
-    mode: '848단어 · 두 번째 단계만 고침',
-    mobileMode: '848단어',
-    mobileChecks: '둘째 단계만 고침',
-    steps: ['1 · 결과물을 이미지로 바꾸기', '2 · 이미지를 프로그램으로 검사하기', '3 · 잘림과 빈 페이지 검사하기', '4 · 요청과 맞춰 보기', '5 · 제출할 파일 열어 보기'],
-    color: '#be123c',
-  },
+/**
+ * What each report has to say about itself, and the colour the note gives it.
+ * The names the reader sees are words, so they live with the other words of
+ * the note in `src/notes`.
+ */
+const expectedById: Record<PromptComplexityReportId, { condition: string; executionMode: string; color: string }> = {
+  exp003: { condition: 'Baseline', executionMode: 'subprocess', color: '#2563eb' },
+  exp004: { condition: 'Elicit', executionMode: 'subprocess', color: '#b45309' },
+  exp005: { condition: 'Elicit v2', executionMode: 'subprocess', color: '#be123c' },
 }
 
 /**
@@ -65,8 +27,9 @@ const LONG_INSTRUCTION_ERRORS = [
   /Page count is outside required range/,
 ]
 
-export interface PromptComplexityBenchmarkRow extends PromptComplexityPresentation {
+export interface PromptComplexityBenchmarkRow {
   shortId: PromptComplexityReportId
+  color: string
   condition: string
   executionMode: string
   successCount: number
@@ -98,6 +61,8 @@ export type PromptComplexityBenchmarkSelection =
       invalidIds: PromptComplexityReportId[]
     }
 
+export type ReadyPromptBenchmark = Extract<PromptComplexityBenchmarkSelection, { status: 'ready' }>
+
 const roundToOneDecimal = (value: number) => Math.round(value * 10) / 10
 
 /**
@@ -121,9 +86,9 @@ function isValidBenchmarkReport(
   if (!meta || !summary) return false
   if (typeof meta.condition_name !== 'string' || typeof meta.execution_mode !== 'string') return false
 
-  const presentation = presentationById[shortId]
-  if (meta.condition_name !== presentation.expectedCondition) return false
-  if (meta.execution_mode !== presentation.expectedExecutionMode) return false
+  const expected = expectedById[shortId]
+  if (meta.condition_name !== expected.condition) return false
+  if (meta.execution_mode !== expected.executionMode) return false
 
   const { total_tasks: totalTasks, success_count: successCount, retried_count: retriedCount, success_rate_pct: successRate, avg_qa_score: avgQaScore } = summary
   if (!Number.isInteger(totalTasks) || totalTasks <= 0) return false
@@ -176,6 +141,7 @@ export function selectPromptComplexityBenchmark(
       .length
     return {
       shortId,
+      color: expectedById[shortId].color,
       condition: report.meta.condition_name,
       executionMode: report.meta.execution_mode,
       successCount: report.summary.success_count,
@@ -185,12 +151,6 @@ export function selectPromptComplexityBenchmark(
       otherErrorCount: report.error_tasks.length - instructionErrorCount,
       successRatePct: report.summary.success_rate_pct,
       avgQaScore: report.summary.avg_qa_score,
-      name: presentationById[shortId].name,
-      mode: presentationById[shortId].mode,
-      mobileMode: presentationById[shortId].mobileMode,
-      mobileChecks: presentationById[shortId].mobileChecks,
-      steps: presentationById[shortId].steps,
-      color: presentationById[shortId].color,
     }
   })
 

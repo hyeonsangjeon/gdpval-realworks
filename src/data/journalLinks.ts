@@ -14,6 +14,7 @@ export const lensLabels: Record<JournalLens, string> = {
   domain: '업무 분야 이야기',
 }
 
+/** `as const`, so that each note keeps its own slug in its type and a translation can be checked against it. */
 export const journalCatalog = {
   'when-more-prompt-is-less': {
     slug: 'when-more-prompt-is-less',
@@ -51,9 +52,11 @@ export const journalCatalog = {
     lens: 'experiment',
     relatedExperiments: ['exp003', 'exp008', 'exp010', 'exp011', 'exp012', 'exp025', 'exp026', 'exp027'],
   },
-} satisfies Record<string, JournalLink>
+} as const satisfies Record<string, JournalLink>
 
-const journalLinks = Object.values(journalCatalog)
+export type NoteSlug = keyof typeof journalCatalog
+
+const journalLinks: JournalLink[] = Object.values(journalCatalog)
 
 const PUBLIC_EXPERIMENT_URLS: Record<string, string> = {
   exp026: 'https://hyeonsangjeon.github.io/gdpval-realworks/experiments/exp026',

@@ -5,6 +5,7 @@ import ts from 'typescript'
 
 import { buildSuccessNoteData } from '../aggregate-success-note.mjs'
 import { gradeIdentityFromRaw } from '../grade-identity.mjs'
+import { exportSource, loadNotes, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -124,16 +125,20 @@ test('success selector rejects identity, artifact hash, grade, and interpretatio
 })
 
 test('success article resolves all observations from evidence without static measurements', async () => {
-  const [journal, page, hero] = await Promise.all([
+  const [journal, page, hero, words, { benchmarks, wholeNote }] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
+    readRepoFile('src/notes/ko/what-does-success-mean.ts'),
+    loadNotes(),
   ])
   const start = journal.indexOf("...journalCatalog['what-does-success-mean']")
   const end = journal.indexOf("...journalCatalog['why-build-a-sandbox']")
   const article = journal.slice(start, end)
+  // What the picture draws, and what it says.
   const taskHero = hero.slice(hero.indexOf('function TaskContrastVisual'), hero.indexOf('function SandboxVisual'))
-  const successResolver = page.slice(page.indexOf('function resolveSuccessArticle'), page.indexOf('function BenchmarkDataSource'))
+  const pictureWords = exportSource(words, 'picture')
+  const successResolver = exportSource(words, 'resolved')
 
   assert.match(article, /benchmark: \{ kind: 'success' \}/)
   assert.match(article, /readingStyle: 'reflective'/)
@@ -168,7 +173,7 @@ test('success article resolves all observations from evidence without static mea
   assert.match(successResolver, /그래서 이 엑셀은 성공 \$\{report\.successCount\}개에 들어가지 않았습니다/)
   // Alphabet is listed twice, once per share class, so the 35 rows are 35 tickers and not 35 companies.
   assert.match(successResolver, /\$\{workbook\.inspection\.unique_tickers\}개 종목에서 끝났습니다/)
-  assert.doesNotMatch(`${successResolver}\n${taskHero}`, /중복 없이|(?:company_rows|unique_tickers)\}곳/)
+  assert.doesNotMatch(words, /중복 없이|(?:company_rows|unique_tickers)\}곳/)
   // The last slide only suggests adding current data. The note may not say that it must be added.
   assert.match(successResolver, /최근 투자 통계 같은 자료를 보태는 것을 고려하라는 내용입니다/)
   assert.match(successResolver, /어느 장에도 출처가 적혀 있지 않았고/)
@@ -183,30 +188,29 @@ test('success article resolves all observations from evidence without static mea
   assert.doesNotMatch(article, /value: '90\.9%'|value: '105'|value: '6\.24'|35\/500|2\/10|9\/10|32장|35곳|465곳|35개 종목|105개|39개|6\.24/)
   assert.match(page, /useSuccessNote\(usesSuccessBenchmark\)/)
   assert.match(page, /selectSuccessNoteBenchmark\(reports, successNote\)/)
-  assert.match(page, /resolveSuccessArticle\(article, readySuccessBenchmark\)/)
-  assert.match(page, /generated\/success-note\.json/)
-  assert.match(taskHero, /workbook\.inspection\.unique_tickers/)
-  assert.match(taskHero, /briefing\.inspection\.slide_count/)
+  assert.match(page, /resolveSuccessArticle\(article, readySuccessBenchmark, text\)/)
+  assert.match(page, /generatedFile\('success-note\.json'\)/)
+  assert.match(pictureWords, /workbook\.inspection\.unique_tickers/)
+  assert.match(pictureWords, /briefing\.inspection\.slide_count/)
+  assert.match(taskHero, /\.\.\.words\.workbook[\s\S]*\.\.\.words\.briefing[\s\S]*card\.rows\.map/)
   // The chart shows how all the scored tasks fell, not the two scores the picture already prints.
   assert.match(article, /kind: 'stacked'/)
   assert.match(successResolver, /data: selfCheck\.byScore\.map/)
+  const { byScore, passingScore } = benchmarks.success.selfCheck
+  assert.deepEqual(wholeNote('success', 'ko').comparisonChart.data, byScore.map(({ score, tasks }) => (
+    { label: `${score}점`, primary: score < passingScore ? 0 : tasks, secondary: score < passingScore ? tasks : 0 }
+  )))
   // The recorded status is shown as a word, not as the code's own name for it.
-  assert.match(hero, /const taskStatusNames[^=]*= \{\s+success: '성공',\s+qa_failed: '점검 탈락',\s+\}/)
-  assert.match(successResolver, /const statusNames = \{ success: '성공', qa_failed: '점검 탈락' \} as const/)
-  assert.match(taskHero, /taskStatusNames\[workbook\.observed\.status\]/)
-  assert.match(taskHero, /taskStatusNames\[briefing\.observed\.status\]/)
-  assert.doesNotMatch(taskHero, />2\/10<|>9\/10<|>35 \/ 500 companies<|500곳 중 35곳|만점에 [29]점/)
+  assert.match(words, /\nconst statusNames = \{ success: '성공', qa_failed: '점검 탈락' \} as const\n/)
+  assert.match(pictureWords, /\['기록된 상태', statusNames\[workbook\.observed\.status\]\]/)
+  assert.match(pictureWords, /\['기록된 상태', statusNames\[briefing\.observed\.status\]\]/)
+  for (const source of [taskHero, pictureWords]) assert.doesNotMatch(source, />2\/10<|>9\/10<|>35 \/ 500 companies<|500곳 중 35곳|만점에 [29]점/)
 
   // In-house words stay out of the page. File names and code names live in the evidence list.
-  const dataSource = page.slice(page.indexOf('function SuccessDataSource'), page.indexOf('function ArticleBackground'))
-  const mobileStart = hero.indexOf("if (variant === 'task-contrast')")
-  const mobileHero = hero.slice(mobileStart, hero.indexOf('모델이 쓴 코드를 어디서 돌렸나', mobileStart))
   const visible = [
     ...koreanStrings(`const note = {${article.slice(0, article.indexOf('\n    evidence: [')).replace(/^[^\n]*\n/, '')}}`),
-    ...koreanStrings(successResolver),
-    ...koreanStrings(dataSource),
-    ...koreanStrings(taskHero),
-    ...koreanStrings(`function mobile() { ${mobileHero}`),
+    // The results, both pictures, the data box and the messages.
+    ...textIn(words),
   ]
   assert.ok(visible.length > 60, `only ${visible.length} Korean strings were read`)
   for (const string of visible) {

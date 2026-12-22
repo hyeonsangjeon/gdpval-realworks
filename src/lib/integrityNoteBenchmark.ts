@@ -89,6 +89,8 @@ export type IntegrityNoteSelection =
   | { status: 'missing'; missingIds: IntegrityReportId[] }
   | { status: 'invalid'; invalidSources: string[] }
 
+export type ReadyIntegrityBenchmark = Extract<IntegrityNoteSelection, { status: 'ready' }>
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isSha = (value: unknown): value is string => isString(value) && /^[0-9a-f]{40}$/.test(value)

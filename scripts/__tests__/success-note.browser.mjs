@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
+import { assertEnglishTwin, assertOnlyTheMessage, pictureProblems, shapeOf } from './note-page.mjs'
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const successPath = new URL('../../public/generated/success-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -56,9 +58,9 @@ async function main() {
       await released
       await route.fulfill({ json: successNote })
     })
-    await page.goto(`${base}/journal/what-does-success-mean?source=legacy`)
+    await page.goto(`${base}/journal/what-does-success-mean?source=legacy&lang=ko`)
     await intercepted
-    await page.waitForURL('**/notes/what-does-success-mean?source=legacy')
+    await page.waitForURL('**/notes/what-does-success-mean?source=legacy&lang=ko')
     await page.getByRole('status').waitFor()
     await assertSuccessHidden(page)
     releaseSuccess()
@@ -145,6 +147,7 @@ async function main() {
     assert.equal(await firstSection.locator('h2').evaluate((node) => getComputedStyle(node).fontSize), '34px')
     assert.equal(await firstSection.locator('p').first().evaluate((node) => getComputedStyle(node).lineHeight), '34.85px')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
+    const korean = await shapeOf(page)
 
     const invalidSource = clone(successNote)
     invalidSource.interpretation.external_grade_available = true
@@ -202,6 +205,20 @@ async function main() {
     await page.reload()
     assert.match(await page.getByRole('alert').innerText(), /Failed to fetch/)
     await assertSuccessHidden(page)
+    await page.unroute('**/generated/success-note.json*')
+
+    // In English: the same two files and the same bars, and the same silence when the data is missing or wrong.
+    await page.goto(`${base}/notes/what-does-success-mean?lang=en`)
+    await page.locator('[data-evidence-id]').first().waitFor()
+    await assertEnglishTwin(page, { title: 'Does a 90.9% success rate mean the work got done?', korean })
+    assert.deepEqual(await pictureProblems(page), [])
+    await page.route('**/generated/success-note.json*', (route) => route.fulfill({ status: 404, body: 'missing' }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /Failed to fetch success note: 404/)
+    await page.unroute('**/generated/success-note.json*')
+    await page.route('**/generated/success-note.json*', (route) => route.fulfill({ json: invalidSource }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /success-note\.json/)
   } finally {
     await context.close()
     await browser.close()

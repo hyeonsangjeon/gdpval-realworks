@@ -98,6 +98,27 @@ export type RuntimeNoteBenchmarkSelection =
   | { status: 'missing'; missingIds: RuntimeReportId[] }
   | { status: 'invalid'; invalidSources: string[] }
 
+export type ReadyRuntimeBenchmark = Extract<RuntimeNoteBenchmarkSelection, { status: 'ready' }>
+
+/** The first pass of the stopped run: "Round 0 finished ~250min" in the commit that fixed the timer. */
+export const STOPPED_RUN_FIRST_PASS_MINUTES = 250
+
+/**
+ * Counts from the checkpoints the two experiments uploaded to Hugging Face when
+ * one run handed over to the next. No file in this repository carries them.
+ * Each was counted in `_checkpoint/progress.json` at the commit named beside it.
+ */
+export const HANDOVER_COUNTS = {
+  /** exp025 @ a33d6667 (2026-05-20): tasks with the status "pending". */
+  exp025LeftForSecondRun: 70,
+  /** exp026 @ 68023c78 (2026-07-10): tasks not "pending", and those of them that ended in "Operation not permitted". */
+  exp026FirstRun: { tried: 166, cleanupErrors: 100 },
+  /** exp026 @ 969fc465 (2026-07-11), after the sixth run: successes. */
+  exp026AtTheStop: 114,
+  /** exp026 @ f56936d6 (2026-07-13), after the seventh run: successes. */
+  exp026AfterTheFix: 194,
+}
+
 const isNonNegativeInteger = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
 const isPositiveInteger = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0
 const isFiniteInRange = (value: unknown, min: number, max: number): value is number => (

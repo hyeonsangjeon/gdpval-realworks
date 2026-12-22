@@ -2,10 +2,11 @@ import {
   journalCatalog,
   lensLabels,
   type JournalLens,
+  type NoteSlug,
 } from './journalLinks'
 
 export { lensLabels }
-export type { JournalLens }
+export type { JournalLens, NoteSlug }
 
 export interface JournalMetric {
   value: string
@@ -142,6 +143,8 @@ export interface ExperimentGroup {
 }
 
 export interface TimelineEvent {
+  /** Two events can share a date, so the English of one is found by this. */
+  id: string
   date: string
   title: string
   description: string
@@ -178,8 +181,14 @@ const SUCCESS_CONTRACT_SOURCE = `https://github.com/hyeonsangjeon/gdpval-realwor
 const SUCCESS_HF_REVISION = '47aed3c0b13eaa90eb02803bec9d5c75e559f416'
 const SUCCESS_HF = `https://huggingface.co/datasets/HyeonSang/exp026_sandbox_skills_multimodal`
 
-export const journalArticles: JournalArticle[] = [
-  {
+/**
+ * Keeps the exact shape of a Korean note in its type: how many paragraphs and
+ * points it has, and which sources. `src/notes/en` is checked against it.
+ */
+const note = <const Article extends JournalArticle>(article: Article) => article
+
+const notes = [
+  note({
     ...journalCatalog['when-more-prompt-is-less'],
     dek: '실제 업무 220개를 AI에게 시키면서 결과물을 다섯 단계로 점검하라는 긴 지시문을 붙여 봤습니다. 더 잘할 줄 알았는데 실패한 과제가 두 배 넘게 늘었습니다. 왜 그랬는지, 이 결과를 어디까지 믿어도 되는지 적었습니다.',
     background: {
@@ -469,8 +478,8 @@ export const journalArticles: JournalArticle[] = [
         href: `${REPO}/batch-runner/experiments/exp009_GPT52Chat_lightweight_suffix_elicit.yaml`,
       },
     ],
-  },
-  {
+  }),
+  note({
     ...journalCatalog['360-minute-experiment'],
     dek: 'AI에게 업무 과제 220개를 차례로 시키면 몇 시간씩 걸립니다. 2026년 5월에는 그렇게 돌리던 실험이 시간 한도에 걸려 5시간 반 만에 강제로 꺼졌고, 처음부터 다시 돌려야 했습니다. 이 글은 그날 이어서 돌리지 못한 까닭과, 고친 뒤에 돌린 실험 두 개의 결과를 다룹니다.',
     background: {
@@ -674,8 +683,8 @@ export const journalArticles: JournalArticle[] = [
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/tree/main/data/grades',
       },
     ],
-  },
-  {
+  }),
+  note({
     ...journalCatalog['honest-pipeline-lower-score'],
     dek: 'AI에게 업무 과제 220개를 같은 설정으로 두 번 맡겼더니, "성공"으로 기록된 과제가 3월의 211개에서 5월의 181개로 줄었습니다. 그런데 그사이에 우리는 AI가 스스로 낮은 점수를 준 결과물까지 "성공"으로 적던 문제를 고쳤습니다. 줄어든 숫자를 어떻게 읽어야 하는지 적었습니다.',
     background: {
@@ -793,8 +802,8 @@ export const journalArticles: JournalArticle[] = [
         id: 'exp013-config',
         label: 'exp013 설정 파일',
         detail: '모델과 지시문, 자체 점검의 기준 점수(min_score: 5), 코드 실행에 쓸 수 있는 시간의 한도와 다시 돌리는 횟수가 적혀 있습니다. 모델의 답을 고정하는 값(seed)은 비어 있습니다.',
-        source: `exp013_GPT54_reasoning_high.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L33-L214`,
-        href: `${INTEGRITY_SOURCE}/batch-runner/experiments/exp013_GPT54_reasoning_high.yaml#L33-L214`,
+        source: `exp013_GPT54_reasoning_high.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L33-L212`,
+        href: `${INTEGRITY_SOURCE}/batch-runner/experiments/exp013_GPT54_reasoning_high.yaml#L33-L212`,
       },
       {
         id: 'pr38-merge',
@@ -821,8 +830,8 @@ export const journalArticles: JournalArticle[] = [
         id: 'exp025-config',
         label: 'exp025 설정 파일',
         detail: 'exp013의 설정과 나란히 놓고 볼 수 있습니다. 과제 범위, 모델과 지시문, 실행 설정이 서로 같은지는 이 사이트를 만들 때마다 프로그램이 확인합니다.',
-        source: `exp025_GPT54_high_postfix.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L36-L217`,
-        href: `${INTEGRITY_SOURCE}/batch-runner/experiments/exp025_GPT54_high_postfix.yaml#L36-L217`,
+        source: `exp025_GPT54_high_postfix.yaml@${INTEGRITY_SOURCE_SHA.slice(0, 7)} · L36-L215`,
+        href: `${INTEGRITY_SOURCE}/batch-runner/experiments/exp025_GPT54_high_postfix.yaml#L36-L215`,
       },
       {
         id: 'reasoning-dropped',
@@ -860,8 +869,8 @@ export const journalArticles: JournalArticle[] = [
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/tree/main/data/grades',
       },
     ],
-  },
-  {
+  }),
+  note({
     ...journalCatalog['from-audio-to-multimodal-sandbox'],
     dek: '녹음 파일을 고치는 일을 AI에게 맡겼는데, 그 AI는 소리를 듣지 못했습니다. 그래서 다른 모델이 먼저 듣고 글로 적어 주게 했고, 나중에는 영상도 같은 방식으로 보게 했습니다. 세 실험에서 무엇이 달라졌는지, 왜 아직 "들려주니 나아졌다"고 말할 수 없는지를 적었습니다.',
     background: {
@@ -1086,8 +1095,8 @@ export const journalArticles: JournalArticle[] = [
         href: `https://github.com/hyeonsangjeon/gdpval-realworks/tree/${REWRITE_SOURCE_SHA}/data/grades`,
       },
     ],
-  },
-  {
+  }),
+  note({
     ...journalCatalog['what-does-success-mean'],
     dek: 'AI에게 실제 업무 과제 220개를 맡겼더니 200개가 "성공"으로 기록됐습니다. 이 말을 믿어도 되는지 보려고, 탈락으로 기록된 과제와 성공으로 기록된 과제를 하나씩 골라 결과 파일을 직접 열었습니다. 탈락한 엑셀에는 넣어 달라고 한 회사가 대부분 빠져 있었고, 성공한 발표 자료는 모양은 갖췄지만 내용이 맞는지 확인한 기록이 없었습니다.',
     background: {
@@ -1307,8 +1316,8 @@ export const journalArticles: JournalArticle[] = [
         href: `${REWRITE_SOURCE}/batch-runner/step2_run_inference.py#L4224-L4232`,
       },
     ],
-  },
-  {
+  }),
+  note({
     ...journalCatalog['why-build-a-sandbox'],
     dek: '모델은 엑셀이나 발표 자료를 직접 만들지 못합니다. 파일을 만드는 코드를 써 주면 누군가 그 코드를 돌려야 합니다. 그 장소를 우리 서버, Azure, 직접 만든 작업 공간으로 바꿔 보면서 무엇이 나아졌고 무엇이 남았는지 적었습니다.',
     background: {
@@ -1636,15 +1645,20 @@ export const journalArticles: JournalArticle[] = [
         href: 'https://github.com/hyeonsangjeon/gdpval-realworks/commit/aa6c35c985c3bdb11cf98f4e0c4a4747968d9f8c',
       },
     ],
-  },
+  }),
 ]
+
+export const journalArticles: JournalArticle[] = notes
+
+/** One Korean note by its slug, with its exact shape. */
+export type KoreanNote<Slug extends NoteSlug> = Extract<(typeof notes)[number], { slug: Slug }>
 
 /**
  * What the list page says under each note's title: the answer in one or two
  * sentences, then its most important limit in one. Keyed by the catalog, so a
  * note added there without a card here fails `tsc`.
  */
-export const noteCards: Record<keyof typeof journalCatalog, { answer: string; limit: string }> = {
+export const noteCards: Record<NoteSlug, { answer: string; limit: string }> = {
   'when-more-prompt-is-less': {
     answer: '논문에 실린 긴 지시문을 붙이자 실패한 과제가 9개에서 20개로 늘었습니다.',
     limit: '긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다.',
@@ -1671,7 +1685,7 @@ export const noteCards: Record<keyof typeof journalCatalog, { answer: string; li
   },
 }
 
-export const experimentGroups: ExperimentGroup[] = [
+const groups = [
   {
     id: 'prompt-strategy',
     question: '점검하라는 긴 지시문을 주면 일을 더 잘할까?',
@@ -1734,10 +1748,15 @@ export const experimentGroups: ExperimentGroup[] = [
     articleSlug: 'why-build-a-sandbox',
     state: 'caution',
   },
-]
+] as const satisfies ExperimentGroup[]
 
-export const timelineEvents: TimelineEvent[] = [
+export const experimentGroups: ExperimentGroup[] = groups
+
+export type ExperimentGroupId = (typeof groups)[number]['id']
+
+const events = [
   {
+    id: 'our-server-first',
     date: '2026-02-25',
     title: 'Azure 환경 대신 우리 서버에서 비교하기로 함',
     description: '짧은 지시문과 점검하라는 긴 지시문을 비교하는 실험입니다. Azure가 관리하는 환경에서 하려다가(exp001, exp002) GitHub에서 빌려 쓰는 우리 서버에서 바로 돌리는 방식으로 바꿨습니다. 다음 날부터 차례로 돌린 결과, 긴 지시문(exp004)의 성공이 짧은 지시문(exp003)보다 11개 적었습니다.',
@@ -1746,6 +1765,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'decision',
   },
   {
+    id: 'server-and-azure',
     date: '2026-03-05',
     title: '우리 서버와 Azure 환경을 같은 설정으로 비교',
     description: '3월 3일에 우리 서버에서 돌린 exp008과 4일에 Azure 환경에서 돌린 exp010을 비교했습니다. 과제 하나에 걸린 시간은 exp008이 평균 29.4초, exp010이 39.1초였습니다. 성공은 exp010이 220개 중 219개로 4개 더 많았지만, 성공을 세는 기준이 서로 달랐습니다.',
@@ -1754,6 +1774,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'experiment',
   },
   {
+    id: 'reasoning-plan',
     date: '2026-03-24',
     title: '더 오래 생각하면 나아지는지 보는 실험 12개를 계획',
     description: 'GPT-5.4, GPT-5.2-chat, GPT-5.4-mini마다 얼마나 오래 생각할지(추론 강도)를 네 가지로 정했습니다. 그런데 이 설정이 모델에 전달되지 않았다는 것을 7월 14일에야 알았습니다. 결과가 남은 것은 10개인데, 이 실험들로는 더 오래 생각하면 나아지는지 알 수 없습니다. exp015와 exp016은 결과가 남아 있지 않습니다.',
@@ -1762,6 +1783,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'experiment',
   },
   {
+    id: 'three-silent-faults',
     date: '2026-05-17',
     title: '오류 메시지 없이 결과를 틀리게 만들던 문제 세 가지를 고침',
     description: '모델이 스스로 매긴 점수가 기준에 못 미친 과제도 성공으로 적히고 있었습니다. 그래서 그 전 실험의 성공 수에는 이런 과제가 들어 있습니다. 과제에 딸린 참고 파일의 목록이 실행되는 코드에 들어가지 않는 문제와, Anthropic 모델의 답을 잘못 읽을 수 있는 문제도 고쳤습니다. 그때까지 결과가 남은 실험은 모두 GPT 모델이라 마지막 문제의 영향은 없었습니다.',
@@ -1770,6 +1792,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'incident',
   },
   {
+    id: 'run-cut-off',
     date: '2026-05-18',
     title: '다시 돌리던 실행이 약 330분에 강제로 끊김',
     description: 'exp025에서 실패한 과제를 다시 돌리다가 시간 한도에 걸려, 처음부터 다시 돌려야 했습니다. 한도 전에 멈추고 다음 실행에 넘기는 기능은 3월 5일부터 있었지만, 실패한 과제를 다시 돌리는 동안에는 시간을 재지 않았습니다. 이틀 뒤 이 단계에서도 시간을 재도록 고쳤습니다.',
@@ -1778,6 +1801,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'incident',
   },
   {
+    id: 'exp025-again',
     date: '2026-05-20',
     title: '고친 프로그램으로 exp025를 처음부터 다시 돌림',
     description: 'GPT-5.4로 3월의 exp013과 똑같은 설정을 다시 돌린 실험입니다. 성공률은 95.9%에서 82.3%로 떨어졌습니다. 그사이 성공을 세는 규칙도 엄격해져서, 모델이 나빠졌다고 말할 수는 없습니다.',
@@ -1786,6 +1810,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'experiment',
   },
   {
+    id: 'sandbox-starts',
     date: '2026-07-10',
     title: '직접 만든 작업 공간(샌드박스)에서 220개 과제를 돌리기 시작',
     description: '필요한 도구를 미리 넣어 둔 공간에서 GPT-5.4로 exp026을 시작했습니다. 과제에 맞는 도구 설명서를 붙여 주고, 과제를 풀기 전에 소리는 소리를 듣는 모델이 듣고 영상은 GPT-5.4가 본 뒤, 그 내용을 글로 적어 넘기게 했습니다.',
@@ -1794,6 +1819,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'experiment',
   },
   {
+    id: 'exp026-ends',
     date: '2026-07-13',
     title: 'exp026이 끝남: 220개 중 200개, 90.9%가 성공',
     description: '실험이 길어 여러 번 나눠 돌렸고, 그때마다 실패한 과제를 다시 돌렸습니다. 다시 돌린 과제는 적어도 105개입니다. 끝내 성공하지 못한 20개 가운데 6개는 실행 오류이고 14개는 모델이 스스로 매긴 점수가 기준에 못 미쳤습니다. 이 점수의 평균은 6.24점(10점 만점)이었습니다.',
@@ -1802,6 +1828,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'experiment',
   },
   {
+    id: 'reasoning-fix',
     date: '2026-07-14',
     title: '얼마나 오래 생각할지 정한 설정이 모델에 전달되지 않던 문제를 고침',
     description: '설정 파일에는 적혀 있었지만, 과제를 준비하는 단계에서 이 값(추론 강도)이 빠졌습니다. 3월의 exp013부터 7월의 exp026까지 결과가 남은 실험 12개를 돌린 프로그램을 하나씩 확인해 보니 모두 그랬습니다. 설정을 어떻게 적었든 모델은 기본값대로 생각하고 답했습니다.',
@@ -1810,6 +1837,7 @@ export const timelineEvents: TimelineEvent[] = [
     kind: 'incident',
   },
   {
+    id: 'fifty-without-sandbox',
     date: '2026-07-14',
     title: '샌드박스가 도움이 됐는지 보려고 50개를 샌드박스 없이 돌림',
     description: '같은 50개 과제에서 샌드박스를 쓴 exp026은 30개, 쓰지 않은 exp027은 23개가 성공했습니다. 여러 조건이 함께 달라서 무엇 덕분인지는 알 수 없습니다. 추론 강도 문제를 고친 뒤에 돌렸지만, exp026과 맞추려고 일부러 기본값을 썼습니다.',
@@ -1817,11 +1845,11 @@ export const timelineEvents: TimelineEvent[] = [
     articleSlugs: ['why-build-a-sandbox'],
     kind: 'experiment',
   },
-]
+] as const satisfies TimelineEvent[]
 
-export function getJournalArticle(slug: string | undefined) {
-  return journalArticles.find((article) => article.slug === slug)
-}
+export const timelineEvents: TimelineEvent[] = events
+
+export type TimelineEventId = (typeof events)[number]['id']
 
 export function getJournalArticlesForExperiment(experimentId: string | undefined) {
   if (!experimentId) return []

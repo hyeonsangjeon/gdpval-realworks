@@ -8,6 +8,7 @@ import {
   buildPerceptionNoteData,
   skillDirectoryNames,
 } from '../aggregate-perception-note.mjs'
+import { exportSource, importSource, loadNotes, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -136,15 +137,17 @@ test('perception selector rejects report identity and source-contract drift inde
 })
 
 test('perception article resolves observations from evidence without static outcome values', async () => {
-  const [journal, page, hero] = await Promise.all([
+  const [journal, page, hero, words, { wholeNote }] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
+    readRepoFile('src/notes/ko/from-audio-to-multimodal-sandbox.ts'),
+    loadNotes(),
   ])
   const start = journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']")
   const end = journal.indexOf("...journalCatalog['what-does-success-mean']")
   const article = journal.slice(start, end)
-  const resolver = page.slice(page.indexOf('function resolvePerceptionArticle'), page.indexOf('function resolveSuccessArticle'))
+  const resolver = exportSource(words, 'resolved')
   const perceptionHero = hero.slice(hero.indexOf('function PerceptionVisual'), hero.indexOf('function TaskContrastVisual'))
 
   assert.match(article, /benchmark: \{ kind: 'perception' \}/)
@@ -156,31 +159,32 @@ test('perception article resolves observations from evidence without static outc
   // The success counts and the self-check averages are printed on the three cards of the
   // picture. A chart of the same six numbers, on two scales, would only say them again.
   assert.doesNotMatch(article, /comparisonChart/)
-  assert.match(resolver, /\n    chart: undefined,\n/)
+  assert.equal(wholeNote('perception', 'ko').comparisonChart, undefined)
   assert.doesNotMatch(article, /25\/25|24\/25|23\/25|96\.0|92\.0|144\.1초/)
   assert.doesNotMatch(article, /성공(?:은|한 과제는)? ?(?:25|24|23)개|5\.80|5\.79|6\.00점/)
   assert.match(page, /usePerceptionNote\(usesPerceptionBenchmark\)/)
   assert.match(page, /selectPerceptionBenchmark\(reports, perceptionNote\)/)
-  assert.match(page, /resolvePerceptionArticle\(article, readyPerceptionBenchmark\)/)
-  assert.match(page, /generated\/perception-note\.json/)
+  assert.match(page, /resolvePerceptionArticle\(article, readyPerceptionBenchmark, text\)/)
+  assert.match(page, /generatedFile\('perception-note\.json'\)/)
   assert.match(resolver, /exp011\.information\.success\}개가 "성공"으로 기록됐습니다/)
   assert.match(resolver, /information\.successRatePct\.toFixed\(1\)/)
   assert.match(resolver, /formatSeconds\(row\.information\.avgLatencyMs\)/)
-  assert.match(perceptionHero, /stage\.row\.information\.success/)
-  assert.match(perceptionHero, /stage\.row\.information\.avgQaScore/)
+  assert.match(perceptionHero, /\{row\.information\.success\} \/ \{row\.information\.total\}/)
+  assert.match(perceptionHero, /\{words\.selfChecks\[index\]\}/)
+  assert.match(exportSource(words, 'picture'), /자체 점검 \$\{row\.information\.avgQaScore\.toFixed\(2\)\}점/)
   assert.doesNotMatch(perceptionHero, />25 \/ 25<|>24 \/ 25<|>23 \/ 25</)
 })
 
 test('perception article starts with background and keeps every limit in plain Korean', async () => {
-  const [journal, page, hero] = await Promise.all([
+  const [journal, hero, words, { noteText, benchmarks }] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
-    readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
+    readRepoFile('src/notes/ko/from-audio-to-multimodal-sandbox.ts'),
+    loadNotes(),
   ])
   const start = journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']")
   const article = journal.slice(start, journal.indexOf("...journalCatalog['what-does-success-mean']"))
-  const resolver = page.slice(page.indexOf('function resolvePerceptionArticle'), page.indexOf('function resolveSuccessArticle'))
-  const dataSource = page.slice(page.indexOf('function PerceptionDataSource'), page.indexOf('function SuccessDataSource'))
+  const resolver = exportSource(words, 'resolved')
   const desktopHero = hero.slice(hero.indexOf('function PerceptionVisual'), hero.indexOf('function TaskContrastVisual'))
   const mobileHero = hero.slice(hero.indexOf("if (variant === 'perception')"), hero.indexOf("if (variant === 'task-contrast')"))
 
@@ -209,19 +213,20 @@ test('perception article starts with background and keeps every limit in plain K
   assert.match(resolver, /들려준 것이 도움이 됐는지는 아직 말할 수 없습니다/)
   // exp011 and exp012 ran the same model in the same way. Only exp026 changed both, and both pictures say so.
   assert.match(resolver, /만드는 모델과 실행 방식은 \$\{exp011\.shortId\}과 같게 두었습니다/)
-  assert.match(desktopHero, /모델과 실행 방식은 \{benchmark\.exp026\.shortId\}에서만 바뀜/)
-  assert.match(mobileHero, /\{perceptionBenchmark\.exp026\.shortId\}에서는 모델과 실행 방식도 바뀌었습니다/)
+  const picture = noteText.ko.perception.picture(benchmarks.perception)
+  assert.equal(picture.changedOnce, '모델과 실행 방식은 exp026에서만 바뀜')
+  assert.match(desktopHero, /\{words\.changedOnce\}/)
+  assert.match(picture.phoneNote, /^exp026에서는 모델과 실행 방식도 바뀌었습니다/)
+  assert.match(mobileHero, /\{words\.phoneNote\}/)
   // The December audio runs have no published score yet, so the note does not tell their story.
-  assert.doesNotMatch(`${article}\n${resolver}`, /exp05\d|gpt-6|astra-preregistration/i)
+  assert.doesNotMatch(`${article}\n${words}`, /exp05\d|gpt-6|astra-preregistration/i)
 
   // In-house words stay out of the page. File names and code names live in the evidence list.
   const evidenceStart = article.indexOf('\n    evidence: [')
   const visible = [
     ...koreanStrings(`const note = {${article.slice(0, evidenceStart).replace(/^[^\n]*\n/, '')}}`),
-    ...koreanStrings(resolver),
-    ...koreanStrings(dataSource),
-    ...koreanStrings(desktopHero),
-    ...koreanStrings(`function mobile() { ${mobileHero} }`),
+    // The results, both pictures, the data box and the messages.
+    ...textIn(words),
   ]
   assert.ok(visible.length > 60, `only ${visible.length} Korean strings were read`)
   for (const string of visible) {
@@ -233,8 +238,9 @@ test('perception article starts with background and keeps every limit in plain K
 })
 
 test('numbers written by hand in the perception article match the checked-in records', async () => {
-  const [page, catalog, exp027Yaml, exp011, exp012, exp026, exp011Report, exp012Report, exp026Report, exp011Yaml, exp012Yaml, exp026Yaml] = await Promise.all([
-    readRepoFile('src/pages/JournalArticle.tsx'),
+  const [words, facts, catalog, exp027Yaml, exp011, exp012, exp026, exp011Report, exp012Report, exp026Report, exp011Yaml, exp012Yaml, exp026Yaml] = await Promise.all([
+    readRepoFile('src/notes/ko/from-audio-to-multimodal-sandbox.ts'),
+    importSource('src/lib/perceptionNoteBenchmark.ts'),
     readRepoFile('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json').then(JSON.parse),
     readRepoFile('batch-runner/experiments/exp027_GPT54_default_subprocess_bridge50.yaml').then(parse),
     reportTasks('exp011_GPT52Chat_domain_packages'),
@@ -247,7 +253,7 @@ test('numbers written by hand in the perception article match the checked-in rec
     readRepoFile('batch-runner/experiments/exp012_GPT52Chat_audio_multiagent.yaml'),
     readRepoFile('batch-runner/experiments/exp026_sandbox_skills_multimodal.yaml'),
   ])
-  const resolver = page.slice(page.indexOf('function resolvePerceptionArticle'), page.indexOf('function resolveSuccessArticle'))
+  const resolver = exportSource(words, 'resolved')
   assert.deepEqual([exp011.length, exp012.length, exp026.length], [220, 25, 220])
 
   // Tasks that ship sound or video, by the same file extensions the analyzers use. No task
@@ -258,13 +264,16 @@ test('numbers written by hand in the perception article match the checked-in rec
   const shortIds = (tasks) => tasks.map((task) => task.task_id.slice(0, 8))
   assert.ok([...audio, ...video].every((task) => task.sector === 'Information'))
   assert.deepEqual(shortIds(audio).filter((id) => shortIds(video).includes(id)), [])
-  assert.match(resolver, new RegExp(`const audioTaskCount = ${audio.length}\\n`))
-  assert.match(resolver, new RegExp(`const videoTaskCount = ${video.length}\\n`))
-  assert.match(resolver, /total - audioTaskCount - videoTaskCount/)
+  assert.equal(facts.AUDIO_TASK_COUNT, audio.length)
+  assert.equal(facts.VIDEO_TASK_COUNT, video.length)
+  assert.match(resolver, /\$\{AUDIO_TASK_COUNT\}개`, label: '소리 파일이 딸린 과제'/)
+  assert.match(resolver, /\$\{VIDEO_TASK_COUNT\}개`, label: '영상 파일이 딸린 과제'/)
+  assert.match(resolver, /total - AUDIO_TASK_COUNT - VIDEO_TASK_COUNT/)
 
   // The passing score is the same in all three settings files; what changed in May is what a miss means.
   for (const yaml of [exp011Yaml, exp012Yaml, exp026Yaml]) assert.match(yaml, /^ +min_score: 5\b/m)
-  assert.match(resolver, /const passingScore = 5\n/)
+  assert.equal(facts.PASSING_SCORE, 5)
+  assert.match(resolver, /기준인 \$\{PASSING_SCORE\}점보다 낮아도 성공으로 남았습니다/)
 
   // The four audio tasks: a success in every run, and the same self-check scores before and after listening.
   const audioIds = ['38889c3b', 'ff85ee58', '4b894ae3', '75401f7c']
@@ -276,11 +285,12 @@ test('numbers written by hand in the perception article match the checked-in rec
     return task.score
   }))
   assert.deepEqual(scoresWithout, scoresWith)
-  assert.match(resolver, new RegExp(`const audioTaskScores = \\[${scoresWithout.join(', ')}\\]\\n`))
+  assert.deepEqual(facts.AUDIO_TASK_SCORES, scoresWithout)
+  assert.match(resolver, /\$\{AUDIO_TASK_SCORES\.map\(/)
   // The showreel, last of the four: papers in place of the film, twice, and twice a success.
   assert.match(exp011Report, /^- Output substitutes planning documents for the required finished reel\.$/m)
   assert.match(exp012Report, /^- Output provides planning documents instead of executing the edit\.$/m)
-  assert.match(resolver, /영상 대신 계획 문서만 내서 \$\{audioTaskScores\[3\]\}점을 받았는데도/)
+  assert.match(resolver, /영상 대신 계획 문서만 내서 \$\{AUDIO_TASK_SCORES\[3\]\}점을 받았는데도/)
 
   // What did not succeed: commercials without a sound or a video file. Two stopped in MoviePy, one scored 4.
   const failed = runs.map((tasks) => tasks.filter((task) => task.status !== 'success'))

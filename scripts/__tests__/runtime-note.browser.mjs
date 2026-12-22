@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
+import { assertEnglishTwin, assertOnlyTheMessage, pictureProblems, shapeOf } from './note-page.mjs'
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const runtimePath = new URL('../../public/generated/runtime-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -51,7 +53,7 @@ async function main() {
   const page = await context.newPage()
 
   try {
-    await page.goto(`${base}/notes/360-minute-experiment`)
+    await page.goto(`${base}/notes/360-minute-experiment?lang=ko`)
     const source = page.getByRole('complementary', { name: sourceName })
     await source.waitFor()
     assert.equal(await source.locator('a').count(), 11)
@@ -118,6 +120,7 @@ async function main() {
       .map((other) => `${box.text} / ${other.text}`))
     assert.deepEqual(overlapping, [])
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
+    const korean = await shapeOf(page)
 
     const invalidPolicy = clone(runtimeNote)
     invalidPolicy.current_policy.step_timeout_minutes = 280
@@ -147,15 +150,29 @@ async function main() {
     await page.evaluate((url) => {
       history.pushState({}, '', url)
       dispatchEvent(new PopStateEvent('popstate'))
-    }, '/gdpval-realworks/notes/honest-pipeline-lower-score')
+    }, '/gdpval-realworks/notes/honest-pipeline-lower-score?lang=ko')
     await page.getByRole('heading', { name: '성공으로 기록됐지만 정말 성공이었을까', exact: true }).waitFor()
     await page.route('**/generated/runtime-note.json*', (route) => route.abort())
     await page.evaluate((url) => {
       history.pushState({}, '', url)
       dispatchEvent(new PopStateEvent('popstate'))
-    }, '/gdpval-realworks/notes/360-minute-experiment')
+    }, '/gdpval-realworks/notes/360-minute-experiment?lang=ko')
     assert.match(await page.getByRole('alert').innerText(), /Failed to fetch/)
     await assertBenchmarkHidden(page)
+    await page.unroute('**/generated/runtime-note.json*')
+
+    // In English: the same note on the same data, and the same silence when the data is wrong.
+    await page.goto(`${base}/notes/360-minute-experiment?lang=en`)
+    await page.locator('[data-evidence-id]').first().waitFor()
+    await assertEnglishTwin(page, { title: 'Getting through 220 work tasks under a time limit', korean })
+    assert.deepEqual(await pictureProblems(page), [])
+    await page.route('**/generated/runtime-note.json*', (route) => route.fulfill({ json: invalidPolicy }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /runtime-note\.json/)
+    await page.unroute('**/generated/runtime-note.json*')
+    await page.route('**/generated/reports-index.json*', (route) => route.fulfill({ json: invalidReports }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /exp026/)
   } finally {
     await context.close()
     await browser.close()

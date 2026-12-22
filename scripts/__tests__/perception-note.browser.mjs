@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
+import { assertEnglishTwin, assertOnlyTheMessage, pictureProblems, shapeOf } from './note-page.mjs'
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const perceptionPath = new URL('../../public/generated/perception-note.json', import.meta.url)
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -45,12 +47,18 @@ async function main() {
   const page = await context.newPage()
 
   try {
+    // The page also says that it is busy while its own code loads, so wait until it has asked for the data.
     let releasePerception
+    let markIntercepted
+    const intercepted = new Promise((resolve) => { markIntercepted = resolve })
+    const released = new Promise((resolve) => { releasePerception = resolve })
     await page.route('**/generated/perception-note.json*', async (route) => {
-      await new Promise((resolve) => { releasePerception = resolve })
+      markIntercepted()
+      await released
       await route.fulfill({ json: perceptionNote })
     })
-    await page.goto(`${base}/notes/from-audio-to-multimodal-sandbox`)
+    await page.goto(`${base}/notes/from-audio-to-multimodal-sandbox?lang=ko`)
+    await intercepted
     await page.getByRole('status').waitFor()
     await assertPerceptionHidden(page)
     releasePerception()
@@ -129,6 +137,7 @@ async function main() {
     assert.equal(await firstSection.locator('h2').evaluate((node) => getComputedStyle(node).fontSize), '34px')
     assert.equal(await firstSection.locator('p').first().evaluate((node) => getComputedStyle(node).lineHeight), '34.85px')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
+    const korean = await shapeOf(page)
 
     const invalidSource = clone(perceptionNote)
     invalidSource.interpretation.causal_attribution = true
@@ -187,6 +196,23 @@ async function main() {
     await page.reload()
     assert.match(await page.getByRole('alert').innerText(), /Failed to fetch/)
     await assertPerceptionHidden(page)
+    await page.unroute('**/generated/perception-note.json*')
+
+    // In English: the same three runs, and the same silence when the data is missing or wrong.
+    await page.goto(`${base}/notes/from-audio-to-multimodal-sandbox?lang=en`)
+    await page.locator('[data-evidence-id]').first().waitFor()
+    await assertEnglishTwin(page, { title: 'When the AI could not hear the audio files', korean })
+    assert.deepEqual(await pictureProblems(page), [])
+    for (const text of ['25 / 25', '24 / 25', '23 / 25']) {
+      assert.equal(await page.locator('figure').first().locator('svg:visible').getByText(text, { exact: true }).count(), 1, text)
+    }
+    await page.route('**/generated/perception-note.json*', (route) => route.fulfill({ json: invalidSource }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /perception-note\.json/)
+    await page.unroute('**/generated/perception-note.json*')
+    await page.route('**/generated/reports-index.json*', (route) => route.fulfill({ json: missingReport }))
+    await page.reload()
+    await assertOnlyTheMessage(page, /exp012/)
   } finally {
     await context.close()
     await browser.close()

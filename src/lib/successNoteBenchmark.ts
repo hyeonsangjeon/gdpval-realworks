@@ -4,6 +4,8 @@ const BRIEFING_ID = '9e8607e7-a38a-491f-ace1-e5ea7dc477cb'
 const HF_REVISION = '47aed3c0b13eaa90eb02803bec9d5c75e559f416'
 /** `qa.min_score` in exp026's settings file. A task scored below it is recorded as qa_failed. */
 const PASSING_SCORE = 5 as const
+/** Written by hand: how many of the result files the note opened. */
+export const OPENED_TASK_COUNT = 2
 const EXPECTED_CAVEATS = [
   'report_file_generation_aggregate_is_inconsistent_with_task_artifacts',
   'retried_is_boolean_and_does_not_reveal_attempt_count',
