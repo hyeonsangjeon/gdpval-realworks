@@ -1,0 +1,785 @@
+{
+ "apparmor_profile": {
+  "added": true,
+  "remove_returncode": 0
+ },
+ "arms": {
+  "network_off": {
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "lrwxrwxrwx 1 nobody nogroup 39 Nov 17 19:06 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 1,
+      "stderr": "cat: /etc/resolv.conf: No such file or directory",
+      "stdout": [],
+      "stdout_lines": 0
+     }
+    ],
+    "host_listed_in_etc_hosts": false,
+    "lookups": {
+     "curl": {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 6,
+      "stderr": "curl: (6) Could not resolve host: github.com",
+      "stdout": [
+       "000"
+      ],
+      "stdout_lines": 1
+     },
+     "getaddrinfo": {
+      "message": "[Errno -3] Temporary failure in name resolution",
+      "result": "EAI_AGAIN"
+     },
+     "getent": {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 2,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 0
+     }
+    },
+    "network_namespace": "net:[4026532334]",
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "link_end": "/run/systemd/resolve/stub-resolv.conf",
+      "link_end_exists": false,
+      "lstat": "symlink",
+      "read": "ENOENT",
+      "target": "../run/systemd/resolve/stub-resolv.conf"
+     },
+     "/run": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/var/run/nscd/socket": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "seccomp": "Seccomp: 2",
+    "tcp_1.1.1.1_443": "EPERM",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "EPERM"
+     },
+     "127.0.0.53": {
+      "result": "EPERM"
+     }
+    }
+   },
+   "permission_overrides": [
+    "default_permissions=\"vscode-workspace\"",
+    "permissions.vscode-runtime={ filesystem = { \":minimal\" = \"read\", \":workspace_roots\" = { \".\" = \"write\", \".git\" = \"read\", \".agents\" = \"read\", \".codex\" = \"read\" }, \":tmpdir\" = \"write\", \":slash_tmp\" = \"read\", \"<root>/prepared/codex-sdk/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex\" = \"read\" }, network = { enabled = false } }",
+    "permissions.vscode-workspace={ extends = \"vscode-runtime\" }",
+    "permissions.vscode-workspace-network={ extends = \"vscode-workspace\", network = { enabled = true } }",
+    "permissions.vscode-workspace-read-only={ extends = \"vscode-workspace\", filesystem = { \":workspace_roots\" = { \".\" = \"read\" } } }"
+   ],
+   "returncode": 0,
+   "stderr_tail": ""
+  },
+  "network_on": {
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "lrwxrwxrwx 1 nobody nogroup 39 Nov 17 19:06 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 1,
+      "stderr": "cat: /etc/resolv.conf: No such file or directory",
+      "stdout": [],
+      "stdout_lines": 0
+     }
+    ],
+    "host_listed_in_etc_hosts": false,
+    "lookups": {
+     "curl": {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 6,
+      "stderr": "curl: (6) Could not resolve host: github.com",
+      "stdout": [
+       "000"
+      ],
+      "stdout_lines": 1
+     },
+     "getaddrinfo": {
+      "message": "[Errno -3] Temporary failure in name resolution",
+      "result": "EAI_AGAIN"
+     },
+     "getent": {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 2,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 0
+     }
+    },
+    "network_namespace": "net:[4026531833]",
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "link_end": "/run/systemd/resolve/stub-resolv.conf",
+      "link_end_exists": false,
+      "lstat": "symlink",
+      "read": "ENOENT",
+      "target": "../run/systemd/resolve/stub-resolv.conf"
+     },
+     "/run": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/var/run/nscd/socket": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "seccomp": "Seccomp: 2",
+    "supplied_file": {
+     "path": "/run/systemd/resolve/stub-resolv.conf",
+     "with_file": {
+      "curl": {
+       "argv": [
+        "curl",
+        "-sS",
+        "-o",
+        "/dev/null",
+        "-m",
+        "20",
+        "-w",
+        "%{http_code}\n",
+        "https://github.com"
+       ],
+       "returncode": 0,
+       "stderr": "",
+       "stdout": [
+        "200"
+       ],
+       "stdout_lines": 1
+      },
+      "getaddrinfo": {
+       "answers": 1,
+       "result": "ok"
+      },
+      "getent": {
+       "argv": [
+        "getent",
+        "hosts",
+        "github.com"
+       ],
+       "returncode": 0,
+       "stderr": "",
+       "stdout": [],
+       "stdout_lines": 1
+      }
+     },
+     "without_file": {
+      "curl": {
+       "argv": [
+        "curl",
+        "-sS",
+        "-o",
+        "/dev/null",
+        "-m",
+        "20",
+        "-w",
+        "%{http_code}\n",
+        "https://github.com"
+       ],
+       "returncode": 6,
+       "stderr": "curl: (6) Could not resolve host: github.com",
+       "stdout": [
+        "000"
+       ],
+       "stdout_lines": 1
+      },
+      "getaddrinfo": {
+       "message": "[Errno -3] Temporary failure in name resolution",
+       "result": "EAI_AGAIN"
+      },
+      "getent": {
+       "argv": [
+        "getent",
+        "hosts",
+        "github.com"
+       ],
+       "returncode": 2,
+       "stderr": "",
+       "stdout": [],
+       "stdout_lines": 0
+      }
+     }
+    },
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "permission_overrides": [
+    "default_permissions=\"vscode-workspace-network\"",
+    "permissions.vscode-runtime={ filesystem = { \":minimal\" = \"read\", \":workspace_roots\" = { \".\" = \"write\", \".git\" = \"read\", \".agents\" = \"read\", \".codex\" = \"read\" }, \":tmpdir\" = \"write\", \":slash_tmp\" = \"read\", \"<root>/prepared/codex-sdk/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex\" = \"read\" }, network = { enabled = false } }",
+    "permissions.vscode-workspace={ extends = \"vscode-runtime\" }",
+    "permissions.vscode-workspace-network={ extends = \"vscode-workspace\", network = { enabled = true } }",
+    "permissions.vscode-workspace-read-only={ extends = \"vscode-workspace\", filesystem = { \":workspace_roots\" = { \".\" = \"read\" } } }"
+   ],
+   "returncode": 0,
+   "stderr_tail": ""
+  },
+  "network_on_resolve_dir": {
+   "entry_visible": true,
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "lrwxrwxrwx 1 nobody nogroup 39 Nov 17 19:06 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.53"
+      ],
+      "stdout_lines": 23
+     }
+    ],
+    "host_listed_in_etc_hosts": false,
+    "lookups": {
+     "curl": {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     },
+     "getaddrinfo": {
+      "answers": 1,
+      "result": "ok"
+     },
+     "getent": {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     }
+    },
+    "network_namespace": "net:[4026531833]",
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "link_end": "/run/systemd/resolve/stub-resolv.conf",
+      "link_end_exists": true,
+      "lstat": "symlink",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok",
+      "target": "../run/systemd/resolve/stub-resolv.conf"
+     },
+     "/run": {
+      "entries": 1,
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "entries": [
+       "io.systemd.Resolve",
+       "io.systemd.Resolve.Monitor",
+       "resolv.conf",
+       "stub-resolv.conf"
+      ],
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     },
+     "/var/run/nscd/socket": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "seccomp": "Seccomp: 2",
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "permission_overrides": [
+    "default_permissions=\"vscode-workspace-network\"",
+    "permissions.vscode-runtime={ filesystem = { \":minimal\" = \"read\", \":workspace_roots\" = { \".\" = \"write\", \".git\" = \"read\", \".agents\" = \"read\", \".codex\" = \"read\" }, \":tmpdir\" = \"write\", \":slash_tmp\" = \"read\", \"<root>/prepared/codex-sdk/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex\" = \"read\", \"/run/systemd/resolve\" = \"read\" }, network = { enabled = false } }",
+    "permissions.vscode-workspace={ extends = \"vscode-runtime\" }",
+    "permissions.vscode-workspace-network={ extends = \"vscode-workspace\", network = { enabled = true } }",
+    "permissions.vscode-workspace-read-only={ extends = \"vscode-workspace\", filesystem = { \":workspace_roots\" = { \".\" = \"read\" } } }"
+   ],
+   "requested_read": [
+    "/run/systemd/resolve"
+   ],
+   "returncode": 0,
+   "stderr_tail": ""
+  },
+  "network_on_stub_file": {
+   "entry_visible": true,
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "lrwxrwxrwx 1 nobody nogroup 39 Nov 17 19:06 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.53"
+      ],
+      "stdout_lines": 23
+     }
+    ],
+    "host_listed_in_etc_hosts": false,
+    "lookups": {
+     "curl": {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     },
+     "getaddrinfo": {
+      "answers": 1,
+      "result": "ok"
+     },
+     "getent": {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     }
+    },
+    "network_namespace": "net:[4026531833]",
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "link_end": "/run/systemd/resolve/stub-resolv.conf",
+      "link_end_exists": true,
+      "lstat": "symlink",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok",
+      "target": "../run/systemd/resolve/stub-resolv.conf"
+     },
+     "/run": {
+      "entries": 1,
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "entries": [
+       "stub-resolv.conf"
+      ],
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     },
+     "/var/run/nscd/socket": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "seccomp": "Seccomp: 2",
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "permission_overrides": [
+    "default_permissions=\"vscode-workspace-network\"",
+    "permissions.vscode-runtime={ filesystem = { \":minimal\" = \"read\", \":workspace_roots\" = { \".\" = \"write\", \".git\" = \"read\", \".agents\" = \"read\", \".codex\" = \"read\" }, \":tmpdir\" = \"write\", \":slash_tmp\" = \"read\", \"<root>/prepared/codex-sdk/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex\" = \"read\", \"/run/systemd/resolve/stub-resolv.conf\" = \"read\" }, network = { enabled = false } }",
+    "permissions.vscode-workspace={ extends = \"vscode-runtime\" }",
+    "permissions.vscode-workspace-network={ extends = \"vscode-workspace\", network = { enabled = true } }",
+    "permissions.vscode-workspace-read-only={ extends = \"vscode-workspace\", filesystem = { \":workspace_roots\" = { \".\" = \"read\" } } }"
+   ],
+   "requested_read": [
+    "/run/systemd/resolve/stub-resolv.conf"
+   ],
+   "returncode": 0,
+   "stderr_tail": ""
+  },
+  "no_sandbox": {
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "lrwxrwxrwx 1 root root 39 Nov 17 19:06 /etc/resolv.conf -> ../run/systemd/resolve/stub-resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.53"
+      ],
+      "stdout_lines": 23
+     }
+    ],
+    "host_listed_in_etc_hosts": false,
+    "lookups": {
+     "curl": {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     },
+     "getaddrinfo": {
+      "answers": 1,
+      "result": "ok"
+     },
+     "getent": {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     }
+    },
+    "network_namespace": "net:[4026531833]",
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "link_end": "/run/systemd/resolve/stub-resolv.conf",
+      "link_end_exists": true,
+      "lstat": "symlink",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok",
+      "target": "../run/systemd/resolve/stub-resolv.conf"
+     },
+     "/run": {
+      "entries": 47,
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "entries": [
+       "io.systemd.Resolve",
+       "io.systemd.Resolve.Monitor",
+       "resolv.conf",
+       "stub-resolv.conf"
+      ],
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     },
+     "/var/run/nscd/socket": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "seccomp": "Seccomp: 0",
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "returncode": 0,
+   "stderr_tail": ""
+  }
+ },
+ "codex": {
+  "archive_sha256": "201b83598aaa2764468788cff3ad450e81e5d1e2f00662be668f94d85e8de294",
+  "binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+  "bundled_bwrap_sha256": "77360cb751ccedc5971391444ac86a8a33c15b04d6b4a6fe45f5d25496e62c4c",
+  "bwrap_on_path": null,
+  "version": "0.163.0"
+ },
+ "kernel": "7.0.0-1020-azure",
+ "model_calls": 0,
+ "placement": {
+  "chassis_asset_tag": "7783-7084-3265-9085-8269-3286-77",
+  "cloud": "azure",
+  "kernel": "7.0.0-1020-azure",
+  "source": ".github/workflows/grade-run.yml:956-966",
+  "sys_vendor": "Microsoft Corporation"
+ },
+ "run": {
+  "github_run_attempt": "1",
+  "github_run_id": "50991390100",
+  "github_sha": "3a719d96efb2439b595378db6e0609fef5718d5d",
+  "github_workflow_ref": "hyeonsangjeon/gdpval-realworks/.github/workflows/ghcp-ahp-dns-check.yml@refs/heads/claude/ghcp-dns-check",
+  "imageos": "ubuntu24",
+  "imageversion": "20261129.29.1"
+ },
+ "schema": "ghcp-ahp-dns-check-v2"
+}

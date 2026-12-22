@@ -9,13 +9,10 @@ name: GHCP AHP sandbox DNS check
 # repository, and checkout does not keep it. A red job means that an arm did not
 # run, or that Codex did not mount an entry an arm added. It never means that a
 # name did not resolve: that is a result.
+#
+# Results of 2026-12-22: batch-runner/docs/ghcp_dns_check_20261222/README.md.
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/ghcp-dns-check]
-    paths:
-      - ".github/workflows/ghcp-ahp-dns-check.yml"
-      - "batch-runner/ghcp_ahp_dns_check.py"
 
 permissions:
   contents: read

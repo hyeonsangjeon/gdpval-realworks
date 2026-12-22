@@ -13,6 +13,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-22: `batch-runner/ghcp_ahp_dns_check.py`, a $0 check of why host names do not resolve in the network-on
+  Codex sandbox (exp044, exp046), and its 15 machine records in `batch-runner/docs/ghcp_dns_check_20261222/`. On 14 of
+  15 GitHub-hosted `ubuntu-24.04` machines `/etc/resolv.conf` is a symlink into `/run`, which the sandbox does not
+  mount. Supplying that file inside the shipped sandbox makes lookups work, and so does read access to it. On the
+  other machine it is an ordinary file and lookups work as shipped. `.github/workflows/ghcp-ahp-dns-check.yml` runs
+  the check by hand, with no model and no credential.
 - 2026-12-22: `batch-runner/docs/ghcp_live_records_20261222/` keeps the GHCP live records of the two
   LibreOffice rehearsals (R1 47509619801, R2 47512317430) and of exp044 to exp046 before GitHub deletes the
   artifacts (2027-01-04 to 2027-01-13). It holds the 27 evidence zips byte for byte, including the ten
