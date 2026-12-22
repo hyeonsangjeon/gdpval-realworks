@@ -374,7 +374,8 @@ function ExperimentDetail() {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex-1">
-            <div className="flex items-center gap-3">
+            {/* On a phone the model, the mode and the badge do not fit one line beside the buttons. */}
+            <div className="flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1">
               <h1 className="text-lg font-bold text-dash-heading">{report.short_id}</h1>
               <span className="text-xs font-mono bg-dash-card-hover px-2 py-0.5 rounded text-dash-text">
                 {meta?.model}

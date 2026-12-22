@@ -301,8 +301,9 @@ async function composedEntry(browser, base) {
       assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 0, `exp042 shows ${id}`)
     }
     assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
-    // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop.
-    for (const width of [768, 1024, 1280, 1440]) {
+    // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop; on a phone the
+    // model, the mode and the badge did.
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 1000 })
       const [wide, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
       assert.ok(wide <= screen, `at ${width} px the page is ${wide} px wide`)
