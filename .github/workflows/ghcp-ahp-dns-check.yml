@@ -1,0 +1,51 @@
+name: GHCP AHP sandbox DNS check
+
+# Why do host names not resolve in the Codex sandbox with the network on?
+# batch-runner/ghcp_ahp_dns_check.py says what is measured and how. Each job
+# is one GitHub-hosted ubuntu-24.04 machine; ten of them, because GitHub places
+# these jobs on Azure and on AWS, and not every machine has the same resolv.conf.
+#
+# $0: no model, no cloud sign-in, no secret. The job token can only read the
+# repository, and checkout does not keep it. A red job means that an arm did not
+# run, or that Codex did not mount an entry an arm added. It never means that a
+# name did not resolve: that is a result.
+#
+# Results of 2026-12-22: batch-runner/docs/ghcp_dns_check_20261222/README.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcp-ahp-dns-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Machine ${{ matrix.machine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12.11'
+      - name: Compare name lookup outside and inside the pinned Codex sandbox
+        run: |
+          set -euo pipefail
+          python -B batch-runner/ghcp_ahp_dns_check.py --output "$RUNNER_TEMP/dns/dns-check.json"
+      - name: Keep the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ghcp-ahp-dns-check-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.machine }}
+          path: ${{ runner.temp }}/dns/dns-check.json
+          if-no-files-found: warn
+          retention-days: 30

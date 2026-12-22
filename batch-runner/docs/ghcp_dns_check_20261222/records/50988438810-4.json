@@ -1,0 +1,625 @@
+{
+ "arms": {
+  "host": {
+   "added_read": [],
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "-rw-r--r-- 1 root root 391 Dec 22 06:15 /etc/resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.100",
+       "nameserver 127.0.0.53",
+       "nameserver 168.63.129.16"
+      ],
+      "stdout_lines": 8
+     },
+     {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     }
+    ],
+    "getaddrinfo": {
+     "answers": 1,
+     "result": "ok"
+    },
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.100",
+       "127.0.0.53",
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     }
+    },
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "returncode": 0
+  },
+  "network_off": {
+   "added_read": [],
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "-rw-r--r-- 1 nobody nogroup 391 Dec 22 06:15 /etc/resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.100",
+       "nameserver 127.0.0.53",
+       "nameserver 168.63.129.16"
+      ],
+      "stdout_lines": 8
+     },
+     {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 2,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 0
+     },
+     {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 6,
+      "stderr": "curl: (6) Could not resolve host: github.com",
+      "stdout": [
+       "000"
+      ],
+      "stdout_lines": 1
+     }
+    ],
+    "getaddrinfo": {
+     "message": "[Errno -3] Temporary failure in name resolution",
+     "result": "EAI_AGAIN"
+    },
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.100",
+       "127.0.0.53",
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "tcp_1.1.1.1_443": "EPERM",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "EPERM"
+     },
+     "127.0.0.53": {
+      "result": "EPERM"
+     }
+    }
+   },
+   "returncode": 0
+  },
+  "network_on": {
+   "added_read": [],
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "-rw-r--r-- 1 nobody nogroup 391 Dec 22 06:15 /etc/resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.100",
+       "nameserver 127.0.0.53",
+       "nameserver 168.63.129.16"
+      ],
+      "stdout_lines": 8
+     },
+     {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     }
+    ],
+    "getaddrinfo": {
+     "answers": 1,
+     "result": "ok"
+    },
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.100",
+       "127.0.0.53",
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     }
+    },
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "returncode": 0
+  },
+  "network_on_resolve_dir": {
+   "added_read": [
+    "/run/systemd/resolve"
+   ],
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "-rw-r--r-- 1 nobody nogroup 391 Dec 22 06:15 /etc/resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.100",
+       "nameserver 127.0.0.53",
+       "nameserver 168.63.129.16"
+      ],
+      "stdout_lines": 8
+     },
+     {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     }
+    ],
+    "getaddrinfo": {
+     "answers": 1,
+     "result": "ok"
+    },
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.100",
+       "127.0.0.53",
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     }
+    },
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "returncode": 0
+  },
+  "network_on_stub_file": {
+   "added_read": [
+    "/run/systemd/resolve/stub-resolv.conf"
+   ],
+   "observed": {
+    "commands": [
+     {
+      "argv": [
+       "ls",
+       "-l",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "-rw-r--r-- 1 nobody nogroup 391 Dec 22 06:15 /etc/resolv.conf"
+      ],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "cat",
+       "/etc/resolv.conf"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "nameserver 127.0.0.100",
+       "nameserver 127.0.0.53",
+       "nameserver 168.63.129.16"
+      ],
+      "stdout_lines": 8
+     },
+     {
+      "argv": [
+       "getent",
+       "hosts",
+       "github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [],
+      "stdout_lines": 1
+     },
+     {
+      "argv": [
+       "curl",
+       "-sS",
+       "-o",
+       "/dev/null",
+       "-m",
+       "20",
+       "-w",
+       "%{http_code}\n",
+       "https://github.com"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": [
+       "200"
+      ],
+      "stdout_lines": 1
+     }
+    ],
+    "getaddrinfo": {
+     "answers": 1,
+     "result": "ok"
+    },
+    "nsswitch_hosts": "hosts: files dns",
+    "paths": {
+     "/etc/hosts": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/nsswitch.conf": {
+      "lstat": "file",
+      "read": "ok"
+     },
+     "/etc/resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.100",
+       "127.0.0.53",
+       "168.63.129.16"
+      ],
+      "read": "ok"
+     },
+     "/run": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve": {
+      "lstat": "directory",
+      "read": "ok"
+     },
+     "/run/systemd/resolve/resolv.conf": {
+      "lstat": "ENOENT",
+      "read": "ENOENT"
+     },
+     "/run/systemd/resolve/stub-resolv.conf": {
+      "lstat": "file",
+      "nameservers": [
+       "127.0.0.53"
+      ],
+      "read": "ok"
+     }
+    },
+    "tcp_1.1.1.1_443": "ok",
+    "udp_dns": {
+     "127.0.0.1": {
+      "result": "ECONNREFUSED"
+     },
+     "127.0.0.53": {
+      "answers": 1,
+      "rcode": 0,
+      "result": "answered"
+     }
+    }
+   },
+   "returncode": 0
+  }
+ },
+ "codex": {
+  "archive_sha256": "201b83598aaa2764468788cff3ad450e81e5d1e2f00662be668f94d85e8de294",
+  "binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+  "bwrap_sha256": "77360cb751ccedc5971391444ac86a8a33c15b04d6b4a6fe45f5d25496e62c4c",
+  "version": "0.163.0"
+ },
+ "kernel": "7.0.0-1020-azure",
+ "model_calls": 0,
+ "placement": {
+  "chassis_asset_tag": "7783-7084-3265-9085-8269-3286-77",
+  "cloud": "azure",
+  "kernel": "7.0.0-1020-azure",
+  "source": ".github/workflows/grade-run.yml:956-966",
+  "sys_vendor": "Microsoft Corporation"
+ },
+ "run": {
+  "github_run_attempt": "1",
+  "github_run_id": "50988438810",
+  "github_sha": "bc992398a46f0fda3be629068b7848450f086720",
+  "github_workflow_ref": "hyeonsangjeon/gdpval-realworks/.github/workflows/ghcp-ahp-dns-check.yml@refs/heads/claude/ghcp-dns-check",
+  "imageos": "ubuntu24",
+  "imageversion": "20261129.29.1"
+ },
+ "schema": "ghcp-ahp-dns-check-v1"
+}
