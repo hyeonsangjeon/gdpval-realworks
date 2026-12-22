@@ -13,6 +13,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: a second Azure address for the solves of gpt-6.2-astra, unused until a run is registered for that
+  model. The model is deployed on another resource only, in East US, so `sol_batch_controls.SOLVE_ADDRESS_BY_MODEL`
+  puts its runs there and leaves every other run on the first resource. `batch-run.yml` runs one new step for such a
+  run, `batch-runner/scripts/solve_address.py`. It refuses unless the run is registered for that address and the
+  `FOUNDRY_ENDPOINT_EASTUS` secret has the right form and the pinned host fingerprint; then it hands the address to
+  the two steps that serve the solve. The narrative, everything after it and every environment of the existing runs
+  stay as they were, and `install()` refuses a run that arrives with the other address. What the agent writes is
+  published, so before Codex starts step 2a deletes the hand-out file and `install()` takes the address out of the
+  environment. No run is registered for that model yet, so nothing can solve there.
 - 2026-12-23: a check of the second Foundry address before gpt-6.2-astra solves there.
   `.github/workflows/foundry-endpoint-check.yml` runs `batch-runner/scripts/check_foundry_endpoint.py` by hand. The
   free run calls nothing: it says whether the secret `FOUNDRY_ENDPOINT_EASTUS` is set and has the right form, and

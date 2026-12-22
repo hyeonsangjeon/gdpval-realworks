@@ -39,6 +39,7 @@ batch-runner/scripts/*
 !batch-runner/scripts/relay_checkpoint.py
 !batch-runner/scripts/azure_ai_route_preflight.py
 !batch-runner/scripts/azure_oidc_identity_preflight.py
+!batch-runner/scripts/solve_address.py
 !batch-runner/scripts/build_agentic_input_manifest.py
 !batch-runner/scripts/compare_agentic_conditions.py
 !batch-runner/scripts/select_agentic_tasks.py

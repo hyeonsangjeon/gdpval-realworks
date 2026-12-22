@@ -136,9 +136,12 @@ def test_an_old_required_field_is_not_defaulted(workflow, dispatched):
         request(actual)
 
 
-def test_the_successor_restores_exact_main_and_leaves_exp039_jobs_unchanged(workflow):
+def test_the_successor_restores_exact_main_and_leaves_exp039_jobs_unchanged():
     previous = base_bytes()
-    assert seals.restore_pre_comparison_input_projection_bytes((ROOT / ROLE).read_bytes()) == previous
+    current = (ROOT / ROLE).read_bytes()
+    assert seals.restore_pre_comparison_input_projection_bytes(current) == previous
+    # The second solve address came later, with an exact undo of its own.
+    workflow = yaml.safe_load(seals.restore_pre_second_solve_address_bytes(current))
     before = yaml.safe_load(previous)
     assert workflow[True] == before[True] and workflow["permissions"] == before["permissions"]
     assert set(workflow["jobs"]) == set(before["jobs"])
