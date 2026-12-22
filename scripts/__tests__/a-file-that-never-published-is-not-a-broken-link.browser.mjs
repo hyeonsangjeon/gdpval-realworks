@@ -301,6 +301,12 @@ async function composedEntry(browser, base) {
       assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 0, `exp042 shows ${id}`)
     }
     assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
+    // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop.
+    for (const width of [768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 1000 })
+      const [wide, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
+      assert.ok(wide <= screen, `at ${width} px the page is ${wide} px wide`)
+    }
     // The date and duration are a range and a sum over four runs, said so.
     const runTime = await page.locator('[data-testid="header-run-time"]').innerText()
     assert.ok(runTime.includes('2026-11-10 – 2026-11-27'), `header date is not the parts' range: ${runTime}`)

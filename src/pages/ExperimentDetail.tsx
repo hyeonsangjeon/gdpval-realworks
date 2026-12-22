@@ -380,7 +380,10 @@ function ExperimentDetail() {
               </span>
               {meta?.report_scope && <ScopeBadge scope={resolvedScope} />}
             </div>
-            <p className="text-xs text-dash-text-muted mt-0.5 truncate max-w-[150px] md:max-w-none">{meta?.experiment_name}</p>
+            {/* A composed entry's name lists its runs, so it wraps: on one line it made the page wider than the screen. */}
+            <p className={`text-xs text-dash-text-muted mt-0.5 truncate max-w-[150px] md:max-w-none${composed ? ' md:whitespace-normal' : ''}`}>
+              {meta?.experiment_name}
+            </p>
             {expDescription && (
               <p className="text-[11px] text-dash-text-faint mt-0.5 max-w-[600px] leading-relaxed hidden md:block">{expDescription}</p>
             )}
@@ -393,7 +396,7 @@ function ExperimentDetail() {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden md:inline-flex"
+              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden lg:inline-flex"
               title={link.title}
             >
               {link.label}

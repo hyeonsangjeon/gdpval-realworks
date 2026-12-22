@@ -11,6 +11,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- 2026-12-23: a composed entry's page fits a tablet and a laptop. Its name lists its runs and did not wrap, so exp042's
+  page was 1,178 px wide on every screen from 768 px to 1,100 px, and a five-run entry's would have been 1,314 px. The
+  name now wraps, and the header's dataset links show from 1,024 px; the same links are in the composition table.
+
 ### Added
 
 - 2026-12-23: exp059 is reserved for gpt-6-astra's 220 tasks, composed from exp048, exp050, exp052 and exp053 and one
