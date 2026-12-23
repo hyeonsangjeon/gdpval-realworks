@@ -9,7 +9,8 @@ It is the tighter of the two. Read out of every payload this repository has
 committed -- the planner's own count where an item was refused, the rendered
 count where it was not -- the largest demand this cap has served is **10**,
 against a cap of **10**. The margin was zero, and on 2026-12-23 it was not
-enough: an item of exp052_astra_rest88 wanted **13** and was refused.
+enough: an item of exp052_astra_rest88 wanted **13** and was refused, and the
+same day 18 items of exp058_sol_notes3 wanted **15**.
 
 **The refusal at cap 10.** gpt-6-astra handed in 67 files for ``e222075d``, a
 film-editing task, and a criterion about its two graphic cards was put to the
@@ -18,8 +19,20 @@ It is worth 1 rubric point, and it left both halves of that task's percentage.
 The cap is not raised for it here. It is part of the grader, and the grader has
 to stay the same while gpt-6-astra, gpt-6.2-astra and gpt-5.6-sol are compared.
 So the item is named in ``REFUSED_AT_TODAYS_CAP``, and the next one that is not
-named fails this file as that one did. What follows was written before it and
-still holds for the three older refusals.
+named fails this file as that one did.
+
+**The 18 refusals of exp058.** gpt-5.6-sol handed in its showreel for
+``75401f7c``, a preview copy of it, and the 13 clips it was cut from, in a
+folder of their own. The selector took all 15 films for the answer, so every
+criterion that is put to the whole bundle and needs a picture planned 15. That
+is 18 of the task's 40 items and 27 of its 59 rubric points. Three more items
+were left out because the listening model gave no verdict. So the published
+58.93 rests on 28 of the 59 points, and it is not a score to compare with any
+other run's. The cap did what it is for. What went wrong is upstream: the 13
+clips are the task's own material, not the answer.
+
+What follows was written before both and still holds for the three older
+refusals.
 
 Those three were refused at ``cap=3``, the default before
 ``3eab549`` (#212), and all three demands -- 10, 5, 5 -- clear 10. A run at
@@ -113,6 +126,26 @@ REFUSED_AT_TODAYS_CAP = {
     # ``e222075d`` in exp052_astra_rest88 -- 67 files handed in, 13 of them
     # renderable, and one criterion about two graphic cards put to all of them.
     "fc48bbe9-b619-4585-aebf-5075d0d0ae9d": 13,
+    # ``75401f7c`` in exp058_sol_notes3 -- the showreel, its preview and the 13
+    # clips it was cut from, and every criterion about the bundle put to all.
+    "d7fb882c-c19b-423a-bd0f-62ffac845887": 15,
+    "0331e1f4-2c0c-43f4-80a7-60c13946b334": 15,
+    "790aec8a-5520-470f-98c9-86181b24e22a": 15,
+    "9c30bb87-f6e5-4659-ae7e-53215f0480d6": 15,
+    "8c426248-a974-4464-8e56-08fe117f325a": 15,
+    "46eb3cf8-78da-4e66-8c86-403f62481d83": 15,
+    "b4fccfbf-33f7-4505-a9af-2806e1f284dd": 15,
+    "0e3c680b-4e4d-466e-a2cb-e17852a589b3": 15,
+    "79fd4d03-b7d7-4d4e-a7ed-fec74111ee95": 15,
+    "8918ab70-3faa-439c-b857-abbe76f5433d": 15,
+    "29c51951-4976-46ee-9a62-0867ba11d6b7": 15,
+    "939b48a9-eec1-411b-b633-b0a6fe8fce04": 15,
+    "349a4d06-66ad-492e-8cef-68fadd126b26": 15,
+    "09584942-8198-468b-97a1-4fb36523f80e": 15,
+    "c2dbc060-a6ba-407a-adf4-273d5c7b8dc7": 15,
+    "7f6b913e-0a86-455f-994f-aa4027b918bb": 15,
+    "04b75dd3-aa9c-45fe-8ae4-d1fe6591885d": 15,
+    "e2fa6c1c-42eb-482f-a0ba-0113e4913a0a": 15,
 }
 
 # ── the two sol-220 runs, by fingerprint ─────────────────────────────
@@ -122,6 +155,7 @@ PUBLISHED_RUN = "src_1c967673eb8081a6"  # 2026-08-19, pre-#190
 RERUN_AFTER_190 = "src_595c7254caf8fbd7"  # 2026-08-23, post-#190, pre-#212
 GOLD_185_RUN = "src_79c2f5035c4aa826"  # 2026-08-31, cap 10 in force
 ASTRA_REST88_RUN = "exp052_astra_rest88__judge_gpt-5_6-sol"  # 2026-12-23, cap 10
+SOL_NOTES3_RUN = "exp058_sol_notes3__judge_gpt-5_6-sol"  # 2026-12-23, cap 10
 
 #: Refusals per run. The rise is the point: #190 did not create demand, it
 #: revived two items that had been failing earlier in the pipeline.
@@ -129,13 +163,14 @@ REFUSALS_PUBLISHED = 1
 REFUSALS_AFTER_190 = 3
 
 #: What the refusals cost, per merged run: 5 rubric points on the published
-#: one, and 5+1+5 once #190 gave the other two items back. The refusal at
-#: today's cap cost 1. None of it scored zero and none of it left in a
-#: denominator either.
+#: one, and 5+1+5 once #190 gave the other two items back. The refusals at
+#: today's cap cost 1 in exp052 and 27 in exp058. None of it scored zero and
+#: none of it left in a denominator either.
 RUBRIC_POINTS_DROPPED = {
     PUBLISHED_RUN: 5.0,
     RERUN_AFTER_190: 11.0,
     ASTRA_REST88_RUN: 1.0,
+    SOL_NOTES3_RUN: 27.0,
 }
 
 # ── the gold corpus, measured through the judge's own planner ────────
@@ -234,7 +269,8 @@ def test_no_committed_payload_wants_more_files_than_the_cap_allows(
     item was dropped from both halves of a percentage, and the percentage went
     up. This is the cheapest place to notice.
 
-    It did, on 2026-12-23. That item is named in ``REFUSED_AT_TODAYS_CAP``.
+    It did, twice on 2026-12-23. Those items are named in
+    ``REFUSED_AT_TODAYS_CAP``.
     """
     cap = resolve_visual_file_cap({})
     over = {rid: planned for _, rid, planned, _ in refusals if planned > cap}
@@ -255,7 +291,7 @@ def test_the_cap_sits_exactly_on_the_largest_demand_ever_measured(
     renderable primaries and one overall-style criterion is an ordinary thing
     for a model to produce, and this repository already holds a submission
     with exactly eleven. The likely one is what happened: thirteen, in
-    exp052_astra_rest88. So the 10 is the largest demand the cap has *served*,
+    exp052_astra_rest88, and fifteen, in exp058_sol_notes3. So the 10 is the largest demand the cap has *served*,
     and the largest it has met is above it.
     """
     cap = resolve_visual_file_cap({})
@@ -333,13 +369,13 @@ def test_the_margin_rests_on_one_routing_decision(committed_payloads):
 # ── the refusals on record, and which of them are finished ───────────
 
 def test_every_unnamed_refusal_was_refused_at_the_old_cap(refusals):
-    """Three at cap 3, one at 10 -- read off the refusals, not off a config.
+    """Three at cap 3, the rest at 10 -- read off the refusals, not a config.
 
     Worth separating from the demand measurement because the two failures look
     identical in a summary. "No item is over the cap now" and "the cap that
     refused these was a different cap" are different claims, and only the
-    second one retires the R1 error-table row. The one at 10 is not retired:
-    today's cap would refuse it again.
+    second one retires the R1 error-table row. Those at 10 are not retired:
+    today's cap would refuse them again.
     """
     assert refusals, "the evidence this file argues from has gone missing"
     caps = collections.defaultdict(set)
@@ -383,7 +419,7 @@ def test_the_refusals_did_not_lower_a_score_they_left_it_out(
     The per-run totals are separated rather than summed because the first two
     are not two measurements of one loss: 5 is what the published number is
     missing, 11 is what a re-run at the old cap would have been missing. The 1
-    is another run's, exp052_astra_rest88.
+    and the 27 are two other runs', exp052_astra_rest88 and exp058_sol_notes3.
     """
     caught = 0
     points: collections.Counter = collections.Counter()
