@@ -4,13 +4,15 @@
   or drifting Astra run before any Astra code runs, and the real RUNS and
   sol_batch_grading.APPROVALS name exactly PR-C's two Astra runs (exp047,
   exp048), P2b's (exp050), the Astra 220 completion's two (exp052,
-  exp053), the audio sample's (exp054) and its rerun's (exp057). All seven
-  are approved: exp047 for P1 (2026-12-18, USD 200), exp048 for P2
+  exp053), the audio sample's (exp054), its rerun's (exp057) and the 220's
+  one retry round (exp056). All eight are approved: exp047 for P1 (2026-12-18, USD 200), exp048 for P2
   (2026-12-18, USD 225), exp050 for P2b (2026-12-19, USD 315), exp052 and
   exp053 for the 220 completion (2026-12-21, USD 850 and 830), exp054 for
   the audio sample (2026-12-21, USD 305; test_audio_sample_registration.py
   holds it), exp057 for its rerun with saved notes (2026-12-22, USD 150;
-  test_audio_notes_registration.py holds it). The one run on gpt-6.2-astra is
+  test_audio_notes_registration.py holds it), exp056 for the retry round
+  (registered 2026-12-24 under the 220 completion's approval, USD 610;
+  test_astra_retry_registration.py holds it). The one run on gpt-6.2-astra is
   exp060 (2026-12-22, USD 475; test_astra62_head45_registration.py holds it).
 * A run registered in a test-local registry installs with a header taken from
   the Astra profile and its rates record: Astra's meters, its long-tier
@@ -76,16 +78,16 @@ def _header(path: Path) -> dict:
 
 
 # -- Astra is runnable; PR-C registered two runs, P1's and P2's approvals approve them, P2b adds a third,
-# -- the Astra 220 completion two more, the audio sample and its rerun one each --
+# -- the Astra 220 completion two more and its retry round one, the audio sample and its rerun one each --
 
 
-def test_the_real_registry_and_approvals_name_seven_astra_runs_and_approve_them():
+def test_the_real_registry_and_approvals_name_eight_astra_runs_and_approve_them():
     assert controls.registry_problems(controls.RUNS) == []
     assert controls.registry_problems() == []
     astra = {name: run for name, run in controls.RUNS.items() if run.model == controls.ASTRA_MODEL}
     assert set(astra) == {"exp047_astra_fixed5", "exp048_astra_head20", "exp050_astra_ext25",
                           "exp052_astra_rest88", "exp053_astra_rest87", "exp054_astra_audio4",
-                          "exp057_astra_notes3"}
+                          "exp057_astra_notes3", "exp056_astra_retry"}
     p1, p2, p2b = astra["exp047_astra_fixed5"], astra["exp048_astra_head20"], astra["exp050_astra_ext25"]
     # P1, approved 2026-12-18 at the figures its registration named.
     assert p1.approval is not None and p1.approval.startswith("owner 2026-12-18 ")
@@ -130,12 +132,20 @@ def test_the_real_registry_and_approvals_name_seven_astra_runs_and_approve_them(
         Decimal("150"), Decimal("10"), Decimal("60"), Decimal("2.00"))
     assert (notes.solve_budget_usd, notes.admit_while_at_most_usd) == (Decimal("140"), Decimal("80"))
     assert notes.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and notes.catalog is None
+    # The 220's one retry round, under the completion's approval, at what exp052 and exp053 left of it
+    # (test_astra_retry_registration.py recomputes its caps).
+    retry = astra["exp056_astra_retry"]
+    assert retry.approval is not None and retry.approval.startswith("owner 2026-12-21 ")
+    assert (retry.ceiling_usd, retry.grading_reserve_usd, retry.attempt_reserve_usd, retry.narrative_allowance_usd) == (
+        Decimal("610"), Decimal("50"), Decimal("60"), Decimal("2.00"))
+    assert (retry.solve_budget_usd, retry.admit_while_at_most_usd) == (Decimal("560"), Decimal("500"))
+    assert retry.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and retry.catalog is None
     # One run is gpt-6.2-astra's, every other one Sol's.
     assert {name for name, run in controls.RUNS.items() if name not in astra and run.model != controls.SOL_MODEL} == {
         "exp060_a62_head45"}
-    assert len(sol_batch_grading.APPROVALS) == 25
+    assert len(sol_batch_grading.APPROVALS) == 26
     # Besides the second-judge repeats of exp048 and exp049 (graded by gpt-6.3-astra, solving nothing),
-    # "astra" appears only in the seven Astra twins and in gpt-6.2-astra's, each carrying its run's ceiling.
+    # "astra" appears only in the eight Astra twins and in gpt-6.2-astra's, each carrying its run's ceiling.
     repeats = [approval for approval in sol_batch_grading.APPROVALS
                if "astra" in repr(approval).lower() and approval.solve_seed == sol_batch_grading.SOLVE_SEED_NONE]
     assert repeats == [sol_batch_grading.EXP048_A63_R2, sol_batch_grading.EXP049_A63_R2]
@@ -143,8 +153,14 @@ def test_the_real_registry_and_approvals_name_seven_astra_runs_and_approve_them(
              if "astra" in repr(approval).lower() and approval not in repeats]
     assert [approval.experiment_id for approval in named] == [
         "exp047_astra_fixed5", "exp048_astra_head20", "exp050_astra_ext25", "exp052_astra_rest88",
-        "exp053_astra_rest87", "exp054_astra_audio4", "exp057_astra_notes3", "exp060_a62_head45"]
-    twin, other, extension, *completion, sample, rerun, newer = named
+        "exp053_astra_rest87", "exp054_astra_audio4", "exp057_astra_notes3", "exp060_a62_head45",
+        "exp056_astra_retry"]
+    twin, other, extension, *completion, sample, rerun, newer, again = named
+    assert again is sol_batch_grading.EXP056_ASTRA_RETRY
+    assert again.approved is not None and again.approved.startswith("2026-12-21 owner ")
+    assert again.ceiling_usd == retry.ceiling_usd
+    assert (again.booking_basis, again.solve_booking_basis) == (
+        sol_batch_grading.BASIS_TENANT_20261126, sol_batch_grading.BASIS_ASTRA_LIST_20261216)
     assert newer is sol_batch_grading.EXP060_A62_HEAD45
     assert newer.approved is not None and newer.approved.startswith("2026-12-22 owner ")
     assert newer.ceiling_usd == controls.RUNS["exp060_a62_head45"].ceiling_usd == Decimal("475")

@@ -31,7 +31,9 @@ withdrawn 2026-12-22, never run). Its rerun, exp057_astra_notes3 and
 exp058_sol_notes3 (both approved 2026-12-22), puts saved listening notes in
 front of three tasks' prompts (:data:`LISTENING_NOTES`). gpt-6.2-astra's first
 run, exp060_a62_head45 (approved 2026-12-22), solves the 45 tasks of exp048 and
-exp050.
+exp050. The Astra 220's one retry round, exp056_astra_retry, was registered on
+2026-12-24 under the completion's approval: the twelve tasks of exp048, exp050,
+exp052 and exp053 that ended on a fault of Azure's.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -277,7 +279,7 @@ LIST_BASIS_METERS: Mapping[str, tuple[Mapping[str, str], Mapping[str, str]]] = M
 #: single-slug held catalog, so a spawn_agent(model=...) naming any other
 #: model is refused ("Unknown model"): every Astra run through its profile's
 #: catalog (exp047_astra_fixed5, exp048_astra_head20, exp050_astra_ext25,
-#: exp052_astra_rest88, exp053_astra_rest87), and the same-week Sol controls exp049_sol_ctl20 and exp051_sol_ctl25
+#: exp052_astra_rest88, exp053_astra_rest87, exp056_astra_retry), and the same-week Sol controls exp049_sol_ctl20 and exp051_sol_ctl25
 #: through their run-level catalog (CATALOG_SOL_SINGLE_SLUG). Two gaps remain, for runs registered before
 #: them. The held Sol catalog that exp036-041 keep, byte for byte, lists
 #: seven other models (gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4,
@@ -1067,6 +1069,42 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA62_LIST_20261222,
         model=ASTRA62_MODEL,
+    ),
+    # The Astra 220's one retry round (docs/astra-preregistration-amendment-15.md,
+    # under amendment 9, sections 3 and 4): the twelve tasks whose first
+    # attempt in exp048, exp050, exp052 or exp053 ended on a fault of Azure's,
+    # in the first attempts' order, once more with exp053's setup and judge.
+    # The owner approved USD 1,750 for the completion with this round in it on
+    # 2026-12-21 ("보내"). Four of the twelve timed out at Azure before our own
+    # limit; he had those solved again on 2026-12-22 (two "request timed out")
+    # and 2026-12-23 (two HTTP 408), amendments 13 and 14. No second round: a
+    # task that Azure ends again stays a zero.
+    #
+    # Ceiling: 1,750 less what exp052 and exp053 committed, solve, narrative
+    # and grade together, as their last USD journals close: 607.53144564 +
+    # 532.43671651 = 1,139.96816215, which leaves 610.03183785, down to the USD
+    # 5 below: 610. Grading: the completion's rate, 133.34062292 / 2,033 per
+    # item, x 608 catalogue rubric items x 1.15 + 2.00 = 47.86, so 50. The rest
+    # is the solve budget: USD 610 = 560 solve + 50 grading, and attempts start
+    # while booked solve spend <= 500. It is what is left and not a forecast
+    # (about 90 is expected). An attempt that is cut off also books the request
+    # it left in flight, 11.78 on average for these twelve, and a task that the
+    # gate refuses stays a zero, so nothing is held back per task.
+    SolRun(
+        experiment_id="exp056_astra_retry",
+        grading_config_name="exp056_v2_sol_max",
+        task_count=12,
+        ordered_task_ids_sha256="2f83cdd179e2b7e9eb70dfbc2d8733e3ad886e059c5277a44b08d1cea978838f",
+        approval=('owner 2026-12-21 ("보내": the Astra 220 completion with its one retry round, USD 1,750 for all'
+                  ' of it; this is the retry round, the twelve tasks Azure cut off, at what exp052 and exp053 left:'
+                  ' USD 610 = 560 solve + 50 grading). The four of them that timed out: owner 2026-12-22 ("다시 푸는'
+                  ' 게 나을 것 같아. 애저에서 끄는 거니까.") and 2026-12-23 ("둘 다 추천. 1번 추천, 2번 추천.")'),
+        ceiling_usd=Decimal("610"),
+        grading_reserve_usd=Decimal("50"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file

@@ -387,8 +387,8 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
         **controls.PROFILES, controls.ASTRA_MODEL: dataclasses.replace(controls.ASTRA_PROFILE, runnable=False)}))
     _patch_run(monkeypatch, model=controls.ASTRA_MODEL, booking_basis=controls.BASIS_ASTRA_LIST_20261216,
                attempt_reserve_usd=Decimal("60"))
-    # exp047, exp048 (2026-12-18), exp050 (2026-12-19), exp052, exp053, exp054 (2026-12-21) and exp057
-    # (2026-12-22) are the real approved Astra runs: they are refused the same way.
+    # exp047, exp048 (2026-12-18), exp050 (2026-12-19), exp052, exp053, exp054 (2026-12-21), exp057 (2026-12-22)
+    # and exp056 (registered 2026-12-24) are the real approved Astra runs: they are refused the same way.
     assert controls.registry_problems() == ["exp036_sol_fixed5: gpt-6-astra has no runnable profile yet",
                                             "exp047_astra_fixed5: gpt-6-astra has no runnable profile yet",
                                             "exp048_astra_head20: gpt-6-astra has no runnable profile yet",
@@ -396,7 +396,8 @@ def test_a_registered_run_on_a_profile_that_cannot_run_is_refused(tmp_path, monk
                                             "exp052_astra_rest88: gpt-6-astra has no runnable profile yet",
                                             "exp053_astra_rest87: gpt-6-astra has no runnable profile yet",
                                             "exp054_astra_audio4: gpt-6-astra has no runnable profile yet",
-                                            "exp057_astra_notes3: gpt-6-astra has no runnable profile yet"]
+                                            "exp057_astra_notes3: gpt-6-astra has no runnable profile yet",
+                                            "exp056_astra_retry: gpt-6-astra has no runnable profile yet"]
     ledger = ledgers()
     executor, settings = _executor(ledger, _settings(model=controls.ASTRA_MODEL))
     runner = executor.runner

@@ -71,6 +71,11 @@ gpt-6.2-astra's first run, :data:`EXP060_A62_HEAD45` (approved 2026-12-22):
 the 45 tasks of exp048 and exp050, its solve on astra62_list_20261222 and its
 judge rows on tenant_observed_20261126.
 
+The Astra 220's one retry round, :data:`EXP056_ASTRA_RETRY`, registered on
+2026-12-24 under the completion's approval of 2026-12-21: the twelve tasks of
+exp048, exp050, exp052 and exp053 that ended on a fault of Azure's, with
+exp053's bases.
+
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
 never a diagnostic subset; and every committed grade of the pair must name a
@@ -648,6 +653,28 @@ EXP060_A62_HEAD45 = Approval(
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
 )
+#: The Astra 220's one retry round (docs/astra-preregistration-amendment-15.md),
+#: twin of sol_batch_controls.RUNS["exp056_astra_retry"]: the twelve tasks of
+#: exp048, exp050, exp052 and exp053 that ended on a fault of Azure's. USD 610
+#: (50 grading reserve, 60 attempt reserve, admit while booked solve <= 500),
+#: what exp052 and exp053 left of the USD 1,750 approved for the completion.
+#: Bases and judge as exp053.
+EXP056_ASTRA_RETRY = Approval(
+    experiment_id="exp056_astra_retry",
+    config_name="exp056_v2_sol_max",
+    ceiling_usd=Decimal("610"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-21 owner (\"보내\"): the Astra 220 completion with its one retry round, USD 1,750 for all of"
+              " it; this is the retry round, solve the twelve tasks Azure cut off once more on gpt-6-astra and grade"
+              " them; USD 610 for the solve and its grade together. The four of them that timed out: 2026-12-22 owner"
+              " (\"다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까.\") and 2026-12-23 owner (\"둘 다 추천. 1번 추천, 2번"
+              " 추천.\")"),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -677,7 +704,7 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25,
                                    EXP052_ASTRA_REST88, EXP053_ASTRA_REST87, EXP054_ASTRA_AUDIO4,
                                    EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3,
-                                   EXP060_A62_HEAD45)
+                                   EXP060_A62_HEAD45, EXP056_ASTRA_RETRY)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

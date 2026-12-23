@@ -1,0 +1,163 @@
+# Codex against Foundry — gpt-6-astra, the twelve tasks of its 220 that Azure cut off, again
+# =====================================================================================
+#
+# The one retry round of the Astra 220 completion
+# (docs/astra-preregistration-amendment-9.md, section 4). Twelve first attempts
+# of exp048_astra_head20, exp050_astra_ext25, exp052_astra_rest88 and
+# exp053_astra_rest87 ended on a fault of Azure's. Each task gets one new
+# attempt with exp053's setup and the same judge. Only these twelve: a zero from
+# our own 30-minute limit, the content filter, a missing file or the grader
+# stays a zero.
+# docs/astra-preregistration-amendment-15.md lists the tasks with their causes,
+# the other zeros and the money. If Azure ends an attempt again, the task stays
+# a zero: there is no second round.
+#
+# Approved 2026-12-21
+# -------------------
+#
+# Owner decision 2026-12-21 ("보내", after the ask quoted the 175 tasks, one
+# infrastructure retry round and a USD 1,750 ceiling for all of them). Four of
+# the twelve timed out at Azure before our own limit. The owner had them solved
+# again on 2026-12-22 ("다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까.") and
+# 2026-12-23 ("둘 다 추천. 1번 추천, 2번 추천."; amendments 13 and 14).
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval:
+# USD 610 for this run's solve and its grade together.
+#
+# Money
+# -----
+#
+# Amendment 9, section 3 sets the ceiling: 1,750 less what exp052 and exp053
+# committed, solve and grade together. Their last USD journals close at
+# 607.53144564 and 532.43671651, which leaves 610.03, so USD 610. Grading:
+# 0.06559 x 608 catalogue rubric items x 1.15 + the 2.00 narrative = 47.86, so
+# 50. All the rest is the solve budget: USD 610 = 560 solve + 50 grading. 60 per
+# attempt, so attempts start while booked solve spend <= 500.
+#
+# The ceiling is what is left, not a forecast. The 220 first attempts booked
+# 4.57 per task and their grades 0.0517 per judged item, so twelve solved tasks
+# should book about USD 90 with their grade. The twelve lost attempts booked
+# 11.78 each, because an attempt that is cut off also books the request it left
+# in flight. A task that the USD gate refuses stays a zero, so the room is for
+# those.
+#
+# The wall clock and the relay legs
+# ---------------------------------
+#
+# The 220 first attempts took 11.8 minutes per task: 12 x 11.8 = 142 minutes,
+# one leg of 170. If every task ran to the 30-minute limit it would be 360
+# minutes, three legs. relay_max_runs 10 allows eleven. Grading: 608 rubric
+# items at the 15.1 s per item of the four grades are about 2.6 hours, one
+# chunk of 338 minutes.
+
+experiment:
+  id: "exp056_astra_retry"
+  name: "Codex command-line tool against Foundry — gpt-6-astra, the twelve tasks of its 220 that Azure cut off, solved again"
+  description: >-
+    The one retry round of the Astra 220 completion: the twelve tasks whose
+    first attempt in exp048, exp050, exp052 or exp053 ended on a fault of
+    Azure's, solved and graded once more with exp053_astra_rest87's setup.
+    Approved 2026-12-21.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-24"
+
+control:
+  fixed:
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+    - tasks
+  changed:
+    # The model, and nothing else, against the Sol 220 (exp042).
+    - model
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp056_astra_retry"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # In the first attempts' order: exp048's one, exp050's one, exp052's nine,
+    # exp053's one, as scripts/compose_full220.py --retry-list prints them.
+    # sol_batch_controls.RUNS pins their ordered_task_ids_sha256 2f83cdd1...
+    task_ids:
+      - "be830ca0-b352-4658-a5bd-57139d6780ba"
+      - "61f546a8-c374-467f-95cc-d0d9b5656eb6"
+      - "99ac6944-4ec6-4848-959c-a460ac705c6f"
+      - "24d1e93f-9018-45d4-b522-ad89dfd78079"
+      - "dfb4e0cd-a0b7-454e-b943-0dd586c2764c"
+      - "a45bc83b-22f9-4def-8d89-9c5661b2b86f"
+      - "2fa8e956-7b35-4c13-95dc-027f02be318b"
+      - "9a8c8e28-ce76-408b-83c3-488422892e58"
+      - "c94452e4-39cd-4846-b73a-ab75933d1ad7"
+      - "a941b6d8-4289-4500-b45a-f8e4fc94a724"
+      - "e996036e-8287-4e7f-8d0a-90a57cb53c45"
+      - "6d2c8e55-fe20-45c6-bdaf-93e676868503"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-6-astra"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-6-astra"
+    # Max, never ultra, and no service tier.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. See "The wall clock and the relay legs" in the header.
+  wall_timeout: 170
+  # Leg zero plus ten relay legs, the most batch-run.yml accepts.
+  relay_max_runs: 10
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false
