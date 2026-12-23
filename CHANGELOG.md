@@ -171,6 +171,11 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-23: a rubric item refused by today's file cap is on record. In exp052_astra_rest88 a criterion about two
+  graphic cards (task `e222075d`, item `fc48bbe9`, 1 point) was put to a bundle with 13 renderable files, and the grader
+  opens at most 10 for one item. The item was left out of that task's score. The cap is part of the grader and does not
+  change while models are being compared, so `test_the_file_cap_has_no_margin_left.py` names this one item. The next
+  refusal that is not named still fails it.
 - 2026-12-18: The native response capture keeps the served model when Foundry's `x-ratelimit-key`
   header carries the deployment name. P0's first Astra attempt (run 50170532159) got a complete
   HTTP 200 answer, but that header's value was used to redact every recorded string, the response
