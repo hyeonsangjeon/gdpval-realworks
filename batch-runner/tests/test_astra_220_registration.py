@@ -162,9 +162,8 @@ def test_the_two_runs_are_registered_exactly_and_approved():
         grading.check_run_ordinal(twin, 1)
         # No second judge: the twin is the experiment's one approval.
         assert [approval for approval in grading.APPROVALS if approval.experiment_id == name] == [twin]
-    # The audio sample's two follow them (test_audio_sample_registration.py), then its rerun's two
-    # (test_audio_notes_registration.py).
-    assert grading.APPROVALS[-6:-4] == (grading.EXP052_ASTRA_REST88, grading.EXP053_ASTRA_REST87)
+    # Counted from the front, so a run registered later does not move them.
+    assert grading.APPROVALS[18:20] == (grading.EXP052_ASTRA_REST88, grading.EXP053_ASTRA_REST87)
 
 
 def test_the_rates_are_p2_and_p2bs_committed_journals_and_grades():

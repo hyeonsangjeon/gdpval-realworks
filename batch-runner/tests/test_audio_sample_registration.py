@@ -1023,8 +1023,8 @@ def test_the_approved_caps_hold_what_committed_records_give(tmp_path, monkeypatc
 
 def test_exp054_is_approved_and_exp055s_approval_is_withdrawn_on_both_sides():
     assert controls.registry_problems() == [] and grading.approval_problems() == []
-    # The rerun's two follow them (test_audio_notes_registration.py).
-    assert grading.APPROVALS[-4:-2] == (grading.EXP054_ASTRA_AUDIO4, grading.EXP055_SOL_AUDIO4)
+    # Counted from the front, so a run registered later does not move them.
+    assert grading.APPROVALS[20:22] == (grading.EXP054_ASTRA_AUDIO4, grading.EXP055_SOL_AUDIO4)
     run, twin = controls.RUNS[EXP054], grading.EXP054_ASTRA_AUDIO4
     assert run.approval is not None and run.approval.startswith("owner 2026-12-21 (") and OWNER_QUOTE in run.approval
     assert twin.approved is not None and twin.approved.startswith("2026-12-21 owner (") and OWNER_QUOTE in twin.approved

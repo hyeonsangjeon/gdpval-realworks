@@ -87,12 +87,13 @@ def test_one_approval_per_experiment_and_per_config_and_the_sol_batch_unchanged(
 
 def test_the_registry_keeps_its_own_rules():
     assert grading.approval_problems() == []
-    # Only the Sol batch twins of Astra runs book their solve on a basis of their own.
+    # Only the Sol batch twins of the two Astra models' runs book their solve on a basis of their own.
+    own = {controls.ASTRA_MODEL: controls.BASIS_ASTRA_LIST_20261216,
+           controls.ASTRA62_MODEL: controls.BASIS_ASTRA62_LIST_20261222}
     for approval in grading.APPROVALS:
-        astra = (approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH
-                 and controls.RUNS[approval.experiment_id].model == controls.ASTRA_MODEL)
-        assert approval.solve_booking_basis == (controls.BASIS_ASTRA_LIST_20261216 if astra else None), (
-            approval.experiment_id)
+        model = (controls.RUNS[approval.experiment_id].model
+                 if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH else None)
+        assert approval.solve_booking_basis == own.get(model), approval.experiment_id
     assert grading.NAME_BUDGET_CHARACTERS == 36
     # check_grade_writers finds a pair's grades by its raw config name.
     assert all(step8._config_name_slug(approval.config_name) == approval.config_name

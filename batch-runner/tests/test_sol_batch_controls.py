@@ -261,8 +261,10 @@ def _assert_refused_untouched(tmp_path, capsys, codex_settings, experiment_id, c
     ("gpt-6-astra", "sol_batch_unregistered_experiment"),
     ("GPT-6-Astra", "sol_batch_unregistered_experiment"),
     (" gpt-6-astra-2026-09-03", "sol_batch_unregistered_experiment"),
+    ("gpt-6.2-astra", "sol_batch_unregistered_experiment"),
+    ("GPT-6.2-Astra-2026-11-17 ", "sol_batch_unregistered_experiment"),
     # No profile at all, and not exactly the legacy gpt-5.4.
-    ("gpt-6.2-astra", "sol_batch_unregistered_model"),
+    ("gpt-6.3-astra", "sol_batch_unregistered_model"),
     ("gpt-5.4-mini", "sol_batch_unregistered_model"),
     ("gpt-5.4-pro", "sol_batch_unregistered_model"),
     ("gpt-5.4-2026-03-05", "sol_batch_unregistered_model"),
@@ -291,7 +293,9 @@ def test_the_legacy_carve_out_is_exactly_gpt_5_4(tmp_path, capsys):
 def test_profile_for_model_matches_by_prefix_only():
     assert controls.profile_for_model("gpt-5.6-sol-2026-07-09") is controls.SOL_PROFILE
     assert controls.profile_for_model(" GPT-6-Astra ") is controls.ASTRA_PROFILE
-    for model in ("gpt-6.2-astra", "gpt-5.4", "xgpt-6-astra", None, 7):
+    # Neither Astra slug is a prefix of the other.
+    assert controls.profile_for_model("gpt-6.2-astra-2026-11-17") is controls.ASTRA62_PROFILE
+    for model in ("gpt-6.3-astra", "gpt-5.4", "xgpt-6-astra", None, 7):
         assert controls.profile_for_model(model) is None, model
 
 
@@ -308,9 +312,10 @@ def test_the_sol_profile_is_todays_constants():
     assert {run.attempt_reserve_usd for run in controls.RUNS.values()
             if run.approval is not None and run.booking_basis == controls.BASIS_LIST_LONG} == {Decimal("51")}
     for run in controls.RUNS.values():
-        # Sol's runs, PR-C's two Astra runs (both approved 2026-12-18) and P2b's (approved 2026-12-19).
-        assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id else controls.SOL_MODEL), (
-            run.experiment_id)
+        # The run's name says which model it solves on.
+        assert run.model == (controls.ASTRA_MODEL if "_astra_" in run.experiment_id
+                             else controls.ASTRA62_MODEL if "_a62_" in run.experiment_id
+                             else controls.SOL_MODEL), run.experiment_id
         if run.approval is not None:
             # Each approved run registers its own profile's basis reserve; the audio sample's
             # preprocessing calls are admitted pass by pass (admit_preprocessing), not reserved here.
@@ -327,17 +332,20 @@ def test_the_sol_profile_is_todays_constants():
     assert astra.bundled_window is None
     assert set(astra.solve_bases) == {controls.BASIS_ASTRA_LIST_20261216}
     assert astra.judge_basis == controls.BASIS_TENANT_20261126
-    assert dict(controls.PROFILES) == {controls.SOL_MODEL: sol, controls.ASTRA_MODEL: astra}
+    # gpt-6.2-astra's profile: test_astra62_batch_profile.py.
+    assert dict(controls.PROFILES) == {controls.SOL_MODEL: sol, controls.ASTRA_MODEL: astra,
+                                       controls.ASTRA62_MODEL: controls.ASTRA62_PROFILE}
 
 
 @pytest.mark.parametrize("model, basis, declared", [
     (controls.SOL_MODEL, controls.BASIS_LIST_LONG, ("7.20", "29.385", "51", None)),
     (controls.SOL_MODEL, controls.BASIS_TENANT_20261126, ("3.024", "29.385", "30", "30")),
     (controls.ASTRA_MODEL, controls.BASIS_ASTRA_LIST_20261216, ("7.56", "59.6925", "60", "60")),
+    (controls.ASTRA62_MODEL, controls.BASIS_ASTRA62_LIST_20261222, ("6.048", "47.754", "48", "48")),
 ])
 def test_every_profile_declares_what_its_rates_compute(model, basis, declared):
     profile = controls.PROFILES[model]
-    assert set(controls.PROFILES) == {controls.SOL_MODEL, controls.ASTRA_MODEL}
+    assert set(controls.PROFILES) == {controls.SOL_MODEL, controls.ASTRA_MODEL, controls.ASTRA62_MODEL}
     solve = profile.solve_bases[basis]
     assert (solve.refused_request_usd, solve.in_flight_max_usd, solve.attempt_reserve_usd,
             solve.sub_agent_usd_per_thread) == tuple(None if value is None else Decimal(value) for value in declared)
@@ -356,9 +364,9 @@ def test_an_in_flight_window_that_is_not_a_positive_int_refuses(window):
 
 def test_the_registry_names_a_model_without_a_profile_and_a_basis_its_profile_does_not_book(monkeypatch):
     exp036 = _exp036()
-    run = dataclasses.replace(exp036, model="gpt-6.2-astra")
+    run = dataclasses.replace(exp036, model="gpt-6.3-astra")
     assert controls.registry_problems({run.experiment_id: run}) == [
-        "exp036_sol_fixed5: model must be one of ['gpt-5.6-sol', 'gpt-6-astra']"]
+        "exp036_sol_fixed5: model must be one of ['gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.2-astra']"]
     run = dataclasses.replace(exp036, booking_basis=controls.BASIS_ASTRA_LIST_20261216)
     assert controls.registry_problems({run.experiment_id: run}) == [
         "exp036_sol_fixed5: gpt-5.6-sol does not book on astra_list_20261216"]
