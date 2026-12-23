@@ -16,10 +16,14 @@ import { useReport, HF_BASE } from '../hooks/useReports'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useTheme } from '../contexts/ThemeContext'
 import ScopeBadge from '../components/ScopeBadge'
+import ComposedReading from '../components/ComposedReading'
 import { useExperimentPrompt } from '../hooks/useExperimentPrompt'
-import { useGrades, GradeResult } from '../hooks/useGrades'
+import { useGrades, GradeResult, TaskGrade } from '../hooks/useGrades'
 import type { CompositeGrade } from '../hooks/useGrades'
 import {
+  bookedText,
+  causeMeanings,
+  comparisonView,
   composedRunLabels,
   deliverableBase,
   isComposedReport,
@@ -71,6 +75,7 @@ import {
   summaryTotalCell,
 } from '../lib/cost'
 import { fmtScore } from '../lib/format'
+import { formatTaskScorePct } from '../data/scoreBands'
 import { getJournalLinksForExperiment } from '../data/journalLinks'
 import { relatedNoteLensLabels, relatedNoteTitle } from '../data/relatedNoteLabels'
 
@@ -127,6 +132,11 @@ function qaColor(score: number | null) {
   if (score >= 7) return '#10b981'
   if (score >= 5) return '#f59e0b'
   return '#ef4444'
+}
+
+/** The judge's score for one task, "not judged" when its grade holds none, or null while the run has no grade for it. */
+function taskGradeText(grade: TaskGrade | undefined): string | null {
+  return grade ? formatTaskScorePct(grade) ?? 'not judged' : null
 }
 
 function formatDuration(ms: number | null | undefined) {
@@ -252,6 +262,7 @@ function ExperimentDetail() {
     }
     return { receipts, attempted }
   }, [gradeRow])
+  const gradedTasks = useMemo(() => new Map((gradeRow?.tasks ?? []).map((t) => [t.task_id, t])), [gradeRow])
   const problemSolvingSummary = report?.cost_summary?.problem_solving_cost ?? null
   const gradingSummary = gradeRow?.cost_summary?.grading_cost ?? null
 
@@ -363,7 +374,8 @@ function ExperimentDetail() {
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex-1">
-            <div className="flex items-center gap-3">
+            {/* On a phone the model, the mode and the badge do not fit one line beside the buttons. */}
+            <div className="flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-1">
               <h1 className="text-lg font-bold text-dash-heading">{report.short_id}</h1>
               <span className="text-xs font-mono bg-dash-card-hover px-2 py-0.5 rounded text-dash-text">
                 {meta?.model}
@@ -377,7 +389,10 @@ function ExperimentDetail() {
               </span>
               {meta?.report_scope && <ScopeBadge scope={resolvedScope} />}
             </div>
-            <p className="text-xs text-dash-text-muted mt-0.5 truncate max-w-[150px] md:max-w-none">{meta?.experiment_name}</p>
+            {/* A composed entry's name lists its runs, so it wraps: on one line it made the page wider than the screen. */}
+            <p className={`text-xs text-dash-text-muted mt-0.5 truncate max-w-[150px] md:max-w-none${composed ? ' md:whitespace-normal' : ''}`}>
+              {meta?.experiment_name}
+            </p>
             {expDescription && (
               <p className="text-[11px] text-dash-text-faint mt-0.5 max-w-[600px] leading-relaxed hidden md:block">{expDescription}</p>
             )}
@@ -390,7 +405,7 @@ function ExperimentDetail() {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden md:inline-flex"
+              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden lg:inline-flex"
               title={link.title}
             >
               {link.label}
@@ -1312,6 +1327,7 @@ function ExperimentDetail() {
                     'grading_cost',
                     { ran: gradingCosts.attempted.has(task.task_id) },
                   )
+                  const gradeText = taskGradeText(gradedTasks.get(task.task_id))
                   return (
                   <tr
                     key={task.task_id}
@@ -1345,10 +1361,14 @@ function ExperimentDetail() {
                         <span className="text-dash-text-faint">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
-                        pending
-                      </span>
+                    <td className="px-3 py-2 text-right whitespace-nowrap" data-task-grade={task.task_id}>
+                      {gradeText ? (
+                        <span className="font-mono text-dash-text">{gradeText}</span>
+                      ) : (
+                        <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
+                          pending
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-dash-text-muted">
                       {task.latency_ms ? `${(task.latency_ms / 1000).toFixed(1)}s` : '—'}
@@ -1392,6 +1412,7 @@ function ExperimentDetail() {
               deliverablesOnHub={deliverablesAreOnHub(meta)}
               gradingCost={gradingCosts.receipts.get(selectedTask.task_id) ?? null}
               gradingRan={gradingCosts.attempted.has(selectedTask.task_id)}
+              gradeText={taskGradeText(gradedTasks.get(selectedTask.task_id))}
               onClose={() => setSelectedTask(null)}
             />
           )}
@@ -1405,10 +1426,11 @@ function ExperimentDetail() {
  * What a composed report was read from, and on which rows each figure stands.
  *
  * Every number comes from the payload (`meta.parts`, `meta.composition`) or
- * from the composed grade card; nothing here is a constant. No booked (ledger)
- * amount: the parts were booked on two bases, and amounts on different bases
- * are not added anywhere on this page. The readout holds them, per basis. The
- * cost card below shows usage receipts only, which are not booked amounts.
+ * from the composed grade card; nothing here is a constant. The parts were
+ * booked on two bases, and amounts on different bases are not added anywhere
+ * on this page: an entry whose payload carries them (`composed-report-v2`)
+ * shows each beside its basis, and exp042's stay in its readout. The cost card
+ * below shows usage receipts only, which are not booked amounts.
  */
 function ComposedEntryPanel({
   meta,
@@ -1431,7 +1453,9 @@ function ComposedEntryPanel({
     .map((p) => `${shortPartId(p.experiment_id)} ${p.rows_superseded}`)
     .join(' · ')
   const causes = countsText(composition.retry_replaces.map((r) => r.replaced_cause))
+  const meanings = causeMeanings(composition.retry_replaces)
   const readout = readoutUrl(meta)
+  const booked = bookedText(meta)
   const imageOf = new Map(parts.map((p) => [p.experiment_id, p.runner_image]))
   const environmentNotes = parts
     .filter((p) => p.role === 'retry')
@@ -1459,6 +1483,11 @@ function ComposedEntryPanel({
         </p>
       </div>
       <div className="p-4 space-y-3 text-xs">
+        <ComposedReading
+          meta={meta}
+          className="text-dash-text"
+          linkClassName="text-emerald-500 hover:text-emerald-400 underline"
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-xs whitespace-nowrap" data-testid="composition-parts">
             <thead>
@@ -1529,6 +1558,7 @@ function ComposedEntryPanel({
           )}
           <p className="text-[11px] text-dash-text-secondary">The with-retry figures are this entry's headline.</p>
         </div>
+        <ComposedComparisonTable meta={meta} />
         <div data-testid="composition-superseded" className="text-dash-text-secondary leading-relaxed">
           <p>
             {composition.superseded_attempt_rows} superseded first attempt{composition.superseded_attempt_rows === 1 ? '' : 's'} ({supersededByPart}),
@@ -1536,6 +1566,17 @@ function ComposedEntryPanel({
             {composition.attempt_rows} attempt rows in the cost card below include the receipts for these{' '}
             {composition.superseded_attempt_rows} row{composition.superseded_attempt_rows === 1 ? '' : 's'}.
           </p>
+          {meanings.length > 0 && (
+            <p className="mt-1 text-[11px] text-dash-text-muted" data-testid="composition-cause-meanings">
+              {meanings.map(({ code, meaning }, i) => (
+                <span key={code}>
+                  {i > 0 && '; '}
+                  <span className="font-mono">{code}</span>: {meaning}
+                </span>
+              ))}
+              .
+            </p>
+          )}
           <details className="mt-1">
             <summary className="cursor-pointer text-[11px] text-dash-text-muted">{composition.retry_replaces.length} superseded task{composition.retry_replaces.length === 1 ? '' : 's'}</summary>
             <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-dash-text-muted">
@@ -1548,11 +1589,18 @@ function ComposedEntryPanel({
           </details>
         </div>
         <p data-testid="composition-money" className="text-dash-text-secondary leading-relaxed">
-          Booked amounts are on two bases, so this page does not add them:{' '}
-          {Object.entries(composition.booking_bases)
-            .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
-            .join(', ')}
-          . A booked amount keeps a run within its approval limit; it is not a bill. The amounts per basis are in the{' '}
+          {booked ? (
+            <>Booked by the {parts.length} runs, on two bases, so this page does not add them: {booked}</>
+          ) : (
+            <>
+              Booked amounts are on two bases, so this page does not add them:{' '}
+              {Object.entries(composition.booking_bases)
+                .map(([basis, ids]) => `${basis} — ${ids.map(shortPartId).join('·')}`)
+                .join(', ')}
+            </>
+          )}
+          . A booked amount keeps a run within its approval limit; it is not a bill. The amounts per{' '}
+          {booked ? 'run' : 'basis'} are in the{' '}
           {readout ? (
             <a
               data-testid="composition-readout-link"
@@ -1589,6 +1637,67 @@ function ComposedEntryPanel({
         </p>
       </div>
     </motion.section>
+  )
+}
+
+/**
+ * A composed entry beside another one on the same tasks: both ways of counting,
+ * then the tasks judged for both, with the pre-registered statistic in words.
+ * The entry it is set beside is a link, never a rank. Nothing for exp042.
+ */
+function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
+  const view = comparisonView(meta)
+  if (!view) return null
+  const other = `${view.otherModel} (${view.otherShortId})`
+  return (
+    <div className="space-y-1.5" data-testid="composition-comparison">
+      <p className="text-dash-text">
+        Beside{' '}
+        <Link to={`/experiments/${view.otherShortId}`} className="text-emerald-500 hover:text-emerald-400 underline">
+          {view.otherShortId}
+        </Link>
+        , {view.otherModel} on the same tasks. Each entry's retry is counted, and differences are taken before rounding.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="text-xs">
+          <thead>
+            <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+              <th className="py-1.5 pr-6 text-left">Average score over</th>
+              <th className="py-1.5 pr-6 text-right normal-case">{meta.model}</th>
+              <th className="py-1.5 pr-6 text-right normal-case">{other}</th>
+              <th className="py-1.5 text-right">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.rows.map((row) => (
+              <tr key={row.id} className="border-b border-dash-border-subtle last:border-0" data-comparison-row={row.id}>
+                <td className="py-1.5 pr-6 text-dash-text-secondary">{row.label}</td>
+                <td className="py-1.5 pr-6 text-right font-mono text-dash-text">{row.mine}</td>
+                <td className="py-1.5 pr-6 text-right font-mono text-dash-text">{row.other}</td>
+                <td
+                  className="py-1.5 text-right font-mono text-dash-text"
+                  title={row.id === 'judged-only' ? 'Not given: the two averages are over different tasks.' : undefined}
+                >
+                  {row.difference}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-dash-text-secondary leading-relaxed" data-testid="composition-statistic">
+        {view.statistic}{' '}
+        <a
+          href={view.ruleHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-emerald-500 hover:text-emerald-400 underline"
+        >
+          How it is computed
+        </a>
+      </p>
+      <p className="text-[11px] text-dash-text-muted leading-relaxed">{view.firstAttempts} {view.caveats}</p>
+    </div>
   )
 }
 
@@ -1790,6 +1899,7 @@ function TaskDetailModal({
   deliverablesOnHub,
   gradingCost,
   gradingRan,
+  gradeText,
   onClose,
 }: {
   task: TaskResult
@@ -1800,6 +1910,8 @@ function TaskDetailModal({
   deliverablesOnHub: boolean
   gradingCost: CostReceipt | null
   gradingRan: boolean
+  /** See `taskGradeText`. */
+  gradeText: string | null
   onClose: () => void
 }) {
   const [showPrompt, setShowPrompt] = useState(false)
@@ -2133,10 +2245,16 @@ function TaskDetailModal({
               </div>
             </div>
             {/* External Grade — shows "Awaiting Grade" when null */}
-            <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center">
+            <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center" data-testid="external-grade">
               <div className="text-[10px] text-dash-text-muted uppercase mb-1">External Grade</div>
-              <div className="text-2xl font-bold text-dash-text-faint">—</div>
-              <div className="text-[10px] text-amber-400/60 mt-0.5">⏳ Awaiting Grade</div>
+              {gradeText ? (
+                <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-dash-text-faint">—</div>
+                  <div className="text-[10px] text-amber-400/60 mt-0.5">⏳ Awaiting Grade</div>
+                </>
+              )}
             </div>
           </div>
 

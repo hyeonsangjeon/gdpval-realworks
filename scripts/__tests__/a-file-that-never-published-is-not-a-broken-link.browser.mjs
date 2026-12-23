@@ -33,6 +33,9 @@
  * composed entry is the real built exp042 payload and grade card, read from
  * `public/generated/`; every request to HuggingFace is recorded and aborted, and
  * the run asserts none was made. No model is called.
+ *
+ * A made-up `composed-report-v2` entry follows, served the same way: the notes,
+ * the comparison and the booked amounts its reader needs are on both its pages.
  */
 
 import assert from 'node:assert/strict'
@@ -41,6 +44,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { V2_BLOCKS, V2_ID, V2_SHORT_ID, asV2 } from './fixtures/composed_report_v2.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -292,6 +296,18 @@ async function composedEntry(browser, base) {
       await page.locator('[data-testid="composition-readout-link"]').getAttribute('href'),
       READOUT_URL,
     )
+    // exp042 was published before a payload carried reading notes, a comparison or booked amounts.
+    for (const id of ['composed-reading', 'composition-comparison']) {
+      assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 0, `exp042 shows ${id}`)
+    }
+    assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
+    // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop; on a phone the
+    // model, the mode and the badge did.
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 1000 })
+      const [wide, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
+      assert.ok(wide <= screen, `at ${width} px the page is ${wide} px wide`)
+    }
     // The date and duration are a range and a sum over four runs, said so.
     const runTime = await page.locator('[data-testid="header-run-time"]').innerText()
     assert.ok(runTime.includes('2026-11-10 – 2026-11-27'), `header date is not the parts' range: ${runTime}`)
@@ -301,6 +317,8 @@ async function composedEntry(browser, base) {
     const superseded = await page.locator('[data-testid="composition-superseded"]').innerText()
     assert.ok(superseded.includes('stay in the parent runs and the readout'), superseded)
     assert.ok(superseded.includes('receipts for these 10 rows'), superseded)
+    // The codes beside them are the readout's own words, so the page says what each one means.
+    assert.ok(superseded.includes('unclassified_failure: the run recorded no cause, and its job log names a fault on the Azure side'), superseded)
     const costNote = await page.locator('[data-testid="cost-composed-note"]').innerText()
     assert.ok(costNote.includes('230'), 'the cost note does not count the 230 attempt rows')
     // The card's own counts are attempt rows too: 230 of them on a 220-task entry, never 230 tasks.
@@ -311,6 +329,14 @@ async function composedEntry(browser, base) {
       await page.locator('[data-testid="composition-grade-link"]').count(),
       parts.length,
     )
+
+    // The Grade column holds the card's own score for each task, and no judged entry says "pending".
+    const gradeOf = (task) => (task.avg_score == null ? 'not judged'
+      : typeof task.pct_exact === 'number' ? `${task.pct_exact.toFixed(1)}%` : `${(task.avg_score * 100).toFixed(0)}%`)
+    const gradeColumn = await page.locator('[data-task-grade]')
+      .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.textContent.trim()]))
+    assert.deepEqual(gradeColumn.sort(), composite.tasks.map((task) => [task.task_id, gradeOf(task)]).sort())
+    assert.equal(gradeColumn.filter(([, text]) => text === 'not judged').length, 7)
 
     // 2. One task with files from each part: every link into that part's dataset.
     let modalChecked = false
@@ -330,6 +356,8 @@ async function composedEntry(browser, base) {
         `${part.experiment_id}: file links`,
       )
       assert.equal(await page.locator('[data-testid="deliverables-not-published"]').count(), 0)
+      const external = await page.locator('[data-testid="external-grade"]').innerText()
+      assert.ok(external.includes(gradeOf(composite.tasks.find((task) => task.task_id === row.task_id))), external)
       const partLine = await page.locator('[data-testid="task-part"]').innerText()
       assert.ok(partLine.includes(part.experiment_id), `${row.task_id}: the modal does not name its part`)
       assert.ok(partLine.includes(part.revision.slice(0, 8)), `${row.task_id}: the modal does not name the revision`)
@@ -413,13 +441,15 @@ async function composedEntry(browser, base) {
     // 5. The Trends and Execution Errors tabs: four runs, not one.
     await page.goto(`${base}/`)
     await page.getByRole('button', { name: /Trends/ }).first().click()
-    const trendDuration = await page.locator('[data-testid="trend-composed-duration"]').innerText()
+    // exp042's own rows: another composed entry may stand beside it.
+    const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
+      .locator('[data-testid="trend-composed-duration"]').innerText()
     assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
-    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]').innerText()
+    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
     await assertNoHangul(page, '/ Trends tab')
     await page.getByRole('button', { name: /Execution Errors/ }).first().click()
-    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]').innerText()
+    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
     await assertNoHangul(page, '/ Execution Errors tab')
 
@@ -429,6 +459,75 @@ async function composedEntry(browser, base) {
     await context.close()
   }
   console.log('✓ a composed entry links each file to the run that holds it')
+}
+
+// ── A made-up v2 entry: what its reader needs, on both its pages ───────────
+
+async function readingEntry(browser, base, reportsIndex) {
+  const card = await readGenerated('grades', `${COMPOSED_ID}.json`)
+  Object.assign(card, { id: V2_ID, experiment_id: V2_ID, label: 'A made-up entry' })
+  const report = asV2(await readGenerated('reports', `${COMPOSED_SHORT_ID}.json`))
+  const index = structuredClone(reportsIndex)
+  index.reports.push(asV2(index.reports.find((entry) => entry.short_id === COMPOSED_SHORT_ID)))
+
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', locale: 'ko-KR' })
+  await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
+  await context.route('https://huggingface.co/**', (route) => route.abort())
+  await context.route(REPORTS_INDEX_GLOB, (route) => route.fulfill({ json: index }))
+  await context.route(GRADES_GLOB, (route) => route.fulfill({ json: [card] }))
+  await context.route(`**/generated/reports/${V2_SHORT_ID}.json*`, (route) => route.fulfill({ json: report }))
+  await context.route(`**/generated/grades/${V2_ID}.json*`, (route) => route.fulfill({ json: card }))
+  const page = await context.newPage()
+  const errors = []
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+
+  const notesOn = async (where) => {
+    const notes = page.locator('[data-testid="composed-reading"] li')
+    await notes.first().waitFor()
+    assert.deepEqual(
+      await notes.evaluateAll((nodes) => nodes.map((node) => node.dataset.readingNote)),
+      ['runs', 'judge', 'listening', 'served-model'],
+      where,
+    )
+    const heard = await page.locator('[data-reading-note="listening"]').innerText()
+    for (const task of V2_BLOCKS.listening.tasks) assert.ok(heard.includes(task.task_id.slice(0, 8)), `${where}: ${heard}`)
+    assert.ok(await page.locator('[data-reading-note="listening"] a').getAttribute('href')
+      .then((href) => href.endsWith(V2_BLOCKS.listening.evidence)), `${where}: the evidence is not linked`)
+    await assertNoHangul(page, where)
+  }
+
+  try {
+    // 1. The experiment page: the notes, the comparison, the amounts per basis.
+    await page.goto(`${base}/experiments/${V2_SHORT_ID}`)
+    await notesOn(`/experiments/${V2_SHORT_ID}`)
+    const rows = await page.locator('[data-comparison-row]')
+      .evaluateAll((nodes) => nodes.map((node) => [...node.children].map((cell) => cell.textContent.trim())))
+    assert.deepEqual(rows, [
+      ['All tasks, unjudged ones as 0', '75.33', '83.71', '-8.37'],
+      ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
+      ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
+    ])
+    const statistic = await page.locator('[data-testid="composition-statistic"]').innerText()
+    assert.ok(statistic.includes('lower bound of -6.01'), statistic)
+    const beside = await page.locator('[data-testid="composition-comparison"] a').first().getAttribute('href')
+    assert.ok(beside.endsWith(`/experiments/${COMPOSED_SHORT_ID}`), beside)
+    const money = await page.locator('[data-testid="composition-money"]').innerText()
+    for (const piece of [
+      'solving USD 1,234.50 on made_up_list_prices', 'judging USD 67.80 on made_up_observed_prices', 'it is not a bill',
+    ]) assert.ok(money.includes(piece), money)
+    assert.equal(money.includes('1,302.30'), false, `the page adds two bases: ${money}`)
+
+    // 2. The grade page: the same notes, and where the rest is.
+    await page.goto(`${base}/grades/${V2_ID}`)
+    await notesOn(`/grades/${V2_ID}`)
+    const rest = await page.locator('[data-testid="grade-composition-experiment"]').getAttribute('href')
+    assert.ok(rest.endsWith(`/experiments/${V2_SHORT_ID}`), rest)
+    assert.deepEqual(errors, [], 'the made-up entry logged errors')
+  } finally {
+    await context.close()
+  }
+  console.log('✓ a composed entry says how to read it, on both its pages')
 }
 
 // ── Run ─────────────────────────────────────────────────────────────────────
@@ -523,6 +622,7 @@ async function main() {
     console.log('✓ a file that never published is not a broken link')
 
     await composedEntry(browser, base)
+    await readingEntry(browser, base, reportsIndex)
   } finally {
     await context.close()
     await browser.close()

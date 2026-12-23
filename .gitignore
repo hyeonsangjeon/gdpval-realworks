@@ -367,6 +367,8 @@ batch-runner/results/*/report/report_data.json
 # scripts/compose_sol220_report.py rebuilds it byte for byte from their
 # self_report.json copies under batch-runner/docs/run_records/sol220_readout_20261128/self_reports/.
 !batch-runner/results/exp042_sol_full220/report/report_data.json
+# exp059, gpt-6-astra's 220, is built the same way by scripts/compose_full220.py.
+!batch-runner/results/exp059_astra_full220/report/report_data.json
 
 # step3 intermediate artifacts — CI 산출물, git 불필요 (report/report.md는 유지)
 batch-runner/results/*/*.json

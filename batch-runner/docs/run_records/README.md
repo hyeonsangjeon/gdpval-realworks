@@ -58,6 +58,10 @@ Error: 1 of 28 report(s) could not be loaded:
 **exp042는 Sol 220 구성 항목이 씁니다.** 이 번호로 실험 YAML, 채점 설정, `results/` 폴더를 새로 만들지 마세요
 (`batch-runner/tests/test_exp042_is_a_composition_not_a_run.py`가 막습니다).
 
+**exp059 is reserved the same way**, for gpt-6-astra's 220 tasks (`exp059_astra_full220`, built by
+`scripts/compose_full220.py` once its last runs are graded). `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py`
+holds it.
+
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.
 

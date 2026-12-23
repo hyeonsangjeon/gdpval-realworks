@@ -329,8 +329,8 @@ const SOL_STAGE_PARTS = [
 const SOL_COMPOSED = 'exp042_sol_full220'
 
 test('the four Sol stage cards are parts of exp042, hidden by a list of their own', () => {
-  assert.equal(COMPOSED_PART_GRADE_IDS.size, 4)
-  assert.deepEqual([...COMPOSED_PART_GRADE_IDS.keys()], SOL_STAGE_PARTS)
+  const parts = [...COMPOSED_PART_GRADE_IDS].filter(([, owner]) => owner === SOL_COMPOSED).map(([id]) => id)
+  assert.deepEqual(parts, SOL_STAGE_PARTS)
   for (const id of SOL_STAGE_PARTS) {
     assert.equal(COMPOSED_PART_GRADE_IDS.get(id), SOL_COMPOSED)
     assert.equal(isComposedPartGradeId(id), true)
