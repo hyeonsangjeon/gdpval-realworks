@@ -45,9 +45,10 @@
     --dash-chart-tick: 220 9% 54%;
 
     /*
-     * Chart colours – light. One meaning each, in every note, and checked on the
-     * page colour by scripts/__tests__/chart-colours.test.mjs: any two of the
-     * first six can stand side by side, also for a colour-blind reader.
+     * Chart colours – light. One meaning each, in every note, as
+     * src/components/notes/charts/view.ts says, and checked on the page colour
+     * by scripts/__tests__/chart-colours.test.mjs: any two of the first six can
+     * stand side by side, also for a colour-blind reader.
      */
     --chart-success: #189a78;
     --chart-failed: #c27803;
@@ -57,6 +58,8 @@
     --chart-c: #025884;
     --chart-none: #8a919e;
     --chart-context: #aab0bb;
+    --chart-context-strong: #6b7382;
+    --chart-ink: #1c212b;
     --chart-on-success: #0b0b0b;
     --chart-on-failed: #0b0b0b;
     --chart-on-error: #ffffff;
@@ -64,8 +67,11 @@
     --chart-on-b: #ffffff;
     --chart-on-c: #ffffff;
     --chart-on-less: #ffffff;
+    --chart-on-less-2: #0b0b0b;
     --chart-on-more: #ffffff;
     --chart-on-context: #0b0b0b;
+    --chart-on-context-strong: #ffffff;
+    --chart-on-ink: #ffffff;
     /* How much: from near nothing to most. */
     --chart-seq-0: #ddebfe;
     --chart-seq-1: #b9d5fe;
@@ -139,6 +145,8 @@
       --chart-c: #2fafba;
       --chart-none: #6d6d85;
       --chart-context: #4a4a60;
+      --chart-context-strong: #8f8fa6;
+      --chart-ink: #ececf2;
       --chart-on-success: #ffffff;
       --chart-on-failed: #0b0b0b;
       --chart-on-error: #ffffff;
@@ -146,8 +154,11 @@
       --chart-on-b: #0b0b0b;
       --chart-on-c: #0b0b0b;
       --chart-on-less: #0b0b0b;
+      --chart-on-less-2: #ffffff;
       --chart-on-more: #0b0b0b;
-    --chart-on-context: #ffffff;
+      --chart-on-context: #ffffff;
+      --chart-on-context-strong: #0b0b0b;
+      --chart-on-ink: #0b0b0b;
       --chart-seq-0: #0f1f37;
       --chart-seq-1: #123260;
       --chart-seq-2: #184687;
@@ -261,6 +272,12 @@
   .chart-no-print {
     display: none !important;
   }
+  /* The choice a chart stands at is said, not offered. */
+  [data-chart-control] label {
+    border: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+  }
   [data-note-chart] {
     break-inside: avoid;
   }
@@ -269,6 +286,42 @@
   .chart-hatch {
     display: inline;
   }
+}
+/* The scale a reader moves a chart along: thin, in the colour of the text, with a handle a finger can hold. */
+.chart-slide {
+  appearance: none;
+  background: transparent;
+}
+.chart-slide::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: hsl(var(--dash-border-active));
+}
+.chart-slide::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: hsl(var(--dash-border-active));
+}
+.chart-slide::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8.5px;
+  border: 3px solid hsl(var(--dash-page));
+  border-radius: 50%;
+  background: var(--chart-ink);
+}
+.chart-slide::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid hsl(var(--dash-page));
+  border-radius: 50%;
+  background: var(--chart-ink);
+}
+.chart-slide:focus-visible {
+  outline: 2px solid hsl(var(--dash-heading));
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .chart-amount-0, .chart-amount-1, .chart-amount-2, .chart-amount-3, .chart-amount-4 { fill: var(--chart-ink-dark); }
 .chart-amount-5, .chart-amount-6 { fill: var(--chart-ink-light); }

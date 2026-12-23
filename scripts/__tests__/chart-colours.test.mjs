@@ -39,6 +39,9 @@ const apart = (one, other, eye) => 100 * Math.hypot(...oklab(seen(one, eye)).map
 
 const MEANINGS = ['success', 'failed', 'error', 'a', 'b', 'c']
 const PAGES = ['page', 'surface', 'card']
+/** What a large area of a colour looks like at `SOFT` strength on the page. */
+const SOFT = Number((await readFile(new URL('../../src/components/notes/charts/view.ts', import.meta.url), 'utf8')).match(/export const SOFT = ([\d.]+)/)[1])
+const softOn = (colour, page) => colour.map((value, at) => value * SOFT + page[at] * (1 - SOFT))
 
 test('any two meanings can stand side by side, for every reader, in both themes', () => {
   for (const [name, colours] of Object.entries(THEMES)) for (const [index, one] of MEANINGS.entries()) {
@@ -54,6 +57,7 @@ test('any two meanings can stand side by side, for every reader, in both themes'
 test('a number in a mark can be read on it', () => {
   for (const [name, colours] of Object.entries(THEMES)) {
     for (const role of [...MEANINGS, 'context']) assert.ok(contrast(colours[`chart-on-${role}`], colours[`chart-${role}`]) >= 4.5, `${name}: on ${role}`)
+    for (const role of ['less-2', 'context-strong', 'ink']) assert.ok(contrast(colours[`chart-on-${role}`], colours[`chart-${role}`]) >= 4.5, `${name}: on ${role} is ${contrast(colours[`chart-on-${role}`], colours[`chart-${role}`]).toFixed(2)}`)
     for (const [role, step] of [['less', 'less-3'], ['more', 'more-3']]) assert.ok(contrast(colours[`chart-on-${role}`], colours[`chart-${step}`]) >= 4.5, `${name}: on ${role}`)
     const dark = [0.043, 0.043, 0.043]
     for (let step = 0; step < 7; step += 1) {
@@ -74,8 +78,30 @@ test('more is always further from the page, and less and more are told apart', (
   }
 })
 
+test('a large area at `SOFT` strength is still seen, still told apart, and can carry a number in the colour of the text', () => {
+  for (const [name, colours] of Object.entries(THEMES)) {
+    const soft = Object.fromEntries([...MEANINGS, 'context'].map((role) => [role, softOn(colours[`chart-${role}`], colours.page)]))
+    for (const role of MEANINGS) {
+      assert.ok(contrast(colours.heading, soft[role]) >= 4.5, `${name}: a number on soft ${role} is ${contrast(colours.heading, soft[role]).toFixed(2)}`)
+      assert.ok(apart(soft[role], colours.page, 'all') >= 8, `${name}: soft ${role} is ${apart(soft[role], colours.page, 'all').toFixed(1)} from the page`)
+    }
+    // Success is the one that is drawn like this most, beside the other two at full strength.
+    for (const other of ['failed', 'error']) for (const eye of Object.keys(EYES)) assert.ok(apart(soft.success, colours[`chart-${other}`], eye) >= 15, `${name}, ${eye}: soft success and ${other}`)
+  }
+})
+
+test('the quiet shades step up from the page to the text, and are taken for none of the meanings', () => {
+  for (const [name, colours] of Object.entries(THEMES)) {
+    const away = (token) => contrast(colours[token], colours.page)
+    assert.ok(away('chart-context') * 1.5 < away('chart-context-strong') && away('chart-context-strong') * 1.5 < away('chart-ink'), `${name}: ${['context', 'context-strong', 'ink'].map((role) => away(`chart-${role}`).toFixed(2))}`)
+    assert.ok(away('chart-context-strong') >= 3)
+    // By colour for everyone who sees it; without red or green the greys are close to some, so such a chart also says it with an outline, a place or a word.
+    for (const quiet of ['context', 'context-strong', 'ink']) for (const role of MEANINGS) assert.ok(apart(colours[`chart-${quiet}`], colours[`chart-${role}`], 'all') >= 10, `${name}: ${quiet} and ${role} are ${apart(colours[`chart-${quiet}`], colours[`chart-${role}`], 'all').toFixed(1)} apart`)
+  }
+})
+
 test('both themes name the same colours, and paper always gets the light ones', () => {
-  const names = (colours) => Object.keys(colours).filter((name) => /^chart-(?!ink|grid|tick)/.test(name)).sort()
+  const names = (colours) => Object.keys(colours).filter((name) => /^chart-(?!ink-|grid|tick)/.test(name)).sort()
   assert.deepEqual(names(THEMES.dark), names(THEMES.light))
   assert.match(css, /@media screen \{\s+\.dark \{/)
 })

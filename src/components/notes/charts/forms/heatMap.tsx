@@ -1,8 +1,17 @@
 import { sum } from 'd3-array'
-import { PHONE, amount, paint, paintAmount, say, textWidth, type ChartView } from '../view'
-import { GAP, TEXT, TICK, type MarkText } from './parts'
+import { PHONE, amount, paint, paintAmount, say, type ChartView } from '../view'
+import { GAP, TEXT, TICK, textWidth, type MarkText } from './parts'
 
-/** A grid of amounts. */
+/*
+ * A grid of amounts: the stronger a cell, the more. For states there is
+ * stateMap. The list page draws the flat twin of its blocks with it.
+ *
+ *   heatMap({
+ *     rows: industries.map((one) => one.name), columns: runs.map((run) => run.id), values: [[9, 10, null, …], …], most: 13,
+ *     kinds: runs.map((run) => ({ name: 'March', short: 'Mar' })), scale: { low: 'none', high: '{most} tasks' },
+ *     mark: { value: '{value} tasks', name: '{column} · {row}' }, tableHead: ['Industry', …],
+ *   })
+ */
 export function heatMap({ rows, columns, kinds = [], values, most, mark, scale, tableHead, rowHeight = 22 }: {
   rows: readonly string[]
   columns: readonly string[]
@@ -55,7 +64,7 @@ export function heatMap({ rows, columns, kinds = [], values, most, mark, scale, 
                 return (
                   <g key={name + x}>
                     <line x1={x} x2={x + span * cell - GAP} y1={head - 5.5} y2={head - 5.5} className="stroke-dash-border-active" />
-                    {[name, short].filter((one) => one && textWidth(one, 11) <= wide).slice(0, 1).map((one) => <text key={one} x={x} y={head - 10} className={TICK}>{one}</text>)}
+                    {[name, short].filter((one) => one && textWidth(one, TICK) <= wide).slice(0, 1).map((one) => <text key={one} x={x} y={head - 10} className={TICK}>{one}</text>)}
                   </g>
                 )
               })}

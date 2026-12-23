@@ -13,7 +13,7 @@ const good = { title: 'Won in {march}', description: 'Counted {total}.', alt: '{
 const korean = koreanCharts<Files>()({ 'demo-chart': { ...good, labels: { low: 'Too low' }, marks: { task: '{score} points' } } })
 export const english = englishCharts<typeof korean>()({
   'demo-chart': {
-    title: 'Successes in {march}', description: 'We counted {total}.', alt: '{low} tasks', caption: 'Not a grade.', labels: { low: 'Failed the self-check' }, marks: { task: '{score} points' },
+    title: 'Successes in {march}', description: 'We counted {total}.', alt: '{low} {low:task|tasks}', caption: 'Not a grade.', labels: { low: 'Failed the self-check' }, marks: { task: '{score} points' },
   },
 })
 
@@ -34,6 +34,10 @@ export const refused = [
   englishCharts<typeof korean>()({ 'demo-chart': { title: '{march}', description: '{low}', alt: '{low}', caption: '', labels: { low: '' }, marks: { task: '{score}' } } }),
   // @ts-expect-error the English says one number more than the Korean
   englishCharts<typeof korean>()({ 'demo-chart': { title: '{march}', description: '{total}', alt: '{low} of {total}', caption: '', labels: { low: '' }, marks: { task: '{score}' } } }),
+  // @ts-expect-error the English has the word for a number, but not the number
+  englishCharts<typeof korean>()({ 'demo-chart': { title: '{march}', description: '{total}', alt: 'Some {low:task|tasks}', caption: '', labels: { low: '' }, marks: { task: '{score}' } } }),
+  // @ts-expect-error the English has the word for a number the Korean does not name
+  englishCharts<typeof korean>()({ 'demo-chart': { title: '{march}', description: '{total}', alt: '{low} {total:task|tasks}', caption: '', labels: { low: '' }, marks: { task: '{score}' } } }),
   // @ts-expect-error the English types a number
   englishCharts<typeof korean>()({ 'demo-chart': { title: '{march}', description: '{total}', alt: '{low}', caption: 'Of 220.', labels: { low: '' }, marks: { task: '{score}' } } }),
 ]

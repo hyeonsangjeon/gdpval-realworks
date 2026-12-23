@@ -169,7 +169,7 @@ export async function assertOnlyTheMessage(page, message) {
   const alert = page.getByRole('alert')
   assert.match(await alert.innerText(), message)
   assert.deepEqual(await koreanOn(page), [], 'Korean on an English page')
-  for (const selector of ['[data-citation-id]', '[data-evidence-id]', '.grid.grid-cols-3.border-y', '.recharts-wrapper', 'article aside', 'svg[viewBox="0 0 1200 460"]']) {
+  for (const selector of ['[data-citation-id]', '[data-evidence-id]', '.grid.grid-cols-3.border-y', '.recharts-wrapper', '[data-note-chart]', 'article aside', 'svg[viewBox="0 0 1200 460"]']) {
     assert.equal(await page.locator(selector).count(), 0, selector)
   }
 }

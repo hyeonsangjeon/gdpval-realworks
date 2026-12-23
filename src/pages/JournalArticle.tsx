@@ -539,9 +539,10 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             </div>
           )}
 
-          {(!usesReportBenchmark || benchmarkReady) && (chartsAt(charts, 'top').length > 0
-            ? chartsAt(charts, 'top').map((chart) => <NoteChart key={chart.id} chart={chart} />)
-            : displayedChart && <NoteComparisonChart chart={displayedChart} />)}
+          {/* The one chart from before the notes had charts in their text. It stays only as long as a note has none of those. */}
+          {charts.length === 0 && displayedChart && (!usesReportBenchmark || benchmarkReady) && (
+            <NoteComparisonChart chart={displayedChart} />
+          )}
 
           <div className={isReflective ? 'space-y-20 md:space-y-28' : 'space-y-16 md:space-y-20'}>
             {displayedSections.map((section, sectionIndex) => (
@@ -565,19 +566,19 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 <div className={isReflective ? 'space-y-7 md:space-y-8' : 'space-y-5'}>
                   {section.paragraphs.map((paragraph, paragraphIndex) => (
                     <Fragment key={paragraphIndex}>
-                    <p
-                      className={isReflective
-                        ? `max-w-[700px] text-[16px]/[2.05] md:text-[17px]/[2.05] text-pretty break-keep ${paragraphIndex === 0 ? 'text-dash-heading' : 'text-dash-text'}`
-                        : 'text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text'}
-                    >
-                      <KeepTogether>{paragraph}</KeepTogether>
-                      <InlineCitations
-                        evidenceIds={section.paragraphCitations?.[paragraphIndex]}
-                        prefix={`section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`}
-                        evidenceLookup={evidenceLookup}
-                      />
-                    </p>
-                    {chartsAt(charts, sectionIndex + 1, paragraphIndex + 1).map((chart) => <NoteChart key={chart.id} chart={chart} />)}
+                      <p
+                        className={isReflective
+                          ? `max-w-[700px] text-[16px]/[2.05] md:text-[17px]/[2.05] text-pretty break-keep ${paragraphIndex === 0 ? 'text-dash-heading' : 'text-dash-text'}`
+                          : 'text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text'}
+                      >
+                        <KeepTogether>{paragraph}</KeepTogether>
+                        <InlineCitations
+                          evidenceIds={section.paragraphCitations?.[paragraphIndex]}
+                          prefix={`section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`}
+                          evidenceLookup={evidenceLookup}
+                        />
+                      </p>
+                      {chartsAt(charts, sectionIndex + 1, paragraphIndex + 1).map((chart) => <NoteChart key={chart.id} chart={chart} />)}
                     </Fragment>
                   ))}
                 </div>

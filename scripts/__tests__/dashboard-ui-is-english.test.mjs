@@ -134,6 +134,13 @@ test('no source renders Hangul outside the Korean of the notes', async () => {
     'src/components/notes/NoteHeroVisual.tsx',
     'src/components/notes/NoteComparisonChart.tsx',
     'src/components/notes/LanguageSwitch.tsx',
+    'src/components/notes/charts/NoteChart.tsx',
+    'src/components/notes/charts/ChartControl.tsx',
+    'src/components/notes/charts/forms/unitGrid.tsx',
+    'src/notes/charts/define.ts',
+    'src/notes/charts/words.ts',
+    'src/notes/charts/360-minute-experiment.ts',
+    'src/notes/en/charts/shared.ts',
     'src/notes/en/shared.ts',
     'src/notes/en/360-minute-experiment.ts',
   ]) {

@@ -188,9 +188,9 @@ test('no English file holds Korean, not even in a comment', async () => {
   const names = async (folder) => (await readdir(new URL(`../../src/notes/${folder}`, import.meta.url), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).sort()
   const [files, charts, koreanCharts] = await Promise.all(['en/', 'en/charts/', 'ko/charts/'].map(names))
   assert.deepEqual(files.filter((name) => name !== 'format.ts'), [...Object.values(NOTE_SLUGS), 'shared'].map((name) => `${name}.ts`).sort())
-  // The words of the charts: one file for each note that has some, one for the list and one for what they share.
+  // The words of the charts: one file for each note that has some, one for the list, one for its blocks and one for what they share.
   assert.deepEqual(charts, koreanCharts, 'the charts of a note are in one language only')
-  for (const name of charts) assert.ok([...Object.values(NOTE_SLUGS), 'list', 'shared'].includes(name.replace(/\.ts$/, '')), name)
+  for (const name of charts) assert.ok([...Object.values(NOTE_SLUGS), 'list', 'blocks', 'shared'].includes(name.replace(/\.ts$/, '')), name)
   for (const name of [...files, ...charts.map((chart) => `charts/${chart}`)]) assert.doesNotMatch(await readRepoFile(`src/notes/en/${name}`), HANGUL, name)
 })
 

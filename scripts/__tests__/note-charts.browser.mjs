@@ -6,20 +6,23 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
-import { assertChartsAnswer, assertTables, chartShape, drawingProblems } from './note-charts-page.mjs'
+import { assertChartsAnswer, assertControls, assertTables, chartShape, drawingProblems } from './note-charts-page.mjs'
 import { cutInTwo, koreanOn, scrollsSideways, soon } from './note-page.mjs'
 import { NOTE_SLUGS } from './note-text.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const PAGES = [...Object.values(NOTE_SLUGS).map((slug) => `/notes/${slug}`), '/notes']
-const EVERY_TASK = '[data-note-chart="list-every-task"]'
+/** A path that has an address part of its own keeps it: the language is added. */
+const PAGES = [...Object.values(NOTE_SLUGS).map((slug) => `/notes/${slug}`), '/notes', '/notes?view=timeline']
+const inLanguage = (path, language) => `${path}${path.includes('?') ? '&' : '?'}lang=${language}`
+const BLOCKS = '[data-note-chart="list-same-blocks"]'
 
 async function main() {
+  // The browser first: if there is none, nothing is left running that would keep this from ending.
+  const browser = await chromium.launch({ headless: true })
   const server = await preview({ root: ROOT, preview: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' })
   const address = server.httpServer.address()
   if (!address || typeof address === 'string') throw new Error('Vite preview did not expose a TCP port')
   const base = `http://127.0.0.1:${address.port}/gdpval-realworks`
-  const browser = await chromium.launch({ headless: true })
   const errors = []
   const open = async (options = {}) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', reducedMotion: 'reduce', locale: 'ko-KR', ...options })
@@ -40,7 +43,7 @@ async function main() {
       for (const path of PAGES) {
         const shapes = []
         for (const language of ['ko', 'en']) {
-          await read(page, `${path}?lang=${language}`)
+          await read(page, inLanguage(path, language))
           const at = `${path} in ${language} at ${width}`
           assert.deepEqual(await drawingProblems(page), [], at)
           assert.deepEqual(await cutInTwo(page), [], at)
@@ -58,6 +61,7 @@ async function main() {
           assert.equal(moved, 0, `${at}: a chart moves by itself`)
           if (width !== 375) await assertChartsAnswer(page)
           if (width !== 1280) await assertTables(page)
+          if (width !== 320) await assertControls(page)
         }
         assert.deepEqual(shapes[1], shapes[0], `${path} at ${width}: the languages show different charts`)
         seen += shapes[0].length
@@ -73,9 +77,12 @@ async function main() {
         globalThis.shifts = []
         new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) globalThis.shifts.push([entry.value, entry.sources?.map(({ node }) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest('figure, section, header')?.textContent.slice(0, 40))]) }).observe({ type: 'layout-shift', buffered: true })
       })
+      // On a slow line the picture in depth comes after the reader is already looking at the flat one.
+      await page.route(/blockScene/, async (route) => { await new Promise((done) => { setTimeout(done, 1000) }); await route.fallback() })
       for (const path of PAGES) {
-        await read(page, `${path}?lang=ko`)
+        await read(page, inLanguage(path, 'ko'))
         for (let y = 0, end = await page.evaluate(() => document.documentElement.scrollHeight); y < end; y += 700) { await page.mouse.wheel(0, 700); await page.waitForTimeout(40) }
+        if (path === '/notes' && viewport.width >= 768) { await page.locator('[data-depth="ready"] canvas').waitFor(); await page.waitForTimeout(200) }
         const shifts = await page.evaluate(() => globalThis.shifts)
         assert.ok(shifts.reduce((sum, [value]) => sum + value, 0) < 0.02, `${path} at ${viewport.width}: ${JSON.stringify(shifts)}`)
       }
@@ -86,14 +93,23 @@ async function main() {
     {
       const page = await open({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true })
       for (const path of PAGES) {
-        await read(page, `${path}?lang=ko`)
-        const plot = page.locator('[data-plot]:visible').first()
-        if (await plot.count() === 0) continue
-        await plot.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
-        const box = await plot.boundingBox()
-        await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.5)
-        await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 1, `${path}: a tap says nothing`))
-        assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y', 'a finger could not scroll the page from a chart')
+        await read(page, inLanguage(path, 'ko'))
+        for (const plot of await page.locator('[data-plot]:visible').all()) {
+          const at = `${path}, ${await plot.evaluate((node) => node.closest('[data-note-chart]').dataset.noteChart)}`
+          // Where a mark is, by the keys. A drawing has empty places too, so no fixed place would do.
+          await plot.focus()
+          await page.keyboard.press('Home')
+          await plot.locator('[data-ring]').evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          const ring = await plot.locator('[data-ring]').boundingBox()
+          await page.keyboard.press('Escape')
+          await soon(async () => assert.equal(await plot.locator('[data-tip]').count(), 0, at))
+          // A finger misses by a little.
+          await page.touchscreen.tap(ring.x + ring.width / 2 + 3, ring.y + ring.height / 2 + 5)
+          await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 1, `${at}: a tap says nothing`))
+          await page.locator('h1').first().tap()
+          await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 0, `${at}: a tap elsewhere leaves the box open`))
+          assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y', `${at}: a finger could not scroll the page from it`)
+        }
       }
       await page.context().close()
     }
@@ -102,7 +118,7 @@ async function main() {
     {
       const page = await open({ colorScheme: 'dark' })
       for (const path of PAGES) {
-        await read(page, `${path}?lang=ko`)
+        await read(page, inLanguage(path, 'ko'))
         await page.emulateMedia({ media: 'print', colorScheme: 'dark' })
         const paper = await page.evaluate(() => ({
           page: getComputedStyle(document.documentElement).getPropertyValue('--dash-page').trim(), least: getComputedStyle(document.documentElement).getPropertyValue('--chart-seq-0').trim(),
@@ -115,14 +131,14 @@ async function main() {
       await page.context().close()
     }
 
-    // ── Every task of every run: in depth where that can be, flat everywhere else ──
+    // ── The blocks: in depth where that can be, flat everywhere else ──
     {
       const asked = (page) => { const requests = []; page.on('request', (request) => { if (/blockScene/.test(request.url())) requests.push(request.url()) }); return requests }
       const wide = await open({ reducedMotion: 'no-preference' })
       const requests = asked(wide)
       await read(wide, '/notes?lang=ko')
       assert.equal(requests.length, 0, 'three.js is loaded before anybody has scrolled to it')
-      await wide.locator(EVERY_TASK).scrollIntoViewIfNeeded()
+      await wide.locator(BLOCKS).scrollIntoViewIfNeeded()
       await soon(async () => assert.equal(await wide.locator('[data-depth="ready"] canvas').count(), 1, 'no picture in depth, though this browser can draw one'))
       const stage = await wide.locator('[data-depth]').boundingBox()
       // Somewhere along the middle of the stage stands a block, and it says which task and which run it is.
@@ -135,24 +151,24 @@ async function main() {
       assert.match(said.join(), /\S+\n.+exp\d{3}/)
       await wide.locator('[data-depth] canvas').evaluate((canvas) => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
       await soon(async () => assert.equal(await wide.locator('[data-depth]').count(), 0))
-      assert.equal(await wide.locator(`${EVERY_TASK} [data-flat] svg`).isVisible(), true, 'the flat map is gone with the picture in depth')
+      assert.equal(await wide.locator(`${BLOCKS} [data-flat] svg`).isVisible(), true, 'the flat map is gone with the picture in depth')
       await wide.context().close()
 
       const without = await open({ reducedMotion: 'no-preference' })
       const none = asked(without)
       await without.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest) } })
       await read(without, '/notes?lang=ko')
-      await without.locator(EVERY_TASK).scrollIntoViewIfNeeded()
+      await without.locator(BLOCKS).scrollIntoViewIfNeeded()
       await without.waitForTimeout(300)
       assert.equal(none.length, 0)
-      assert.equal(await without.locator(`${EVERY_TASK} [data-flat] svg`).isVisible(), true)
+      assert.equal(await without.locator(`${BLOCKS} [data-flat] svg`).isVisible(), true)
       await without.context().close()
 
       for (const options of [{ reducedMotion: 'reduce' }, { reducedMotion: 'no-preference', viewport: { width: 375, height: 812 } }]) {
         const page = await open(options)
         const later = asked(page)
         await read(page, '/notes?lang=ko')
-        await page.locator(EVERY_TASK).scrollIntoViewIfNeeded()
+        await page.locator(BLOCKS).scrollIntoViewIfNeeded()
         await page.waitForTimeout(300)
         assert.equal(later.length, 0, 'three.js came unasked')
         await page.context().close()

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import KeepTogether from '../KeepTogether'
-import type { Drawing, Mark } from './view'
+import { pointed, type Drawing, type Mark } from './view'
 
 /** The width to draw for where nothing can be measured: in a test. */
 export const DrawnFor = createContext<number | null>(null)
@@ -10,11 +10,6 @@ const articleColumn = () => (typeof window === 'undefined' ? 712 : Math.min(wind
 
 /** How far a finger or the pointer may miss a mark. */
 const REACH = { mouse: 14, pen: 20, touch: 30 }
-
-/** The distance from a point to a mark: 0 inside its box or dot. */
-const distance = (mark: Mark, x: number, y: number) => (mark.w === undefined
-  ? Math.max(0, Math.hypot(mark.x - x, mark.y - y) - (mark.r ?? 0))
-  : Math.hypot(Math.max(mark.x - x, 0, x - mark.x - mark.w), Math.max(mark.y - y, 0, y - mark.y - (mark.h ?? 0))))
 
 const middle = (mark: Mark) => [mark.x + (mark.w ?? 0) / 2, mark.y + (mark.h ?? 0) / 2] as const
 
@@ -75,21 +70,7 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
     const scale = width / shown
     const x = (event.clientX - left) * scale
     const y = (event.clientY - top) * scale
-    let best = -1
-    if (drawing.aim === 'x') {
-      const rows = [...new Set(marks.map((candidate) => candidate.row ?? 0))]
-      const foot = (row: number) => Math.max(...marks.filter((candidate) => (candidate.row ?? 0) === row).map((candidate) => candidate.y + (candidate.h ?? 0)))
-      const row = rows.find((candidate) => y <= foot(candidate)) ?? rows[rows.length - 1]
-      marks.forEach((candidate, index) => {
-        if ((candidate.row ?? 0) === row && (best < 0 || Math.abs(middle(candidate)[0] - x) < Math.abs(middle(marks[best])[0] - x))) best = index
-      })
-    } else {
-      let nearest = REACH[event.pointerType as keyof typeof REACH] ?? REACH.mouse
-      marks.forEach((candidate, index) => {
-        const away = distance(candidate, x, y)
-        if (away < nearest || (away === 0 && best < 0)) { nearest = away; best = index }
-      })
-    }
+    const best = pointed(drawing, x, y, REACH[event.pointerType as keyof typeof REACH] ?? REACH.mouse)
     setActive(best < 0 ? null : { index: best, by: 'pointer' })
   }
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -118,14 +99,22 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
     >
       <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={alt} className="block overflow-visible">
         {drawn}
-        {mark && (mark.w === undefined
-          ? <circle data-ring cx={mark.x} cy={mark.y} r={(mark.r ?? 4) + 3} fill="none" strokeWidth="1.5" className="stroke-dash-heading" />
-          : <rect data-ring x={mark.x - 2} y={mark.y - 2} width={mark.w + 4} height={(mark.h ?? 0) + 4} rx="3" fill="none" strokeWidth="1.5" className="stroke-dash-heading" />)}
+        {mark?.trace && <path data-trace d={mark.trace} transform={`translate(0 ${mark.down ?? 0})`} fill="none" strokeWidth={mark.wide === undefined ? 1.5 : mark.wide + 1.5} strokeLinejoin="round" className="stroke-dash-heading" />}
+        {mark?.same !== undefined && marks.map((other, index) => (other.same === mark.same && other !== mark ? <Ring key={index} mark={other} thin /> : null))}
+        {mark && <Ring mark={mark} />}
       </svg>
       {mark && <Tip mark={mark} width={width} />}
       <span className="sr-only" role="status">{mark && active?.by === 'keys' ? `${mark.value}. ${mark.name}` : ''}</span>
     </div>
   )
+}
+
+/** The frame around the mark in hand. `thin` is for the same thing somewhere else in the drawing. A mark with a trace is lit by that, and its frame only says where it is. */
+function Ring({ mark, thin = false }: { mark: Mark; thin?: boolean }) {
+  const look = { fill: 'none', strokeWidth: mark.trace ? 0 : thin ? 1 : 1.5, className: 'stroke-dash-heading', ...(thin ? { 'data-same': true } : { 'data-ring': true }) }
+  return mark.w === undefined
+    ? <circle cx={mark.x} cy={mark.y} r={(mark.r ?? 4) + (thin ? 2 : 3)} {...look} />
+    : <rect x={mark.x - 2} y={mark.y - 2} width={mark.w + 4} height={(mark.h ?? 0) + 4} rx="3" {...look} />
 }
 
 /** The box beside the mark in hand. It stays inside the drawing's width, so it can never push the page wider. */

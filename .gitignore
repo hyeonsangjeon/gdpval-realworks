@@ -752,6 +752,7 @@ test-results/
 
 # Generated files (build-time aggregation)
 public/generated/
+src/generated/
 
 # Batch output (test artifacts)
 batch-output/

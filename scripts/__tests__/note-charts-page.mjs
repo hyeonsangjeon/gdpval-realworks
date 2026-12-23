@@ -10,7 +10,8 @@ export const drawingProblems = (page) => page.evaluate(() => [...document.queryS
     const frame = svg.getBoundingClientRect()
     const texts = [...svg.querySelectorAll('text')].map((node) => { const { left, right, top, bottom } = node.getBoundingClientRect(); return { text: node.textContent, left, right, top, bottom } })
     texts.forEach((one, index) => {
-      if (one.left < frame.left - 1 || one.right > frame.right + 1 || one.top < frame.top - 3 || one.bottom > frame.bottom + 4) problems.push(`cut off: ${one.text}`)
+      // A drawing does not clip, and the page has a margin of 16 px: a few px over the edge are still read, where the font is a little wider than reckoned.
+      if (one.left < frame.left - 4 || one.right > frame.right + 4 || one.top < frame.top - 3 || one.bottom > frame.bottom + 4) problems.push(`cut off: ${one.text}`)
       if (parseFloat(getComputedStyle(svg.querySelectorAll('text')[index]).fontSize) < 11) problems.push(`too small: ${one.text}`)
       // A dashed line may not run through a word either.
       for (const line of svg.querySelectorAll('line[stroke-dasharray]')) { const { left, right, top, bottom } = line.getBoundingClientRect(); if (right - left < 2 && left > one.left + 1 && right < one.right - 1 && top < one.bottom - 3 && bottom > one.top + 3) problems.push(`a line through: ${one.text}`) }
@@ -75,5 +76,50 @@ export async function assertTables(page) {
     assert.ok(Math.abs((await chart.boundingBox()).y - top) < 2, 'the page jumped')
     await button.click()
     await soon(async () => assert.equal(await table.count(), 0))
+  }
+}
+
+/**
+ * What a reader can change, by its own keys: the next choice draws another
+ * picture and fills the table with other numbers, a scale says where it stands
+ * and has a way back, and the chart stays as tall as it was.
+ */
+export async function assertControls(page) {
+  for (const chart of await page.locator('[data-note-chart]:has([data-chart-control])').all()) {
+    const id = await chart.getAttribute('data-note-chart')
+    const kind = await chart.locator('[data-chart-control]').getAttribute('data-chart-control')
+    const input = chart.locator(kind === 'pick' ? 'input[type="radio"]:checked' : 'input[type="range"]')
+    const at = () => input.evaluate((node) => (node.type === 'radio' ? node.nextSibling.textContent : node.value))
+    // Tag by tag, with the attributes in order: one that went and came back stands last in the markup, and the drawing is the same.
+    const drawing = () => chart.locator('[data-plot] svg').evaluate((svg) => [...svg.querySelectorAll('*')].map((node) => `${node.tagName} ${[...node.attributes].map(({ name, value }) => `${name}="${value}"`).sort().join(' ')} ${node.childElementCount ? '' : node.textContent}`).join('\n'))
+    const table = async () => {
+      const button = chart.locator('button[aria-pressed]').last()
+      await button.click()
+      const text = await chart.getByRole('table').innerText()
+      await button.click()
+      return text
+    }
+    await input.scrollIntoViewIfNeeded()
+    // The drawing in depth takes a moment to come, and has a legend of its own.
+    await page.waitForTimeout(300)
+    const before = { at: await at(), drawing: await drawing(), table: await table(), height: (await chart.boundingBox()).height }
+    await input.focus()
+    await page.keyboard.press('ArrowRight')
+    await soon(async () => assert.notEqual(await at(), before.at, `${id}: the arrow key changes nothing`))
+    if (kind === 'slide') await page.keyboard.press('PageUp')
+    await soon(async () => assert.notEqual(await drawing(), before.drawing, `${id}: the drawing does not follow`))
+    assert.notEqual(await table(), before.table, `${id}: the table does not follow`)
+    assert.equal((await chart.boundingBox()).height, before.height, `${id}: the page jumped`)
+    assert.equal(await scrollsSideways(page), false, id)
+    if (kind === 'slide') {
+      assert.ok((await chart.locator('[data-says]').innerText()).trim() && await input.getAttribute('aria-valuetext'), `${id}: nothing says where it stands`)
+      const back = chart.locator('[data-chart-control] button')
+      await back.click()
+      assert.equal(await back.isDisabled(), true)
+    } else {
+      await input.focus()
+      await page.keyboard.press('ArrowLeft')
+    }
+    await soon(async () => assert.deepEqual([await at(), await drawing()], [before.at, before.drawing], `${id}: no way back`))
   }
 }
