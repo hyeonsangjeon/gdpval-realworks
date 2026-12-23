@@ -1076,9 +1076,11 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # in the first attempts' order, once more with exp053's setup and judge.
     # The owner approved USD 1,750 for the completion with this round in it on
     # 2026-12-21 ("보내"). Four of the twelve timed out at Azure before our own
-    # limit; he had those solved again on 2026-12-22 (two "request timed out")
-    # and 2026-12-23 (two HTTP 408), amendments 13 and 14. No second round: a
-    # task that Azure ends again stays a zero.
+    # limit; he decided on 2026-12-22 (two "request timed out") and 2026-12-23
+    # (two HTTP 408) that they are solved again, amendments 13 and 14. No second
+    # round: a task that Azure ends again stays a zero. Nothing here stops a
+    # second dispatch, and it would start from 0. Whoever sends the run checks
+    # that it has not been sent before.
     #
     # Ceiling: 1,750 less what exp052 and exp053 committed, solve, narrative
     # and grade together, as their last USD journals close: 607.53144564 +
@@ -1088,8 +1090,9 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # is the solve budget: USD 610 = 560 solve + 50 grading, and attempts start
     # while booked solve spend <= 500. It is what is left and not a forecast
     # (about 90 is expected). An attempt that is cut off also books the request
-    # it left in flight, 11.78 on average for these twelve, and a task that the
-    # gate refuses stays a zero, so nothing is held back per task.
+    # it left in flight, 11.78 on average for these twelve, one refused at its
+    # first request books the whole 60, and a task that the gate refuses stays a
+    # zero, so nothing is held back per task.
     SolRun(
         experiment_id="exp056_astra_retry",
         grading_config_name="exp056_v2_sol_max",

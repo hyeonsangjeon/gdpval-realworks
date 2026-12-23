@@ -3,15 +3,17 @@
 Amendment 9 promised one retry round for gpt-6-astra's 220, for the first attempts that Azure ended, at what exp052 and
 exp053 leave of USD 1,750. docs/astra-preregistration-amendment-15.md fixes its tasks and its ceiling. This file holds:
 
-* the twelve tasks, recomputed from the four committed grades (every task without a deliverable), the look-ups in
-  docs/astra-lost-tasks.json and the losses their own runs recorded, in the first attempts' order, with both digests and
-  the 608 rubric items; and that the thirteen other tasks without a score are not among them, each for its reason;
+* the twelve tasks, in the first attempts' order, with both digests and the 608 rubric items. The four committed grades
+  say which 20 tasks delivered no file, and docs/astra-lost-tasks.json says why for eight of them. The causes of the
+  other twelve are typed in here from the runs' published reports, which scripts/compose_full220.py --retry-list reads.
+  The thirteen other tasks without a score are not on the list;
 * the sol_batch_controls.RUNS entry and its sol_batch_grading twin at USD 610, recomputed from exp052's and exp053's
   last committed USD journals and the completion's rate per rubric item, with the owner's answers as amendments 9, 13
   and 14 quote them;
 * the experiment file as exp053_astra_rest87's with its own tasks and identity, and its config as exp053's;
 * install() and the grade preflight: approved, refused before anything without the approval, and refused for a list that
-  leaves a task out or adds one.
+  leaves a task out or adds one; and that a second dispatch would start from 0, as the amendment says;
+* what an attempt that Azure refuses books, and the call counts behind exp053's red grade run.
 
 Model-free and offline.
 """
@@ -32,6 +34,7 @@ import yaml
 import sol_batch_controls as controls
 import sol_batch_grading as grading
 import step8_grade as step8
+from core.cost_receipts import STATE_ABANDONED, STATE_RESERVED
 from core.experiment_config import ExperimentConfig
 
 from .test_astra_220_registration import COMPLETION_CEILING, MEASURED, _base_order, _catalog
@@ -54,9 +57,10 @@ GRADES = REPO_ROOT / "data/grades"
 ORDERED_SHA256 = "2f83cdd179e2b7e9eb70dfbc2d8733e3ad886e059c5277a44b08d1cea978838f"
 NEWLINE_SHA256 = "681a53fb0e767e9b4bab010564adc247e9161185bcb2c98f00f49ebd819a347c"
 ITEMS = 608
-#: The losses whose own run recorded the cause: ``transport_error`` in its published report.
+#: The losses whose own run recorded the cause: ``transport_error`` in its published report. Typed in: no committed file
+#: says it for all four.
 TRANSPORT_ERROR = {"be830ca0": EXP048, "61f546a8": EXP050, "99ac6944": EXP052, "2fa8e956": EXP052}
-#: The other tasks without a deliverable: the model's zeros, which no retry takes. Their causes are in the runs' reports.
+#: The other tasks without a deliverable: the model's zeros, which no retry takes. Typed in from the runs' reports too.
 NO_FILE_AND_NOT_AZURES = {
     "d025a41c": EXP052, "3a4c347c": EXP052, "5e2b6aab": EXP052, "ef8719da": EXP053, "0e386e32": EXP053,  # our limit
     "e4f664ea": EXP053, "1bff4551": EXP053,  # the content filter
@@ -234,6 +238,32 @@ def test_the_ceiling_is_what_exp052_and_exp053_left_of_the_approved_1750():
     assert f"about {total.quantize(Decimal(1)):,}" in _doc() and total < 3000
 
 
+def test_a_refused_first_request_books_60_each_time_and_an_attempt_that_never_began_nothing():
+    run = controls.RUNS[EXP056]
+    rates = controls.load_booking_rates(run.booking_basis)
+    # The prompt is the one item of a turn whose first request was refused (test_astra62_codex_loopback.py).
+    refused = {"error_category": "rate_limited", "items_seen": 1}
+    booked = [controls.book_row({"state": state}, rates=rates, reserve=run.attempt_reserve_usd, evidence=refused)[0]
+              for state in (STATE_RESERVED, STATE_ABANDONED)]
+    assert booked == [ATTEMPT, Decimal(0)]
+    attempts = _yaml(EXPERIMENTS / f"{EXP056}.yaml")["execution"]["max_retries"] + 1
+    assert attempts == 4 and f"four times books {attempts * ATTEMPT}." in _doc()
+    assert "four attempts at most, as in every run (section 3). An attempt that never began books nothing." in _doc()
+
+
+def test_no_call_of_exp053s_red_grade_run_is_missing_from_the_money():
+    (ledger,) = GRADES.glob(f"{EXP053}__*.cost_ledger.jsonl")
+    calls = [json.loads(line)["task_id"][:8] for line in ledger.read_text(encoding="utf-8").splitlines()]
+    settled = sum(json.loads(line)["event"] == "settle"
+                  for path in (GRADES / "_combined_usd" / EXP053).glob("run-*.combined_usd.jsonl")
+                  for line in path.read_text(encoding="utf-8").splitlines())
+    row = next(row for row in _graded(EXP053) if row["task_id"].startswith("552b7dd0"))
+    counted = row["judge_call_count"] + row["perception_call_count"]
+    assert (counted, calls.count("552b7dd0"), len(calls), settled) == (162, 161, 9844, 9844)
+    assert f"the grade counts {counted} calls for task 552b7dd0, and its cost ledger holds 161." in _doc()
+    assert f"the ledger holds {settled:,} calls, and so do the run's three USD journals together" in _doc()
+
+
 def test_the_averages_amendment_15_was_written_with_are_the_committed_grades():
     rows = [row for run in FIRST for row in _graded(run)]
     judged = [row["pct"] for row in rows if row["error"] is None]
@@ -270,6 +300,7 @@ def test_the_experiment_file_is_exp053s_with_its_own_tasks():
                    COMMITTED[EXP052], COMMITTED[EXP053], f"{ITEMS} catalogue rubric items",
                    f"USD {CEILING} = {BUDGET} solve + {GRADING} grading", f"booked solve spend <= {ADMIT}",
                    f"USD {CEILING} for this run's solve and its grade together", "there is no second round",
+                   "four attempts at most", "that they are solved again",
                    "docs/astra-preregistration-amendment-15.md"):
         assert phrase in header, phrase
     assert ORDERED_SHA256[:8] in text
@@ -323,6 +354,10 @@ def test_the_retry_installs_with_its_money_and_the_astra_catalog(tmp_path, monke
         "ceiling", "grading_reserve", "attempt_reserve", "solve_budget", "admit_while_spend_at_most")} == {
         "ceiling": CEILING, "grading_reserve": GRADING, "attempt_reserve": ATTEMPT, "solve_budget": BUDGET,
         "admit_while_spend_at_most": ADMIT}
+    # A second dispatch would start from here again: nothing carries this run's spend over (the amendment, section 6).
+    assert {key: Decimal(header["usd"][key]) for key in ("prior_lineage_spend_usd", "prior_legs_spend_usd")} == {
+        "prior_lineage_spend_usd": Decimal(0), "prior_legs_spend_usd": Decimal(0)}
+    assert "Nothing in the code stops a second dispatch.** It would start its count at 0" in _doc()
     assert header["catalog"]["path"] == controls.ASTRA_CATALOG_RELATIVE
     assert header["requested"] == {"model": run.model, "reasoning_effort": "max", "model_context_window": 1_000_000}
 

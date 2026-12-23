@@ -97,8 +97,10 @@ entries land under a fresh dated heading the day they merge to `main`.
   the twelve tasks of exp048, exp050, exp052 and exp053 whose first attempt ended on a fault of Azure's. The amendment
   names each with its cause, and the thirteen other tasks without a score, which stay zeros. The ceiling is what exp052
   and exp053 left of the USD 1,750 approved on 2026-12-21: 610.03, so USD 610 = 560 solve + 50 grading. About 90 is
-  expected. There is no second round. `test_astra_retry_registration.py` recomputes the list, the zeros, the ceiling and
-  the averages from the committed grades, journals and look-ups. No published figure changes.
+  expected. The owner is asked once more before the run is sent, because exp052 and exp053 met two stop rules that act
+  on the next stage. There is no second round. `test_astra_retry_registration.py` recomputes the ceiling, the averages
+  and which tasks have no score from the committed grades and journals. Twelve of the causes are typed in from the runs'
+  published reports. No published figure changes.
 - 2026-12-23: `scripts/compare_runs.py` compares judged runs on a fixed list of tasks, as
   `docs/astra62-preregistration.md` says for gpt-6.2-astra's first run, exp060. The runs of each side and the list are
   arguments. For each side it gives the tasks with a score, both averages, every lost task with whose loss it is, and

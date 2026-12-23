@@ -5,23 +5,25 @@
 # (docs/astra-preregistration-amendment-9.md, section 4). Twelve first attempts
 # of exp048_astra_head20, exp050_astra_ext25, exp052_astra_rest88 and
 # exp053_astra_rest87 ended on a fault of Azure's. Each task gets one new
-# attempt with exp053's setup and the same judge. Only these twelve: a zero from
-# our own 30-minute limit, the content filter, a missing file or the grader
-# stays a zero.
+# attempt with exp053's setup and the same judge. Inside the run a task is
+# started again only if Azure refused it for rate or the attempt never began,
+# four attempts at most. Only these twelve: a zero from our own 30-minute limit,
+# the content filter, a missing file or the grader stays a zero.
 # docs/astra-preregistration-amendment-15.md lists the tasks with their causes,
-# the other zeros and the money. If Azure ends an attempt again, the task stays
-# a zero: there is no second round.
+# the other zeros, the money and what is checked by hand before the run is sent.
+# If Azure ends a task's last attempt, the task stays a zero: there is no second
+# round.
 #
 # Approved 2026-12-21
 # -------------------
 #
 # Owner decision 2026-12-21 ("보내", after the ask quoted the 175 tasks, one
 # infrastructure retry round and a USD 1,750 ceiling for all of them). Four of
-# the twelve timed out at Azure before our own limit. The owner had them solved
-# again on 2026-12-22 ("다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까.") and
-# 2026-12-23 ("둘 다 추천. 1번 추천, 2번 추천."; amendments 13 and 14).
-# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval:
-# USD 610 for this run's solve and its grade together.
+# the twelve timed out at Azure before our own limit. The owner decided on
+# 2026-12-22 ("다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까.") and 2026-12-23
+# ("둘 다 추천. 1번 추천, 2번 추천.") that they are solved again (amendments 13
+# and 14). sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the
+# approval: USD 610 for this run's solve and its grade together.
 #
 # Money
 # -----
@@ -37,8 +39,9 @@
 # 4.57 per task and their grades 0.0517 per judged item, so twelve solved tasks
 # should book about USD 90 with their grade. The twelve lost attempts booked
 # 11.78 each, because an attempt that is cut off also books the request it left
-# in flight. A task that the USD gate refuses stays a zero, so the room is for
-# those.
+# in flight. One that Azure refuses at its first request books the whole 60, up
+# to four times for one task. A task that the USD gate refuses stays a zero, so
+# the room is for those.
 #
 # The wall clock and the relay legs
 # ---------------------------------

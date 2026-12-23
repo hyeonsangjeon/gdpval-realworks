@@ -64,30 +64,60 @@ the 2.00 narrative and its grade, as its last combined USD journal closes.
 | Attempts start while booked solve is at most (one attempt reserve of 60 less) | 500 |
 
 **This is what is left, not a forecast.** At the first attempts' rates (4.57 per task to solve, 0.0517 per judged rubric
-item) the round books about USD 90. The room is there because an attempt that is cut off also books the request it left
-in flight: the twelve lost attempts booked 11.78 each. A task that the USD gate refuses would stay a zero, and no second
-round could take it.
+item) the round books about USD 90. The room is there for attempts that book more than they use. One that is cut off
+also books the request it left in flight: the twelve lost attempts booked 11.78 each. One that Azure refuses at its
+first request books the whole 60 (amendment 12, section 5), so a task that is refused that way four times books 240. Two
+such tasks could close the gate on the tasks after them. A task that the gate refuses stays a zero, and no second round
+could take it.
 
 Section 12's 250 for P4 was a placeholder, and amendment 9's rule stands in its place. The plan's total stays under
 D-8's USD 3,000: about 846 before amendment 9, 1,139.97 for exp052 and exp053, and 610 at most here make about 2,596.
 
 ## 3. The owner's approval
 
-No new ask was made for this run. Its approval is the one of 2026-12-21: "보내", to an ask that named one infrastructure
-retry round and USD 1,750 for all of it (amendment 9, section 1). That the four timeouts are in the round is the
-owner's decision of 2026-12-22, "다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까." (9a8c8e28 and a941b6d8, amendment 13),
-and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45bc83b, amendment 14). Both registries,
+The run is registered under the approval of 2026-12-21: "보내", to an ask that named one infrastructure retry round and
+USD 1,750 for all of it (amendment 9, section 1). When this was written, no new ask had been made. Section 4 says why
+the owner is asked once more before the run is sent, and the answer is written here before that. That the four timeouts
+are in the round is the owner's decision of 2026-12-22, "다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까." (9a8c8e28 and a941b6d8,
+amendment 13), and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45bc83b, amendment 14). Both registries,
 `sol_batch_controls.RUNS` and `sol_batch_grading.APPROVALS`, quote these answers.
 
 ## 4. Order and stop rules
 
-- One Astra solve at a time, and exp058's Sol solve not beside it (amendment 12, section 6). exp060's may run beside it:
-  gpt-6.2-astra has its own deployment.
-- Its grade comes after its solve, one grade at a time, and a dry run first.
+**Two of section 11's stop rules are met, so the owner is asked once more.** Both act on the next stage, and this round
+is that stage:
+
+| Rule | exp052 | exp053 | What it asks for |
+|---|---|---|---|
+| Booked solve per task above USD 10.60, read on the highest attempt as P2b's readout does | 17.60 (5e2b6aab) | 20.19 (0e386e32) | stop and re-size |
+| Cached input tokens per task outside 1,229,692.6 to 2,766,808.4 | 829,417.8 | 803,642.1 | re-estimate and re-ask before the next stage |
+
+- Neither says that this round will cost more. All twelve attempts above 10.60 in the two runs were cut off, by Azure or
+  by our own limit, and each booked the request it left in flight. The averages, 4.93 and 4.11, are under section 11's
+  estimate of 5.30. Astra also read fewer cached tokens than Sol in exp048 and exp050 (amendments 6 and 8).
+- The new size and the new estimate are section 2's. The ask is one line: the twelve tasks once more, up to USD 610,
+  about 90 expected. **exp056 is not sent before the owner has answered it.**
+- The other rules for every Astra stage are clear in both runs. The bookings are in the runs' published reports. The
+  tokens are in their controls records, which are not in the repository yet.
+
+**The order.**
+
+- The run is sent once (section 13). Before that, two things are checked by hand: no earlier solve of exp056 is queued,
+  running or has reached its model step, and its dataset holds no `self_report.json`.
+- No other solve is due: the last two, exp058's and exp060's, ended on 2026-12-23. An Astra solve may run beside a grade
+  (amendment 9, section 4).
+- Grades run one at a time, each after a dry run. When this was written exp057's was final, exp058's was running and
+  exp060's was next. exp056's comes after its own solve and after those two.
+
+**During the run.**
+
 - Section 11's stop rules apply, as amendment 9 says. In a run of twelve, two timeouts at our own limit are more than
   10% and so hold the stage. Three content-filter stops do too.
-- Each task gets one new attempt with the full limit. If Azure, our own limit or the content filter ends that one, or if
-  it leaves no file, the task stays a zero. There is no second round.
+- Each task gets one new attempt with the full limit. A task is started again only if Azure refused it for rate or if
+  the attempt never began, four attempts at most, as in every run (section 3). An attempt that never began books
+  nothing.
+- If Azure, our own limit or the content filter ends a task's last attempt, or if that leaves no file, the task stays a
+  zero. There is no second round.
 
 ## 5. Disclosures
 
@@ -96,6 +126,10 @@ and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45
 - **What the round can change.** With unjudged tasks as 0 it can raise the 220's average or leave it where it is, by at
   most 5.45 points (12 of 220). The average over judged tasks can move either way. The composite shows the first
   attempts and the scores with the retry side by side.
+- **The grade run that closed exp053's journal is red.** GitHub run 51403727272 graded and published. The check after it
+  failed (`task_coverage` and `legacy_counters`): the grade counts 162 calls for task 552b7dd0, and its cost ledger
+  holds 161. No money is missing: the ledger holds 9,844 calls, and so do the run's three USD journals together. So the
+  532.43671651 in section 2 stands.
 - **The days differ.** These twelve first attempts ran between 2026-12-18 and 2026-12-22 (UTC). The round runs on
   2026-12-24 or later.
 
@@ -103,5 +137,15 @@ and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45
 
 - `sol_batch_controls.RUNS` pins the ordered list. A solve or a grade of any other list is refused before a request.
 - `scripts/compose_full220.py` refuses the composite if the round leaves out a loss of Azure's or holds another task.
-- `batch-runner/tests/test_astra_retry_registration.py` recomputes the list, the thirteen zeros, the ceiling and the
-  averages above from the committed grades, journals and look-ups.
+  It asks for a look-up of the first attempts only. This round's own losses are looked up by hand and added to
+  `docs/astra-lost-tasks.json` before anything is composed (amendment 13, section 3).
+- `batch-runner/tests/test_astra_retry_registration.py` recomputes the ceiling, the averages and which tasks have no
+  score from the committed grades and journals. Of the 20 tasks without a file it reads the cause of eight from
+  `docs/astra-lost-tasks.json`. The other twelve causes, the four `transport_error` rows and the first eight zeros of
+  section 1's second table, are typed into the test from the runs' published reports. `scripts/compose_full220.py
+  --retry-list` reads those reports, and on 2026-12-24 it printed these twelve tasks in this order.
+
+**Nothing in the code stops a second dispatch.** It would start its count at 0, solve the twelve again and publish over
+the first result. The approval also admits a grade at any run ordinal. So "once" is kept by hand (section 4). What the
+run does not use of the 610 lapses when its grade is final. exp052 and exp053 are closed: nothing more is sent under
+their 850 and 830, which both registries still show.
