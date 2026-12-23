@@ -53,6 +53,11 @@ copied or mistyped experiment file cannot run without the gate. So is a run of a
 model with a profile in :data:`PROFILES` (gpt-6-astra) that :data:`RUNS` does
 not register, and a run of any model with no profile at all.
 
+A run registered for gpt-6.2-astra solves on a second Azure address and every
+other run on the first (:func:`solve_address`). batch-run.yml hands out the
+address and install() refuses a run that arrives with the other one. It also
+takes the second address out of the environment Codex and its agent inherit.
+
 The module lives outside ``core/`` because the #794 grader seal hashes
 ``core/**/*.py``; a file there would move that seal. It imports only the
 standard library and ``core``, and does no I/O at import time.
@@ -73,9 +78,11 @@ from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Iterable, Mapping, Optional, Sequence
+from urllib.parse import urlsplit
 
 from core import runner_environment
 from core.audio_analyzer import AUDIO_EXTENSIONS
+from core.azure_ai_clients import DIRECT_ENDPOINT_ENV, EXPECTED_DIRECT_ACCOUNT_ENV, classify_endpoint
 from core.codex_cost import read_breakdown
 from core.codex_runner import _NOTIFY_TOKEN_USAGE, CodexAgentRunner, TurnObservation
 from core.codex_runtime_config import (
@@ -239,6 +246,21 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: name gpt-5.6-sol and others, ungated and unbooked. Neither catalog lists
 #: gpt-6-astra, so neither reaches Astra.
 UNGATED_LEGACY_MODELS = frozenset({"gpt-5.4"})
+#: The addresses a run can solve on. The first is the Azure resource every run
+#: before gpt-6.2-astra used; the narrative and the judge use it for every run.
+#: The second is another resource, in East US, and the only one with
+#: gpt-6.2-astra (owner 2026-12-23). A run registered for that model solves
+#: there and nowhere else, every other run on the first.
+SOLVE_ADDRESS_FIRST = "first"
+SOLVE_ADDRESS_EASTUS = "eastus"
+SOLVE_ADDRESS_BY_MODEL: Mapping[str, str] = MappingProxyType({"gpt-6.2-astra": SOLVE_ADDRESS_EASTUS})
+#: The East US host's fingerprint (:func:`host_fingerprint`), computed on
+#: 2026-12-23 from the host the owner deployed on. The free run of
+#: foundry-endpoint-check.yml measures the secret's host and must print the
+#: same, and scripts/solve_address.py prints what it finds when it refuses. The
+#: host itself is never written down, because this repository is public. An
+#: empty value refuses every run registered for that address.
+EASTUS_HOST_FINGERPRINT = "sha256:b21fd351d55e7ea3"
 #: The refused first request's input, the same 64,000 as REFUSED_REQUEST_USD.
 REFUSED_REQUEST_INPUT_TOKENS = 64_000
 #: Codex app-server item notifications; the observer reads sub-agent items off them.
@@ -964,6 +986,30 @@ def ordered_task_ids_sha256(task_ids: Sequence[str]) -> str:
 def registered_run(experiment_id: Any) -> SolRun | None:
     """The registry entry for ``experiment_id``, or ``None``; reads nothing else."""
     return RUNS.get(experiment_id) if isinstance(experiment_id, str) else None
+
+
+def solve_address(run: SolRun | None) -> str:
+    """The address ``run``'s registration names, by its model; the first for an unregistered run."""
+    return SOLVE_ADDRESS_FIRST if run is None else SOLVE_ADDRESS_BY_MODEL.get(run.model, SOLVE_ADDRESS_FIRST)
+
+
+def host_fingerprint(endpoint: str) -> str:
+    """The host as logs and pins name it, in the form the connection diagnostic prints."""
+    return "sha256:" + hashlib.sha256(urlsplit(endpoint).hostname.encode("utf-8")).hexdigest()[:16]
+
+
+def solves_at(run: SolRun | None, endpoint: str) -> bool:
+    """Whether ``run`` may solve at ``endpoint``.
+
+    A run registered for the East US address may solve at the pinned host only,
+    so nowhere while :data:`EASTUS_HOST_FINGERPRINT` is empty. No other run may
+    solve on that host's account, under either of an account's two host names.
+    """
+    if solve_address(run) == SOLVE_ADDRESS_EASTUS:
+        return host_fingerprint(endpoint) == EASTUS_HOST_FINGERPRINT
+    account = classify_endpoint(endpoint).account
+    return EASTUS_HOST_FINGERPRINT not in {
+        host_fingerprint(f"https://{account}.{domain}") for domain in ("openai.azure.com", "services.ai.azure.com")}
 
 
 def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
@@ -3010,6 +3056,14 @@ def _install(
     profile = PROFILES[run.model]
     _require(type(codex_settings) is CodexProviderSettings and codex_settings.model == profile.slug,
              "sol_batch_model_drift")
+    # The last look before any attempt: step 2 resolved the address itself, from its environment.
+    _require(solves_at(run, codex_settings.endpoint), "sol_batch_solve_address_refused")
+    if solve_address(run) == SOLVE_ADDRESS_EASTUS:
+        # Codex starts from a copy of this environment, so the agent could read
+        # the address here, and what it writes is published. Step 2 has already
+        # read both names.
+        os.environ.pop(DIRECT_ENDPOINT_ENV, None)
+        os.environ.pop(EXPECTED_DIRECT_ACCOUNT_ENV, None)
     # Defence in depth: registry_problems already refuses an approved run on a profile that cannot run.
     _require(profile.runnable, "sol_batch_profile_not_runnable")
     _require(codex_settings.reasoning_effort == REASONING_EFFORT
