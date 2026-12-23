@@ -10,7 +10,9 @@ production installs, as test_astra_codex_loopback.py does for gpt-6-astra:
   differ: the tools are the same, name for name and spec for spec;
 * the usage the server reports is what the ledger settles and the gate books at gpt-6.2-astra's own rates, on the
   short tier through 272,000 request input tokens and on the long tier above;
-* a first request that is refused for rate books the whole 48; and
+* a first request that is refused for rate books the whole 48;
+* a refusal of our settings or our sign-in, and a fault of Azure's that Codex prints in words of its own or that
+  step 2 files as a timeout, end on the words that scripts/sol_stage_readout.py knows them by; and
 * a served model other than the one asked for comes back in the attempt's record, its dated form marked as such.
 
 It shows what Codex sends and what our side reads back. It cannot show what Foundry accepts or answers.
@@ -21,6 +23,7 @@ Skipped when the pinned runtime is absent; run it locally with the network off.
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import json
 import re
 from decimal import Decimal
@@ -182,6 +185,76 @@ def test_a_first_request_refused_for_rate_books_the_whole_reserve(tmp_path, nati
     # The prompt is one completed item, so the cheaper 6.048 for a turn without any never applies.
     assert (result["error_category"], result["codex_diagnostics"]["items_seen"], len(bodies)) == ("rate_limited", 1, 1)
     assert (attempt["booked_usd"], attempt["basis"]) == ("48.00000000", "usage_unreported")
+
+
+def _refused_with(tmp_path, ledgers, status: int, error: dict) -> tuple[dict, list[dict]]:
+    """The result of a turn whose every request gets this HTTP error, and the requests Codex sent."""
+    def refusal(_request: dict, _index: int) -> tuple[int, bytes]:
+        return status, json.dumps({"error": error}, indent=2).encode()
+
+    result, bodies, overruns, _record = _run(tmp_path, ledgers, [refusal] * 40, overrides=_astra62_overrides,
+                                             model=MODEL, run=_astra62_run())
+    assert (result["success"], overruns) == (False, 0)
+    return result, bodies
+
+
+def _readout():
+    """scripts/sol_stage_readout.py, which reads docs/astra-lost-tasks.json."""
+    spec = importlib.util.spec_from_file_location("_loopback_sol_stage_readout",
+                                                  controls.ROOT / "scripts/sol_stage_readout.py")
+    readout = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(readout)
+    return readout
+
+
+@pytest.mark.parametrize("status, code, message, category, our_setup", [
+    (400, "unsupported_value", "'max' is not supported with this model.", "turn_failed", True),
+    (400, "context_length_exceeded", "Your input exceeds the context window of this model.", "turn_failed", False),
+    (400, "invalid_prompt", "Invalid prompt: your prompt was flagged as potentially violating our usage policy.",
+     "turn_failed", False),
+    (401, "PermissionDenied", "The principal lacks the required data action.", "turn_failed", True),
+    (403, "AccessDenied", "Permission denied.", "permission_error", True),
+])
+def test_a_refusal_of_our_settings_or_our_sign_in_can_be_told_from_its_words(
+        tmp_path, native_hosted_runner, ledgers, status, code, message, category, our_setup):
+    result, bodies = _refused_with(tmp_path, ledgers, status, {"message": message, "code": code})
+    assert result["error_category"] == category
+    # Codex asks again after a 401 or a 403, not after a 400.
+    assert len(bodies) == 1 if status == 400 else len(bodies) > 1
+    # The words name the status, except for a 400: then they are Azure's reply as it came.
+    assert (f"unexpected status {status} " in result["error"]) == (status != 400)
+    readout = _readout()
+    line = " ".join(f"[sol-batch] 00000000 attempt 1: booked 48.00 ✗ {result['error']}".split())
+    assert bool(readout.SETUP_REFUSALS.search(line) and not readout.NOT_THE_SETUP.search(line)) is our_setup
+
+
+@pytest.mark.parametrize("status, error, category, words, verdict", [
+    # Codex prints no status for this one, and our records have no cause for it.
+    (503, {"message": "The server is busy.", "code": "server_is_overloaded"}, "turn_failed",
+     "the Codex turn failed: Selected model is at capacity.", "azure_fault"),
+    # Azure's own text says "timed out" here, so step 2 files both under the word for our own limit.
+    (504, {"message": "The request timed out."}, "timeout",
+     "the Codex turn failed: unexpected status 504 Gateway Timeout: The request timed out.", "azure_fault"),
+    (408, {"message": "The request timed out."}, "timeout",
+     "the Codex turn failed: unexpected status 408 Request Timeout: The request timed out.", "azure_timeout"),
+])
+def test_a_fault_of_azures_can_be_named_from_its_words(
+        tmp_path, native_hosted_runner, ledgers, status, error, category, words, verdict):
+    result, bodies = _refused_with(tmp_path, ledgers, status, error)
+    assert result["error_category"] == category and result["error"].startswith(words) and len(bodies) > 1
+    readout, task = _readout(), "b7a5912e-0e63-41f5-8c22-9cdb8f46ab01"
+    entry = {"experiment_id": "exp060_a62_head45", "task_id": task, "verdict": verdict, "run_id": "1",
+             "logged_at": "2027-01-05T01:00:00Z", "log_line": f"[sol-batch] {task[:8]} attempt 1: booked 48.00 ✗ "
+                                                              f"{result['error'].split(', url: ')[0]}"}
+    readout.check_entry(entry, "the entry")
+    solved = {"status": "error", "latency_ms": 700_000, "observability": {
+        "error_category": category, "runner_evidence": {"observation": {"run_id": "1"}}}}
+    marked = {"error": "no_deliverables"}
+    readout._check_lost_task(entry, solved, readout._cause(marked, solved), 1800)
+    # As Azure's, it is a zero that one retry may take.
+    cause = readout._cause(marked, solved, entry)
+    assert cause in readout.RETRY_REPLACES
+    assert readout.outcome_class({"cause": cause, "error_category": category}) in ("azure_side", "unclassified")
 
 
 def _served_as(name: str | None) -> type[ScriptedResponses]:

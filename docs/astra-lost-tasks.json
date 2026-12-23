@@ -1,9 +1,10 @@
 {
   "schema_version": "astra-lost-tasks-v1",
-  "what": "Tasks that ended on a failure whose run did not say whose it was: no cause recorded, or a timeout before our own limit. Each was looked up in the job log of its GitHub run, and stands here with that line. The address that an HTTP 408 line holds is left out.",
+  "what": "Tasks that ended on a failure whose run did not say whose it was: no cause recorded, a timeout before our own limit, or a refusal of our settings or our sign-in. Each was looked up in the job log of its GitHub run, and stands here with that line. The address that a line with an HTTP status holds is left out.",
   "verdicts": {
-    "azure_fault": "The line names a fault that section 6 of docs/astra-preregistration.md counts as Azure's. The one retry round solves the task again.",
-    "azure_timeout": "A request to Azure timed out before our own limit: \"request timed out\" or HTTP 408. docs/astra-preregistration-amendment-13.md counts it as Azure's too.",
+    "azure_fault": "The line names a fault that section 6 of docs/astra-preregistration.md counts as Azure's, or section 5 of docs/astra62-preregistration.md for gpt-6.2-astra. The one retry round solves the task again.",
+    "azure_timeout": "A request to Azure timed out before our own limit: \"request timed out\" or HTTP 408. docs/astra-preregistration-amendment-13.md counts it as Azure's too, and docs/astra62-preregistration.md does for gpt-6.2-astra.",
+    "our_setup": "Azure refused our settings or our sign-in: HTTP 400, 401, 403 or 404. docs/astra62-preregistration.md counts it with Azure's, for gpt-6.2-astra only.",
     "not_azure": "The line names no such fault. The task stays a zero, and the stage holds and asks its owner."
   },
   "tasks": [
