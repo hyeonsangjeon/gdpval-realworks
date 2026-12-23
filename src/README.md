@@ -59,7 +59,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **Grading Analysis** | Grading Analysis | External evaluation scores (OpenAI Evals integration) |
 | **Experiment Detail** | /experiment/:id | 220-task table, sector/status filters, QA distribution, resume rounds |
 | **Prompt Architecture** | /experiment/:id | System → User Prompt → QA → Config accordion viewer |
-| **RealWorks Field Notes** | /notes | Responsive SVG/video heroes, evidence-caveated charts, question tracks, timeline events, and task reviews |
+| **RealWorks Field Notes** | /notes | Responsive SVG/video heroes, evidence-caveated charts, question tracks, timeline events, and task reviews, in Korean (`?lang=ko`) or English (`?lang=en`) |
 | **Dark / Light Theme** | global | Toggle in header |
 
 ---
@@ -108,6 +108,11 @@ src/
 │   └── ThemeContext.tsx            # Dark / Light theme state
 ├── data/
 │   └── tooltipTexts.ts            # UI tooltip strings
+├── notes/
+│   ├── language.ts                # Which language a reader of the Field Notes gets
+│   ├── text.ts                    # Everything the notes say, once per language
+│   ├── ko/                        # Korean, next to the articles in data/journal.ts
+│   └── en/                        # English, typed from the Korean: one file per note
 └── utils/
 ```
 

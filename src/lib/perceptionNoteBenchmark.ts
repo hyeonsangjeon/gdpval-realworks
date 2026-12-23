@@ -77,6 +77,20 @@ export type PerceptionSelection =
   | { status: 'missing'; missingIds: PerceptionReportId[] }
   | { status: 'invalid'; invalidSources: string[] }
 
+export type ReadyPerceptionBenchmark = Extract<PerceptionSelection, { status: 'ready' }>
+
+/**
+ * Counted from the task catalog and the pinned report tables, which the page
+ * does not load. perception-note.test.mjs counts them again from the
+ * checked-in files, so a number that stops matching fails there.
+ */
+export const AUDIO_TASK_COUNT = 4
+export const VIDEO_TASK_COUNT = 1
+/** `qa.min_score` in the settings files of all three experiments. */
+export const PASSING_SCORE = 5
+/** The same four self-check scores in exp011 and in exp012: drums, saxophone, bass, showreel. */
+export const AUDIO_TASK_SCORES = [6, 6, 6, 3]
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isInt = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0

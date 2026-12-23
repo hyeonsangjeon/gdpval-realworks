@@ -543,7 +543,7 @@ function ExperimentDetail() {
                 <BookOpen className="w-4 h-4 text-emerald-500" />
                 <h3 className="text-sm font-semibold text-dash-heading">Related Notes</h3>
               </div>
-              <Link to="/notes" hrefLang="ko" className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted hover:text-emerald-500 transition-colors">
+              <Link to="/notes" className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted hover:text-emerald-500 transition-colors">
                 All notes <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -552,7 +552,6 @@ function ExperimentDetail() {
                 <Link
                   key={article.slug}
                   to={`/notes/${article.slug}`}
-                  hrefLang="ko"
                   className={`group px-4 py-4 hover:bg-dash-card-hover transition-colors ${index % 2 === 0 ? 'md:border-r md:border-dash-border' : ''} ${index >= 2 ? 'border-t border-dash-border' : index === 1 ? 'border-t md:border-t-0 border-dash-border' : ''}`}
                 >
                   <div className="text-[10px] text-dash-text-muted mb-1.5">{relatedNoteLensLabels[article.lens]}</div>

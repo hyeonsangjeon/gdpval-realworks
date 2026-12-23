@@ -4,51 +4,44 @@ export const PROMPT_COMPLEXITY_REPORT_IDS = ['exp003', 'exp004', 'exp005'] as co
 
 export type PromptComplexityReportId = (typeof PROMPT_COMPLEXITY_REPORT_IDS)[number]
 
-interface PromptComplexityPresentation {
-  mode: string
-  mobileMode: string
-  steps: string[]
-  color: string
+/**
+ * What each report has to say about itself, and the colour the note gives it.
+ * The names the reader sees are words, so they live with the other words of
+ * the note in `src/notes`.
+ */
+const expectedById: Record<PromptComplexityReportId, { condition: string; executionMode: string; color: string }> = {
+  exp003: { condition: 'Baseline', executionMode: 'subprocess', color: '#2563eb' },
+  exp004: { condition: 'Elicit', executionMode: 'subprocess', color: '#b45309' },
+  exp005: { condition: 'Elicit v2', executionMode: 'subprocess', color: '#be123c' },
 }
 
-interface PromptComplexityDefinition extends PromptComplexityPresentation {
-  expectedCondition: string
-  expectedExecutionMode: string
-}
+/**
+ * Errors a run can only meet while doing what the long instruction asks for and
+ * the short one does not: build the files with LibreOffice, end the answer with
+ * CONFIDENCE[XX], and stop when the page count is out of range. The error text
+ * is in the report index, so the split is counted from the runs, not typed.
+ */
+const LONG_INSTRUCTION_ERRORS = [
+  /No such file or directory: '(?:libreoffice|soffice)'/,
+  /name 'CONFIDENCE' is not defined/,
+  /Page count is outside required range/,
+]
 
-const presentationById: Record<PromptComplexityReportId, PromptComplexityDefinition> = {
-  exp003: {
-    expectedCondition: 'Baseline',
-    expectedExecutionMode: 'subprocess',
-    mode: 'BASIC OUTPUT CONTRACT',
-    mobileMode: '기본 계약',
-    steps: ['CREATE FILE', 'INSPECT INPUT', 'TEXT SUMMARY'],
-    color: '#2563eb',
-  },
-  exp004: {
-    expectedCondition: 'Elicit',
-    expectedExecutionMode: 'subprocess',
-    mode: 'FIVE MANDATORY STEPS',
-    mobileMode: '5단계 검사',
-    steps: ['1 · RENDER TO PNG', '2 · DISPLAY PNG', '3 · PROGRAM CHECK', '4 · MATCH REQUEST', '5 · FINAL FILE CHECK'],
-    color: '#b45309',
-  },
-  exp005: {
-    expectedCondition: 'Elicit v2',
-    expectedExecutionMode: 'subprocess',
-    mode: 'SAME FIVE STEPS · NEW STEP 2',
-    mobileMode: 'STEP 2 교체',
-    steps: ['1 · RENDER TO PNG', '2 · PILLOW CHECK', '3 · PROGRAM CHECK', '4 · MATCH REQUEST', '5 · FINAL FILE CHECK'],
-    color: '#be123c',
-  },
-}
-
-export interface PromptComplexityBenchmarkRow extends PromptComplexityPresentation {
+export interface PromptComplexityBenchmarkRow {
   shortId: PromptComplexityReportId
+  color: string
   condition: string
   executionMode: string
   successCount: number
   totalTasks: number
+  /**
+   * Tasks that failed the first pass. Every one of them is run again, so this
+   * is the failure count before any re-run, whatever the re-run limit was.
+   */
+  retriedCount: number
+  /** Tasks still failing after the last re-run, split by {@link LONG_INSTRUCTION_ERRORS}. */
+  instructionErrorCount: number
+  otherErrorCount: number
   successRatePct: number
   avgQaScore: number
 }
@@ -67,6 +60,8 @@ export type PromptComplexityBenchmarkSelection =
       status: 'invalid'
       invalidIds: PromptComplexityReportId[]
     }
+
+export type ReadyPromptBenchmark = Extract<PromptComplexityBenchmarkSelection, { status: 'ready' }>
 
 const roundToOneDecimal = (value: number) => Math.round(value * 10) / 10
 
@@ -87,17 +82,22 @@ function isValidBenchmarkReport(
   shortId: PromptComplexityReportId,
   report: ReportIndexEntry,
 ): report is ValidatedBenchmarkReport {
-  const { meta, summary } = report
+  const { meta, summary, error_tasks: errorTasks } = report
   if (!meta || !summary) return false
   if (typeof meta.condition_name !== 'string' || typeof meta.execution_mode !== 'string') return false
 
-  const presentation = presentationById[shortId]
-  if (meta.condition_name !== presentation.expectedCondition) return false
-  if (meta.execution_mode !== presentation.expectedExecutionMode) return false
+  const expected = expectedById[shortId]
+  if (meta.condition_name !== expected.condition) return false
+  if (meta.execution_mode !== expected.executionMode) return false
 
-  const { total_tasks: totalTasks, success_count: successCount, success_rate_pct: successRate, avg_qa_score: avgQaScore } = summary
+  const { total_tasks: totalTasks, success_count: successCount, retried_count: retriedCount, success_rate_pct: successRate, avg_qa_score: avgQaScore } = summary
   if (!Number.isInteger(totalTasks) || totalTasks <= 0) return false
   if (!Number.isInteger(successCount) || successCount < 0 || successCount > totalTasks) return false
+  // A task still failing at the end failed the first pass too.
+  if (!Number.isInteger(retriedCount) || retriedCount < totalTasks - successCount || retriedCount > totalTasks) return false
+  // Every failure needs its error text, or the split by reason would miss it.
+  if (!Array.isArray(errorTasks) || errorTasks.length !== totalTasks - successCount) return false
+  if (errorTasks.some((task) => typeof task?.error !== 'string')) return false
   if (!Number.isFinite(successRate) || successRate < 0 || successRate > 100) return false
   // Number.isFinite(null) is already false, so an unmeasured score has always
   // been rejected here. Spelling the null out keeps that deliberate.
@@ -136,18 +136,21 @@ export function selectPromptComplexityBenchmark(
 
   const rows = PROMPT_COMPLEXITY_REPORT_IDS.map((shortId) => {
     const report = validated.get(shortId)!
+    const instructionErrorCount = report.error_tasks
+      .filter((task) => LONG_INSTRUCTION_ERRORS.some((pattern) => pattern.test(task.error)))
+      .length
     return {
       shortId,
+      color: expectedById[shortId].color,
       condition: report.meta.condition_name,
       executionMode: report.meta.execution_mode,
       successCount: report.summary.success_count,
       totalTasks: report.summary.total_tasks,
+      retriedCount: report.summary.retried_count,
+      instructionErrorCount,
+      otherErrorCount: report.error_tasks.length - instructionErrorCount,
       successRatePct: report.summary.success_rate_pct,
       avgQaScore: report.summary.avg_qa_score,
-      mode: presentationById[shortId].mode,
-      mobileMode: presentationById[shortId].mobileMode,
-      steps: presentationById[shortId].steps,
-      color: presentationById[shortId].color,
     }
   })
 

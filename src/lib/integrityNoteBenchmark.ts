@@ -7,6 +7,8 @@ const expectedReportById: Record<IntegrityReportId, { experimentId: string; date
   exp025: { experimentId: 'exp025_GPT54_high_postfix', date: '2026-05-20' },
 }
 const EXPECTED_COMPARED_FIELDS = ['data.filter', 'condition_a', 'execution']
+/** `min_score` in both settings files: a self-check score under this one fails. */
+const PASS_MARK = 5
 const EXPECTED_MISSING_EXECUTION_IDENTITIES = [
   'execution_git_sha',
   'input_dataset_revision',
@@ -63,6 +65,10 @@ export interface IntegrityBenchmarkRow {
   retriedCount: number
   avgQaScore: number
   residualCount: number
+  /** Tasks that ran without an error but scored under the pass mark in the self-check. */
+  belowPassMarkTaskIds: string[]
+  /** Those of them the program still recorded as a success. */
+  successBelowPassMark: number
 }
 
 export type IntegrityNoteSelection =
@@ -73,6 +79,8 @@ export type IntegrityNoteSelection =
       rows: IntegrityBenchmarkRow[]
       observedGapPctPoints: number
       successDifference: number
+      /** Tasks under the pass mark in both experiments. */
+      belowPassMarkBothTimes: number
       history: IntegrityNoteData['history']
       interpretation: IntegrityNoteData['interpretation']
       sources: IntegrityNoteData['sources']
@@ -80,6 +88,8 @@ export type IntegrityNoteSelection =
     }
   | { status: 'missing'; missingIds: IntegrityReportId[] }
   | { status: 'invalid'; invalidSources: string[] }
+
+export type ReadyIntegrityBenchmark = Extract<IntegrityNoteSelection, { status: 'ready' }>
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isString = (value: unknown): value is string => typeof value === 'string'
@@ -99,6 +109,16 @@ const isValidDate = (value: unknown): value is string => {
   return Number.isFinite(milliseconds) && new Date(milliseconds).toISOString() === timestamp
 }
 
+/** Null unless every task that ended without an error carries a score. */
+function parseBelowPassMark(report: Record<string, unknown>, errorCount: number): string[] | null {
+  if (!isRecord(report.task_qa) || !Array.isArray(report.error_tasks)) return null
+  const errorIds = new Set(report.error_tasks.map((task: unknown) => (isRecord(task) ? task.task_id : undefined)))
+  const scored = Object.entries(report.task_qa).filter(([taskId]) => !errorIds.has(taskId))
+  if (scored.length !== 220 - errorCount) return null
+  if (scored.some(([, score]) => !isFiniteInRange(score, 0, 10))) return null
+  return scored.filter(([, score]) => Number(score) < PASS_MARK).map(([taskId]) => taskId)
+}
+
 function parseReport(shortId: IntegrityReportId, value: unknown): IntegrityBenchmarkRow | null {
   if (!isRecord(value) || !isRecord(value.meta) || !isRecord(value.summary)) return null
   const expected = expectedReportById[shortId]
@@ -114,6 +134,9 @@ function parseReport(shortId: IntegrityReportId, value: unknown): IntegrityBench
   if (!isFiniteInRange(summary.success_rate_pct, 0, 100)) return null
   if (Math.abs(summary.success_rate_pct - roundToOneDecimal((summary.success_count / 220) * 100)) >= 0.05) return null
   if (!isFiniteInRange(summary.avg_qa_score, 0, 10)) return null
+  const residualCount = 220 - summary.success_count - summary.error_count
+  const belowPassMarkTaskIds = parseBelowPassMark(value, summary.error_count)
+  if (!belowPassMarkTaskIds || belowPassMarkTaskIds.length < residualCount) return null
   return {
     shortId,
     experimentId: expected.experimentId,
@@ -127,7 +150,9 @@ function parseReport(shortId: IntegrityReportId, value: unknown): IntegrityBench
     errorCount: summary.error_count,
     retriedCount: summary.retried_count,
     avgQaScore: summary.avg_qa_score,
-    residualCount: 220 - summary.success_count - summary.error_count,
+    residualCount,
+    belowPassMarkTaskIds,
+    successBelowPassMark: belowPassMarkTaskIds.length - residualCount,
   }
 }
 
@@ -193,6 +218,7 @@ export function selectIntegrityNoteBenchmark(reports: unknown, integrityNote: un
     rows: [before, after],
     observedGapPctPoints: roundToOneDecimal(((after.successCount / 220) - (before.successCount / 220)) * 100),
     successDifference: after.successCount - before.successCount,
+    belowPassMarkBothTimes: after.belowPassMarkTaskIds.filter((taskId) => before.belowPassMarkTaskIds.includes(taskId)).length,
     history: source!.history,
     interpretation: source!.interpretation,
     sources: source!.sources,
