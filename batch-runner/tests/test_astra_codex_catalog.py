@@ -101,7 +101,8 @@ def test_a_copy_with_one_changed_byte_refuses(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("change", [
     {"runnable": False}, {"catalog_sha256": None}, {"catalog_sha256": controls.CATALOG_SHA256},
-    {"slug": "gpt-6.2-astra"},
+    # A model with no held entry, then one whose held entry is another file.
+    {"slug": "gpt-6.3-astra"}, {"slug": "gpt-6.2-astra"},
 ])
 def test_a_profile_that_is_not_the_held_one_refuses(change):
     import dataclasses

@@ -27,7 +27,9 @@ This file holds:
   spend past the solve budget;
 * the two RUNS entries and their sol_batch_grading twins: the owner-approved USD 305 and USD 260, checked to be
   at least what the formula gives from committed records (the grading journals, the file sizes, P2 and P2b's
-  records).
+  records). exp055's approval was withdrawn on 2026-12-22, before it ran
+  (docs/astra-preregistration-amendment-12.md, section 7): the registries carry none, and the tests of the gate
+  put its approved figures back in a test-local registry (:func:`_as_approved`).
 
 Model-free and offline.
 """
@@ -163,14 +165,14 @@ def _analyzer_calls(tmp_path: Path, monkeypatch) -> dict[str, int]:
     return calls
 
 
-def _sol220_grading() -> tuple[Decimal, Decimal]:
-    """The four tasks' Sol 220 grading from the journals: ``(settled, booked)``.
+def _sol220_grading(tasks: list[str] = TASKS) -> tuple[Decimal, Decimal]:
+    """The tasks' Sol 220 grading from the journals: ``(settled, booked)``.
 
     Booked adds what each abandoned (failed) request booked as spent.
     """
     settled = booked = Decimal(0)
     root = REPO_ROOT / "data/grades/_combined_usd"
-    for key, name in JOURNALS.items():
+    for key, name in ((task[:8], JOURNALS[task[:8]]) for task in tasks):
         rows = [json.loads(line) for line in (root / name).read_text(encoding="utf-8").splitlines() if line]
         tickets = {row["ticket"]: row for row in rows
                    if row["event"] == "reserve" and row["task_id"].startswith(key)}
@@ -182,6 +184,19 @@ def _sol220_grading() -> tuple[Decimal, Decimal]:
             elif row.get("ticket") in tickets and row["event"] == "abandon":
                 booked += Decimal(row["spent_usd"])
     return settled, booked
+
+
+def _solve_rates() -> tuple[Decimal, Decimal]:
+    """Booked solve per task over the 45 P2 and P2b tasks: ``(gpt-6-astra, gpt-5.6-sol)``."""
+    solve, _spent, _judged = zip(*(ASTRA_MEASURED[name] for name in ("exp048_astra_head20", EXP050)))
+    # Sol: exp049's and exp051's booked solve, from their committed controls records.
+    records = REPO_ROOT / "batch-runner/docs/run_records"
+    exp049 = _spend_after(records / "astra_p2_readout_20261219/controls_records/"
+                                    "exp049_sol_ctl20.run-50462984638-1.sol_batch_controls_condition_a.json")
+    exp051 = _spend_after(records / "astra_p2b_readout_20261220/controls_records/"
+                                    "exp051_sol_ctl25.run-50590578793-1.sol_batch_controls_condition_a.json")
+    assert (exp049, exp051) == (Decimal("38.31708846"), Decimal("55.03937817"))
+    return sum(Decimal(value) for value in solve) / 45, (exp049 + exp051) / 45
 
 
 # -- the four tasks ----------------------------------------------------------------------
@@ -357,10 +372,22 @@ def test_a_preprocessing_row_books_its_measured_bound_once_settled_and_the_full_
     assert basis == "settled" and amount < Decimal("1")
 
 
+def _as_approved(monkeypatch, experiment_id: str) -> controls.SolRun:
+    """The run as the owner approved it on 2026-12-21; exp055's withdrawn approval comes back for one test."""
+    run = controls.RUNS[experiment_id]
+    if run.approval is None:
+        ceiling, grading_reserve, attempt = (Decimal(value) for value in CAPS[experiment_id][:3])
+        run = dataclasses.replace(run, approval="owner 2026-12-21 (withdrawn 2026-12-22)", ceiling_usd=ceiling,
+                                  grading_reserve_usd=grading_reserve, attempt_reserve_usd=attempt,
+                                  narrative_allowance_usd=Decimal("2.00"))
+        monkeypatch.setattr(controls, "RUNS", MappingProxyType({**controls.RUNS, experiment_id: run}))
+    return run
+
+
 def _session(tmp_path, monkeypatch, ledgers, experiment_id=EXP055):
     for name in ("GITHUB_RUN_ID", "GDPVAL_RELAY_LINEAGE_ID"):
         monkeypatch.delenv(name, raising=False)
-    run = controls.RUNS[experiment_id]
+    run = _as_approved(monkeypatch, experiment_id)
     ledger = ledgers()
     executor, settings = _executor(ledger, _settings(model=run.model))
     _prepared(tmp_path, condition_a={"preprocessors": _pinned_list()})
@@ -870,7 +897,8 @@ def _pinned_list() -> list:
 
 
 @pytest.mark.parametrize("experiment_id", [EXP054, EXP055])
-def test_install_lets_the_pinned_list_through_and_still_refuses_drift(tmp_path, experiment_id):
+def test_install_lets_the_pinned_list_through_and_still_refuses_drift(tmp_path, monkeypatch, experiment_id):
+    _as_approved(monkeypatch, experiment_id)
     prepared = _prepared(tmp_path, condition_a={"preprocessors": _pinned_list()})
     executor = SimpleNamespace(runner=object())
     runner = executor.runner
@@ -894,7 +922,7 @@ def test_install_refuses_any_other_list_on_these_runs(tmp_path, experiment_id):
 
 
 @pytest.mark.parametrize("experiment_id", ["exp050_astra_ext25", "exp052_astra_rest88", "exp051_sol_ctl25",
-                                           "exp036_sol_fixed5"])
+                                           "exp036_sol_fixed5", "exp057_astra_notes3", "exp058_sol_notes3"])
 def test_install_refuses_the_pinned_list_on_every_other_run(tmp_path, experiment_id):
     prepared = _prepared(tmp_path, condition_a={"preprocessors": _pinned_list()})
     executor = SimpleNamespace(runner=object())
@@ -967,20 +995,10 @@ def test_the_approved_caps_hold_what_committed_records_give(tmp_path, monkeypatc
     assert (settled, booked) == (Decimal("11.854784"), Decimal("12.610784"))
     grading_figure = booked * Decimal("1.3") + Decimal("2.00")
     assert _cents(grading_figure) == Decimal("18.40") and _up5(grading_figure) == Decimal("20")
-    # Astra: P2 and P2b's booked solve per task.
-    solve, _spent, _judged = zip(*(ASTRA_MEASURED[name] for name in ("exp048_astra_head20", EXP050)))
-    astra_rate = sum(Decimal(value) for value in solve) / 45
-    # Sol: exp049's and exp051's booked solve, from their committed controls records.
-    records = REPO_ROOT / "batch-runner/docs/run_records"
-    exp049 = _spend_after(records / "astra_p2_readout_20261219/controls_records/"
-                                    "exp049_sol_ctl20.run-50462984638-1.sol_batch_controls_condition_a.json")
-    exp051 = _spend_after(records / "astra_p2b_readout_20261220/controls_records/"
-                                    "exp051_sol_ctl25.run-50590578793-1.sol_batch_controls_condition_a.json")
-    assert (exp049, exp051) == (Decimal("38.31708846"), Decimal("55.03937817"))
-    sol_rate = (exp049 + exp051) / 45
+    astra_rate, sol_rate = _solve_rates()
     formula = {}
     for name, rate in ((EXP054, astra_rate), (EXP055, sol_rate)):
-        run = controls.RUNS[name]
+        run = _as_approved(monkeypatch, name)
         basis = controls.PROFILES[run.model].solve_bases[run.booking_basis]
         solve_figure = rate * 4 * Decimal("1.3") + preprocessing
         formula[name] = _up5(solve_figure + basis.attempt_reserve_usd + _up5(grading_figure))
@@ -1003,13 +1021,22 @@ def test_the_approved_caps_hold_what_committed_records_give(tmp_path, monkeypatc
         controls.BASIS_TENANT_20261126, controls.SOL_MODEL, controls.CATALOG_SOL_SINGLE_SLUG)
 
 
-def test_the_two_runs_are_approved_with_their_twins():
+def test_exp054_is_approved_and_exp055s_approval_is_withdrawn_on_both_sides():
     assert controls.registry_problems() == [] and grading.approval_problems() == []
-    assert grading.APPROVALS[-2:] == (grading.EXP054_ASTRA_AUDIO4, grading.EXP055_SOL_AUDIO4)
+    # Counted from the front, so a run registered later does not move them.
+    assert grading.APPROVALS[20:22] == (grading.EXP054_ASTRA_AUDIO4, grading.EXP055_SOL_AUDIO4)
+    run, twin = controls.RUNS[EXP054], grading.EXP054_ASTRA_AUDIO4
+    assert run.approval is not None and run.approval.startswith("owner 2026-12-21 (") and OWNER_QUOTE in run.approval
+    assert twin.approved is not None and twin.approved.startswith("2026-12-21 owner (") and OWNER_QUOTE in twin.approved
+    # Withdrawn before it ran: no approval, no money, and no committed journal that would lose its owner.
+    run, twin = controls.RUNS[EXP055], grading.EXP055_SOL_AUDIO4
+    assert (run.approval, run.ceiling_usd, run.grading_reserve_usd, run.attempt_reserve_usd,
+            run.narrative_allowance_usd, twin.approved, twin.ceiling_usd) == (None,) * 7
+    assert not (REPO_ROOT / grading.JOURNAL_DIR / EXP055).exists()
+    text = (EXPERIMENTS / f"{EXP055}.yaml").read_text(encoding="utf-8")
+    assert "withdrawn, do not dispatch" in text and "carry the approval" not in text
     for name, twin in ((EXP054, grading.EXP054_ASTRA_AUDIO4), (EXP055, grading.EXP055_SOL_AUDIO4)):
         run = controls.RUNS[name]
-        assert run.approval is not None and run.approval.startswith("owner 2026-12-21 (") and OWNER_QUOTE in run.approval
-        assert twin.approved is not None and twin.approved.startswith("2026-12-21 owner (") and OWNER_QUOTE in twin.approved
         assert (twin.experiment_id, twin.config_name, twin.ceiling_usd) == (name, run.grading_config_name,
                                                                           run.ceiling_usd)
         assert (twin.solve_seed, twin.exclusive_experiment, twin.inference_revision, twin.task_ids_sha256,

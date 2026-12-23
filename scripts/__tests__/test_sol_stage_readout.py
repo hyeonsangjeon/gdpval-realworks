@@ -921,9 +921,10 @@ def test_a_retry_stage_refuses_what_it_may_not_replace(tmp_path, registry, capsy
         _run(readout, tmp_path, exp037, exp039, exp040, exp041, extra=retry)
 
 
-#: The earlier rows a retry stage may not replace: every zero cause but the
-#: two it may, and a judged task. Each is (step 2 error_category of the task,
-#: or None when it was not a solve failure; _write_stage options).
+#: The earlier rows a retry stage may not replace: every zero cause of the
+#: shared table but the two it may, and a judged task. A timeout is among
+#: them; one the list gives to Azure is another cause (test_azure_timeouts.py). Each is (step 2 error_category of
+#: the task, or None when it was not a solve failure; _write_stage options).
 NOT_RETRIED = {
     "content_filter": ("content_filtered", {}),
     "turn_timeout": ("timeout", {}),
@@ -938,8 +939,9 @@ NOT_RETRIED = {
 
 def test_a_retry_stage_replaces_two_causes_and_the_refusal_cases_cover_the_rest():
     readout = _readout()
-    assert readout.RETRY_REPLACES == {"infrastructure", "unclassified_failure"}
-    assert readout.RETRY_REPLACES <= set(readout.CAUSES.ZERO_CAUSES)
+    assert readout.RETRY_REPLACES == {"infrastructure", "unclassified_failure", readout.AZURE_TIMEOUT}
+    # The shared cause table never says azure_timeout: only the list of looked-up losses does.
+    assert readout.RETRY_REPLACES - set(readout.CAUSES.ZERO_CAUSES) == {readout.AZURE_TIMEOUT}
     assert set(NOT_RETRIED) == set(readout.CAUSES.ZERO_CAUSES) - readout.RETRY_REPLACES | {"judged"}
 
 
@@ -956,7 +958,8 @@ def test_a_retry_stage_refuses_every_other_earlier_row(tmp_path, registry, cause
     # gate's refusal (a USD-gate zero goes to a later ordinary stage, not a retry).
     stages = _sol220_first_attempt(readout, tmp_path, failed, **options)
     with pytest.raises(SystemExit, match=f"counts every task once: retry stage {EXP041} may replace only an "
-                                         f"infrastructure or unclassified_failure zero, and "
+                                         f"infrastructure or unclassified_failure zero, or a timeout "
+                                         f"{readout.LOST_TASKS} gives to Azure, and "
                                          f"exp039_sol_next98's {RETRY_TEN[0]} is {cause}$"):
         _run(readout, tmp_path, *stages, exp041, extra=("--retry-stage", EXP041))
 

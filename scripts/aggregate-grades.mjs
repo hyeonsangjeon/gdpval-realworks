@@ -1503,6 +1503,9 @@ export const COMPOSITE_SCHEMA_VERSION = 'composite-grade-v1';
 const COMPOSITE_DIR = join(GRADES_DIR, '_composite');
 // scripts/sol_stage_readout.py RETRY_REPLACES: the only zeros a retry part may replace.
 const RETRY_REPLACEABLE_CAUSES = new Set(['infrastructure', 'unclassified_failure']);
+// And a timeout, when this list gives it to Azure (docs/astra-preregistration-amendment-13.md).
+const AZURE_TIMEOUT = 'azure_timeout';
+const LOST_TASKS_FILE = 'docs/astra-lost-tasks.json';
 const COMPOSITE_ROLES = new Set(['first_attempt', 'retry']);
 const COMPOSITE_ID_PATTERN = /^[A-Za-z0-9_.-]+$/;
 // What every part must agree on for one headline to mean one thing.
@@ -1540,6 +1543,20 @@ async function readCompositeSpecs() {
   return specs;
 }
 
+/** The timeouts the list gives to Azure, as "<experiment_id> <task_id>"; empty without the list. */
+export async function readAzureTimeouts() {
+  let text;
+  try {
+    text = await readFile(join(ROOT, LOST_TASKS_FILE), 'utf-8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') return new Set();
+    throw err;
+  }
+  return new Set(JSON.parse(text).tasks
+    .filter((entry) => entry.verdict === AZURE_TIMEOUT)
+    .map((entry) => `${entry.experiment_id} ${entry.task_id}`));
+}
+
 const sha256Hex = (text) => createHash('sha256').update(text).digest('hex');
 
 /** Step 8's headline over a set of rows, plus the fixed-denominator mean the readout also prints. */
@@ -1567,7 +1584,7 @@ function compositeHeadline(rows) {
   };
 }
 
-function composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems) {
+function composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems, azureTimeouts) {
   if (spec?.schema_version !== COMPOSITE_SCHEMA_VERSION) {
     throw new Error(`schema_version must be ${COMPOSITE_SCHEMA_VERSION}, not ${JSON.stringify(spec?.schema_version)}`);
   }
@@ -1639,7 +1656,11 @@ function composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, top
     if (!firstAttemptIds.has(entry.replaced_part)) {
       throw new Error(`retry_replaces[${index}].replaced_part ${JSON.stringify(entry.replaced_part)} is not a first_attempt part`);
     }
-    if (!RETRY_REPLACEABLE_CAUSES.has(entry.replaced_cause)) {
+    if (entry.replaced_cause === AZURE_TIMEOUT) {
+      if (!azureTimeouts.has(`${entry.replaced_part} ${entry.task_id}`)) {
+        throw new Error(`retry_replaces[${index}]: ${LOST_TASKS_FILE} does not give ${entry.replaced_part}'s ${entry.task_id} to Azure, so its timeout stays a zero`);
+      }
+    } else if (!RETRY_REPLACEABLE_CAUSES.has(entry.replaced_cause)) {
       throw new Error(`retry_replaces[${index}].replaced_cause must be infrastructure or unclassified_failure, not ${JSON.stringify(entry.replaced_cause)}`);
     }
     replaceByTask.set(entry.task_id, entry);
@@ -1777,10 +1798,11 @@ function composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, top
 /**
  * The composed cards, in specs order. Pure: `entries` are the top-level grade
  * files main() read ({ file, content }), `results` the cards collectGrades
- * published from them. Throws on any problem, naming every parts file that
+ * published from them, `azureTimeouts` the timeouts a retry may replace
+ * (readAzureTimeouts). Throws on any problem, naming every parts file that
  * could not be built.
  */
-export function composeGrades(specs, entries, results, corpusByExperiment = new Map()) {
+export function composeGrades(specs, entries, results, corpusByExperiment = new Map(), azureTimeouts = new Set()) {
   const entryByStem = new Map(entries.map((e) => [basename(e.file, '.json'), e]));
   const topLevelStems = new Set(entryByStem.keys());
   const cardById = new Map(results.map((r) => [r.id, r]));
@@ -1791,7 +1813,7 @@ export function composeGrades(specs, entries, results, corpusByExperiment = new 
     try {
       if (seen.has(spec?.id)) throw new Error(`id ${spec.id} is used by another composed card`);
       seen.add(spec?.id);
-      cards.push(composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems));
+      cards.push(composeGrade(file, spec, entryByStem, cardById, corpusByExperiment, topLevelStems, azureTimeouts));
     } catch (err) {
       problems.push(`  _composite/${file}: ${err?.message ?? String(err)}`);
     }
@@ -1866,6 +1888,7 @@ async function main() {
     entries,
     results,
     corpusByExperiment,
+    await readAzureTimeouts(),
   );
   const index = [...results, ...composites];
 

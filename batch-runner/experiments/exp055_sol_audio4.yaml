@@ -13,14 +13,17 @@
 # preprocessor (Astra: exp050_astra_ext25 and exp052_astra_rest88; Sol: the
 # Sol 220, exp037-exp040). It is a sample, four tasks, read task by task.
 #
-# Approval
-# --------
+# Approval: withdrawn, do not dispatch
+# ------------------------------------
 #
 # Owner 2026-12-21, asking for both models:
 # "오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자" (run it with the
 # audio attached and compare). The cap is the one amendment 10 gives, put to the owner
-# with the registration; the owner answered "보내". sol_batch_controls.RUNS and
-# sol_batch_grading.APPROVALS carry the approval.
+# with the registration; the owner answered "보내". The approval was withdrawn
+# on 2026-12-22, before any dispatch (docs/astra-preregistration-amendment-12.md,
+# section 7): exp058_sol_notes3 replaces this run. sol_batch_controls.RUNS and
+# sol_batch_grading.APPROVALS carry no approval, so install() refuses it. The
+# money below is what was approved.
 #
 # What differs from exp051_sol_ctl25
 # ----------------------------------

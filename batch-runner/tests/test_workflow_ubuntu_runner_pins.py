@@ -171,8 +171,66 @@ COMPARISON_INPUT_PROJECTION = '''          # Placement retries belong to ordinar
 '''
 
 
+# batch-run.yml changed a fifth time (owner decision 2026-12-23): gpt-6.2-astra
+# solves on a second Azure address. One step hands it out and the two steps that
+# serve the solve source it; nothing else moved. Undone first, so every hash
+# above is still checked.
+SECOND_SOLVE_ADDRESS_PIN = (
+    COMPARISON_INPUT_PROJECTION_PIN[1],
+    "b269bb06b833c9be83c28af356173c1ee05afc7b03062884cae26597db221851",
+)
+SECOND_SOLVE_ADDRESS_STEP = r'''      # gpt-6.2-astra is deployed on a second Azure resource only. A run
+      # registered for it (sol_batch_controls.SOLVE_ADDRESS_BY_MODEL) solves
+      # there and every other run on the first address. No dispatch input
+      # decides: this step refuses a run whose registration does not name the
+      # second address. It writes solve-address.env, and only the two steps that
+      # serve the solve source it, the checkpoint check and step 2a. So the
+      # narrative and everything after it keep the first address, and so do the
+      # two route checks, which call no endpoint. Every other run skips this
+      # step and has no such file: none of its environments changes.
+      # contains(), because step 2 strips the spaces around a model name.
+      - name: Put the solve on its registered second address
+        if: contains(steps.read_config.outputs.condition_a_deployment, 'gpt-6.2-astra')
+        env:
+          FOUNDRY_ENDPOINT_EASTUS: ${{ secrets.FOUNDRY_ENDPOINT_EASTUS }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 scripts/solve_address.py "experiments/${EXPERIMENT_YAML_INPUT}.yaml" \
+            --env-file "$RUNNER_TEMP/solve-address.env"
+
+'''
+SECOND_SOLVE_ADDRESS_SOURCED = {
+    "Validate restored checkpoint identity": r'''          # Only a run whose solve is on the second address has this file.
+          if [[ -f "$RUNNER_TEMP/solve-address.env" ]]; then source "$RUNNER_TEMP/solve-address.env"; fi
+''',
+    "Step 2a: Run inference (condition_a)": r'''          # Only a run whose solve is on the second address has this file. It is
+          # gone before Codex starts, because the agent can read this folder.
+          if [[ -f "$RUNNER_TEMP/solve-address.env" ]]; then
+            source "$RUNNER_TEMP/solve-address.env"
+            rm "$RUNNER_TEMP/solve-address.env" || exit 1
+          fi
+''',
+}
+
+
+def restore_pre_second_solve_address_bytes(data):
+    """Undo exactly the second solve address, requiring both complete hashes."""
+    before_hash, after_hash = SECOND_SOLVE_ADDRESS_PIN
+    assert hashlib.sha256(data).hexdigest() == after_hash
+    text = data.decode("utf-8")
+    for addition in (SECOND_SOLVE_ADDRESS_STEP, *SECOND_SOLVE_ADDRESS_SOURCED.values()):
+        assert text.count(addition) == 1
+        text = text.replace(addition, "")
+    restored = text.encode("utf-8")
+    assert hashlib.sha256(restored).hexdigest() == before_hash
+    return restored
+
+
 def restore_pre_comparison_input_projection_bytes(data):
     """Undo only the exact comparison adapter, preserving the #810 seal."""
+    if hashlib.sha256(data).hexdigest() == SECOND_SOLVE_ADDRESS_PIN[1]:
+        data = restore_pre_second_solve_address_bytes(data)
     before_hash, after_hash = COMPARISON_INPUT_PROJECTION_PIN
     assert hashlib.sha256(data).hexdigest() == after_hash
     addition = COMPARISON_INPUT_PROJECTION.encode("utf-8")
@@ -220,7 +278,7 @@ PLACEMENT_ADDED = (
 
 def restore_pre_placement_guard_bytes(data):
     """Undo exactly the placement guard and its re-send job, requiring both hashes."""
-    if hashlib.sha256(data).hexdigest() == COMPARISON_INPUT_PROJECTION_PIN[1]:
+    if hashlib.sha256(data).hexdigest() in (COMPARISON_INPUT_PROJECTION_PIN[1], SECOND_SOLVE_ADDRESS_PIN[1]):
         data = restore_pre_comparison_input_projection_bytes(data)
     before_hash, after_hash = PLACEMENT_GUARD_PIN
     assert hashlib.sha256(data).hexdigest() == after_hash
@@ -337,7 +395,7 @@ def restore_pre_ubuntu_2404_runner_bytes(name, data):
     if name == "backend-tests.yml" and hashlib.sha256(data).hexdigest() == GHCP_AHP_JOB_PIN[1]:
         data = restore_pre_ghcp_ahp_job_bytes(data)
     if name == "batch-run.yml" and hashlib.sha256(data).hexdigest() in (
-        PLACEMENT_GUARD_PIN[1], COMPARISON_INPUT_PROJECTION_PIN[1],
+        PLACEMENT_GUARD_PIN[1], COMPARISON_INPUT_PROJECTION_PIN[1], SECOND_SOLVE_ADDRESS_PIN[1],
     ):
         data = restore_pre_placement_guard_bytes(data)
     if name == "batch-run.yml" and hashlib.sha256(data).hexdigest() == RESULT_PR_JOB_PIN[1]:
@@ -566,6 +624,32 @@ def test_the_comparison_input_reconstruction_rejects_other_bytes(mutation):
     data = data + b"\n" if mutation == "extra_byte" else restore_pre_comparison_input_projection_bytes(data)
     with pytest.raises(AssertionError):
         restore_pre_comparison_input_projection_bytes(data)
+
+
+def test_the_second_solve_address_adds_one_step_and_moves_no_environment():
+    current = (WORKFLOWS / "batch-run.yml").read_bytes()
+    after = yaml.safe_load(current)
+    before = yaml.safe_load(restore_pre_second_solve_address_bytes(current))
+    steps = after["jobs"]["batch-run"]["steps"]
+    (added,) = [step for step in steps if step.get("name") == "Put the solve on its registered second address"]
+    assert added["if"] == "contains(steps.read_config.outputs.condition_a_deployment, 'gpt-6.2-astra')"
+    steps.remove(added)
+    sourced = [step for step in steps if "solve-address.env" in str(step)]
+    assert [step["name"] for step in sourced] == list(SECOND_SOLVE_ADDRESS_SOURCED)
+    for step in sourced:
+        lines = "".join(line[10:] for line in SECOND_SOLVE_ADDRESS_SOURCED[step["name"]].splitlines(keepends=True))
+        assert step["run"].count(lines) == 1
+        step["run"] = step["run"].replace(lines, "")
+    # Every job, step, condition and env block of an existing run is the one it had.
+    assert after == before
+
+
+@pytest.mark.parametrize("mutation", ["extra_byte", "already_restored"])
+def test_the_second_solve_address_reconstruction_rejects_other_bytes(mutation):
+    data = (WORKFLOWS / "batch-run.yml").read_bytes()
+    data = data + b"\n" if mutation == "extra_byte" else restore_pre_second_solve_address_bytes(data)
+    with pytest.raises(AssertionError):
+        restore_pre_second_solve_address_bytes(data)
 
 
 # codex-foundry-connection-diagnostic.yml is a registered auxiliary role of the

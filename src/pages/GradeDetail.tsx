@@ -34,8 +34,10 @@ import {
 } from 'recharts'
 import Header from '../components/Header'
 import ZeroReasonBreakdown from '../components/ZeroReasonBreakdown'
+import ComposedReading from '../components/ComposedReading'
 import { useGrades, TaskGrade } from '../hooks/useGrades'
 import { useGradeDetail } from '../hooks/useGradeDetail'
+import { useReports } from '../hooks/useReports'
 import type { CompositeGrade } from '../hooks/useGrades'
 import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
 import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../lib/officialFilter'
@@ -484,7 +486,7 @@ function GradeDetail() {
           )}
         </motion.div>
 
-        {composite && <CompositeGradePanel composite={composite} />}
+        {composite && <CompositeGradePanel composite={composite} experimentId={grade.experiment_id} />}
 
         {/* Overview Stats */}
         <motion.div
@@ -1112,7 +1114,11 @@ function errorCausesOf(tasks: TaskGrade[], errorTasks: number): string | null {
  * files, not a new grading: every figure is recomputed in the aggregator from
  * the parts' rows, and the item-level diagnostics stay on each part's card.
  */
-function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
+function CompositeGradePanel({ composite, experimentId }: { composite: CompositeGrade; experimentId: string }) {
+  // The reading notes are the composed report's. Asked for here, so no other grade fetches the reports index and
+  // nothing but this panel renders again when it arrives.
+  const { reports } = useReports()
+  const report = reports.find((r) => r.meta.experiment_id === experimentId)
   const fa = composite.first_attempt
   const wr = composite.with_retry
   const fixed = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2))
@@ -1134,6 +1140,11 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
+          <ComposedReading
+            meta={report?.meta}
+            className="text-xs text-foreground"
+            linkClassName="text-primary hover:underline"
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <tbody>
@@ -1179,6 +1190,21 @@ function CompositeGradePanel({ composite }: { composite: CompositeGrade }) {
           <p className="text-xs text-muted-foreground">
             Superseded rows ({composite.superseded.rows}: {byPart}) stay on the part cards unchanged. For item-level
             diagnostics (Run Health, Item-level Rubric Insights), see each part card.
+            {report?.meta.composition?.comparison && (
+              <>
+                {' '}
+                The comparison with {shortPartId(report.meta.composition.comparison.with)} and the booked amounts are on
+                the{' '}
+                <Link
+                  to={`/experiments/${report.short_id}`}
+                  className="text-primary hover:underline"
+                  data-testid="grade-composition-experiment"
+                >
+                  {report.short_id} page
+                </Link>
+                .
+              </>
+            )}
             {composite.readout && (
               <>
                 {' '}

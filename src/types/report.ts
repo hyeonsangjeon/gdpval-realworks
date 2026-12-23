@@ -252,7 +252,7 @@ export interface RecoveryStats {
 /**
  * How a report reached the hub, or why it did not. The third value is not a
  * step 6 output: it marks a report this repository composed from several
- * published runs (exp042, `scripts/compose_sol220_report.py`).
+ * published runs (exp042; `scripts/compose_full220.py`).
  */
 export type PublicationPlan = 'dry_run_no_step7' | 'step7_upload_requested' | 'composed_from_parts'
 
@@ -291,8 +291,70 @@ export interface CompletionCounts {
   success_rate_pct: number
 }
 
+/** What the runs booked for one side of the work, on one price basis. Amounts on two bases are never added. */
+export interface BookedAmount {
+  what: 'solving' | 'judging'
+  basis: string
+  usd: number
+  runs: string[]
+}
+
+/** A task the judge marked partly by ear, here (`items`) or in the entry this one is set beside (`other_items`). */
+export interface HeardTask {
+  task_id: string
+  occupation: string | null
+  items: number
+  without_verdict: number
+  other_items?: number
+  other_without_verdict?: number
+}
+
+/** The two ways of counting, this entry's figure beside the other's. */
+export interface BothWaysOfCounting {
+  /** Over the same tasks on both sides, so it has a difference, taken before rounding. */
+  unjudged_as_zero: { this: number; other: number; difference: number }
+  judged_only: { this: number; other: number; this_tasks: number; other_tasks: number }
+}
+
+/** This entry beside another composed one: the same tasks, judge, prompt and rubric. */
+export interface ComposedComparison {
+  /** The other entry's experiment_id. */
+  with: string
+  model: string
+  /** First and last start date of the other entry's runs. */
+  solved: { first: string; last: string }
+  first_attempt: BothWaysOfCounting
+  with_retry: BothWaysOfCounting
+  /** docs/astra-preregistration.md section 7: this minus the other on the tasks judged for both. */
+  judged_for_both: {
+    tasks: number
+    /** Each side's average on those tasks. */
+    this: number
+    other: number
+    mean_difference: number
+    /** One-sided 95%, paired bootstrap. */
+    lower_bound: number
+    mean_difference_exact: string
+    lower_bound_exact: string
+    higher: number
+    lower: number
+    equal: number
+    rule: string
+    seed: number
+    resamples: number
+    order: string
+  }
+  /** Runs whose controls records show which model answered, and runs without such records. */
+  served_model: { checked: string[]; not_checked: string[] }
+  /**
+   * The other entry's answers marked again, minus their first marks, where that was measured: judge drift,
+   * grading-code changes and judge noise together (docs/astra-preregistration.md section 5).
+   */
+  judge_drift: { tasks: number; mean: number; record: string } | null
+}
+
 export interface ReportComposition {
-  schema_version: 'composed-report-v1'
+  schema_version: 'composed-report-v1' | 'composed-report-v2'
   builder: string
   readout: string
   readout_json: string
@@ -310,6 +372,11 @@ export interface ReportComposition {
   /** Booking basis name → the parts booked on it. Names only; amounts stay in the readout. */
   booking_bases: Record<string, string[]>
   narrative: string
+  /** The rest is `composed-report-v2` only: exp042 was published before it, and its readout holds the amounts. */
+  judge?: { model: string; reasoning_effort: string }
+  booked?: BookedAmount[]
+  listening?: { model: string; evidence: string; tasks: HeardTask[] }
+  comparison?: ComposedComparison | null
 }
 
 /** A first attempt a retry part replaced: kept so its spend is not silently dropped. */

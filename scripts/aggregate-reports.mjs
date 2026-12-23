@@ -330,7 +330,7 @@ export function validateReportSummary(report) {
 // Every other report is one run's step 6 output, and its files live in that
 // run's own HuggingFace dataset. A composed report (`meta.publication_plan`
 // `composed_from_parts`, exp042) has no dataset of its own: its rows are
-// copies of four stage runs' rows, and the detail page builds each task's file
+// copies of several runs' rows, and the detail page builds each task's file
 // links from the row's `part` and that part's pinned revision in `meta.parts`.
 // A row whose part is not listed, or a part without a revision, would turn
 // into a link to a dataset that does not exist -- so it is refused here, the
@@ -338,8 +338,91 @@ export function validateReportSummary(report) {
 // report that carries parts without declaring the plan is not quietly
 // rendered as an ordinary run.
 const COMPOSED_PLAN = 'composed_from_parts';
-const COMPOSED_SCHEMA_VERSION = 'composed-report-v1';
+// v1 is exp042. v2 (scripts/compose_full220.py) also carries the judge, what
+// the runs booked, the tasks judged by ear and the comparison.
+const COMPOSED_SCHEMA_VERSIONS = new Set(['composed-report-v1', 'composed-report-v2']);
 const COMPOSED_ROLES = new Set(['first_attempt', 'retry']);
+
+/**
+ * What `composed-report-v2` adds to `meta.composition`, held to the shape the
+ * page prints (src/types/report.ts). The page turns each of these into a
+ * figure or a sentence about a score, so a payload that is missing one stops
+ * the build rather than rendering "NaN" or leaving a caveat out.
+ */
+function composedReadingProblems(composition, partIds, taskIds) {
+  const problems = [];
+  const at = (path) => `meta.composition.${path}`;
+  const need = (ok, path, what, value) => {
+    if (!ok) problems.push(`${at(path)} must be ${what}, not ${shown(value)}`);
+  };
+  const text = (value, path) => need(typeof value === 'string' && value !== '', path, 'a non-empty string', value);
+  const number = (value, path) => need(Number.isFinite(value), path, 'a number', value);
+  const whole = (value, path) => need(Number.isInteger(value) && value >= 0, path, 'a whole count', value);
+
+  text(composition.judge?.model, 'judge.model');
+  text(composition.judge?.reasoning_effort, 'judge.reasoning_effort');
+
+  const { booked, listening, comparison } = composition;
+  need(Array.isArray(booked) && booked.length > 0, 'booked', 'a list of amounts', booked);
+  const sides = new Set();
+  for (const [i, entry] of (Array.isArray(booked) ? booked : []).entries()) {
+    need(['solving', 'judging'].includes(entry?.what), `booked[${i}].what`, 'solving or judging', entry?.what);
+    text(entry?.basis, `booked[${i}].basis`);
+    need(Number.isFinite(entry?.usd) && entry.usd >= 0, `booked[${i}].usd`, 'an amount', entry?.usd);
+    need(
+      Array.isArray(entry?.runs) && entry.runs.length > 0 && entry.runs.every((id) => partIds.has(id)),
+      `booked[${i}].runs`, 'listed parts', entry?.runs,
+    );
+    sides.add(`${entry?.what} ${entry?.basis}`);
+  }
+  if (Array.isArray(booked) && sides.size !== booked.length) problems.push(`${at('booked')} names one side and basis twice`);
+
+  text(listening?.model, 'listening.model');
+  text(listening?.evidence, 'listening.evidence');
+  need(Array.isArray(listening?.tasks), 'listening.tasks', 'a list of tasks', listening?.tasks);
+  for (const [i, task] of (Array.isArray(listening?.tasks) ? listening.tasks : []).entries()) {
+    need(taskIds.has(task?.task_id), `listening.tasks[${i}].task_id`, 'one of the rows', task?.task_id);
+    whole(task?.items, `listening.tasks[${i}].items`);
+    whole(task?.without_verdict, `listening.tasks[${i}].without_verdict`);
+  }
+
+  if (comparison === null) return problems;
+  if (!isRecord(comparison)) {
+    need(false, 'comparison', 'an object, or null for none', comparison);
+    return problems;
+  }
+  need(/^exp\d+[a-z]*_/.test(comparison.with ?? ''), 'comparison.with', 'an experiment id', comparison.with);
+  text(comparison.model, 'comparison.model');
+  text(comparison.solved?.first, 'comparison.solved.first');
+  text(comparison.solved?.last, 'comparison.solved.last');
+  for (const stage of ['first_attempt', 'with_retry']) {
+    const { unjudged_as_zero: zero, judged_only: only } = comparison[stage] ?? {};
+    for (const side of ['this', 'other']) {
+      number(zero?.[side], `comparison.${stage}.unjudged_as_zero.${side}`);
+      number(only?.[side], `comparison.${stage}.judged_only.${side}`);
+      whole(only?.[`${side}_tasks`], `comparison.${stage}.judged_only.${side}_tasks`);
+    }
+    number(zero?.difference, `comparison.${stage}.unjudged_as_zero.difference`);
+  }
+  const both = comparison.judged_for_both;
+  for (const field of ['this', 'other', 'mean_difference', 'lower_bound']) {
+    number(both?.[field], `comparison.judged_for_both.${field}`);
+  }
+  for (const field of ['tasks', 'higher', 'lower', 'equal']) whole(both?.[field], `comparison.judged_for_both.${field}`);
+  text(both?.rule, 'comparison.judged_for_both.rule');
+  const { checked, not_checked: unchecked } = comparison.served_model ?? {};
+  need(
+    Array.isArray(checked) && Array.isArray(unchecked)
+      && checked.length + unchecked.length === partIds.size && [...checked, ...unchecked].every((id) => partIds.has(id)),
+    'comparison.served_model', 'every part, checked or not checked', comparison.served_model,
+  );
+  const drift = comparison.judge_drift;
+  if (drift !== null) {
+    whole(drift?.tasks, 'comparison.judge_drift.tasks');
+    number(drift?.mean, 'comparison.judge_drift.mean');
+  }
+  return problems;
+}
 
 export function validateComposedReport(report, source) {
   const meta = isRecord(report?.meta) ? report.meta : {};
@@ -380,8 +463,11 @@ export function validateComposedReport(report, source) {
       }
     });
   }
-  if (meta.composition?.schema_version !== COMPOSED_SCHEMA_VERSION) {
-    problems.push(`meta.composition.schema_version must be ${COMPOSED_SCHEMA_VERSION}, not ${shown(meta.composition?.schema_version)}`);
+  const version = meta.composition?.schema_version;
+  if (!COMPOSED_SCHEMA_VERSIONS.has(version)) {
+    problems.push(`meta.composition.schema_version must be ${[...COMPOSED_SCHEMA_VERSIONS].join(' or ')}, not ${shown(version)}`);
+  } else if (version === 'composed-report-v2') {
+    problems.push(...composedReadingProblems(meta.composition, partIds, new Set(rows.map((row) => row?.task_id))));
   }
   rows.forEach((row, index) => {
     if (!partIds.has(row?.part)) problems.push(`task_results[${index}].part ${shown(row?.part)} is not a listed part`);

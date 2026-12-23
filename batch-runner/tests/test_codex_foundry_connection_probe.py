@@ -770,12 +770,27 @@ def test_astra_diagnostic_requests_and_fingerprints_max_1m_and_the_held_catalog(
     assert settings_fingerprint(moved) != settings_fingerprint(description)
 
 
-@pytest.mark.parametrize("deployment", ["gpt-6-astra-2026-09-03", "GPT-6-ASTRA", "gpt-6.2-astra", "gpt-5.4"])
+@pytest.mark.parametrize("deployment", ["gpt-6-astra-2026-09-03", "GPT-6-ASTRA", "gpt-6.3-astra", "gpt-5.4"])
 def test_a_name_that_is_not_an_exact_runnable_profile_gets_no_controls(deployment):
     settings = settings_from_environment(deployment, ROUTED)
     assert settings.reasoning_effort is None and settings.model_context_window is None
     description = describe_settings(settings)
     assert "requested_controls" not in description and "held_catalog" not in description
+
+
+def test_gpt_6_2_astra_has_a_batch_profile_and_no_native_diagnostic():
+    """Its plan names the batch path's effort and window, and it stays outside the native models: no response
+    capture, no held catalog, no tool probe. The workflow refuses to pay for it (REFUSED_PAID in
+    test_a_read_off_azure_is_sent_again.py)."""
+    import native_diagnostic_controls as helper
+
+    settings = settings_from_environment("gpt-6.2-astra", ROUTED)
+    description = describe_settings(settings)
+    assert description["requested_controls"] == {"reasoning_effort": "max", "model_context_window": 1_000_000}
+    assert "held_catalog" not in description and helper.held_catalog("gpt-6.2-astra") is None
+    assert "gpt-6.2-astra" not in helper.native_diagnostic_models()
+    with pytest.raises(ValueError, match="tool probe"):
+        describe_settings(settings, prompt="tool-probe")
 
 
 def test_the_tool_probe_plan_asks_for_tools_and_is_fingerprinted_apart():

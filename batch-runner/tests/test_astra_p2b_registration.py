@@ -154,9 +154,8 @@ def test_the_two_runs_are_registered_exactly_and_approved():
         grading.check_run_ordinal(twin, 1)
         # No second judge for P2b: the twin is the experiment's one approval.
         assert [approval for approval in grading.APPROVALS if approval.experiment_id == name] == [twin]
-    # The Astra 220 completion's two follow them (test_astra_220_registration.py), then the audio sample's
-    # two (test_audio_sample_registration.py).
-    assert grading.APPROVALS[-6:-4] == (grading.EXP050_ASTRA_EXT25, grading.EXP051_SOL_CTL25)
+    # Counted from the front, so a run registered later does not move them.
+    assert grading.APPROVALS[16:18] == (grading.EXP050_ASTRA_EXT25, grading.EXP051_SOL_CTL25)
 
 
 def _p2_journal(experiment_id: str) -> tuple[Decimal, Decimal]:

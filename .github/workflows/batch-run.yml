@@ -892,6 +892,26 @@ jobs:
           cd batch-runner
           python3 scripts/azure_ai_route_preflight.py
 
+      # gpt-6.2-astra is deployed on a second Azure resource only. A run
+      # registered for it (sol_batch_controls.SOLVE_ADDRESS_BY_MODEL) solves
+      # there and every other run on the first address. No dispatch input
+      # decides: this step refuses a run whose registration does not name the
+      # second address. It writes solve-address.env, and only the two steps that
+      # serve the solve source it, the checkpoint check and step 2a. So the
+      # narrative and everything after it keep the first address, and so do the
+      # two route checks, which call no endpoint. Every other run skips this
+      # step and has no such file: none of its environments changes.
+      # contains(), because step 2 strips the spaces around a model name.
+      - name: Put the solve on its registered second address
+        if: contains(steps.read_config.outputs.condition_a_deployment, 'gpt-6.2-astra')
+        env:
+          FOUNDRY_ENDPOINT_EASTUS: ${{ secrets.FOUNDRY_ENDPOINT_EASTUS }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 scripts/solve_address.py "experiments/${EXPERIMENT_YAML_INPUT}.yaml" \
+            --env-file "$RUNNER_TEMP/solve-address.env"
+
       # Stall-guarded like the other apt calls here. This one installs the
       # largest package set in the repo, so it gets a longer install ceiling.
       - name: Install LibreOffice & Noto Sans fonts
@@ -1034,6 +1054,8 @@ jobs:
           AZURE_AI_WORKLOADS_JSON: ${{ steps.read_config.outputs.azure_ai_workloads_json }}
         run: |
           set -euo pipefail
+          # Only a run whose solve is on the second address has this file.
+          if [[ -f "$RUNNER_TEMP/solve-address.env" ]]; then source "$RUNNER_TEMP/solve-address.env"; fi
           cd batch-runner
           python3 step2_run_inference.py \
             --condition condition_a \
@@ -1161,6 +1183,12 @@ jobs:
           CODEX_FOUNDRY_CONNECTION_CONFIRMED: ${{ steps.read_config.outputs.uses_codex_foundry == 'true' && needs.inspect-mode.outputs.codex_confirmed == 'true' && '1' || '' }}
         run: |
           set +e
+          # Only a run whose solve is on the second address has this file. It is
+          # gone before Codex starts, because the agent can read this folder.
+          if [[ -f "$RUNNER_TEMP/solve-address.env" ]]; then
+            source "$RUNNER_TEMP/solve-address.env"
+            rm "$RUNNER_TEMP/solve-address.env" || exit 1
+          fi
           cd batch-runner
           WALL_TIMEOUT="$WALL_TIMEOUT_INPUT"
           if ! [[ "$WALL_TIMEOUT" =~ ^[0-9]+$ ]]; then

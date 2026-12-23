@@ -1,0 +1,75 @@
+{
+  "schema_version": "astra-lost-tasks-v1",
+  "what": "Tasks that ended on a failure whose run did not say whose it was: no cause recorded, or a timeout before our own limit. Each was looked up in the job log of its GitHub run, and stands here with that line. The address that an HTTP 408 line holds is left out.",
+  "verdicts": {
+    "azure_fault": "The line names a fault that section 6 of docs/astra-preregistration.md counts as Azure's. The one retry round solves the task again.",
+    "azure_timeout": "A request to Azure timed out before our own limit: \"request timed out\" or HTTP 408. docs/astra-preregistration-amendment-13.md counts it as Azure's too.",
+    "not_azure": "The line names no such fault. The task stays a zero, and the stage holds and asks its owner."
+  },
+  "tasks": [
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "24d1e93f-9018-45d4-b522-ad89dfd78079",
+      "verdict": "azure_timeout",
+      "run_id": "50756267197",
+      "logged_at": "2026-12-21T10:46:44.4218922Z",
+      "log_line": "[sol-batch] 24d1e93f attempt 1: booked 12.33702645 (settled_partial); app-server window 1000000; last request input tokens 62670; tier short at 62670; solve spend 56.11116842 ✗ the Codex turn failed: unexpected status 408 Request Timeout: The operation was timeout., mem=227MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "dfb4e0cd-a0b7-454e-b943-0dd586c2764c",
+      "verdict": "azure_fault",
+      "run_id": "50785610103",
+      "logged_at": "2026-12-21T11:53:15.3334089Z",
+      "log_line": "[sol-batch] dfb4e0cd attempt 1: booked 9.60051750 (settled_partial); app-server window 1000000; last request input tokens 30187; tier short at 30187; solve spend 81.35615412 ✗ the Codex turn failed: stream disconnected before completion: idle timeout waiting for SSE, mem=216MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "a45bc83b-22f9-4def-8d89-9c5661b2b86f",
+      "verdict": "azure_timeout",
+      "run_id": "50785610103",
+      "logged_at": "2026-12-21T12:59:49.0416471Z",
+      "log_line": "[sol-batch] a45bc83b attempt 1: booked 14.68372396 (settled_partial); app-server window 1000000; last request input tokens 101130; tier short at 101130; solve spend 110.00805539 ✗ the Codex turn failed: unexpected status 408 Request Timeout: The operation was timeout., mem=217MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "9a8c8e28-ce76-408b-83c3-488422892e58",
+      "verdict": "azure_timeout",
+      "run_id": "50818404897",
+      "logged_at": "2026-12-21T16:40:19.5735361Z",
+      "log_line": "[sol-batch] 9a8c8e28 attempt 1: booked 15.78504796 (settled_partial); app-server window 1000000; last request input tokens 107071; tier short at 107071; solve spend 181.91992624 ✗ the Codex turn failed: request timed out, mem=212MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "c94452e4-39cd-4846-b73a-ab75933d1ad7",
+      "verdict": "azure_fault",
+      "run_id": "50854748317",
+      "logged_at": "2026-12-21T18:12:36.8340527Z",
+      "log_line": "[sol-batch] c94452e4 attempt 1: booked 11.54271511 (settled_partial); app-server window 1000000; last request input tokens 60623; tier short at 60623; solve spend 214.73215273 ✗ the Codex turn failed: We're currently experiencing high demand, which may cause temporary errors., mem=222MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "a941b6d8-4289-4500-b45a-f8e4fc94a724",
+      "verdict": "azure_timeout",
+      "run_id": "50854748317",
+      "logged_at": "2026-12-21T18:56:58.9115692Z",
+      "log_line": "[sol-batch] a941b6d8 attempt 1: booked 12.14485598 (settled_partial); app-server window 1000000; last request input tokens 74355; tier short at 74355; solve spend 234.57418281 ✗ the Codex turn failed: request timed out, mem=215MB"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "task_id": "e996036e-8287-4e7f-8d0a-90a57cb53c45",
+      "verdict": "azure_fault",
+      "run_id": "50891061259",
+      "logged_at": "2026-12-21T21:30:20.1970181Z",
+      "log_line": "[sol-batch] e996036e attempt 1: booked 11.72469113 (settled_partial); app-server window 1000000; last request input tokens 57179; tier short at 57179; solve spend 289.65076681 ✗ the Codex turn failed: We're currently experiencing high demand, which may cause temporary errors., mem=212MB"
+    },
+    {
+      "experiment_id": "exp053_astra_rest87",
+      "task_id": "6d2c8e55-fe20-45c6-bdaf-93e676868503",
+      "verdict": "azure_fault",
+      "run_id": "50991320966",
+      "logged_at": "2026-12-22T08:49:40.3288090Z",
+      "log_line": "[sol-batch] 6d2c8e55 attempt 1: booked 13.60350810 (settled_partial); app-server window 1000000; last request input tokens 95032; tier short at 95032; solve spend 54.85458617 ✗ the Codex turn failed: stream disconnected before completion: The system is currently experiencing high demand and cannot process your request. Your request exceeds the maximum usage size allowed during peak load. For improved capacity reliability, consider switching to Provisioned Throughput., mem=215MB"
+    }
+  ]
+}

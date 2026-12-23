@@ -13,6 +13,39 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-23: in gpt-6-astra's 220, a request to Azure that timed out before our own 30-minute limit counts as lost on
+  the Azure side, so the one retry round takes it (`docs/astra-preregistration-amendment-13.md`). Two exp052 tasks ended
+  on "request timed out", and the owner said on 2026-12-22 to solve those two again. Two more ended on HTTP 408. He was
+  not asked about them: that they count too is the amendment's reading of the pre-registration. The rule was written
+  after the losses were known, and says so. Step 2 files "request timed out" and our own limit under one category, so
+  `docs/astra-lost-tasks.json` gives each such loss to Azure by its GitHub run and log line (`azure_timeout`). The
+  readout, the composite builder and `aggregate-grades.mjs` accept those and no other timeout, and nothing is composed
+  while an early timeout is not looked up. A composed entry's pages say how many of its retries rest on this, and name
+  them. No published figure changes.
+
+### Fixed
+
+- 2026-12-23: `scripts/compose_full220.py` retries a failure without a recorded cause only when its job log names a fault
+  of Azure's (section 6 of `docs/astra-preregistration.md`). It asked for every such row, so a conversation that no
+  longer fit the context window would have been solved again as if Azure had failed. `docs/astra-lost-tasks.json` holds
+  each look-up with its GitHub run, its log line and a verdict. `--retry-list` names every row still to be looked up, and
+  the entry is refused until none is left. Section 6 covers four losses of gpt-6-astra's 220 so far: one silent stream
+  and three refusals for load. exp042's nine were looked up in its readout and stay as they are.
+- 2026-12-23: the same builder counts each readout's causes and averages again from the rows it has checked. It copied
+  them, so a readout made with another denominator, or one that called our own time limit a fault of Azure's, would have
+  gone through. It also refuses the audio runs (exp054, exp055, exp057, exp058) by their registry entries.
+- 2026-12-23: a composed entry's page says what its cause codes mean. It printed `unclassified_failure` under
+  "Azure-side errors" without saying that the run recorded no cause and that its job log names the fault. A task judged
+  partly by ear now also gives the rubric items that got no verdict and are left out of its score.
+- 2026-12-23: the leaderboard's first column is "#", not "Rank", and the table says "newest first". Its rows are in
+  date order, so the newest run stood at rank 1 whatever its result.
+- 2026-12-23: an experiment's task table and task window show the judge's score of each task, or "not judged". Both
+  held a fixed text, so every task of every judged run said "pending" and "Awaiting Grade".
+- 2026-12-23: an experiment's page fits a phone from 360 px up. Its header kept the model, the mode and the badge on one
+  line, which made exp042's page 415 px wide and cut the theme button off.
+- 2026-12-23: a composed entry's page fits a tablet and a laptop. Its name lists its runs and did not wrap, so exp042's
+  page was 1,178 px wide on every screen from 768 px to 1,100 px, and a five-run entry's would have been 1,314 px. The
+  name now wraps, and the header's dataset links show from 1,024 px; the same links are in the composition table.
 - 2026-12-23: the Field Notes are in English as well as in Korean: the list at `/notes`, its timeline and the six notes,
   with the same numbers, links, sources and limits in both. A "한국어 | English" switch in the header of every page goes
   from one to the other. The address decides the language (`?lang=ko`, `?lang=en`), then what the reader picked before,
@@ -49,6 +82,76 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: exp059 is reserved for gpt-6-astra's 220 tasks, composed from exp048, exp050, exp052 and exp053 and one
+  retry run once the last of them are graded. `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` keeps the
+  number from becoming a run, `.gitignore` lets its report be committed, and the tests that took exp042 for the only
+  composed entry hold with a second one beside it: the hidden cards must be exactly the parts every composite lists.
+  The browser test read "the" composed row on two tabs, which would have stopped the deploy that publishes exp059.
+- 2026-12-23: a composed entry's two pages say how to read it, from its payload. Above the figures stand which runs
+  solved it and when, beside the other entry's dates; who judged, and that the judge marks its own answers when the other
+  entry is its model's; the tasks judged partly by ear, by id, with a link to what is known about that listening; and the
+  runs nobody could check for answers by another model. The experiment page also sets the entry beside the other one, in
+  both ways of counting and on the tasks judged for both with the pre-registered lower bound in words, and gives each
+  booked amount beside its basis. The build stops on a `composed-report-v2` payload the page could not print. exp042's
+  pages carry none of it.
+- 2026-12-23: `scripts/compose_full220.py` takes the steps around a composition from the same run names: `--fetch`
+  copies each run's `self_report.json` at the revision its final grade names, `--readouts` writes the record's two
+  readouts, `--retry-list` prints the tasks one retry round should take, ready for an experiment file, and `--scope`
+  prints the parts as `src/lib/officialExperimentScope.js` lists them.
+- 2026-12-23: a composed entry made by `scripts/compose_full220.py` carries what a reader needs to not misread it
+  (`meta.composition`, schema `composed-report-v2`). It names the judge, gives what the runs booked for solving and for
+  judging, each on its own basis and never one sum, and names the tasks judged partly by ear through gpt-audio-1.5.
+  With `--compare-with` it is set beside another composite on the same tasks and under the same judge: both ways of
+  counting for the first attempts and with the retry, and the pre-registration's section 7 statistic on the tasks judged
+  for both, with the judge's measured drift beside it. A run whose controls records are committed is checked for answers
+  by another model (section 11), which hold the entry; a run without them is named as not checked. The statistic is
+  `scripts/astra_p2_readout.py`'s own, and on P2 and P2b's records it gives the differences from exp042 those two
+  readouts published. exp042 stays `composed-report-v1`, unchanged.
+- 2026-12-23: `scripts/compose_full220.py` composes one dashboard entry for a model's 220 tasks from the names of the
+  runs that solved them: the first attempts, the one retry run and the record that holds their readouts. Task lists,
+  models and grading configs come from `sol_batch_controls.RUNS`, dataset revisions from the grades. It refuses, naming
+  every problem at once, a run without exactly one final grade, a grade by another judge or under another config, a
+  task list that is not the registered one, first attempts that do not hold each of the 220 tasks once, a readout that
+  no longer matches its grades, and a retry that leaves out a task it should take. `scripts/compose_sol220_report.py`
+  is now that builder with exp042's pins; exp042's two files come out byte for byte as they were.
+- 2026-12-23: gpt-6.2-astra on the batch path, and its first run, registered and approved
+  (`docs/astra62-preregistration.md`). `exp060_a62_head45` solves the 45 tasks that gpt-6-astra and gpt-5.6-sol solved
+  in December (exp048's 20, then exp050's 25). It is set up as gpt-6-astra was and judged by gpt-5.6-sol at max.
+  `sol_batch_controls` books the model at its own list prices x 1.05 (`astra62_list_20261222`, read for East US) and
+  hands Codex 0.147.0 the model's own entry (`codex-0.147.0-models-astra62-1m.json`: the entry of Codex tag
+  rust-v0.169.1, with gpt-6-astra's window edit). The owner approved USD 475 = 305 solve + 170 grading on 2026-12-22;
+  a test recomputes both figures from exp048's and exp050's committed records. The run file sets `relay_max_runs: 0`:
+  each relay leg saves its work and then refuses to send the next one, so a person reads the stop rules in between.
+  `test_astra62_head45_registration.py` shows that with the workflow's own step scripts. No earlier run moves
+  (`test_registered_runs_are_unchanged.py`). The model's own Azure address is a separate change, and no part of the run
+  is sent before it is on main. The other 175 tasks and a retry run need their own registration and approval.
+- 2026-12-23: a second Azure address for the solves of gpt-6.2-astra, unused until a run is registered for that
+  model. The model is deployed on another resource only, in East US, so `sol_batch_controls.SOLVE_ADDRESS_BY_MODEL`
+  puts its runs there and leaves every other run on the first resource. `batch-run.yml` runs one new step for such a
+  run, `batch-runner/scripts/solve_address.py`. It refuses unless the run is registered for that address and the
+  `FOUNDRY_ENDPOINT_EASTUS` secret has the right form and the pinned host fingerprint; then it hands the address to
+  the two steps that serve the solve. The narrative, everything after it and every environment of the existing runs
+  stay as they were, and `install()` refuses a run that arrives with the other address. What the agent writes is
+  published, so before Codex starts step 2a deletes the hand-out file and `install()` takes the address out of the
+  environment. No run is registered for that model yet, so nothing can solve there.
+- 2026-12-23: a check of the second Foundry address before gpt-6.2-astra solves there.
+  `.github/workflows/foundry-endpoint-check.yml` runs `batch-runner/scripts/check_foundry_endpoint.py` by hand. The
+  free run calls nothing: it says whether the secret `FOUNDRY_ENDPOINT_EASTUS` is set and has the right form, and
+  prints the fingerprint of its host. The paid run signs in through GitHub OIDC and sends one Responses request (at
+  most 200 output tokens, less than one cent). It is refused unless that host is the one the workflow pins. No
+  solve uses the address yet.
+- 2026-12-22: the audio rerun, registered and approved (`docs/astra-preregistration-amendment-12.md`).
+  The listening test ran (run 51037238329). gpt-audio-1.5 put the right label on 21 of 25 clips with sound. Its tempos
+  and sections did not follow the sound, and its lengths were typically about half the real ones.
+  `batch-runner/docs/run_records/audio_listening_test_20261222/` keeps the report and says how to read it.
+  `exp057_astra_notes3` and `exp058_sol_notes3` solve 38889c3b, 4b894ae3 and 75401f7c once more, with the notes that
+  model wrote then in front of each task prompt, errors included. `sol_batch_controls.SolRun.listening_notes` pins each
+  note by sha256 (`batch-runner/experiments/listening_notes_20261222/`). install() refuses the run when its notes are
+  not registered or a note is missing or changed, the runner refuses a task without one, and the controls record names
+  the note on every attempt. No solve request goes to gpt-audio-1.5; the judge still asks it when the runs are graded.
+  The owner approved both runs the same day, after the registration, at USD 150 (gpt-6-astra) and USD 80 (gpt-5.6-sol).
+  Each cap is the formula's sum plus one more attempt reserve, so one attempt that reports no usage does not close the
+  gate. exp055_sol_audio4 never ran, and its approval is withdrawn on both sides.
 - 2026-12-22: the audio sample's inputs (`docs/astra-preregistration-amendment-11.md`). gpt-audio-1.5 refused three of
   the seven files exp054 sent. All three are cut off at 33,554,432 bytes in `openai/gdpval` itself, with a header that
   promises more. `batch-runner/audio_listening_copies.py` writes small MP3 copies of what the files really hold.

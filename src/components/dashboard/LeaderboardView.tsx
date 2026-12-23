@@ -221,7 +221,7 @@ export default function LeaderboardView({
         </select>
 
         <span className="text-[10px] text-dash-text-muted ml-auto">
-          {filtered.length} experiment{filtered.length !== 1 ? 's' : ''}
+          {filtered.length} experiment{filtered.length !== 1 ? 's' : ''}, newest first
           {(modelFilter !== 'all' || modeFilter !== 'all') && (
             <button
               onClick={() => {
@@ -237,13 +237,13 @@ export default function LeaderboardView({
         </span>
       </div>
 
-      {/* ── Ranking Table ── */}
+      {/* ── Experiment Table: in date order (Dashboard.tsx), so a row's number is its place in the list, not a rank ── */}
       <div className="rounded-xl bg-dash-card border border-dash-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-dash-border">
-                <th className="px-4 py-3 text-left text-dash-text-muted font-semibold">Rank</th>
+                <th className="px-4 py-3 text-left text-dash-text-muted font-semibold">#</th>
                 <th className="px-4 py-3 text-left text-dash-text-muted font-semibold">
                   <span className="inline-flex items-center gap-1">Experiment <InfoTooltip content={substituteTaskTotal(tooltipTexts.leaderboard.experiment, effectiveTotalTasks)} position="bottom" /></span>
                 </th>
@@ -272,7 +272,7 @@ export default function LeaderboardView({
             </thead>
             <tbody>
               {paginated.map((exp, idx) => {
-                const globalRank = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1
+                const rowNumber = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1
                 const badge = getModeBadge(exp.execution_mode)
                 return (
                   <tr
@@ -284,7 +284,7 @@ export default function LeaderboardView({
                       hoveredRow === exp.short_id ? 'bg-dash-card-hover' : ''
                     }`}
                   >
-                    <td className="px-4 py-3 text-dash-text-secondary font-mono">{globalRank}</td>
+                    <td className="px-4 py-3 text-dash-text-secondary font-mono">{rowNumber}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div

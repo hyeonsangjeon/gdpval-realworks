@@ -68,7 +68,7 @@ export const HIDE_RULES = [
 /** The subfolders of data/grades/ as of 2026-12-15, and what each holds. */
 export const KNOWN_SUBFOLDERS = new Map([
   ['_combined_usd', 'grading spend journals read by the Sol grading preflight'],
-  ['_composite', 'parts lists of composed cards (exp042)'],
+  ['_composite', 'parts lists of composed cards'],
   ['_diagnostic', 'diagnostic cohorts pinned by tests and seals'],
   ['_repeats', 'judge repeat runs (noise evidence)'],
   ['_shards', 'per-shard provenance of published grades'],

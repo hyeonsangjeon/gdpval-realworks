@@ -65,7 +65,8 @@ def _astra_record(monkeypatch, tmp_path, value, *, request_model=ASTRA):
 
 def test_the_native_models_are_the_runnable_profiles_and_the_dated_form_is_the_rates_records():
     runnable = {slug for slug, profile in controls.PROFILES.items() if profile.runnable}
-    assert set(evidence.NATIVE_DIAGNOSTIC_MODELS) == runnable == {SOL, ASTRA}
+    # gpt-6.2-astra solves on the batch path only: this diagnostic was not opened to it.
+    assert set(evidence.NATIVE_DIAGNOSTIC_MODELS) == runnable - {controls.ASTRA62_MODEL} == {SOL, ASTRA}
     assert evidence.NATIVE_DIAGNOSTIC_MODELS[SOL] == frozenset({SOL})
     record = json.loads(controls.ASTRA_RATES_PATH.read_bytes())
     assert evidence.NATIVE_DIAGNOSTIC_MODELS[ASTRA] == frozenset({ASTRA, ASTRA + "-" + record["model_version"]})

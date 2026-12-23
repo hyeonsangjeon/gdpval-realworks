@@ -1,0 +1,30 @@
+[AUDIO ANALYSIS]
+Notes from another model that listened to this task's audio files: times are approximate, and exact positions must be measured in the files.
+{
+  "DRUM REFERENCE TRACK.wav": {
+    "can_hear": true,
+    "label": "drums alone",
+    "ends_at": "0:44.3",
+    "what_it_is": "A drum kit playing a steady groove with kick, snare, and hi-hat.",
+    "sounds": "Drum kit (kick, snare, hi-hat, toms)",
+    "tempo_bpm": 100,
+    "key": null,
+    "time_signature": "4/4",
+    "sections": [
+      {
+        "start": "0:00.0",
+        "end": "0:44.3",
+        "what_happens": "Consistent drum groove repeats throughout."
+      }
+    ],
+    "events": [
+      {
+        "at": "0:00.0",
+        "what": "Groove begins with full kit."
+      }
+    ],
+    "sound_quality": "Balanced level, dry with minimal reverb, stereo image with kit pieces panned, no noticeable clipping.",
+    "for_the_task": "This clip could be used as a drum reference track or rhythmic foundation."
+  }
+}
+[/AUDIO ANALYSIS]

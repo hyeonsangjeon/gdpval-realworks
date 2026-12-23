@@ -1,0 +1,276 @@
+{
+ "bases": {
+  "astra_list_20261216": "55d551ea528e5c63cfb94776bf3f4310179e6f5d416e17d0bb3b6ede8f6433ef",
+  "list_long_context": "c8a1c1fee93e309936ec785c22de28cc5cf30c01a4bffac1e07287e96f4974ea",
+  "tenant_observed_20261126": "88dc3b4374ea3575427f65378e065a452e7421df23e4489e4c903d68980176dd"
+ },
+ "commit": "9e4380b40226283da0a8e69766fbb072ba50327a",
+ "runs": {
+  "exp036_sol_fixed5": {
+   "entry": {
+    "approval": "owner 2026-11-05",
+    "attempt_reserve_usd": "51",
+    "ceiling_usd": "200",
+    "grading_reserve_usd": "54",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "bc2b139978d5252739b30b0e59685895e41acda815aa00f24ca7bdaa09cd9b29",
+    "leg": "5bc64959d3d2ea3d352883cea27ec0ca73c5b394e91172fdc1b3ab2e25e41fc2",
+    "log": "5a74bdb430938128fc8d654d2bc12ce86f2ea7e255b4e8b9f4c833cbd13409bd",
+    "overrides": "c2d1e5f0fcf46e604ce3a7593a83f2a7ab79f9eb19c698e6e7ed87c9add18ca6"
+   }
+  },
+  "exp037_sol_first25": {
+   "entry": {
+    "approval": "owner 2026-11-06 (\"셋다 예\", 01:55 KST; \"700으로 올려\", 12:30 KST)",
+    "attempt_reserve_usd": "51",
+    "ceiling_usd": "700",
+    "grading_reserve_usd": "150",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "751a6a568e9c7049df301e0b7f583d7442de02c5902b25c5f4bd3601cc461cf4",
+    "leg": "33294d85a6a5c778030ff03dd812830dd379c701bab7ffb904ef98cc2f0f896a",
+    "log": "ff05e93b4a4a96a65b00b81231f0ce31868d5abe869278c7df1d07cc701aced4",
+    "overrides": "c2d1e5f0fcf46e604ce3a7593a83f2a7ab79f9eb19c698e6e7ed87c9add18ca6"
+   }
+  },
+  "exp038_sol_rest195": {
+   "entry": {
+    "approval": null,
+    "attempt_reserve_usd": null,
+    "ceiling_usd": null,
+    "grading_reserve_usd": null,
+    "narrative_allowance_usd": null,
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "refused": "sol_batch_run_not_approved"
+   }
+  },
+  "exp039_sol_next98": {
+   "entry": {
+    "approval": "owner 2026-11-14 (\"추천대로\": exp038 in two halves, USD 2,500 each)",
+    "attempt_reserve_usd": "51",
+    "ceiling_usd": "2500",
+    "grading_reserve_usd": "900",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "29df140bbeecbe1cb7ae7867721d626edaccf06344f85e663bf1e6f935d2d992",
+    "leg": "7f261dd33e6818f863d669e6b917acaf964d030b737d59735718c7bd43be5b17",
+    "log": "6fe860f2f5e9b636c34a066ea0bee206a1a97d6b02d0fabc694d0b8a9acbdbe7",
+    "overrides": "c2d1e5f0fcf46e604ce3a7593a83f2a7ab79f9eb19c698e6e7ed87c9add18ca6"
+   }
+  },
+  "exp040_sol_last97": {
+   "entry": {
+    "approval": "owner 2026-11-14 (\"추천대로\": exp038 in two halves, USD 2,500 each)",
+    "attempt_reserve_usd": "51",
+    "ceiling_usd": "2500",
+    "grading_reserve_usd": "900",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "c13d0b12b2181bcf06219376e855fb4709f8854c6ea57cb38c74e432363df73f",
+    "leg": "699ab40269f01e471e255c89b25678daab7c8be8f3c86b417aec9de99f15dc1c",
+    "log": "1b6f2cfd49d18f77480212280f98596e8c3199bb4c0aee41bba16e82887d63e0",
+    "overrides": "c2d1e5f0fcf46e604ce3a7593a83f2a7ab79f9eb19c698e6e7ed87c9add18ca6"
+   }
+  },
+  "exp041_sol_retry10": {
+   "entry": {
+    "approval": "owner 2026-11-26 (\"Azure 오류 10건\": solve and grade again the ten tasks exp039 and exp040 lost to Azure-side failures; \"USD 220 (추천)\": USD 220 at tenant_observed_20261126)",
+    "attempt_reserve_usd": "30",
+    "ceiling_usd": "220",
+    "grading_reserve_usd": "70",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "330b0c4c6e1bfde15392fc70bd694f5bfc8f672c5110c44dd5b41a573774fbc9",
+    "leg": "2ee9d8c5de93b8bb5ec330ea5de61e1f7151433fbd977f5389cf94d2ec7b5723",
+    "log": "f930ddfa01687bcd6309f4f3fc052ca01f810ed90eb66b6f48720698be808075",
+    "overrides": "c2d1e5f0fcf46e604ce3a7593a83f2a7ab79f9eb19c698e6e7ed87c9add18ca6"
+   }
+  },
+  "exp047_astra_fixed5": {
+   "entry": {
+    "approval": "owner 2026-12-18 (\"진행\": P1, exp036's five tasks on gpt-6-astra, USD 200 = 170 solve + 30 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "200",
+    "grading_reserve_usd": "30",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "b42ceb51300a49053fc1628dd7adcc0fb65b5e450e720ac234b0a0036c641b41",
+    "leg": "6bb138d6431148b45659f72a949dbec421be19b2b154eade41ec27e24f373110",
+    "log": "7dd72bef97cc06813e4eadd02da0fef9a581091aeecaee11eee31042a3f2f497",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp048_astra_head20": {
+   "entry": {
+    "approval": "owner 2026-12-18 (\"보내\", 17:49 UTC: P2, the 20 panel tasks on gpt-6-astra, USD 225 = 155 solve + 70 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "225",
+    "grading_reserve_usd": "70",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "7e6b16a40742c25c93395a19ac556557f1a224a1f404d5aaf5069143fd57409b",
+    "leg": "68f8c9120dd8db1b2ba86f9169a3c1c16ee7cd00a0ee13a0a70714ecf03a8438",
+    "log": "909a42007b6a01631e91f4ed7be70851ed2c40d14ff555a086d66e3ea7bac5d2",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp049_sol_ctl20": {
+   "entry": {
+    "approval": "owner 2026-12-18 (\"보내\", 17:49 UTC: P2, the same-week Sol control on the 20 panel tasks, USD 200 = 130 solve + 70 grading)",
+    "attempt_reserve_usd": "30",
+    "ceiling_usd": "200",
+    "grading_reserve_usd": "70",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "8099a2581d0717c6a3c6e2a05113ece750d290446f10b7669fe6ea2e675ebb26",
+    "leg": "fe5b2ff4cc4f6f300f21c902238b7cd011cc13501e60854942475d64bb7b83d0",
+    "log": "d1fbd511e745ced2f68dfdcba2e3fae5d922ca0064624500f492f05f72bfd639",
+    "overrides": "c9a7084370a543d710e6aa8d0b743d55af852fe46d832b1076a490d58f7e28dc"
+   }
+  },
+  "exp050_astra_ext25": {
+   "entry": {
+    "approval": "owner 2026-12-19 (\"P2B도 진행이라고\", about 18:00 UTC: P2b, the 25 extension tasks on gpt-6-astra, USD 315 = 210 solve + 105 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "315",
+    "grading_reserve_usd": "105",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "aa4496de0dda71e78155c4968e9fd94fb57336378b2e50f7fe744062ffa7b7e8",
+    "leg": "5158d45265c75f9989cf167fa21e89e0ce05f2004909b1cfa0799ddc9efaf141",
+    "log": "819bc6065027540fd0dc303a63f64bf06abe46d3eaee69f720544a1615a086d1",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp051_sol_ctl25": {
+   "entry": {
+    "approval": "owner 2026-12-19 (\"P2B도 진행이라고\", about 18:00 UTC: P2b, the same-week Sol control on the 25 extension tasks, USD 180 = 94 solve + 86 grading)",
+    "attempt_reserve_usd": "30",
+    "ceiling_usd": "180",
+    "grading_reserve_usd": "86",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "1d25e8e9310e6b52ceb33f91db1e79dc1ec03103d344dad892986dc782974c1c",
+    "leg": "f90f2b48a67103a7adf554d8124c24f4e2c557fb23b34df9501d781cfcec769d",
+    "log": "153d418ca8ac44ac8f8ac2f13ff69d0c12017045b15c367fd2c0a2407e8fa725",
+    "overrides": "c9a7084370a543d710e6aa8d0b743d55af852fe46d832b1076a490d58f7e28dc"
+   }
+  },
+  "exp052_astra_rest88": {
+   "entry": {
+    "approval": "owner 2026-12-21 (\"보내\": the Astra 220 completion, the first 88 of the 175 tasks on gpt-6-astra, USD 850 = 525 solve + 325 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "850",
+    "grading_reserve_usd": "325",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "bd1ecbefae0cae0cb4781cf9726cf4bda58adb0af278a0646b6907070978ea00",
+    "leg": "5a5e5cd413af75e9e91566dd55f7b2d0361e8d27884aee26b57d606611f9e07c",
+    "log": "335bee9b6964cb60719afd3b2232fdf2b82984ea9acf9188e398394cb9b8458a",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp053_astra_rest87": {
+   "entry": {
+    "approval": "owner 2026-12-21 (\"보내\": the Astra 220 completion, the last 87 of the 175 tasks on gpt-6-astra, USD 830 = 520 solve + 310 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "830",
+    "grading_reserve_usd": "310",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "69ece62a2c7b6be53a62270ac0976f92a32de1ab4270d94b52ea923ebb07233b",
+    "leg": "5c102f8286ee587f25ac1fe163d2b2ab1c4312d088ba812dca30366a76dac1c6",
+    "log": "8fe7c93579d2cdf797324d61bf8e158632c6d1c7e0609a2330c812c139d26e95",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp054_astra_audio4": {
+   "entry": {
+    "approval": "owner 2026-12-21 (\"오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자\"; cap \"보내\", 09:16 UTC: the audio sample on gpt-6-astra, USD 305 = 285 solve + 20 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "305",
+    "grading_reserve_usd": "20",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "1c6a99b043cd7aa2f11c8114f8c6e2528f216420618255fb0f6dd11e61759e56",
+    "leg": "7cfe184f3e53a1d434d5a894b990f2140be247286142b2dd2e0469bf92daa5dc",
+    "log": "9edf860112a61099cf5645330a45a7d70cfbc35bcdc096967d6a10f831e174bc",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp055_sol_audio4": {
+   "entry": {
+    "approval": null,
+    "attempt_reserve_usd": null,
+    "ceiling_usd": null,
+    "grading_reserve_usd": null,
+    "narrative_allowance_usd": null,
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "refused": "sol_batch_preprocessors_refused"
+   }
+  },
+  "exp057_astra_notes3": {
+   "entry": {
+    "approval": "owner 2026-12-22 (\"다시 더 올려.\"; cap \"보내\", about 15:50 UTC: the audio rerun on gpt-6-astra, USD 150 = 140 solve + 10 grading)",
+    "attempt_reserve_usd": "60",
+    "ceiling_usd": "150",
+    "grading_reserve_usd": "10",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "17a9578d2a2e8f1e4f25d50b178bebea48a298f31a65f35cae7fe2fef8324753",
+    "leg": "c1cbd6ab38387bdab4460a3f6b5eb88e243705441b5d2c0fb70c863b3563c49b",
+    "log": "501e9fe9e3a3dc1e9bc412083b0d929335e1309c5e189b4b1c92379d9ba87e4d",
+    "overrides": "35702b7d2d660b6d4dcf54526ca8fef63ac24772f42af037bcc0206f693458f1"
+   }
+  },
+  "exp058_sol_notes3": {
+   "entry": {
+    "approval": "owner 2026-12-22 (\"다시 더 올려.\"; cap \"보내\", about 15:50 UTC: the audio rerun on gpt-5.6-sol, USD 80 = 70 solve + 10 grading)",
+    "attempt_reserve_usd": "30",
+    "ceiling_usd": "80",
+    "grading_reserve_usd": "10",
+    "narrative_allowance_usd": "2.00",
+    "prior_lineage_spend_usd": "0"
+   },
+   "facts": {
+    "header": "4f6182a002a1e2fe851061cf423df6a24001c98cc1adf2f98a1b45a00aa7b0ab",
+    "leg": "d47f14e44b36d84f2ab7bfbbda57e5532e3ac4534be48d5dc391cecbbe68f53d",
+    "log": "d0ef79e2dee0cfbd9493287cfb29e51a54276d5ed36686f12239f03e394d72e1",
+    "overrides": "c9a7084370a543d710e6aa8d0b743d55af852fe46d832b1076a490d58f7e28dc"
+   }
+  }
+ }
+}

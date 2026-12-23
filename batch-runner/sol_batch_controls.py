@@ -25,7 +25,13 @@ exp050_astra_ext25 on gpt-6-astra and exp051_sol_ctl25, their same-week Sol
 control on the same single-slug catalog, over the panel's 25-task extension.
 The Astra 220 completion adds two more, registered and approved together on
 2026-12-21: exp052_astra_rest88 and exp053_astra_rest87 on gpt-6-astra, the
-175 tasks outside the panel and its extension, split in two.
+175 tasks outside the panel and its extension, split in two. The audio sample
+adds exp054_astra_audio4 (approved 2026-12-21) and exp055_sol_audio4 (approval
+withdrawn 2026-12-22, never run). Its rerun, exp057_astra_notes3 and
+exp058_sol_notes3 (both approved 2026-12-22), puts saved listening notes in
+front of three tasks' prompts (:data:`LISTENING_NOTES`). gpt-6.2-astra's first
+run, exp060_a62_head45 (approved 2026-12-22), solves the 45 tasks of exp048 and
+exp050.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -46,8 +52,13 @@ an approved run it swaps the executor's runner for
 
 Any other gpt-5.6-sol run on this path is refused before its first attempt, so a
 copied or mistyped experiment file cannot run without the gate. So is a run of a
-model with a profile in :data:`PROFILES` (gpt-6-astra) that :data:`RUNS` does
-not register, and a run of any model with no profile at all.
+model with a profile in :data:`PROFILES` (gpt-6-astra, gpt-6.2-astra) that
+:data:`RUNS` does not register, and a run of any model with no profile at all.
+
+A run registered for gpt-6.2-astra solves on a second Azure address and every
+other run on the first (:func:`solve_address`). batch-run.yml hands out the
+address and install() refuses a run that arrives with the other one. It also
+takes the second address out of the environment Codex and its agent inherit.
 
 The module lives outside ``core/`` because the #794 grader seal hashes
 ``core/**/*.py``; a file there would move that seal. It imports only the
@@ -69,9 +80,11 @@ from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Iterable, Mapping, Optional, Sequence
+from urllib.parse import urlsplit
 
 from core import runner_environment
 from core.audio_analyzer import AUDIO_EXTENSIONS
+from core.azure_ai_clients import DIRECT_ENDPOINT_ENV, EXPECTED_DIRECT_ACCOUNT_ENV, classify_endpoint
 from core.codex_cost import read_breakdown
 from core.codex_runner import _NOTIFY_TOKEN_USAGE, CodexAgentRunner, TurnObservation
 from core.codex_runtime_config import (
@@ -168,7 +181,12 @@ BASIS_TENANT_20261126 = "tenant_observed_20261126"
 #: basis only: judge rows and journals never book on it
 #: (sol_batch_grading.SOLVE_ONLY_BASES).
 BASIS_ASTRA_LIST_20261216 = "astra_list_20261216"
-BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126, BASIS_ASTRA_LIST_20261216})
+#: astra62_list_20261222: gpt-6.2-astra's own published Global Standard list
+#: rates, x1.05, under astra_list_20261216's rules (the same 272,000 bound,
+#: the same uncached-input rule on each tier). A solve basis only, too.
+BASIS_ASTRA62_LIST_20261222 = "astra62_list_20261222"
+BOOKING_BASES = frozenset({BASIS_LIST_LONG, BASIS_TENANT_20261126, BASIS_ASTRA_LIST_20261216,
+                           BASIS_ASTRA62_LIST_20261222})
 #: The list table's short-context Standard Global meter: no tenant rate may
 #: be above it.
 SOL_SHORT_METER = "short_context_standard_global"
@@ -215,6 +233,41 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
     "short": "once_at_higher_of_input_and_cache_write",
     "long": "input_plus_cache_write",
 })
+ASTRA62_MODEL = "gpt-6.2-astra"
+#: The held record of gpt-6.2-astra's published list rates; as Astra's, a
+#: list price, never edited after merge.
+ASTRA62_RATES_RELATIVE = "batch-runner/experiments/execution_envelope/astra62_list_rates_20261222.json"
+ASTRA62_RATES_PATH = ROOT / ASTRA62_RATES_RELATIVE
+ASTRA62_RATES_SHA256 = "6e7aae50e54873fb8700c9b8effb6340929cc14ba79bda916b8fb416f4d94371"
+#: The held single-slug gpt-6.2-astra catalog: its entry in the model list of
+#: Codex tag rust-v0.169.1, the first release that has one, with the same
+#: held-window edit and no other model. The untouched entry is held beside it
+#: (codex-0.169.1-models-astra62-source.json).
+ASTRA62_CATALOG_RELATIVE = "batch-runner/codex_catalogs/codex-0.147.0-models-astra62-1m.json"
+ASTRA62_CATALOG_PATH = ROOT / ASTRA62_CATALOG_RELATIVE
+ASTRA62_CATALOG_SHA256 = "5ff55b65fe7d8aa7c6d06b6ea518b16ada9a1af48178e8e13c42a667b781c709"
+ASTRA62_EVIDENCE_BOUNDARY = (
+    "codex_app_server_client_window_not_foundry_served_capability; "
+    "the 1000000 window reaches Codex 0.147.0 through the held single-slug catalog "
+    "(loopback 2026-12-23, model-free, $0); written before any gpt-6.2-astra solve ran in this repo"
+)
+ASTRA62_SHORT_METERS = MappingProxyType({
+    "input": "6.2-astra ShCo Inp Std Gl 1M Tokens",
+    "cached_input": "6.2-astra ShCo Cd Inp Std Gl 1M Tokens",
+    "cache_write": "6.2-astra ShCo Cd Wr Std Gl 1M Tokens",
+    "output": "6.2-astra ShCo Opt Std Gl 1M Tokens",
+})
+ASTRA62_LONG_METERS = MappingProxyType({
+    "input": "6.2-astra LoCo Inp Std Gl 1M Tokens",
+    "cached_input": "6.2-astra LoCo Cd Inp Std Gl 1M Tokens",
+    "cache_write": "6.2-astra LoCo Cd Wr Std Gl 1M Tokens",
+    "output": "6.2-astra LoCo Opt Std Gl 1M Tokens",
+})
+#: The two published-list bases and the short and long meters each books at.
+LIST_BASIS_METERS: Mapping[str, tuple[Mapping[str, str], Mapping[str, str]]] = MappingProxyType({
+    BASIS_ASTRA_LIST_20261216: (ASTRA_SHORT_METERS, ASTRA_LONG_METERS),
+    BASIS_ASTRA62_LIST_20261222: (ASTRA62_SHORT_METERS, ASTRA62_LONG_METERS),
+})
 #: Models an unregistered codex_foundry run may still name and run ungated,
 #: as before the model profiles: exactly the normalized deployment name, never
 #: a prefix. Its only users are exp033, exp034 and exp035 and the gpt-5.4
@@ -233,8 +286,23 @@ ASTRA_UNCACHED_INPUT_RULE = MappingProxyType({
 #: (sub_agent_bound_usd is None). A run on these legacy models gets no gate
 #: (install returns None) and Codex's bundled catalog, so its children may
 #: name gpt-5.6-sol and others, ungated and unbooked. Neither catalog lists
-#: gpt-6-astra, so neither reaches Astra.
+#: gpt-6-astra or gpt-6.2-astra, so neither reaches an Astra model.
 UNGATED_LEGACY_MODELS = frozenset({"gpt-5.4"})
+#: The addresses a run can solve on. The first is the Azure resource every run
+#: before gpt-6.2-astra used; the narrative and the judge use it for every run.
+#: The second is another resource, in East US, and the only one with
+#: gpt-6.2-astra (owner 2026-12-23). A run registered for that model solves
+#: there and nowhere else, every other run on the first.
+SOLVE_ADDRESS_FIRST = "first"
+SOLVE_ADDRESS_EASTUS = "eastus"
+SOLVE_ADDRESS_BY_MODEL: Mapping[str, str] = MappingProxyType({"gpt-6.2-astra": SOLVE_ADDRESS_EASTUS})
+#: The East US host's fingerprint (:func:`host_fingerprint`), computed on
+#: 2026-12-23 from the host the owner deployed on. The free run of
+#: foundry-endpoint-check.yml measures the secret's host and must print the
+#: same, and scripts/solve_address.py prints what it finds when it refuses. The
+#: host itself is never written down, because this repository is public. An
+#: empty value refuses every run registered for that address.
+EASTUS_HOST_FINGERPRINT = "sha256:b21fd351d55e7ea3"
 #: The refused first request's input, the same 64,000 as REFUSED_REQUEST_USD.
 REFUSED_REQUEST_INPUT_TOKENS = 64_000
 #: Codex app-server item notifications; the observer reads sub-agent items off them.
@@ -354,7 +422,31 @@ ASTRA_PROFILE = ModelProfile(
     judge_basis=BASIS_TENANT_20261126,
     minutes_per_task=(),
 )
-PROFILES: Mapping[str, ModelProfile] = MappingProxyType({SOL_MODEL: SOL_PROFILE, ASTRA_MODEL: ASTRA_PROFILE})
+#: gpt-6.2-astra, set up as gpt-6-astra: the same requested and catalog
+#: windows, no entry in Codex 0.147.0's bundled catalog, and gpt-5.6-sol's
+#: judge rows on the tenant basis. The four figures are ASTRA_PROFILE's
+#: formulas at 6.2's own rates. The first, 6.048 for a refused first request,
+#: needs a turn without any completed item. Codex 0.147.0 counts the prompt as
+#: one, so a real HTTP 429 books the whole 48. The real binary loads the held
+#: catalog and sends what it should (test_astra62_codex_loopback.py). Runnable
+#: is not registered: install() still needs a registered, approved RUNS entry.
+#: The batch path only: the paid native diagnostic does not take this model.
+ASTRA62_PROFILE = ModelProfile(
+    slug=ASTRA62_MODEL,
+    runnable=True,
+    catalog_relative=ASTRA62_CATALOG_RELATIVE,
+    catalog_sha256=ASTRA62_CATALOG_SHA256,
+    requested_window=1_000_000,
+    catalog_max_window=1_050_000,
+    bundled_window=None,
+    solve_bases=MappingProxyType({
+        BASIS_ASTRA62_LIST_20261222: SolveBasis(Decimal("6.048"), Decimal("47.754"), Decimal("48"), Decimal("48")),
+    }),
+    judge_basis=BASIS_TENANT_20261126,
+    minutes_per_task=(),
+)
+PROFILES: Mapping[str, ModelProfile] = MappingProxyType({
+    SOL_MODEL: SOL_PROFILE, ASTRA_MODEL: ASTRA_PROFILE, ASTRA62_MODEL: ASTRA62_PROFILE})
 
 
 def profile_for_model(model: Any) -> ModelProfile | None:
@@ -362,7 +454,7 @@ def profile_for_model(model: Any) -> ModelProfile | None:
 
     Normalized and prefix-matched, so a dated, suffixed or differently cased
     deployment name cannot step around its model's gate; the longest slug
-    wins. A pure prefix: "gpt-6.2-astra" matches no profile.
+    wins. A pure prefix: "gpt-6.3-astra" matches no profile.
     """
     if not isinstance(model, str):
         return None
@@ -475,6 +567,13 @@ class SolRun:
     #: every other run.
     preprocessing_calls: Mapping[str, int] = dataclasses.field(
         default_factory=lambda: MappingProxyType({}))
+    #: The sha256 of the saved listening note that stands in front of each
+    #: task's prompt (:func:`held_listening_notes`), keyed by task id in the
+    #: run's task order. install() refuses the run unless every note is the
+    #: pinned file, and the runner refuses a task without one. Empty for every
+    #: run but :data:`LISTENING_NOTES_RUNS`.
+    listening_notes: Mapping[str, str] = dataclasses.field(
+        default_factory=lambda: MappingProxyType({}))
 
     @property
     def solve_budget_usd(self) -> Decimal:
@@ -496,8 +595,11 @@ def _spend(value: Any) -> bool:
 #: The audio sample's approval (docs/astra-preregistration-amendment-10.md).
 OWNER_AUDIO_SAMPLE_ASTRA = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
                             ' "보내", 09:16 UTC: the audio sample on gpt-6-astra, USD 305 = 285 solve + 20 grading)')
-OWNER_AUDIO_SAMPLE_SOL = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
-                          ' "보내", 09:16 UTC: the audio sample on gpt-5.6-sol, USD 260 = 240 solve + 20 grading)')
+#: The audio rerun's approvals (docs/astra-preregistration-amendment-12.md, section 2).
+OWNER_AUDIO_RERUN_ASTRA = ('owner 2026-12-22 ("다시 더 올려."; cap "보내", about 15:50 UTC: the audio rerun on'
+                           ' gpt-6-astra, USD 150 = 140 solve + 10 grading)')
+OWNER_AUDIO_RERUN_SOL = ('owner 2026-12-22 ("다시 더 올려."; cap "보내", about 15:50 UTC: the audio rerun on'
+                         ' gpt-5.6-sol, USD 80 = 70 solve + 10 grading)')
 #: The audio sample's analyzer calls per task and pass (amendment 10,
 #: section 2), from the reference files' committed byte sizes: 4b894ae3's
 #: three 58,752,102-byte files are skipped, ff85ee58's three go one by one.
@@ -507,6 +609,22 @@ AUDIO_SAMPLE_CALLS: Mapping[str, int] = MappingProxyType({
     "4b894ae3-1f23-4560-b13d-07ed1132074e": 2,
     "75401f7c-396d-406d-b08e-938874ad1045": 1,
 })
+#: The audio rerun's saved notes (docs/astra-preregistration-amendment-12.md,
+#: section 3): what gpt-audio-1.5 wrote about each task's own clips in the
+#: listening test of 2026-12-22, as the text that stands in front of the
+#: task's prompt. One file per task, <task id>.txt, and its sha256. Both runs
+#: name this one table, so both models read the same bytes.
+LISTENING_NOTES_RELATIVE = "batch-runner/experiments/listening_notes_20261222"
+LISTENING_NOTES_PATH = ROOT / LISTENING_NOTES_RELATIVE
+LISTENING_NOTES: Mapping[str, str] = MappingProxyType({
+    "38889c3b-e3d4-49c8-816a-3cc8e5313aba": "5df1705f3d527e63691e30bc6335a501637ce19cb60483169b4c4cc0e03d0769",
+    "4b894ae3-1f23-4560-b13d-07ed1132074e": "3d4f850eee84230ffb68d1e0ebd37d8040ac7c0ead3c50cfecc2bc0448fb652b",
+    "75401f7c-396d-406d-b08e-938874ad1045": "302a1bfffa9914c46b15a2f4d3b80a73068720fbe9c0746bad7ae5cdfdfe5dc0",
+})
+#: The runs registered to solve with those notes. registry_problems refuses
+#: one whose entry names no notes, so an edit that drops them cannot send a
+#: bare prompt.
+LISTENING_NOTES_RUNS = frozenset({"exp057_astra_notes3", "exp058_sol_notes3"})
 #: Every Sol run registered on this path. A new run, a raised ceiling or an
 #: approval is a pull request that edits this table.
 RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in (
@@ -847,25 +965,108 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     ),
     # Sol: 2.0746 per task (exp049 38.31708846 + exp051 55.03937817 for 45
     # tasks) x 4 x 1.3 = 10.79 + 114.40 = 125.19 solve, + 30 reserve + 20
-    # grading = 175.19. Approved USD 260 = 240 solve + 20 grading, kept as
-    # above; attempts start while booked solve spend <= 210, a task's audio
-    # pass while that spend plus the pass's call bounds is.
-    # Held single-slug catalog as exp049 and exp051. Runs after the Astra
-    # run and never beside a grade: it shares the judge's deployment.
+    # grading = 175.19. Approved 2026-12-21 at USD 260 = 240 solve + 20
+    # grading. NOT approved any more: it would send gpt-audio-1.5 the files
+    # that model refused in exp054, so amendment 12 (section 7) withdrew the
+    # approval on 2026-12-22, before any dispatch, and exp058 below replaces
+    # it. An unapproved entry carries no money field.
     SolRun(
         experiment_id="exp055_sol_audio4",
         grading_config_name="exp055_v2_sol_max",
         task_count=4,
         ordered_task_ids_sha256="cf28e606290cd800e31ce485b56bd3671b51276832cc47a80af33afc5e9f6951",
-        approval=OWNER_AUDIO_SAMPLE_SOL,
-        ceiling_usd=Decimal("260"),
-        grading_reserve_usd=Decimal("20"),
-        attempt_reserve_usd=Decimal("30"),
-        narrative_allowance_usd=Decimal("2.00"),
+        approval=None,
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
         preprocessors_sha256="390b2be25785e5cdcd84253cf212d46aaccb13da8b254f1d48a7f4d8f3f426dd",
         preprocessing_calls=AUDIO_SAMPLE_CALLS,
+    ),
+    # The audio rerun (docs/astra-preregistration-amendment-12.md): the three
+    # audio tasks whose own clips gpt-audio-1.5 told apart in the listening
+    # test of 2026-12-22 (38889c3b, 4b894ae3, 75401f7c, in the base corpus
+    # order), once per model, with the notes it wrote then in front of each
+    # task prompt (LISTENING_NOTES). No preprocessor, so no solve request goes
+    # to gpt-audio-1.5; the judge still asks it when the runs are graded.
+    # exp056 is kept for the Astra 220's retry run. The owner asked for the
+    # rerun on 2026-12-22 and approved both caps the same day, after the
+    # registration.
+    #
+    # Astra, exp050's setup. The formula's sum: 4.7554 per task (P2 and P2b,
+    # as exp054) x 3 x 1.3 = 18.55 solve + 60 reserve + 10 grading = 88.55.
+    # Plus one more attempt reserve, 148.55, so approved USD 150 = 140 solve +
+    # 10 grading, and attempts start while booked solve spend <= 80. Grading:
+    # the Sol 220's Sol-judge grades of the three tasks booked 9.5162495 on
+    # list_long_context; at the rates the new grades book on
+    # (tenant_observed_20261126) their settled requests come to 3.5750, and
+    # with two failed requests kept at their November booking (0.756) to 4.33,
+    # x 1.3 + 2.00 = 7.63, reserve 10. One turn without reported usage books
+    # the whole 60, a 429 on its first request included (the prompt itself
+    # counts as a completed item). The added reserve leaves room for one such
+    # turn; a second one closes the line.
+    SolRun(
+        experiment_id="exp057_astra_notes3",
+        grading_config_name="exp057_v2_sol_max",
+        task_count=3,
+        ordered_task_ids_sha256="20a4b0dd56ab36d2d8430bddf0c123680f4e8cf6470197968305831e9902fc82",
+        approval=OWNER_AUDIO_RERUN_ASTRA,
+        ceiling_usd=Decimal("150"),
+        grading_reserve_usd=Decimal("10"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+        listening_notes=LISTENING_NOTES,
+    ),
+    # Sol, exp051's setup (the held single-slug catalog). The formula's sum:
+    # 2.0746 per task (as exp055) x 3 x 1.3 = 8.09 solve + 30 reserve + 10
+    # grading = 48.09. Plus one more attempt reserve, 78.09, so approved
+    # USD 80 = 70 solve + 10 grading, and attempts start while booked solve
+    # spend <= 40. Runs after the Astra run and never beside a grade: it
+    # shares the judge's deployment.
+    SolRun(
+        experiment_id="exp058_sol_notes3",
+        grading_config_name="exp058_v2_sol_max",
+        task_count=3,
+        ordered_task_ids_sha256="20a4b0dd56ab36d2d8430bddf0c123680f4e8cf6470197968305831e9902fc82",
+        approval=OWNER_AUDIO_RERUN_SOL,
+        ceiling_usd=Decimal("80"),
+        grading_reserve_usd=Decimal("10"),
+        attempt_reserve_usd=Decimal("30"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
+        listening_notes=LISTENING_NOTES,
+    ),
+    # gpt-6.2-astra's first run (docs/astra62-preregistration.md): the 45
+    # tasks gpt-6-astra solved in December, exp048's 20 and then exp050's 25,
+    # set up as it was. The owner approved it on 2026-12-22 ("보내", 16:56
+    # UTC). The ask named the 45 tasks, 305 for the solve and 170 for the
+    # grade, and that every part waits. The figures, from committed records:
+    # gpt-6-astra's tokens on these 45 tasks book 136.17 at
+    # astra62_list_20261222. Five requests that are cut off, at 6.708 each
+    # (the mean of gpt-6-astra's two, be830ca0's and 61f546a8's, at the same
+    # rates), add 33.54: 169.71. x 1.5 + the 48 attempt reserve = 302.57, so
+    # 305 solve. Grading: 133.34062292 / 2,033 (what exp048's and exp050's
+    # grades booked, and the rubric items they judged) x 2,167 items x 1.15 +
+    # 2.00 = 165.45, so 170. USD 475 = 305 solve + 170 grading, and attempts
+    # start while booked solve spend <= 257. An attempt that reports no usage
+    # books 48, a 429 on its first request included, and so does each
+    # sub-agent thread: the line has room for one of them at that pace, not
+    # for two. The experiment file sets relay_max_runs 0, so every relay leg
+    # waits for a person.
+    SolRun(
+        experiment_id="exp060_a62_head45",
+        grading_config_name="exp060_v2_sol_max",
+        task_count=45,
+        ordered_task_ids_sha256="431445866c61a815b0562268ad7324d68580ecc24c1732a2c873c27eb7b0ea71",
+        approval=('owner 2026-12-22 ("보내", 16:56 UTC: the 45 tasks of exp048 and exp050 on gpt-6.2-astra,'
+                  ' USD 475 = 305 solve + 170 grading)'),
+        ceiling_usd=Decimal("475"),
+        grading_reserve_usd=Decimal("170"),
+        attempt_reserve_usd=Decimal("48"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA62_LIST_20261222,
+        model=ASTRA62_MODEL,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
@@ -882,6 +1083,30 @@ def ordered_task_ids_sha256(task_ids: Sequence[str]) -> str:
 def registered_run(experiment_id: Any) -> SolRun | None:
     """The registry entry for ``experiment_id``, or ``None``; reads nothing else."""
     return RUNS.get(experiment_id) if isinstance(experiment_id, str) else None
+
+
+def solve_address(run: SolRun | None) -> str:
+    """The address ``run``'s registration names, by its model; the first for an unregistered run."""
+    return SOLVE_ADDRESS_FIRST if run is None else SOLVE_ADDRESS_BY_MODEL.get(run.model, SOLVE_ADDRESS_FIRST)
+
+
+def host_fingerprint(endpoint: str) -> str:
+    """The host as logs and pins name it, in the form the connection diagnostic prints."""
+    return "sha256:" + hashlib.sha256(urlsplit(endpoint).hostname.encode("utf-8")).hexdigest()[:16]
+
+
+def solves_at(run: SolRun | None, endpoint: str) -> bool:
+    """Whether ``run`` may solve at ``endpoint``.
+
+    A run registered for the East US address may solve at the pinned host only,
+    so nowhere while :data:`EASTUS_HOST_FINGERPRINT` is empty. No other run may
+    solve on that host's account, under either of an account's two host names.
+    """
+    if solve_address(run) == SOLVE_ADDRESS_EASTUS:
+        return host_fingerprint(endpoint) == EASTUS_HOST_FINGERPRINT
+    account = classify_endpoint(endpoint).account
+    return EASTUS_HOST_FINGERPRINT not in {
+        host_fingerprint(f"https://{account}.{domain}") for domain in ("openai.azure.com", "services.ai.azure.com")}
 
 
 def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
@@ -917,6 +1142,11 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
                 for key, amount in lost.items()):
             problems.append(f"{name}: lost_booking_usd must map (40-hex revision, task id) to a finite "
                             "Decimal of at least 0")
+        notes = run.listening_notes
+        if (notes or name in LISTENING_NOTES_RUNS) and not (
+                all(isinstance(sha, str) and _SHA256_HEX.fullmatch(sha) for sha in notes.values())
+                and ordered_task_ids_sha256(list(notes)) == run.ordered_task_ids_sha256):
+            problems.append(f"{name}: listening_notes must give one sha256 per task, in the run's order")
         known_basis = isinstance(run.booking_basis, str) and run.booking_basis in BOOKING_BASES
         if not known_basis:
             problems.append(f"{name}: booking_basis must be one of {sorted(BOOKING_BASES)}")
@@ -982,6 +1212,8 @@ def preprocessors_sha256(preprocessors: Any) -> str | None:
 USD_CEILING_REACHED = "usd_ceiling_reached"
 WINDOW_MISMATCH = "sol_batch_context_window_mismatch"
 GATE_UNVERIFIED = "sol_batch_gate_unverified"
+#: A run with listening notes was handed a task that has none.
+LISTENING_NOTE_MISSING = "sol_batch_listening_note_missing"
 RECORD_SCHEMA = "sol-batch-controls-v1"
 EVIDENCE_BOUNDARY = (
     "codex_app_server_client_window_not_foundry_served_capability; "
@@ -1155,12 +1387,28 @@ def _read_held(path: Path, sha256: str) -> bytes:
     return data
 
 
+def held_listening_notes(run: SolRun) -> dict[str, str]:
+    """Each task's listening note as text, by task id; empty for a run without notes.
+
+    Every file must be the one the run pins, under :func:`_read_held`'s rule;
+    a missing, changed or linked one refuses the run
+    (``sol_batch_listening_notes_unverified``). Read once, at install time, so
+    every attempt of the leg gets the text that was checked.
+    """
+    try:
+        return {task: _read_held(LISTENING_NOTES_PATH / f"{task}.txt", sha).decode("utf-8")
+                for task, sha in run.listening_notes.items()}
+    except Exception:
+        raise SolBatchControlsRefused("sol_batch_listening_notes_unverified") from None
+
+
 def _held_catalog(profile: ModelProfile, catalog: str | None = None) -> tuple[Path, str]:
     """The held catalog a run of a runnable profile hands Codex, as module globals at call time.
 
     Read here rather than off the profile so a test that points CATALOG_PATH
-    (or ASTRA_CATALOG_PATH, SOL_SINGLE_SLUG_CATALOG_PATH) at another file
-    reaches the check; the profile's own pin must still be the module's.
+    (or ASTRA_CATALOG_PATH, ASTRA62_CATALOG_PATH, SOL_SINGLE_SLUG_CATALOG_PATH)
+    at another file reaches the check; the profile's own pin must still be the
+    module's.
     ``catalog`` None is the profile's own held catalog; otherwise it names a
     RUN_CATALOGS entry, which must list the profile's model.
     """
@@ -1172,6 +1420,8 @@ def _held_catalog(profile: ModelProfile, catalog: str | None = None) -> tuple[Pa
         path, sha = CATALOG_PATH, CATALOG_SHA256
     elif profile.slug == ASTRA_MODEL:
         path, sha = ASTRA_CATALOG_PATH, ASTRA_CATALOG_SHA256
+    elif profile.slug == ASTRA62_MODEL:
+        path, sha = ASTRA62_CATALOG_PATH, ASTRA62_CATALOG_SHA256
     else:
         raise SolLongContextRefused("sol_batch_catalog_unverified")
     if not profile.runnable or profile.catalog_sha256 != sha:
@@ -1332,14 +1582,14 @@ def load_sol_list_rates(path: Path | str = PRICE_TABLE_PATH, *, meter: str = SOL
 
 @dataclass(frozen=True)
 class SolTenantPricing:
-    """A tiered basis (tenant_observed_20261126 or astra_list_20261216), as its held record states it.
+    """A tiered basis (tenant_observed_20261126 or one of :data:`LIST_BASIS_METERS`), as its held record states it.
 
     ``booked`` (``observed`` x ``margin``) applies on the short tier: a
     request whose input is at most ``short_through_input_tokens``. Above that,
     or when the request's size is unknown, ``fallback`` applies exactly as
     the list_long_context basis applies its rates: on the tenant basis the
-    list_long_context rates themselves, on the Astra basis the long-tier list
-    rates x margin. ``observed`` is what the tenant was billed, or Astra's
+    list_long_context rates themselves, on an Astra basis the long-tier list
+    rates x margin. ``observed`` is what the tenant was billed, or the model's
     short-tier list rates.
     """
 
@@ -1456,10 +1706,28 @@ def load_astra_list_pricing(path: Path | str | None = None) -> SolTenantPricing:
     above the bound, or at an unknown size, the long booked rates apply as
     ``fallback``, with input plus cache write.
     """
+    return _load_list_pricing(
+        ASTRA_RATES_PATH if path is None else path, sha256=ASTRA_RATES_SHA256, relative=ASTRA_RATES_RELATIVE,
+        basis=BASIS_ASTRA_LIST_20261216, profile=ASTRA_PROFILE, refusal="sol_batch_astra_rates_unverified")
+
+
+def load_astra62_list_pricing(path: Path | str | None = None) -> SolTenantPricing:
+    """Read the held gpt-6.2-astra list-rates record, under :func:`load_astra_list_pricing`'s checks.
+
+    Refuses with ``sol_batch_astra62_rates_unverified``.
+    """
+    return _load_list_pricing(
+        ASTRA62_RATES_PATH if path is None else path, sha256=ASTRA62_RATES_SHA256, relative=ASTRA62_RATES_RELATIVE,
+        basis=BASIS_ASTRA62_LIST_20261222, profile=ASTRA62_PROFILE, refusal="sol_batch_astra62_rates_unverified")
+
+
+def _load_list_pricing(path: Path | str, *, sha256: str, relative: str, basis: str, profile: ModelProfile,
+                       refusal: str) -> SolTenantPricing:
+    """The one reader of a published-list record; each caller names its own record, model and refusal code."""
     try:
-        record = json.loads(_read_held(Path(ASTRA_RATES_PATH if path is None else path), ASTRA_RATES_SHA256))
-        if (record["schema"] != ASTRA_RATES_SCHEMA or record["basis"] != BASIS_ASTRA_LIST_20261216
-                or record["model"] != ASTRA_MODEL):
+        record = json.loads(_read_held(Path(path), sha256))
+        if (record["schema"] != ASTRA_RATES_SCHEMA or record["basis"] != basis
+                or record["model"] != profile.slug):
             raise ValueError("another record")
         source = record["source"]
         if (source["region"] != "eastus" or source["currency"] != "USD" or source["unit_of_measure"] != "1M"
@@ -1472,7 +1740,7 @@ def load_astra_list_pricing(path: Path | str | None = None) -> SolTenantPricing:
         if margin < 1:
             raise ValueError("a margin below 1")
         tiers: dict[str, tuple[dict[str, Decimal], dict[str, Decimal]]] = {}
-        for tier, meters in (("short", ASTRA_SHORT_METERS), ("long", ASTRA_LONG_METERS)):
+        for tier, meters in zip(("short", "long"), LIST_BASIS_METERS[basis]):
             block = record[tier]
             if block["meters"] != dict(meters):
                 raise ValueError("another meter")
@@ -1484,22 +1752,22 @@ def load_astra_list_pricing(path: Path | str | None = None) -> SolTenantPricing:
         if any(tiers["long"][0][kind] < tiers["short"][0][kind] for kind in _RATE_KINDS):
             raise ValueError("a long rate below its short one")
         bound = record["short_tier_through_request_input_tokens"]
-        if type(bound) is not int or not 0 < bound < ASTRA_PROFILE.catalog_max_window:
+        if type(bound) is not int or not 0 < bound < profile.catalog_max_window:
             raise ValueError("the short-tier bound is not inside the catalog window")
         if record["uncached_input_rule"] != dict(ASTRA_UNCACHED_INPUT_RULE):
             raise ValueError("another uncached-input rule")
     except Exception:
-        raise SolBatchControlsRefused("sol_batch_astra_rates_unverified") from None
+        raise SolBatchControlsRefused(refusal) from None
     (short_list, short_booked), (_, long_booked) = tiers["short"], tiers["long"]
     return SolTenantPricing(
-        basis=BASIS_ASTRA_LIST_20261216,
+        basis=basis,
         observed=SolRates(*(short_list[kind] for kind in _RATE_KINDS), retrieved),
         booked=SolRates(*(short_booked[kind] for kind in _RATE_KINDS), retrieved),
         margin=margin,
         short_through_input_tokens=bound,
         fallback=SolRates(*(long_booked[kind] for kind in _RATE_KINDS), retrieved),
-        source_relative=ASTRA_RATES_RELATIVE,
-        source_sha256=ASTRA_RATES_SHA256,
+        source_relative=relative,
+        source_sha256=sha256,
         retrieved=retrieved,
     )
 
@@ -1513,6 +1781,8 @@ def load_booking_rates(basis: Any) -> SolRates | SolTenantPricing:
         return load_sol_tenant_pricing(TENANT_RATES_PATH)
     if basis == BASIS_ASTRA_LIST_20261216 and isinstance(basis, str):
         return load_astra_list_pricing()
+    if basis == BASIS_ASTRA62_LIST_20261222 and isinstance(basis, str):
+        return load_astra62_list_pricing()
     raise SolBatchControlsRefused("sol_batch_booking_basis_unknown")
 
 
@@ -1524,6 +1794,8 @@ def booking_source_sha256(basis: Any) -> str:
         return TENANT_RATES_SHA256
     if basis == BASIS_ASTRA_LIST_20261216 and isinstance(basis, str):
         return ASTRA_RATES_SHA256
+    if basis == BASIS_ASTRA62_LIST_20261222 and isinstance(basis, str):
+        return ASTRA62_RATES_SHA256
     raise SolBatchControlsRefused("sol_batch_booking_basis_unknown")
 
 
@@ -1675,7 +1947,8 @@ def refused_request_usd(rates: Any) -> Decimal:
     """One refused first request in the run's basis.
 
     7.20 on the list basis; on a tiered basis the short tier: 3.024 on
-    tenant_observed_20261126, 7.56 on astra_list_20261216.
+    tenant_observed_20261126, 7.56 on astra_list_20261216, 6.048 on
+    astra62_list_20261222.
     """
     if not isinstance(rates, SolTenantPricing):
         return REFUSED_REQUEST_USD
@@ -2221,7 +2494,7 @@ class SolBatchSession:
     def __init__(
         self, *, run: SolRun, ledger: Any, rates: SolRates | SolTenantPricing, record_path: Path | str,
         seed_usd: Decimal, prior_legs_usd: Decimal, window_mismatch: bool,
-        header: Mapping[str, Any],
+        header: Mapping[str, Any], note_texts: Mapping[str, str] | None = None,
     ) -> None:
         self.run = run
         #: The run's model profile: its window caps the in-flight bound, and
@@ -2246,6 +2519,8 @@ class SolBatchSession:
         #: One row per attempt of a run with preprocessors: the audio analyses
         #: that reached its prompt (:meth:`note_audio_heard`).
         self.audio_heard: list[dict] = []
+        #: Each task's listening note (:func:`held_listening_notes`).
+        self.note_texts = dict(note_texts or {})
         self.summary: dict | None = None
 
     @staticmethod
@@ -2423,7 +2698,7 @@ class SolBatchSession:
 
     def book_attempt(
         self, *, task_id: str | None, before: frozenset[str] | None,
-        decision: Mapping[str, str] | None, result: Any, usage: Any,
+        decision: Mapping[str, Any] | None, result: Any, usage: Any,
         requests: _RequestSizes | None = None,
     ) -> None:
         """Record one admitted attempt: its rows, their booking and the app-server window.
@@ -2681,6 +2956,10 @@ class SolBatchCodexRunner(CodexAgentRunner):
         The task's rows are listed before admission so the attempt's own rows
         can be told apart afterwards. Every result carries the task's booked
         USD as ``budget_metrics``, which step 2 publishes and relay legs read.
+
+        In a run with listening notes the task's note goes in front of its
+        prompt, where step 2 puts a preprocessor's analysis, and the attempt's
+        row names it. A task without a note is refused.
         """
         session = self._sol_session
         session.end_preprocessing_pass(task_id)
@@ -2689,6 +2968,9 @@ class SolBatchCodexRunner(CodexAgentRunner):
         refusal, decision = session.admit(task_id)
         if refusal is None and before is None:
             refusal = GATE_UNVERIFIED
+        note = session.note_texts.get(task_id)
+        if refusal is None and note is None and session.run.listening_notes:
+            refusal = LISTENING_NOTE_MISSING
         if refusal is not None:
             # Nothing is created: no workspace, runtime or ledger reservation.
             # The category is not one step 2 retries, so the task ends here.
@@ -2697,6 +2979,12 @@ class SolBatchCodexRunner(CodexAgentRunner):
             result["budget_metrics"] = session.task_budget(task_id)
             session.record_refusal(task_id, refusal, decision)
             return result
+        if note is not None:
+            task_prompt = f"{note}\n{task_prompt}"
+            sha = hashlib.sha256(note.encode("utf-8")).hexdigest()
+            decision = {**decision, "listening_note_sha256": sha, "listening_note_characters": len(note)}
+            _say(f"[sol-batch] {task_id[:8]}: listening note {sha[:12]} ({len(note)} characters) in front of "
+                 "the prompt", inline=True)
         self._sol_usage = None
         self._sol_requests = _RequestSizes()
         result = None
@@ -2839,7 +3127,9 @@ def install(
     unless it is an approved registered run that allows exactly that list;
     such a run whose condition names none is refused too
     (``sol_batch_preprocessors_missing``), and so is one whose prepared file
-    cannot be read (``sol_batch_prepared_unreadable``). Returns ``None``, reading only that
+    cannot be read (``sol_batch_prepared_unreadable``). A run with listening
+    notes is refused unless every note is the file it pins
+    (``sol_batch_listening_notes_unverified``). Returns ``None``, reading only that
     file and touching and printing nothing, only for a run that is not in
     :data:`RUNS` and asks Codex for exactly a legacy model
     (:data:`UNGATED_LEGACY_MODELS`, gpt-5.4). Every other unregistered run is
@@ -2889,6 +3179,14 @@ def _install(
     profile = PROFILES[run.model]
     _require(type(codex_settings) is CodexProviderSettings and codex_settings.model == profile.slug,
              "sol_batch_model_drift")
+    # The last look before any attempt: step 2 resolved the address itself, from its environment.
+    _require(solves_at(run, codex_settings.endpoint), "sol_batch_solve_address_refused")
+    if solve_address(run) == SOLVE_ADDRESS_EASTUS:
+        # Codex starts from a copy of this environment, so the agent could read
+        # the address here, and what it writes is published. Step 2 has already
+        # read both names.
+        os.environ.pop(DIRECT_ENDPOINT_ENV, None)
+        os.environ.pop(EXPECTED_DIRECT_ACCOUNT_ENV, None)
     # Defence in depth: registry_problems already refuses an approved run on a profile that cannot run.
     _require(profile.runnable, "sol_batch_profile_not_runnable")
     _require(codex_settings.reasoning_effort == REASONING_EFFORT
@@ -2932,6 +3230,7 @@ def _install(
         held_catalog_override(profile, catalog=run.catalog)
     except SolLongContextRefused:
         raise SolBatchControlsRefused("sol_batch_catalog_unverified") from None
+    note_texts = held_listening_notes(run)
     rates = load_booking_rates(run.booking_basis)
 
     # Tasks this ledger already holds rows for (a local resume) are counted
@@ -2963,20 +3262,21 @@ def _install(
         f"{profile.catalog_max_window} uncached input tokens plus "
         f"{IN_FLIGHT_OUTPUT_TOKENS} output tokens"
     )
-    if isinstance(rates, SolTenantPricing) and rates.basis == BASIS_ASTRA_LIST_20261216:
+    if isinstance(rates, SolTenantPricing) and rates.basis in LIST_BASIS_METERS:
         bound = rates.short_through_input_tokens
-        long_tier = f"the {BASIS_ASTRA_LIST_20261216} long tier"
+        short_meters, long_meters = LIST_BASIS_METERS[rates.basis]
+        long_tier = f"the {rates.basis} long tier"
         pricing: dict[str, Any] = {
             "refused_request": fmt(refused_request_usd(rates)),
-            "meter": dict(ASTRA_SHORT_METERS),
+            "meter": dict(short_meters),
             "rates": _rates_record(rates.booked),
             "list_rates": _rates_record(rates.observed),
             "safety_margin": str(rates.margin),
             "rates_retrieved": rates.retrieved,
             "rates_source": {"path": rates.source_relative, "sha256": rates.source_sha256},
             "short_tier_through_request_input_tokens": bound,
-            "fallback": {"basis": BASIS_ASTRA_LIST_20261216, "tier": "long",
-                         "meter": dict(ASTRA_LONG_METERS),
+            "fallback": {"basis": rates.basis, "tier": "long",
+                         "meter": dict(long_meters),
                          "rates": _rates_record(rates.fallback),
                          "rates_retrieved": rates.fallback.retrieved,
                          "rates_source": {"path": rates.source_relative, "sha256": rates.source_sha256}},
@@ -3048,6 +3348,8 @@ def _install(
     if isinstance(rates, SolTenantPricing):
         sources[rates.source_relative] = _sha256_file(
             TENANT_RATES_PATH if rates.basis == BASIS_TENANT_20261126 else ROOT / rates.source_relative)
+    # held_listening_notes has just read each file against its pin.
+    sources.update({f"{LISTENING_NOTES_RELATIVE}/{task}.txt": sha for task, sha in run.listening_notes.items()})
     if profile.slug == SOL_MODEL and run.catalog is not None:
         # The run-level single-slug catalog: the held Sol entry unchanged, so
         # the window fields are the held catalog's; it lists one model.
@@ -3065,7 +3367,7 @@ def _install(
         catalog = {"path": profile.catalog_relative, "sha256": catalog_sha,
                    "model_window": profile.catalog_max_window, "effective_percent": 100,
                    "bundled_window": profile.bundled_window, "slugs": [profile.slug]}
-        evidence_boundary = ASTRA_EVIDENCE_BOUNDARY
+        evidence_boundary = ASTRA62_EVIDENCE_BOUNDARY if profile.slug == ASTRA62_MODEL else ASTRA_EVIDENCE_BOUNDARY
     registered: dict[str, Any] = {"approval": run.approval, "task_count": run.task_count,
                                   "ordered_task_ids_sha256": run.ordered_task_ids_sha256,
                                   "grading_config_name": run.grading_config_name}
@@ -3121,7 +3423,7 @@ def _install(
         run=run, ledger=cost_ledger, rates=rates,
         record_path=Path(workspace) / f"sol_batch_controls_{condition_key}.json",
         seed_usd=run.prior_lineage_spend_usd + prior_legs_usd, prior_legs_usd=prior_legs_usd,
-        window_mismatch=window_mismatch, header=header,
+        window_mismatch=window_mismatch, header=header, note_texts=note_texts,
     )
     # The same arguments core/executor.py:721-731 gives CodexAgentRunner. Built
     # before the record is written, so a failure here leaves no record behind.
