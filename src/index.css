@@ -43,47 +43,128 @@
     --dash-text-faint: 220 9% 68%;
     --dash-chart-grid: 220 13% 90%;
     --dash-chart-tick: 220 9% 54%;
+
+    /*
+     * Chart colours – light. One meaning each, in every note, and checked on the
+     * page colour by scripts/__tests__/chart-colours.test.mjs: any two of the
+     * first six can stand side by side, also for a colour-blind reader.
+     */
+    --chart-success: #189a78;
+    --chart-failed: #c27803;
+    --chart-error: #a11238;
+    --chart-a: #4d8cf0;
+    --chart-b: #6d28d9;
+    --chart-c: #025884;
+    --chart-none: #8a919e;
+    --chart-context: #aab0bb;
+    --chart-on-success: #0b0b0b;
+    --chart-on-failed: #0b0b0b;
+    --chart-on-error: #ffffff;
+    --chart-on-a: #0b0b0b;
+    --chart-on-b: #ffffff;
+    --chart-on-c: #ffffff;
+    --chart-on-less: #ffffff;
+    --chart-on-more: #ffffff;
+    --chart-on-context: #0b0b0b;
+    /* How much: from near nothing to most. */
+    --chart-seq-0: #ddebfe;
+    --chart-seq-1: #b9d5fe;
+    --chart-seq-2: #91bbf9;
+    --chart-seq-3: #659ff4;
+    --chart-seq-4: #3a81e7;
+    --chart-seq-5: #1862c5;
+    --chart-seq-6: #084491;
+    /* Less and more than before. */
+    --chart-less-3: #9c4700;
+    --chart-less-2: #d06b26;
+    --chart-less-1: #f09b6b;
+    --chart-same: #e3e5ea;
+    --chart-less: var(--chart-less-3);
+    --chart-more: var(--chart-more-3);
+    --chart-more-1: #7eb0fa;
+    --chart-more-2: #4589ec;
+    --chart-more-3: #105bbe;
+    --chart-ink-dark: #0b0b0b;
+    --chart-ink-light: #ffffff;
   }
 
-  .dark {
-    --background: 240 44% 7%;
-    --foreground: 0 0% 98%;
-    --card: 240 35% 9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 35% 9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+  /* On paper the light colours hold, whatever the theme: in the dark ones the palest step means the most. */
+  @media screen {
+    .dark {
+      --background: 240 44% 7%;
+      --foreground: 0 0% 98%;
+      --card: 240 35% 9%;
+      --card-foreground: 0 0% 98%;
+      --popover: 240 35% 9%;
+      --popover-foreground: 0 0% 98%;
+      --primary: 221.2 83.2% 53.3%;
+      --primary-foreground: 210 40% 98%;
+      --secondary: 217.2 32.6% 17.5%;
+      --secondary-foreground: 210 40% 98%;
+      --muted: 217.2 32.6% 17.5%;
+      --muted-foreground: 215 20.2% 65.1%;
+      --accent: 217.2 32.6% 17.5%;
+      --accent-foreground: 210 40% 98%;
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 210 40% 98%;
+      --border: 217.2 32.6% 17.5%;
+      --input: 217.2 32.6% 17.5%;
+      --ring: 224.3 76.3% 48%;
 
-    /* Dashboard theme tokens – dark */
-    --dash-page: 240 44% 7%;
-    --dash-surface: 240 38% 8%;
-    --dash-card: 240 35% 9%;
-    --dash-card-hover: 240 28% 12%;
-    --dash-card-active: 240 28% 15%;
-    --dash-border: 240 23% 14%;
-    --dash-border-subtle: 240 23% 10%;
-    --dash-border-active: 240 23% 18%;
-    --dash-sticky: 240 36% 8%;
-    --dash-modal: 240 25% 10%;
-    --dash-heading: 0 0% 100%;
-    --dash-text: 0 0% 83%;
-    --dash-text-secondary: 0 0% 65%;
-    --dash-text-muted: 0 0% 50%;
-    --dash-text-faint: 0 0% 38%;
-    --dash-chart-grid: 0 0% 100% / 0.06;
-    --dash-chart-tick: 0 0% 40%;
+      /* Dashboard theme tokens – dark */
+      --dash-page: 240 44% 7%;
+      --dash-surface: 240 38% 8%;
+      --dash-card: 240 35% 9%;
+      --dash-card-hover: 240 28% 12%;
+      --dash-card-active: 240 28% 15%;
+      --dash-border: 240 23% 14%;
+      --dash-border-subtle: 240 23% 10%;
+      --dash-border-active: 240 23% 18%;
+      --dash-sticky: 240 36% 8%;
+      --dash-modal: 240 25% 10%;
+      --dash-heading: 0 0% 100%;
+      --dash-text: 0 0% 83%;
+      --dash-text-secondary: 0 0% 65%;
+      --dash-text-muted: 0 0% 50%;
+      --dash-text-faint: 0 0% 38%;
+      --dash-chart-grid: 0 0% 100% / 0.06;
+      --dash-chart-tick: 0 0% 40%;
+
+      /* Chart colours – dark. The same meanings, chosen again for the dark page. */
+      --chart-success: #188468;
+      --chart-failed: #d38a1c;
+      --chart-error: #dc2438;
+      --chart-a: #2e6bd8;
+      --chart-b: #b57ef0;
+      --chart-c: #2fafba;
+      --chart-none: #6d6d85;
+      --chart-context: #4a4a60;
+      --chart-on-success: #ffffff;
+      --chart-on-failed: #0b0b0b;
+      --chart-on-error: #ffffff;
+      --chart-on-a: #ffffff;
+      --chart-on-b: #0b0b0b;
+      --chart-on-c: #0b0b0b;
+      --chart-on-less: #0b0b0b;
+      --chart-on-more: #0b0b0b;
+    --chart-on-context: #ffffff;
+      --chart-seq-0: #0f1f37;
+      --chart-seq-1: #123260;
+      --chart-seq-2: #184687;
+      --chart-seq-3: #215db3;
+      --chart-seq-4: #377bdd;
+      --chart-seq-5: #659ff4;
+      --chart-seq-6: #a0c6ff;
+      --chart-less-3: #e07937;
+      --chart-less-2: #a55115;
+      --chart-less-1: #6f3815;
+      --chart-same: #262638;
+      --chart-less: var(--chart-less-3);
+      --chart-more: var(--chart-more-3);
+      --chart-more-1: #194788;
+      --chart-more-2: #2769c6;
+      --chart-more-3: #5a98f3;
+    }
   }
 }
 
@@ -167,4 +248,31 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* A pattern over a state's colour, for paper and for forced colours, where the colour alone would not tell. */
+.chart-hatch {
+  display: none;
+}
+@media print {
+  .chart-hatch {
+    display: inline;
+  }
+  .chart-no-print {
+    display: none !important;
+  }
+  [data-note-chart] {
+    break-inside: avoid;
+  }
+}
+@media (forced-colors: active) {
+  .chart-hatch {
+    display: inline;
+  }
+}
+.chart-amount-0, .chart-amount-1, .chart-amount-2, .chart-amount-3, .chart-amount-4 { fill: var(--chart-ink-dark); }
+.chart-amount-5, .chart-amount-6 { fill: var(--chart-ink-light); }
+@media screen {
+  .dark .chart-amount-0, .dark .chart-amount-1, .dark .chart-amount-2, .dark .chart-amount-3 { fill: var(--chart-ink-light); }
+  .dark .chart-amount-4, .dark .chart-amount-5, .dark .chart-amount-6 { fill: var(--chart-ink-dark); }
 }

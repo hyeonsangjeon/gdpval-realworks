@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { Fragment, useEffect, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,6 +15,10 @@ import KeepTogether from '../components/notes/KeepTogether'
 import LanguageSwitch from '../components/notes/LanguageSwitch'
 import NoteComparisonChart from '../components/notes/NoteComparisonChart'
 import NoteHeroVisual from '../components/notes/NoteHeroVisual'
+import NoteChart from '../components/notes/charts/NoteChart'
+import { ChartPatterns } from '../components/notes/charts/forms'
+import { chartSets } from '../notes/charts'
+import { chartsAt } from '../notes/charts/define'
 import { useReports } from '../hooks/useReports'
 import { useRuntimeNote } from '../hooks/useRuntimeNote'
 import { useIntegrityNote } from '../hooks/useIntegrityNote'
@@ -352,6 +356,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
     )
   }
 
+  const charts = chartSets[article.slug as keyof typeof chartSets]
   const related = text.articles
     .filter((item) => item.slug !== article.slug && item.relatedExperiments.some((id) => article.relatedExperiments.includes(id)))
     .slice(0, 2)
@@ -433,6 +438,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         </div>
       </header>
 
+      <ChartPatterns />
       <article>
         <header className="border-b border-dash-border bg-dash-surface">
           <div className="max-w-[860px] mx-auto px-4 md:px-6 py-12 md:py-20">
@@ -533,9 +539,9 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             </div>
           )}
 
-          {displayedChart && (!usesReportBenchmark || benchmarkReady) && (
-            <NoteComparisonChart chart={displayedChart} />
-          )}
+          {(!usesReportBenchmark || benchmarkReady) && (chartsAt(charts, 'top').length > 0
+            ? chartsAt(charts, 'top').map((chart) => <NoteChart key={chart.id} chart={chart} />)
+            : displayedChart && <NoteComparisonChart chart={displayedChart} />)}
 
           <div className={isReflective ? 'space-y-20 md:space-y-28' : 'space-y-16 md:space-y-20'}>
             {displayedSections.map((section, sectionIndex) => (
@@ -558,8 +564,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 </div>
                 <div className={isReflective ? 'space-y-7 md:space-y-8' : 'space-y-5'}>
                   {section.paragraphs.map((paragraph, paragraphIndex) => (
+                    <Fragment key={paragraphIndex}>
                     <p
-                      key={paragraphIndex}
                       className={isReflective
                         ? `max-w-[700px] text-[16px]/[2.05] md:text-[17px]/[2.05] text-pretty break-keep ${paragraphIndex === 0 ? 'text-dash-heading' : 'text-dash-text'}`
                         : 'text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text'}
@@ -571,6 +577,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                         evidenceLookup={evidenceLookup}
                       />
                     </p>
+                    {chartsAt(charts, sectionIndex + 1, paragraphIndex + 1).map((chart) => <NoteChart key={chart.id} chart={chart} />)}
+                    </Fragment>
                   ))}
                 </div>
                 {section.points && (

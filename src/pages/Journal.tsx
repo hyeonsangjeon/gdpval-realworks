@@ -13,6 +13,8 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import KeepTogether from '../components/notes/KeepTogether'
 import LanguageSwitch from '../components/notes/LanguageSwitch'
+import RunBlocks from '../components/notes/charts/RunBlocks'
+import { ChartPatterns } from '../components/notes/charts/forms'
 import { useTheme } from '../contexts/ThemeContext'
 import type { ExperimentGroup, JournalLens, NoteSlug, TimelineEvent } from '../data/journal'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
@@ -116,6 +118,7 @@ function NoteList() {
         </div>
       </section>
 
+      <ChartPatterns />
       <main className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-16">
         <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label={list.views}>
           <button
@@ -174,6 +177,8 @@ function NoteList() {
                 })}
               </div>
             </section>
+
+            <section className="mx-auto max-w-[940px]"><RunBlocks /></section>
 
             <section>
               <div className="mb-7">

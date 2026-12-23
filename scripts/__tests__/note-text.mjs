@@ -112,3 +112,53 @@ export function textIn(source) {
   visit(file)
   return found
 }
+
+// ── The numbers a text states, in either language ──
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** Small numbers written as words. Either language may write "두 번" or "2번", "twice" or "2 times". */
+const ENGLISH_COUNTS = {
+  zero: 0, no: 0, none: 0, one: 1, once: 1, first: 1, two: 2, twice: 2, both: 2, second: 2, double: 2, three: 3, third: 3, four: 4, fourth: 4,
+  five: 5, fifth: 5, six: 6, sixth: 6, seven: 7, seventh: 7, eight: 8, eighth: 8, nine: 9, ninth: 9, ten: 10, tenth: 10, eleven: 11, twelve: 12,
+}
+const KOREAN_COUNTS = { 하나: 1, 한: 1, 첫: 1, 둘: 2, 두: 2, 셋: 3, 세: 3, 넷: 4, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 }
+const anyOf = (words) => Object.keys(words).sort((a, b) => b.length - a.length).join('|')
+
+const valueOf = (digits) => Number(digits.replace(/,/g, ''))
+const countOf = (word) => ENGLISH_COUNTS[word.toLowerCase()] ?? valueOf(word)
+
+/**
+ * The numbers a text states, whichever language it is in: '5월 18일' and
+ * 'May 18' are both month 5 and 18, '500억' and '50 billion' are one number,
+ * and a name with a digit in it (exp026, GPT-5.4, 8079e27d) is kept whole.
+ */
+function numbersIn(text) {
+  const found = new Set()
+  let rest = text
+  const take = (pattern, read) => {
+    rest = rest.replace(pattern, (...match) => { found.add(read(...match)); return ' ' })
+  }
+  take(/(\d{1,2})월/g, (_, month) => `month ${Number(month)}`)
+  take(new RegExp(`\\b(?:${MONTHS.join('|')})\\b`, 'g'), (name) => `month ${MONTHS.indexOf(name) + 1}`)
+  take(/(\d[\d,]*(?:\.\d+)?)억/g, (_, digits) => String(valueOf(digits) * 1e8))
+  take(/(\d[\d,]*(?:\.\d+)?) billion\b/g, (_, digits) => String(valueOf(digits) * 1e9))
+  take(/(\d+)시간 반/g, (_, digits) => String(valueOf(digits) + 0.5))
+  take(new RegExp(`\\b(\\d+|${anyOf(ENGLISH_COUNTS)}) and a half\\b`, 'gi'), (_, word) => String(countOf(word) + 0.5))
+  take(/\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/g, (id) => id)
+  take(/[A-Za-z_][\w.-]*\d[\w.-]*/g, (name) => name.replace(/[.-]+$/, ''))
+  take(/\d[\d,]*(?:\.\d+)?/g, (digits) => String(valueOf(digits)))
+  return found
+}
+
+function countsIn(text) {
+  const english = text.match(new RegExp(`\\b(?:${anyOf(ENGLISH_COUNTS)})\\b`, 'gi')) ?? []
+  const korean = text.match(new RegExp(`(?<![가-힣])(?:${anyOf(KOREAN_COUNTS)})(?=째|번째|[ ,.]|[을를은는이가도만]|$)`, 'g')) ?? []
+  return new Set([...english.map(countOf), ...korean.map((word) => KOREAN_COUNTS[word])].map(String))
+}
+
+/** The numbers one text states and the other does not. */
+export function numberGaps(korean, english) {
+  const missingFrom = (from, to) => [...numbersIn(from)].filter((number) => !numbersIn(to).has(number) && !countsIn(to).has(number))
+  return { onlyKorean: missingFrom(korean, english), onlyEnglish: missingFrom(english, korean) }
+}

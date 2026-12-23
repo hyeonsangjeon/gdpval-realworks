@@ -1,0 +1,13 @@
+/** The forms a chart can take. Each is a function from data and words to a drawing and its table. */
+export { unitGrid } from './unitGrid'
+export { histogram } from './histogram'
+export { pairedChange } from './pairedChange'
+export { dumbbell } from './dumbbell'
+export { heatMap } from './heatMap'
+export { stackedRows } from './stackedRows'
+export { flow } from './flow'
+export { scatter } from './scatter'
+export { overTime } from './overTime'
+export { timeLine } from './timeLine'
+export { dotStrip } from './dotStrip'
+export { ChartPatterns } from './parts'
