@@ -13,6 +13,10 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-23: one stop sign of gpt-6.2-astra's run no longer stops it by itself
+  (`docs/astra62-preregistration-amendment-1.md`). After the first part, new input was 53,505 tokens per task and the
+  line is 54,035. The owner was asked and chose to go on: from here this sign alone stops the run only under 40,000.
+  Every other sign, the ceiling and the score rules stay. No answer or score had been read.
 - 2026-12-23: `docs/astra-lost-tasks.json` knows a fourth verdict, `our_setup`: Azure refused our settings or our sign-in
   (HTTP 400, 401, 403 or 404). `docs/astra62-preregistration.md` counts such a loss with Azure's, so one retry may take
   it. The verdict is for gpt-6.2-astra's runs only, and `scripts/sol_stage_readout.py` refuses it on a log line that does
