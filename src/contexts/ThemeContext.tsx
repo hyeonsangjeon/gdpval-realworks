@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
+import { readStored, writeStored } from '../lib/storage'
 
 interface ThemeContextType {
   isDark: boolean
@@ -13,7 +14,7 @@ const ThemeContext = createContext<ThemeContextType>({
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window === 'undefined') return true
-    const saved = localStorage.getItem('theme')
+    const saved = readStored('theme')
     if (saved) return saved === 'dark'
     return window.matchMedia('(prefers-color-scheme: dark)').matches
   })
@@ -22,10 +23,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement
     if (isDark) {
       root.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
+      writeStored('theme', 'dark')
     } else {
       root.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
+      writeStored('theme', 'light')
     }
   }, [isDark])
 

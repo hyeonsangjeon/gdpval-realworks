@@ -1,28 +1,26 @@
 import type { JournalLens, journalCatalog } from './journalLinks'
 
 /**
- * English for the Related Notes card on an experiment page.
- *
- * The Notes articles stay Korean until multi-language support, and
- * `journalLinks.ts` is their catalog: its `lensLabels` and titles are what
- * `/notes` and `/notes/:slug` print, so they are not edited here. The
- * experiment page is English and reads these instead. Keyed by the catalog,
- * so a note added there without an English title here fails `tsc`.
+ * The notes' titles and category names in English: for the Related Notes card
+ * on an experiment page, which is English for everyone, and for the notes
+ * themselves when they are read in English. The Korean ones are in
+ * `journalLinks.ts`. Keyed by that catalog, so a note added there without an
+ * English title here fails `tsc`.
  */
 export const relatedNoteLensLabels: Record<JournalLens, string> = {
-  experiment: 'Experiment retrospective',
-  engineering: 'Engineering note',
-  task: 'Task anatomy',
-  domain: 'Domain observation',
+  experiment: 'Looking back',
+  engineering: 'How we built it',
+  task: 'Opening the results',
+  domain: 'One field of work',
 }
 
 const relatedNoteTitles: Record<keyof typeof journalCatalog, string> = {
-  'when-more-prompt-is-less': 'Does a more complex prompt do better on real work?',
-  '360-minute-experiment': 'Running 220 real-world tasks in 360 minutes',
+  'when-more-prompt-is-less': 'Does a more detailed prompt do better on real work?',
+  '360-minute-experiment': 'Getting through 220 work tasks under a time limit',
   'honest-pipeline-lower-score': 'Recorded as a success, but was it really one?',
   'from-audio-to-multimodal-sandbox': 'When the AI could not hear the audio files',
-  'what-does-success-mean': 'Does a 90.9% success rate mean the real work succeeded?',
-  'why-build-a-sandbox': 'subprocess alone was not enough: why we built a sandbox',
+  'what-does-success-mean': 'Does a 90.9% success rate mean the work got done?',
+  'why-build-a-sandbox': 'Why we built our own workspace for the AI',
 }
 
 /** The English title for a catalog slug. An unknown slug shows as the slug, never as the Korean title. */

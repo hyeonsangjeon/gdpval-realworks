@@ -8,22 +8,23 @@ export interface JournalLink {
 }
 
 export const lensLabels: Record<JournalLens, string> = {
-  experiment: '실험 회고',
-  engineering: '엔지니어링 노트',
-  task: '작업 해부',
-  domain: '도메인 관찰',
+  experiment: '실험 돌아보기',
+  engineering: '만드는 과정',
+  task: '결과물 열어 보기',
+  domain: '업무 분야 이야기',
 }
 
+/** `as const`, so that each note keeps its own slug in its type and a translation can be checked against it. */
 export const journalCatalog = {
   'when-more-prompt-is-less': {
     slug: 'when-more-prompt-is-less',
-    title: '프롬프트를 더 복잡하게 만들면 실제 업무를 더 잘할까',
+    title: '지시문을 더 자세히 쓰면 AI가 일을 더 잘할까',
     lens: 'experiment',
     relatedExperiments: ['exp003', 'exp004', 'exp005'],
   },
   '360-minute-experiment': {
     slug: '360-minute-experiment',
-    title: '220개의 실제 업무를 360분 안에 실행한다는 것',
+    title: '업무 220개를 시간 한도 안에서 끝까지 돌리기',
     lens: 'engineering',
     relatedExperiments: ['exp008', 'exp010', 'exp025', 'exp026'],
   },
@@ -47,13 +48,15 @@ export const journalCatalog = {
   },
   'why-build-a-sandbox': {
     slug: 'why-build-a-sandbox',
-    title: 'subprocess만으로는 부족했다: sandbox를 만든 이유',
+    title: 'AI가 일할 작업 공간을 직접 만든 이유',
     lens: 'experiment',
-    relatedExperiments: ['exp003', 'exp008', 'exp010', 'exp011', 'exp012', 'exp025', 'exp026'],
+    relatedExperiments: ['exp003', 'exp008', 'exp010', 'exp011', 'exp012', 'exp025', 'exp026', 'exp027'],
   },
-} satisfies Record<string, JournalLink>
+} as const satisfies Record<string, JournalLink>
 
-const journalLinks = Object.values(journalCatalog)
+export type NoteSlug = keyof typeof journalCatalog
+
+const journalLinks: JournalLink[] = Object.values(journalCatalog)
 
 const PUBLIC_EXPERIMENT_URLS: Record<string, string> = {
   exp026: 'https://hyeonsangjeon.github.io/gdpval-realworks/experiments/exp026',

@@ -7,20 +7,15 @@ import {
   CircleAlert,
   Clock3,
   FlaskConical,
-  GitCommitHorizontal,
   Moon,
   Sun,
-  Wrench,
 } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import KeepTogether from '../components/notes/KeepTogether'
+import LanguageSwitch from '../components/notes/LanguageSwitch'
 import { useTheme } from '../contexts/ThemeContext'
-import {
-  experimentGroups,
-  journalArticles,
-  lensLabels,
-  timelineEvents,
-  type JournalLens,
-} from '../data/journal'
+import type { ExperimentGroup, JournalLens, NoteSlug, TimelineEvent } from '../data/journal'
+import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
 
 const lensStyles: Record<JournalLens, string> = {
   experiment: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
@@ -29,43 +24,62 @@ const lensStyles: Record<JournalLens, string> = {
   domain: 'text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/20',
 }
 
-const stateMeta = {
-  finding: { label: '관찰됨', icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
-  open: { label: '열린 질문', icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  caution: { label: '비교 주의', icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
+const stateMeta: Record<ExperimentGroup['state'], { icon: typeof CheckCircle2; className: string }> = {
+  finding: { icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
+  open: { icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
+  caution: { icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
+}
+
+const kindMeta: Record<TimelineEvent['kind'], { dot: string; text: string }> = {
+  experiment: { dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400' },
+  incident: { dot: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-400' },
+  decision: { dot: 'bg-blue-500', text: 'text-blue-700 dark:text-blue-400' },
 }
 
 export default function Journal() {
+  return (
+    <NotesProvider>
+      <NoteList />
+    </NotesProvider>
+  )
+}
+
+function NoteList() {
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const { isDark, toggle: toggleTheme } = useTheme()
+  const { language, text, linkTo } = useNotes()
+  const { page, list, articles, groups, events } = text
   const view = searchParams.get('view') === 'timeline' ? 'timeline' : 'questions'
-  const featured = journalArticles.find((article) => article.featured) ?? journalArticles[0]
+  const startHere = articles.find((article) => article.featured) ?? articles[0]
+  useNoteTitle(list.tagline)
 
   const changeView = (next: 'questions' | 'timeline') => {
-    setSearchParams(next === 'timeline' ? { view: 'timeline' } : {})
+    navigate(linkTo('/notes', next === 'timeline' ? { view: 'timeline' } : {}))
   }
 
   return (
-    <div lang="ko" className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
+    <div lang={language} className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
       <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-3 flex items-center gap-3">
+        {/* On a phone the switch goes under the tagline, where there is room for it. */}
+        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-3 grid grid-cols-[auto_auto_1fr_auto] sm:grid-cols-[auto_auto_1fr_auto_auto] items-center gap-x-3">
           <button
             onClick={() => navigate('/')}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-            title="Back to dashboard"
+            className="row-span-2 sm:row-span-1 inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
+            title={page.toDashboard}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <BookOpen className="w-5 h-5 text-emerald-500" />
+          <BookOpen className="row-span-2 sm:row-span-1 w-5 h-5 text-emerald-500" />
           <div>
-            <h1 className="text-base font-semibold text-dash-heading">RealWorks Field Notes</h1>
-            <p className="text-xs text-dash-text-muted">Independent experiments, decisions, and lessons</p>
+            <h1 className="text-base font-semibold text-dash-heading">{NOTES_NAME}</h1>
+            <p className="text-xs text-pretty break-keep text-dash-text-muted">{list.tagline}</p>
           </div>
+          <LanguageSwitch className="col-start-3 row-start-2 sm:col-start-4 sm:row-start-1" />
           <button
             onClick={toggleTheme}
-            className="ml-auto inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-            title={isDark ? '라이트 모드' : '다크 모드'}
+            className="col-start-4 row-start-1 row-span-2 sm:col-start-5 sm:row-span-1 inline-flex items-center justify-center w-9 h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
+            title={isDark ? page.lightMode : page.darkMode}
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -73,37 +87,44 @@ export default function Journal() {
       </header>
 
       <section className="border-b border-dash-border bg-dash-surface">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-12 md:py-20">
-          <div className="max-w-4xl">
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-5">
-              <FlaskConical className="w-4 h-4" />
-              OpenAI GDPVal을 활용한 독립 프로젝트 기록
+        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-8 md:py-16 grid gap-8 lg:grid-cols-[1fr_340px] lg:gap-16 lg:items-end">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-medium text-pretty break-keep text-emerald-700 dark:text-emerald-400 mb-4 md:mb-5">
+              <FlaskConical className="w-4 h-4 flex-shrink-0" />
+              {list.project}
             </div>
-            <h2 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.15] tracking-normal text-balance break-keep text-dash-heading mb-5">
-              숫자 뒤에 남은 질문과 결정을 기록합니다
+            <h2 className="font-journal-serif text-[32px] md:text-[48px] leading-[1.18] tracking-normal text-balance break-keep text-dash-heading mb-5">
+              {list.heading}
             </h2>
-            <p className="max-w-[700px] text-[15px]/[1.8] md:text-[17px]/[1.8] text-dash-text-secondary">
-              어떤 실험을 왜 묶었는지, 실패가 다음 설계를 어떻게 바꿨는지, AI가 실제 전문 업무에서
-              어디까지 수행했는지를 근거와 함께 돌아봅니다.
-            </p>
+            <div className="max-w-[700px] space-y-3 text-[15px]/[1.8] md:text-[17px]/[1.8] text-pretty break-keep text-dash-text-secondary">
+              {list.intro({ notes: articles.length, questions: groups.length, events: events.length }).map((paragraph, index) => (
+                <p key={index}>{paragraph}</p>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 mt-8 text-xs text-dash-text-muted">
-            <span><strong className="font-mono text-dash-heading">{experimentGroups.length}</strong> question tracks</span>
-            <span><strong className="font-mono text-dash-heading">{journalArticles.length}</strong> published notes</span>
-            <span><strong className="font-mono text-dash-heading">{timelineEvents.length}</strong> timeline events</span>
-          </div>
+          <Link
+            to={linkTo(`/notes/${startHere.slug}`)}
+            className="group block rounded-lg border border-emerald-600/40 bg-dash-card p-5 md:p-6 hover:border-emerald-600 transition-colors"
+          >
+            <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-3">{list.startHere}</div>
+            <div className="font-journal-serif text-[21px] leading-[1.45] text-pretty break-keep text-dash-heading"><KeepTogether>{startHere.title}</KeepTogether></div>
+            <div className="mt-4 flex items-center justify-between text-xs text-dash-text-secondary">
+              <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {page.readingTime(startHere.readingMinutes)}</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">{page.read} <ArrowRight className="w-3.5 h-3.5" /></span>
+            </div>
+          </Link>
         </div>
       </section>
 
       <main className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-16">
-        <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label="기록 탐색 방식">
+        <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label={list.views}>
           <button
             onClick={() => changeView('questions')}
             aria-pressed={view === 'questions'}
             className={`inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors ${view === 'questions' ? 'bg-dash-card-active text-dash-heading' : 'text-dash-text-muted hover:text-dash-heading'}`}
           >
-            <FlaskConical className="w-4 h-4" />
-            질문별
+            <BookOpen className="w-4 h-4" />
+            {list.notesAndQuestions}
           </button>
           <button
             onClick={() => changeView('timeline')}
@@ -111,75 +132,98 @@ export default function Journal() {
             className={`inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors ${view === 'timeline' ? 'bg-dash-card-active text-dash-heading' : 'text-dash-text-muted hover:text-dash-heading'}`}
           >
             <CalendarDays className="w-4 h-4" />
-            타임라인
+            {list.timeline}
           </button>
         </div>
 
         {view === 'questions' ? (
           <div className="space-y-16 md:space-y-20">
             <section>
-              <div className="flex items-end justify-between gap-4 mb-6">
-                <div>
-                  <p className="text-[10px] uppercase text-dash-text-muted mb-2">Featured note</p>
-                  <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">이번 기록</h3>
-                </div>
-                <Wrench className="w-5 h-5 text-blue-500" />
+              <div className="mb-7">
+                <p className="text-[11px] text-dash-text-muted mb-2">{list.noteCount(articles.length)}</p>
+                <h3 className="font-journal-serif text-xl md:text-2xl text-pretty break-keep text-dash-heading">{list.notesHeading}</h3>
               </div>
-              <Link
-                to={`/notes/${featured.slug}`}
-                className="group block border-y border-dash-border py-8 md:py-10 hover:bg-dash-card/40 transition-colors"
-              >
-                <div className="grid md:grid-cols-[1fr_auto] gap-7 items-end">
-                  <div className="max-w-3xl">
-                    <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium mb-4 ${lensStyles[featured.lens]}`}>
-                      {lensLabels[featured.lens]}
-                    </span>
-                    <h4 className="font-journal-serif text-[28px] md:text-[40px] leading-[1.2] tracking-normal text-balance break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-4">
-                      {featured.title}
-                    </h4>
-                    <p className="max-w-[720px] text-[15px]/[1.8] text-dash-text-secondary">{featured.dek}</p>
-                  </div>
-                  <div className="flex md:flex-col md:items-end gap-3 text-xs text-dash-text-muted">
-                    <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {featured.readingMinutes}분</span>
-                    <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">읽기 <ArrowRight className="w-3.5 h-3.5" /></span>
-                  </div>
-                </div>
-              </Link>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+                {articles.map((article) => {
+                  const card = text.cards[article.slug as NoteSlug]
+                  return (
+                    <Link
+                      key={article.slug}
+                      to={linkTo(`/notes/${article.slug}`)}
+                      className="group flex flex-col bg-dash-card border border-dash-border rounded-lg p-5 md:p-6 hover:border-dash-border-active hover:bg-dash-card-hover transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-4">
+                        <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium whitespace-nowrap ${lensStyles[article.lens]}`}>
+                          {text.lensLabels[article.lens]}
+                        </span>
+                        <span className="text-[11px] text-right break-keep text-dash-text-muted">{article.period}</span>
+                      </div>
+                      <h4 className="font-journal-serif text-[20px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-3">
+                        <KeepTogether>{article.title}</KeepTogether>
+                      </h4>
+                      <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{card.answer}</KeepTogether></p>
+                      <p className="mt-3 text-[12px]/[1.7] text-pretty break-keep text-dash-text-muted">
+                        <span className="block font-semibold">{list.keepInMind}</span>
+                        <KeepTogether>{card.limit}</KeepTogether>
+                      </p>
+                      <div className="mt-auto pt-5 flex items-center justify-end text-[11px] text-dash-text-muted">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">{page.readingTime(article.readingMinutes)} <ArrowRight className="w-3 h-3" /></span>
+                      </div>
+                    </Link>
+                  )
+                })}
+              </div>
             </section>
 
             <section>
               <div className="mb-7">
-                <p className="text-[10px] uppercase text-dash-text-muted mb-2">Question tracks</p>
-                <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">실험을 묶는 질문</h3>
-                <p className="text-[13px]/[1.7] text-dash-text-muted mt-3">하나의 설정이 아니라 하나의 의사결정을 기준으로 묶었습니다.</p>
+                <p className="text-[11px] text-dash-text-muted mb-2">{list.questionCount(groups.length)}</p>
+                <h3 className="font-journal-serif text-xl md:text-2xl text-pretty break-keep text-dash-heading">{list.questionsHeading}</h3>
+                <p className="max-w-[760px] text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3">
+                  {list.questionsIntro}
+                </p>
+                <dl className="mt-5 grid gap-x-10 gap-y-4 md:grid-cols-2">
+                  {list.readingNotes.map((note, index) => (
+                    <div key={index}>
+                      <dt className="text-[12px] font-semibold text-dash-heading mb-1">{note.term}</dt>
+                      <dd className="text-[12px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{note.meaning}</KeepTogether></dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
               <div className="border-t border-dash-border">
-                {experimentGroups.map((group) => {
+                {groups.map((group) => {
                   const meta = stateMeta[group.state]
                   const StateIcon = meta.icon
                   const content = (
-                    <div className="grid md:grid-cols-[180px_1fr_230px] gap-4 md:gap-7 py-6 md:py-7 border-b border-dash-border group-hover:bg-dash-card/40 transition-colors">
+                    <div className="grid md:grid-cols-[150px_1fr_270px] gap-4 md:gap-7 py-6 md:py-7 border-b border-dash-border group-hover:bg-dash-card/40 transition-colors">
                       <div>
-                        <div className={`inline-flex items-center gap-1.5 text-[10px] font-medium mb-2.5 ${meta.className}`}>
-                          <StateIcon className="w-3.5 h-3.5" /> {meta.label}
+                        <div className={`inline-flex items-center gap-1.5 text-[11px] font-medium mb-2 ${meta.className}`}>
+                          <StateIcon className="w-3.5 h-3.5" /> {list.states[group.state]}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {group.experiments.map((experiment) => (
-                            <span key={experiment} className="font-mono text-[10px] text-dash-text-muted">{experiment}</span>
+                            <span key={experiment} className="font-mono text-[10px] text-dash-text-muted">{list.experiments(experiment)}</span>
                           ))}
                         </div>
                       </div>
                       <div>
-                        <h4 className="font-journal-serif text-[18px] md:text-[21px] leading-[1.45] tracking-normal break-keep text-dash-heading mb-3">{group.question}</h4>
-                        <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary">{group.finding}</p>
+                        <h4 className="font-journal-serif text-[18px] md:text-[20px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading mb-2.5">{group.question}</h4>
+                        <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{group.finding}</KeepTogether></p>
                       </div>
-                      <p className="text-xs/[1.7] text-pretty break-keep text-dash-text-secondary md:border-l md:border-dash-border md:pl-5">
-                        {group.caveat}
-                      </p>
+                      <div className="md:border-l md:border-dash-border md:pl-5">
+                        <div className="text-[11px] font-semibold text-dash-text-muted mb-1">{list.keepInMind}</div>
+                        <p className="text-[12px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{group.caveat}</KeepTogether></p>
+                        {group.articleSlug && (
+                          <span className="mt-2 inline-flex items-center gap-1 text-[12px] text-emerald-700 dark:text-emerald-400 group-hover:underline">
+                            {list.fullNote} <ArrowRight className="w-3 h-3" />
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )
                   return group.articleSlug ? (
-                    <Link key={group.id} to={`/notes/${group.articleSlug}`} className="group block">
+                    <Link key={group.id} to={linkTo(`/notes/${group.articleSlug}`)} className="group block">
                       {content}
                     </Link>
                   ) : (
@@ -188,82 +232,55 @@ export default function Journal() {
                 })}
               </div>
             </section>
-
-            <section>
-              <div className="mb-7">
-                <p className="text-[10px] uppercase text-dash-text-muted mb-2">All notes</p>
-                <h3 className="font-journal-serif text-xl md:text-2xl text-dash-heading">관점별 기록</h3>
-              </div>
-              <div className="grid md:grid-cols-2 gap-5">
-                {journalArticles.map((article) => (
-                  <Link
-                    key={article.slug}
-                    to={`/notes/${article.slug}`}
-                    className="group bg-dash-card border border-dash-border rounded-lg p-6 hover:border-dash-border-active hover:bg-dash-card-hover transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-3 mb-4">
-                      <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium ${lensStyles[article.lens]}`}>
-                        {lensLabels[article.lens]}
-                      </span>
-                      <span className="text-[10px] text-dash-text-faint">{article.period}</span>
-                    </div>
-                    <h4 className="font-journal-serif text-[21px] md:text-[22px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-4">
-                      {article.title}
-                    </h4>
-                    <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mb-6">{article.dek}</p>
-                    <div className="flex items-center justify-between text-[10px] text-dash-text-muted">
-                      <span>{article.relatedExperiments.join(' · ')}</span>
-                      <span className="inline-flex items-center gap-1">{article.readingMinutes}분 <ArrowRight className="w-3 h-3" /></span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </section>
           </div>
         ) : (
           <section className="max-w-4xl">
             <div className="mb-10">
-              <p className="text-[10px] uppercase text-dash-text-muted mb-2">Chronological record</p>
-              <h3 className="font-journal-serif text-[28px] md:text-[32px] leading-[1.35] tracking-normal break-keep text-dash-heading">실패와 결정의 시간순 기록</h3>
-              <p className="text-[13px]/[1.75] text-dash-text-secondary mt-3 max-w-2xl">
-                최종 결과가 중간 실패를 덮지 않도록, 당시 알았던 사실과 이후의 결론을 분리해 남깁니다.
+              <p className="text-[11px] text-dash-text-muted mb-2">{list.eventCount(events.length)}</p>
+              <h3 className="font-journal-serif text-[28px] md:text-[32px] leading-[1.35] tracking-normal text-balance break-keep text-dash-heading">{list.timelineHeading}</h3>
+              <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3 max-w-2xl">
+                {list.timelineIntro}
               </p>
             </div>
             <div className="relative border-l border-dash-border ml-2 md:ml-[132px]">
-              {timelineEvents.map((event) => (
-                <div key={`${event.date}-${event.title}`} className="relative pl-6 md:pl-8 pb-12 last:pb-0">
-                  <div className={`absolute -left-[5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-dash-page ${event.kind === 'incident' ? 'bg-rose-500' : event.kind === 'decision' ? 'bg-blue-500' : 'bg-emerald-500'}`} />
-                  <time className="block md:absolute md:right-[calc(100%+32px)] md:top-0 md:w-28 md:text-right font-mono text-[11px] text-dash-text-muted mb-2 md:mb-0">
-                    {event.date}
-                  </time>
-                  <div className="flex items-start md:gap-3">
-                    <GitCommitHorizontal className="hidden md:block w-4 h-4 text-dash-text-faint mt-0.5 flex-shrink-0" />
-                    <div>
-                      <h4 className="font-journal-serif text-[17px] md:text-[18px] leading-[1.5] md:leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading mb-3">{event.title}</h4>
-                      <p className="text-[13px]/[1.75] text-dash-text-secondary mb-4">{event.description}</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {event.experiments.map((experiment) => (
-                          <span key={experiment} className="font-mono text-[10px] text-dash-text-muted bg-dash-card border border-dash-border rounded px-1.5 py-0.5">
-                            {experiment}
-                          </span>
-                        ))}
+              {events.map((event) => {
+                const kind = kindMeta[event.kind]
+                return (
+                  <div key={event.id} className="relative pl-6 md:pl-8 pb-12 last:pb-0">
+                    <div className={`absolute -left-[5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-dash-page ${kind.dot}`} />
+                    <time className="block md:absolute md:right-[calc(100%+32px)] md:top-0 md:w-28 md:text-right font-mono text-[11px] text-dash-text-muted mb-2 md:mb-0">
+                      {event.date}
+                    </time>
+                    <div className={`text-[11px] font-semibold mb-1.5 ${kind.text}`}>{list.kinds[event.kind]}</div>
+                    <h4 className="font-journal-serif text-[17px] md:text-[18px] leading-[1.5] md:leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading mb-3"><KeepTogether>{event.title}</KeepTogether></h4>
+                    <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mb-4"><KeepTogether>{event.description}</KeepTogether></p>
+                    <div className="flex flex-wrap gap-2">
+                      {event.experiments.map((experiment) => (
+                        <span key={experiment} className="font-mono text-[10px] text-dash-text-muted bg-dash-card border border-dash-border rounded px-1.5 py-0.5">
+                          {list.experiments(experiment)}
+                        </span>
+                      ))}
+                    </div>
+                    {event.articleSlugs.length > 0 && (
+                      // One link a line: side by side, two titles read as one sentence.
+                      <div className="mt-2.5 flex flex-col items-start gap-1.5">
                         {event.articleSlugs.map((slug) => {
-                          const article = journalArticles.find((item) => item.slug === slug)
+                          const article = articles.find((item) => item.slug === slug)
                           return article ? (
                             <Link
                               key={slug}
-                              to={`/notes/${slug}`}
-                              className="text-[10px] text-emerald-600 dark:text-emerald-400 hover:underline"
+                              to={linkTo(`/notes/${slug}`)}
+                              className="text-[11px] text-pretty break-keep text-emerald-700 dark:text-emerald-400 hover:underline"
                             >
-                              기록: {article.title}
+                              {list.fullNote}: <KeepTogether>{article.title}</KeepTogether>
                             </Link>
                           ) : null
                         })}
                       </div>
-                    </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </section>
         )}

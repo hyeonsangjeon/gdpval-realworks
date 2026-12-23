@@ -1,23 +1,29 @@
-// The dashboard routes are English until multi-language support lands.
+// The dashboard routes are English for everyone. The Field Notes are the one
+// part of the site a reader can switch: `/notes` and `/notes/:slug` come in
+// Korean and in English.
 //
-// `/`, `/experiments`, `/experiments/:id` and `/grades/:gradeId` print English;
-// the Notes articles (`/notes`, `/notes/:slug`) stay Korean and are left for the
-// i18n work. #821 put Korean on the exp042 pages and older Korean sat in the
-// cost card, the failure reasons, the theme toggle and the loading text, all
-// on routes whose every other word is English. Nothing failed when that
-// happened, so this file is what fails next time:
+// #821 put Korean on the exp042 pages and older Korean sat in the cost card, the
+// failure reasons, the theme toggle and the loading text, all on routes whose
+// every other word is English. Nothing failed when that happened, so this file
+// is what fails next time:
 //
-//   1. no dashboard source renders Hangul, comments excepted;
-//   2. the Related Notes card reads English labels, not the Notes catalog;
-//   3. no dashboard source formats with the browser's own locale, which is how
-//      a Korean browser printed a Korean date in the footer;
+//   1. no source renders Hangul except the few that hold the Korean of the
+//      notes. The note pages and pictures are scanned too: they take every word
+//      from those files or from the English ones, so Korean typed into one of
+//      them would show up in the middle of an English note;
+//   2. the Related Notes card reads English labels, not the Korean catalog;
+//   3. no source formats with the browser's own locale, which is how a Korean
+//      browser printed a Korean date in the footer. The one exception decides
+//      the language of the notes, and no dashboard page may use it;
 //   4. the footer's timestamp is the same in every browser;
 //   5. this file runs in CI.
 //
 // The rendered half of the same rule is checked in the browser:
 // `a-file-that-never-published-is-not-a-broken-link.browser.mjs` loads the
 // exp042 pages under a ko-KR locale and walks every text node and attribute,
-// and `build-provenance.browser.mjs` reads the footer the same way.
+// `build-provenance.browser.mjs` reads the footer the same way, and
+// `note-language.browser.mjs` opens the dashboard in a Korean browser from a
+// Korean note.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -34,18 +40,23 @@ const SRC = join(ROOT, 'src')
 const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/
 
 /**
- * The Notes section: Korean long-form articles kept for the i18n work. Only
- * the files that serve `/notes` and `/notes/:slug`; a dashboard module that
- * happens to import one of them is still scanned.
+ * The Korean of the Field Notes, by name. Nothing else in `src` may render
+ * Hangul: not the pages that show the notes, and not their English.
  */
-const NOTES_FILES = new Set([
+const KOREAN_FILES = new Set([
   'src/data/journal.ts',
   'src/data/journalLinks.ts',
-  'src/pages/Journal.tsx',
-  'src/pages/JournalArticle.tsx',
-  'src/lib/promptComplexityBenchmark.ts',
+  // Holds one Korean word: the name of the language in the switch.
+  'src/notes/language.ts',
 ])
-const NOTES_DIRS = ['src/components/notes/']
+const KOREAN_DIRS = ['src/notes/ko/']
+
+/** Reads the browser's language, to choose between the two languages of the notes. */
+const LANGUAGE_RULE = 'src/notes/language.ts'
+
+/** Everything that serves `/notes` and `/notes/:slug`. The dashboard is the rest. */
+const NOTES_FILES = new Set(['src/data/journal.ts', 'src/pages/Journal.tsx', 'src/pages/JournalArticle.tsx'])
+const NOTES_DIRS = ['src/notes/', 'src/components/notes/']
 
 /** Served to every route and scanned whole: none of them has comments to strip. */
 const RAW_FILES = ['src/index.css', 'index.html', 'public/404.html']
@@ -54,7 +65,9 @@ const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx'])
 
 const repoPath = (file) => relative(ROOT, file).split(sep).join('/')
 
-const isNotes = (rel) => NOTES_FILES.has(rel) || NOTES_DIRS.some((dir) => rel.startsWith(dir))
+const isIn = (files, dirs) => (rel) => files.has(rel) || dirs.some((dir) => rel.startsWith(dir))
+const holdsKorean = isIn(KOREAN_FILES, KOREAN_DIRS)
+const isNotes = isIn(NOTES_FILES, NOTES_DIRS)
 
 async function walk(dir) {
   const out = []
@@ -66,10 +79,9 @@ async function walk(dir) {
   return out
 }
 
-/** Every dashboard source file, repo-relative. */
-async function dashboardSources() {
-  const files = (await walk(SRC)).map(repoPath).filter((rel) => !isNotes(rel))
-  return files.sort()
+/** Every source file of the site, repo-relative. */
+async function sources() {
+  return (await walk(SRC)).map(repoPath).sort()
 }
 
 /**
@@ -106,19 +118,27 @@ function firstHangulLine(text) {
   return text.split('\n').find((line) => HANGUL.test(line))?.trim().slice(0, 120) ?? ''
 }
 
-test('no dashboard source renders Hangul', async () => {
-  const files = await dashboardSources()
-  // Teeth: the scan covered the files the Korean used to live in.
+test('no source renders Hangul outside the Korean of the notes', async () => {
+  const all = await sources()
+  const files = all.filter((rel) => !holdsKorean(rel))
+  // Teeth: the scan covered the files the Korean used to live in, on the dashboard and in the notes.
   for (const rel of [
     'src/App.tsx',
     'src/pages/ExperimentDetail.tsx',
     'src/pages/GradeDetail.tsx',
     'src/lib/cost.ts',
     'src/lib/composedReport.ts',
+    'src/lib/promptComplexityBenchmark.ts',
+    'src/pages/Journal.tsx',
+    'src/pages/JournalArticle.tsx',
+    'src/components/notes/NoteHeroVisual.tsx',
+    'src/components/notes/NoteComparisonChart.tsx',
+    'src/components/notes/LanguageSwitch.tsx',
+    'src/notes/en/shared.ts',
+    'src/notes/en/360-minute-experiment.ts',
   ]) {
     assert.ok(files.includes(rel), `${rel} was not scanned`)
   }
-  for (const rel of files) assert.equal(isNotes(rel), false, `${rel} is a Notes file`)
 
   const offenders = []
   for (const rel of files) {
@@ -129,10 +149,15 @@ test('no dashboard source renders Hangul', async () => {
     const raw = await readFile(join(ROOT, rel), 'utf8')
     if (HANGUL.test(raw)) offenders.push(`${rel}: ${firstHangulLine(raw)}`)
   }
-  assert.deepEqual(offenders, [], 'Korean in a dashboard source file')
+  assert.deepEqual(offenders, [], 'Korean in a file that is not one of the Korean ones')
 
-  // Teeth: the same transform still sees Hangul where it is meant to stay.
-  assert.ok(HANGUL.test(await codeOf('src/data/journalLinks.ts')), 'the scan cannot see Hangul')
+  // Teeth: the same transform still sees Hangul where it is meant to stay, and no
+  // file is on the list without a reason to be.
+  const korean = all.filter(holdsKorean)
+  assert.ok(korean.length >= KOREAN_FILES.size + 6, 'a Korean file has moved')
+  for (const rel of korean) assert.ok(HANGUL.test(await codeOf(rel)), `${rel} holds no Korean, so it needs no exception`)
+  const rule = await codeOf(LANGUAGE_RULE)
+  assert.deepEqual(rule.match(new RegExp(`${HANGUL.source}+`, 'g')), ['한국어'], 'the language rule holds more than the name of the language')
 })
 
 test('the Related Notes card reads English labels, not the Notes catalog', async () => {
@@ -161,10 +186,18 @@ test('the Related Notes card reads English labels, not the Notes catalog', async
   assert.doesNotMatch(page, /\blensLabels\[/, 'the card prints the Korean catalog lens label')
 })
 
-test("no dashboard source formats with the browser's locale", async () => {
+test("no source formats with the browser's locale, and the dashboard cannot follow the notes' language", async () => {
   const offenders = []
-  for (const rel of await dashboardSources()) {
+  const all = await sources()
+  assert.ok(all.includes(LANGUAGE_RULE), `${LANGUAGE_RULE} has moved`)
+  for (const rel of all) {
     const code = await codeOf(rel)
+    // The dashboard links to the notes by address. It takes nothing else from them.
+    if (!isNotes(rel) && rel !== 'src/App.tsx') {
+      const taken = /from "[^"]*(?:\/notes\/|\/Journal(?:Article)?)[^"]*"/.exec(code)
+      if (taken) offenders.push(`${rel}: ${taken[0]}`)
+    }
+    if (rel === LANGUAGE_RULE) continue
     // No locale, an explicit `undefined` or `[]`, or the browser's own list: each follows the viewer.
     for (const pattern of [
       /\.toLocale(?:Date|Time)?String\(\s*(?:\)|undefined\b|void 0\b|\[\s*\]|navigator\.)/,
@@ -176,7 +209,9 @@ test("no dashboard source formats with the browser's locale", async () => {
       if (match) offenders.push(`${rel}: ${match[0]}`)
     }
   }
-  assert.deepEqual(offenders, [], 'a locale-dependent format on a dashboard route')
+  assert.deepEqual(offenders, [], 'something that changes with the browser')
+  // The exception is there for one thing: which language a note opens in.
+  assert.equal((await codeOf(LANGUAGE_RULE)).match(/navigator\.\w+/g)?.join(), 'navigator.language')
 })
 
 test('the UTC timestamp is the same in every browser', async () => {

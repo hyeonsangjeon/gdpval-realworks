@@ -59,7 +59,7 @@
 | **채점 분석** | Grading Analysis | 외부 평가 점수 (OpenAI Evals 연동) |
 | **실험 상세** | /experiment/:id | 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
 | **프롬프트 아키텍처** | /experiment/:id | System → User Prompt → QA → Config 아코디언 뷰어 |
-| **RealWorks Field Notes** | /notes | 반응형 SVG/비디오 히어로, 근거·주의가 포함된 차트, 질문 트랙, 타임라인, 작업 해부 |
+| **RealWorks Field Notes** | /notes | 반응형 SVG/비디오 히어로, 근거·주의가 포함된 차트, 질문 트랙, 타임라인, 작업 해부. 한국어(`?lang=ko`)와 영어(`?lang=en`) |
 | **다크/라이트 테마** | 전역 | 헤더에서 토글 |
 
 ---
@@ -108,6 +108,11 @@ src/
 │   └── ThemeContext.tsx            # 다크/라이트 테마 상태
 ├── data/
 │   └── tooltipTexts.ts            # UI 툴팁 텍스트
+├── notes/
+│   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
+│   ├── text.ts                    # 글에 나오는 모든 말을 언어별로 모은 곳
+│   ├── ko/                        # 한국어. 글 본문은 data/journal.ts
+│   └── en/                        # 영어. 한국어에서 타입을 받아 빠진 문장은 컴파일되지 않음
 └── utils/
 ```
 
