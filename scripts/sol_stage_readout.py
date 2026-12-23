@@ -131,8 +131,17 @@ is a request to Azure that timed out before the run's own limit
 (``execution.timeout``), on "request timed out", which step 2 files under
 ``timeout`` like that limit, or on HTTP 408. Such a row becomes an
 ``azure_timeout`` zero: counted with infrastructure for R2, ``azure_side`` in
-the measures. A timeout is never Azure's by its category alone. Without an
-entry the output carries no such key.
+the measures. A timeout is never Azure's by its category alone.
+
+docs/astra62-preregistration.md section 5 goes by what the log says, whatever
+word step 2 filed the failure under. So for a gpt-6.2-astra run, and for no
+other, ``azure_fault`` also fits a row filed as ``timeout`` or
+``permission_error``: an HTTP 504 whose text says "timed out" is one. And
+``our_setup`` is Azure refusing our settings or our sign-in: HTTP 400, 401,
+403 or 404. No run records that: step 2 files it as a failure without a
+cause, or as ``permission_error`` when the reply says "permission denied".
+Each such row becomes an ``infrastructure`` zero, which a retry may take.
+Without an entry the output carries no such key.
 
 ``one_grader`` holds when every stage was graded by this tree's grader source
 closure with its own config (the grade's grader_source_hash equals step 8's
@@ -178,19 +187,26 @@ def _load_causes():
 CAUSES = _load_causes()
 INFRASTRUCTURE = CAUSES.INFRASTRUCTURE
 UNCLASSIFIED = CAUSES.UNCLASSIFIED
-#: What the job log said about each failure whose run did not say whose it was, and the three verdicts.
+#: What the job log said about each failure whose run did not say whose it was, and the four verdicts.
 LOST_TASKS = Path("docs/astra-lost-tasks.json")
-AZURE_FAULT, AZURE_TIMEOUT, NOT_AZURE = "azure_fault", "azure_timeout", "not_azure"
+AZURE_FAULT, AZURE_TIMEOUT, OUR_SETUP, NOT_AZURE = "azure_fault", "azure_timeout", "our_setup", "not_azure"
 #: The zero_cause_of causes of those two category sets, and a timeout the list gives to Azure (amendment 13): the
 #: only earlier rows a --retry-stage row may replace.
 RETRY_REPLACES = frozenset({"infrastructure", "unclassified_failure", AZURE_TIMEOUT})
 #: The faults section 6 of docs/astra-preregistration.md counts as Azure's. A line without one cannot be an
 #: ``azure_fault``; a line with one may still be ``not_azure``, because Codex reports other endings in these words too.
-AZURE_FAULTS = re.compile(r"status (?:5\d\d|429)\b|high demand|rate limit|stream disconnected|transport error"
-                          r"|error decoding response body", re.IGNORECASE)
-#: The two messages amendment 13 adds to them, and the cause the shared table gives a row that ended on each.
-AZURE_TIMEOUTS = {"the Codex turn failed: request timed out": "turn_timeout",
-                  "the Codex turn failed: unexpected status 408 ": "unclassified_failure"}
+#: "At capacity" is what Codex 0.147.0 prints for an HTTP 503 that says the server is overloaded, with no status.
+AZURE_FAULTS = re.compile(r"status:? (?:5\d\d|429)\b|high demand|at capacity|rate limit|stream disconnected"
+                          r"|transport error|error decoding response body", re.IGNORECASE)
+#: The two messages amendment 13 adds to them. Step 2 files a row that ended on one as a timeout when the words "timed
+#: out" are in it, as Azure's own text of an HTTP 408 may have them, and as a failure without a cause when they are not.
+AZURE_TIMEOUTS = ("the Codex turn failed: request timed out", "the Codex turn failed: unexpected status 408 ")
+#: Azure refused our settings or our sign-in. Codex 0.147.0 names the status for HTTP 401, 403 and 404. For HTTP 400 it
+#: prints the reply's own text and no status. A 400 for a conversation that no longer fits, for the content filter, or
+#: for a prompt that breaks a usage policy, is about the task or the answer and not about our settings.
+SETUP_REFUSALS = re.compile(r"the Codex turn failed: (?:unexpected status (?:400|401|403|404)\b|\{\s*\"error\"\s*:)")
+NOT_THE_SETUP = re.compile(r"context_length_exceeded|context window|content_filter|content management policy"
+                           r"|invalid_prompt|usage polic(?:y|ies)", re.IGNORECASE)
 DOCUMENT_EXTENSIONS = frozenset({".pdf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".csv", ".md", ".txt",
                                  ".html", ".htm", ".json", ".eml", ".msg", ".zip"})
 EMAIL_EXTENSIONS = frozenset({".eml", ".msg"})
@@ -438,14 +454,21 @@ def writer_journal(grade: dict, grade_path: Path) -> tuple[str, str, str]:
 def _cause(marked: dict, solved: dict, entry: dict[str, str] | None = None) -> str:
     """Judged by step 8's own rule (a grade row with no error), or why the row is a zero.
 
-    ``entry`` is what the job log said about it, if it was looked up. Only an
-    ``azure_timeout`` there changes the shared table's answer.
+    ``entry`` is what the job log said about it, if it was looked up. An
+    ``azure_timeout`` or an ``our_setup`` there changes the shared table's
+    answer, and so does an ``azure_fault`` on a row that step 2 filed under
+    another word than "no cause" (``_check_lost_task`` says for which runs).
     """
     if not marked.get("error"):
         return "judged"
     if entry is not None and entry["verdict"] == AZURE_TIMEOUT:
         return AZURE_TIMEOUT
-    return CAUSES.zero_cause_of(marked.get("error"), (solved.get("observability") or {}).get("error_category"))
+    if entry is not None and entry["verdict"] == OUR_SETUP:
+        return "infrastructure"
+    cause = CAUSES.zero_cause_of(marked.get("error"), (solved.get("observability") or {}).get("error_category"))
+    if entry is not None and entry["verdict"] == AZURE_FAULT and cause in ("turn_timeout", "model_other"):
+        return "infrastructure"
+    return cause
 
 
 def lost_tasks(repo_root: Path) -> dict[str, dict[str, dict[str, str]]]:
@@ -458,27 +481,45 @@ def lost_tasks(repo_root: Path) -> dict[str, dict[str, dict[str, str]]]:
         raise SystemExit(f"{path} is not an astra-lost-tasks-v1 list")
     looked_up: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
     for index, entry in enumerate(document["tasks"], start=1):
-        where = f"{path} entry {index}"
-        if (set(entry) != {"experiment_id", "task_id", "verdict", "run_id", "logged_at", "log_line"}
-                or not all(isinstance(value, str) and value for value in entry.values())):
-            raise SystemExit(f"{where} needs experiment_id, task_id, verdict, run_id, logged_at and log_line")
-        stage, task_id, line = entry["experiment_id"], entry["task_id"], entry["log_line"]
-        if not line.startswith(f"[sol-batch] {task_id[:8]} attempt ") or "✗" not in line:
-            raise SystemExit(f"{where}: its log line is not {task_id}'s failure")
-        if "://" in line:
-            raise SystemExit(f"{where}: its log line holds an address, and the list is public")
-        if entry["verdict"] not in (AZURE_FAULT, AZURE_TIMEOUT, NOT_AZURE):
-            raise SystemExit(f"{where}: its verdict is {entry['verdict']}, not {AZURE_FAULT}, {AZURE_TIMEOUT} or "
-                             f"{NOT_AZURE}")
-        if entry["verdict"] == AZURE_FAULT and not AZURE_FAULTS.search(line):
-            raise SystemExit(f"{where}: its log line names no fault that section 6 of the pre-registration counts as "
-                             "Azure's")
-        if entry["verdict"] == AZURE_TIMEOUT and not any(message in line for message in AZURE_TIMEOUTS):
-            raise SystemExit(f"{where}: its log line does not end on \"request timed out\" or HTTP 408")
+        check_entry(entry, f"{path} entry {index}")
+        stage, task_id = entry["experiment_id"], entry["task_id"]
         if task_id in looked_up[stage]:
             raise SystemExit(f"{path} names {stage}'s {task_id} twice")
         looked_up[stage][task_id] = entry
     return dict(looked_up)
+
+
+def check_entry(entry: dict[str, str], where: str) -> None:
+    """Refuse an entry whose own log line does not support its verdict."""
+    if (set(entry) != {"experiment_id", "task_id", "verdict", "run_id", "logged_at", "log_line"}
+            or not all(isinstance(value, str) and value for value in entry.values())):
+        raise SystemExit(f"{where} needs experiment_id, task_id, verdict, run_id, logged_at and log_line")
+    stage, task_id, line = entry["experiment_id"], entry["task_id"], entry["log_line"]
+    if not line.startswith(f"[sol-batch] {task_id[:8]} attempt ") or "✗" not in line:
+        raise SystemExit(f"{where}: its log line is not {task_id}'s failure")
+    if "://" in line:
+        raise SystemExit(f"{where}: its log line holds an address, and the list is public")
+    if entry["verdict"] not in (AZURE_FAULT, AZURE_TIMEOUT, OUR_SETUP, NOT_AZURE):
+        raise SystemExit(f"{where}: its verdict is {entry['verdict']}, not {AZURE_FAULT}, {AZURE_TIMEOUT}, "
+                         f"{OUR_SETUP} or {NOT_AZURE}")
+    if entry["verdict"] == AZURE_FAULT and not AZURE_FAULTS.search(line):
+        raise SystemExit(f"{where}: its log line names no fault that section 6 of the pre-registration counts as "
+                         "Azure's")
+    if entry["verdict"] == AZURE_TIMEOUT and not any(message in line for message in AZURE_TIMEOUTS):
+        raise SystemExit(f"{where}: its log line does not end on \"request timed out\" or HTTP 408")
+    if entry["verdict"] == OUR_SETUP:
+        if not SETUP_REFUSALS.search(line) or NOT_THE_SETUP.search(line):
+            raise SystemExit(f"{where}: its log line does not show that Azure refused our settings or our sign-in "
+                             "(HTTP 400, 401, 403 or 404)")
+        if not _is_astra62(stage):
+            raise SystemExit(f"{where}: {OUR_SETUP} is docs/astra62-preregistration.md's rule for "
+                             f"gpt-6.2-astra, and {stage} is not a run of it")
+
+
+def _is_astra62(experiment_id: str) -> bool:
+    """Whether docs/astra62-preregistration.md's rules for a lost task hold for this run."""
+    controls = _batch_runner_module("sol_batch_controls")
+    return getattr(controls.registered_run(experiment_id), "model", None) == controls.ASTRA62_MODEL
 
 
 def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | None, own_limit: int) -> None:
@@ -486,18 +527,28 @@ def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | No
     where = f"{LOST_TASKS} names {entry['experiment_id']}'s {entry['task_id']}"
     if solved is None:
         raise SystemExit(f"{where}, which is not one of that stage's tasks")
-    fits = {AZURE_FAULT: {"unclassified_failure"}, NOT_AZURE: {"unclassified_failure", "turn_timeout"},
-            AZURE_TIMEOUT: {row for message, row in AZURE_TIMEOUTS.items() if message in entry["log_line"]}}
-    if cause not in fits[entry["verdict"]]:
-        raise SystemExit(f"{where} as {entry['verdict']}, and its row is {cause}, not "
-                         f"{' or '.join(sorted(fits[entry['verdict']]))}")
+    observability = solved.get("observability") or {}
+    evidence = observability.get("runner_evidence") or {}
+    row = cause
+    if cause == "model_other" and solved.get("status") != "success":
+        # The shared table's last word covers two kinds of failure as well as an answer without files.
+        row = {"permission_error": "permission_error", None: "no_category"}.get(observability.get("error_category"),
+                                                                                 cause)
+    by_the_log = ("turn_timeout", "permission_error") if _is_astra62(entry["experiment_id"]) else ()
+    fits = {AZURE_FAULT: ("unclassified_failure", *by_the_log), OUR_SETUP: ("unclassified_failure", *by_the_log),
+            # It moves no loss, so it may name every failure that only the log explains, whatever the run.
+            NOT_AZURE: ("turn_timeout", "unclassified_failure", "permission_error", "no_category"),
+            AZURE_TIMEOUT: ("turn_timeout" if "timed out" in entry["log_line"].lower() else "unclassified_failure",)}
+    if row not in fits[entry["verdict"]]:
+        raise SystemExit(f"{where} as {entry['verdict']}, and its row is {row}, not "
+                         f"{' or '.join(fits[entry['verdict']])}")
     seconds = (solved.get("latency_ms") or 0) / 1000
     if entry["verdict"] == AZURE_TIMEOUT and not 0 < seconds < own_limit:
         raise SystemExit(f"{where}, and its turn ran {seconds:g} s: only one that ended before the run's own limit of "
                          f"{own_limit} s is Azure's")
-    evidence = (solved.get("observability") or {}).get("runner_evidence") or {}
     run_id = (evidence.get("observation") or {}).get("run_id")
-    if run_id != entry["run_id"]:
+    # A failure of step 2 itself leaves no word of the machine it ran on.
+    if run_id != entry["run_id"] and not (row == "no_category" and run_id is None):
         raise SystemExit(f"{where} in run {entry['run_id']}, and its row is run {run_id}'s")
 
 
@@ -938,7 +989,8 @@ def outcome_class(row: dict) -> str:
         return "content_filter"
     if cause == AZURE_TIMEOUT:
         return "azure_side"
-    if category in TIMEOUT_CATEGORIES:
+    # A row filed as a timeout is ``infrastructure`` only when the job log gave it to Azure or to our setup.
+    if category in TIMEOUT_CATEGORIES and cause != "infrastructure":
         return "timeout"
     if category in ATTEMPT_BUDGET_CATEGORIES:
         return "task_attempt_budget_exhausted"
@@ -1027,7 +1079,7 @@ def stage_measures(rows: list[dict], records: list[dict], attempts: dict[str, li
     unsized_threads = 0
     # A retry's row may stand where the lost one was, so the record is what remembers it.
     azures = {(entry["experiment_id"], entry["task_id"]) for record in records
-              for entry in record.get("looked_up", ()) if entry["verdict"] == AZURE_TIMEOUT}
+              for entry in record.get("looked_up", ()) if entry["verdict"] != NOT_AZURE}
     for stage, stage_rows in measured.items():
         record = next(entry for entry in records if entry["stage"] == stage)
         limit = _short_limit(record["booking_basis"])

@@ -108,7 +108,12 @@ def test_a_look_up_newer_than_the_readouts_is_refused(root):
 @pytest.mark.parametrize("entry, message", [
     (tree.looked_up(EXP053, OWN_ERROR, log_line=FULL), "its log line names no fault that section 6"),
     (tree.looked_up(EXP053, OWN_ERROR, verdict="azure"),
-     "its verdict is azure, not azure_fault, azure_timeout or not_azure"),
+     "its verdict is azure, not azure_fault, azure_timeout, our_setup or not_azure"),
+    # gpt-6.2-astra's pre-registration has that rule, and gpt-6-astra's has not.
+    (tree.looked_up(EXP053, OWN_ERROR, verdict="our_setup", log_line="[sol-batch] 0112fc9b attempt 1: ✗ the Codex "
+                    "turn failed: unexpected status 401 Unauthorized: Access denied"),
+     "our_setup is docs/astra62-preregistration.md's rule for gpt-6.2-astra, and exp053_astra_rest87 is not a run of "
+     "it"),
     (tree.looked_up(EXP053, OWN_ERROR, log_line=tree.looked_up(EXP052, BUSY)["log_line"]),
      f"its log line is not {OWN_ERROR}'s failure"),
     (tree.looked_up(EXP053, OWN_ERROR, log_line="[sol-batch] 0112fc9b attempt 1: high demand, then it went on"),

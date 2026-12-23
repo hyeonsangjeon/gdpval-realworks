@@ -13,6 +13,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-23: `docs/astra-lost-tasks.json` knows a fourth verdict, `our_setup`: Azure refused our settings or our sign-in
+  (HTTP 400, 401, 403 or 404). `docs/astra62-preregistration.md` counts such a loss with Azure's, so one retry may take
+  it. The verdict is for gpt-6.2-astra's runs only, and `scripts/sol_stage_readout.py` refuses it on a log line that does
+  not show such a refusal. For that model the log's words decide, whatever word the run filed the failure under: an HTTP
+  504 that says "timed out" is Azure's too. Codex 0.147.0 prints no status for an HTTP 400, only the reply's own text, and
+  "Selected model is at capacity" for an overloaded server. A loopback test with the real program holds the words. No run
+  has this verdict yet, and no published figure changes.
 - 2026-12-23: in gpt-6-astra's 220, a request to Azure that timed out before our own 30-minute limit counts as lost on
   the Azure side, so the one retry round takes it (`docs/astra-preregistration-amendment-13.md`). Two exp052 tasks ended
   on "request timed out", and the owner said on 2026-12-22 to solve those two again. Two more ended on HTTP 408. He was
@@ -49,6 +56,19 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-23: `scripts/compare_runs.py` compares judged runs on a fixed list of tasks, as
+  `docs/astra62-preregistration.md` says for gpt-6.2-astra's first run, exp060. The runs of each side and the list are
+  arguments. For each side it gives the tasks with a score, both averages, every lost task with whose loss it is, and
+  minutes, tokens and booked dollars. For the first side against each other one it gives the four gaps of section 6 with
+  their two-sided 95% intervals, and the one sentence that section allows. On December's 45 tasks it gives every figure
+  in that section. It refuses a task that is missing, twice or not on the list, a list in another order, a grade by
+  another judge or under another config, a partial grade that is called final, and a readout that the parts' own records
+  contradict. Under "before reporting" it lists what the document wants settled first.
+- 2026-12-23: `scripts/stop_signs.py` reads the stop signs of that document's section 7 after each part of a solve, from
+  the job logs, the parts' own records and the saved work. It prints one line per sign: met, not met or cannot be read.
+  A sign that something is missing for is never "not met". A log or a record is refused when its attempts are not the ones
+  the part counted and booked when it closed. For a loss that only the job log explains, it prints the entry for
+  `docs/astra-lost-tasks.json` without the address in the line, and only one that the reader of that list takes.
 - 2026-12-23: exp059 is reserved for gpt-6-astra's 220 tasks, composed from exp048, exp050, exp052 and exp053 and one
   retry run once the last of them are graded. `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` keeps the
   number from becoming a run, `.gitignore` lets its report be committed, and the tests that took exp042 for the only
