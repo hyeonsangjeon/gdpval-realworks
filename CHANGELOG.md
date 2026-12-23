@@ -13,6 +13,18 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-22: the audio rerun, registered and approved (`docs/astra-preregistration-amendment-12.md`).
+  The listening test ran (run 51037238329). gpt-audio-1.5 put the right label on 21 of 25 clips with sound. Its tempos
+  and sections did not follow the sound, and its lengths were typically about half the real ones.
+  `batch-runner/docs/run_records/audio_listening_test_20261222/` keeps the report and says how to read it.
+  `exp057_astra_notes3` and `exp058_sol_notes3` solve 38889c3b, 4b894ae3 and 75401f7c once more, with the notes that
+  model wrote then in front of each task prompt, errors included. `sol_batch_controls.SolRun.listening_notes` pins each
+  note by sha256 (`batch-runner/experiments/listening_notes_20261222/`). install() refuses the run when its notes are
+  not registered or a note is missing or changed, the runner refuses a task without one, and the controls record names
+  the note on every attempt. No solve request goes to gpt-audio-1.5; the judge still asks it when the runs are graded.
+  The owner approved both runs the same day, after the registration, at USD 150 (gpt-6-astra) and USD 80 (gpt-5.6-sol).
+  Each cap is the formula's sum plus one more attempt reserve, so one attempt that reports no usage does not close the
+  gate. exp055_sol_audio4 never ran, and its approval is withdrawn on both sides.
 - 2026-12-22: the audio sample's inputs (`docs/astra-preregistration-amendment-11.md`). gpt-audio-1.5 refused three of
   the seven files exp054 sent. All three are cut off at 33,554,432 bytes in `openai/gdpval` itself, with a header that
   promises more. `batch-runner/audio_listening_copies.py` writes small MP3 copies of what the files really hold.
@@ -144,6 +156,11 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-23: a rubric item refused by today's file cap is on record. In exp052_astra_rest88 a criterion about two
+  graphic cards (task `e222075d`, item `fc48bbe9`, 1 point) was put to a bundle with 13 renderable files, and the grader
+  opens at most 10 for one item. The item was left out of that task's score. The cap is part of the grader and does not
+  change while models are being compared, so `test_the_file_cap_has_no_margin_left.py` names this one item. The next
+  refusal that is not named still fails it.
 - 2026-12-18: The native response capture keeps the served model when Foundry's `x-ratelimit-key`
   header carries the deployment name. P0's first Astra attempt (run 50170532159) got a complete
   HTTP 200 answer, but that header's value was used to redact every recorded string, the response

@@ -25,7 +25,11 @@ exp050_astra_ext25 on gpt-6-astra and exp051_sol_ctl25, their same-week Sol
 control on the same single-slug catalog, over the panel's 25-task extension.
 The Astra 220 completion adds two more, registered and approved together on
 2026-12-21: exp052_astra_rest88 and exp053_astra_rest87 on gpt-6-astra, the
-175 tasks outside the panel and its extension, split in two.
+175 tasks outside the panel and its extension, split in two. The audio sample
+adds exp054_astra_audio4 (approved 2026-12-21) and exp055_sol_audio4 (approval
+withdrawn 2026-12-22, never run). Its rerun, exp057_astra_notes3 and
+exp058_sol_notes3 (both approved 2026-12-22), puts saved listening notes in
+front of three tasks' prompts (:data:`LISTENING_NOTES`).
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -475,6 +479,13 @@ class SolRun:
     #: every other run.
     preprocessing_calls: Mapping[str, int] = dataclasses.field(
         default_factory=lambda: MappingProxyType({}))
+    #: The sha256 of the saved listening note that stands in front of each
+    #: task's prompt (:func:`held_listening_notes`), keyed by task id in the
+    #: run's task order. install() refuses the run unless every note is the
+    #: pinned file, and the runner refuses a task without one. Empty for every
+    #: run but :data:`LISTENING_NOTES_RUNS`.
+    listening_notes: Mapping[str, str] = dataclasses.field(
+        default_factory=lambda: MappingProxyType({}))
 
     @property
     def solve_budget_usd(self) -> Decimal:
@@ -496,8 +507,11 @@ def _spend(value: Any) -> bool:
 #: The audio sample's approval (docs/astra-preregistration-amendment-10.md).
 OWNER_AUDIO_SAMPLE_ASTRA = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
                             ' "보내", 09:16 UTC: the audio sample on gpt-6-astra, USD 305 = 285 solve + 20 grading)')
-OWNER_AUDIO_SAMPLE_SOL = ('owner 2026-12-21 ("오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자"; cap'
-                          ' "보내", 09:16 UTC: the audio sample on gpt-5.6-sol, USD 260 = 240 solve + 20 grading)')
+#: The audio rerun's approvals (docs/astra-preregistration-amendment-12.md, section 2).
+OWNER_AUDIO_RERUN_ASTRA = ('owner 2026-12-22 ("다시 더 올려."; cap "보내", about 15:50 UTC: the audio rerun on'
+                           ' gpt-6-astra, USD 150 = 140 solve + 10 grading)')
+OWNER_AUDIO_RERUN_SOL = ('owner 2026-12-22 ("다시 더 올려."; cap "보내", about 15:50 UTC: the audio rerun on'
+                         ' gpt-5.6-sol, USD 80 = 70 solve + 10 grading)')
 #: The audio sample's analyzer calls per task and pass (amendment 10,
 #: section 2), from the reference files' committed byte sizes: 4b894ae3's
 #: three 58,752,102-byte files are skipped, ff85ee58's three go one by one.
@@ -507,6 +521,22 @@ AUDIO_SAMPLE_CALLS: Mapping[str, int] = MappingProxyType({
     "4b894ae3-1f23-4560-b13d-07ed1132074e": 2,
     "75401f7c-396d-406d-b08e-938874ad1045": 1,
 })
+#: The audio rerun's saved notes (docs/astra-preregistration-amendment-12.md,
+#: section 3): what gpt-audio-1.5 wrote about each task's own clips in the
+#: listening test of 2026-12-22, as the text that stands in front of the
+#: task's prompt. One file per task, <task id>.txt, and its sha256. Both runs
+#: name this one table, so both models read the same bytes.
+LISTENING_NOTES_RELATIVE = "batch-runner/experiments/listening_notes_20261222"
+LISTENING_NOTES_PATH = ROOT / LISTENING_NOTES_RELATIVE
+LISTENING_NOTES: Mapping[str, str] = MappingProxyType({
+    "38889c3b-e3d4-49c8-816a-3cc8e5313aba": "5df1705f3d527e63691e30bc6335a501637ce19cb60483169b4c4cc0e03d0769",
+    "4b894ae3-1f23-4560-b13d-07ed1132074e": "3d4f850eee84230ffb68d1e0ebd37d8040ac7c0ead3c50cfecc2bc0448fb652b",
+    "75401f7c-396d-406d-b08e-938874ad1045": "302a1bfffa9914c46b15a2f4d3b80a73068720fbe9c0746bad7ae5cdfdfe5dc0",
+})
+#: The runs registered to solve with those notes. registry_problems refuses
+#: one whose entry names no notes, so an edit that drops them cannot send a
+#: bare prompt.
+LISTENING_NOTES_RUNS = frozenset({"exp057_astra_notes3", "exp058_sol_notes3"})
 #: Every Sol run registered on this path. A new run, a raised ceiling or an
 #: approval is a pull request that edits this table.
 RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in (
@@ -847,25 +877,77 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     ),
     # Sol: 2.0746 per task (exp049 38.31708846 + exp051 55.03937817 for 45
     # tasks) x 4 x 1.3 = 10.79 + 114.40 = 125.19 solve, + 30 reserve + 20
-    # grading = 175.19. Approved USD 260 = 240 solve + 20 grading, kept as
-    # above; attempts start while booked solve spend <= 210, a task's audio
-    # pass while that spend plus the pass's call bounds is.
-    # Held single-slug catalog as exp049 and exp051. Runs after the Astra
-    # run and never beside a grade: it shares the judge's deployment.
+    # grading = 175.19. Approved 2026-12-21 at USD 260 = 240 solve + 20
+    # grading. NOT approved any more: it would send gpt-audio-1.5 the files
+    # that model refused in exp054, so amendment 12 (section 7) withdrew the
+    # approval on 2026-12-22, before any dispatch, and exp058 below replaces
+    # it. An unapproved entry carries no money field.
     SolRun(
         experiment_id="exp055_sol_audio4",
         grading_config_name="exp055_v2_sol_max",
         task_count=4,
         ordered_task_ids_sha256="cf28e606290cd800e31ce485b56bd3671b51276832cc47a80af33afc5e9f6951",
-        approval=OWNER_AUDIO_SAMPLE_SOL,
-        ceiling_usd=Decimal("260"),
-        grading_reserve_usd=Decimal("20"),
-        attempt_reserve_usd=Decimal("30"),
-        narrative_allowance_usd=Decimal("2.00"),
+        approval=None,
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
         preprocessors_sha256="390b2be25785e5cdcd84253cf212d46aaccb13da8b254f1d48a7f4d8f3f426dd",
         preprocessing_calls=AUDIO_SAMPLE_CALLS,
+    ),
+    # The audio rerun (docs/astra-preregistration-amendment-12.md): the three
+    # audio tasks whose own clips gpt-audio-1.5 told apart in the listening
+    # test of 2026-12-22 (38889c3b, 4b894ae3, 75401f7c, in the base corpus
+    # order), once per model, with the notes it wrote then in front of each
+    # task prompt (LISTENING_NOTES). No preprocessor, so no solve request goes
+    # to gpt-audio-1.5; the judge still asks it when the runs are graded.
+    # exp056 is kept for the Astra 220's retry run. The owner asked for the
+    # rerun on 2026-12-22 and approved both caps the same day, after the
+    # registration.
+    #
+    # Astra, exp050's setup. The formula's sum: 4.7554 per task (P2 and P2b,
+    # as exp054) x 3 x 1.3 = 18.55 solve + 60 reserve + 10 grading = 88.55.
+    # Plus one more attempt reserve, 148.55, so approved USD 150 = 140 solve +
+    # 10 grading, and attempts start while booked solve spend <= 80. Grading:
+    # the Sol 220's Sol-judge grades of the three tasks booked 9.5162495 on
+    # list_long_context; at the rates the new grades book on
+    # (tenant_observed_20261126) their settled requests come to 3.5750, and
+    # with two failed requests kept at their November booking (0.756) to 4.33,
+    # x 1.3 + 2.00 = 7.63, reserve 10. One turn without reported usage books
+    # the whole 60, a 429 on its first request included (the prompt itself
+    # counts as a completed item). The added reserve leaves room for one such
+    # turn; a second one closes the line.
+    SolRun(
+        experiment_id="exp057_astra_notes3",
+        grading_config_name="exp057_v2_sol_max",
+        task_count=3,
+        ordered_task_ids_sha256="20a4b0dd56ab36d2d8430bddf0c123680f4e8cf6470197968305831e9902fc82",
+        approval=OWNER_AUDIO_RERUN_ASTRA,
+        ceiling_usd=Decimal("150"),
+        grading_reserve_usd=Decimal("10"),
+        attempt_reserve_usd=Decimal("60"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA_LIST_20261216,
+        model=ASTRA_MODEL,
+        listening_notes=LISTENING_NOTES,
+    ),
+    # Sol, exp051's setup (the held single-slug catalog). The formula's sum:
+    # 2.0746 per task (as exp055) x 3 x 1.3 = 8.09 solve + 30 reserve + 10
+    # grading = 48.09. Plus one more attempt reserve, 78.09, so approved
+    # USD 80 = 70 solve + 10 grading, and attempts start while booked solve
+    # spend <= 40. Runs after the Astra run and never beside a grade: it
+    # shares the judge's deployment.
+    SolRun(
+        experiment_id="exp058_sol_notes3",
+        grading_config_name="exp058_v2_sol_max",
+        task_count=3,
+        ordered_task_ids_sha256="20a4b0dd56ab36d2d8430bddf0c123680f4e8cf6470197968305831e9902fc82",
+        approval=OWNER_AUDIO_RERUN_SOL,
+        ceiling_usd=Decimal("80"),
+        grading_reserve_usd=Decimal("10"),
+        attempt_reserve_usd=Decimal("30"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
+        listening_notes=LISTENING_NOTES,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
@@ -917,6 +999,11 @@ def registry_problems(runs: Mapping[str, SolRun] | None = None) -> list[str]:
                 for key, amount in lost.items()):
             problems.append(f"{name}: lost_booking_usd must map (40-hex revision, task id) to a finite "
                             "Decimal of at least 0")
+        notes = run.listening_notes
+        if (notes or name in LISTENING_NOTES_RUNS) and not (
+                all(isinstance(sha, str) and _SHA256_HEX.fullmatch(sha) for sha in notes.values())
+                and ordered_task_ids_sha256(list(notes)) == run.ordered_task_ids_sha256):
+            problems.append(f"{name}: listening_notes must give one sha256 per task, in the run's order")
         known_basis = isinstance(run.booking_basis, str) and run.booking_basis in BOOKING_BASES
         if not known_basis:
             problems.append(f"{name}: booking_basis must be one of {sorted(BOOKING_BASES)}")
@@ -982,6 +1069,8 @@ def preprocessors_sha256(preprocessors: Any) -> str | None:
 USD_CEILING_REACHED = "usd_ceiling_reached"
 WINDOW_MISMATCH = "sol_batch_context_window_mismatch"
 GATE_UNVERIFIED = "sol_batch_gate_unverified"
+#: A run with listening notes was handed a task that has none.
+LISTENING_NOTE_MISSING = "sol_batch_listening_note_missing"
 RECORD_SCHEMA = "sol-batch-controls-v1"
 EVIDENCE_BOUNDARY = (
     "codex_app_server_client_window_not_foundry_served_capability; "
@@ -1153,6 +1242,21 @@ def _read_held(path: Path, sha256: str) -> bytes:
     if hashlib.sha256(data).hexdigest() != sha256:
         raise ValueError("held input changed while it was read")
     return data
+
+
+def held_listening_notes(run: SolRun) -> dict[str, str]:
+    """Each task's listening note as text, by task id; empty for a run without notes.
+
+    Every file must be the one the run pins, under :func:`_read_held`'s rule;
+    a missing, changed or linked one refuses the run
+    (``sol_batch_listening_notes_unverified``). Read once, at install time, so
+    every attempt of the leg gets the text that was checked.
+    """
+    try:
+        return {task: _read_held(LISTENING_NOTES_PATH / f"{task}.txt", sha).decode("utf-8")
+                for task, sha in run.listening_notes.items()}
+    except Exception:
+        raise SolBatchControlsRefused("sol_batch_listening_notes_unverified") from None
 
 
 def _held_catalog(profile: ModelProfile, catalog: str | None = None) -> tuple[Path, str]:
@@ -2221,7 +2325,7 @@ class SolBatchSession:
     def __init__(
         self, *, run: SolRun, ledger: Any, rates: SolRates | SolTenantPricing, record_path: Path | str,
         seed_usd: Decimal, prior_legs_usd: Decimal, window_mismatch: bool,
-        header: Mapping[str, Any],
+        header: Mapping[str, Any], note_texts: Mapping[str, str] | None = None,
     ) -> None:
         self.run = run
         #: The run's model profile: its window caps the in-flight bound, and
@@ -2246,6 +2350,8 @@ class SolBatchSession:
         #: One row per attempt of a run with preprocessors: the audio analyses
         #: that reached its prompt (:meth:`note_audio_heard`).
         self.audio_heard: list[dict] = []
+        #: Each task's listening note (:func:`held_listening_notes`).
+        self.note_texts = dict(note_texts or {})
         self.summary: dict | None = None
 
     @staticmethod
@@ -2423,7 +2529,7 @@ class SolBatchSession:
 
     def book_attempt(
         self, *, task_id: str | None, before: frozenset[str] | None,
-        decision: Mapping[str, str] | None, result: Any, usage: Any,
+        decision: Mapping[str, Any] | None, result: Any, usage: Any,
         requests: _RequestSizes | None = None,
     ) -> None:
         """Record one admitted attempt: its rows, their booking and the app-server window.
@@ -2681,6 +2787,10 @@ class SolBatchCodexRunner(CodexAgentRunner):
         The task's rows are listed before admission so the attempt's own rows
         can be told apart afterwards. Every result carries the task's booked
         USD as ``budget_metrics``, which step 2 publishes and relay legs read.
+
+        In a run with listening notes the task's note goes in front of its
+        prompt, where step 2 puts a preprocessor's analysis, and the attempt's
+        row names it. A task without a note is refused.
         """
         session = self._sol_session
         session.end_preprocessing_pass(task_id)
@@ -2689,6 +2799,9 @@ class SolBatchCodexRunner(CodexAgentRunner):
         refusal, decision = session.admit(task_id)
         if refusal is None and before is None:
             refusal = GATE_UNVERIFIED
+        note = session.note_texts.get(task_id)
+        if refusal is None and note is None and session.run.listening_notes:
+            refusal = LISTENING_NOTE_MISSING
         if refusal is not None:
             # Nothing is created: no workspace, runtime or ledger reservation.
             # The category is not one step 2 retries, so the task ends here.
@@ -2697,6 +2810,12 @@ class SolBatchCodexRunner(CodexAgentRunner):
             result["budget_metrics"] = session.task_budget(task_id)
             session.record_refusal(task_id, refusal, decision)
             return result
+        if note is not None:
+            task_prompt = f"{note}\n{task_prompt}"
+            sha = hashlib.sha256(note.encode("utf-8")).hexdigest()
+            decision = {**decision, "listening_note_sha256": sha, "listening_note_characters": len(note)}
+            _say(f"[sol-batch] {task_id[:8]}: listening note {sha[:12]} ({len(note)} characters) in front of "
+                 "the prompt", inline=True)
         self._sol_usage = None
         self._sol_requests = _RequestSizes()
         result = None
@@ -2839,7 +2958,9 @@ def install(
     unless it is an approved registered run that allows exactly that list;
     such a run whose condition names none is refused too
     (``sol_batch_preprocessors_missing``), and so is one whose prepared file
-    cannot be read (``sol_batch_prepared_unreadable``). Returns ``None``, reading only that
+    cannot be read (``sol_batch_prepared_unreadable``). A run with listening
+    notes is refused unless every note is the file it pins
+    (``sol_batch_listening_notes_unverified``). Returns ``None``, reading only that
     file and touching and printing nothing, only for a run that is not in
     :data:`RUNS` and asks Codex for exactly a legacy model
     (:data:`UNGATED_LEGACY_MODELS`, gpt-5.4). Every other unregistered run is
@@ -2932,6 +3053,7 @@ def _install(
         held_catalog_override(profile, catalog=run.catalog)
     except SolLongContextRefused:
         raise SolBatchControlsRefused("sol_batch_catalog_unverified") from None
+    note_texts = held_listening_notes(run)
     rates = load_booking_rates(run.booking_basis)
 
     # Tasks this ledger already holds rows for (a local resume) are counted
@@ -3048,6 +3170,8 @@ def _install(
     if isinstance(rates, SolTenantPricing):
         sources[rates.source_relative] = _sha256_file(
             TENANT_RATES_PATH if rates.basis == BASIS_TENANT_20261126 else ROOT / rates.source_relative)
+    # held_listening_notes has just read each file against its pin.
+    sources.update({f"{LISTENING_NOTES_RELATIVE}/{task}.txt": sha for task, sha in run.listening_notes.items()})
     if profile.slug == SOL_MODEL and run.catalog is not None:
         # The run-level single-slug catalog: the held Sol entry unchanged, so
         # the window fields are the held catalog's; it lists one model.
@@ -3121,7 +3245,7 @@ def _install(
         run=run, ledger=cost_ledger, rates=rates,
         record_path=Path(workspace) / f"sol_batch_controls_{condition_key}.json",
         seed_usd=run.prior_lineage_spend_usd + prior_legs_usd, prior_legs_usd=prior_legs_usd,
-        window_mismatch=window_mismatch, header=header,
+        window_mismatch=window_mismatch, header=header, note_texts=note_texts,
     )
     # The same arguments core/executor.py:721-731 gives CodexAgentRunner. Built
     # before the record is written, so a failure here leaves no record behind.

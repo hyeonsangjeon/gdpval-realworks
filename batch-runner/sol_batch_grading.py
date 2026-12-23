@@ -62,7 +62,10 @@ the 175 tasks outside the panel and its extension, with exp050's bases.
 The audio sample adds two runs, registered together on 2026-12-21:
 :data:`EXP054_ASTRA_AUDIO4` and :data:`EXP055_SOL_AUDIO4`, the four tasks with
 audio reference files solved with gpt-audio-1.5 as a solve-time audio
-preprocessor, with exp050's and exp051's bases.
+preprocessor, with exp050's and exp051's bases. exp055's approval was withdrawn
+on 2026-12-22, before it ran. Its rerun adds two more, both approved on that
+day: :data:`EXP057_ASTRA_NOTES3` and :data:`EXP058_SOL_NOTES3`, three of the
+four tasks with saved listening notes in front of the prompt.
 
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
@@ -571,19 +574,53 @@ EXP054_ASTRA_AUDIO4 = Approval(
     solve_booking_basis=BASIS_ASTRA_LIST_20261216,
 )
 #: The audio sample on gpt-5.6-sol, twin of
-#: sol_batch_controls.RUNS["exp055_sol_audio4"]: USD 260 (20 / 30 /
-#: admit <= 210), bases and judge as exp051.
+#: sol_batch_controls.RUNS["exp055_sol_audio4"]. Approved 2026-12-21 at USD
+#: 260 and withdrawn 2026-12-22 (docs/astra-preregistration-amendment-12.md,
+#: section 7). It never ran, so no committed journal loses its owner.
 EXP055_SOL_AUDIO4 = Approval(
     experiment_id="exp055_sol_audio4",
     config_name="exp055_v2_sol_max",
-    ceiling_usd=Decimal("260"),
+    ceiling_usd=None,
     solve_seed=SOLVE_SEED_SOL_BATCH,
     exclusive_experiment=True,
     inference_revision=None,
     task_ids_sha256=None,
-    approved=("2026-12-21 owner (\"오디오를 붙였을 때의 점수만 파이프라인 하나 돌려보자\"; cap \"보내\", 09:16 UTC):"
-              " the audio sample, solve the four audio tasks on gpt-5.6-sol with gpt-audio-1.5 in front and"
-              " grade them; USD 260 for the solve and its grade together"),
+    approved=None,
+    booking_basis=BASIS_TENANT_20261126,
+)
+#: The audio rerun with saved listening notes
+#: (docs/astra-preregistration-amendment-12.md) on gpt-6-astra, twin of
+#: sol_batch_controls.RUNS["exp057_astra_notes3"]: USD 150 (10 grading
+#: reserve, 60 attempt reserve, admit while booked solve <= 80), bases and
+#: judge as exp050. Approved 2026-12-22.
+EXP057_ASTRA_NOTES3 = Approval(
+    experiment_id="exp057_astra_notes3",
+    config_name="exp057_v2_sol_max",
+    ceiling_usd=Decimal("150"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-22 owner (\"다시 더 올려.\"; cap \"보내\", about 15:50 UTC): the audio rerun, solve three"
+              " audio tasks on gpt-6-astra with saved listening notes in front of each prompt and grade them;"
+              " USD 150 for the solve and its grade together"),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA_LIST_20261216,
+)
+#: The same on gpt-5.6-sol, twin of
+#: sol_batch_controls.RUNS["exp058_sol_notes3"]: USD 80 (10 / 30 /
+#: admit <= 40), bases and judge as exp051. Approved 2026-12-22.
+EXP058_SOL_NOTES3 = Approval(
+    experiment_id="exp058_sol_notes3",
+    config_name="exp058_v2_sol_max",
+    ceiling_usd=Decimal("80"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    approved=("2026-12-22 owner (\"다시 더 올려.\"; cap \"보내\", about 15:50 UTC): the audio rerun, solve three"
+              " audio tasks on gpt-5.6-sol with saved listening notes in front of each prompt and grade them;"
+              " USD 80 for the solve and its grade together"),
     booking_basis=BASIS_TENANT_20261126,
 )
 #: Every admission this module can open. One approval per (experiment, run
@@ -614,7 +651,7 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP037_PANEL_R2, EXP039_PANEL_R2, EXP040_PANEL_R2, EXP041_PANEL_R2,
                                    EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25,
                                    EXP052_ASTRA_REST88, EXP053_ASTRA_REST87, EXP054_ASTRA_AUDIO4,
-                                   EXP055_SOL_AUDIO4)
+                                   EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

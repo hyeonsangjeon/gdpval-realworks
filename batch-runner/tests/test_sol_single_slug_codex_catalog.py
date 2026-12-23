@@ -105,9 +105,11 @@ def test_the_registry_refuses_a_catalog_not_held_for_the_runs_model(monkeypatch,
 
 
 def test_only_the_same_week_sol_controls_name_a_catalog():
-    # exp055_sol_audio4, the audio sample's Sol run, copies exp051's setup, catalog included.
+    # exp055_sol_audio4 and exp058_sol_notes3, the audio sample's Sol run and its rerun, copy exp051's setup,
+    # catalog included.
     assert {name: run.catalog for name, run in controls.RUNS.items() if run.catalog is not None} == {
-        EXP049: "sol_single_slug", EXP051: "sol_single_slug", "exp055_sol_audio4": "sol_single_slug"}
+        EXP049: "sol_single_slug", EXP051: "sol_single_slug", "exp055_sol_audio4": "sol_single_slug",
+        "exp058_sol_notes3": "sol_single_slug"}
 
 
 def test_the_provider_type_follows_the_runs_catalog(fixed_auth):
