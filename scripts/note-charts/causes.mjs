@@ -9,6 +9,7 @@
 //   confidence     the number we asked for at the end of the answer got into the code
 //   libreoffice    LibreOffice was not on the server
 //   moviepy        the installed version of MoviePy does not have what the code asked for
+//   output         the code ran, and our own program could not read what it had printed
 //   memory         the machine had not enough memory
 //   no-file        the answer held no code, or the code left no file
 //   pages          the code's own check of the number of pages stopped it
@@ -30,10 +31,16 @@ const WHOLE = [
   ['memory', /Insufficient memory|MemoryError|Unable to allocate/],
   ['no-file', /No Python code found|no deliverable files/],
   ['pages', /Page count is outside required range/],
+  // Only our own subprocess_runner.py begins an error like this: the code had ended, and something of ours went wrong after it.
+  ['output', /^Execution error: .*codec can't decode/],
   ['decoding', /codec can't decode/],
 ]
 /** Read from the last line only: what the code expected inside a file and did not find there. */
-const GUESS = /KeyError|(?:column|header|worksheet|sheet).*not found|could not (?:find|locate|parse)|(?:required|missing|expected).*columns?|could not convert string to float|cannot convert float NaN to integer|IndexError: list index/i
+const GUESS = new RegExp([
+  /KeyError|StopIteration|IndexError: list index|index 0 is out of bounds|Length mismatch/,
+  /(?:column|header|worksheet|sheet).*not found|(?:required|missing|expected).*columns?|missing (?:\w+ )?data for|\bno [\w -]*(?:found in|parsed from)|expected \w+ sequence .* found \[\]/,
+  /(?:could not|cannot|unable to) (?:find|locate|parse)|could not convert string to float|cannot convert float NaN to integer/,
+].map((part) => part.source).join('|'), 'i')
 
 /** The line that names the error. A message can run over several lines, and only its first starts with the name. */
 function lastLine(text) {
@@ -41,11 +48,11 @@ function lastLine(text) {
   return lines.findLast((line) => /^[\w.]*(?:Error|Exception)\b/.test(line)) ?? lines.at(-1) ?? ''
 }
 
-/** The cause of one error of a run whose code our own program ran. `task` is the first eight characters of its id. */
-export function causeOf(task, text) {
+/** The cause of one error of a run whose code our own program ran. `task` is the first eight characters of its id. Nobody can guess wrong about a file where the task came without one. */
+export function causeOf(task, text, hasFile = true) {
   if (CUT_TASKS.has(task) && /unterminated/.test(text)) return 'code-cut'
   for (const [cause, pattern] of WHOLE) if (pattern.test(text)) return cause
-  return GUESS.test(lastLine(text)) ? 'wrong-guess' : 'other'
+  return hasFile && GUESS.test(lastLine(text)) ? 'wrong-guess' : 'other'
 }
 
 /** The cause of one error of September, when the model ran its own code and most errors came from the service. */
@@ -58,7 +65,7 @@ export function serviceCauseOf({ reason, message = '' }) {
 }
 
 /** The causes that are ours: our program, our server or our instructions. */
-export const OUR_SIDE = ['code-cut', 'confidence', 'libreoffice', 'moviepy']
-/** What a chart that names only the big causes calls "not sorted": 71 of the 242 errors of the 21 full runs with a self-check. */
+export const OUR_SIDE = ['code-cut', 'confidence', 'libreoffice', 'moviepy', 'output']
+/** What a chart that names only the big causes calls "not sorted": 58 of the 242 errors of the 21 full runs with a self-check. */
 export const UNSORTED = ['other', 'pages', 'decoding']
 export const CAUSES = ['wrong-guess', ...OUR_SIDE, 'memory', 'no-file', 'pages', 'decoding', 'refused', 'connection', 'filtered', 'too-long', 'other']

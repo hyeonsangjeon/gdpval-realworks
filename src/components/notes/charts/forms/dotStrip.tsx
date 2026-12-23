@@ -28,7 +28,7 @@ import { Lines, STRONG, TEXT, TICK, bandNames, headOf, textWidth, wrap, type Mar
  * A value outside the domain is not drawn, but counted in words at the end of its row (`outside`) and in the table.
  * With one row and no `name`, nothing stands over the dots but the `sides`.
  */
-export function dotStrip({ rows, domain, unit = '', print = (value) => `${written(value)}${unit}`, doubling = false, ticks, axis, pack = 'up', middle, average, lane, chosen = [], split, roleOf, outside, cloud = false, bands, keys = [], taskName, mark, slots, tableHead }: {
+export function dotStrip({ rows, domain, unit = '', print = (value) => `${written(value)}${unit}`, doubling = false, ticks, axis, pack = 'up', middle, average, lane, chosen = [], split, roleOf, outside, cloud = false, bands, joint, keys = [], taskName, mark, slots, tableHead }: {
   rows: readonly {
     name: string
     role: Role
@@ -69,6 +69,8 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
   cloud?: boolean
   /** For a table by value: the bounds between its lines. Left out: ten equal ones. */
   bands?: readonly number[]
+  /** What stands between the two bounds of a band, where one of them has a minus sign. */
+  joint?: string
   /** What the colours of the dots mean, for the legend. */
   keys?: readonly State[]
   taskName: (task: number) => string
@@ -94,7 +96,7 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
   const byValue = () => [
     ...(lane ? [[lane.name, ...rows.map((row) => row.lane?.length ?? 0)]] : []),
     ...beyond(`< ${written(domain[0])}${unit}`, (value) => value < domain[0]),
-    ...bandNames(bounds, rows.flatMap((row) => row.values.map(([, value]) => value)), unit).map((name, index) => [name, ...span(index)]),
+    ...bandNames(bounds, rows.flatMap((row) => row.values.map(([, value]) => value)), unit, joint).map((name, index) => [name, ...span(index)]),
     ...beyond(`> ${written(domain[1])}${unit}`, (value) => value > domain[1]),
     ...(middle ? [[middle, ...rows.map((row) => (row.middle === undefined ? null : print(row.middle)))]] : []),
   ]

@@ -41,6 +41,8 @@ export const charts = {
       numbers: {
         short: total[0], long: total[1], revised: total[2], libreoffice: of('libreoffice'), confidence: of('confidence'), others: of('rules') + of('checks'),
         asked, share: round((100 * asked) / total[1], 0),
+        // What stands between two spaces without a letter or a digit in it: the dash of a list, mostly.
+        marks: wordsOf(texts[1]).filter((word) => !/[\p{L}\p{N}]/u.test(word)).length,
       },
       // A word is the number of its letters: what the instructions say stays in the settings files.
       data: { paragraphs: all.map((text) => ({ part: partOf(text), words: wordsOf(text).map((word) => [...word].length) })), pages, counts },
@@ -80,10 +82,11 @@ export const charts = {
     const about = ofTheRise.map((share) => Math.round(share / 10) * 10)
     must(about[0] === about[1], 'the two runs have another share of PDF tasks')
     const files = await Promise.all(['exp003', 'exp004', 'exp004', 'exp005'].map(ask.settings))
-    const { installed } = await ask.facts(SLUG)
+    const { installed, asks_for_pdf: alsoPdf } = await ask.facts(SLUG)
+    must(alsoPdf.value.every((id) => ask.tasks().find((task) => task.id === id).asks.length === 0), 'a task of the list has an expert answer')
     return {
       numbers: {
-        pdf: pdf.tasks, rest: rest.tasks, unknown: unknown.tasks, known: known.tasks, about: about[0],
+        pdf: pdf.tasks, rest: rest.tasks, unknown: unknown.tasks, known: known.tasks, alsoPdf: alsoPdf.value.length, about: about[0],
         pdfShort: pdf.failed[0], pdfFirst: pdf.failed[1], pdfSecond: pdf.failed[2], pdfRevised: pdf.failed[3],
         restShort: rest.failed[0], restFirst: rest.failed[1], restSecond: rest.failed[2], restRevised: rest.failed[3],
       },
@@ -126,7 +129,8 @@ export const charts = {
     /** Every first value against every second one: the average over all the ways to pair the tasks at random. */
     const atRandom = (values) => mean(values.flatMap(([, one]) => values.map(([, , other]) => Math.abs(one - other))))
     return {
-      numbers: { pairs: pairs.length, apart: round(apart(pairs)), random: round(atRandom(pairs)), own: apart(scores).toFixed(1), ownRandom: atRandom(scores).toFixed(1), low: 0, high: 100, full: 10, step: 5 },
+      // `now` is the month in which we last looked whether exp004 has a grade. The test of this set looks again.
+      numbers: { now: '2026-12', pairs: pairs.length, apart: round(apart(pairs)), random: round(atRandom(pairs)), own: apart(scores).toFixed(1), ownRandom: atRandom(scores).toFixed(1), low: 0, high: 100, full: 10, step: 5 },
       // The bars at the edges go by five points, the lines of the table by ten from fifty on: below that there are five tasks.
       data: { pairs, step: 5, bands: [50, 60, 70, 80, 90] },
     }
@@ -140,7 +144,7 @@ export const charts = {
       return { id, date: one.date, words: wordsOf(textOf(file)).length, failed: one.again, atEnd: one.error, reruns: file.execution.resume_max_rounds }
     }))
     // Two experiments were run twice, and only the second time is in their reports.
-    const { replaced } = await facts(SLUG)
+    const { replaced, moved } = await facts(SLUG)
     const [one, other] = [await firstRun(), replaced.exp020]
     const wordsIn = (id) => published.find((row) => row.id === id).words
     const rows = byDate([
@@ -158,6 +162,7 @@ export const charts = {
         all: 220, model: 'gpt-5.2-chat',
         long: longest, longFirst: long[0].failed, longSecond: long[1].failed, later: later[0].words, laterLeast: Math.min(...failed(later)), laterMost: Math.max(...failed(later)),
         runs: rows.length, least: Math.min(...failed(late)), lateMost: Math.max(...failed(late)),
+        moved: moved.date, movedWords: moved.words,
         short: 'exp003', twice: 'exp004', edited: 'exp005', packages: 'exp011', first: 'exp017', last: 'exp020', lastShort: '020',
       },
       data: { rows: rows.map((row) => ({ ...row, after: row.date >= LATER })) },

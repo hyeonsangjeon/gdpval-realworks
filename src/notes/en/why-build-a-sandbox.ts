@@ -13,30 +13,13 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
   background: [
     "This project looks at how much of people's work AI can do. We give different models 220 work tasks that OpenAI has published (GDPval) and record the results. One task asks for an Excel file with stock figures for all 500 companies in the S&P 500.",
     "The model's Python code has run in three places. One is our server (a machine we rent from GitHub). Another is an environment managed by Azure, Microsoft's cloud. The third is a workspace we built ourselves, which we call the sandbox.",
-    'This note picks out the experiments from late February to mid-July 2026 that have to do with where the code runs. Those from February and March used GPT-5.2-chat, and a task counted as a success if the code finished without an error and produced the required files. Those from May and July used GPT-5.4, and for a success the model also had to give its own result at least 5 out of 10 (the self-check). So the success rates of March and July cannot be compared directly, and neither of them means that the results are good.',
+    'This note picks out the experiments from late February to mid-July 2026 that have to do with where the code runs. Those from February and March used GPT-5.2-chat, and a task counted as a success if the code finished without an error and a result file came out. Those from May and July used GPT-5.4, and for a success the model also had to give its own result at least 5 out of 10 (the self-check). So the success rates of March and July cannot be compared directly, and neither of them means that the results are good.',
   ],
   thesis: 'Of the same 50 tasks, 23 succeeded without the sandbox and 30 succeeded in it. But we mostly picked tasks that had failed before, several things differed at once, and each side was run only once. So we cannot say for certain that the sandbox made the difference.',
   period: 'February to July 2026',
   hero: {
     alt: "A picture comparing the three places where we ran the model's code. On our server we choose what to install, but the model cannot fix its code on the spot. In Azure's environment the model can fix its code as it goes, but we cannot see inside. Our own workspace has its tools installed in advance and checks the result files, but it has no internet and takes longer.",
     caption: 'Each place where we ran the code had its good points and its weak points.',
-  },
-  chart: {
-    title: 'Failures on the same 50 tasks, by cause',
-    description: 'Without the sandbox, 13 tasks stopped with an error. In the sandbox, 6 did. The number of tasks that failed the self-check was the same, 14 on each side.',
-    primary: {
-      label: 'Failed the self-check',
-      unit: '', // An English count needs no unit.
-    },
-    secondary: {
-      label: 'Stopped with an error',
-      unit: '', // An English count needs no unit.
-    },
-    data: [
-      'No sandbox (exp027)', // On a phone, a label that runs into the next one is left out.
-      'Sandbox (exp026)',
-    ],
-    caveat: 'Both experiments used GPT-5.4. They differ in how often failed tasks were rerun: up to twice in exp027, and more often in exp026, which we ran in several parts. The self-check is not a separate grading of the results.',
   },
   sections: [
     {
@@ -53,8 +36,8 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
       heading: 'Azure had a few more successes but was slower',
       paragraphs: [
         'In exp010, on March 4, we kept the settings of exp008 but ran the code in Azure. This time 219 tasks succeeded, 4 more than before (99.5%). But the average time for one task went up from 29.4 to 39.1 seconds.',
-        "In Azure's environment the model can try out its code, and if there is an error, fix it and run it again. This may have helped: 3 of the 4 tasks that had failed over a column name in exp008 succeeded here.",
-        'But a difference of 4 tasks could also be chance. Each experiment was run only once. Moving to Azure also changed two other things: the guidance our program automatically adds to every task, and the rule for what counts as a success. On our server the code has to finish without an error. In Azure, a task counts as a success if it produces files, even if there was an error along the way.',
+        "In Azure's environment the model can try out its code, and if there is an error, fix it and run it again. This may have helped: 3 of the 4 tasks that had failed over a column name in exp008 succeeded here. But those 3 scored only 4, 4 and 2 in the self-check, below 5, and all of them also succeeded in exp011, which we ran on our own server a day later.",
+        'But a difference of 4 tasks could also be chance. Each experiment was run only once. Moving to Azure also changed two other things: the guidance our program automatically adds to every task, and the rule for what counts as a success. On our server the code has to finish without an error. In Azure, a task counted as a success even if there was an error along the way, and 3 of the 219 successes have no result file at all, because our program did not insist on one for those tasks. On the other hand, 1 of the 5 tasks that failed on our server seems to have failed because our own program cut the code short, not because of the model.',
         'The order flips if we count only the tasks that the model itself scored at 5 or higher, as we have done since May. Then exp008 has 168 and exp010 has 147. So it is hard to say which place is better.',
       ],
     },
@@ -98,8 +81,8 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
       label: 'Limits',
       heading: 'Problems the workspace did not solve',
       paragraphs: [
-        'Because we cut off the internet, the model had no proper way to do tasks that require looking things up. In the task of finding shopping centers on public listing sites, it could not get any real listings. In the S&P 500 task, it put in made-up placeholder values instead of market data.',
-        'There were still mistakes in the code, too. Of the 6 tasks that stopped with an error, 3 were software development tasks in which the model had left a quotation mark unclosed. So since July 15 our program has checked the syntax of the code before running it, and the model gets one chance to fix it if it is wrong.',
+        'Because we cut off the internet, the model had no proper way to do tasks that require looking things up. In the task of finding shopping centers on public listing sites, it could not get any real listings. In the S&P 500 task, it put in made-up placeholder values instead of market data. On our server it was much the same. Its internet was not cut off, but the standard guidance our program adds to every task said not to use it. Of the 11 tasks of this kind that failed in the sandbox, 9 also failed both times on the server.',
+        "There were still errors in the code, too. Of the 6 tasks that stopped with an error, 3 were software development tasks whose code ended with a quotation mark still open. It looks as if our own program cut the code short when it took it out of the model's answer: the records of a February experiment still hold the part that was cut off in one of these tasks. The model was told about the error and got one chance to fix it, but these 3 stopped all the same. Since July 15, after exp026 had finished, the sandbox has checked the syntax of the code before running it. But as of December 2026 our program still takes the code out of an answer in the same way, so this error can happen again.",
         "We also cannot say yet which place is better. In September we tried to compare them on 5 tasks, changing only the place, but Azure refused all of our requests, so we got no results from its side. Still, which tools the sandbox has and whether it can reach the internet are fixed in advance, so we can repeat a run there later under the same conditions.",
       ],
     },
@@ -151,7 +134,7 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
     },
     'run-place-spec': {
       label: 'Design of the September experiment that compared places to run code',
-      detail: "It says that we can neither see inside Azure's environment nor decide what is installed there, and that each way of running code had its own default guidance. The Status line at the top says that the September trial ended without a conclusion.",
+      detail: "It says that we can neither see inside Azure's environment nor decide what is installed there, and that each way of running code had its own default guidance. Line 164 says that a connection to the internet fails in the sandbox but can work on our server. The Status line at the top says that the September trial ended without a conclusion.",
     },
     'code-interpreter-code': {
       label: 'The program that hands the work to Azure',
@@ -183,7 +166,7 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
     },
     'exp026-config': {
       label: 'exp026 settings file',
-      detail: 'The three additions and the 8 GB memory setting. The value marked "low" in the file sets the reasoning effort, how long the model thinks, but it never reached the model. We found and fixed this on July 14.',
+      detail: 'The three additions, the 8 GB memory setting and the setting that gives the model one chance to fix a bad result (repair). The value marked "low" in the file sets the reasoning effort, how long the model thinks, but it never reached the model. We found and fixed this on July 14.',
     },
     'smoke-test': {
       label: 'Record of the trial on 6 tasks',
@@ -216,6 +199,22 @@ export const article: NoteWords<'why-build-a-sandbox'> = {
     'grade-list': {
       label: 'Folder of separate grading results',
       detail: 'Most file names start with the number of the experiment that was graded. Of the experiments in this note, only exp003 is here. The exp026c in a subfolder is a different experiment, with a single task run to test how costs are recorded.',
+    },
+    'server-guidance': {
+      label: 'The standard guidance for every task on our server',
+      detail: 'The guidance as it was in exp025, in May. Line 41 says not to use the internet ("Do NOT use any external APIs or network requests"). In exp027, in July, it was the same.',
+    },
+    'exp025-report': {
+      label: 'exp025 report',
+      detail: 'Results of running all 220 tasks on our server in May, without the sandbox. Its table shows how the tasks that failed in the sandbox had done then.',
+    },
+    'code-extraction': {
+      label: 'The part that takes the code out of the answer',
+      detail: 'The program at the time of exp026. The sandbox uses this part too. It takes the text from where the code starts to the first ``` mark, so if the code holds the same mark, it is cut off there. This part was still the same in December 2026.',
+    },
+    'exp003-first-results': {
+      label: 'The first result file of exp003',
+      detail: 'The deliverable_text of task 854f3814 holds what was left after the code was taken out. The rest of the code goes on to the line that saves the file.',
     },
     'syntax-check': {
       label: 'The change that checks syntax before the code runs',

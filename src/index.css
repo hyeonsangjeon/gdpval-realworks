@@ -51,6 +51,8 @@
      * stand side by side, also for a colour-blind reader.
      */
     --chart-success: #189a78;
+    /* How strong a large area of success is. On the dark page it takes more to be seen at all. */
+    --chart-soft-success: 0.3;
     --chart-failed: #c27803;
     --chart-error: #a11238;
     --chart-a: #4d8cf0;
@@ -138,6 +140,8 @@
 
       /* Chart colours – dark. The same meanings, chosen again for the dark page. */
       --chart-success: #188468;
+      /* As strong as it can be and still not be taken for an error by a reader who sees no red. */
+      --chart-soft-success: 0.36;
       --chart-failed: #d38a1c;
       --chart-error: #dc2438;
       --chart-a: #2e6bd8;
@@ -285,6 +289,23 @@
 @media (forced-colors: active) {
   .chart-hatch {
     display: inline;
+  }
+}
+/*
+ * A table that goes on beyond its box has a shade along the edge where it does.
+ * The two covers in the colour of the page scroll with the table, so at its end
+ * they lie over the shades.
+ */
+.chart-table {
+  background:
+    linear-gradient(to top, hsl(var(--dash-page)) 40%, hsl(var(--dash-page) / 0)) bottom / 100% 40px no-repeat local,
+    linear-gradient(to left, hsl(var(--dash-page)) 40%, hsl(var(--dash-page) / 0)) right / 40px 100% no-repeat local,
+    linear-gradient(to top, hsl(var(--dash-text) / 0.24), hsl(var(--dash-text) / 0)) bottom / 100% 12px no-repeat scroll,
+    linear-gradient(to left, hsl(var(--dash-text) / 0.24), hsl(var(--dash-text) / 0)) right / 12px 100% no-repeat scroll;
+}
+@media print {
+  .chart-table {
+    background: none;
   }
 }
 /* The scale a reader moves a chart along: thin, in the colour of the text, with a handle a finger can hold. */

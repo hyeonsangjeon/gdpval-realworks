@@ -83,7 +83,7 @@ export const narrowest = (text: string, className = TEXT) => {
   return Math.min(...all.map((_, index) => Math.max(wide(all.slice(0, index + 1)), wide(all.slice(index + 1)))))
 }
 
-export type Anchor = 'start' | 'middle' | 'end'
+type Anchor = 'start' | 'middle' | 'end'
 
 /** One text in several lines. `y` is where the first one stands. */
 export const Words = ({ x, y, words, anchor = 'start', className = TEXT, pitch = 15, ...rest }: { x: number; y: number; words: readonly string[]; anchor?: Anchor; className?: string; pitch?: number; fill?: string }) => (
@@ -163,10 +163,10 @@ export const ChartPatterns = () => (
   </svg>
 )
 
-/** What a table calls the bands between these bounds: 50–59, 60–69, …, 90–100 for whole numbers, and 0.5–1 for others, where a value on a bound counts to the higher band. */
-export const bandNames = (bounds: readonly number[], values: readonly number[], unit = '') => bounds.slice(1).map((bound, index) => {
+/** What a table calls the bands between these bounds: 50–59, 60–69, …, 90–100 for whole numbers, and 0.5–1 for others, where a value on a bound counts to the higher band. Beside a minus sign the dash cannot be read, so such bands give another `joint`: a word, or a sign of the language. */
+export const bandNames = (bounds: readonly number[], values: readonly number[], unit = '', joint = '–') => bounds.slice(1).map((bound, index) => {
   const to = [...bounds, ...values].every(Number.isInteger) && index < bounds.length - 2 ? bound - 1 : bound
-  return `${bounds[index] === to ? '' : `${written(bounds[index])}${bounds[0] < 0 ? '\u00a0…\u00a0' : '–'}`}${written(to)}${unit}`
+  return `${bounds[index] === to ? '' : `${written(bounds[index])}${joint}`}${written(to)}${unit}`
 })
 
 /** The share of a part, as a mark says it. */

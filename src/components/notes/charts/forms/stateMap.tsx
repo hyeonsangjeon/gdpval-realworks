@@ -1,6 +1,6 @@
 import { max, sum } from 'd3-array'
 import { PHONE, inkOn, paint, say, type ChartView, type Mark, type Role } from '../view'
-import { isHollow, legendOf, lookOf, strengthOf } from './looks'
+import { isHollow, legendOf, lookOf, opacityOf } from './looks'
 import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textWidth, wrap, type MarkText, type Part } from './parts'
 
 /*
@@ -39,8 +39,8 @@ import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textW
  *   its numbers do not add up to the cells, `total: undefined`.
  */
 
-export type MapState = Part & { readonly quiet?: boolean }
-export interface MapRow {
+type MapState = Part & { readonly quiet?: boolean }
+interface MapRow {
   name: string
   note?: string
   strong?: boolean
@@ -196,7 +196,7 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
               const crosses = crossed ? own.filter(({ box }) => box.w >= 7) : []
               return (
                 <g key={index} data-state={role} data-count={own.length}>
-                  {isHollow(state) ? <path d={d} fill="none" stroke={paint(role)} /> : <path d={d} fill={paint(role)} fillOpacity={strengthOf(state) < 1 ? strengthOf(state) : undefined} />}
+                  {isHollow(state) ? <path d={d} fill="none" stroke={paint(role)} /> : <path d={d} fill={paint(role)} fillOpacity={opacityOf(state)} />}
                   {/* A cross tells it on paper too. The path stays, so that both languages draw the same shapes. */}
                   <Hatch d={crosses.length ? '' : d} role={role} />
                   {crossed && role !== 'none' && <path d={crosses.map(({ box }) => { const arm = Math.min(3.5, box.w / 2 - 1.5); const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2]; return `M${px(cx - arm)} ${px(cy - arm)}l${2 * arm} ${2 * arm}m0 ${-2 * arm}l${-2 * arm} ${2 * arm}` }).join('')} fill="none" stroke={inkOn(role as Exclude<Role, 'none'>)} strokeWidth="1.5" />}

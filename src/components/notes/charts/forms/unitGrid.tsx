@@ -1,15 +1,14 @@
 import { max, sum } from 'd3-array'
 import { PHONE, say, type ChartView, type State } from '../view'
 import { Boxes, Ring, legendOf, type Box } from './looks'
-import { LARGE, Lines, STRONG, TEXT, TICK, headOf, narrowest, spatially, spread, textWidth, wrap, type MarkText, type MoreSlots, type TextLine } from './parts'
+import { LARGE, Lines, STRONG, TEXT, TICK, headOf, narrowest, spatially, textWidth, wrap, type MarkText, type MoreSlots, type TextLine } from './parts'
 
 /*
  * One square for each task. `arrange` says how the grids stand:
  *
- * 'blocks'  (default) one block under the other, as wide as the chart. Two of them stand side by side on a wide screen.
- * 'rows'    (default with `columns`) a grid is one line, such as an industry. Its name stands beside it, on a phone above it.
+ * 'rows'    (default) a grid is one line, such as an industry. Its name stands beside it, on a phone above it.
  * 'beside'  small grids side by side at every width, `columns` squares wide, with a `note` above and a `foot` below.
- * 'widths'  blocks of the same height (`lines`) and of different width, filled from the bottom up. The width is the number of tasks.
+ * 'widths'  blocks ten squares high and of different width, filled from the bottom up. The width is the number of tasks.
  *
  *   unitGrid({
  *     grids: industries.map(({ name, tasks }) => ({ name, tasks: sorted(tasks), cells: sorted(tasks).map(stateOf), end: '5' })),
@@ -22,20 +21,21 @@ import { LARGE, Lines, STRONG, TEXT, TICK, headOf, narrowest, spatially, spread,
  * Gray squares that are not the point are quieter with `look: 'soft'`.
  */
 
-export function unitGrid({ grids, states, taskName, mark, tableHead, columns, arrange = columns ? 'rows' : 'blocks', fill = 'lines', counts, lines: high = 10, line, rings = [], slots, legendTitle }: {
+/** Squares on top of each other with 'widths'. */
+const HIGH = 10
+
+export function unitGrid({ grids, states, taskName, mark, tableHead, columns = 5, arrange = 'rows', line, rings = [], slots }: {
   grids: readonly {
     name: string
     /** The state of each square. */
     cells: readonly number[]
     tasks: readonly number[]
-    /** At the right end of the grid's name, or of its row: how many it is about. */
+    /** At the right end of its row: how many it is about. */
     end?: string
     /** 'Recorded successes 25': above the squares with 'beside', under the name with 'widths'. */
     note?: string
     /** Under the squares, larger. With 'beside'. */
     foot?: string
-    /** The states whose squares step back in this grid. */
-    faded?: readonly number[]
   }[]
   states: readonly State[]
   taskName: (task: number) => string
@@ -43,28 +43,19 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
   mark: MarkText
   /** What a grid is, then the states. */
   tableHead: readonly string[]
-  /** Squares in a line. */
+  /** Squares in a line, with 'rows' and 'beside'. */
   columns?: number
-  arrange?: 'blocks' | 'rows' | 'beside' | 'widths'
-  /** 'columns' fills each column from the top down, so that a state is an upright piece. With 'blocks'. */
-  fill?: 'lines' | 'columns'
-  /** How many are in each state: in a 'line' beside the name (default with 'blocks'), 'over' the first square of the state, or 'none'. */
-  counts?: 'line' | 'over' | 'none'
-  /** Squares on top of each other with 'widths'. */
-  lines?: number
+  arrange?: 'rows' | 'beside' | 'widths'
   /** A dashed line before grid `at`, with the names of the two sides over it. With 'widths'. */
   line?: { at: number; names: readonly [string, string] }
   /** Tasks with a frame around their square. */
   rings?: readonly number[]
   slots?: MoreSlots
-  legendTitle?: string
 }): ChartView {
   const tally = grids.map((grid) => states.map((_, state) => grid.cells.filter((cell) => cell === state).length))
-  const shown = counts ?? (arrange === 'blocks' ? 'line' : 'none')
-  const ends = grids.map((grid, g) => grid.end ?? (shown === 'line' ? states.map((state, index) => `${state.name} ${tally[g][index]}`).join(' · ') : ''))
+  const ends = grids.map((grid) => grid.end ?? '')
   return {
     legend: legendOf(states),
-    legendTitle,
     total: sum(grids, (grid) => grid.cells.length),
     table: { head: tableHead, rows: grids.map((grid, index) => [grid.name, ...tally[index]]) },
     layout: (width) => {
@@ -76,45 +67,17 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
       let dash: { x: number; y1: number; y2: number } | undefined
       let bottom = 0
 
-      if (arrange === 'blocks') {
-        const pair = grids.length === 2 && !phone
-        const room = pair ? (width - 32) / 2 : width
-        const across = columns ?? (room >= PHONE ? 44 : 22)
-        const pitch = Math.min(room / across, 24)
-        const heads = grids.map((grid, g) => headOf(grid.name, ends[g], room))
-        const numbers = shown === 'over' ? 16 : 0
-        let y = bottom
-        grids.forEach((grid, g) => {
-          const [x, top] = pair ? [g * (room + 32), 0] : [0, y]
-          const head = top + (pair ? max(heads, (one) => one.height) ?? 0 : heads[g].height)
-          const down = Math.ceil(grid.cells.length / across)
-          const at = fill === 'columns' ? (cell: number) => [Math.floor(cell / down), cell % down] as const : byLines(across)
-          texts.push(...heads[g].lines.map((one) => ({ ...one, x: one.x + x, y: one.y + top })))
-          places.push({ x, y: head + numbers, pitch, at })
-          if (numbers) {
-            // Where two numbers would touch, they move apart.
-            const own = states.flatMap((_, state) => {
-              if (!tally[g][state]) return []
-              const [text, wide] = [String(tally[g][state]), textWidth(String(tally[g][state]), STRONG)]
-              return [{ text, wide, at: x + at(grid.cells.indexOf(state))[0] * pitch + wide / 2, size: wide + 5, className: grid.faded?.includes(state) ? TEXT : STRONG }]
-            })
-            spread(own, x - 2.5, x + across * pitch + 2.5).forEach((middle, index) => texts.push({ text: own[index].text, className: own[index].className, x: middle - own[index].wide / 2, y: head + 11 }))
-          }
-          const end = head + numbers + down * pitch
-          bottom = Math.max(bottom, end)
-          y = end + (grids.length > 2 ? 14 : 22)
-        })
-      } else if (arrange === 'rows') {
-        const across = columns ?? max(grids, (grid) => grid.cells.length) ?? 1
+      if (arrange === 'rows') {
+        const across = columns
         const endRoom = max(ends, (end) => (end ? textWidth(end, STRONG) + 12 : 0)) ?? 0
         const nameRoom = (max(grids, (grid) => textWidth(grid.name)) ?? 0) + 14
-        const beside = !phone && shown === 'none' && nameRoom < width * 0.36
+        const beside = !phone && nameRoom < width * 0.36
         const room = beside ? width - nameRoom - endRoom : width
         const pitch = Math.min(room / across, 24)
         let y = bottom
         grids.forEach((grid, g) => {
           const down = Math.ceil(grid.cells.length / across)
-          const head = beside ? { height: 0, lines: [] } : headOf(grid.name, ends[g], room, shown === 'none' ? STRONG : TEXT, 18)
+          const head = beside ? { height: 0, lines: [] } : headOf(grid.name, ends[g], room, STRONG, 18)
           if (beside) {
             texts.push({ x: 0, y: y + pitch / 2 + 3, text: grid.name, className: TEXT })
             if (ends[g]) texts.push({ x: nameRoom + across * pitch + endRoom - 2, y: y + pitch / 2 + 3, text: ends[g], className: STRONG, anchor: 'end' })
@@ -127,7 +90,7 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
       } else if (arrange === 'beside') {
         const gap = phone ? 16 : 40
         const room = (width - gap * (grids.length - 1)) / grids.length
-        const across = columns ?? 5
+        const across = columns
         const pitch = Math.min(room / across, 26)
         const most = (all: readonly (readonly string[])[]) => max(all, (one) => one.length) ?? 0
         const names = grids.map((grid) => wrap(grid.name, room, STRONG))
@@ -144,7 +107,7 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
         })
         bottom = top + down * pitch + (most(feet) ? most(feet) * 18 + 6 : 0)
       } else {
-        const across = grids.map((grid) => Math.ceil(grid.cells.length / high))
+        const across = grids.map((grid) => Math.ceil(grid.cells.length / HIGH))
         const gaps = grids.map((_, g) => (g === 0 ? 0 : (phone ? 10 : 20) + (g === line?.at ? 10 : 0)))
         // A block needs room for its words: in one line, or in two where that would make the squares much smaller.
         const wordsIn = (least: typeof textWidth) => grids.map((grid, g) => Math.max(least(grid.name, STRONG), grid.note ? least(grid.note, TICK) : 0, line?.at === 1 && g === 0 ? least(line.names[0], STRONG) : 0) + 3)
@@ -163,7 +126,7 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
           { x: lefts[line.at], text: wrap(line.names[1], width - lefts[line.at], STRONG) },
         ] : []
         const top = bottom + (line ? (max(sides, (side) => side.text.length) ?? 0) * 16 + 8 : 0)
-        const floor = top + high * pitch
+        const floor = top + HIGH * pitch
         for (const side of sides) side.text.forEach((text, index) => texts.push({ x: side.x, y: bottom + 12 + index * 16, text, className: STRONG }))
         if (line) dash = { x: lefts[line.at] - gaps[line.at] / 2, y1: bottom, y2: floor }
         const rooms = lefts.map((left, g) => (g === grids.length - 1 ? width : lefts[g + 1] - 6) - left)
@@ -172,7 +135,7 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
         grids.forEach((_, g) => {
           names[g].forEach((text, index) => texts.push({ x: lefts[g], y: floor + 16 + index * 16, text, className: STRONG }))
           notes[g].forEach((text, index) => texts.push({ x: lefts[g], y: floor + 16 + names[g].length * 16 + index * 14, text, className: TICK }))
-          places.push({ x: lefts[g], y: top, pitch, at: (cell) => [cell % across[g], high - 1 - Math.floor(cell / across[g])] })
+          places.push({ x: lefts[g], y: top, pitch, at: (cell) => [cell % across[g], HIGH - 1 - Math.floor(cell / across[g])] })
         })
         bottom = floor + (max(grids, (_, g) => names[g].length * 16 + notes[g].length * 14) ?? 0) + 8
       }
@@ -196,7 +159,7 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns, ar
             {grids.map((grid, g) => (
               <g key={g}>
                 {states.map((state, index) => (
-                  <g key={index} data-state={index} data-count={tally[g][index]} opacity={grid.faded?.includes(index) ? 0.22 : undefined}>
+                  <g key={index} data-state={index} data-count={tally[g][index]}>
                     <Boxes state={state} boxes={grid.cells.flatMap((cell, position) => (cell === index ? [boxOf(g, position)] : []))} />
                   </g>
                 ))}

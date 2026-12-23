@@ -58,6 +58,7 @@ test('what no report holds is the same here and in the text of the note', async 
 
 test('runtime-one-pass-against-the-limit: the sums, the tasks within 290 minutes, and only July past the limit', async () => {
   const { numbers, data, shown } = await chartOf('runtime-one-pass-against-the-limit')
+  assert.deepEqual([numbers.stop, numbers.limit, numbers.stopped, numbers.tried], [290, 360, 250, 166])
   assert.equal(sha256(RUNS.map((id) => [id, msOf(id)])), '17c480ed2a831f0142f469618bc53228a43aae648dd0708a4f6eed4d18020293')
   const minutes = {}
   for (const [index, id] of RUNS.entries()) {
@@ -106,12 +107,19 @@ test('runtime-time-per-task-by-industry: the times, the averages of the index, a
     assert.ok(Math.abs(row.middle - middle / 1000) < 0.051, sector)
     // What the table prints is rounded once: 64.487 seconds are 64 and not 65.
     assert.deepEqual(table[data.rows.indexOf(row)].slice(1, 4), [total, `${Math.round(sum(own) / total / 1000)}\u00a0s`, `${Math.round(middle / 1000)}\u00a0s`], sector)
-    assert.deepEqual(row.values.map(([, seconds]) => seconds).sort((a, b) => a - b), own.map((value) => Number((value / 1000).toFixed(1))))
+    assert.deepEqual(row.values.map(([, seconds]) => seconds).sort((a, b) => a - b), own.map((value) => value / 1000))
   }
   // "That one task pulls the average up": without it Information is still first, but by little.
   const information = ms.filter((_, place) => order[place].sector === 'Information')
   assert.deepEqual([numbers.average, numbers.without], [Math.round(sum(information) / 25_000), Math.round((sum(information) - Math.max(...information)) / 24_000)])
   assert.deepEqual([numbers.average, numbers.without], [144, 115])
+  // The box beside a dot rounds once too, so it says what the table says: 0e4fe8cd took 64.487 seconds, the middle value of its row.
+  const inWords = (value) => { const all = Math.round(value / 1000); const [minutes, seconds] = [Math.floor(all / 60), all % 60]; return [minutes ? `${minutes}\u00a0min` : '', seconds || !minutes ? `${seconds}\u00a0s` : ''].filter(Boolean).join(' ') }
+  assert.deepEqual(shown.view('en').layout(712).marks.map((mark) => mark.value).sort(), ms.map(inWords).sort())
+  // "Among the earlier attempts one took almost 22 minutes": longer than what the report kept of that task and of any other, and still within the time to spare.
+  const { longest_attempt_of_july: earlier } = YAML.parse(await readRepoFile(`data/notes/charts/${SLUG}.yaml`))
+  assert.ok(earlier.seconds * 1000 > Math.max(...ms) && earlier.seconds * 1000 > ms[order.findIndex((task) => task.id === earlier.task)])
+  assert.ok(earlier.seconds / 60 < numbers.earlier && earlier.seconds / 60 > numbers.earlier - 0.5 && numbers.earlier < numbers.spare)
   assert.ok(numbers.minutes < numbers.spare)
   assert.deepEqual([numbers.fewest, numbers.most], [20, 25])
   assert.deepEqual([...new Set(entry.sector_breakdown.map((row) => row.total))].sort(), [20, 25])

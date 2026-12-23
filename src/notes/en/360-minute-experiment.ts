@@ -22,18 +22,6 @@ export const article: NoteWords<'360-minute-experiment', ReturnType<typeof korea
   ],
   thesis: 'After we made the program check the time during reruns as well, we started exp025 again from the beginning. It got through all 220 tasks, and so did the later exp026, with each session picking up where the last one had stopped. Still, 39 tasks in exp025 and 20 in exp026 did not succeed, even after several reruns.',
   period: 'March to July 2026',
-  chart: {
-    title: 'How the two experiments ended after the fix',
-    primary: {
-      label: 'Succeeded',
-      unit: '', // An English count needs no unit.
-    },
-    secondary: {
-      label: 'Did not succeed',
-      unit: '', // An English count needs no unit.
-    },
-    caveat: 'The two experiments ran in different environments with different tools, so this chart does not show which one is better. A success is what our program recorded. It is not a grade of the result.',
-  },
   sections: [
     {
       label: 'What happened',
@@ -57,7 +45,7 @@ export const article: NoteWords<'360-minute-experiment', ReturnType<typeof korea
       label: 'Conclusion',
       heading: 'A time limit can change the results too',
       paragraphs: [
-        'This time all 220 tasks were run, so none are missing. But tasks run one at a time, in a fixed order. If we had used the results of an experiment that was shut down before the end of its first pass, all the tasks toward the end would have been missing. Fields with slower tasks might also have been missing more of their tasks than others. In exp026, tasks from the Information industry, such as video production and journalism, took 144 seconds on average, and manufacturing tasks took 79 seconds.',
+        'This time all 220 tasks were run, so none are missing. But tasks run one at a time, in a fixed order. If we had used the results of an experiment that was shut down before the end of its first pass, all the tasks toward the end would have been missing. The fields with the most tasks near the end would then have lost the most. Many slow tasks near the front also bring the stopping point forward. In exp026, tasks from the Information industry, such as video production and journalism, took 144 seconds on average, and manufacturing tasks took 79 seconds.',
         'What we can confirm here is that the four experiments got through all 220 tasks. "Success" is what our program recorded, and it does not mean that the result is good. As of December 22, 2026, none of the four has been graded separately, by another model with a rubric.',
       ],
     },
@@ -159,10 +147,6 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
       alt: `A timeline of two sessions. On ${monthDay(incident.started_at)}, the session hit the limit of ${incident.policy.step_timeout_minutes} minutes for running tasks and was shut down. After the fix, a session stops by itself at ${policy.watchdog_minutes} minutes, which leaves ${policy.step_timeout_headroom_minutes} minutes until the limit of ${policy.step_timeout_minutes} minutes for running tasks. The limit for one session is ${policy.job_timeout_minutes} minutes both times.`,
       caption: `Times are counted from when the first task starts. The ${policy.job_timeout_minutes} minutes also include the setup before that, when the tools are installed.`,
     },
-    chart: {
-      description: `In ${exp025.shortId}, ${exp025.successCount} tasks succeeded, and in ${exp026.shortId}, ${exp026.successCount} did. Neither experiment left any task out, but both ended with tasks that had not succeeded even after several reruns.`,
-      data: [`May · ${exp025.shortId}`, `July · ${exp026.shortId}`],
-    },
     sections: {
       'runtime-incident': {
         paragraphs: [
@@ -231,7 +215,7 @@ export const dataSource: Wording<typeof korean.dataSource> = ({ rows, currentPol
   fix: 'The change that fixed the timer',
   record: 'Our record of the shutdown',
   experiments: rows.map((row) => `${row.shortId} · ${minutesAndSeconds(row.duration)} · ${executionPlaces[row.executionMode] ?? row.executionMode}`),
-  explanation: `In the run settings in use now, the timer is set to ${currentPolicy.watchdog_minutes} minutes by default, and the limit for running tasks is ${currentPolicy.step_timeout_minutes} minutes. In the settings file, look for both under Step 2a (condition_a). The times above go from the start of an experiment to its end. For exp025 and exp026, which carried over from session to session, that is not the length of one session. It also includes the idle time between sessions.`,
+  explanation: `In the run settings in use now, the timer is set to ${currentPolicy.watchdog_minutes} minutes by default, and the limit for running tasks is ${currentPolicy.step_timeout_minutes} minutes. In the settings file, look for both under Step 2a (condition_a). The times above go from the start of an experiment to its end. For exp025 and exp026, which carried over from session to session, that is not the length of one session. It also includes the idle time between sessions. The charts that show tasks one by one read the task tables in the experiment reports. Whether a task succeeded in the first pass comes from the order of the rows and from the rerun mark, because a task that is handed to the next session is written again further down the table.`,
 })
 
 export const states: Wording<typeof korean.states> = {

@@ -1,7 +1,7 @@
 import { max, sum } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { PHONE, paint, say, written, type ChartView, type Role, type State } from '../view'
-import { Labels, placeLabels, type Side, type Span } from './labels'
+import { Labels, placeLabels, type Span } from './labels'
 import { Dot, isHollow, legendOf } from './looks'
 import { Lines, STRONG, TICK, bandNames, spatially, textWidth, wrap, type MarkText, type MoreSlots, type TextLine } from './parts'
 
@@ -17,10 +17,10 @@ import { Lines, STRONG, TICK, bandNames, spatially, textWidth, wrap, type MarkTe
  *     each: { head: ['Experiment', 'Words', 'Failed'] },
  *   })
  *
- * whole     x is a whole score: the dots of one score are set side by side, by a fixed rule and never by chance.
  * groups    dots of two or more kinds, filled or hollow, with `groupOf`. The legend says which is which.
  * diagonal  a dashed line where both values are the same. The field is then nearly a square.
- * edges     a small histogram above and at the right, in steps of this width.
+ * edges     a small histogram above and at the right, in steps of this width. The name of the upright axis then stands
+ *           along it: between the bars and the field it would read as theirs.
  * labels    names beside dots. One name can belong to several dots that stand together.
  * arrows    from one dot, or the middle of several, to another.
  *
@@ -30,8 +30,8 @@ import { Lines, STRONG, TICK, bandNames, spatially, textWidth, wrap, type MarkTe
 export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf, taskName, mark, slots, bands = [], diagonal = false, edges, labels = [], arrows = [], each }: {
   /** [task, x, y] */
   points: readonly (readonly number[])[]
-  /** `bands`: the bounds between the lines of the table. Left out, every value is a line. */
-  x: Axis & { whole?: boolean; bands?: readonly number[] }
+  /** `bands`: the bounds between the lines of the table. */
+  x: Axis & { bands?: readonly number[] }
   y: Axis
   /** The colour of the dots where there are no groups. */
   role?: Role
@@ -46,56 +46,50 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
   bands?: readonly number[]
   diagonal?: boolean
   edges?: number
-  labels?: readonly { tasks: readonly number[]; name: string; sides?: readonly Side[] }[]
-  arrows?: readonly { from: readonly number[]; to: readonly number[]; name?: string }[]
+  labels?: readonly { tasks: readonly number[]; name: string }[]
+  arrows?: readonly { from: readonly number[]; to: readonly number[] }[]
   /** For few dots: a table with a line for each of them, in the order of `points`: its name, x, y and `cells`. */
-  each?: { head: readonly string[]; cells?: (task: number) => readonly (string | number | null)[] }
+  each?: { head: readonly string[]; cells: (task: number) => readonly (string | number | null)[] }
 }): ChartView {
   const kinds: readonly State[] = groups ?? [{ role, name: '' }]
   const kindOf = (task: number) => kinds[groupOf?.(task) ?? 0]
-  const print = (axis: Axis, value: number) => `${written(value)}${axis.unit ?? ''}`
   const inBand = (value: number, bounds: readonly number[]) => bounds.filter((bound) => value >= bound).length
   const bounds = [up.domain[0], ...bands, up.domain[1]]
   const byBand = () => {
-    const lines = across.bands
-      ? bandNames([across.domain[0], ...across.bands, across.domain[1]], points.map(([, x]) => x), across.unit).map((name, index) => ({ name, holds: (value: number) => inBand(value, across.bands ?? []) === index }))
-      : [...new Set(points.map(([, value]) => value))].sort((a, b) => a - b).map((own) => ({ name: print(across, own), holds: (value: number) => value === own }))
+    const lines = across.bands ?? []
     return {
-      head: [across.name, ...bandNames(bounds, points.map(([, , y]) => y), up.unit).map((name) => `${up.name} ${name}`)],
-      rows: lines.map(({ name, holds }) => [name, ...bounds.slice(1).map((_, band) => points.filter(([, x, y]) => holds(x) && inBand(y, bands) === band).length)]),
+      head: [across.name, ...bandNames(bounds, points.map(([, , y]) => y)).map((name) => `${up.name} ${name}`)],
+      rows: bandNames([across.domain[0], ...lines, across.domain[1]], points.map(([, x]) => x)).map((name, line) => [name, ...bounds.slice(1).map((_, band) => points.filter(([, x, y]) => inBand(x, lines) === line && inBand(y, bands) === band).length)]),
     }
   }
   return {
     legend: groups && legendOf(groups, 'dot'),
     total: each ? undefined : points.length,
-    table: each ? { head: each.head, rows: points.map(([task, x, y]) => [taskName(task), print(across, x), print(up, y), ...(each.cells?.(task) ?? [])]) } : byBand(),
+    table: each ? { head: each.head, rows: points.map(([task, x, y]) => [taskName(task), written(x), written(y), ...each.cells(task)]) } : byBand(),
     layout: (width) => {
       const phone = width < PHONE
       const r = points.length > 60 ? (phone ? 2.6 : 3.4) : phone ? 4 : 4.5
-      const names = { x: across.ticks ?? scaleLinear().domain([...across.domain]).ticks(across.whole ? 10 : 5).map((at) => ({ at, name: print(across, at) })), y: up.ticks ?? scaleLinear().domain([...up.domain]).ticks(5).map((at) => ({ at, name: print(up, at) })) }
+      const [xNames, yNames] = [across, up].map(({ domain, ticks }) => ticks ?? scaleLinear().domain([...domain]).ticks(5).map((at) => ({ at, name: written(at) })))
       const edge = edges ? (phone ? 30 : 44) : 0
-      const room = Math.ceil(max(names.y, ({ name }) => textWidth(name, TICK)) ?? 0) + 8
+      const room = Math.ceil(max(yNames, ({ name }) => textWidth(name, TICK)) ?? 0) + 8 + (edges ? ALONG : 0)
       const tall = diagonal ? Math.min(340, width - room - edge) : phone ? 238 : 268
       const breadth = Math.min(width - room - (edge ? edge + 4 : 2), diagonal ? tall * 1.3 : Infinity)
       const left = room + (width - room - (edge ? edge + 4 : 2) - breadth) / 2
       const right = left + breadth
-      // The name of the upright axis stands at the head of it, under the small bars: over them it would read as their title.
-      const upName = wrap(up.name, right, TICK)
+      const upName = edges ? [] : wrap(up.name, right, TICK)
       const barFoot = edge + (edge ? 3 : 0)
-      const top = barFoot + upName.length * 14 + (edge ? 16 : 12)
+      const top = edge ? barFoot + 4 : upName.length * 14 + 12
       const foot = top + tall
-      const pad = across.whole ? 0.5 : 0
-      const x = scaleLinear().domain([across.domain[0] - pad, across.domain[1] + pad]).range([left, right])
+      const x = scaleLinear().domain([...across.domain]).range([left, right])
       const y = scaleLinear().domain([...up.domain]).range([foot, top])
 
-      // Dots that would lie on each other are set side by side: those of one whole score, and those with both values the same.
-      const beside = across.whole ? (x(1) - x(0)) / 2 - r : 3 * r
+      // Dots with both values the same are set side by side.
       const placed: { x: number; y: number; task: number; at: number; value: number }[] = []
       for (const [task, at, value] of [...points].sort((a, b) => a[2] - b[2] || a[0] - b[0])) {
         const [home, cy] = [x(at), y(value)]
-        const near = placed.filter((dot) => (across.whole ? dot.at === at && Math.abs(dot.y - cy) < 2 * r : dot.at === at && dot.value === value))
-        const clear = (cx: number) => near.every((dot) => Math.hypot(dot.x - cx, dot.y - cy) >= (across.whole ? 2 * r - 0.2 : r))
-        const shifts = [0, ...Array.from({ length: 40 }, (_, turn) => Math.ceil((turn + 1) / 2) * r * 1.1 * (turn % 2 ? -1 : 1))].filter((shift) => Math.abs(shift) <= Math.max(0, beside))
+        const near = placed.filter((dot) => dot.at === at && dot.value === value)
+        const clear = (cx: number) => near.every((dot) => Math.abs(dot.x - cx) >= r)
+        const shifts = [0, ...Array.from({ length: 4 }, (_, turn) => Math.ceil((turn + 1) / 2) * r * 1.1 * (turn % 2 ? -1 : 1))]
         placed.push({ x: home + (shifts.find((shift) => clear(home + shift)) ?? 0), y: cy, task, at, value })
       }
       const dots = [...placed].sort((a, b) => a.at - b.at || a.value - b.value || a.task - b.task)
@@ -107,22 +101,19 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       }
 
       // An arrow goes from the edge of one mark to the edge of the other.
-      const flights = arrows.map(({ from, to, name }) => {
+      const flights = arrows.map(({ from, to }) => {
         const [one, other] = [around(from), around(to)]
         const angle = Math.atan2(other.y - one.y, other.x - one.x)
         const reach = ({ r: wideness, tall: height }: typeof one) => Math.min(wideness / Math.max(0.01, Math.abs(Math.cos(angle))), height / Math.max(0.01, Math.abs(Math.sin(angle)))) + 4
         const [x1, y1, x2, y2] = [one.x + Math.cos(angle) * reach(one), one.y + Math.sin(angle) * reach(one), other.x - Math.cos(angle) * reach(other), other.y - Math.sin(angle) * reach(other)]
-        return { x1, y1, x2, y2, angle, name }
+        return { x1, y1, x2, y2, angle }
       })
       const steps = flights.flatMap(({ x1, y1, x2, y2 }) => Array.from({ length: 13 }, (_, step): Span => { const [cx, cy] = [x1 + ((x2 - x1) * step) / 12, y1 + ((y2 - y1) * step) / 12]; return { x0: cx - 2.5, x1: cx + 2.5, y0: cy - 2.5, y1: cy + 2.5 } }))
-      const placedLabels = placeLabels([
-        ...labels.map(({ tasks, name, sides = ['right', 'left', 'above', 'below'] }) => ({ ...around(tasks), text: name, sides })),
-        ...flights.flatMap(({ x1, x2, y1, y2, name }) => (name ? [{ x: (x1 + x2) / 2, y: (y1 + y2) / 2, r: 3, text: name, sides: ['right' as const, 'left' as const] }] : [])),
-      ], { boxes: [...dots.map((dot) => ({ x0: dot.x - r, x1: dot.x + r, y0: dot.y - r, y1: dot.y + r })), ...steps], left, right, top: top - 6, bottom: foot - 2 })
+      const placedLabels = placeLabels(labels.map(({ tasks, name }) => ({ ...around(tasks), text: name, sides: ['right', 'left', 'above', 'below'] })), { boxes: [...dots.map((dot) => ({ x0: dot.x - r, x1: dot.x + r, y0: dot.y - r, y1: dot.y + r })), ...steps], left, right, top: top - 6, bottom: foot - 2 })
 
-      const texts: TextLine[] = upName.map((text, index) => ({ x: left - room, y: barFoot + (edge ? 16 : 11) + index * 14, text, className: TICK }))
+      const texts: TextLine[] = upName.map((text, index) => ({ x: left - room, y: 11 + index * 14, text, className: TICK }))
       let last = -Infinity
-      for (const { at, name } of names.x) {
+      for (const { at, name } of xNames) {
         const half = textWidth(name, TICK) / 2
         const place = Math.max(half, Math.min(width - half, x(at)))
         if (place - half < last + 4) continue
@@ -141,12 +132,12 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       return {
         height: foot + 22 + acrossName.length * 14 + 4,
         marks: dots.map((dot) => {
-          const own = { x: print(across, dot.at), y: print(up, dot.value), task: taskName(dot.task), ...slots?.(dot.task, groupOf?.(dot.task) ?? 0) }
-          return { x: dot.x, y: dot.y, r, row: -inBand(dot.value, bands.length ? bands : names.y.map(({ at }) => at)), value: say(mark.value, own), name: say(mark.name, own) }
+          const own = { x: written(dot.at), y: written(dot.value), task: taskName(dot.task), ...slots?.(dot.task, groupOf?.(dot.task) ?? 0) }
+          return { x: dot.x, y: dot.y, r, row: -inBand(dot.value, bands.length ? bands : yNames.map(({ at }) => at)), value: say(mark.value, own), name: say(mark.name, own) }
         }),
         draw: () => (
           <>
-            {names.y.map(({ at, name }) => (
+            {yNames.map(({ at, name }) => (
               <g key={at}>
                 <line x1={left} x2={right} y1={y(at)} y2={y(at)} className="stroke-dash-border" />
                 <text x={left - 6} y={y(at) + 4} textAnchor="end" className={TICK}>{name}</text>
@@ -176,6 +167,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
             </g>
             <Labels labels={placedLabels} />
             <Lines lines={texts} />
+            {edges && <Along x={left - room} y={(top + foot) / 2} name={up.name} />}
           </>
         ),
       }
@@ -183,17 +175,22 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
   }
 }
 
+/** The room for a name along the upright axis. */
+const ALONG = 16
+/** The name of the upright axis, along it, where bars stand over the field. */
+const Along = ({ x, y, name }: { x: number; y: number; name: string }) => <text transform={`translate(${(x + 11).toFixed(1)} ${y.toFixed(1)}) rotate(-90)`} textAnchor="middle" className={TICK}>{name}</text>
+
 interface Axis {
   domain: readonly number[]
   name: string
-  unit?: string
   /** The places the axis names. Left out: round numbers. */
   ticks?: readonly { at: number; name: string }[]
 }
 
 /*
  * The same tasks by two whole scores: a circle at each pair of scores, as large
- * as the number of tasks. Bars at the edges say how many got each score. A
+ * as the number of tasks. Bars at the edges say how many got each score: those
+ * above by x, those at the right by y, and `keys` say so in the legend. A
  * dashed line across both axes makes four corners: reached in both, only in one
  * of them, in neither. `steps` may begin with something that is no score, such
  * as "Error".
@@ -201,11 +198,11 @@ interface Axis {
  *   countedPairs({
  *     steps: ['Error', '2', …, '10'], pairs: [[4, 5, 12], …], line: 4,
  *     x: { name: 'Score on our server', role: 'a' }, y: { name: 'Score in Azure', role: 'b' },
- *     corners: { x: 'Our server only 43', y: 'Azure only 22', both: 'Both 125', neither: 'Neither 30' },
+ *     corners: { x: 'Our server only 43', y: 'Azure only 22', both: 'Both 125', neither: 'Neither 30' }, keys: ['Above: …', 'At the right: …'],
  *     mark: { value: '{count} tasks', name: 'Server {x}, Azure {y}' }, tableHead: 'Azure, down · our server, across',
  *   })
  */
-export function countedPairs({ steps, pairs, line, x: across, y: up, corners, mark, tableHead }: {
+export function countedPairs({ steps, pairs, line, x: across, y: up, corners, keys, mark, tableHead }: {
   /** The names of the steps of both axes, from low to high. */
   steps: readonly string[]
   /** [index of x, index of y, tasks] */
@@ -215,6 +212,8 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ma
   x: { name: string; role: Role }
   y: { name: string; role: Role }
   corners: { x: string; y: string; both: string; neither: string }
+  /** What the bars above and those at the right are. */
+  keys: readonly [string, string]
   /** {x} {y} {count} */
   mark: MarkText
   /** What stands over the names of the lines. The columns are the steps of x, the lines those of y. */
@@ -223,19 +222,20 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ma
   const at = (i: number, j: number) => sum(pairs.filter(([one, other]) => one === i && other === j), ([, , count]) => count)
   const order = steps.map((_, index) => steps.length - 1 - index)
   return {
+    legend: [{ role: across.role, name: keys[0] }, { role: up.role, name: keys[1] }],
     total: sum(pairs, ([, , count]) => count),
     table: { head: [tableHead, ...steps], rows: order.map((j) => [steps[j], ...steps.map((_, i) => at(i, j) || null)]) },
     layout: (width) => {
       const phone = width < PHONE
       const edge = phone ? 36 : 56
-      const room = Math.ceil(max(steps, (step) => textWidth(step, TICK)) ?? 0) + 8
+      const room = Math.ceil(max(steps, (step) => textWidth(step, TICK)) ?? 0) + 8 + ALONG
       const cell = Math.min(36, (width - room - edge - 6) / steps.length)
       const field = cell * steps.length
       const left = room + (width - room - edge - 6 - field) / 2
       const right = left + field
-      const names = { y: wrap(up.name, right - left + room, TICK), x: wrap(across.name, right - left + room, TICK) }
+      const acrossName = wrap(across.name, right - left + room, TICK)
       const barFoot = edge + 3
-      const top = barFoot + names.y.length * 14 + 16
+      const top = barFoot + 4
       const foot = top + field
       const middle = (index: number) => left + (index + 0.5) * cell
       const level = (index: number) => foot - (index + 0.5) * cell
@@ -259,8 +259,7 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ma
         return own.map((one, index) => ({ x: place.x, y: place.y + 11 + index * 14, text: one, className: STRONG, anchor: place.end ? 'end' : 'start' }))
       }
       const texts: TextLine[] = [
-        ...names.y.map((text, index) => ({ x: left - room, y: barFoot + 16 + index * 14, text, className: TICK })),
-        ...names.x.map((text, index) => ({ x: right, y: foot + 34 + index * 14, text, className: TICK, anchor: 'end' as const })),
+        ...acrossName.map((text, index) => ({ x: right, y: foot + 34 + index * 14, text, className: TICK, anchor: 'end' as const })),
         ...steps.flatMap((name, index) => [
           { x: middle(index), y: foot + 16, text: name, className: TICK, anchor: 'middle' as const },
           { x: left - 7, y: level(index) + 4, text: name, className: TICK, anchor: 'end' as const },
@@ -275,7 +274,7 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ma
       const longest = max(sums.flat()) ?? 1
       const thick = Math.min(24, cell * 0.7)
       return {
-        height: foot + 22 + names.x.length * 14 + 4,
+        height: foot + 22 + acrossName.length * 14 + 4,
         marks: spatially(pairs.map(([i, j, count]) => {
           const own = { x: steps[i], y: steps[j], count }
           return { x: middle(i), y: level(j), r: radius(count), value: say(mark.value, own), name: say(mark.name, own) }
@@ -289,6 +288,7 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ma
             <line x1={left} x2={right} y1={cut.y} y2={cut.y} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />
             {pairs.map(([i, j, count]) => <circle key={`${i} ${j}`} data-count={count} cx={middle(i).toFixed(1)} cy={level(j).toFixed(1)} r={radius(count).toFixed(1)} fill={paint(roleOf(i, j))} />)}
             <Lines lines={texts} />
+            <Along x={left - room} y={(top + foot) / 2} name={up.name} />
             <Lines lines={words} />
           </>
         ),

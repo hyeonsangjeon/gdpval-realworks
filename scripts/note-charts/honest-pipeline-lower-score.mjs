@@ -31,15 +31,17 @@ export const charts = {
   },
 
   'integrity-low-scores-march-to-may': ({ run, tasks }) => {
-    const [march, may] = [run('exp013'), run('exp025')]
+    const [march, may, again] = [run('exp013'), run('exp025'), run('exp014')]
     const isLow = (score) => score !== null && score < PASS_MARK
     // 0 stands for an error: no result, so no score.
     const lines = tasks().filter(({ id }) => isLow(march.score(id)) || isLow(may.score(id))).map(({ index, id }) => [index, march.score(id) ?? 0, may.score(id) ?? 0])
     const near = lines.filter(([, before]) => before === PASS_MARK - 1)
     const lower = lines.filter(([, before]) => before > 0 && before < PASS_MARK - 1)
     const passed = (all) => count(all, ([, , after]) => after >= PASS_MARK)
+    must(again.date.slice(0, 7) === march.date.slice(0, 7) && again.early, 'exp014 ran in another month, or by the new rule')
+    const nearAgain = tasks().filter(({ id }) => march.score(id) === PASS_MARK - 1 && again.score(id) >= PASS_MARK)
     return {
-      numbers: { march: '--03', may: '--05', tasks: lines.length, nearScore: PASS_MARK - 1, near: near.length, nearPassed: passed(near), lowerScore: PASS_MARK - 2, lower: lower.length, lowerPassed: passed(lower), pass: PASS_MARK, others: tasks().length - lines.length },
+      numbers: { march: '--03', may: '--05', tasks: lines.length, nearScore: PASS_MARK - 1, near: near.length, nearPassed: passed(near), lowerScore: PASS_MARK - 2, lower: lower.length, lowerPassed: passed(lower), again: again.id, againPassed: nearAgain.length, pass: PASS_MARK, others: tasks().length - lines.length },
       data: { pass: PASS_MARK, lines },
     }
   },
@@ -93,7 +95,7 @@ export const charts = {
     const lost = rows.map((row) => row.recorded - row.high)
     const [recorded, low] = [rows.map((row) => row.recorded), lost].map((all) => all.reduce((sum, one) => sum + one, 0))
     return {
-      numbers: { ruleChanged: RULE_CHANGED, runs: rows.length, tasks: tasks().length, pass: PASS_MARK, recorded, low, share: Number(((100 * low) / recorded).toFixed(1)), least: Math.min(...lost), most: Math.max(...lost) },
+      numbers: { ruleChanged: RULE_CHANGED, may: `--${RULE_CHANGED.slice(5, 7)}`, runs: rows.length, tasks: tasks().length, pass: PASS_MARK, recorded, low, share: Number(((100 * low) / recorded).toFixed(1)), least: Math.min(...lost), most: Math.max(...lost) },
       data: { rows, subject: 'exp013' },
     }
   },

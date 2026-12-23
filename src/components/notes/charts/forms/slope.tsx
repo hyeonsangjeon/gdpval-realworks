@@ -39,8 +39,8 @@ import { STRONG, TEXT, TICK, Words, nearestOf, px, spread, textWidth, widestWord
  *   `axis` one row for each line, the largest rise first.
  */
 
-export interface SlopeLine { task: number; from: number; to: number; role?: Exclude<Role, 'none'>; name?: string }
-export interface SlopeStep { value: number; name: string; role: Exclude<Role, 'none'> }
+interface SlopeLine { task: number; from: number; to: number; role?: Exclude<Role, 'none'>; name?: string }
+interface SlopeStep { value: number; name: string; role: Exclude<Role, 'none'> }
 
 interface Shared {
   lines: readonly SlopeLine[]

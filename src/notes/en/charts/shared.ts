@@ -6,10 +6,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /**
  * What every chart of the notes says, in English. The industries and jobs keep
  * the names of the public task list, shortened. A job is written the way it
- * stands inside a sentence; `common.job()` gives it a capital for a row.
+ * stands inside a sentence; `common.industries` gives it a capital for a row.
  */
 export const chart: Wording<typeof korean.chart> = {
   asTable: 'Show as a table',
+  asDrawing: 'Show the chart',
   source: 'Source',
   report: (experiment) => `${experiment} report`,
   grade: (experiment) => `${experiment} grade`,
@@ -17,14 +18,15 @@ export const chart: Wording<typeof korean.chart> = {
   taskList: 'task list',
   settings: (experiment) => `${experiment} settings file`,
   allSettings: 'settings files of the experiments',
-  ourNotes: 'our notes for this article',
+  ourNotes: 'our data file for this note',
   records: { 'september-errors': 'error record of the September experiment', 'listening-test': 'record of the listening test' },
   keys: 'Drawing. Use the arrow keys to go through it one by one.',
+  tapForJob: 'Tap a cell to see whose task it is.',
   task: 'Task',
   tasks: 'Tasks',
   experiment: 'Experiment',
   sector: 'Industry',
-  job: 'Job',
+  job: 'Occupation',
   day_of: 'Date',
   model: 'Model',
   sum: 'Total',
@@ -34,8 +36,9 @@ export const chart: Wording<typeof korean.chart> = {
   month: (year, month) => `${MONTHS[month - 1]} ${year}`,
   monthAlone: (month) => MONTHS[month - 1],
 
-  states: { success: 'Success', failed: 'Failed the self-check', low: 'Own score below 5', error: 'Error', none: 'No score', stuck: 'Stuck', stopped: 'Stopped' },
+  states: { success: 'Success', failed: 'Failed the self-check', low: 'Own score below 5', error: 'Error' },
   middle: 'Middle value',
+  middleKey: 'Middle value (half are above it, half below)',
   average: 'Average',
 
   causes: {
@@ -44,6 +47,7 @@ export const chart: Wording<typeof korean.chart> = {
     confidence: 'The confidence number for the end of the answer got into the code',
     libreoffice: 'LibreOffice was not on the server',
     moviepy: 'The installed version of MoviePy did not match',
+    output: 'Our program could not read what the code printed',
     memory: 'Not enough memory',
     'no-file': 'No code or no file came out',
     pages: 'Stopped by a page count check',
@@ -52,22 +56,6 @@ export const chart: Wording<typeof korean.chart> = {
     connection: 'The connection was lost before the answer was complete',
     filtered: 'Stopped by a content filter',
     'too-long': 'The answer passed the length limit we had set',
-    other: 'Other errors',
-  },
-  causesShort: {
-    'wrong-guess': 'Wrong guess about a file',
-    'code-cut': 'Code cut off',
-    confidence: 'Confidence number in the code',
-    libreoffice: 'No LibreOffice',
-    moviepy: 'Wrong MoviePy version',
-    memory: 'Not enough memory',
-    'no-file': 'No code or no file',
-    pages: 'Page count check',
-    decoding: 'Not readable as text',
-    refused: 'Request refused',
-    connection: 'Connection lost',
-    filtered: 'Content filter',
-    'too-long': 'Answer too long',
     other: 'Other errors',
   },
 
@@ -80,17 +68,6 @@ export const chart: Wording<typeof korean.chart> = {
     retail: 'Retail trade',
     manufacturing: 'Manufacturing',
     health: 'Health & social care',
-    government: 'Government',
-  },
-  sectorsShort: {
-    information: 'Information',
-    professional: 'Professional',
-    finance: 'Finance',
-    'real-estate': 'Real estate',
-    wholesale: 'Wholesale',
-    retail: 'Retail',
-    manufacturing: 'Manufacturing',
-    health: 'Health care',
     government: 'Government',
   },
   jobs: {

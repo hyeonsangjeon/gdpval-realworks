@@ -16,7 +16,7 @@ const called = (labels: Readonly<Record<string, string>>, code: string) => {
 /** A name in a table with many columns: no-break spaces keep it on one line. */
 const whole = (text: string) => text.split(' ').join(String.fromCharCode(160))
 
-/** The charts of this note, in reading order. `a` is what a chart is about, and `b` is video. */
+/** The charts of this note, in reading order. `a` is sound, `b` is video, and `c` a kind of file our program used to throw away. */
 export default noteCharts<'from-audio-to-multimodal-sandbox'>()(files, korean, english, {
   'perception-input-files': {
     at: { section: 1, after: 2 },
@@ -42,7 +42,7 @@ export default noteCharts<'from-audio-to-multimodal-sandbox'>()(files, korean, e
       const notes = [labels.drumsNote, labels.saxNote, labels.bassNote, labels.filmNote]
       const names = tasks.map((task) => called(labels, task.id))
       const view = overTime({
-        runs: runs.map((run) => ({ name: run.id, day: whole(show(run.date)), kind: run.kind, note: show(run.model) })),
+        runs: runs.map((run) => ({ name: run.id, day: show(run.date), kind: run.kind, note: show(run.model) })),
         kinds: { before: { role: 'context', name: labels.before }, azure: { role: 'none', name: labels.azure }, tools: { role: 'ink', name: labels.only }, after: { role: 'a', name: labels.after } },
         panels: tasks.map((task, index) => ({
           name: names[index], note: notes[index], values: task.values.map((value) => value ?? 'error'),
@@ -52,12 +52,17 @@ export default noteCharts<'from-audio-to-multimodal-sandbox'>()(files, korean, e
         labels: [{ at: 0, name: show(runs[0].date) }, { at: runs.length - 1, name: show(runs[runs.length - 1].date) }, { at: at + 1, name: runs[at + 1].id }],
         mark: marks, tableHead: [text.experiment, text.day_of, labels.kind, ...names],
       })
-      return { ...view, legend: [...(view.legend ?? []), { name: labels.average, role: 'none', shape: 'line' }] }
+      // Under "What was added" the names of the legend ("Before the audio tools") would be no answer, and too long for a phone.
+      const added = { before: labels.nothing, azure: labels.nothingAzure, tools: labels.toolsAlone, after: labels.toolsAndModel }
+      return {
+        ...view, legend: [...(view.legend ?? []), { name: labels.average, role: 'none', shape: 'line' }],
+        table: { ...view.table, rows: view.table.rows.map(([run, day, , ...scores], index) => [run, day, added[runs[index].kind as keyof typeof added], ...scores]) },
+      }
     },
   },
 
   'perception-dropped-files': {
-    at: { section: 2, after: 3 },
+    at: { section: 2, after: 4 },
     view: ({ changes, asks, drums, named }, { labels, marks }, { text, taskName }) => {
       const short: Readonly<Record<string, string>> = { '2c249e0f': labels.yaml, '4b894ae3': labels.bass, 'ff85ee58': labels.saxophone, 'c7d83f01': labels.notebook }
       const own = new Map(named.map(({ id, task }) => [task, called(labels, id)]))
@@ -68,8 +73,8 @@ export default noteCharts<'from-audio-to-multimodal-sandbox'>()(files, korean, e
         ...dotStrip({
           rows: [{ name: '', role: 'context', values: changes.map(([task, , , by]) => [task, by]), sides: [labels.fell, labels.rose] }],
           domain: [-4, 5], split: 0, pack: 'around', ticks: Array.from({ length: 10 }, (_, index) => ({ at: index - 4, name: change(index - 4) })), print, axis: labels.axis,
-          chosen: [...asks.map(({ id, task }) => ({ task, role: 'a' as const, name: short[id] })), { task: drums, name: labels.drums }],
-          keys: [{ role: 'a', name: labels.asked }, { role: 'context', name: labels.rest }],
+          chosen: [...asks.map(({ id, task }) => ({ task, role: 'c' as const, name: short[id] })), { task: drums, name: labels.drums }],
+          keys: [{ role: 'c', name: labels.asked }, { role: 'context', name: labels.rest }],
           taskName: nameOf, slots: (task) => row.get(task) ?? {}, mark: marks, tableHead: [text.task, labels.change],
         }),
         // Every task, the largest rise first: the three of the title stand at the top.
@@ -148,7 +153,7 @@ export default noteCharts<'from-audio-to-multimodal-sandbox'>()(files, korean, e
       type Sound = { sound: string; seconds: number; loudness: (number | null)[]; ends: number[]; named: string[]; right: boolean }
       const saidOf = ({ ends }: Sound) => (ends.length > 1 ? say(marks.twice, { one: clock(ends[0]), other: clock(ends[1]) }) : clock(ends[0]))
       const namedOf = ({ named }: Sound) => called(labels, named[0])
-            const row = (name: string, group: string | null, sound: Sound, verdict: string | null = sound.right ? labels.right : labels.missed) => [name, group, clock(sound.seconds), saidOf(sound), namedOf(sound), verdict]
+      const row = (name: string, group: string | null, sound: Sound, verdict: string | null = sound.right ? labels.right : labels.missed) => [name, group, clock(sound.seconds), saidOf(sound), namedOf(sound), verdict]
       const last = silent.flatMap((sound) => sound.ends)
       return soundLanes({
         groups: [

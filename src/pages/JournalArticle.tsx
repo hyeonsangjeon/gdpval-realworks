@@ -13,7 +13,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTheme } from '../contexts/ThemeContext'
 import KeepTogether from '../components/notes/KeepTogether'
 import LanguageSwitch from '../components/notes/LanguageSwitch'
-import NoteComparisonChart from '../components/notes/NoteComparisonChart'
 import NoteHeroVisual from '../components/notes/NoteHeroVisual'
 import NoteChart from '../components/notes/charts/NoteChart'
 import { ChartPatterns } from '../components/notes/charts/forms'
@@ -238,6 +237,8 @@ function SuccessDataSource({ benchmark }: { benchmark: SuccessBenchmarkReady }) 
         <SourceLink href={`${hf}/tree/${revision}/deliverable_files/${briefing.task_id}`}>{words.briefing}</SourceLink>
         <SourceLink href={`${REPOSITORY}/tree/main/${sources.grades}`}>{words.grades}</SourceLink>
         <ExperimentDetailLink experimentId={report.shortId} label={text.page.experimentPage(report.shortId)} className={sourceLinkClass} />
+        {/* The one other experiment of this note: its grades are in a chart. */}
+        <ExperimentDetailLink experimentId="exp003" label={text.page.experimentPage('exp003')} className={sourceLinkClass} />
       </>}
       paragraphs={[words.explanation]}
     />
@@ -361,7 +362,6 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
     .filter((item) => item.slug !== article.slug && item.relatedExperiments.some((id) => article.relatedExperiments.includes(id)))
     .slice(0, 2)
   const displayedMetrics = resolved?.metrics ?? article.metrics
-  const displayedChart = resolved?.chart ?? article.comparisonChart
   const benchmarkReady = readyPromptBenchmark || readyRuntimeBenchmark || readyIntegrityBenchmark || readyPerceptionBenchmark || readySuccessBenchmark
   const displayedSections = (usesRuntimeBenchmark && !readyRuntimeBenchmark) || (usesIntegrityBenchmark && !readyIntegrityBenchmark) || (usesPerceptionBenchmark && !readyPerceptionBenchmark) || (usesSuccessBenchmark && !readySuccessBenchmark)
     ? []
@@ -537,11 +537,6 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 </div>
               ))}
             </div>
-          )}
-
-          {/* The one chart from before the notes had charts in their text. It stays only as long as a note has none of those. */}
-          {charts.length === 0 && displayedChart && (!usesReportBenchmark || benchmarkReady) && (
-            <NoteComparisonChart chart={displayedChart} />
           )}
 
           <div className={isReflective ? 'space-y-20 md:space-y-28' : 'space-y-16 md:space-y-20'}>

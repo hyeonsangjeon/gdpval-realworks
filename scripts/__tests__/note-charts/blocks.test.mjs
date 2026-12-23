@@ -4,17 +4,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { builtCharts, everyChartIsRecounted, reportEntry, reportText } from '../note-charts-set.mjs'
+import { readRepoFile } from '../note-text.mjs'
 
 everyChartIsRecounted('blocks', import.meta.url)
 
 test('list-same-blocks: every block is a task that got stuck, and they pile up on a few tasks', async () => {
   const { numbers, data, below } = (await builtCharts('blocks'))['list-same-blocks']
+  const tasks = JSON.parse(await readRepoFile('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json')).tasks.map((task) => task.task_id.slice(0, 8))
   const stuck = new Map()
   const perRun = {}
   for (const { id } of data.runs) {
     const rows = [...(await reportText(id)).matchAll(/^\| \d+ \| `([0-9a-f]{8})…` \|.*?\| \S+ (success|error|qa_failed) \| (?:Yes|-) \| \d+ \| (?:(\d+)\/10|-) \|/gm)]
     assert.equal(rows.length, 220, id)
     const own = rows.filter(([, , status, score]) => status === 'error' || Number(score) < 5)
+    // Which tasks they are, and which of them stopped with an error: twice the place in the task list, and one more for an error.
+    assert.deepEqual(data.stuck[data.runs.findIndex((run) => run.id === id)], own.map(([, task, status]) => 2 * tasks.indexOf(task) + Number(status === 'error')).sort((a, b) => a - b), id)
     perRun[id] = own.length
     for (const [, task] of own) stuck.set(task, (stuck.get(task) ?? 0) + 1)
   }

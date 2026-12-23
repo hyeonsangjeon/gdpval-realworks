@@ -23,6 +23,8 @@ export type Role = 'success' | 'failed' | 'error' | 'none' | 'a' | 'b' | 'c' | '
 
 /** The strength of a large area, as fill-opacity. */
 export const SOFT = 0.3
+/** The same for one role. Success is drawn like this most, and the dark page nearly swallows it at `SOFT`, so its strength stands in the style sheet, with each theme. */
+export const softOf = (role: Role) => (role === 'success' ? 'var(--chart-soft-success)' : SOFT)
 
 export const paint = (role: Role) => `var(--chart-${role})`
 /** The text colour that can be read on that fill. */
@@ -56,8 +58,6 @@ export interface Mark {
 export interface Drawing {
   height: number
   marks: readonly Mark[]
-  /** 'x' where a reader aims at a place on the axis, not at a mark: columns and upright lines. Then the nearest column of the row answers. */
-  aim?: 'x'
   /** For marks that are no boxes: the index of the one nearest to a point within reach, or -1. */
   find?: (x: number, y: number, reach: number) => number
   draw: () => ReactNode
@@ -126,46 +126,33 @@ export type Control =
   | { readonly kind: 'pick'; readonly name: string; readonly options: readonly string[]; readonly start?: number }
   | { readonly kind: 'slide'; readonly name: string; readonly from: number; readonly to: number; readonly start: number; readonly page?: number; readonly back: string; readonly says: (value: number) => string }
 
-/** Several drawings as one chart, one under the other: rows of dots over a grid, a plot over a strip. Their legends become one. The table is the first one's unless you give another, and a `total` is only held against it if you give one. */
-export function stacked(views: readonly ChartView[], { gap = 22, ...own }: { gap?: number } & Partial<Pick<ChartView, 'legend' | 'legendTitle' | 'total' | 'table' | 'alt'>> = {}): ChartView {
+/** Several drawings whose marks are boxes or dots as one chart, one under the other. Their legends become one. The table is the first one's unless you give another, and a `total` is only held against it if you give one. */
+export function stacked(views: readonly ChartView[], own: Partial<Pick<ChartView, 'legend' | 'total' | 'table'>> = {}): ChartView {
+  const gap = 22
   return {
     legend: views.flatMap((view) => view.legend ?? []).filter((item, index, all) => all.findIndex((other) => other.role === item.role && other.look === item.look && other.shape === item.shape && other.name === item.name) === index),
     table: views[0].table, ...own,
     layout: (width) => {
       const drawings = views.map((view) => view.layout(width))
       const tops = drawings.map((_, index) => drawings.slice(0, index).reduce((sum, one) => sum + one.height + gap, 0))
-      const starts = drawings.map((_, index) => drawings.slice(0, index).reduce((sum, one) => sum + one.marks.length, 0))
       const rows = drawings.map((_, index) => drawings.slice(0, index).reduce((sum, one) => sum + Math.max(0, ...one.marks.map((mark) => mark.row ?? 0)) + 1, 0))
       return {
         height: tops[tops.length - 1] + drawings[drawings.length - 1].height,
         marks: drawings.flatMap(({ marks }, index) => marks.map((mark) => ({ ...mark, y: mark.y + tops[index], down: (mark.down ?? 0) + tops[index], row: (mark.row ?? 0) + rows[index] }))),
-        find: drawings.some((one) => one.find ?? one.aim) ? (x, y, reach) => {
-          const index = tops.findIndex((top, at) => y < top + drawings[at].height + gap / 2)
-          if (index < 0) return -1
-          const found = pointed(drawings[index], x, y - tops[index], reach)
-          return found < 0 ? -1 : found + starts[index]
-        } : undefined,
         draw: () => drawings.map((one, index) => createElement('g', { key: index, transform: `translate(0 ${tops[index]})` }, one.draw())),
       }
     },
   }
 }
 
-const centre = (mark: Mark) => mark.x + (mark.w ?? 0) / 2
 /** The distance from a point to a mark: 0 inside its box or dot. */
 const distance = (mark: Mark, x: number, y: number) => (mark.w === undefined
   ? Math.max(0, Math.hypot(mark.x - x, mark.y - y) - (mark.r ?? 0))
   : Math.hypot(Math.max(mark.x - x, 0, x - mark.x - mark.w), Math.max(mark.y - y, 0, y - mark.y - (mark.h ?? 0))))
 
-/** The mark a point of the drawing means, or -1: by the drawing's own rule, the nearest column where a reader aims along an axis, else the nearest mark within reach. */
-export function pointed({ marks, aim, find }: Drawing, x: number, y: number, reach: number): number {
+/** The mark a point of the drawing means, or -1: by the drawing's own rule, else the nearest mark within reach. */
+export function pointed({ marks, find }: Drawing, x: number, y: number, reach: number): number {
   if (find) return find(x, y, reach)
-  if (aim === 'x') {
-    const rows = [...new Set(marks.map((mark) => mark.row ?? 0))]
-    const foot = (row: number) => Math.max(...marks.filter((mark) => (mark.row ?? 0) === row).map((mark) => mark.y + (mark.h ?? 0)))
-    const row = rows.find((candidate) => y <= foot(candidate)) ?? rows[rows.length - 1]
-    return marks.reduce((best, mark, index) => ((mark.row ?? 0) === row && (best < 0 || Math.abs(centre(mark) - x) < Math.abs(centre(marks[best]) - x)) ? index : best), -1)
-  }
   let [best, nearest] = [-1, reach]
   marks.forEach((mark, index) => {
     const away = distance(mark, x, y)

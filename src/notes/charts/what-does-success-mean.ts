@@ -17,7 +17,7 @@ export default noteCharts<'what-does-success-mean'>()(files, korean, english, {
       return {
         ...histogram({
           bins: bins.map((bin) => (bin < 0 ? text.states.error : say(marks.bin, { score: bin }))), binNotes: tasks.map((own) => say(marks.count, { count: own.length })), apart: [0],
-          series: [{ name: labels.run, counts: tasks.map((own) => own.length), tasks }],
+          series: [{ name: labels.run, tasks }],
           rings: [{ task: workbook, name: labels.workbook }, { task: briefing, name: labels.briefing }],
           line: { at: bins.indexOf(pass), name: labels.line }, roleOf: (bin) => stateOf(bin).role, axis: labels.axis, taskName,
           mark: { value: marks.value, name: marks.name }, tableHead: [labels.score, text.tasks],
@@ -41,7 +41,7 @@ export default noteCharts<'what-does-success-mean'>()(files, korean, english, {
           })),
         })),
         states: [{ ...own[0], look: 'soft' }, { ...own[1], look: 'round' }, { ...own[2], look: 'cross' }], rings: opened,
-        mark: { value: marks.value, name: marks.name }, tableHead: [text.job, text.sector, labels.scores],
+        hint: text.tapForJob, mark: { value: marks.value, name: marks.name }, tableHead: [text.job, text.sector, labels.scores],
         slots: (task) => { const score = scores[task]; const { name } = own[stateOf(score)]; return { is: score === null ? name : say(opened.includes(task) ? marks.opened : marks.scored, { score, state: name }) } },
       })
     },
@@ -85,9 +85,10 @@ export default noteCharts<'what-does-success-mean'>()(files, korean, english, {
 
   'success-self-score-vs-grade': {
     at: { section: 5, after: 2 },
+    // Not in the colour of a success: every one of them was one then, also those that score low here.
     view: ({ rows }, { labels, marks }, { taskName, show }) => dotStrip({
-      rows: rows.map((row) => ({ name: say(marks.row, { score: row.score }), role: 'success', values: row.values, middle: row.middle, end: show(Math.round(row.middle)), lane: row.unread })),
-      domain: [0, 100], ticks: [0, 25, 50, 75, 100].map((at) => ({ at, name: show(at) })), pack: 'around', middle: labels.middle, keys: [{ role: 'success', name: labels.graded }],
+      rows: rows.map((row) => ({ name: say(marks.row, { score: row.score }), role: 'context-strong', values: row.values, middle: row.middle, end: show(Math.round(row.middle)), lane: row.unread })),
+      domain: [0, 100], ticks: [0, 25, 50, 75, 100].map((at) => ({ at, name: show(at) })), pack: 'around', middle: labels.middle, keys: [{ role: 'context-strong', name: labels.graded }],
       lane: { name: labels.unread, mark: { value: marks.none, name: marks.name } }, axis: labels.axis, taskName, mark: { value: marks.value, name: marks.name }, slots: (_, row) => ({ own: rows[row].score }),
       tableHead: [labels.own, labels.tasks, labels.none, labels.middleHead, labels.lowest, labels.highest],
     }),

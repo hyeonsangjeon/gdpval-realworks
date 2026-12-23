@@ -74,6 +74,11 @@ test('integrity-low-scores-march-to-may: the 51 tasks that scored low in either 
   const lower = own.filter((row) => row.score !== null && row.score <= 3)
   assert.deepEqual([numbers.near, numbers.nearPassed, numbers.lower, numbers.lowerPassed], [fours.length, count(fours, (row) => passed(later.get(row.task))), lower.length, count(lower, (row) => passed(later.get(row.task)))])
   assert.deepEqual([numbers.near, numbers.nearPassed, numbers.lower, numbers.lowerPassed], [29, 21, 18, 2])
+  // "In exp014, run once more in March with nothing fixed, 12 of the same 29 also got 5 or more."
+  const second = scoresOf(again)
+  assert.deepEqual([numbers.again, numbers.againPassed, count(fours, (row) => passed(second.get(row.task)))], ['exp014', 12, 12])
+  const dates = await Promise.all(['exp013', 'exp014', 'exp025'].map(async (id) => (await reportEntry(id)).meta.date))
+  assert.ok(dates[1].startsWith('2026-03') && dates[1] < '2026-05-17' && dates[1] > dates[0] && dates[2] > '2026-05-17')
   // "Most tasks that scored 4 got over the pass mark."
   assert.ok(numbers.nearPassed > numbers.near / 2)
   // "Tasks that are not shown scored 5 or more or ended in an error, in March and in May alike."
@@ -85,6 +90,7 @@ test('integrity-low-scores-march-to-may: the 51 tasks that scored low in either 
 
 test('integrity-four-ways-to-count: four totals for each month, and the drawing and the table follow the choice', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['integrity-four-ways-to-count']
+  assert.deepEqual([[numbers.marchRecorded, numbers.mayRecorded], [numbers.marchNoError, numbers.mayNoError], [numbers.marchPassMark, numbers.mayPassMark], [numbers.marchFirstTry, numbers.mayFirstTry]], data.totals)
   const all = (rows, holds) => count(rows, (row) => holds(row.score))
   const isDone = (score) => score !== null
   const firsts = (which) => [...first[which].values()].filter(Boolean).length
@@ -155,7 +161,7 @@ test('integrity-every-earlier-run: 19 runs, and every one of them loses at least
   const [won, high] = [1, 2].map((cell) => counted.reduce((sum, row) => sum + row[cell], 0))
   assert.deepEqual([numbers.recorded, numbers.low, numbers.share], [won, won - high, Number((100 * (won - high) / won).toFixed(1))])
   assert.deepEqual([numbers.recorded, numbers.low, numbers.share], [3961, 899, 22.7])
-  assert.deepEqual([numbers.least, numbers.most], [40, 72])
+  assert.deepEqual([numbers.least, numbers.most, numbers.may], [40, 72, `--${numbers.ruleChanged.slice(5, 7)}`])
   assert.ok(counted.every(([, recorded, own]) => recorded - own >= numbers.least))
   // "The 19 experiments that ran all 220 tasks before May 17": every one in the index that has the model's own scores, and no other.
   const { reports } = JSON.parse(await readRepoFile('public/generated/reports-index.json'))
@@ -167,16 +173,11 @@ test('integrity-every-earlier-run: 19 runs, and every one of them loses at least
   // The experiments differ in the model, so a longer line is no ranking.
   assert.ok(new Set(early.map((entry) => entry.meta.model)).size > 1)
 
-  // The line for the lost successes runs from dot to dot and covers neither.
+  // The line for the lost successes has the colour of a low score, in the drawing and in its key.
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { createElement } = await import('react')
-  const drawing = (await chartOf('integrity-every-earlier-run')).view('en').layout(343)
-  const markup = renderToStaticMarkup(createElement('svg', null, drawing.draw()))
-  const dots = [...markup.matchAll(/<circle cx="([\d.]+)"/g)].map(([, x]) => Number(x))
-  const lines = [...markup.matchAll(/data-lost="true" d="M([\d.]+) [\d.]+H([\d.]+)"/g)].map(([, from, to]) => [Number(from), Number(to)])
-  assert.equal(lines.length, data.rows.length)
-  lines.forEach(([from, to], row) => {
-    const [left, right] = dots.slice(row * 2, row * 2 + 2).sort((a, b) => a - b)
-    assert.ok(from - left > 5 && from - left < 8 && right - to > 5 && right - to < 8 && to > from, `row ${row}: ${left} ${from} ${to} ${right}`)
-  })
+  const view = (await chartOf('integrity-every-earlier-run')).view('en')
+  const markup = renderToStaticMarkup(createElement('svg', null, view.layout(343).draw()))
+  assert.equal([...markup.matchAll(/<line [^>]*stroke="var\(--chart-failed\)"/g)].length, data.rows.length)
+  assert.deepEqual(view.legend.map(({ role, shape }) => [role, shape]), [['none', 'dot'], ['success', 'dot'], ['failed', 'line']])
 })

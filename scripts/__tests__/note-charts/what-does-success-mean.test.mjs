@@ -174,6 +174,7 @@ test('success-what-the-check-wrote: 128 of 200 successes with something not conf
 
 test('success-self-score-vs-grade: 197 results with both scores, and the same own score with grades far apart', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['success-self-score-vs-grade']
+  assert.deepEqual([numbers.first, numbers.firstMiddle, numbers.last, numbers.lastMiddle], [data.rows[0], data.rows.at(-1)].flatMap((row) => [row.score, Math.round(row.middle)]))
   const { OFFICIAL_GRADE_IDS } = await import('../../../src/lib/officialExperimentScope.js')
   const graded = async (name) => new Map(JSON.parse(await readRepoFile(`data/grades/${name}.json`)).tasks.map((task) => [task.task_id.slice(0, 8), task]))
   const sol = await graded([...OFFICIAL_GRADE_IDS].find((id) => id.startsWith('exp003_')))
@@ -207,25 +208,23 @@ test('success-self-score-vs-grade: 197 results with both scores, and the same ow
   data.rows.slice(1).forEach((row, index) => assert.ok(row.middle < data.rows[index].middle, `own score ${row.score}`))
   // "Results with the same self-check score got very different grades": in every row more than 50 points lie between the lowest and the highest.
   for (const row of data.rows) { const values = row.values.map(([, value]) => value); assert.ok(Math.max(...values) - Math.min(...values) > 50, `own score ${row.score}`) }
-  // "Of the experiments with all 220 tasks, only exp003 has both": no other headline grade is of an experiment with a self-check.
+  // "exp003 was run with GPT-5.2-chat, so these grades say nothing about the quality of exp026": that stays so when another experiment is graded.
   const { reports } = JSON.parse(await readRepoFile('public/generated/reports-index.json'))
-  const withBoth = reports.filter((entry) => entry.summary.total_tasks === 220 && Object.keys(entry.task_qa ?? {}).length && [...OFFICIAL_GRADE_IDS].some((id) => id.startsWith(`${entry.short_id}_`)))
-  assert.deepEqual(withBoth.map((entry) => entry.short_id), [numbers.run])
-  assert.equal(numbers.month, `--${withBoth[0].meta.date.slice(5, 7)}`)
-  assert.equal(numbers.model, withBoth[0].meta.model)
-  assert.ok(![...OFFICIAL_GRADE_IDS].some((id) => id.startsWith(numbers.july)), 'the experiment of July has a grade now: the caption has to say so')
+  const [{ meta, summary }, inJuly] = [numbers.run, numbers.july].map((id) => reports.find((entry) => entry.short_id === id))
+  assert.deepEqual([numbers.month, numbers.model, numbers.total], [`--${meta.date.slice(5, 7)}`, meta.model, summary.total_tasks])
+  assert.notEqual(inJuly.meta.model, meta.model)
 })
 
-test('success-missing-internet: 10 of 14 that failed and 23 of 200 that did not, fewer with every step of the score', async () => {
+test('success-missing-internet: 10 of 14 that failed and 27 of 200 that did not, fewer with every step of the score', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['success-missing-internet']
-  // The 33 tasks were picked by reading all 613 notes of July. They are written down here, so that a changed rule cannot move them.
+  // The 37 tasks were picked by reading all 613 notes of July, the last four of them in a second reading. They are written down here, so that a changed rule cannot move them.
   const flagged = {
     failed: ['c94452e4', '8079e27d', 'f1be6436', '6d2c8e55', '02aa1805', '0818571f', '11593a50', '94925f49', 'f2986c1f', '105f8ad0'],
-    won: ['bbe0a93b', 'a10ec48c', 'fccaa4a1', '2fa8e956', '0e4fe8cd', 'a941b6d8', 'e21cd746', 'a1963a68', '8314d1b1', '74d6e8b0', '61e7b9c6', '60221cd0', '1a78e076', '3600de06', 'e14e32ba', '5ad0c554', '90f37ff3', '1bff4551', 'b57efde3', '9efbcd35', '1d4672c8', 'bb499d9c', '5349dd7b'],
+    won: ['bbe0a93b', 'a10ec48c', 'fccaa4a1', '2fa8e956', '0e4fe8cd', 'a941b6d8', 'e21cd746', 'a1963a68', '8314d1b1', '74d6e8b0', '61e7b9c6', '60221cd0', '1a78e076', '3600de06', 'e14e32ba', '5ad0c554', '90f37ff3', '1bff4551', 'b57efde3', '9efbcd35', '1d4672c8', 'bb499d9c', '5349dd7b', 'f5d428fd', 'bd72994f', 'f84ea6ac', '46bc7238'],
   }
   const all = [...flagged.failed, ...flagged.won]
-  assert.equal(checksum(all.map((task) => wholeId.get(task))), 'bd89314fd141e2d0c3737785a97183e4b10de72d3bc3e8e393c274c49a5b3579')
-  assert.deepEqual([[...notes.values()].flat().length, all.length], [613, 33])
+  assert.equal(checksum(all.map((task) => wholeId.get(task))), '8ece8723497b9249ecd6e2404396203aacc86be8f9cc095add2e17a3b0f55c26')
+  assert.deepEqual([[...notes.values()].flat().length, all.length], [613, 37])
   assert.ok(flagged.failed.every((task) => failed.some((row) => row.task === task)) && flagged.won.every((task) => won.some((row) => row.task === task)))
   const bounds = [[0, 4], [5, 5], [6, 6], [7, 7], [8, 10]]
   assert.deepEqual(data.groups.map(({ low, high }) => [low, high]), bounds)
@@ -234,8 +233,8 @@ test('success-missing-internet: 10 of 14 that failed and 23 of 200 that did not,
     assert.deepEqual([...group.tasks].sort((a, b) => a - b), own.map((row) => placeOf.get(row.task)).sort((a, b) => a - b))
     assert.deepEqual(new Set(group.tasks.slice(0, group.noted)), new Set(own.filter((row) => all.includes(row.task)).map((row) => placeOf.get(row.task))))
   })
-  assert.deepEqual(data.groups.map((group) => [group.tasks.length, group.noted]), [[14, 10], [39, 9], [83, 10], [49, 4], [29, 0]])
-  assert.deepEqual([numbers.failed, numbers.failedNoted, numbers.won, numbers.wonNoted, numbers.stopped], [failed.length, 10, won.length, 23, errors.length])
+  assert.deepEqual(data.groups.map((group) => [group.tasks.length, group.noted]), [[14, 10], [39, 12], [83, 10], [49, 4], [29, 1]])
+  assert.deepEqual([numbers.failed, numbers.failedNoted, numbers.won, numbers.wonNoted, numbers.stopped], [failed.length, 10, won.length, 27, errors.length])
   // The share falls from each group to the next.
   const shares = data.groups.map((group) => group.noted / group.tasks.length)
   shares.slice(1).forEach((share, index) => assert.ok(share < shares[index]))
@@ -251,6 +250,10 @@ test('success-missing-internet: 10 of 14 that failed and 23 of 200 that did not,
     const low = new Set((await tableOf(id)).filter((row) => row.score !== null && row.score < 5).map((row) => row.task))
     assert.ok([...(await notesOf(id))].filter(([task, lines]) => low.has(task) && lines.some((line) => /online research|live web|web access|internet/i.test(line))).length >= 3, id)
   }
+  // "The standard guidance our program adds to every task said not to use it": the same file in March, in May and today.
+  const guidance = 'batch-runner/prompts/subprocess_occupation_codegen.yaml'
+  assert.match(await readRepoFile(guidance), /Do NOT use any external APIs or network requests/)
+  for (const commit of ['ee757e376a895b09e20deef4d7b8d47e06dc8874', '6e0001503ad4f3760c007dc1981d3bdc53dd785d']) assert.equal(gitShow(commit, guidance), await readRepoFile(guidance), commit)
   // "The tasks that ended in an error were never self-checked."
   assert.ok(errors.every((row) => row.score === null && !notes.has(row.task)))
 })

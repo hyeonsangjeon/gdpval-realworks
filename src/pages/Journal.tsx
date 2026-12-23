@@ -260,6 +260,7 @@ function NoteList() {
                 {list.timelineIntro}
               </p>
             </div>
+            <ChartsIn place="timeline" />
             <div className="relative border-l border-dash-border ml-2 md:ml-[132px]">
               {events.map((event) => {
                 const kind = kindMeta[event.kind]

@@ -101,7 +101,7 @@ export default noteCharts<'when-more-prompt-is-less'>()(files, korean, english, 
         layout: (width) => {
           const step = width / data.total
           return {
-            height: 70, aim: 'x',
+            height: 70,
             marks: Array.from({ length: data.total }, (_, index) => ({ x: index * step, y: 24, w: step, h: 40, trace: `M${(index + 0.5) * step} 24v40`, wide: 3, value: say(marks.value, { state: names[Number(index >= stop)] }), name: say(marks.name, { task: index + 1 }) })),
             draw: () => [
               ...[0, 1].map((side) => h('path', {

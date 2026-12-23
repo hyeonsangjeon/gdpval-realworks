@@ -24,9 +24,9 @@ export const charts = koreanCharts<typeof files>()({
   },
   'success-two-tasks-in-22-runs': {
     title: '같은 엑셀 과제가 봄에는 낮은 점수로도 "성공"이었습니다',
-    description: '이 글의 두 과제를 맡기고 자체 점검을 한 실험 {runs}개를 날짜순으로 놓았습니다(마지막 실험에는 엑셀 과제만 있었습니다). 높이는 모델이 스스로 매긴 점수이고 색은 그때의 기록이며, 옅게 칠한 곳은 기준인 {pass}점에 못 미치는 점수입니다.',
+    description: '{year}년 {from}부터 {until}까지 S&P {sp} 엑셀 과제를 맡기고 자체 점검을 한 실험 {runs}개를 날짜순으로 놓았고, 마지막 하나를 빼면 발표 자료 과제도 함께 맡겼습니다. 높이는 모델이 스스로 매긴 점수이고 색은 그때의 기록이며, 옅게 칠한 곳은 기준인 {pass}점에 못 미치는 점수입니다.',
     alt: '실험 {runs}개에서 두 과제가 받은 점수를 날짜순으로 놓은 그림입니다. {changed} 전의 실험 {before}개에서 S&P {sp} 엑셀은 {won}번 성공으로 기록됐고, 그중 {wonLow}번은 {pass}점 미만이었습니다. 발표 자료는 {briefings}번 모두 성공입니다.',
-    caption: '{changed} 전에는 코드가 오류 없이 끝나고 파일이 나오기만 하면, 점수가 낮아도 "성공"으로 적었습니다. S&P {sp} 엑셀은 그때까지의 실험 {before}개에서 {won}번 "성공"이었는데, 그중 {wonLow}번은 모델이 스스로 {pass}점 미만을 준 것이었습니다. 실험마다 모델과 지시문, 코드를 돌린 곳이 달라서, 점수가 왜 오르내렸는지는 이 그림으로 알 수 없습니다.',
+    caption: '{changed} 전에는 코드가 오류 없이 끝나고 파일이 나오기만 하면, 점수가 낮아도 "성공"으로 적었습니다. S&P {sp} 엑셀은 그때까지의 실험 {before}개에서 {won}번 "성공"이었는데, 그중 {wonLow}번은 모델이 스스로 {pass}점 미만을 준 것이었습니다. 모델이나 지시문, 코드를 돌린 곳이 서로 다른 실험이 섞여 있어서, 점수가 왜 오르내렸는지는 이 그림으로 알 수 없습니다.',
     labels: {
       workbook: 'S&P {sp} 엑셀', briefing: '라틴아메리카 발표 자료', won: '"성공"으로 기록', failed: '"점검 탈락"으로 기록',
       before: '{pass}점 미만도 "성공"이던 때', after: '{changed}부터는 "점검 탈락"',
@@ -47,20 +47,20 @@ export const charts = koreanCharts<typeof files>()({
   },
   'success-self-score-vs-grade': {
     title: '스스로 매긴 점수가 같아도 채점 점수는 크게 벌어졌습니다',
-    description: '과제 {total}개를 모두 돌린 실험 가운데 자체 점검과 채점이 다 있는 것은 {month}의 {run}뿐이라, 그 과제를 하나씩 점으로 찍었습니다. 줄은 모델이 스스로 매긴 점수({best}점 만점)이고, 가로는 다른 모델이 채점표로 매긴 점수({top}점 만점)입니다.',
+    description: '과제 {total}개를 모두 돌리고 자체 점검과 채점을 다 거친 {month}의 {run} 결과를, 과제마다 점 하나로 찍었습니다. 줄은 모델이 스스로 매긴 점수({best}점 만점)이고, 가로는 다른 모델이 채점표로 매긴 점수({top}점 만점)입니다.',
     alt: '채점한 과제 {graded}개를 스스로 매긴 점수별로 한 줄씩 놓은 점 그림입니다. 가운데 값은 {last}점 줄의 {lastMiddle}점에서 {first}점 줄의 {firstMiddle}점까지 올라가지만, 스스로 {pass}점 이상을 준 {high}개 가운데 {highBelow}개는 채점에서 {half}점에 못 미쳤습니다.',
     caption: '스스로 높게 매긴 쪽이 채점 점수도 높은 편이지만, {pass}점 이상을 준 {high}개 가운데 {highBelow}개는 {half}점에 못 미쳤고 {pass}점 미만을 준 {low}개 가운데 {lowAbove}개는 {half}점 이상을 받았습니다. 채점 프로그램이 파일을 고르지 못해 {zero}점으로 적은 {unread}개는 왼쪽에 따로 두었고, 오류로 끝나 점수가 없는 {stopped}개는 뺐습니다. 채점한 것도 사람이 아니라 모델({judge})이지만, 다른 모델({otherJudge})에게 채점시켜도 {both}개 가운데 {close}개는 차이가 {near}점 안쪽이었습니다. {run}은 {model}으로 돌린 실험이라, 이 점수가 {july}의 품질을 말해 주지는 않습니다.',
     labels: {
-      graded: '채점한 과제 {graded}개', unread: '채점할 파일을 고르지 못한 과제 {unread}개', middle: '가운데 값(오른쪽 숫자)', axis: '다른 모델이 채점한 점수({top}점 만점)',
+      graded: '채점한 과제 {graded}개', unread: '채점할 파일을 고르지 못한 과제 {unread}개', middle: '가운데 값(크기순으로 놓았을 때 한가운데, 오른쪽 숫자)', axis: '다른 모델이 채점한 점수({top}점 만점)',
       own: '스스로 매긴 점수', tasks: '채점한 과제', none: '채점 못 함', lowest: '가장 낮은 점수', highest: '가장 높은 점수', middleHead: '가운데 값',
     },
     marks: { value: '채점 {value}점', name: '스스로 {own}점 · {task}', row: '{score}점', none: '채점하지 못함' },
   },
   'success-missing-internet': {
-    title: '탈락한 {failed}개 중 {failedNoted}개는 인터넷 자료가 없다는 지적을 받았습니다',
+    title: '탈락한 {failed}개 중 {failedNoted}개에는 인터넷 자료가 없다는 지적이 있습니다',
     description: '네모 하나가 과제 하나이고, 색칠한 네모는 모델이 점검하면서 인터넷에서 찾아야 할 자료를 구하지 못했거나 임시 자료로 채웠다고 적은 과제입니다. 왼쪽 묶음이 점검에서 탈락한 과제이고, 테두리를 두른 것이 S&P {sp} 엑셀입니다.',
     alt: '점수별로 과제를 네모로 쌓은 그림입니다. 인터넷 자료가 없다는 지적은 점검에서 탈락한 {failed}개 가운데 {failedNoted}개, 성공한 {won}개 가운데 {wonNoted}개에 있습니다.',
-    caption: '같은 지적을 받고도 {pass}점 이상이어서 "성공"으로 기록된 과제가 {wonNoted}개 더 있습니다. 지적은 모델이 쓴 것이고 늘 맞지도 않습니다. 탈락한 {failedNoted}개 가운데 집 소개 자료를 만드는 과제는 필요한 집 목록이 엑셀로 딸려 있었습니다. 샌드박스를 쓰지 않은 실험에서도 같은 지적이 있었으니, 인터넷을 막은 것만이 이유라고 할 수도 없습니다. 오류로 끝난 {stopped}개는 점검을 받지 않아 뺐습니다.',
+    caption: '같은 지적을 받고도 {pass}점 이상이어서 "성공"으로 기록된 과제가 {wonNoted}개 더 있습니다. 지적은 모델이 쓴 것이라 늘 맞지는 않습니다(이 지적을 받고 탈락한 {failedNoted}개 가운데 집 소개 자료를 만드는 과제에는 필요한 집 목록이 엑셀로 딸려 있었습니다). 샌드박스를 쓰지 않은 실험에도 같은 지적이 있습니다. 그때는 인터넷을 막지 않았지만, 우리 프로그램이 모든 과제에 붙이는 기본 안내가 인터넷에 접속하지 말라고 했습니다. 오류로 끝난 {stopped}개는 점검을 받지 않아 뺐습니다.',
     labels: { noted: '인터넷 자료가 없다는 지적', rest: '그런 지적 없음', failed: '탈락', won: '성공', score: '점수' },
     marks: { value: '{state}', name: '스스로 {grid} · {task}', below: '{score}점 미만', one: '{score}점', span: '{low}~{high}점', part: '{tasks}개 중 {noted}개' },
   },

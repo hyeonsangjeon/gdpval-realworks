@@ -15,7 +15,6 @@ const chapterTitles = [
   '끝까지 돌았지만 모두 성공하지는 못했습니다',
   '시간 한도는 결과까지 바꿀 수 있습니다',
 ]
-const chartTitle = '고친 뒤 두 실험은 어떻게 끝났나'
 const sourceName = '이 글의 숫자가 나온 곳'
 
 const clone = (value) => structuredClone(value)
@@ -25,7 +24,7 @@ async function assertBenchmarkHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
+  assert.equal(await page.locator('[data-note-chart]').count(), 0)
   assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
   assert.equal(await page.locator('[data-citation-id]').count(), 0)
   assert.equal(await page.locator('[data-evidence-id]').count(), 0)
@@ -72,32 +71,8 @@ async function main() {
     assert.ok(citationHrefs.length > 0)
     for (const href of new Set(citationHrefs)) assert.equal(await page.locator(href).count(), 1)
     assert.equal(await page.locator('[data-evidence-id]').count(), 17)
-    assert.deepEqual(
-      await page.getByRole('heading', { name: chartTitle })
-        .locator('xpath=ancestor::figure')
-        .locator('.recharts-xAxis .recharts-cartesian-axis-tick-value')
-        .allTextContents(),
-      ['5월 · exp025', '7월 · exp026'],
-    )
-    // Success and the rest, as the two reports carry them. Both bars add up to every task.
-    for (const [label, shortId] of [['5월 · exp025', 'exp025'], ['7월 · exp026', 'exp026']]) {
-      const { total_tasks: total, success_count: success } = reportsIndex.reports.find((report) => report.short_id === shortId).summary
-      assert.equal(await page.getByRole('img', { name: new RegExp(`${label}: 성공 ${success}개, 성공하지 못함 ${total - success}개`) }).count(), 1)
-    }
+    assert.equal(await page.locator('[data-note-chart]').count(), 5)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
-
-    await page.evaluate(() => {
-      globalThis.__runtimeChartMutations = 0
-      new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.target instanceof SVGElement && record.target.closest('.recharts-wrapper')) {
-            globalThis.__runtimeChartMutations += 1
-          }
-        }
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['d', 'width', 'height', 'transform'] })
-    })
-    await page.waitForTimeout(600)
-    assert.equal(await page.evaluate(() => globalThis.__runtimeChartMutations), 0)
 
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.reload()

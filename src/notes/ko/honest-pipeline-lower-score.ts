@@ -14,7 +14,7 @@ export const resolved = (benchmark: ReadyIntegrityBenchmark) => {
     ],
     hero: {
       alt: `과제 ${before.totalTasks}개가 어떻게 기록됐는지 비교한 막대 그림. 3월의 ${before.shortId}은 성공 ${before.successCount}개 안에 자체 점검 5점 미만이 ${before.successBelowPassMark}개 들어 있고 오류가 ${before.errorCount}개. 5월의 ${after.shortId}는 성공 ${after.successCount}개, 5점 미만이라 점검 탈락으로 따로 적은 과제가 ${after.residualCount}개, 오류가 ${after.errorCount}개`,
-      caption: `막대 하나가 과제 ${before.totalTasks}개이고, 노란 부분은 모델 스스로 5점 미만을 준 과제입니다.`,
+      caption: `막대 하나가 과제 ${before.totalTasks}개이고, 가운데 부분은 모델 스스로 5점 미만을 준 과제입니다.`,
     },
     sections: {
       'integrity-observation': {
@@ -25,7 +25,7 @@ export const resolved = (benchmark: ReadyIntegrityBenchmark) => {
       },
       'integrity-qa-failed': {
         paragraphs: [
-          `3월에도 점검에서 떨어진 과제는 있었습니다. 원래 계획은 그런 과제를 "점검 탈락"으로 적어 두었다가, ${before.totalTasks}개를 한 바퀴 돈 뒤에 다시 돌리는 것이었습니다. 하지만 3월의 프로그램은 코드가 오류 없이 끝나고 필요한 파일이 나오기만 하면 "성공"으로 적었고, 점수가 5점에 못 미쳐도 이 기록을 바꾸지 않았습니다. "성공"으로 적혔으니 다시 돌리지도 않았습니다.`,
+          `3월에도 점검에서 떨어진 과제는 있었습니다. 원래 계획은 그런 과제를 "점검 탈락"으로 적어 두었다가, ${before.totalTasks}개를 한 바퀴 돈 뒤에 다시 돌리는 것이었습니다. 하지만 3월의 프로그램은 코드가 오류 없이 끝나고 결과 파일이 나오기만 하면 "성공"으로 적었고, 점수가 5점에 못 미쳐도 이 기록을 바꾸지 않았습니다. "성공"으로 적혔으니 다시 돌리지도 않았습니다.`,
           `3월의 "성공" ${before.successCount}개 가운데 ${before.successBelowPassMark}개가 이런 과제입니다. 공공기관의 AI와 자동화를 다룬 학술 논문 다섯 편을 찾아 한 쪽짜리 표로 정리하는 과제가 그중 하나입니다. 모델은 자기가 만든 문서에 실제 논문 대신 임시로 채운 항목이 들어 있다고 지적하며 2점을 줬습니다. 그래도 기록은 "성공"이었습니다.`,
           `고친 뒤에는 이런 과제가 "점검 탈락"으로 남습니다. 같은 논문 과제는 5월에도 2점을 받았고, 이번에는 "점검 탈락"으로 적혔습니다. 5월에 "점검 탈락"이 된 ${after.residualCount}개는 3월에는 모두 "성공"이었습니다. 그중 ${belowPassMarkBothTimes}개는 3월에도 5점 미만이었으니, 점수는 두 번 다 기준에 못 미쳤고 달라진 것은 기록입니다. 나머지 ${after.residualCount - belowPassMarkBothTimes}개는 3월에 5점이나 6점을 받았던 과제입니다.`,
         ],
@@ -35,7 +35,7 @@ export const resolved = (benchmark: ReadyIntegrityBenchmark) => {
           '그렇다고 성공이 줄어든 것을 모두 규칙 탓으로 돌릴 수는 없습니다. 두 실험의 설정 파일은 과제 범위, 모델과 지시문, 실행 설정까지 똑같습니다. 두 파일 모두 추론 강도(모델이 답하기 전에 얼마나 오래 생각할지)를 높음으로 적었지만, 프로그램 오류 때문에 두 번 다 모델에 전달되지 않았습니다. 하지만 설정 파일에 나오지 않는 것이 함께 달라졌습니다.',
           `우선 다시 해 볼 기회가 달랐습니다. 3월에는 점수가 낮은 과제를 다시 돌리지 않았지만, 5월에는 세 번까지 더 돌렸습니다. 그래서 3월의 ${before.successCount}개에서 5점 미만 ${before.successBelowPassMark}개를 빼고 5월의 ${after.successCount}개와 비교하는 것도 공평하지 않습니다.`,
           '프로그램에서 함께 고친 것도 있습니다. 엑셀이나 PDF 같은 참고 파일이 딸린 과제에서는, 모델이 쓴 코드 맨 위에 파일 이름 목록을 붙여서 실행합니다. 그런데 3월에는 목록을 붙인 코드를 저장하지 않아서 목록이 없는 코드가 돌았습니다. 참고 파일 자체는 제자리에 있었습니다. 이 수정이 성공률을 올렸는지 내렸는지, 얼마나 움직였는지는 알 수 없습니다. 이 부분만 바꿔 돌려 본 적이 없기 때문입니다.',
-          `실행 당시의 정보도 다 남아 있지 않습니다. 보고서에는 ${missingIdentities}이 적혀 있지 않습니다. 두 실험은 날짜가 두 달 가까이 떨어져 있고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
+          `실행 당시의 정보도 다 남아 있지 않습니다. 보고서에는 ${missingIdentities}이 적혀 있지 않습니다. 두 실험은 날짜가 두 달 가까이 떨어져 있고, 모델이 매번 같은 답을 내도록 고정하지도 않았습니다. 3월 31일에 같은 조건으로 한 번 더 돌린 exp014에서도, exp013과 결과가 달라진 과제가 많았습니다. 그래서 ${gapPoints}%포인트 차이를 두고 "모델이 나빠졌다"거나 "프로그램을 고친 효과다"라고 말할 수는 없습니다.`,
         ],
       },
       'integrity-decision': {
@@ -79,7 +79,7 @@ export const dataSource = ({ rows }: ReadyIntegrityBenchmark) => ({
   followup: '뒤이어 정리한 코드',
   merge: 'PR #38 전체',
   experiments: rows.map((row) => `${row.shortId} · ${row.totalTasks}개 중 ${row.successCount}개 성공 · ${row.successRatePct.toFixed(1)}%`),
-  explanation: '성공 수, 오류 수, 5점 미만인 과제 수는 실행한 날의 원본이 아니라 지금 저장소에 있는 두 보고서에서 읽어 옵니다.',
+  explanation: '성공 수, 오류 수, 5점 미만인 과제 수는 실행한 날의 원본이 아니라 지금 저장소에 있는 두 보고서에서 읽어 옵니다. 차트에는 3월 31일에 돌린 exp014의 보고서와 5월 17일 전에 돌린 다른 실험의 보고서도 썼습니다.',
 } as const)
 
 export const states = {

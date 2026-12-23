@@ -24,7 +24,7 @@ export default noteCharts<'why-build-a-sandbox'>()(files, korean, english, {
           sides: [say(marks.shorter, { count: row.shorter }), say(marks.longer, { count: row.longer })],
         })),
         domain, unit: labels.unit, split: 0, cloud: true, roleOf: (value, row) => (value > 0 ? (row ? 'b' : 'a') : thin('context')), outside: marks.off, middle: text.middle,
-        print: (value) => seconds(value, 1), ticks: [-20, 0, 20, 40, 60].map((at) => ({ at, name: seconds(at) })), axis: labels.change, bands: [-20, -10, 0, 10, 20, 30, 40, 50],
+        print: (value) => seconds(value, 1), ticks: [-20, 0, 20, 40, 60].map((at) => ({ at, name: seconds(at) })), axis: labels.change, bands: [-20, -10, 0, 10, 20, 30, 40, 50], joint: labels.to,
         taskName, slots: (task, row) => ({ first: times(first[task]), second: times(rows[row].seconds[task]) }), mark: { value: marks.value, name: marks.name }, tableHead: [labels.change, ...names],
       })
     },
@@ -34,7 +34,7 @@ export default noteCharts<'why-build-a-sandbox'>()(files, korean, english, {
     at: { section: 2, after: 4 },
     view: ({ steps, pairs, line }, { labels, marks }, { text }) => countedPairs({
       steps: [text.states.error, ...steps.map(String)], pairs, line, x: { name: labels.x, role: 'a' }, y: { name: labels.y, role: 'b' },
-      corners: { x: labels.serverOnly, y: labels.azureOnly, both: labels.both, neither: labels.neither }, mark: marks, tableHead: labels.head,
+      corners: { x: labels.serverOnly, y: labels.azureOnly, both: labels.both, neither: labels.neither }, keys: [labels.above, labels.beside], mark: marks, tableHead: labels.head,
     }),
   },
 

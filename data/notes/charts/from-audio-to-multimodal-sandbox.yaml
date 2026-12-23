@@ -18,6 +18,17 @@ asks:
     'e222075d': mp4
     'ff85ee58': wav
   source: tasks[].items[].criterion of the grade of exp003 in data/grades
+lost:
+  # How often, in the runs before the fix whose code output is still on record, the output of the model's code named a file
+  # of that kind that is not among the files we kept. The other two runs before the fix (exp008 and exp009) left no such
+  # record, and of exp004 this is the run in its report. "content" beside "deliverable_files" of each task.
+  runs: [exp003, exp004, exp005, exp006, exp007]
+  commits: [fa8e992fc01688803d696d7f1f977325f97191d7, 8b51e672949300711001a7eca998810113562a62, 1b3ca0f892355e1be036a563ce7a7ad9816af45f, 8c09a688f0df9d0d6da89d53ec189d491cf64980, 28aa744783601600eae1d8b654dc37e82e91706f]
+  value:
+    '2c249e0f': 5
+    '4b894ae3': 3
+    'ff85ee58': 1
+  source: batch-runner/results/<experiment>/<experiment>.json at these commits
 sound:
   # The tasks whose scoring rules ask for finished sound: one file, or a .zip of them.
   value: ['38889c3b', '4b894ae3', 'ff85ee58']

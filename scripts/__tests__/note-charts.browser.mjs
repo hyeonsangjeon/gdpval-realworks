@@ -77,6 +77,8 @@ async function main() {
         globalThis.shifts = []
         new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) globalThis.shifts.push([entry.value, entry.sources?.map(({ node }) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest('figure, section, header')?.textContent.slice(0, 40))]) }).observe({ type: 'layout-shift', buffered: true })
       })
+      // The web fonts are swapped in after the first text is drawn, on every page of the site and long before any chart: not what is measured here.
+      await page.route(/fonts\.(?:googleapis|gstatic)\.com/, (route) => route.abort())
       // On a slow line the picture in depth comes after the reader is already looking at the flat one.
       await page.route(/blockScene/, async (route) => { await new Promise((done) => { setTimeout(done, 1000) }); await route.fallback() })
       for (const path of PAGES) {
@@ -149,10 +151,35 @@ async function main() {
         said.push(...await wide.locator('[data-tip]').allInnerTexts())
       }
       assert.match(said.join(), /\S+\n.+exp\d{3}/)
+      // In the other language the names around it are new, and each still stands at its own row.
+      // The pointer is away first: letting go of a block draws the scene again and would hide the mistake.
+      await wide.mouse.move(2, 2)
+      await wide.waitForTimeout(300)
+      await wide.locator('header nav a[hreflang="en"]').click()
+      await soon(async () => {
+        const places = await wide.locator('[data-depth] [data-row]').evaluateAll((all) => all.map((node) => [node.textContent, Math.round(node.getBoundingClientRect().top)]))
+        assert.ok(places.some(([name]) => name === 'Government') && new Set(places.map(([, top]) => top)).size === places.length, `the names lie on each other: ${JSON.stringify(places)}`)
+      })
       await wide.locator('[data-depth] canvas').evaluate((canvas) => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
       await soon(async () => assert.equal(await wide.locator('[data-depth]').count(), 0))
       assert.equal(await wide.locator(`${BLOCKS} [data-flat] svg`).isVisible(), true, 'the flat map is gone with the picture in depth')
       await wide.context().close()
+
+      // On a tablet it comes by itself too, so a finger has to get an answer from it.
+      const tablet = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' })
+      await read(tablet, '/notes?lang=ko')
+      await tablet.locator(BLOCKS).scrollIntoViewIfNeeded()
+      await tablet.locator('[data-depth="ready"] canvas').waitFor()
+      await tablet.locator('[data-depth]').evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      const table = await tablet.locator('[data-depth]').boundingBox()
+      const named = []
+      for (let part = 0.3; part < 0.7 && !named.length; part += 0.05) {
+        await tablet.touchscreen.tap(table.x + table.width * part, table.y + table.height * 0.5)
+        await tablet.waitForTimeout(100)
+        named.push(...await tablet.locator('[data-tip]').allInnerTexts())
+      }
+      assert.match(named.join(), /\S+\n.+exp\d{3}/, 'a tap on the picture in depth says nothing')
+      await tablet.context().close()
 
       const without = await open({ reducedMotion: 'no-preference' })
       const none = asked(without)

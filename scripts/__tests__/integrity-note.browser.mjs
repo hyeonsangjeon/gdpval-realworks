@@ -105,9 +105,9 @@ async function main() {
     await page.unroute('**/generated/integrity-note.json*')
     assert.equal(await source.locator('a').count(), 8)
     const citations = page.locator('[data-citation-id]')
-    assert.equal(await citations.count(), 31)
+    assert.equal(await citations.count(), 33)
     const citationTargets = page.locator('[id^="citation-"]')
-    assert.equal(await citationTargets.count(), 31)
+    assert.equal(await citationTargets.count(), 33)
     const citationDomIds = await citationTargets.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(citationDomIds).size, citationDomIds.length)
     const citationHrefs = await citations.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -134,7 +134,7 @@ async function main() {
     await exp013Backref.click()
     await waitForCitationVisible(page, 'citation-thesis-exp013-tasks')
     const evidence = page.locator('[data-evidence-id]')
-    assert.equal(await evidence.count(), 16)
+    assert.equal(await evidence.count(), 18)
     const evidenceDomIds = await evidence.evaluateAll((nodes) => nodes.map((node) => node.id))
     assert.equal(new Set(evidenceDomIds).size, evidenceDomIds.length)
     for (const evidenceId of await evidence.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-evidence-id')))) {
@@ -178,8 +178,7 @@ async function main() {
     for (const title of chapterTitles) {
       assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 1)
     }
-    // One picture carries the counts, so no chart repeats them.
-    assert.equal(await page.locator('.recharts-wrapper').count(), 0)
+    assert.equal(await page.locator('[data-note-chart]').count(), 5)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
 
     await page.setViewportSize({ width: 1280, height: 900 })

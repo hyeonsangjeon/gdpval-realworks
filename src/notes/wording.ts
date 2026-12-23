@@ -11,28 +11,15 @@ export type Wording<T> = T extends string
     ? (...args: Args) => Wording<Result>
     : { readonly [Key in keyof T]: Wording<T[Key]> }
 
-/** What one part of a note ('hero', 'chart') already gets from the text that carries the data. */
-type FromData<Data, Part extends string> = Data extends { [Name in Part]: infer Words } ? Words : unknown
+/** What the picture's words already get from the text that carries the data. */
+type HeroFromData<Data> = Data extends { hero: infer Words } ? Words : unknown
 
-/** The words the data does not bring. A part with nothing left is not asked for at all. */
-type Rest<Part extends string, Words, Data> = keyof Omit<Words, keyof FromData<Data, Part>> extends never
+/** The words of the picture the data does not bring. With nothing left the part is not asked for at all. */
+type HeroRest<Words, Data> = keyof Omit<Words, keyof HeroFromData<Data>> extends never
   ? unknown
-  : { readonly [Name in Part]: Omit<Words, keyof FromData<Data, Part>> }
+  : { readonly hero: Omit<Words, keyof HeroFromData<Data>> }
 
 type HeroWords<Note> = Note extends { hero: infer Hero } ? Wording<Pick<Hero, Extract<keyof Hero, 'alt' | 'caption'>>> : unknown
-
-/** One label for each bar. */
-type Labels<Bars> = { readonly [Index in keyof Bars]: string }
-
-type ChartWords<Note> = Note extends { comparisonChart: infer Chart }
-  ? {
-      readonly [Key in keyof Chart as Key extends 'kind' ? never : Key]: Chart[Key] extends string
-        ? string
-        : Chart[Key] extends { label: string; unit: string }
-          ? { readonly label: string; readonly unit: string }
-          : Labels<Chart[Key]>
-    }
-  : unknown
 
 type SectionFromData<Section, Data> = Section extends { benchmarkNarrative: infer Narrative }
   ? Data extends { sections: infer Sections }
@@ -51,8 +38,8 @@ type SectionList<Sections, Data> = { readonly [Index in keyof Sections]: Section
  * The words of one note that `src/data/journal.ts` holds in Korean, in another
  * language. `Data` is what the note's `resolved` returns: whatever that brings
  * replaces the text here before a reader sees it, so it is not asked for twice.
- * Links, citations, dates, experiment lists and chart values are never here.
- * They come from the Korean note, so they cannot differ.
+ * Links, citations, dates and experiment lists are never here. They come from
+ * the Korean note, so they cannot differ. The charts have files of their own.
  */
 export type NoteWords<Slug extends NoteSlug, Data = unknown> = {
   readonly dek: string
@@ -65,8 +52,7 @@ export type NoteWords<Slug extends NoteSlug, Data = unknown> = {
     readonly [Source in KoreanNote<Slug>['evidence'][number] as Source['id']]: { readonly label: string; readonly detail: string }
   }
 }
-  & Rest<'hero', HeroWords<KoreanNote<Slug>>, Data>
-  & Rest<'chart', ChartWords<KoreanNote<Slug>>, Data>
+  & HeroRest<HeroWords<KoreanNote<Slug>>, Data>
 
 /** {@link NoteWords} of any note, for the code that lays them over the Korean one. */
 export interface AnyNoteWords {
@@ -75,14 +61,6 @@ export interface AnyNoteWords {
   readonly thesis: string
   readonly period: string
   readonly hero?: { readonly alt?: string; readonly caption?: string }
-  readonly chart?: {
-    readonly title: string
-    readonly description?: string
-    readonly caveat?: string
-    readonly primary: { readonly label: string; readonly unit: string }
-    readonly secondary?: { readonly label: string; readonly unit: string }
-    readonly data?: readonly string[]
-  }
   readonly sections: readonly {
     readonly label?: string
     readonly heading?: string
@@ -101,7 +79,7 @@ const NOT_SHOWN = ''
  * that Korean can never stand in for a missing translation.
  */
 export function withWords(article: JournalArticle, title: string, words: AnyNoteWords): JournalArticle {
-  const { hero, comparisonChart: chart } = article
+  const { hero } = article
   return {
     ...article,
     title,
@@ -110,15 +88,6 @@ export function withWords(article: JournalArticle, title: string, words: AnyNote
     period: words.period,
     background: article.background && { ...article.background, paragraphs: [...words.background] },
     hero: hero && { ...hero, alt: words.hero?.alt ?? NOT_SHOWN, caption: words.hero?.caption ?? NOT_SHOWN },
-    comparisonChart: chart && {
-      ...chart,
-      title: words.chart?.title ?? NOT_SHOWN,
-      description: words.chart?.description ?? NOT_SHOWN,
-      caveat: words.chart?.caveat,
-      primary: { ...chart.primary, ...words.chart?.primary },
-      secondary: chart.secondary && { ...chart.secondary, ...words.chart?.secondary },
-      data: chart.data.map((datum, index) => ({ ...datum, label: words.chart?.data?.[index] ?? NOT_SHOWN })),
-    },
     sections: article.sections.map((section, index) => {
       const { label, heading, paragraphs, points, callout } = words.sections[index]
       return {

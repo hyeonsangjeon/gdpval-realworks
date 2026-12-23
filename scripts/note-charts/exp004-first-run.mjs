@@ -53,6 +53,7 @@ export function readFirstRun({ run, date, columns, rows }, tasks, second) {
   must(tasks.every((task) => byTask.has(task.id)), 'a task is missing')
   const all = [...byTask.values()]
   must(all.every(({ ended, score, cause }) => (ended === 'success' && cause === null && Number.isInteger(score)) || (ended === 'error' && cause && score === null)), 'a task ended in no known way')
+  must(tasks.every((task) => task.given.length > 0 || byTask.get(task.id).cause !== 'wrong-guess'), 'a task without a file has a wrong guess about one')
   const of = (key) => (task) => byTask.get(task)[key]
   return Object.freeze({
     id: 'exp004-first', date, early: true, total: rows.length, success: all.filter((row) => row.ended === 'success').length, error: all.filter((row) => row.ended === 'error').length, again: all.filter((row) => row.again).length,

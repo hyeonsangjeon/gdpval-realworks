@@ -1,5 +1,5 @@
 import { max, sum } from 'd3-array'
-import { PHONE, SOFT, inkOn, paint, say, type ChartView, type LegendItem, type Mark, type Role } from '../view'
+import { PHONE, inkOn, paint, say, softOf, type ChartView, type LegendItem, type Mark, type Role } from '../view'
 import { Hatch, STRONG, TEXT, TICK, Words, nearestOf, percent, px, spread, textWidth, widestWord, wrap, type MarkText, type Part } from './parts'
 
 /*
@@ -23,7 +23,7 @@ import { Hatch, STRONG, TEXT, TICK, Words, nearestOf, percent, px, spread, textW
  *   of success is soft unless you say otherwise, because it is large.
  * - `lines: true` draws one line for each task. With `tasks` in the paths every
  *   line names its task, and the table has one row for each.
- * - Numbers stand on the bands of `numbersFrom` tasks or more (20). A path with
+ * - Numbers stand on the bands of 20 tasks or more. A path with
  *   a `name` prints that instead: '87 passed all three times'.
  * - The outer nodes are named beside their bar. `labels: 'ends'` is for columns
  *   of two nodes: the upper one is named over its column, the lower one under
@@ -34,8 +34,8 @@ import { Hatch, STRONG, TEXT, TICK, Words, nearestOf, percent, px, spread, textW
  * - The names beside the bars say what the colours mean. Where they do not, give a `legend`.
  */
 
-export interface FlowColumn { name: string; note?: string; nodes: readonly Part[] }
-export interface FlowPath {
+interface FlowColumn { name: string; note?: string; nodes: readonly Part[] }
+interface FlowPath {
   /** For each column the place of the node, counted from 0 at the top. */
   through: readonly number[]
   count: number
@@ -45,23 +45,22 @@ export interface FlowPath {
   /** The tasks of this path, as many as `count`. */
   tasks?: readonly number[]
 }
-export interface FlowPanel { name?: string; columns: readonly FlowColumn[]; paths: readonly FlowPath[]; steps?: readonly string[] }
+interface FlowPanel { name?: string; columns: readonly FlowColumn[]; paths: readonly FlowPath[]; steps?: readonly string[] }
 
 const BAR = 10
 /** Strong, but where two bands cross both are seen. */
 const STRENGTH = 0.75
+/** A band of fewer tasks has no room for its number. */
+const NUMBERS_FROM = 20
 
-export function flow({ panels, lines = false, numbersFrom = 20, labels = 'beside', legend, taskName = String, tall: bodyTall, mark, tableHead }: {
+export function flow({ panels, lines = false, labels = 'beside', legend, taskName = String, mark, tableHead }: {
   panels: readonly FlowPanel[]
   lines?: boolean
-  numbersFrom?: number
   labels?: 'beside' | 'ends'
   legend?: readonly LegendItem[]
   /** Needed when the paths have `tasks`. */
   taskName?: (task: number) => string
-  /** The height of the bars and the gaps between them. */
-  tall?: number
-  /** {count} {share} (of the first node) {from} {to} {through} (all nodes, with arrows) {name} {panel} {task} */
+  /** {count} {share} (of the first node) {from} {to} {through} (all nodes, with arrows) {columns} (the same, each with the name of its column) {name} {panel} {task} */
   mark: MarkText
   /** With several panels first the panel; then each column; then the tasks. With `tasks`: the task, then each column. */
   tableHead: readonly string[]
@@ -95,7 +94,7 @@ export function flow({ panels, lines = false, numbersFrom = 20, labels = 'beside
       const gap = labels === 'ends' ? 26 : middles ? 24 : phone ? 16 : 14
       const totals = panels.map((panel) => sum(panel.paths, (path) => path.count))
       const inColumn = max(panels.flatMap((panel) => panel.columns.map((column) => column.nodes.length))) ?? 1
-      const body = bodyTall ?? (lines ? Math.max(200, Math.min(320, (max(totals) ?? 0) * 5)) + gap * (inColumn - 1) : 270)
+      const body = lines ? Math.max(200, Math.min(320, (max(totals) ?? 0) * 5)) + gap * (inColumn - 1) : 270
       const unit = (body - gap * (inColumn - 1)) / (max(totals) ?? 1)
 
       // The room for the names of the outer nodes. It is the same in every panel, so that the bars of two panels under each other stand in line. A long name goes on in a second line.
@@ -167,7 +166,7 @@ export function flow({ panels, lines = false, numbersFrom = 20, labels = 'beside
         const c = Math.floor(panel.columns.length / 2)
         const found = paths.flatMap(({ path, ys, thick, steps, band, line, yAt }) => (lines ? Array.from({ length: path.count }, (_, k) => k) : [0]).map((k) => {
           const names = nodesOf(panel, path).map((node) => node.name)
-          const slots = { count: path.count, share: percent(path.count, sizes[p][0][path.through[0]]), from: names[0], to: names[last], through: names.join(' → '), name: path.name ?? '', panel: panel.name ?? '', task: lines && path.tasks ? taskName(path.tasks[k]) : '' }
+          const slots = { count: path.count, share: percent(path.count, sizes[p][0][path.through[0]]), from: names[0], to: names[last], through: names.join(' → '), columns: names.map((name, column) => `${panel.columns[column].name}: ${name}`).join(' → '), name: path.name ?? '', panel: panel.name ?? '', task: lines && path.tasks ? taskName(path.tasks[k]) : '' }
           const own = lines ? unit : thick
           const up = lines ? k * unit : 0
           return {
@@ -202,14 +201,14 @@ export function flow({ panels, lines = false, numbersFrom = 20, labels = 'beside
                 )
               })}
               {order.map(({ path, index, s, soft, role, band, line }) => {
-                const opacity = role === 'context' ? (lines ? 0.5 : 0.35) : soft ? SOFT : lines ? 1 : STRENGTH
+                const opacity = role === 'context' ? (lines ? 0.5 : 0.35) : soft ? softOf(role) : lines ? 1 : STRENGTH
                 const key = `${index}:${s}`
                 if (lines) return <path key={key} d={Array.from({ length: path.count }, (_, k) => line(s, (k + 0.5) * unit)).join('')} fill="none" stroke={paint(role)} strokeOpacity={opacity} strokeWidth={px(unit * 0.8)} {...(s === 0 ? { 'data-count': path.count } : {})} />
                 const d = band(s)
                 return <g key={key} {...(s === 0 ? { 'data-count': path.count } : {})}><path d={d} fill={paint(role)} fillOpacity={opacity} /><Hatch d={d} role={role} /></g>
               })}
               {!lines && paths.map(({ path, index, ys, thick, role }) => {
-                const words = path.name ? wrap(path.name, step - BAR - 16, STRONG, true) : path.count >= numbersFrom ? [String(path.count)] : []
+                const words = path.name ? wrap(path.name, step - BAR - 16, STRONG, true) : path.count >= NUMBERS_FROM ? [String(path.count)] : []
                 if (!words.length) return null
                 const fits = words.length * 15 <= thick + 1
                 const [x, first] = [xs[0] + BAR + 8, ys[0] + thick / 2 + 4.5 - (words.length - 1) * 7.5]

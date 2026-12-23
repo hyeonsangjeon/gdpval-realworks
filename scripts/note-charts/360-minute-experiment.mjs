@@ -38,22 +38,24 @@ export const charts = {
     }
   },
 
-  'runtime-time-per-task-by-industry': async ({ tasks, table, note }) => {
-    const [{ row }, runtime] = [await table('exp026'), await note('runtime')]
+  'runtime-time-per-task-by-industry': async ({ tasks, table, note, facts }) => {
+    const [{ row }, runtime, { longest_attempt_of_july: earlier }] = [await table('exp026'), await note('runtime'), await facts(FACTS)]
     const all = tasks().map(({ index, id, sector }) => ({ index, sector, ...row(id) }))
     const rows = Object.keys(INDUSTRIES).map((sector) => {
       const own = all.filter((task) => task.sector === sector)
       // With three digits, because the page still rounds them to whole seconds: 64.487 is 64, and 64.5 would be 65.
-      return { sector, middle: round(median(own, (task) => task.seconds), 3), average: round(mean(own, (task) => task.seconds), 3), values: own.map((task) => [task.index, round(task.seconds)]) }
+      return { sector, middle: round(median(own, (task) => task.seconds), 3), average: round(mean(own, (task) => task.seconds), 3), values: own.map((task) => [task.index, round(task.seconds, 3)]) }
     })
     const longest = all.reduce((most, task) => (task.seconds > most.seconds ? task : most))
     must(longest.sector === 'information' && rows.every((line) => line.average <= rows[0].average), 'the longest task or the longest average is not in Information')
+    must(earlier.seconds > longest.seconds && earlier.seconds < runtime.current_policy.step_timeout_headroom_minutes * 60, 'no attempt of July was longer than those in the report, or one was longer than the time to spare')
     const others = all.filter((task) => task.sector === 'information' && task !== longest)
     const within = (minutes) => all.filter((task) => task.seconds <= minutes * 60).length
     return {
       numbers: {
         run: 'exp026', month: '--07', tasks: all.length, quick: within(3), quickMinutes: 3, slow: all.length - within(5), slowMinutes: 5,
         minutes: Math.floor(longest.seconds / 60), seconds: Math.round(longest.seconds % 60), spare: runtime.current_policy.step_timeout_headroom_minutes,
+        earlier: Math.round(earlier.seconds / 60),
         average: Math.round(rows[0].average), without: Math.round(mean(others, (task) => task.seconds)), fewest: Math.min(...rows.map((line) => line.values.length)), most: Math.max(...rows.map((line) => line.values.length)),
       },
       // How each task was recorded in the end, by its place in the list: the place in ENDS.

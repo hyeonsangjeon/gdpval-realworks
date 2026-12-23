@@ -1,6 +1,7 @@
 /** What every chart of the notes says: its buttons, its states, and the names of causes, industries and jobs. */
 export const chart = {
   asTable: '표로 보기',
+  asDrawing: '그림으로 보기',
   source: '자료',
   report: (experiment: string) => `${experiment} 보고서`,
   grade: (experiment: string) => `${experiment} 채점 결과`,
@@ -12,6 +13,8 @@ export const chart = {
   records: { 'september-errors': '9월 실험의 오류 기록', 'listening-test': '듣는 모델 시험 기록' },
   /** Said once to a screen reader when the drawing gets the focus. */
   keys: '그림. 화살표 키로 하나씩 볼 수 있습니다.',
+  /** Under the cells of 44 jobs where a phone has no room for their names. */
+  tapForJob: '칸을 누르면 어느 직업의 과제인지 나옵니다.',
   /** The head of a table's first column when its rows are tasks, and of a column that counts them. */
   task: '과제',
   tasks: '과제 수',
@@ -31,21 +34,23 @@ export const chart = {
   /**
    * How a task ended. `failed` is what the runs from May 17 on wrote down.
    * Before that a low score stayed a success, so there it is `low`: no chart
-   * may say that such a task failed a check. `stuck` is an error or a low score
-   * together, `stopped` is an error alone.
+   * may say that such a task failed a check.
    */
-  states: { success: '성공', failed: '점검 탈락', low: '스스로 5점 미만', error: '오류', none: '점수 없음', stuck: '막힘', stopped: '멈춤' },
+  states: { success: '성공', failed: '점검 탈락', low: '스스로 5점 미만', error: '오류' },
   /** The value in the middle when all are put in order. */
   middle: '가운데 값',
+  /** The same as the key to it in a legend, where there is room to say what it is. */
+  middleKey: '가운데 값(크기순으로 놓았을 때 한가운데)',
   average: '평균',
 
-  /** Why a task stopped: the codes of scripts/note-charts/causes.mjs. `causesShort` is for a legend or a phone. */
+  /** Why a task stopped: the codes of scripts/note-charts/causes.mjs. */
   causes: {
     'wrong-guess': '모델이 파일 안을 잘못 짐작함',
     'code-cut': '코드가 중간에서 잘림',
     confidence: '답 끝에 적을 자신감 숫자가 코드에 섞임',
     libreoffice: '서버에 LibreOffice가 없음',
-    moviepy: '설치한 MoviePy의 판이 맞지 않음',
+    moviepy: '설치한 MoviePy의 버전이 맞지 않음',
+    output: '코드가 출력한 글을 우리 프로그램이 읽지 못함',
     memory: '메모리가 모자람',
     'no-file': '코드나 파일이 나오지 않음',
     pages: '페이지 수 검사에 걸림',
@@ -54,22 +59,6 @@ export const chart = {
     connection: '답이 끝나기 전에 연결이 끊김',
     filtered: '내용 필터에 걸림',
     'too-long': '답이 우리가 정한 길이를 넘음',
-    other: '그 밖의 오류',
-  },
-  causesShort: {
-    'wrong-guess': '파일을 잘못 짐작함',
-    'code-cut': '코드가 잘림',
-    confidence: '자신감 숫자가 섞임',
-    libreoffice: 'LibreOffice가 없음',
-    moviepy: 'MoviePy 판이 다름',
-    memory: '메모리가 모자람',
-    'no-file': '코드나 파일이 없음',
-    pages: '페이지 수에 걸림',
-    decoding: '글로 읽지 못함',
-    refused: '요청이 거절됨',
-    connection: '연결이 끊김',
-    filtered: '필터에 걸림',
-    'too-long': '답이 너무 김',
     other: '그 밖의 오류',
   },
 
@@ -84,17 +73,6 @@ export const chart = {
     manufacturing: '제조업',
     health: '의료·사회복지',
     government: '공공 행정',
-  },
-  sectorsShort: {
-    information: '정보',
-    professional: '전문·기술',
-    finance: '금융·보험',
-    'real-estate': '부동산',
-    wholesale: '도매',
-    retail: '소매',
-    manufacturing: '제조',
-    health: '의료·복지',
-    government: '공공',
   },
   /** The 44 jobs, five tasks each. */
   jobs: {

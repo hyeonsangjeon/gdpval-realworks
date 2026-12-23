@@ -10,7 +10,8 @@ import test from 'node:test'
 import { ROOT, inOrder } from '../aggregate-note-charts.mjs'
 import { CAUSES, OUR_SIDE, UNSORTED, causeOf, serviceCauseOf } from '../note-charts/causes.mjs'
 import { FIRST_RUN_FILE, extractFirstRun } from '../note-charts/exp004-first-run.mjs'
-import { CHECKED_RUNS, byDate, loadSources } from '../note-charts/sources.mjs'
+import { CHECKED_RUNS, HEADLINE_GRADES, byDate, loadSources } from '../note-charts/sources.mjs'
+import { OFFICIAL_GRADE_IDS } from '../../src/lib/officialExperimentScope.js'
 import { readRepoFile } from './note-text.mjs'
 
 const sources = await loadSources(ROOT)
@@ -65,23 +66,25 @@ test('the same error has the same cause in every chart', async () => {
   assert.equal(errors.length, 242)
   assert.deepEqual(tally(errors.map((error) => error.model)), { 'gpt-5.2-chat': 144, 'gpt-5.4-mini': 57, 'gpt-5.4': 41 })
   const counted = tally(errors.map((error) => error.cause))
-  assert.deepEqual(counted, { 'wrong-guess': 108, 'code-cut': 33, confidence: 12, libreoffice: 7, moviepy: 5, memory: 4, 'no-file': 2, pages: 1, decoding: 2, other: 68 })
+  assert.deepEqual(counted, { 'wrong-guess': 120, 'code-cut': 33, confidence: 12, libreoffice: 7, moviepy: 5, output: 1, memory: 4, 'no-file': 2, pages: 1, decoding: 1, other: 56 })
   const sum = (kinds) => kinds.reduce((total, kind) => total + (counted[kind] ?? 0), 0)
-  assert.deepEqual([sum(OUR_SIDE), sum(UNSORTED)], [57, 71])
+  assert.deepEqual([sum(OUR_SIDE), sum(UNSORTED)], [58, 58])
+  // Nobody can guess wrong about a file where the task came without one.
+  assert.ok(errors.filter((error) => error.cause === 'wrong-guess').every((error) => tasks().find((task) => task.id === error.task).given.length > 0))
   assert.deepEqual(new Set(errors.filter((error) => error.cause === 'code-cut').map((error) => error.task)), new Set(['854f3814', '7de33b48', '4122f866']))
 
   // The nine runs up to March 5, as the sandbox note counts them.
   const spring = errors.filter((error) => error.id < 'exp012')
   assert.deepEqual([spring.length, new Set(spring.map((error) => error.task)).size], [107, 43])
-  assert.deepEqual(['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009', 'exp011', 'exp010'].map((id) => spring.filter((error) => error.id === id && error.cause === 'wrong-guess').length), [6, 9, 8, 10, 6, 4, 8, 8, 0])
+  assert.deepEqual(['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009', 'exp011', 'exp010'].map((id) => spring.filter((error) => error.id === id && error.cause === 'wrong-guess').length), [6, 9, 9, 12, 7, 4, 8, 8, 0])
   const guessed = new Set(spring.filter((error) => error.cause === 'wrong-guess').map((error) => error.task))
-  assert.equal(guessed.size, 18)
+  assert.equal(guessed.size, 20)
   assert.ok(tasks().filter((task) => guessed.has(task.id)).every((task) => task.given.includes('xlsx')), 'a wrong guess without an Excel file')
 
   // The four tasks that have to hand in a finished video, from exp011 on.
   const video = ['c94452e4', '75401f7c', 'a941b6d8', 'e222075d']
   const stuck = (await Promise.all(['exp011', 'exp012', ...CHECKED_RUNS.filter((id) => id > 'exp012'), 'exp027'].map(async (id) => { const cause = await causes(id); return video.map(cause) }))).flat().filter(Boolean)
-  assert.deepEqual(tally(stuck), { moviepy: 6, memory: 4, decoding: 3, other: 2 })
+  assert.deepEqual(tally(stuck), { moviepy: 6, memory: 4, decoding: 2, output: 1, other: 2 })
 
   // September: the service, not the code.
   const september = await causes('exp035')
@@ -93,6 +96,9 @@ test('the same error has the same cause in every chart', async () => {
 test('a cause is a code: nothing of the text it was read from is left', () => {
   assert.equal(causeOf('0112fc9b', "Traceback\n  File \"/work/solution.py\"\nKeyError: 'Region'"), 'wrong-guess')
   assert.equal(causeOf('0112fc9b', "Traceback\nAttributeError: 'MergedCell' object attribute 'value' is read-only"), 'other')
+  // What the code looked for in a file and did not find, however the error says it; and the same words where there was no file.
+  for (const line of ['StopIteration', 'IndexError: index 0 is out of bounds for axis 0 with size 0', 'ValueError: Length mismatch: Expected axis has 6 elements, new values have 5 elements', 'ValueError: No revenue rows found in tour manager sheet.', "ValueError: Missing data for: ['A']", 'ValueError: Cannot parse quantity range from: Quantity Range', "ValueError: Expected quarter sequence ['Q1'], found []"]) assert.deepEqual([causeOf('0112fc9b', line), causeOf('0112fc9b', line, false)], ['wrong-guess', 'other'], line)
+  assert.equal(causeOf('0112fc9b', "Execution error: 'utf-8' codec can't decode byte 0xa9 in position 1: invalid start byte"), 'output')
   // Only the line that names the error counts, not the code around it.
   assert.equal(causeOf('0112fc9b', "    raise KeyError(name)\nTypeError: unhashable type: 'StyleProxy'"), 'other')
   assert.equal(causeOf('854f3814', 'SyntaxError: unterminated triple-quoted string literal (detected at line 16)'), 'code-cut')
@@ -128,8 +134,8 @@ test('the notes of the self-check leave as codes', async () => {
   const failed = ids.filter((task) => july.recorded(task) === 'failed')
   assert.deepEqual([won.filter(notes.unconfirmed).length, won.filter((task) => notes.count(task) > 0 && !notes.unconfirmed(task)).length, won.filter((task) => notes.count(task) === 0).length], [128, 66, 6])
   assert.deepEqual(won.filter((task) => notes.count(task) === 0).sort(), ['0fad6023', '403b9234', '41f6ef59', '9a0d8d36', '9e8607e7', 'dfb4e0cd'])
-  assert.deepEqual([failed.filter(notes.internet).length, won.filter(notes.internet).length], [10, 23])
-  assert.deepEqual([5, 6, 7].map((score) => won.filter((task) => july.score(task) === score && notes.internet(task)).length), [9, 10, 4])
+  assert.deepEqual([failed.filter(notes.internet).length, won.filter(notes.internet).length], [10, 27])
+  assert.deepEqual([5, 6, 7, 8, 9].map((score) => won.filter((task) => july.score(task) === score && notes.internet(task)).length), [12, 10, 4, 0, 1])
   assert.equal(ids.filter((task) => notes.count(task) === null).length, july.error)
   const may = await ask().selfCheck('exp025')
   assert.throws(() => may.internet('8079e27d'), /only checked against exp026/)
@@ -189,9 +195,11 @@ test('nothing a chart can ask for changes when a new grade is published, and an 
   }
   // Only the three headline grades and the one second grade have a name here. A run of September or later that is still being graded has none.
   for (const id of ['exp036', 'exp052', 'exp053', 'exp054']) {
-    assert.throws(() => ask().grade(id), /0 headline grades/, id)
+    assert.throws(() => ask().grade(id), /no headline grade/, id)
     assert.throws(() => ask().secondGrade(id), /no second grade/, id)
   }
+  // If one of them is no longer the official grade of its run, the texts that rest on it have to be read again.
+  assert.ok(Object.values(HEADLINE_GRADES).every((id) => OFFICIAL_GRADE_IDS.has(id)))
   const reader = await readRepoFile('scripts/note-charts/sources.mjs')
   assert.doesNotMatch(reader, /readdir|glob\(|\.at\(-1\)|latest/, 'a reader walks a folder or takes the newest')
 })

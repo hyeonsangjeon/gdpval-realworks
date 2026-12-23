@@ -19,13 +19,13 @@ import { Lines, STRONG, STRONG_TICK, TEXT, TICK, spatially, textWidth, wrap, typ
  * On a wide screen the name of a job stands beside its cells; where one of the
  * names would take more than two lines, all of them are the `short` ones. On a
  * phone there is no room for 44 names: the blocks stay three by three, and a
- * cell says which job it belongs to when it is pointed at. The table has all of them.
+ * cell says which job it belongs to when it is pointed at. `hint` stands under
+ * them there and says so. The table has all of them.
  *
  * A cell is drawn as its `state` says, also as a step of the ramp (`amount`) for
- * "how often". Its `text`, such as a score, is printed in it, or with `numbers:
- * false` only said by the mark and in the table.
+ * "how often". Its `text`, such as a score, is printed in it.
  */
-export function jobCells({ groups, states, numbers = true, rings = [], legendTitle, taskName, mark, slots, tableHead }: {
+export function jobCells({ groups, states, rings = [], legendTitle, hint, taskName, mark, slots, tableHead }: {
   groups: readonly {
     name: string
     jobs: readonly {
@@ -38,12 +38,12 @@ export function jobCells({ groups, states, numbers = true, rings = [], legendTit
     }[]
   }[]
   states: readonly State[]
-  /** Whether the texts are printed in the cells. */
-  numbers?: boolean
   /** Tasks with a frame around their cell. */
   rings?: readonly number[]
   /** What the states are about: 'Times stuck in 19 experiments'. */
   legendTitle?: string
+  /** Under the cells where the jobs have no names. */
+  hint: string
   taskName?: (task: number) => string
   /** {job} {group} {state}, {text}: its text, or the name of its state where it has none, {all}: that of the five cells, {task}, and what `slots` gives */
   mark: MarkText
@@ -100,12 +100,14 @@ export function jobCells({ groups, states, numbers = true, rings = [], legendTit
         }
         y += named ? 12 : 14
       }
+      const below = named ? [] : wrap(hint, width, TICK)
+      below.forEach((text, line) => texts.push({ x: 0, y: y + 8 + line * 14, text, className: TICK }))
 
       /** The text in a cell, in what can be read on its colour. */
       const print = (state: State) => ('amount' in state ? { className: `text-[11px] font-semibold chart-amount-${state.amount}` }
         : strengthOf(state) === 1 && state.role !== 'none' ? { fill: inkOn(state.role), className: 'text-[11px] font-semibold' } : { className: STRONG_TICK })
       return {
-        height: Math.ceil(y - (named ? 12 : 14) + 3),
+        height: Math.ceil(named ? y - 9 : y + below.length * 14),
         marks: spatially(cells.map(({ box, group, job, cell }) => {
           const { name, cells: all } = groups[group].jobs[job]
           const own = { job: name, group: groups[group].name, state: states[cell.state].name, text: saying(cell), all: all.map(saying).join(' · '), task: taskName?.(cell.task) ?? '', ...slots?.(cell.task, group) }
@@ -119,8 +121,8 @@ export function jobCells({ groups, states, numbers = true, rings = [], legendTit
               const own = cells.filter(({ cell }) => cell.state === index)
               return (
                 <g key={index} data-state={index} data-count={own.length}>
-                  <Boxes state={state} boxes={own.map(({ box }) => box)} numbered={numbers} />
-                  {numbers && !['cross', 'crossed'].includes(lookOf(state)) && own.map(({ box, cell }) => cell.text && size >= textWidth(cell.text, TICK) && <text key={cell.task} data-inside x={box.x + box.w / 2} y={box.y + box.h / 2 + 4} textAnchor="middle" {...print(state)}>{cell.text}</text>)}
+                  <Boxes state={state} boxes={own.map(({ box }) => box)} numbered />
+                  {!['cross', 'crossed'].includes(lookOf(state)) && own.map(({ box, cell }) => cell.text && size >= textWidth(cell.text, TICK) && <text key={cell.task} data-inside x={box.x + box.w / 2} y={box.y + box.h / 2 + 4} textAnchor="middle" {...print(state)}>{cell.text}</text>)}
                 </g>
               )
             })}

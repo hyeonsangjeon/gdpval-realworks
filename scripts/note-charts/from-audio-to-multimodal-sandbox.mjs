@@ -1,4 +1,4 @@
-/** The charts of the note on sound and video. `a` is what a chart is about, `b` is video. */
+/** The charts of the note on sound and video. `a` is sound, `b` is video, and `c` a kind of file our program used to throw away. */
 import { mean } from 'd3-array'
 import { PASS_MARK, byDate, must } from './sources.mjs'
 
@@ -64,7 +64,7 @@ export const charts = {
   },
 
   'perception-dropped-files': async ({ run, tasks, facts, settings }) => {
-    const { kept, asks } = await facts(NOTE)
+    const { kept, asks, lost } = await facts(NOTE)
     const [before, after] = [['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009'], [TOOLS, 'exp017', 'exp018', 'exp019', 'exp020']].map((ids) => ids.map(run))
     const all = [...before, ...after]
     must(all.every((one) => one.model === all[0].model && one.place === 'subprocess' && one.total === tasks().length), 'the runs differ in model, place or size')
@@ -83,9 +83,11 @@ export const charts = {
     must(top.every((id) => nine.includes(id)) && [...top].sort().join() === [...alone].sort().join(), 'the three that rose most are others')
     const riseOf = (id) => { const change = changes.find((one) => one.id === id); return change.to - change.from }
     const film = nine.filter((id) => asks.value[id] === 'mp4')
+    must(lost.runs.every((id) => before.some((one) => one.id === id)) && [...top].sort().join() === Object.keys(lost.value).sort().join(), 'the record of the lost files is of other runs or other tasks')
     return {
       numbers: {
-        tools: TOOLS, kinds: kept.value.length, model: all[0].model, before: before.length, after: after.length, tasks: changes.length, nine: nine.length, others: changes.length - nine.length,
+        tools: TOOLS, kinds: kept.value.length, model: all[0].model, before: before.length, after: after.length, tasks: changes.length, nine: nine.length, others: changes.length - nine.length, left: tasks().length - changes.length,
+        recorded: lost.runs.length, yamlLost: lost.value['2c249e0f'], bassLost: lost.value['4b894ae3'], saxLost: lost.value['ff85ee58'],
         top: top.length, least: round(riseOf(top[2]), 1), highest: round(riseOf(top[0]), 1), film: film.length, short: SHORT, long: LONG, filmMost: round(Math.max(...film.map(riseOf)), 1), listened: count(listened, Boolean),
         near: 1, within: count(changes, (change) => Math.abs(change.to - change.from) <= 1), fourth: round([...changes].map((change) => change.to - change.from).sort((a, b) => b - a)[3], 1),
       },
@@ -114,10 +116,14 @@ export const charts = {
     const why = (await Promise.all(runs.map(async (one, column) => { const of = await causes(one.id); return groups[0].flatMap((row) => (row.cells[column] === null ? [of(row.id)] : [])) }))).flat()
     const [film, audio, documents] = groups
     must(film.length === 4 && audio.length === 3, 'other tasks hand in video or sound')
-    must(runs.every((_, column) => count(film, (row) => passed(row.cells[column] === -1 ? null : row.cells[column])) * 2 <= film.length), 'more than half of the video tasks passed in one run')
+    must(runs.every((_, column) => film.every((row) => row.cells[column] !== -1)), 'a run had not all of the video tasks')
+    /** How many of the video tasks stopped or scored too low in the run in which the fewest did. */
+    const fewest = Math.min(...runs.map((_, column) => count(film, (row) => !passed(row.cells[column]))))
+    const inSandbox = runs.filter((one) => one.place === 'sandbox')
+    must(inSandbox.length === 1 && runs.every((one) => ['sandbox', 'subprocess'].includes(one.place)), 'the runs ran in other places than the text says')
     return {
       numbers: {
-        tools: TOOLS, last: `--${runs.at(-1).date.slice(5, 7)}`, runs: runs.length, tasks: own.length, pass: PASS_MARK, film: film.length, short: SHORT, long: LONG,
+        tools: TOOLS, last: `--${runs.at(-1).date.slice(5, 7)}`, runs: runs.length, tasks: own.length, pass: PASS_MARK, film: film.length, fewest, server: runs.length - 1, sandboxRun: inSandbox[0].id, short: SHORT, long: LONG,
         filmPassed: sum(film, 'passed'), filmTries: sum(film, 'tries'), audioPassed: sum(audio, 'passed'), audioTries: sum(audio, 'tries'), documentsPassed: sum(documents, 'passed'), documentsTries: sum(documents, 'tries'),
         stopped: why.length, moviepy: count(why, (cause) => cause === 'moviepy'), memory: count(why, (cause) => cause === 'memory'),
       },

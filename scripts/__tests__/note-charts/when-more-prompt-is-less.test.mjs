@@ -76,6 +76,8 @@ test('prompt-instruction-text: every word of the three instructions, as the runs
   assert.deepEqual([numbers.libreoffice, numbers.confidence, numbers.others], [words(1, 'libreoffice'), words(1, 'confidence'), words(1, 'rules') + words(1, 'checks')])
   assert.equal(numbers.asked, words(1, 'libreoffice') + words(1, 'confidence'))
   assert.ok(Math.abs((100 * numbers.asked) / numbers.long - numbers.share) <= 0.5)
+  // "Include 21 dashes and other signs": pieces of the long text in which no letter and no digit stands.
+  assert.deepEqual([numbers.marks, count(wordsIn(texts[1]), (word) => !/[A-Za-z0-9]/.test(word))], [21, 21])
   // "The 108 words of the short instructions are all in the long ones too", and in the revised ones.
   for (const page of [1, 2]) assert.ok(paragraphs[0].every((paragraph) => paragraphs[page].includes(paragraph)))
   // Only the second check was changed, and the drawing frames that one.
@@ -95,12 +97,13 @@ test('prompt-instruction-text: every word of the three instructions, as the runs
   // "The standard guidance our program added to all three experiments": the same file each time, and the same few lines before the task.
   assert.equal(new Set(['8b47573e', '83d206db', '6c97ffac'].map((commit) => gitShow(commit, 'batch-runner/prompts/subprocess_occupation_codegen.yaml'))).size, 1)
   assert.equal(new Set(settings.map(({ condition_a: { prompt } }) => JSON.stringify({ ...prompt, suffix: null }))).size, 1)
-  // "The ones that later stop tasks": a program or a confidence number stopped some in every run with these instructions.
+  // "Went on to stop a number of tasks": a program or a confidence number stopped some in every run with these instructions.
   for (const run of NAMES.slice(1)) assert.ok([...failedInTheEnd(run).values()].some((error) => ['libreoffice', 'confidence'].includes(causeOf(error))), run)
 })
 
 test('prompt-same-tasks-twice: who got better and who got worse, from the results of each run', () => {
   const { numbers, data } = built['prompt-same-tasks-twice']
+  assert.deepEqual([numbers.better, numbers.worse, numbers.firstBetter, numbers.firstWorse, numbers.secondBetter, numbers.secondWorse, numbers.revisedBetter, numbers.revisedWorse], data.pairs.flatMap((pair) => [pair.better.length, pair.worse.length]))
   const pairs = [['exp004-first', 'exp004'], ['exp003', 'exp004-first'], ['exp003', 'exp004'], ['exp003', 'exp005']]
   const lines = []
   pairs.forEach(([one, other], index) => {
@@ -115,7 +118,7 @@ test('prompt-same-tasks-twice: who got better and who got worse, from the result
   assert.equal(sha256(lines.sort()), 'a7e21aa584b46e0c0d5c444fd3970376076fcc7accc153ccbc0941a92927c3cb')
   assert.deepEqual(data.pairs.map((pair) => [pair.better.length, pair.worse.length]), [[28, 32], [19, 50], [10, 45], [10, 32]])
   assert.equal(numbers.changed, numbers.better + numbers.worse)
-  // "Far more got worse only when the instructions changed": about even in the first pair, more than twice as many in each of the others.
+  // "When the instructions changed, far more tasks got worse than better": about even in the first pair, more than twice as many in each of the others.
   const [same, ...changed] = data.pairs.map((pair) => pair.worse.length / pair.better.length)
   assert.ok(same < 1.2 && changed.every((share) => share > 2.5))
   // Even odds would give the first pair often (p = 0.70) and the others almost never.
@@ -128,8 +131,9 @@ test('prompt-same-tasks-twice: who got better and who got worse, from the result
   assert.deepEqual({ ...first, execution: null }, { ...second, execution: null })
 })
 
-test('prompt-pdf-tasks: the first failures of the tasks due as a PDF, and what the server had', async () => {
+test('prompt-pdf-tasks: the first failures of the tasks an expert answered with a PDF, and what the server had', async () => {
   const { numbers, data } = built['prompt-pdf-tasks']
+  assert.deepEqual([numbers.pdfShort, numbers.pdfFirst, numbers.pdfSecond, numbers.pdfRevised, numbers.restShort, numbers.restFirst, numbers.restSecond, numbers.restRevised], [...data.pdf.failed, ...data.rest.failed])
   const isPdf = new Set(catalog.filter((task) => task.deliverable_file_extensions.some((extension) => extension.toLowerCase() === '.pdf')).map((task) => task.task_id))
   const unknown = new Set(catalog.filter((task) => task.deliverable_file_extensions.length === 0).map((task) => task.task_id))
   assert.deepEqual([numbers.pdf, numbers.rest, numbers.known, numbers.unknown], [isPdf.size, 220 - isPdf.size, 220 - isPdf.size - unknown.size, unknown.size])
@@ -140,7 +144,15 @@ test('prompt-pdf-tasks: the first failures of the tasks due as a PDF, and what t
   assert.deepEqual(data.known, data.rest.failed.map((all, run) => all - data.unknown[run]))
   for (const { tasks, failed: counts, share } of [data.pdf, data.rest]) counts.forEach((own, run) => assert.ok(Math.abs((100 * own) / tasks - share[run]) <= 0.05))
   assert.equal(sha256(NAMES.flatMap((run) => [...failedFirst(run)].map((task) => `${run} ${task} ${isPdf.has(task) ? 'pdf' : 'rest'}`)).sort()), '1caa8ed9995534d761677db1aeb9ceda0069b1d76ef0722bcd1518856641e5da')
-  // "In both runs about 70% of the extra first-try failures were PDF tasks": 22 of 31, and 24 of 35.
+  // "12 of the 35 without an expert answer ask for a PDF in the task itself". The texts are not in the repository, but the public rubric is, and it wants a PDF of each of them.
+  const { asks_for_pdf: also } = YAML.parse(await readRepoFile(`data/notes/charts/${SLUG}.yaml`))
+  assert.deepEqual([numbers.alsoPdf, new Set(also.value).size], [12, 12])
+  const { tasks: graded } = JSON.parse(await readRepoFile('data/grades/exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4__rubric_v2_tools.json'))
+  for (const id of also.value) {
+    const task = graded.find((one) => one.task_id.startsWith(id))
+    assert.ok(unknown.has(task.task_id) && task.items.some(({ criterion }) => /\b(?:deliver|provide|submi|create|format|presentation|exactly one|single)[^.]*\bPDF\b/i.test(criterion)), id)
+  }
+  // "In both runs about 70% of the extra first-try failures came from these tasks": 22 of 31, and 24 of 35.
   for (const run of [1, 2]) {
     const share = (100 * (data.pdf.failed[run] - data.pdf.failed[0])) / (failedFirst(NAMES[run]).size - failedFirst('exp003').size)
     assert.ok(Math.abs(share - numbers.about) < 2, share)
@@ -184,6 +196,8 @@ test('prompt-failed-tasks: which tasks failed for good, when and why', () => {
   assert.deepEqual([numbers.stopped, numbers.onlyThen], [count(rows, byInstructions), count(rows, (row) => byInstructions(row) && times(row) === 1)])
   assert.ok(numbers.onlyThen > numbers.stopped * 0.8, '"most" of them')
   assert.deepEqual(data.rows.map((own) => count(own, Boolean)), NAMES.map((run) => failedInTheEnd(run).size))
+  // How many stopped at something the instructions asked for, and how many at something else.
+  assert.deepEqual(data.rows.map((own) => [count(own, (cell) => ['libreoffice', 'confidence', 'pages'].includes(CODES[cell])), count(own, (cell) => CODES[cell] === 'other')]), [[0, 9], [16, 13], [9, 11], [8, 13]])
   // The short instructions asked for none of it, and nothing of this kind stopped a task there.
   assert.ok(data.rows[0].every((cell) => cell === 0 || CODES[cell] === 'other'))
   // "Most of the 17 repeated other errors": in most of them they are more than half of what went wrong, and most of those errors look for a column that is not there.
@@ -303,6 +317,18 @@ test('prompt-length: length and first failures of every run with this model on o
   assert.deepEqual([later.execution.install_libreoffice, later.execution.tokens.code_generation], [true, 16384])
   const deletes = (commit) => /re\.sub\(\s*r'\^\\s\*CONFIDENCE/.test(gitShow(commit, 'batch-runner/core/subprocess_runner.py'))
   assert.deepEqual([deletes('8c09a688'), deletes('5c7e9e3a'), deletes(commits.exp017)], [false, true, true])
+  // "Since March 3 the guidance has held the 38 words that ask for a confidence number": the change of that day put them there, and until then the instructions had them.
+  const { moved } = YAML.parse(await readRepoFile(`data/notes/charts/${SLUG}.yaml`))
+  const [guidance, before] = [moved.commit, `${moved.commit}~1`].map((commit) => gitShow(commit, moved.file))
+  const added = guidance.split('\n').filter((line) => !before.split('\n').includes(line))
+  assert.deepEqual([moved.words, numbers.movedWords, wordsIn(guidance).length - wordsIn(before).length, wordsIn(added.join(' ')).length], [38, 38, 38, 38])
+  assert.match(added.join(' '), /CONFIDENCE\[XX\]/)
+  assert.deepEqual([numbers.moved, moved.date], ['2026-03-03', '2026-03-03'])
+  for (const row of data.rows) {
+    const asks = /CONFIDENCE\[/.test(suffixOf(settingsAt(commits[row.id], names[row.id])))
+    assert.equal(asks, ['exp004', 'exp005', 'exp006', 'exp007'].includes(row.id), row.id)
+    if (row.date > moved.date || row.id === 'exp008') assert.equal(gitShow(commits[row.id], moved.file), guidance, row.id)
+  }
   // From exp017 to exp020 nothing in the instructions changed, so they are one dot after another at one length.
   assert.equal(new Set(['exp017', 'exp018', 'exp019', 'exp020'].map((id) => suffixOf(settingsAt(commits[id], names[id])))).size, 1)
 })

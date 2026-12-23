@@ -3,7 +3,7 @@
 //   1. Which language a reader gets: the address, then what they picked before,
 //      then the browser.
 //   2. Both languages have the same notes: sections, paragraphs, points,
-//      citations and their order, sources and links, experiments, chart values.
+//      citations and their order, sources and links, experiments.
 //   3. Every text has the same numbers as its twin, and a number that comes from
 //      the data in Korean comes from the data in English.
 //   4. Somebody has read each text next to its twin since either of them changed.
@@ -64,7 +64,7 @@ const SAME_IN_BOTH = new Set([
 const SAMPLES = {
   intro: [{ notes: 41, questions: 42, events: 43 }],
   experiments: ['exp013~exp024'],
-  dates: ['2026-07-15', '2026-12-22'],
+  dates: ['2026-07-15', '2026-12-24'],
 }
 
 /**
@@ -112,7 +112,7 @@ function allPairs({ noteText: { ko, en }, benchmarks, wholeNote }) {
   return pairs
 }
 
-test('both languages have the same notes: structure, citations, sources, links, experiments and chart values', async () => {
+test('both languages have the same notes: structure, citations, sources, links and experiments', async () => {
   const notes = await loadNotes()
   const { validateJournalCitations } = await importSource('src/lib/journalCitations.ts')
   const pairs = allPairs(notes) // Fails where anything but the words differs.
@@ -128,10 +128,6 @@ test('both languages have the same notes: structure, citations, sources, links, 
     assert.deepEqual(english.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]), korean.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]))
     assert.deepEqual(english.evidence.map(({ id, href, source }) => [id, href, source]), korean.evidence.map(({ id, href, source }) => [id, href, source]))
     assert.equal(validateJournalCitations(english, english.sections), null)
-    if (korean.comparisonChart) {
-      assert.ok(korean.comparisonChart.data.length > 0)
-      assert.deepEqual(english.comparisonChart.data.map(({ primary, secondary }) => [primary, secondary]), korean.comparisonChart.data.map(({ primary, secondary }) => [primary, secondary]))
-    }
   }
 
   // And it does fail where something differs.
@@ -179,8 +175,7 @@ test('every English text is a whole, finished text', async () => {
     assert.doesNotMatch(english, HANGUL, place)
     assert.doesNotMatch(english, /\bundefined\b|\bNaN\b|\[object |\bTODO\b|\bTBD\b|\bto come:/, place)
     assert.equal(english, english.trim(), `${place} starts or ends with a space`)
-    // The unit of a count is a word of its own in Korean only: 50개, but 50.
-    if (korean.trim() && !place.endsWith('.unit')) assert.ok(english.trim(), `${place} is empty`)
+    if (korean.trim()) assert.ok(english.trim(), `${place} is empty`)
   }
 })
 

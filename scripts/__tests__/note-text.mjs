@@ -77,8 +77,7 @@ export async function loadNotes() {
     const article = text.articles.find((entry) => entry.slug === NOTE_SLUGS[note])
     assert.ok(article, `${NOTE_SLUGS[note]} is not in the ${language} notes`)
     if (!resolvers[note]) return article
-    const { metrics, hero, chart, sections } = resolvers[note](article, benchmark, text)
-    return { ...article, metrics, hero, comparisonChart: chart, sections }
+    return { ...article, ...resolvers[note](article, benchmark, text) }
   }
   return { noteText, benchmarks, wholeNote }
 }

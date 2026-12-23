@@ -50,6 +50,7 @@ export const charts = {
     must(rows.every((row) => (row.briefing === null) === (row.id === 'exp027')), 'another run than the last one has no presentation')
     return {
       numbers: {
+        year: rows[0].date.slice(0, 4), from: `--${rows[0].date.slice(5, 7)}`, until: `--${rows.at(-1).date.slice(5, 7)}`,
         runs: rows.length, pass: PASS_MARK, best: 10, changed: RULE_CHANGED, before: changed, won: before.length, wonLow: before.filter((row) => row.workbook.score < PASS_MARK).length,
         briefings: rows.filter((row) => row.briefing).length, briefingsWon: rows.filter((row) => row.briefing?.recorded === 'success').length, sp: 500,
       },

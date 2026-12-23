@@ -50,7 +50,7 @@ test('runtime note selector joins report recovery with workflow policy', async (
     { id: 'exp025', mode: 'subprocess', duration: '501m 32s', success: '181/220', errors: 17, retried: 66 },
     { id: 'exp026', mode: 'sandbox', duration: '5171m 24s', success: '200/220', errors: 6, retried: 105 },
   ])
-  assert.deepEqual(selection.exp026.recoveryRounds, [
+  assert.deepEqual(selection.rows[3].recoveryRounds, [
     { round: 1, attempted: 78, recovered: 78, stillFailed: 0 },
     { round: 2, attempted: 27, recovered: 7, stillFailed: 20 },
   ])
@@ -159,7 +159,6 @@ test('runtime article keeps reflective chapter rhythm without static chart value
   assert.match(article, /benchmark: \{ kind: 'runtime' \}/)
   assert.match(article, /readingStyle: 'reflective'/)
   assert.match(article, /metrics: \[\]/)
-  assert.match(article, /data: \[\]/)
   assert.match(article, /label: '사건'[\s\S]*heading: '5시간 반을 돌린 실험이 꺼졌습니다'/)
   assert.match(article, /label: '고친 것'[\s\S]*heading: '다시 돌리는 동안에는 시간을 확인하지 않았습니다'/)
   assert.match(article, /label: '결과'[\s\S]*heading: '끝까지 돌았지만 모두 성공하지는 못했습니다'/)
@@ -178,13 +177,13 @@ test('runtime article keeps reflective chapter rhythm without static chart value
 })
 
 test('runtime hero and article resolve visuals and prose from source data', async () => {
-  const [hero, page, words, { noteText, benchmarks, wholeNote }] = await Promise.all([
+  const [hero, page, words, { noteText, benchmarks }] = await Promise.all([
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/notes/ko/360-minute-experiment.ts'),
     loadNotes(),
   ])
-  const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('const integrityColors'))
+  const runtimeHero = hero.slice(hero.indexOf('function RuntimeVisual'), hero.indexOf('const integrityBars'))
   // What the picture draws is in the component, and what it says is in the note's text.
   const pictureWords = exportSource(words, 'picture')
   const picture = noteText.ko.runtime.picture(benchmarks.runtime)
@@ -224,13 +223,9 @@ test('runtime hero and article resolve visuals and prose from source data', asyn
   assert.match(dataBox, /설정 파일의 Step 2a\(condition_a\) 단계에 걸린 값입니다/)
   assert.match(dataBox, /여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다/)
   assert.match(dataBox, /실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다/)
+  // No report prints how the first pass went. The charts work it out, and the box says how.
+  assert.match(dataBox, /첫 바퀴에 성공했는지는 그 표의 줄 순서와 다시 돌렸다는 표시로 알아냈습니다/)
 
-  // The bars are the four counts of the two reports, not typed values.
-  const [, , exp025, exp026] = benchmarks.runtime.rows
-  assert.deepEqual(wholeNote('runtime', 'ko').comparisonChart.data, [
-    { label: '5월 · exp025', primary: exp025.successCount, secondary: exp025.totalTasks - exp025.successCount },
-    { label: '7월 · exp026', primary: exp026.successCount, secondary: exp026.totalTasks - exp026.successCount },
-  ])
 })
 
 // The dek, the background, the thesis and a few examples are plain text, so the
@@ -254,12 +249,13 @@ const runtimeProseSource = (words) => exportSource(words, 'resolved')
 
 test('runtime article text names the counts the report index carries', async () => {
   const { selectRuntimeNoteBenchmark, reports, runtimeNote } = await loadRuntimeFixture()
-  const { rows, exp025, exp026, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
+  const { rows, currentPolicy, incident } = selectRuntimeNoteBenchmark(reports, runtimeNote)
+  const [, , exp025, exp026] = rows
   const article = runtimeArticleSource(await readRepoFile('src/data/journal.ts'))
   const thesis = article.match(/\n    thesis: '([^']+)'/)[1]
   const background = article.slice(article.indexOf('background: {'), article.indexOf('\n    thesis:'))
 
-  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.match(article, /revisedAt: '2026-12-24'/)
   // Both experiments left tasks behind, so naming one of them would read as if the other had none.
   assert.ok(thesis.includes(`exp025에서는 ${exp025.totalTasks - exp025.successCount}개, exp026에서는 ${exp026.totalTasks - exp026.successCount}개가 여러 번 다시 돌리고도 끝내 성공하지 못했습니다`))
   assert.ok(background.includes(`업무 과제 ${exp026.totalTasks}개`))

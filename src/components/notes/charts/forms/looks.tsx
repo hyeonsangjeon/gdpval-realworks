@@ -1,4 +1,4 @@
-import { SOFT, inkOn, paint, paintAmount, type LegendItem, type Look, type Role, type State } from '../view'
+import { SOFT, softOf, inkOn, paint, paintAmount, type LegendItem, type Look, type Role, type State } from '../view'
 import { Hatch } from './parts'
 
 /*
@@ -13,8 +13,10 @@ type Drawn = { readonly role?: Role; readonly amount?: number; readonly look?: L
 
 const STRENGTH: Record<Look, number> = { solid: 1, crossed: 1, round: 1, half: 0.4, soft: SOFT, framed: 0.25, outline: 0, cross: 0 }
 export const lookOf = ({ role, look }: Drawn): Look => look ?? (role === 'none' ? 'outline' : 'solid')
-export const paintOf = ({ role = 'ink', amount }: Drawn) => (amount === undefined ? paint(role) : paintAmount(amount))
+const paintOf = ({ role = 'ink', amount }: Drawn) => (amount === undefined ? paint(role) : paintAmount(amount))
 export const strengthOf = (state: Drawn) => STRENGTH[lookOf(state)]
+/** The same as the drawing writes it: nothing where it is full. */
+export const opacityOf = (state: Drawn) => (lookOf(state) === 'soft' && state.role ? softOf(state.role) : strengthOf(state) < 1 ? strengthOf(state) : undefined)
 /** Whether it is a frame around nothing. */
 export const isHollow = (state: Drawn) => ['outline', 'cross'].includes(lookOf(state))
 
@@ -48,7 +50,7 @@ export function Boxes({ state, boxes, numbered = false }: { state: Drawn; boxes:
   }).join('')
   return (
     <>
-      <path d={d} fill={strength ? paintOf(state) : 'none'} fillOpacity={strength && strength < 1 ? strength : undefined} {...(framed ? { stroke: paintOf(state), strokeWidth: 1.5 } : {})} />
+      <path d={d} fill={strength ? paintOf(state) : 'none'} fillOpacity={strength ? opacityOf(state) : undefined} {...(framed ? { stroke: paintOf(state), strokeWidth: 1.5 } : {})} />
       {/* A cross tells it on paper too, so only a plain square needs the pattern. */}
       {strength === 1 && !crosses && !numbered && state.role && <Hatch d={d} role={state.role} />}
       {crosses && <path d={crosses} fill="none" stroke={look === 'crossed' && state.role && state.role !== 'none' ? inkOn(state.role) : paintOf(state)} strokeWidth="1.5" strokeLinecap="round" />}
@@ -68,7 +70,7 @@ export const Ring = ({ box: { x, y, w, h } }: { box: Box }) => (
 export const Dot = ({ state, x, y, r }: { state: Drawn; x: number; y: number; r: number }) => (
   strengthOf(state) < SOFT
     ? <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r={(r - 0.75).toFixed(2)} strokeWidth="1.5" stroke={paintOf(state)} className="fill-dash-page" />
-    : <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(2)} fill={paintOf(state)} fillOpacity={strengthOf(state) < 1 ? strengthOf(state) : undefined} />
+    : <circle cx={x.toFixed(1)} cy={y.toFixed(1)} r={r.toFixed(2)} fill={paintOf(state)} fillOpacity={opacityOf(state)} />
 )
 
 /** What an average is, beside the bar that is the middle value. It is open, so that no dot under it is lost. */

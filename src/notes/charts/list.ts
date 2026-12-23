@@ -38,7 +38,7 @@ export default listCharts(files, korean, english, {
           group: first ? { name: daysOf(group, marks, show), note: say(marks.setup, { model, what: what[group.key] }) } : undefined,
           rule: first ? rules[group.key] : undefined,
         })),
-        parts, dense: true, lineName: labels.line, endName: labels.success,
+        parts, lineName: labels.line, endName: labels.success,
         slots: (row) => ({
           day: dayOf(rows[row].id, rows[row].day, groups, marks, show), model: rows[row].model,
           // With its own sign between name and number: "Own score below 5 40" could be read as one number.
@@ -62,7 +62,7 @@ export default listCharts(files, korean, english, {
           }),
         })),
         states: STEPS.map(([from, to], step) => ({ amount: step + Number(step > 0), name: from === to ? show(from) : `${show(from)}–${show(to)}` })),
-        legendTitle: labels.times, taskName,
+        legendTitle: labels.times, hint: text.tapForJob, taskName,
         slots: (task) => ({ runs: spring, errors: errors[task], low: times[task] - errors[task], pass }),
         mark: marks, tableHead: [text.job, text.sector, labels.five, text.sum],
       })

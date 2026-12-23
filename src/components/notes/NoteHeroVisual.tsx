@@ -11,6 +11,13 @@ import type { SuccessBenchmarkReady } from '../../lib/successNoteBenchmark'
 import { languageNames, type NoteLanguage } from '../../notes/language'
 import { useNotes } from '../../notes/NotesProvider'
 import KeepTogether from './KeepTogether'
+import { SOFT, paint, softOf, type Role } from './charts/view'
+
+/*
+ * The pictures have the colours of the charts below them, one meaning each: see
+ * `Role` in charts/view.ts. A colour that stands for one of the things a note
+ * compares stands for the same thing here, and what has no such meaning is gray.
+ */
 
 const resolveAsset = (src: string) => (
   src.startsWith('http') ? src : `${import.meta.env.BASE_URL}${src.replace(/^\/+/, '')}`
@@ -18,6 +25,7 @@ const resolveAsset = (src: string) => (
 
 function PromptComplexityVisual({ benchmark }: { benchmark: ReadyPromptBenchmark }) {
   const words = useNotes().text.prompt.picture(benchmark)
+  const gray = paint('context-strong')
   return (
     <>
       <text x="70" y="56" fill="hsl(var(--dash-text-secondary))" fontSize="19">{words.title}</text>
@@ -26,7 +34,7 @@ function PromptComplexityVisual({ benchmark }: { benchmark: ReadyPromptBenchmark
         const x = 70 + index * 380
         return (
           <g key={row.shortId}>
-            <rect x={x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={row.color} strokeWidth="2" />
+            <rect x={x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={gray} strokeWidth="2" />
             <text x={x + 24} y="122" fill="hsl(var(--dash-heading))" fontSize="19" fontWeight="700">{`${row.shortId} · ${card.name}`}</text>
             <text x={x + 24} y="148" fill="hsl(var(--dash-text-secondary))" fontSize="14">{card.mode}</text>
             {card.steps.map((step, stepIndex) => (
@@ -37,8 +45,8 @@ function PromptComplexityVisual({ benchmark }: { benchmark: ReadyPromptBenchmark
                   width="252"
                   height="25"
                   rx="3"
-                  fill={row.color}
-                  opacity={card.steps.length > 3 && stepIndex === 1 ? 0.26 : 0.1}
+                  fill={gray}
+                  opacity={card.steps.length > 3 && stepIndex === 1 ? SOFT : 0.12}
                 />
                 <text x={x + 34} y={183 + stepIndex * 30} fill="hsl(var(--dash-heading))" fontSize="13.5">{step}</text>
               </g>
@@ -64,6 +72,8 @@ function RuntimeVisual({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) {
   const jobX = scaleX(currentPolicy.job_timeout_minutes)
   const heading = 'hsl(var(--dash-heading))'
   const secondary = 'hsl(var(--dash-text-secondary))'
+  // The run that was shut down is the experiment of May, which is `a` in the charts of this note. The rest is a rule, not a run.
+  const [may, gray, ink] = [paint('a'), paint('context'), paint('ink')]
 
   return (
     <>
@@ -74,38 +84,36 @@ function RuntimeVisual({ benchmark }: { benchmark: ReadyRuntimeBenchmark }) {
       <text x={left} y="138" fill={heading} fontSize="16" fontWeight="700">{words.stoppedRun}</text>
       <text x={stoppedX} y="138" fill={secondary} fontSize="14" textAnchor="end">{words.desktop.stepLimitBefore}</text>
       <rect x={left} y="152" width={jobX - left} height="44" fill="hsl(var(--dash-card))" stroke="hsl(var(--dash-border-active))" />
-      <rect x={left} y="152" width={firstPassX - left} height="44" fill="#10b981" fillOpacity="0.28" />
-      <rect x={firstPassX} y="152" width={stoppedX - firstPassX} height="44" fill="#e11d48" fillOpacity="0.3" />
+      <rect x={left} y="152" width={firstPassX - left} height="44" fill={may} fillOpacity={SOFT} />
+      <rect x={firstPassX} y="152" width={stoppedX - firstPassX} height="44" fill={may} fillOpacity="0.55" />
       <text x={(left + firstPassX) / 2} y="179" fill={heading} fontSize="15" textAnchor="middle">{words.desktop.firstPass}</text>
       <text x={(firstPassX + stoppedX) / 2} y="179" fill={heading} fontSize="15" textAnchor="middle">{words.desktop.reruns}</text>
-      <line x1={stoppedX} y1="146" x2={stoppedX} y2="204" stroke="#e11d48" strokeWidth="4" />
+      <line x1={stoppedX} y1="146" x2={stoppedX} y2="204" stroke={ink} strokeWidth="4" />
       <text x={stoppedX + 12} y="230" fill={heading} fontSize="20" fontWeight="700" textAnchor="end">{words.desktop.stopped}</text>
       <text x={stoppedX + 12} y="252" fill={secondary} fontSize="14" textAnchor="end">{words.desktop.whyStopped}</text>
 
       <text x={left} y="308" fill={heading} fontSize="16" fontWeight="700">{words.fixedRun}</text>
       <text x={stepX} y="308" fill={secondary} fontSize="14" textAnchor="end">{words.desktop.stepLimitAfter}</text>
       <rect x={left} y="322" width={jobX - left} height="44" fill="hsl(var(--dash-card))" stroke="hsl(var(--dash-border-active))" />
-      <rect x={left} y="322" width={watchdogX - left} height="44" fill="#10b981" fillOpacity="0.28" />
-      <rect x={watchdogX} y="322" width={stepX - watchdogX} height="44" fill="#f59e0b" fillOpacity="0.36" />
+      <rect x={left} y="322" width={watchdogX - left} height="44" fill={gray} fillOpacity="0.5" />
+      <rect x={watchdogX} y="322" width={stepX - watchdogX} height="44" fill={gray} fillOpacity="0.18" />
       <text x={(left + watchdogX) / 2} y="349" fill={heading} fontSize="15" textAnchor="middle">{words.desktop.bothTimed}</text>
       <text x={(watchdogX + stepX) / 2} y="349" fill={heading} fontSize="15" textAnchor="middle">{words.desktop.spare}</text>
-      <line x1={watchdogX} y1="316" x2={watchdogX} y2="374" stroke="#059669" strokeWidth="4" />
-      <line x1={stepX} y1="316" x2={stepX} y2="374" stroke="#e11d48" strokeWidth="4" />
+      <line x1={watchdogX} y1="316" x2={watchdogX} y2="374" stroke={ink} strokeWidth="4" />
+      <line x1={stepX} y1="316" x2={stepX} y2="374" stroke={secondary} strokeWidth="2" />
       <text x={watchdogX + 12} y="400" fill={heading} fontSize="20" fontWeight="700" textAnchor="end">{words.desktop.stopsItself}</text>
       <text x={watchdogX + 12} y="422" fill={secondary} fontSize="14" textAnchor="end">{words.desktop.afterStop}</text>
     </>
   )
 }
 
-const integrityColors = { passed: '#10b981', belowPassMark: '#f59e0b', error: '#e11d48' }
-
-/** Both experiments as one bar of all their tasks, split by what the self-check said. */
+/** Both experiments as one bar of all their tasks, split by what the self-check said. The large part is soft, as in the charts. */
 const integrityBars = (benchmark: ReadyIntegrityBenchmark) => [benchmark.before, benchmark.after].map((row) => ({
   row,
   segments: [
-    { key: 'passed', tasks: row.successCount - row.successBelowPassMark, color: integrityColors.passed },
-    { key: 'below-pass-mark', tasks: row.belowPassMarkTaskIds.length, color: integrityColors.belowPassMark },
-    { key: 'error', tasks: row.errorCount, color: integrityColors.error },
+    { key: 'passed', tasks: row.successCount - row.successBelowPassMark, color: paint('success'), strength: softOf('success') },
+    { key: 'below-pass-mark', tasks: row.belowPassMarkTaskIds.length, color: paint('failed'), strength: 0.6 },
+    { key: 'error', tasks: row.errorCount, color: paint('error'), strength: 0.75 },
   ],
 }))
 
@@ -140,15 +148,15 @@ function IntegrityVisual({ benchmark }: { benchmark: ReadyIntegrityBenchmark }) 
             )}
             <text x={left + width} y={top + 32} fill={secondary} fontSize="14" textAnchor="end">{labels.errors}</text>
             <path d={`M${left + 1} ${top + 50} V${top + 41} H${left + successWidth - 1} V${top + 50}`} fill="none" stroke={heading} strokeWidth="2" />
-            <rect x={left} y={top + 56} width={passed.tasks * unit} height="44" fill={passed.color} fillOpacity="0.3" data-tasks={passed.tasks} />
-            <rect x={belowX} y={top + 56} width={belowPassMark.tasks * unit} height="44" fill={belowPassMark.color} fillOpacity="0.55" data-tasks={belowPassMark.tasks} />
-            <rect x={errorX} y={top + 56} width={error.tasks * unit} height="44" fill={error.color} fillOpacity="0.35" data-tasks={error.tasks} />
+            <rect x={left} y={top + 56} width={passed.tasks * unit} height="44" fill={passed.color} fillOpacity={passed.strength} data-tasks={passed.tasks} />
+            <rect x={belowX} y={top + 56} width={belowPassMark.tasks * unit} height="44" fill={belowPassMark.color} fillOpacity={belowPassMark.strength} data-tasks={belowPassMark.tasks} />
+            <rect x={errorX} y={top + 56} width={error.tasks * unit} height="44" fill={error.color} fillOpacity={error.strength} data-tasks={error.tasks} />
             <text x={left + (passed.tasks * unit) / 2} y={top + 83} fill={heading} fontSize="15" textAnchor="middle">{words.passed}</text>
             <text x={(belowX + errorX) / 2} y={top + 83} fill={heading} fontSize="15" textAnchor="middle">{labels.belowPassMark}</text>
           </g>
         )
       })}
-      <text x={left + width / 2} y="424" fontSize="15" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400">{words.notComparable}</text>
+      <text x={left + width / 2} y="424" fill={heading} fontSize="15" textAnchor="middle">{words.notComparable}</text>
     </>
   )
 }
@@ -162,6 +170,9 @@ const lastLines: Record<NoteLanguage, { scoreY: number; listener: { x: number; y
   en: { scoreY: 342, listener: { x: 24, y: 366, textAnchor: 'start' } },
 }
 
+/** What each experiment added: tools only, a model that hears, a look at video. The charts of the note have `a` for sound and `b` for video. */
+const stageRoles: readonly Role[] = ['ink', 'a', 'b']
+
 function PerceptionVisual({
   reduceMotion,
   benchmark,
@@ -172,7 +183,6 @@ function PerceptionVisual({
   const { language, text } = useNotes()
   const words = text.perception.picture(benchmark)
   const { scoreY, listener } = lastLines[language]
-  const colors = ['#059669', '#2563eb', '#b45309']
   return (
     <>
       <text x="55" y="58" fill="hsl(var(--dash-text-secondary))" fontSize="18">{words.title}</text>
@@ -182,7 +192,7 @@ function PerceptionVisual({
         const stage = words.stages[index]
         return (
           <g key={row.shortId}>
-            <rect x={x} y="100" width="300" height="286" rx="8" fill="hsl(var(--dash-card))" stroke={colors[index]} strokeWidth="2" />
+            <rect x={x} y="100" width="300" height="286" rx="8" fill="hsl(var(--dash-card))" stroke={paint(stageRoles[index])} strokeWidth="2" />
             <text x={x + 24} y="140" fill="hsl(var(--dash-text-secondary))" fontSize="14">{row.shortId} · {row.date}</text>
             <text x={x + 276} y="140" fill="hsl(var(--dash-text-secondary))" fontSize="13" textAnchor="end">{row.model.replace(/^gpt/, 'GPT')}</text>
             <text x={x + 24} y="180" fill="hsl(var(--dash-heading))" fontSize="20" fontWeight="700">{stage.title}</text>
@@ -200,13 +210,13 @@ function PerceptionVisual({
           <path d={`M${startX + 12} 242 H${startX + 78}`} stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
           <path d={`M${startX + 60} 230 L${startX + 80} 242 L${startX + 60} 254`} fill="none" stroke="hsl(var(--dash-border-active))" strokeWidth="3" />
           {reduceMotion ? (
-            <circle cx={startX + 32} cy="242" r="5" fill="#2563eb" />
+            <circle cx={startX + 32} cy="242" r="5" fill={paint('context-strong')} />
           ) : (
             <motion.circle
               cx={startX + 18}
               cy="242"
               r="5"
-              fill="#2563eb"
+              fill={paint('context-strong')}
               animate={{ x: [0, 42], opacity: [0.25, 1, 0.25] }}
               transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
             />
@@ -220,8 +230,8 @@ function PerceptionVisual({
 function TaskContrastVisual({ benchmark }: { benchmark: SuccessBenchmarkReady }) {
   const words = useNotes().text.success.picture(benchmark)
   const cards = [
-    { ...words.workbook, x: 70, color: '#e11d48' },
-    { ...words.briefing, x: 660, color: '#059669' },
+    { ...words.workbook, x: 70, color: paint('failed') },
+    { ...words.briefing, x: 660, color: paint('success') },
   ]
   return (
     <>
@@ -240,14 +250,14 @@ function TaskContrastVisual({ benchmark }: { benchmark: SuccessBenchmarkReady })
           ))}
         </g>
       ))}
-      <rect x="390" y="406" width="420" height="34" rx="4" fill="#b45309" opacity="0.12" />
+      <rect x="390" y="406" width="420" height="34" rx="4" fill={paint('context')} opacity={SOFT} />
       <text x="600" y="428" fill="hsl(var(--dash-heading))" fontSize="14" textAnchor="middle">{words.notGraded}</text>
     </>
   )
 }
 
-/** Our own server, Azure's environment, the sandbox: in the order the note tells about them. */
-const runPlaceColors = ['#2563eb', '#b45309', '#059669']
+/** Our own server, Azure's environment, the sandbox: in the order the note tells about them, and with the roles they have in its charts. */
+const runPlaceRoles: readonly Role[] = ['a', 'b', 'c']
 
 function RunPlaceLines({ x, y, label, lines }: { x: number; y: number; label: string; lines: readonly string[] }) {
   return (
@@ -269,7 +279,7 @@ function SandboxVisual() {
         const x = 70 + index * 380
         return (
           <g key={index}>
-            <rect x={x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={runPlaceColors[index]} strokeWidth="2" />
+            <rect x={x} y="84" width="300" height="336" rx="8" fill="hsl(var(--dash-card))" stroke={paint(runPlaceRoles[index])} strokeWidth="2" />
             <text x={x + 24} y="124" fill="hsl(var(--dash-heading))" fontSize="20" fontWeight="700">{place.name}</text>
             <text x={x + 24} y="150" fill="hsl(var(--dash-text-secondary))" fontSize="14">{place.when}</text>
             <RunPlaceLines x={x + 24} y={194} label={good} lines={place.good} />
@@ -307,11 +317,6 @@ function MobileVisualSummary({
   if (variant === 'prompt-complexity') {
     if (!promptBenchmark) return null
     const words = text.prompt.picture(promptBenchmark)
-    const styles = [
-      'border-blue-700/70 bg-blue-500/10',
-      'border-amber-700/70 bg-amber-500/10',
-      'border-rose-700/70 bg-rose-500/10',
-    ]
     return (
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
@@ -323,7 +328,8 @@ function MobileVisualSummary({
               <Link
                 key={row.shortId}
                 to={getExperimentHref(row.shortId)}
-                className={`min-w-0 border px-2 py-4 text-center ${styles[index]}`}
+                className="min-w-0 border bg-dash-card px-2 py-4 text-center"
+                style={{ borderColor: paint('context-strong') }}
                 aria-label={text.page.openExperimentPage(`${card.name} ${row.shortId}`)}
               >
                 <div className="text-[12px] font-semibold break-keep text-dash-heading">{card.name}</div>
@@ -344,13 +350,13 @@ function MobileVisualSummary({
     return (
       <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
         <div className="text-[12px] text-pretty text-dash-text-secondary mb-5">{words.title}</div>
-        <div className="border-l-2 border-rose-600 pl-4 py-2">
-          <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">{words.stoppedRun}</div>
+        <div className="border-l-2 pl-4 py-2" style={{ borderColor: paint('a') }}>
+          <div className="text-[11px] font-semibold text-dash-heading">{words.stoppedRun}</div>
           <div className="mt-2 text-2xl font-semibold text-dash-heading">{words.phone.stopped}</div>
           <div className="mt-1 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{words.phone.whyStopped}</div>
         </div>
-        <div className="mt-5 border-l-2 border-emerald-600 pl-4 py-2">
-          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{words.fixedRun}</div>
+        <div className="mt-5 border-l-2 pl-4 py-2" style={{ borderColor: paint('context-strong') }}>
+          <div className="text-[11px] font-semibold text-dash-heading">{words.fixedRun}</div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {words.phone.limits.map(({ value, label }, index) => (
               <div key={index}>
@@ -379,7 +385,7 @@ function MobileVisualSummary({
               <div className="mt-0.5 text-[11px] break-keep text-dash-text-secondary">{words.bars[index].shortRule}</div>
               <div className="mt-2 flex h-7 border border-dash-border-active" aria-hidden="true">
                 {segments.map((segment) => (
-                  <span key={segment.key} data-tasks={segment.tasks} style={{ width: `${(segment.tasks / row.totalTasks) * 100}%`, backgroundColor: segment.color, opacity: segment.key === 'below-pass-mark' ? 0.75 : 0.45 }} />
+                  <span key={segment.key} data-tasks={segment.tasks} style={{ width: `${(segment.tasks / row.totalTasks) * 100}%`, backgroundColor: segment.color, opacity: segment.strength }} />
                 ))}
               </div>
               <div className="mt-2 text-xs/[1.7] text-pretty break-keep text-dash-text-secondary">{words.bars[index].phoneSummary}</div>
@@ -394,7 +400,7 @@ function MobileVisualSummary({
   if (variant === 'perception') {
     if (!perceptionBenchmark) return null
     const words = text.perception.picture(perceptionBenchmark)
-    const cardClass = 'min-w-0 border border-dash-border bg-dash-card px-1.5 py-4 text-center'
+    const cardClass = 'min-w-0 border bg-dash-card px-1.5 py-4 text-center'
     return (
       <div className="md:hidden min-h-[220px] px-3 py-6 bg-dash-surface border-y border-dash-border">
         <span className="sr-only">{alt}</span>
@@ -402,6 +408,7 @@ function MobileVisualSummary({
         <nav className="grid grid-cols-3 gap-2" aria-label={words.stagesLabel}>
           {perceptionBenchmark.rows.map((row, index) => {
             const href = getExperimentHref(row.shortId)
+            const style = { borderColor: paint(stageRoles[index]) }
             const content = (
               <>
                 <div className="font-mono text-xs font-semibold text-dash-heading">{row.shortId}</div>
@@ -411,11 +418,11 @@ function MobileVisualSummary({
               </>
             )
             return isExternalExperimentHref(href) ? (
-              <a key={row.shortId} href={href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={text.page.openExperimentPage(row.shortId)}>
+              <a key={row.shortId} href={href} target="_blank" rel="noopener noreferrer" className={cardClass} style={style} aria-label={text.page.openExperimentPage(row.shortId)}>
                 {content}
               </a>
             ) : (
-              <Link key={row.shortId} to={href} className={cardClass} aria-label={text.page.openExperimentPage(row.shortId)}>
+              <Link key={row.shortId} to={href} className={cardClass} style={style} aria-label={text.page.openExperimentPage(row.shortId)}>
                 {content}
               </Link>
             )
@@ -430,17 +437,17 @@ function MobileVisualSummary({
     if (!successBenchmark) return null
     const words = text.success.picture(successBenchmark)
     const cards = [
-      { ...words.workbook, box: 'border-rose-700/70 bg-rose-500/10', statusColor: 'text-rose-600 dark:text-rose-400' },
-      { ...words.briefing, box: 'border-emerald-700/70 bg-emerald-500/10', statusColor: 'text-emerald-700 dark:text-emerald-400' },
+      { ...words.workbook, color: paint('failed') },
+      { ...words.briefing, color: paint('success') },
     ]
     return (
       <div role="img" aria-label={alt} className="md:hidden min-h-[220px] px-4 py-6 bg-dash-surface border-y border-dash-border">
         <div className="text-[12px] text-pretty text-dash-text-secondary mb-5">{words.title}</div>
         <div className="grid grid-cols-2 gap-3">
           {cards.map((card, index) => (
-            <div key={index} className={`border p-3.5 ${card.box}`}>
+            <div key={index} className="border bg-dash-card p-3.5" style={{ borderColor: card.color }}>
               <div className="min-h-10 text-xs/5 break-keep text-dash-text-secondary"><KeepTogether>{card.title}</KeepTogether></div>
-              <div className={`mt-2 text-lg font-semibold ${card.statusColor}`}>{card.status}</div>
+              <div className="mt-2 text-lg font-semibold text-dash-heading">{card.status}</div>
               <div className="mt-3 text-[11px]/[1.8] break-keep text-dash-text-secondary">
                 {card.phone.map((line, lineIndex) => <Fragment key={lineIndex}>{lineIndex > 0 && <br />}{line}</Fragment>)}
               </div>
@@ -458,7 +465,7 @@ function MobileVisualSummary({
       <div className="text-[12px] text-pretty text-dash-text-secondary mb-5">{title}</div>
       <div className="space-y-3">
         {places.map((place, index) => (
-          <div key={index} className="border bg-dash-card px-4 py-3.5" style={{ borderColor: runPlaceColors[index] }}>
+          <div key={index} className="border bg-dash-card px-4 py-3.5" style={{ borderColor: paint(runPlaceRoles[index]) }}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <div className="text-[14px] font-semibold break-keep text-dash-heading">{place.name}</div>
               <div className="text-[11px] text-dash-text-secondary">{place.when}</div>

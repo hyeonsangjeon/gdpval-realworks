@@ -1,6 +1,6 @@
 {
  "list-same-blocks.title": "a070882c09",
- "list-same-blocks.description": "8e69ba6b72",
+ "list-same-blocks.description": "ca293ca10d",
  "list-same-blocks.alt": "1a229e047f",
  "list-same-blocks.caption": "e7e8990812",
  "list-same-blocks.labels.how": "4f116baa37",
@@ -8,6 +8,7 @@
  "list-same-blocks.labels.byTask": "8c931d7319",
  "list-same-blocks.labels.solid": "bef01833de",
  "list-same-blocks.labels.turn": "388f425bb1",
+ "list-same-blocks.labels.stage": "62c1b3edff",
  "list-same-blocks.labels.first": "6accd71e72",
  "list-same-blocks.labels.last": "553e519f23",
  "list-same-blocks.labels.often": "886265141c",
@@ -21,5 +22,6 @@
  "list-same-blocks.marks.runCellName": "d5c57e84d1",
  "list-same-blocks.marks.taskCell": "938a92b65f",
  "list-same-blocks.marks.mostRun": "0c9c073020",
- "list-same-blocks.marks.every": "c5f393f818"
+ "list-same-blocks.marks.every": "c5f393f818",
+ "list-same-blocks.marks.fromBack": "eb383522b3"
 }

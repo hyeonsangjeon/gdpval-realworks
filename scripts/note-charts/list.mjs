@@ -53,12 +53,16 @@ export const charts = {
       must(one.success === (!one.checked ? parts[1] : one.early ? parts[0] + parts[2] : parts[0]), `${id}: another rule for a success`)
       return { id, day: one.date, parts, success: one.success }
     })
-    const same = groups[1].runs.map((id) => run(id).success)
+    must(groups.every((group) => group.to.slice(0, 4) === groups[0].from.slice(0, 4)), 'the experiments are of more than one year')
+    const [four] = groups.filter((group) => group.key === 'four')
+    const same = four.runs.map((id) => run(id).success)
     const november = run('exp042').parts
     const first = november.filter((part) => !part.retry)
     return {
       numbers: {
-        runs: runs.length, tasks: 220, best: 10, pass: PASS_MARK, least: Math.min(...same), most: Math.max(...same), azure: 'exp010',
+        // The first and the last month of the experiments shown, so that the text stays true when another one is published.
+        year: groups[0].from.slice(0, 4), from: `--${groups[0].from.slice(5, 7)}`, until: `--${groups.at(-1).to.slice(5, 7)}`,
+        runs: runs.length, tasks: 220, best: 10, pass: PASS_MARK, model: four.model, least: Math.min(...same), most: Math.max(...same), azure: 'exp010',
         march: '--03', changed: RULE_CHANGED, september: '--09', november: '--11', septemberErrors: run('exp035').error, septemberLost: await lostInSeptember(ask),
         firstTry: sum(first, (part) => part.success), firstFailed: sum(first, (part) => part.error), ranAgain: sum(november, (part) => (part.retry ? part.total : 0)),
       },
@@ -99,7 +103,7 @@ export const charts = {
     const [may, july, september] = [stuck('exp025'), stuck('exp026'), stuck('exp035')]
     return {
       numbers: {
-        tasks: tasks().length, runs: runs.length, spring: springOf(run).length, pass: PASS_MARK, ten: OFTEN, one: 1, nine: OFTEN - 1, often: blocks[0].length, never: blocks[2].length,
+        tasks: tasks().length, runs: runs.length, spring: springOf(run).length, springEnd: springOf(run).map((one) => one.date).sort().at(-1), pass: PASS_MARK, ten: OFTEN, one: 1, nine: OFTEN - 1, often: blocks[0].length, never: blocks[2].length,
         may: '--05', july: '--07', september: '--09', november: '--11', mayStuck: sum(may), mayOften: may[0], julyStuck: sum(july), julyOften: july[0],
         septemberErrors: sum(september), septemberNever: september[2], septemberLost: await lostInSeptember(ask),
       },
@@ -126,7 +130,7 @@ export const charts = {
     const count = (side) => sum(rows, (row) => (row.side === side ? row.errors.length : 0))
     const of = (cause) => byCause.get(cause).length
     return {
-      numbers: { errors: errors.length, runs: runs.length, guesses: count(0), ours: count(1), cut: of('code-cut'), confidence: of('confidence'), libreoffice: of('libreoffice'), moviepy: of('moviepy'), unsorted: of('unsorted') },
+      numbers: { errors: errors.length, runs: runs.length, guesses: count(0), ours: count(1), cut: of('code-cut'), unsorted: of('unsorted') },
       data: { runs: runs.map((one) => ({ id: one.id, day: one.date })), rows },
     }
   },

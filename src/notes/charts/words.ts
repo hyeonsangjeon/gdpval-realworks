@@ -15,7 +15,7 @@ import { chartText } from './text'
 type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
 
 /** The `{slots}` of a text. */
-export type Slots<Text extends string> = Text extends `${string}{${infer Slot}}${infer Rest}` ? Slot | Slots<Rest> : never
+type Slots<Text extends string> = Text extends `${string}{${infer Slot}}${infer Rest}` ? Slot | Slots<Rest> : never
 /** The number a slot is about. `{tasks:task|tasks}` is not the number but the word that goes with it, one or many. */
 type Named<Slot extends string> = Slot extends `${infer Name}:${string}|${string}` ? Name : Slot
 

@@ -41,7 +41,9 @@ const MEANINGS = ['success', 'failed', 'error', 'a', 'b', 'c']
 const PAGES = ['page', 'surface', 'card']
 /** What a large area of a colour looks like at `SOFT` strength on the page. */
 const SOFT = Number((await readFile(new URL('../../src/components/notes/charts/view.ts', import.meta.url), 'utf8')).match(/export const SOFT = ([\d.]+)/)[1])
-const softOn = (colour, page) => colour.map((value, at) => value * SOFT + page[at] * (1 - SOFT))
+const softOn = (colour, page, strength = SOFT) => colour.map((value, at) => value * strength + page[at] * (1 - strength))
+/** Success has a strength of its own in each theme, because the dark page nearly swallows it at `SOFT`. */
+const SOFT_SUCCESS = Object.fromEntries([['light', ':root'], ['dark', '.dark']].map(([name, selector]) => [name, Number(blockOf(selector).match(/--chart-soft-success: ([\d.]+);/)[1])]))
 
 test('any two meanings can stand side by side, for every reader, in both themes', () => {
   for (const [name, colours] of Object.entries(THEMES)) for (const [index, one] of MEANINGS.entries()) {
@@ -80,11 +82,13 @@ test('more is always further from the page, and less and more are told apart', (
 
 test('a large area at `SOFT` strength is still seen, still told apart, and can carry a number in the colour of the text', () => {
   for (const [name, colours] of Object.entries(THEMES)) {
-    const soft = Object.fromEntries([...MEANINGS, 'context'].map((role) => [role, softOn(colours[`chart-${role}`], colours.page)]))
+    const soft = Object.fromEntries([...MEANINGS, 'context'].map((role) => [role, softOn(colours[`chart-${role}`], colours.page, role === 'success' ? SOFT_SUCCESS[name] : SOFT)]))
     for (const role of MEANINGS) {
       assert.ok(contrast(colours.heading, soft[role]) >= 4.5, `${name}: a number on soft ${role} is ${contrast(colours.heading, soft[role]).toFixed(2)}`)
       assert.ok(apart(soft[role], colours.page, 'all') >= 8, `${name}: soft ${role} is ${apart(soft[role], colours.page, 'all').toFixed(1)} from the page`)
     }
+    // Three quarters of a bar must not look empty, nor its key in the legend, and here nothing but the area shows it.
+    assert.ok(contrast(soft.success, colours.page) >= (name === 'dark' ? 1.45 : 1.35), `${name}: soft success on the page is ${contrast(soft.success, colours.page).toFixed(2)}`)
     // Success is the one that is drawn like this most, beside the other two at full strength.
     for (const other of ['failed', 'error']) for (const eye of Object.keys(EYES)) assert.ok(apart(soft.success, colours[`chart-${other}`], eye) >= 15, `${name}, ${eye}: soft success and ${other}`)
   }

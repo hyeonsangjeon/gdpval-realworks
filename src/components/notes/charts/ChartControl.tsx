@@ -43,7 +43,8 @@ export default function ChartControl({ control, value, onChange }: { control: Co
           onChange={(event) => onChange(event.currentTarget.valueAsNumber)} onKeyDown={jump}
           className="chart-slide h-8 min-w-[180px] flex-1 cursor-pointer"
         />
-        <button type="button" disabled={value === start} onClick={() => onChange(start)} className={`${pill} gap-1.5 disabled:cursor-default disabled:opacity-50 disabled:hover:text-dash-text-secondary`}>
+        {/* Not `disabled`: that would take the focus away from whoever has just pressed it, and Tab would begin at the top of the page. */}
+        <button type="button" aria-disabled={value === start} onClick={() => { if (value !== start) onChange(start) }} className={`${pill} gap-1.5 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-dash-text-secondary`}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {back}
         </button>
       </div>

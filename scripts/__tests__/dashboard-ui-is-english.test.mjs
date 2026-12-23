@@ -132,7 +132,6 @@ test('no source renders Hangul outside the Korean of the notes', async () => {
     'src/pages/Journal.tsx',
     'src/pages/JournalArticle.tsx',
     'src/components/notes/NoteHeroVisual.tsx',
-    'src/components/notes/NoteComparisonChart.tsx',
     'src/components/notes/LanguageSwitch.tsx',
     'src/components/notes/charts/NoteChart.tsx',
     'src/components/notes/charts/ChartControl.tsx',

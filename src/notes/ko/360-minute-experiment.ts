@@ -39,10 +39,6 @@ export const resolved = (benchmark: ReadyRuntimeBenchmark) => {
       alt: `${formatMonthDay(incident.started_at)}에는 과제를 돌리는 시간 한도 ${incident.policy.step_timeout_minutes}분에 걸려 강제로 꺼졌고, 고친 뒤에는 ${policy.watchdog_minutes}분에 스스로 멈춰서 과제를 돌리는 시간 한도 ${policy.step_timeout_minutes}분까지 ${policy.step_timeout_headroom_minutes}분이 남는다는 시간표. 실행 한 번의 한도는 두 번 다 ${policy.job_timeout_minutes}분`,
       caption: `시간은 과제를 돌리기 시작한 때부터 잰 것이고, ${policy.job_timeout_minutes}분에는 그 전에 도구를 설치하는 준비 시간도 들어갑니다.`,
     },
-    chart: {
-      description: `${exp025.shortId}는 ${exp025.successCount}개, ${exp026.shortId}은 ${exp026.successCount}개가 성공으로 끝났습니다. 두 실험 모두 빠진 과제는 없지만, 여러 번 다시 돌리고도 성공하지 못한 과제가 남았습니다.`,
-      data: [`5월 · ${exp025.shortId}`, `7월 · ${exp026.shortId}`],
-    },
     sections: {
       'runtime-incident': {
         paragraphs: [
@@ -107,7 +103,7 @@ export const dataSource = ({ rows, currentPolicy }: ReadyRuntimeBenchmark) => ({
   fix: '타이머를 고친 코드',
   record: '사건을 적어 둔 기록',
   experiments: rows.map((row) => `${row.shortId} · ${formatMinutes(row.duration)} · ${executionPlaces[row.executionMode] ?? row.executionMode}`),
-  explanation: `지금 실행 설정에서 타이머의 기본값은 ${currentPolicy.watchdog_minutes}분, 과제를 돌리는 시간 한도는 ${currentPolicy.step_timeout_minutes}분입니다. 설정 파일의 Step 2a(condition_a) 단계에 걸린 값입니다. 위에 적은 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다.`,
+  explanation: `지금 실행 설정에서 타이머의 기본값은 ${currentPolicy.watchdog_minutes}분, 과제를 돌리는 시간 한도는 ${currentPolicy.step_timeout_minutes}분입니다. 설정 파일의 Step 2a(condition_a) 단계에 걸린 값입니다. 위에 적은 시간은 실험을 시작해서 끝날 때까지 잰 것이라, 여러 번 이어 돌린 exp025와 exp026에서는 실행 한 번의 시간과 같지 않습니다. 실행과 실행 사이에 멈춰 있던 시간도 들어 있습니다. 과제를 하나씩 보여 주는 그림은 실험 보고서에 있는 과제 표를 읽어 그렸습니다. 첫 바퀴에 성공했는지는 그 표의 줄 순서와 다시 돌렸다는 표시로 알아냈습니다. 다음 실행에 넘어간 과제는 표의 뒤쪽에 다시 적히기 때문입니다.`,
 } as const)
 
 export const states = {

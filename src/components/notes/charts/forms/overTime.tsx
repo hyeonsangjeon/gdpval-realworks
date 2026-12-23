@@ -1,6 +1,6 @@
 import { max, min } from 'd3-array'
 import { scaleLinear, scalePoint } from 'd3-scale'
-import { PHONE, paint, say, written, type ChartView, type LegendItem, type Mark } from '../view'
+import { PHONE, paint, say, written, type ChartView, type Mark } from '../view'
 import { isHollow, lookOf, thin } from './looks'
 import { STRONG, TICK, Words, held, px, textWidth, widestWord, wrap, type MarkText, type Part } from './parts'
 
@@ -19,13 +19,12 @@ import { STRONG, TICK, Words, held, px, textWidth, widestWord, wrap, type MarkTe
  *     mark: { value: '{value}', name: '{panel}, {run}, {day}' }, tableHead: ['Experiment', 'Date', 'Tools', 'New track for drums', …],
  *   })
  *
- * - One panel: leave `panels` out and give each run its `value`. The lowest and
- *   the highest then carry their number.
  * - A value may be 'error' (a cross in its own lane at the foot) or null
  *   (nothing: the run did not have this task).
  * - Two values a run: `second` in the panel, with `series`, the names of the
  *   two. The first is a dot, the second a square, and a thin line joins them;
- *   the legend says so. Two equal values stand side by side.
+ *   the legend says so. Two equal values stand side by side. The keys to the
+ *   kinds are then short lines, so that none of them is taken for the square.
  * - The colour is the kind of the run. If the values of one run differ in kind,
  *   such as how each was recorded, give `{ value, kind }` instead of a number.
  *   A kind of role 'none', or with `look: 'outline'`, is a ring.
@@ -35,13 +34,13 @@ import { STRONG, TICK, Words, held, px, textWidth, widestWord, wrap, type MarkTe
  *   the name of what holds after it and, if you like, `before` it.
  * - `line` is a level across every panel, named in the legend. `shade` is a
  *   ground between two levels, such as below the pass mark.
- * - `labels` are the runs named under the axis; without them the first and the
- *   last day. In the order of the list, as many as have room.
+ * - `labels` are the runs named under the axis: in the order of the list, as
+ *   many as have room.
  * - Table: run, day, (kind, if the runs have one), then each value.
  */
 
-export type RunValue = number | 'error' | null | { value: number | 'error'; kind: string }
-export interface TimePanel {
+type RunValue = number | 'error' | null | { value: number | 'error'; kind: string }
+interface TimePanel {
   name?: string
   note?: string
   values: readonly RunValue[]
@@ -50,13 +49,13 @@ export interface TimePanel {
   means?: readonly { from: number; to: number; value: number; kind: string }[]
 }
 
-export function overTime({ runs, panels: given, kinds, domain, ticks, unit, series, line, shade, errorName = '', breaks = [], highlight, labels, axis, panelTall, mark, tableHead }: {
-  runs: readonly { name: string; day: string; value?: number; kind?: string; note?: string }[]
-  panels?: readonly TimePanel[]
+export function overTime({ runs, panels, kinds, domain, ticks, unit, series, line, shade, errorName = '', breaks = [], highlight, labels, panelTall, mark, tableHead }: {
+  runs: readonly { name: string; day: string; kind?: string; note?: string }[]
+  panels: readonly TimePanel[]
   /** The colour and the name of each kind, such as the model. */
   kinds: Readonly<Record<string, Part>>
   domain: readonly number[]
-  ticks?: readonly number[]
+  ticks: readonly number[]
   unit: string
   series?: readonly [string, string]
   line?: { at: number; name: string }
@@ -65,31 +64,27 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
   errorName?: string
   breaks?: readonly { at: number; name: string; before?: string }[]
   highlight?: { at: number; name: string }
-  labels?: readonly { at: number; name: string }[]
-  axis?: string
+  labels: readonly { at: number; name: string }[]
   /** The height of the plot of one panel. */
   panelTall?: number
   /** {run} {day} {kind} {value} {second} {secondKind} {panel} {note} */
   mark: MarkText
   tableHead: readonly string[]
 }): ChartView {
-  if (given?.some((panel) => panel.values.length !== runs.length || (panel.second && panel.second.length !== runs.length))) throw new Error('a panel needs one value for each run')
-  const panels: readonly TimePanel[] = given ?? [{ values: runs.map((run) => run.value ?? null) }]
+  if (panels.some((panel) => panel.values.length !== runs.length || (panel.second && panel.second.length !== runs.length))) throw new Error('a panel needs one value for each run')
   const print = (value: number | 'error' | null) => (value === null ? '–' : value === 'error' ? errorName : `${written(value)}${unit}`)
   const read = (value: RunValue | undefined, run: number) => (typeof value === 'object' && value !== null ? value : { value: value ?? null, kind: runs[run].kind ?? '' })
   const kinded = runs.some((run) => run.kind !== undefined)
   const cells = panels.map((panel) => runs.map((_, run) => [read(panel.values[run], run), ...(panel.second ? [read(panel.second[run], run)] : [])]))
   const failing = cells.flat(2).some((cell) => cell.value === 'error')
   if (failing && !errorName) throw new Error('an error needs errorName, the name of its lane')
-  const legend: readonly LegendItem[] = Object.values(kinds).map((kind) => ({ role: thin(kind.role), name: kind.key ?? kind.name, look: lookOf(kind), shape: series ? 'box' as const : 'dot' as const }))
   return {
-    legend: [...(series ? [{ name: series[0], shape: 'dot' as const }, { name: series[1], shape: 'box' as const }] : []), ...legend, ...(line ? [{ name: line.name, shape: 'rule' as const }] : [])],
+    legend: [...(series ? [{ name: series[0], shape: 'dot' as const }, { name: series[1], shape: 'box' as const }] : []), ...Object.values(kinds).map((kind) => ({ role: thin(kind.role), name: kind.name, look: lookOf(kind), shape: series ? 'line' as const : 'dot' as const })), ...(line ? [{ name: line.name, shape: 'rule' as const }] : [])],
     table: { head: tableHead, rows: runs.map((run, index) => [run.name, run.day, ...(kinded ? [run.kind ? kinds[run.kind].name : null] : []), ...cells.flatMap((panel) => panel[index].map((cell) => (cell.value === null ? null : print(cell.value))))]) },
     layout: (width) => {
       const phone = width < PHONE
       const several = panels.length > 1
-      const steps = ticks ?? scaleLinear().domain([...domain]).ticks(4)
-      const left = Math.ceil(Math.max(max(steps, (tick) => textWidth(print(tick), TICK)) ?? 0, failing ? textWidth(errorName, TICK) : 0)) + 12
+      const left = Math.ceil(Math.max(max(ticks, (tick) => textWidth(print(tick), TICK)) ?? 0, failing ? textWidth(errorName, TICK) : 0)) + 12
       const x = scalePoint<number>().domain(runs.map((_, index) => index)).range([left + 12, width - 10])
       const at = (run: number) => x(run) ?? 0
       const step = x.step()
@@ -121,7 +116,6 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
         return { from, to: from + plotTall, y: scaleLinear().domain([...domain]).range([from + plotTall, from]), crosses: from + plotTall + 13 }
       })
       const foot = plots[plots.length - 1].to + lane
-      const axisName = axis ? wrap(axis, width, TICK) : []
       const heightOf = (p: number, value: number | 'error') => (value === 'error' ? plots[p].crosses : plots[p].y(value))
 
       const spots = cells.map((panel, p) => panel.map((pair, run) => {
@@ -145,17 +139,14 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
 
       // The names under the axis, as many as have room, the first in the list first.
       const under: { run: number; name: string; from: number; to: number }[] = []
-      for (const { at: run, name } of labels ?? [{ at: 0, name: runs[0].day }, { at: runs.length - 1, name: runs[runs.length - 1].day }]) {
+      for (const { at: run, name } of labels) {
         const wide = textWidth(name, TICK)
         const from = Math.max(0, Math.min(width - wide, at(run) - wide / 2))
         if (under.every((other) => from > other.to + 8 || from + wide < other.from - 8)) under.push({ run, name, from, to: from + wide })
       }
-      const single = !given && runs.length > 1
-      const [lowest, highest] = [min(runs, (run) => run.value) ?? 0, max(runs, (run) => run.value) ?? 0]
-      const named = single ? [runs.findIndex((run) => run.value === lowest), runs.findIndex((run) => run.value === highest)] : []
 
       return {
-        height: Math.ceil(foot + 24 + axisName.length * 15 + (axis ? 2 : 0)),
+        height: Math.ceil(foot + 24),
         marks,
         // The panel under the pointer, then the nearest run in it.
         find: (px0, py) => {
@@ -169,7 +160,7 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
               {plots.map(({ y, to }, p) => (
                 <g key={p}>
                   {shade && <rect x={left} y={px(y(shade.to))} width={width - left} height={px(Math.min(to, y(shade.from)) - y(shade.to))} fill={paint('context')} fillOpacity="0.2" />}
-                  {steps.map((tick) => <line key={tick} x1={left} x2={width} y1={px(y(tick))} y2={px(y(tick))} className="stroke-dash-border" />)}
+                  {ticks.map((tick) => <line key={tick} x1={left} x2={width} y1={px(y(tick))} y2={px(y(tick))} className="stroke-dash-border" />)}
                   {line && <line x1={left} x2={width} y1={px(y(line.at))} y2={px(y(line.at))} strokeWidth="1.5" strokeDasharray="4 3" className="stroke-dash-text-secondary" />}
                   {panels[p].means?.map((mean) => <line key={mean.from} x1={px(at(mean.from) - step / 2 + 1)} x2={px(at(mean.to) + step / 2 - 1)} y1={px(y(mean.value))} y2={px(y(mean.value))} stroke={paint(thin(kinds[mean.kind].role))} strokeWidth="2" strokeOpacity="0.6" />)}
                   {p === plots.length - 1 && <line x1={left} x2={width} y1={px(foot) + 0.5} y2={px(foot) + 0.5} className="stroke-dash-border-active" />}
@@ -178,7 +169,7 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
             </g>
             {plots.map(({ y, crosses }, p) => (
               <g key={p}>
-                {steps.map((tick) => <text key={tick} x={left - 7} y={px(y(tick) + 4)} textAnchor="end" className={TICK}>{print(tick)}</text>)}
+                {ticks.map((tick) => <text key={tick} x={left - 7} y={px(y(tick) + 4)} textAnchor="end" className={TICK}>{print(tick)}</text>)}
                 {cells[p].flat().some((cell) => cell.value === 'error') && <text x={left - 7} y={crosses + 4} textAnchor="end" className={TICK}>{errorName}</text>}
               </g>
             ))}
@@ -212,15 +203,7 @@ export function overTime({ runs, panels: given, kinds, domain, ticks, unit, seri
                 })}
               </g>
             )))}
-            {/* With one value a run only the lowest and the highest carry their number. */}
-            {named.map((index, end) => {
-              // Beside a change of the rules the number moves off the line.
-              const close = breaks.some((one) => { const away = at(index) - middleOf(one.at); return away > 0 && away < 26 })
-              const value = runs[index].value ?? 0
-              return <text key={end} {...(close ? { x: px(at(index) - r) } : held(at(index), textWidth(print(value), STRONG), width))} y={px(plots[0].y(value) + (end ? -r - 6 : r + 15))} className={STRONG}>{print(value)}</text>
-            })}
             {under.map((one) => <text key={one.run} {...held(at(one.run), textWidth(one.name, TICK), width)} y={foot + 17} className={TICK}>{one.name}</text>)}
-            {axis && <Words x={width} y={foot + 34} anchor="end" words={axisName} className={TICK} />}
           </>
         ),
       }

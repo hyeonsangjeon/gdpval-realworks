@@ -35,8 +35,8 @@ export const incomplete = {
   section: [sandbox.sections[0], sandbox.sections[1], sandbox.sections[2], sandbox.sections[3], sandbox.sections[4]] satisfies Sandbox['sections'],
   // @ts-expect-error every source but one is missing
   source: { 'paired-analysis': source } satisfies Sandbox['evidence'],
-  // @ts-expect-error the label of the second bar is missing
-  bar: [written] satisfies Sandbox['chart']['data'],
+  // @ts-expect-error the caption of the picture is missing
+  picture: { alt: written } satisfies Sandbox['hero'],
   // @ts-expect-error the fourth paragraph with data is missing
   fromData: { paragraphs: [written, written, written] } satisfies Resolved['sections']['runtime-results'],
   // @ts-expect-error a button of the pages is missing
@@ -51,8 +51,7 @@ export const incomplete = {
 type Asks<Words, Key extends string> = Key extends keyof Words ? true : false
 export const asks: [
   Asks<Runtime, 'hero'>,
-  Asks<Runtime['chart'], 'description'>,
   Asks<Runtime['sections'][0], 'paragraphs'>,
   Asks<Runtime['sections'][3], 'paragraphs'>,
   Asks<Sandbox, 'hero'>,
-] = [false, false, false, true, true]
+] = [false, false, true, true]

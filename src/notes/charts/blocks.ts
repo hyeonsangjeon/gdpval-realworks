@@ -48,7 +48,7 @@ export type StandName = typeof STAND_NAMES[number]
 export const sameBlocks = {
   id: 'list-same-blocks', sources, words,
   /** The same blocks seen from above, as two flat maps, and the table of each. */
-  flat: (language: NoteLanguage): Record<StandName, ChartView> & { legend: LegendItem[]; rows: string[]; blockName: (index: number) => { value: string; name: string } } => {
+  flat: (language: NoteLanguage): Record<StandName, ChartView> & { legend: LegendItem[]; rows: string[]; rowsFromBack: string; blockName: (index: number) => { value: string; name: string } } => {
     const { labels, marks } = words[language]
     const { text, taskName, states, show, industries } = commonOf(language, below === 'own-score')
     const [low, error] = states('failed', 'error')
@@ -64,6 +64,8 @@ export const sameBlocks = {
     })
     return {
       rows,
+      /** The first row of the common order stands at the back of the picture in depth, however it is turned. */
+      rowsFromBack: say(marks.fromBack, { first: rows[0], last: rows[rows.length - 1] }),
       legend: [low, error],
       blockName: (index) => {
         const block = blocks[index]

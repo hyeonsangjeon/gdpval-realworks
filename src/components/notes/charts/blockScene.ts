@@ -19,10 +19,10 @@ export interface BlockColours { low: string; error: string; dim: string; floor: 
 const STEP = 0.42 // the height of one level
 const ROW = 1.75 // the rows stand further apart than the columns, so that a row does not hide the next and its name has room
 const SIDE = 0.78 // of a cell; the rest is air, so that every block can be counted
-const TURN = { least: -58, most: -14 }
+const TURN = { least: -46, most: -14 }
 const LIFT = 33 // degrees above the floor
-/** Room for the names, in pixels. On a phone the rows are too close for names: there a tap says which row it is. */
-export const NAMED_FROM = 600
+/** Room for the names, in pixels. On a phone the rows are too close for names: there a line over the picture says which way they run, and a tap what a block is. */
+const NAMED_FROM = 600
 const margins = (width: number) => ({ left: 12, right: width < NAMED_FROM ? 12 : 128, top: 10, bottom: 26 })
 const rad = (degrees: number) => (degrees * Math.PI) / 180
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)

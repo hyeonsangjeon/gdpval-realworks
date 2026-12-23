@@ -26,6 +26,8 @@ const canDraw = () => {
     return false
   }
 }
+/** Room for the names of the rows, in pixels; blockScene.ts keeps a margin for them from the same width on. */
+const NAMED_FROM = 600
 /** A big screen, a reader who did not ask for stillness, and no data saver: then the depth comes by itself. */
 const comesByItself = () => window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)').matches
   && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData
@@ -102,6 +104,8 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
   const [hand, setHand] = useState<{ index: number; x: number; y: number } | null>(null)
   const [width, setWidth] = useState(0)
   const drag = useRef<number | null>(null)
+  /** Where a finger came down. If it goes up there again, it asks for the block under it: a finger has no hover. */
+  const down = useRef<{ x: number; y: number } | null>(null)
   const floor = useRef(stands[stand].floor)
   floor.current = stands[stand].floor
 
@@ -122,7 +126,7 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
           })
           names.current?.querySelectorAll<HTMLElement>('[data-end]').forEach((label, end) => {
             const { x, y } = toScreen(end ? wide : 0, rows + 0.7)
-            label.style.transform = `translate(${x}px, ${y}px) translate(${end ? '-100%' : '0'}, 4px)`
+            label.style.transform = `translate(${Math.max(0, x)}px, ${y}px) translate(${end ? '-100%' : '0'}, 4px)`
           })
         },
       })
@@ -152,8 +156,16 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
   }, [scene])
   useLayoutEffect(() => { scene?.show(stands[stand].stand, stands[stand].floor); setHand(null) }, [scene, stand])
   // After the theme's own effect has changed the class of the page.
-  useEffect(() => { const later = requestAnimationFrame(() => scene?.recolour(pageColours())); return () => cancelAnimationFrame(later) }, [scene, isDark])
+  useEffect(() => { const later = requestAnimationFrame(() => scene?.recolour(pageColours())); return () => cancelAnimationFrame(later) }, [scene, isDark, language])
   useEffect(() => { scene?.pick(hand?.index ?? null) }, [scene, hand])
+  // As in a flat drawing: a tap anywhere else closes the box.
+  const open = hand !== null
+  useEffect(() => {
+    if (!open) return undefined
+    const elsewhere = (event: globalThis.PointerEvent) => { if (!holder.current?.contains(event.target as Node)) setHand(null) }
+    document.addEventListener('pointerdown', elsewhere)
+    return () => document.removeEventListener('pointerdown', elsewhere)
+  }, [open])
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (!scene) return
@@ -174,29 +186,30 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
   }
   const ends = stand === 'run' ? [labels.first, labels.last] : [labels.often, labels.seldom]
   return (
-    <div className="chart-no-print absolute inset-0 flex flex-col">
+    <div className={`chart-no-print absolute inset-0 flex flex-col ${scene ? '' : 'pointer-events-none'}`}>
       {/* The keys to the colours stand in the stage. Above it they would push the page down as soon as the scene is there. */}
       <div className={`flex flex-wrap items-baseline justify-between gap-x-4 ${scene ? '' : 'invisible'}`}>
         <Legend items={flat.legend} />
-        <span className="text-[11px] text-dash-text-secondary">{labels.turn}</span>
+        {/* Where the rows have no names, a line says which way they run. */}
+        <span className="text-[11px] text-dash-text-secondary">{width > 0 && width < NAMED_FROM ? `${flat.rowsFromBack} ` : ''}{labels.turn}</span>
       </div>
       <div
         ref={holder}
         data-depth={scene ? 'ready' : 'loading'}
         role="group"
-        aria-label={labels.turn}
-        tabIndex={0}
+        aria-label={labels.stage}
+        tabIndex={scene ? 0 : -1}
         className="relative min-h-0 flex-1 cursor-grab select-none active:cursor-grabbing"
         style={{ touchAction: 'pan-y' }}
-        onPointerDown={(event) => { drag.current = event.clientX; move(event) }}
+        onPointerDown={(event) => { drag.current = event.clientX; down.current = { x: event.clientX, y: event.clientY }; if (event.pointerType === 'mouse') move(event) }}
         onPointerMove={move}
-        onPointerUp={() => { drag.current = null }}
-        onPointerLeave={() => { drag.current = null; setHand(null) }}
+        onPointerUp={(event) => { drag.current = null; const from = down.current; if (event.pointerType !== 'mouse' && from && Math.hypot(event.clientX - from.x, event.clientY - from.y) < 8) move(event) }}
+        onPointerLeave={(event) => { drag.current = null; if (event.pointerType === 'mouse') setHand(null) }}
         onKeyDown={keys}
       >
         <span className="sr-only" role="img" aria-label={alt} />
         <div ref={names} aria-hidden="true" className="pointer-events-none absolute inset-0 text-[11px] text-dash-text-secondary">
-          {width >= 600 && flat.rows.map((name) => <span key={name} data-row className="absolute left-0 top-0 whitespace-nowrap">{name}</span>)}
+          {width >= NAMED_FROM && flat.rows.map((name) => <span key={name} data-row className="absolute left-0 top-0 whitespace-nowrap">{name}</span>)}
           {width > 0 && ends.map((name) => <span key={name} data-end className="absolute left-0 top-0 whitespace-nowrap">{name}</span>)}
         </div>
         {hand && width > 0 && <Tip mark={{ x: hand.x, y: hand.y - 6, r: 6, ...flat.blockName(hand.index) }} width={width} />}

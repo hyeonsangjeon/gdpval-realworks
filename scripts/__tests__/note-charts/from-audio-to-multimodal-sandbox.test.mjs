@@ -70,12 +70,18 @@ test('perception-input-files: which kind of file comes with each task, and what 
   assert.match(code, /more files, truncated/)
   // "All in the Information industry", which is the first row.
   assert.ok(tasks.every((task, index) => !['sound', 'video'].includes(kinds[index]) || task.sector === 'Information'))
+  // "The promotional video also comes with video clips, packed in an archive": the rubric calls the clips by name, and the list has the archive.
+  const promotion = tasks.find((task) => task.id === FILM)
+  assert.deepEqual([...promotion.reference_file_extensions].sort(), ['.mp3', '.zip'])
+  assert.ok((await rulesOf()).get(FILM).some((rule) => /\.mp4\b/.test(rule)))
   const chart = await chartOf('perception-input-files')
   assert.deepEqual(chart.view('ko').table.rows.map((row) => row.slice(1)), [[4, 1, 2, 9, 9], [0, 0, 0, 12, 13], [0, 0, 0, 13, 12], [0, 0, 2, 13, 10], [0, 0, 1, 19, 5], [0, 0, 3, 7, 10], [0, 0, 3, 14, 8], [0, 0, 2, 12, 11], [0, 0, 0, 8, 17]])
 })
 
 test('perception-sound-scores: every score of the four tasks by date, and what each run had been given', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['perception-sound-scores']
+  assert.ok(data.tasks.slice(0, 3).every((task) => task.values[data.at] === numbers.six && task.values[data.at + 1] === numbers.six))
+  assert.deepEqual([...new Set(data.tasks[0].values.slice(0, data.at).filter((value) => value >= numbers.pass))].sort(), [numbers.lower, numbers.higher])
   const order = await byDay(RUNS)
   assert.deepEqual(data.runs.map((run) => run.id), order)
   assert.deepEqual(order.slice(8), ['exp011', 'exp012', 'exp017', 'exp021', 'exp018', 'exp022', 'exp019', 'exp023', 'exp013', 'exp024', 'exp014', 'exp020', 'exp025', 'exp026', 'exp027'])
@@ -107,10 +113,15 @@ test('perception-sound-scores: every score of the four tasks by date, and what e
   // "Before that, the drum task had scored 6 or 7 three times, but the saxophone and bass tasks had never scored above 4."
   assert.deepEqual(before[0].filter((value) => value >= 5).sort(), [6, 6, 7])
   assert.equal(Math.max(...before[1], ...before[2]), numbers.most)
-  // "Had already gone up": above the average before in each of the three. "The promotional video did not go up": 3 in both runs, as most times before.
+  // "Scored higher even before the listening model": above the average before in each of the three. "The promotional video did not go up in these two": 3 in both runs, as most times before.
   for (const task of [0, 1, 2]) assert.ok(scores[task][at] > mean(before[task]) + 1.5)
   assert.deepEqual(scores[3].slice(at, at + 2), [3, 3])
   assert.ok(before[3].filter((value) => value === 3).length > before[3].length / 2)
+  // "Its average rose only a little": by half a point, where the others rose by more than two.
+  assert.ok(mean(after[3]) - mean(before[3]) < 0.6 && [0, 1, 2].every((task) => mean(after[task]) - mean(before[task]) > 2))
+  // "Other things besides the tools changed in exp011 as well": what the program kept (see the next test), and the memory the model's code could use.
+  const memory = (commit) => (/RLIMIT_AS, \((\d) \* 1024\*\*3/.exec(gitShow(commit, 'batch-runner/core/subprocess_runner.py')) ?? /getenv\("SUBPROCESS_MEMORY_GB", "(\d)"\)/.exec(gitShow(commit, 'batch-runner/core/config.py')))[1]
+  assert.deepEqual(['exp003', 'exp008', 'exp009', 'exp011'].map((id) => memory(RESULTS[id])), ['2', '2', '2', '5'])
   // "After exp012 some of the experiments used other models", and up to it none did.
   assert.equal(new Set(data.runs.slice(0, at + 2).map((run) => run.model)).size, 1)
   assert.ok(new Set(data.runs.slice(at + 2).map((run) => run.model)).size > 1)
@@ -118,6 +129,7 @@ test('perception-sound-scores: every score of the four tasks by date, and what e
 
 test('perception-dropped-files: how far the average of 218 tasks moved, and which nine ask for a file that was thrown away', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['perception-dropped-files']
+  assert.equal(numbers.others, numbers.tasks - numbers.nine)
   const { tasks } = await catalog
   const [early, late] = [['exp003', 'exp004', 'exp005', 'exp006', 'exp007', 'exp008', 'exp009'], ['exp011', 'exp017', 'exp018', 'exp019', 'exp020']]
   const scoresOf = async (ids, task) => (await Promise.all(ids.map(async (id) => (await tableOf(id)).get(task).score))).filter((score) => score !== null)
@@ -142,19 +154,28 @@ test('perception-dropped-files: how far the average of 218 tasks moved, and whic
   for (const id of [...early, ...late]) assert.match(await reportText(id), /\*\*Model\*\* \| gpt-5\.2-chat \|\n\| \*\*Execution Mode\*\* \| subprocess/, id)
 
   // What our program kept: the same twelve kinds in the code each of the seven runs was made with, and no list any more from the change on.
-  const { kept, asks, sound } = await facts
+  const { kept, asks, sound, lost } = await facts
   const keptBy = (commit) => gitShow(commit, 'batch-runner/core/subprocess_runner.py').match(/file_extensions = \[([^\]]*)\]/)?.[1].match(/\w+/g)
   for (const commit of [...early.map((id) => RESULTS[id]), `${FIX}~1`]) assert.deepEqual(keptBy(commit), kept.value, commit)
   assert.equal(numbers.kinds, 12)
   assert.equal(keptBy(FIX), undefined)
   // "Until just before we ran exp011": its results stand directly on the change.
   assert.match(gitShow(RESULTS.exp011, 'batch-runner/core/subprocess_runner.py'), /denylist/)
-  // "The files we threw away left no record": the results of the first runs name no file of another kind.
-  for (const id of ['exp003', 'exp007']) {
+  // "What the model's code printed is on record for 5 of the 7 runs before the fix, and there it said 5, 3 and 1 times that it had made such a file, but none was kept."
+  assert.deepEqual([lost.runs, lost.commits.map((commit) => commit.slice(0, 8))], [early.slice(0, 5), early.slice(0, 5).map((id) => RESULTS[id])])
+  const seen = Object.fromEntries(Object.keys(lost.value).map((id) => [id, 0]))
+  for (const [index, id] of lost.runs.entries()) {
     const name = (await reportEntry(id)).meta.experiment_id
-    const { results } = JSON.parse(gitShow(RESULTS[id], `batch-runner/results/${name}/${name}.json`))
+    const { results } = JSON.parse(gitShow(lost.commits[index], `batch-runner/results/${name}/${name}.json`))
     assert.ok(results.flatMap((result) => result.deliverable_files).every((file) => kept.value.includes(String(file.filename ?? file).split('.').at(-1).toLowerCase())), id)
+    for (const task of Object.keys(seen)) seen[task] += Number(new RegExp(`\\.${asks.value[task]}\\b`).test(results.find((result) => result.task_id.startsWith(task)).content ?? ''))
   }
+  assert.deepEqual(seen, lost.value)
+  assert.deepEqual([numbers.recorded, numbers.yamlLost, numbers.bassLost, numbers.saxLost], [lost.runs.length, seen['2c249e0f'], seen[BASS], seen[SAX]])
+  // The other two runs before the fix have a report and nothing else in the history.
+  for (const id of early.slice(5)) { const name = (await reportEntry(id)).meta.experiment_id; assert.throws(() => gitShow(RESULTS[id], `batch-runner/results/${name}/${name}.json`), id) }
+  // "2 with no score on one side are left out."
+  assert.deepEqual([numbers.left, tasks.length - changes.size], [2, 2])
 
   // The nine: a scoring rule names a file of a kind that was not kept, and nothing says that it comes inside a .zip.
   const lines = await rulesOf()
@@ -207,10 +228,20 @@ test('perception-video-stuck: 25 tasks in 15 runs, by what they have to hand in'
   assert.deepEqual([numbers.filmPassed, numbers.filmTries, numbers.audioPassed, numbers.audioTries, numbers.documentsPassed, numbers.documentsTries, numbers.stopped], [11, 60, 42, 45, 221, 255, 15])
   for (const task of data.groups.flat()) assert.deepEqual(task.cells, all.map((table) => (table.has(task.id) ? table.get(task.id).score : -1)), task.id)
 
-  // "Often got stuck in all 15 runs": in each of them at least two of the four, whatever the model.
-  for (const [run, table] of all.entries()) assert.ok(data.groups[0].filter((task) => { const { score } = table.get(task.id); return score === null || score < 5 }).length >= 2, order[run])
-  // "The 15-second commercial did not reach 5 in any of its 15 tries."
-  assert.ok(all.every((table) => (table.get('c94452e4').score ?? 0) < 5))
+  // "In all 15 runs, 2 or more of the 4 video tasks stopped or scored below 5", whatever the model, and in one of them no more than 2.
+  const short = all.map((table) => data.groups[0].filter((task) => { const { score } = table.get(task.id); return score === null || score < 5 }).length)
+  assert.deepEqual([numbers.fewest, Math.min(...short)], [2, 2])
+  // "In the 14 experiments on our server the standard guidance said not to make any video; only exp026, in the sandbox, did not say so."
+  const places = await Promise.all(order.map(async (id) => (await reportEntry(id)).meta.execution_mode))
+  assert.deepEqual([numbers.server, numbers.sandboxRun], [places.filter((place) => place === 'subprocess').length, order[places.indexOf('sandbox')]])
+  assert.deepEqual([...new Set(places)].sort(), ['sandbox', 'subprocess'])
+  const guidance = 'batch-runner/prompts/subprocess_occupation_codegen.yaml'
+  assert.match(await readRepoFile(guidance), /Do NOT use matplotlib\.animation, ffmpeg, or any video\/GIF encoding/)
+  // The same file from exp011 to exp027, and the runner on the server reads it.
+  for (const commit of [RESULTS.exp011, '6e0001503ad4f3760c007dc1981d3bdc53dd785d', '2a33c998']) assert.equal(gitShow(commit, guidance), await readRepoFile(guidance), commit)
+  assert.match(gitShow('6e0001503ad4f3760c007dc1981d3bdc53dd785d', 'batch-runner/core/subprocess_runner.py'), /subprocess_occupation_codegen/)
+  assert.doesNotMatch(gitShow('8d5631bd4a0497ecf15c4d7cf2aabad69206fb86', 'batch-runner/prompts/sandbox_occupation_codegen.yaml'), /Do NOT use[^\n]*(?:ffmpeg|video)/i)
+  // The two commercials are called by their length.
   assert.ok(lines.get('c94452e4').some((rule) => /15\.1s/.test(rule)) && lines.get('e222075d').some((rule) => /30\.1 s/.test(rule)))
   // Why the video tasks stopped, by the words of the errors themselves.
   const errors = (await Promise.all(order.map(reportEntry))).flatMap((entry) => entry.error_tasks).filter((task) => kindOf(task.task_id.slice(0, 8)) === 0).map((task) => task.error)

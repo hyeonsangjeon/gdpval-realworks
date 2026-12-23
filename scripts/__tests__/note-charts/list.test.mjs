@@ -97,14 +97,14 @@ test('list-runs-in-time-order: 23 experiments, how each task ended, and what was
   // "Nine different setups".
   const nine = await Promise.all(data.groups[0].runs.map(settings))
   nine.forEach((one, index) => nine.slice(index + 1).forEach((other) => assert.notDeepEqual(differences(one, other), [])))
-  // "Even four experiments with the same setup ranged from 208 to 214."
+  // "Even four runs of GPT-5.2-chat with the same setup ranged from 208 to 214": the four of the other model had 204 to 207, so the text names the model.
   const four = data.groups[1].runs.map((run) => recorded[RUNS.indexOf(run)])
-  assert.deepEqual([numbers.least, numbers.most, Math.min(...four), Math.max(...four)], [208, 214, 208, 214])
+  assert.deepEqual([numbers.model, numbers.least, numbers.most, Math.min(...four), Math.max(...four)], [data.groups[1].model, 208, 214, 208, 214])
 
   // Where the code ran: Azure in exp010 alone, our own workspace in July, and the model's own hands in September and November.
   const places = RUNS.slice(0, -1).map((run) => field(reports.get(run), 'Execution Mode'))
   assert.deepEqual(RUNS.filter((_, index) => places[index] === 'code_interpreter'), [numbers.azure])
-  // "A task counted as a success if it produced its file, even after an error along the way": the code of that day asks once, collects the files and says so.
+  // "A task could count as a success even after an error along the way": the code of that day asks once, collects the files and says so. Three of its successes have no file.
   const azure = gitShow('4b2890ef94fd448f96cc601fd76e6b107206aa7e', 'batch-runner/core/code_interpreter.py')
   assert.match(azure, /output_files = self\._collect_output\([^)]*\)\s+return \{\s+"success": True,/)
   assert.deepEqual([places[RUNS.indexOf('exp026')], places[RUNS.indexOf('exp035')], ...november.map((text) => field(text, 'Execution Mode'))], ['sandbox', ...Array(5).fill('codex_foundry')])
@@ -141,7 +141,9 @@ test('list-jobs-stuck: how often each task got stuck, and what stands behind the
   const days = SPRING.map((run) => field(reports.get(run), 'Date')).sort()
   assert.deepEqual([numbers.from, numbers.to], [days[0], days.at(-1)])
 
-  // "The first square in Government is a task for administrative services managers …, and it got stuck all 19 times."
+  // "It got stuck all 19 times, and each time the standard guidance our program adds to every task said not to use the internet": on our server and in Azure, in the first of the 19 and in the last.
+  for (const [commit, name] of [['fa8e992f', 'subprocess'], ['d8b74ae4', 'code_interpreter'], ['85e543c3', 'subprocess']]) assert.match(gitShow(commit, `batch-runner/prompts/${name}_occupation_codegen.yaml`), /Do NOT use any external APIs or network requests/, commit)
+  assert.ok(SPRING.every((run) => ['subprocess', 'code_interpreter'].includes(field(reports.get(run), 'Execution Mode'))))
   assert.deepEqual([timesOf.get('f84ea6ac'), numbers.paper, occupationOf.get('f84ea6ac')], [19, 19, 'Administrative Services Managers'])
   const { view } = (await shownCharts('list')).find((one) => one.id === 'list-jobs-stuck')
   const table = view('en').table.rows
@@ -167,6 +169,8 @@ const RESULT_FILES = [
 
 test('list-same-tasks-stuck: every result in its place, and the four rows that took no part in the order', async () => {
   const { numbers, data } = (await builtCharts('list'))['list-same-tasks-stuck']
+  assert.deepEqual([numbers.often, numbers.never, numbers.runs, numbers.spring], [data.blocks[0], data.blocks[2], data.cells.length, data.spring])
+  assert.equal(numbers.springEnd, SPRING.map((run) => field(reports.get(run), 'Date')).sort().at(-1))
   assert.equal(sha256(RUNS.map((run) => `${run}:${allTasks.map((task) => letter(run, task)).join('')}`)), 'f8a8ae1734dccf62bc4967d53862ab915a4f67a91522212af990ccb68bcf5c83')
   // The most often stuck in spring on the left, ties by task id.
   const order = [...allTasks].sort((a, b) => timesOf.get(b.slice(0, 8)) - timesOf.get(a.slice(0, 8)) || (a < b ? -1 : 1))
@@ -198,7 +202,7 @@ test('list-same-tasks-stuck: every result in its place, and the four rows that t
   assert.deepEqual(view('ko').table.rows.map((row) => [row[0], ...row.slice(2, 5), row[5]]), RUNS.map((run) => [run, ...stuckIn(run), String(order.filter((task) => letter(run, task) === 'e').length)]))
 })
 
-test('list-why-stopped: 242 errors by cause, 57 of them ours', async () => {
+test('list-why-stopped: 242 errors by cause, 58 of them ours', async () => {
   const { numbers, data } = (await builtCharts('list'))['list-why-stopped']
   const checked = RUNS.slice(0, 21)
   assert.deepEqual([numbers.runs, data.runs.map((run) => run.id).sort()], [21, [...checked].sort()])
@@ -218,28 +222,34 @@ test('list-why-stopped: 242 errors by cause, 57 of them ours', async () => {
     assert.equal(errors.length, listed.length, run)
     for (const { task_id: task, error } of errors) texts.set(`${run} ${placeOf.get(task.slice(0, 8))}`, error)
   }
-  const reasonOf = (text) => {
+  const reasonOf = (text, hasFile) => {
     const last = text.trim().split('\n').map((line) => line.trim()).findLast((line) => /^[\w.]*(?:Error|Exception)\b/.test(line)) ?? text
     if (/unterminated (?:triple-quoted )?(?:f-)?string/.test(text) && !/f-string: unterminated/.test(text)) return 'code-cut'
     if (text.includes("'CONFIDENCE' is not defined")) return 'confidence'
     if (/No such file or directory: '(?:libre|s)office'/.test(text)) return 'libreoffice'
     if (text.includes('moviepy.editor')) return 'moviepy'
+    // The words of our own runner, for something that went wrong after the code had ended.
+    if (text.startsWith('Execution error: ')) return 'output'
     if (/memory|unable to allocate/i.test(last) && /alloc/i.test(last)) return 'memory'
     if (/^No Python code|no deliverable files/.test(text)) return 'no-file'
-    // A key, a column, a sheet, a header or a value that was not in the file the way the code expected.
-    if (/^KeyError|list index out of range/.test(last)) return 'wrong-guess'
+    // A key, a column, a sheet, a header or a value that was not in the file the way the code expected. For that the task has to come with one.
+    if (!hasFile) return 'unsorted'
+    if (/^KeyError|index out of range|index 0 is out of bounds/.test(last) || /\nStopIteration\s*$/.test(text)) return 'wrong-guess'
+    if (/^ValueError: (?:Length mismatch|Missing (?:wholesale )?data for|Expected quarter sequence|Cannot parse|Unable to parse|No (?:revenue rows|prepaid expense invoices|move-out records) )/.test(last)) return 'wrong-guess'
     if (/^ValueError: (?:could not convert string to float|cannot convert float NaN|Worksheet named)/.test(last)) return 'wrong-guess'
     if (/^ValueError/.test(last) && /could not (?:parse|locate|find)|columns?\b.*\b(?:missing|not found)|missing .*columns?\b|columns? (?:were )?(?:not found|missing)/i.test(last)) return 'wrong-guess'
     return 'unsorted'
   }
-  const reasons = Map.groupBy([...texts], ([, text]) => reasonOf(text))
+  const reasons = Map.groupBy([...texts], ([key, text]) => reasonOf(text, catalog[key.split(' ')[1]].reference_file_count > 0))
   for (const row of data.rows) assert.deepEqual(row.errors.map(([task, run]) => `${data.runs[run].id} ${task}`).sort(), (reasons.get(row.cause) ?? []).map(([key]) => key).sort(), row.cause)
   assert.deepEqual(data.rows.map((row) => [row.cause, row.side, row.errors.length]), [
-    ['wrong-guess', 0, 108], ['code-cut', 1, 33], ['confidence', 1, 12], ['libreoffice', 1, 7], ['moviepy', 1, 5], ['memory', 2, 4], ['no-file', 2, 2], ['unsorted', 2, 71],
+    ['wrong-guess', 0, 120], ['code-cut', 1, 33], ['confidence', 1, 12], ['libreoffice', 1, 7], ['moviepy', 1, 5], ['memory', 2, 4], ['no-file', 2, 2], ['output', 1, 1], ['unsorted', 2, 58],
   ])
-  assert.deepEqual([numbers.guesses, numbers.cut, numbers.confidence, numbers.libreoffice, numbers.moviepy, numbers.unsorted], [108, 33, 12, 7, 5, 71])
-  assert.equal(numbers.ours, numbers.cut + numbers.confidence + numbers.libreoffice + numbers.moviepy)
-  // "The largest group are the 108 …"
+  assert.deepEqual([numbers.guesses, numbers.ours, numbers.cut, numbers.unsorted], [120, 58, 33, 58])
+  assert.equal(numbers.ours, total(data.rows.filter((row) => row.side === 1).map((row) => row.errors.length)))
+  // The line that begins such an error stands in our own runner, where it reads what the code had printed.
+  assert.match(gitShow('2177934d', 'batch-runner/core/subprocess_runner.py'), /except Exception as e:\s+return \{[^}]*"error": f"Execution error: \{str\(e\)\}"/)
+  // "The largest group are the 120 …"
   assert.ok(data.rows.every((row) => row.errors.length <= numbers.guesses))
 
   // "Our program seems to have cut the code short": all of them are tasks of software developers, and where the rest of the answer

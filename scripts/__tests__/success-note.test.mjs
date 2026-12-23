@@ -5,7 +5,8 @@ import ts from 'typescript'
 
 import { buildSuccessNoteData } from '../aggregate-success-note.mjs'
 import { gradeIdentityFromRaw } from '../grade-identity.mjs'
-import { exportSource, loadNotes, textIn } from './note-text.mjs'
+import { gitShow } from './note-charts-set.mjs'
+import { exportSource, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -61,7 +62,7 @@ test('success selector joins exp026 summary, task QA, and pinned artifact facts'
   const selection = selectSuccessNoteBenchmark(reports, note)
   assert.equal(selection.status, 'ready')
   assert.deepEqual(selection.report, { shortId: 'exp026', totalTasks: 220, successCount: 200, successRatePct: 90.9, retriedCount: 105, avgQaScore: 6.24 })
-  // The chart's bars: every score in the page's data, checked against the report's own table.
+  // The scores the text counts from, checked against the report's own table.
   const rows = reportRows(await readRepoFile('batch-runner/results/exp026_sandbox_skills_multimodal/report/report.md'))
   assert.equal(rows.length, 220)
   const scored = rows.filter((row) => row.score !== null)
@@ -125,12 +126,11 @@ test('success selector rejects identity, artifact hash, grade, and interpretatio
 })
 
 test('success article resolves all observations from evidence without static measurements', async () => {
-  const [journal, page, hero, words, { benchmarks, wholeNote }] = await Promise.all([
+  const [journal, page, hero, words] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/notes/ko/what-does-success-mean.ts'),
-    loadNotes(),
   ])
   const start = journal.indexOf("...journalCatalog['what-does-success-mean']")
   const end = journal.indexOf("...journalCatalog['why-build-a-sandbox']")
@@ -143,9 +143,8 @@ test('success article resolves all observations from evidence without static mea
   assert.match(article, /benchmark: \{ kind: 'success' \}/)
   assert.match(article, /readingStyle: 'reflective'/)
   assert.match(article, /metrics: \[\]/)
-  assert.match(article, /data: \[\]/)
   assert.match(article, /background: \{\s+paragraphs: \[/)
-  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.match(article, /revisedAt: '2026-12-24'/)
   for (const narrative of ['expectation', 'status', 'workbook', 'briefing', 'interpretation', 'decision']) {
     assert.match(article, new RegExp(`benchmarkNarrative: 'success-${narrative}'`))
   }
@@ -157,7 +156,7 @@ test('success article resolves all observations from evidence without static mea
   assert.match(article, /label: '바꾼 것'[\s\S]*heading: '네 가지 질문에 따로 답하기로 했습니다'/)
 
   // What "성공" means is spelled out before the first number, and again where it is used.
-  assert.match(article, /코드가 오류 없이 끝나 필요한 파일이 나오고, 모델이 자기 결과물에 스스로 매긴 점수\(자체 점검\)가 10점 만점에 5점 이상이면 성공입니다/)
+  assert.match(article, /코드가 오류 없이 끝나 결과 파일이 나오고, 모델이 자기 결과물에 스스로 매긴 점수\(자체 점검\)가 10점 만점에 5점 이상이면 성공입니다/)
   assert.match(article, /사람이나 다른 모델이 결과물을 확인한 것은 아닙니다\. 따로 채점하는 단계가 있지만, exp026은 아직 거치지 않았습니다/)
   assert.match(successResolver, /\$\{passingScore\}점만 받으면 성공으로 기록되기 때문입니다/)
   // Four questions, asked once and counted the same way everywhere.
@@ -193,13 +192,8 @@ test('success article resolves all observations from evidence without static mea
   assert.match(pictureWords, /workbook\.inspection\.unique_tickers/)
   assert.match(pictureWords, /briefing\.inspection\.slide_count/)
   assert.match(taskHero, /\.\.\.words\.workbook[\s\S]*\.\.\.words\.briefing[\s\S]*card\.rows\.map/)
-  // The chart shows how all the scored tasks fell, not the two scores the picture already prints.
-  assert.match(article, /kind: 'stacked'/)
-  assert.match(successResolver, /data: selfCheck\.byScore\.map/)
-  const { byScore, passingScore } = benchmarks.success.selfCheck
-  assert.deepEqual(wholeNote('success', 'ko').comparisonChart.data, byScore.map(({ score, tasks }) => (
-    { label: `${score}점`, primary: score < passingScore ? 0 : tasks, secondary: score < passingScore ? tasks : 0 }
-  )))
+  // The model was shown the beginning of the files only, so the note may not say that it saw the last slide. It did see its own text, which says the same.
+  assert.match(successResolver, /점검할 때 모델은 파일의 앞부분만 봐서 마지막 장의 안내는 보지 못했습니다\. 하지만 파일과 함께 쓴 답글에도 인터넷 없이 일반적인 시장 지식으로 썼다는 말이 있었고, 이 답글은 점검할 때 함께 봤습니다/)
   // The recorded status is shown as a word, not as the code's own name for it.
   assert.match(words, /\nconst statusNames = \{ success: '성공', qa_failed: '점검 탈락' \} as const\n/)
   assert.match(pictureWords, /\['기록된 상태', statusNames\[workbook\.observed\.status\]\]/)
@@ -234,6 +228,15 @@ test('what the success article says about its rules and grades matches the check
   // "5점 이상이면 성공": the settings file names the score, and the page's selector holds the same one.
   assert.match(yaml, /^ +min_score: 5$/m)
   assert.match(selector, /const PASSING_SCORE = 5 as const\n/)
+  // How much of the files the self-check of exp026 saw, at the lines the source names.
+  const linesAt = (path, from, to) => gitShow('865b3e43093ddcb6942f628eb81544e5de16e15c', path).split('\n').slice(from - 1, to).join('\n')
+  assert.match(linesAt('batch-runner/step2_run_inference.py', 926, 928), /3000 chars[\s\S]*preview = preview\[:3000\]/)
+  // The text the model wrote along with its files goes into the check too, at the line the source names. The settings of exp026 have a place for it.
+  assert.match(linesAt('batch-runner/step2_run_inference.py', 939, 939), /deliverable_text=\(deliverable_text or ""\)\[:2000\]/)
+  assert.match(yaml, /Text response: \{deliverable_text\}/)
+  assert.match(linesAt('batch-runner/core/file_preview.py', 78, 79), /_fmt_size\(file_size\)[\s\S]*Type: \{ext\} — preview not supported/)
+  assert.match(linesAt('batch-runner/core/file_preview.py', 250, 250), /pdf\.pages\[:5\]/)
+  assert.doesNotMatch(gitShow('865b3e43093ddcb6942f628eb81544e5de16e15c', 'batch-runner/core/file_preview.py'), /pptx/)
   // "규칙은 그대로입니다": today's program still turns a miss into qa_failed.
   assert.match(step2, /- passed=False → 재시도 후에도 score < min_score 면 qa_failed/)
 
@@ -264,14 +267,14 @@ test('success article maps every reflective claim to pinned detailed evidence', 
   const expectedIds = [
     'exp026-summary', 'success-rule', 'passing-score', 'briefing-artifacts', 'grades-today',
     'workbook-row', 'briefing-row', 'success-contract', 'grade-inventory', 'workbook-prompt',
-    'workbook-artifact', 'workbook-qa', 'sandbox-network', 'briefing-prompt', 'readme-signals',
-    'rule-today',
+    'workbook-artifact', 'workbook-qa', 'sandbox-network', 'briefing-prompt', 'self-check-view',
+    'briefing-answer', 'readme-signals', 'rule-today',
   ]
   const citationIds = [...citations.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))].map((match) => match[1])
-  assert.equal(evidenceIds.length, 16)
-  assert.equal(new Set(evidenceIds).size, 16)
+  assert.equal(evidenceIds.length, 18)
+  assert.equal(new Set(evidenceIds).size, 18)
   assert.deepEqual(evidenceIds, expectedIds)
-  assert.equal(citationIds.length, 39)
+  assert.equal(citationIds.length, 41)
   // Every source is cited, and the list is numbered in the order a reader meets the citations.
   assert.deepEqual([...new Set(citationIds)], expectedIds)
   assert.match(article, /report\.md@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L1-L56/)
@@ -284,6 +287,7 @@ test('success article maps every reflective claim to pinned detailed evidence', 
   assert.match(article, /success-layers\.yaml@\$\{SUCCESS_CONTRACT_SHA\.slice\(0, 7\)\} · L1-L123/)
   assert.match(article, /\$\{SUCCESS_CONTRACT_SOURCE\}\/data\/notes\/success-layers\.yaml#L1-L123/)
   assert.match(article, /step2_run_inference\.py@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L2159-L2168/)
+  assert.match(article, /step2_run_inference\.py@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L926-L928/)
   assert.match(article, /exp026_sandbox_skills_multimodal\.yaml@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L213-L218/)
   assert.match(article, /sandbox_runner\.py@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L1181-L1188/)
   assert.match(article, /README_KR\.md@\$\{REWRITE_SOURCE_SHA\.slice\(0, 7\)\} · L87-L94/)

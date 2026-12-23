@@ -10,3 +10,9 @@ first_session_of_july:
   tried: 166
   temporary_file_errors: 100
   source: HANDOVER_COUNTS.exp026FirstRun in src/lib/runtimeNoteBenchmark.ts
+longest_attempt_of_july:
+  # The report keeps the last attempt at each task. An earlier one at c94452e4, a commercial, ran longer than any of those.
+  # latency_ms in _checkpoint/progress.json of exp026 on Hugging Face at 873f3c72 (2026-07-10), measured like the times of the report.
+  task: c94452e4
+  seconds: 1303.164
+  source: https://huggingface.co/datasets/HyeonSang/exp026_sandbox_skills_multimodal/blob/873f3c72/_checkpoint/progress.json

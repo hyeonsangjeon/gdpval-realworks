@@ -1,8 +1,7 @@
-import { ArrowRight, ExternalLink, Table2 } from 'lucide-react'
+import { ArrowRight, ChartNoAxesColumn, ExternalLink, Table2 } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getExperimentHref, isExternalExperimentHref } from '../../../data/journalLinks'
-import { OFFICIAL_GRADE_IDS } from '../../../lib/officialExperimentScope'
 import type { ReadyChart } from '../../../notes/charts/define'
 import { chartText } from '../../../notes/charts/text'
 import { useNotes } from '../../../notes/NotesProvider'
@@ -15,7 +14,12 @@ import { written, type ChartView, type TableView } from './view'
 const REPOSITORY = 'https://github.com/hyeonsangjeon/gdpval-realworks'
 /** Where the records are that a chart can name as its source: folders of batch-runner/docs/run_records. */
 const RECORDS = { 'september-errors': 'exp035_run34685779030_partial', 'listening-test': 'audio_listening_test_20261222' } as const
-/** The same grade as in scripts/note-charts/sources.mjs; a test holds the two together. */
+/** The same grades as in scripts/note-charts/sources.mjs; a test holds the two together. */
+export const HEADLINE_GRADES = {
+  exp003: 'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2',
+  exp035: 'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2',
+  exp042: 'exp042_sol_full220',
+} as const
 export const SECOND_GRADES = { exp003: 'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4__rubric_v2_tools' } as const
 
 /**
@@ -35,7 +39,7 @@ export function ChartFrame({ chart, table, legend, legendTitle, control, childre
   const [asTable, setAsTable] = useState(false)
   const title = useId()
   const body = useRef<HTMLDivElement>(null)
-  /** How tall the drawing was. The table takes its place, so nothing on the page moves; only a very low drawing gives it more. */
+  /** How tall the drawing was: the table that takes its place is not lower, so nothing above it moves. */
   const [tall, setTall] = useState(0)
 
   return (
@@ -48,11 +52,11 @@ export function ChartFrame({ chart, table, legend, legendTitle, control, childre
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-dash-text-secondary">
         <button
           type="button"
-          aria-pressed={asTable}
+          data-as-table={asTable}
           onClick={() => { if (!asTable) setTall(body.current?.offsetHeight ?? 0); setAsTable(!asTable) }}
-          className="chart-no-print inline-flex min-h-8 items-center gap-1.5 rounded border border-dash-border-active px-2.5 text-[12px] text-dash-text hover:text-dash-heading aria-pressed:bg-dash-card-active aria-pressed:text-dash-heading"
+          className="chart-no-print inline-flex min-h-8 items-center gap-1.5 rounded border border-dash-border-active px-2.5 text-[12px] text-dash-text hover:text-dash-heading"
         >
-          <Table2 className="h-3.5 w-3.5" aria-hidden="true" /> {text.asTable}
+          {asTable ? <><ChartNoAxesColumn className="h-3.5 w-3.5" aria-hidden="true" /> {text.asDrawing}</> : <><Table2 className="h-3.5 w-3.5" aria-hidden="true" /> {text.asTable}</>}
         </button>
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span>{text.source}</span>
@@ -93,19 +97,28 @@ export function Legend({ items, title }: { items: NonNullable<ChartView['legend'
   )
 }
 
+/** A cell in a narrow column wraps between words, but a date ('March 27', and the same in Korean) stays whole, as a name does ('GPT-5.2-chat'). */
+const DAY = /(\d\uC6D4|\b[A-Z][a-z]{2,}) (?=\d{1,2}(?:\uC77C|\b))/g
+const Cell = ({ children: cell }: { children: string | number | null }) => (
+  cell === null ? '–' : typeof cell === 'number' ? written(cell) : <KeepTogether>{cell.replace(DAY, '$1\u00A0')}</KeepTogether>
+)
+
+/** A low drawing leaves room for two rows on a phone, so its table may be this tall. */
+const TABLE_ROOM = 360
+/** The table in the place of the drawing: as tall as that was, or taller where that was low. Where there is more of it, a shade lies along that edge: see `.chart-table`. */
 function Numbers({ name, table, tall }: { name: string; table: TableView; tall: number }) {
   return (
-    <div role="region" aria-label={name} tabIndex={0} className="overflow-auto print:!h-auto" style={{ height: Math.max(tall, 180) }}>
+    <div role="region" aria-label={name} tabIndex={0} className="chart-table overflow-auto print:!max-h-none" style={{ minHeight: tall, maxHeight: Math.max(tall, TABLE_ROOM) }}>
       <table className="w-full border-collapse text-[12px]/[1.5] text-dash-text">
         <thead>
-          <tr>{table.head.map((cell, index) => <th key={index} scope="col" className={`sticky top-0 border-b border-dash-border-active bg-dash-page px-2 py-1.5 align-bottom font-semibold break-keep text-dash-heading ${index ? 'text-right' : 'text-left'}`}>{cell}</th>)}</tr>
+          <tr>{table.head.map((cell, index) => <th key={index} scope="col" className={`sticky top-0 border-b border-dash-border-active bg-dash-page px-2 py-1.5 align-bottom font-semibold break-keep text-dash-heading ${index ? 'text-right' : 'text-left'}`}><Cell>{cell}</Cell></th>)}</tr>
         </thead>
         <tbody>
           {table.rows.map((row, index) => (
             <tr key={index} className="border-b border-dash-border">
               {row.map((cell, column) => (column === 0
-                ? <th key={column} scope="row" className="px-2 py-1.5 text-left font-normal break-keep">{typeof cell === 'number' ? written(cell) : cell}</th>
-                : <td key={column} className="px-2 py-1.5 text-right tabular-nums break-keep">{cell === null ? '–' : typeof cell === 'number' ? written(cell) : cell}</td>))}
+                ? <th key={column} scope="row" className="px-2 py-1.5 text-left font-normal break-keep"><Cell>{cell}</Cell></th>
+                : <td key={column} className="px-2 py-1.5 text-right tabular-nums break-keep"><Cell>{cell}</Cell></td>))}
             </tr>
           ))}
         </tbody>
@@ -137,7 +150,7 @@ function Source({ source }: { source: string }) {
       : <Link to={href} className={sourceClass}>{text.report(id)} <ArrowRight className="h-3 w-3" aria-hidden="true" /></Link>
   }
   if (kind === 'grade' || kind === 'second-grade') {
-    const grade = kind === 'second-grade' ? SECOND_GRADES[id as keyof typeof SECOND_GRADES] : [...OFFICIAL_GRADE_IDS].find((official) => official.startsWith(`${id}_`)) ?? ''
+    const grade = kind === 'second-grade' ? SECOND_GRADES[id as keyof typeof SECOND_GRADES] : HEADLINE_GRADES[id as keyof typeof HEADLINE_GRADES]
     return <Link to={`/grades/${encodeURIComponent(grade)}`} className={sourceClass}>{(kind === 'grade' ? text.grade : text.secondGrade)(id)} <ArrowRight className="h-3 w-3" aria-hidden="true" /></Link>
   }
   const [label, path] = kind === 'settings' || kind === 'all-settings' ? [kind === 'settings' ? text.settings(id) : text.allSettings, 'tree/main/batch-runner/experiments']

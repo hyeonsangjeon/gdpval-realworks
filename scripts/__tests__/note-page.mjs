@@ -27,9 +27,7 @@ export const languageOf = (page) => page.evaluate(() => {
 
 /**
  * Hangul anywhere on the page, in text or in a label, shown or hidden. Left out
- * are the switch, which names Korean in Korean, and one span the chart library
- * keeps 20,000 pixels above the page to measure labels in: it still holds the
- * last one it measured, and neither an eye nor a screen reader can meet it.
+ * is the switch, which names Korean in Korean.
  */
 export const koreanOn = (page) => page.evaluate(() => {
   const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/
@@ -39,7 +37,7 @@ export const koreanOn = (page) => page.evaluate(() => {
       if (HANGUL.test(node.data)) found.push(`<${node.parentElement.tagName.toLowerCase()} id="${node.parentElement.id}"> ${node.data.trim()}`)
       return
     }
-    if (node.nodeType !== Node.ELEMENT_NODE || ['SCRIPT', 'STYLE'].includes(node.tagName) || node.matches('a[hreflang="ko"][lang="ko"], body > #recharts_measurement_span[aria-hidden="true"]')) return
+    if (node.nodeType !== Node.ELEMENT_NODE || ['SCRIPT', 'STYLE'].includes(node.tagName) || node.matches('a[hreflang="ko"][lang="ko"]')) return
     for (const { name, value } of node.attributes) if (HANGUL.test(value)) found.push(`${name}="${value}"`)
     node.childNodes.forEach(walk)
   }
@@ -52,8 +50,7 @@ export const scrollsSideways = (page) => page.evaluate(() => document.documentEl
 /** Everything of a page that is not words. A page in Korean and the same page in English give the same. */
 export const shapeOf = (page) => page.evaluate(() => {
   const root = document.querySelector('article') ?? document.querySelector('#root > div')
-  // The chart library builds its own tooltip and legend, so of a chart only the bars count.
-  const all = (selector) => [...root.querySelectorAll(selector)].filter((node) => !node.closest('.recharts-wrapper'))
+  const all = (selector) => [...root.querySelectorAll(selector)]
   const address = (link) => {
     const href = link.getAttribute('href')
     if (href.startsWith('#')) return href
@@ -72,7 +69,7 @@ export const shapeOf = (page) => page.evaluate(() => {
     // The drawn parts of the picture: cards, bars, limits, arrows.
     drawn: all('svg[viewBox="0 0 1200 460"] :is(rect, line, path)').map((node) => ['x', 'y', 'x1', 'x2', 'width', 'height', 'd', 'fill', 'stroke', 'data-tasks'].map((name) => node.getAttribute(name)).join(' ')),
     barLengths: all('[data-tasks]').map((node) => node.getAttribute('data-tasks')),
-    chartBars: root.querySelectorAll('.recharts-bar-rectangle').length,
+    charts: all('[data-note-chart]').map((node) => node.getAttribute('data-note-chart')),
   }
 })
 
@@ -106,36 +103,6 @@ export const pictureProblems = (page) => page.evaluate(() => {
   return problems
 })
 
-/** The labels under the bars of the chart. A label that does not fit is dropped, so a missing one is too long. */
-export async function assertEveryBarIsLabelled(page) {
-  const chart = page.locator('.recharts-wrapper')
-  if (await chart.count() === 0) return
-  const labels = await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents()
-  const bars = await page.locator('figure .sr-only > p').count()
-  assert.equal(labels.length, bars, `labels under the bars: ${labels.join(' | ')}`)
-}
-
-/** The box that opens over a bar has to stay on the screen. One that leaves it takes the whole page along. */
-export async function assertTooltipsFit(page) {
-  const chart = page.locator('.recharts-wrapper')
-  await chart.scrollIntoViewIfNeeded()
-  const { x, y, width, height } = await chart.boundingBox()
-  const bars = await page.locator('figure .sr-only > p').count()
-  assert.ok(bars > 0, 'no bars')
-  for (let bar = 0; bar < bars; bar += 1) {
-    await page.mouse.move(x + 45 + (width - 60) * (bar + 0.5) / bars, y + height / 2)
-    await soon(async () => {
-      const box = await page.evaluate(() => {
-        const wrapper = document.querySelector('.recharts-tooltip-wrapper')
-        const { left, right } = wrapper.firstElementChild.getBoundingClientRect()
-        return { left, right, text: wrapper.innerText, open: getComputedStyle(wrapper).visibility === 'visible', screen: document.documentElement.clientWidth }
-      })
-      assert.ok(box.open && box.left >= 0 && box.right <= box.screen, JSON.stringify(box))
-    })
-    assert.equal(await scrollsSideways(page), false, 'the page scrolls sideways')
-  }
-}
-
 /** Names, dates and percentages that a line break has cut in two: "GPT-" / "5.4", "S&P" / "500", "2026-12-" / "22". */
 export const cutInTwo = (page) => page.evaluate(() => {
   const cut = []
@@ -161,7 +128,6 @@ export async function assertEnglishTwin(page, { title, korean }) {
   await soon(async () => assert.deepEqual(await shapeOf(page), korean, 'the English page is not built like the Korean one'))
   assert.deepEqual(await koreanOn(page), [], 'Korean on an English page')
   assert.equal(await scrollsSideways(page), false, 'the English page scrolls sideways')
-  await assertEveryBarIsLabelled(page)
 }
 
 /** Nothing of a note that rests on its data: what an English page shows of it when the data is missing or wrong. */
@@ -169,7 +135,7 @@ export async function assertOnlyTheMessage(page, message) {
   const alert = page.getByRole('alert')
   assert.match(await alert.innerText(), message)
   assert.deepEqual(await koreanOn(page), [], 'Korean on an English page')
-  for (const selector of ['[data-citation-id]', '[data-evidence-id]', '.grid.grid-cols-3.border-y', '.recharts-wrapper', '[data-note-chart]', 'article aside', 'svg[viewBox="0 0 1200 460"]']) {
+  for (const selector of ['[data-citation-id]', '[data-evidence-id]', '.grid.grid-cols-3.border-y', '[data-note-chart]', 'article aside', 'svg[viewBox="0 0 1200 460"]']) {
     assert.equal(await page.locator(selector).count(), 0, selector)
   }
 }

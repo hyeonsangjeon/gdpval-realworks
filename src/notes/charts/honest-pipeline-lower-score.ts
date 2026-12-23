@@ -1,7 +1,6 @@
 import files from '../../generated/note-charts/honest-pipeline-lower-score.json'
 import { dumbbell, flow, histogram, slope } from '../../components/notes/charts/forms'
 import { countedSquares } from '../../components/notes/charts/forms/countedSquares'
-import { dumbbellOfLosses } from '../../components/notes/charts/forms/dumbbellOfLosses'
 import { change, say, stacked } from '../../components/notes/charts/view'
 import { charts as korean } from '../ko/charts/honest-pipeline-lower-score'
 import { charts as english } from '../en/charts/honest-pipeline-lower-score'
@@ -18,7 +17,7 @@ export default noteCharts<'honest-pipeline-lower-score'>()(files, korean, englis
       const binOf = [march, may].map((all) => (task: number) => all.findIndex((own) => own.includes(task)))
       return histogram({
         bins: [...bins.map(String), text.states.error], apart: [errors], down: true, numbers: [3, 5, 8, errors],
-        series: [{ name: names[0], counts: march.map((own) => own.length), tasks: march, note: labels.below }, { name: names[1], counts: may.map((own) => own.length), tasks: may, note: labels.belowMay }],
+        series: [{ name: names[0], tasks: march, note: labels.below }, { name: names[1], tasks: may, note: labels.belowMay }],
         line: { at: bins.indexOf(pass), name: labels.line }, roleOf: (bin) => (bin === errors ? 'error' : bins[bin] < pass ? 'failed' : 'success'),
         taskName, mark: { value: marks.value, name: marks.name }, slots: (task, month) => ({ score: scoreOf(binOf[month](task)), other: names[1 - month], otherScore: scoreOf(binOf[1 - month](task)) }),
         tableHead: [labels.score, ...names],
@@ -97,9 +96,10 @@ export default noteCharts<'honest-pipeline-lower-score'>()(files, korean, englis
 
   'integrity-every-earlier-run': {
     at: { section: 4, after: 1 },
-    view: ({ rows, subject }, { labels, marks }, { text, show }) => dumbbellOfLosses({
+    view: ({ rows, subject }, { labels, marks }, { text, show }) => dumbbell({
       rows: rows.map(({ id, date, recorded, high }) => ({ name: id, note: show(date), from: recorded, to: high, strong: id === subject })),
-      from: { role: 'none', name: labels.recorded }, to: { role: 'success', name: labels.high }, domain: [120, 220], unit: '', difference: labels.difference, axis: { ticks: [120, 140, 160, 180, 200, 220], name: labels.axis }, lost: { role: 'failed', name: labels.lost },
+      from: { role: 'none', name: labels.recorded }, to: { role: 'success', name: labels.high }, between: { role: 'failed', name: labels.lost },
+      domain: [120, 220], unit: '', difference: labels.difference, axis: { ticks: [120, 140, 160, 180, 200, 220], name: labels.axis },
       mark: { value: marks.value, name: marks.name }, tableHead: [text.experiment, text.day_of, labels.recorded, labels.high, labels.difference],
     }),
   },

@@ -1,9 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import KeepTogether from '../KeepTogether'
 import { pointed, type Drawing, type Mark } from './view'
-
-/** The width to draw for where nothing can be measured: in a test. */
-export const DrawnFor = createContext<number | null>(null)
 
 /** The column of an article, before it has been measured. */
 const articleColumn = () => (typeof window === 'undefined' ? 712 : Math.min(window.innerWidth, 760) - (window.innerWidth < 768 ? 32 : 48))
@@ -36,20 +33,19 @@ function step(marks: readonly Mark[], from: number, key: string): number | null 
  * width alone, so nothing on the page moves when it is drawn or pointed at.
  */
 export default function Plot({ alt, keys, layout }: { alt: string; keys: string; layout: (width: number) => Drawing }) {
-  const fixed = useContext(DrawnFor)
   const box = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(() => fixed ?? articleColumn())
+  const [width, setWidth] = useState(articleColumn)
   const [active, setActive] = useState<{ index: number; by: 'pointer' | 'keys' } | null>(null)
 
   useLayoutEffect(() => {
     const element = box.current
-    if (!element || fixed) return undefined
+    if (!element) return undefined
     const measure = () => { if (element.clientWidth > 0) setWidth(element.clientWidth) }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [fixed])
+  }, [])
 
   const drawing = useMemo(() => layout(width), [layout, width])
   const drawn = useMemo(() => drawing.draw(), [drawing])

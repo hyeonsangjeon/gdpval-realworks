@@ -16,7 +16,7 @@
 //                        A chart lists industries and jobs in the order of INDUSTRIES below; the page gets them in it.
 //  await order()         the ids of the 220 tasks in the order every experiment runs them, five of one occupation in a row
 //  run('exp013')         one experiment: { id, date, written, minutes, model, place, total, success, failed, error, again, seconds,
-//                        early, checked, covered, parts, score(task), recorded(task), byOneRule(task), sectors(row => number) }
+//                        early, checked, covered, parts, score(task), recorded(task), byOneRule(task) }
 //                        recorded   'success' | 'failed' | 'error', as that run wrote it down. Before May 17 a low score stayed a success.
 //                        byOneRule  the same for every run alike: an error, or the model's own score below 5
 //                        early      it ran before May 17
@@ -36,13 +36,12 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import YAML from 'yaml'
-import { OFFICIAL_GRADE_IDS } from '../../src/lib/officialExperimentScope.js'
 import { causeOf, serviceCauseOf } from './causes.mjs'
 import { FIRST_RUN_FILE, readFirstRun } from './exp004-first-run.mjs'
 
 export { CAUSES, OUR_SIDE, UNSORTED } from './causes.mjs'
 
-export const SECTORS = {
+const SECTORS = {
   'Finance and Insurance': 'finance',
   Government: 'government',
   'Health Care and Social Assistance': 'health',
@@ -145,8 +144,6 @@ function readRun(entry, tasks) {
     seconds: summary.avg_latency_ms / 1000, parts: parts ? Object.freeze(parts) : null,
     covered: Object.freeze(covered), recorded, byOneRule,
     score: (task) => scores.get(task) ?? null,
-    /** One number for each industry, the largest first. */
-    sectors: (value) => entry.sector_breakdown.map((row) => ({ key: SECTORS[row.sector], value: value(row) })).sort((a, b) => b.value - a.value || a.key.localeCompare(b.key, 'en')),
   })
 }
 
@@ -178,8 +175,8 @@ function readTable(text, run, order) {
 
 /** One of these words in a note means that the model could not see or confirm something. Counted for exp026: 128 of its 200 successes. */
 const UNCONFIRMED = /truncat|unverified|unconfirmed|no (?:\w+ )?(?:evidence|confirmation)\b|(?:cannot|can't) (?:be )?(?:\w+ )?verif|not (?:\w+ )?(?:verified|verifiable|confirm(?:ed)?\b|evidenced|evident|inspectable|previewed|verify)|n't (?:\w+ )?(?:confirm|verify|prove|evidenced)|lacks (?:clear )?(?:evidence|confirmation)|content preview is missing/i
-/** Material from the internet is missing or stood in for. Fitted to the notes of exp026, all of which were read: 33 tasks. For another run it is a guess. */
-const NO_INTERNET = /\boffline\b|\blive\b|\binternet\b|\bonline\b|\bweb(?:site| search|-sourced)\b|network limitation|stock (?:smoke )?footage|\bproxy\b|Drugs\.com|no source access|source link|placeholders?(?: instead|, not)|estimates instead|did not source/i
+/** Material from the internet is missing or stood in for. Fitted to the notes of exp026, all of which were read: 37 tasks. For another run it is a guess. */
+const NO_INTERNET = /\boffline\b|\blive\b|\binternet\b|\bonline\b|\bweb(?:site| search|-sourced)\b|network limitation|stock (?:smoke )?footage|\bproxy\b|Drugs\.com|no source access|source link|placeholders?(?: instead|, not)|estimates instead|did not source|placeholder (?:concept|photo)|unverified candidate|locally generated/i
 
 /** What the model wrote down when it checked its results ("## QA Issues" of a report.md), as codes: the sentences stay here. */
 function readSelfCheck(text, run) {
@@ -226,6 +223,13 @@ function readGrade(entry, average = entry.summary.avg_score_pct, headline = true
   })
 }
 
+/** The headline grades a chart may use, by their exact names. Another grade of the same run moves no chart: its texts have to be read again first. */
+export const HEADLINE_GRADES = {
+  exp003: 'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_6-sol__regrade_exp003_v2_sol_max_score_excluded__cfg_71c325eee0e48c13__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f__src_595c7254caf8fbd7__v2.2',
+  exp035: 'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2',
+  exp042: 'exp042_sol_full220',
+}
+
 /** The one second grade a chart may use: exp003 graded by GPT-5.4. Its rows are used, not its published average, which counts other tasks. */
 export const SECOND_GRADES = { exp003: 'exp003_GPT52Chat_baseline_runner_exec__judge_gpt-5_4__rubric_v2_tools' }
 
@@ -266,6 +270,7 @@ export async function loadSources(root) {
     json('public/generated/grades-index.json'),
   ])
   const tasks = readTasks(catalog)
+  const withFile = new Set(tasks.filter((task) => task.given.length > 0).map((task) => task.id))
   /** Each file is read and checked once, however many charts ask for it. */
   const kept = new Map()
   const once = (key, make) => { if (!kept.has(key)) kept.set(key, make()); return kept.get(key) }
@@ -310,7 +315,7 @@ export async function loadSources(root) {
           const service = id === 'exp035'
           must(service || known.checked, `${id} recorded no reasons`)
           const causes = await once(`causes ${id}`, async () => {
-            if (!service) return new Map(entry.error_tasks.map((task) => [short(task.task_id), causeOf(short(task.task_id), task.error)]))
+            if (!service) return new Map(entry.error_tasks.map((task) => [short(task.task_id), causeOf(short(task.task_id), task.error, withFile.has(short(task.task_id)))]))
             const rows = (await json('batch-runner/docs/run_records/exp035_run34685779030_partial/outcomes.json')).filter((row) => row.status !== 'success')
             return new Map(rows.map((row) => [short(row.task_id), serviceCauseOf(row)]))
           })
@@ -322,9 +327,8 @@ export async function loadSources(root) {
         table: async (id) => note(`report:${id}`, await once(`table ${id}`, async () => readTable(await report(id), run(id).run, new Map((await order()).map((task, place) => [task, place]))))),
         selfCheck: async (id) => note(`report:${id}`, await once(`self-check ${id}`, async () => readSelfCheck(await report(id), run(id).run))),
         grade: (id) => {
-          const found = [...OFFICIAL_GRADE_IDS].filter((official) => official.startsWith(`${id}_`))
-          must(found.length === 1, `${id} has ${found.length} headline grades`)
-          return note(`grade:${id}`, grade(id, found[0]))
+          must(HEADLINE_GRADES[id], `${id} has no headline grade a chart may use`)
+          return note(`grade:${id}`, grade(id, HEADLINE_GRADES[id]))
         },
         secondGrade: (id) => {
           must(SECOND_GRADES[id], `${id} has no second grade a chart may use`)

@@ -13,15 +13,15 @@ import { Lines, STRONG, TEXT, TICK, px, spread, wrap, type MarkText, type Part, 
  *     pages: [{ name: 'Short', note: '108 words', paragraphs: [0, 1, 19] }, { name: 'Long', … }, …],
  *     paragraphs: [{ part: 0, words: [2, 3, 4, …], name: 'Make the actual files' }, …],
  *     parts: [{ role: 'context-strong', name: 'Also in the short text' }, …],
- *     named: [{ spans: [[4, 4]], name: 'Make PDFs with LibreOffice', strong: true }, …], changed: { page: 2, paragraph: 20, name: 'The step we changed' },
+ *     named: [{ span: [4, 4], name: 'Make PDFs with LibreOffice', strong: true }, …], changed: { page: 2, paragraph: 20, name: 'The step we changed' },
  *     mark: { value: '{words} words', name: '{page} · {paragraph}' }, table: { head: […], rows: [[…], …] },
  *   })
  *
  * - `pages[].paragraphs` are places in `paragraphs`, so that a paragraph that
  *   stands in two texts is the same one: with one in hand, the other is framed too.
- * - `named` names pieces of the second page, by the first and the last paragraph
- *   of each span. The name stands beside the last span, in the space the first
- *   page leaves under it, so the first text has to be the short one.
+ * - `named` names pieces of the second page, by their first and last paragraph.
+ *   The name stands beside a line along the piece, in the space the first page
+ *   leaves under it, so the first text has to be the short one.
  * - `changed` puts a frame around one paragraph and a key to it in the legend.
  * - Keys: left and right go to the same paragraph of the next page, up and down
  *   through the paragraphs of one page.
@@ -31,7 +31,7 @@ export function textPages({ pages, paragraphs, parts, named, changed, mark, tabl
   /** `part` is its place in `parts`, `words` the letters of each word. */
   paragraphs: readonly { part: number; words: readonly number[]; name: string }[]
   parts: readonly Part[]
-  named: readonly { spans: readonly (readonly [number, number])[]; name: string; strong?: boolean }[]
+  named: readonly { span: readonly [number, number]; name: string; strong?: boolean }[]
   changed?: { page: number; paragraph: number; name: string }
   /** {words} {page} {paragraph} */
   mark: MarkText
@@ -79,11 +79,10 @@ export function textPages({ pages, paragraphs, parts, named, changed, mark, tabl
       // The names of the pieces of the second page, in the room under the first one.
       const spine = lefts[1] - (phone ? 4 : 9)
       const edge = spine - (phone ? 4 : 12)
-      const own = named.map(({ spans, name, strong }) => {
-        const lines = spans.map(([from, to]) => ({ y0: set[1][from].y, y1: set[1][to].foot }))
-        const last = lines[lines.length - 1]
+      const own = named.map(({ span: [from, to], name, strong }) => {
+        const [y0, y1] = [set[1][from].y, set[1][to].foot]
         const className = strong ? (phone ? STRONG.replace('12px', '11px') : STRONG) : phone ? TICK : TEXT
-        return { spans: lines, ...last, at: (last.y0 + last.y1) / 2, lines: wrap(name, Math.min(edge, column), className, true), className, role: strong ? parts[paragraphs[pages[1].paragraphs[spans[0][0]]].part].role : null }
+        return { y0, y1, at: (y0 + y1) / 2, lines: wrap(name, Math.min(edge, column), className, true), className, role: strong ? parts[paragraphs[pages[1].paragraphs[from]].part].role : null }
       })
       const lead = phone ? 13 : 15
       const under = (max(set[0], (paragraph) => paragraph.foot) ?? top) + (phone ? 8 : 12)
@@ -121,13 +120,13 @@ export function textPages({ pages, paragraphs, parts, named, changed, mark, tabl
               </g>
             ))}
             {/* The side line of each named piece, and a short way from it to its name. */}
-            {own.map(({ spans, role }, index) => (
+            {own.map(({ y0, y1, role }, index) => (
               <path
                 key={index}
                 fill="none"
                 strokeWidth={role ? 2.5 : 1.25}
                 {...(role ? { stroke: paint(role) } : { className: 'stroke-dash-text-secondary' })}
-                d={spans.map(({ y0, y1 }) => `M${px(spine)} ${px(y0)}V${px(y1)}`).join('')}
+                d={`M${px(spine)} ${px(y0)}V${px(y1)}`}
               />
             ))}
             {!phone && own.map(({ y0, y1, role }, index) => {

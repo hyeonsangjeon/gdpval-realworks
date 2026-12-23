@@ -48,7 +48,10 @@ test('sandbox-azure-time: three runs of 220 tasks, each change counted from the 
     drawn.seconds.forEach((seconds, task) => assert.ok(Math.abs(seconds - run.get(ids[task]).ms / 1000) < 0.0501, ids[task]))
   }
   data.first.forEach((seconds, task) => assert.ok(Math.abs(seconds - server.get(ids[task]).ms / 1000) < 0.0501))
-  assert.deepEqual([numbers.tasks, numbers.longer, numbers.shorter, numbers.sameLonger, numbers.sameShorter, numbers.offAbove, numbers.offBelow], [220, 174, 46, 105, 114, 1, 5])
+  assert.deepEqual([numbers.tasks, numbers.longer, numbers.shorter, numbers.sameLonger, numbers.sameShorter, numbers.even, numbers.offAbove, numbers.offBelow], [220, 174, 46, 105, 114, 1, 1, 5])
+  // "1 took exactly as long both times and counts on neither side."
+  assert.deepEqual([...again].filter(([task, { ms }]) => ms === server.get(task).ms).map(([task]) => task), ['f3351922'])
+  assert.equal(numbers.sameLonger + numbers.sameShorter + numbers.even, numbers.tasks)
 
   // "About as many tasks took longer as took less time" and "most of them took longer".
   assert.ok(Math.abs(numbers.sameLonger - numbers.sameShorter) < 10 && numbers.longer > 3 * numbers.shorter)
@@ -93,12 +96,12 @@ function kindOf(text) {
   if (/No such file or directory: '(?:libreoffice|soffice)'/.test(text)) return 2
   if (/SyntaxError/.test(text)) return 1
   if (/name 'CONFIDENCE' is not defined/.test(text)) return 3
-  // One error of exp007 has only "StopIteration" there: the code looked for a column that the file does not have. The build leaves
-  // it among the others, so the wrong guesses are at least as many as the chart says.
   const lines = text.trim().split('\n')
   const line = lines.findLast((one) => /^[\w.]*(?:Error|Exception)\b/.test(one.trim())) ?? lines.at(-1)
   if (/UnicodeDecodeError|struct\.error|Insufficient memory|no deliverable files/.test(text)) return 4
-  return /KeyError|not found|could not (?:find|locate|parse)|columns?\b|could not convert string to float|cannot convert float NaN|IndexError: list index/i.test(line) ? 0 : 4
+  // Where only the bare name of the error stands ("StopIteration"), the code looked for a column that the file does not have; an axis of
+  // another length is a table with more or fewer columns than the code gave names to, and an index 0 out of bounds a row that is not there.
+  return /KeyError|StopIteration|not found|could not (?:find|locate|parse)|columns?\b|could not convert string to float|cannot convert float NaN|IndexError: (?:list index|index 0 )|Expected axis has/i.test(line) ? 0 : 4
 }
 
 test('sandbox-what-stopped: which task stopped in which run, and why', async () => {
@@ -127,13 +130,18 @@ test('sandbox-what-stopped: which task stopped in which run, and why', async () 
 
   const cells = data.cells.flat().filter((cell) => cell >= 0)
   const guesses = data.cells.map((row) => row.filter((cell) => cell === 0).length)
-  assert.deepEqual([numbers.tasks, numbers.errors, numbers.guesses, numbers.excel], [43, cells.length, guesses.reduce((sum, count) => sum + count, 0), 18])
-  assert.deepEqual([cells.length, guesses], [107, [6, 9, 8, 10, 6, 4, 8, 8, 0]])
-  assert.deepEqual(data.groups.map((group) => group.tasks), [18, 2, 7, 8, 8])
+  assert.deepEqual([numbers.tasks, numbers.errors, numbers.guesses, numbers.excel], [43, cells.length, guesses.reduce((sum, count) => sum + count, 0), 20])
+  assert.deepEqual([cells.length, guesses], [107, [6, 9, 9, 12, 7, 4, 8, 8, 0]])
+  assert.deepEqual(data.groups.map((group) => group.tasks), [20, 2, 7, 7, 7])
+  // "A task that stopped for several reasons stands only once, with the most frequent one": so there are such tasks, and none stands with a rarer one.
+  const times = data.tasks.map((_, column) => data.groups.map((__, kind) => data.cells.filter((row) => row[column] === kind).length))
+  assert.ok(times.some((own) => own.filter(Boolean).length > 1))
+  let from = 0
+  data.groups.forEach(({ tasks }, kind) => { for (const own of times.slice(from, from + tasks)) assert.equal(own[kind], Math.max(...own)); from += tasks })
   assert.deepEqual([numbers.moreErrors, numbers.moreGuesses], [data.cells[7].filter((cell) => cell >= 0).length, guesses[7]])
   // "All with an Excel file", by the list of tasks; only 57 of the 220 have one.
   const guessed = data.tasks.filter((_, column) => data.cells.some((row) => row[column] === 0))
-  assert.deepEqual(guessed, data.tasks.slice(0, 18))
+  assert.deepEqual(guessed, data.tasks.slice(0, 20))
   const excel = (task) => catalog.find((entry) => entry.task_id.startsWith(ids[task])).reference_file_extensions.includes('.xlsx')
   assert.ok(guessed.every(excel))
   assert.equal(catalog.filter((entry) => entry.reference_file_extensions.includes('.xlsx')).length, 57)
@@ -151,7 +159,7 @@ test('sandbox-what-stopped: which task stopped in which run, and why', async () 
   const { table } = (await shown('sandbox-what-stopped')).view('en')
   assert.equal(table.rows.length, 43)
   assert.deepEqual(table.rows.map((row) => row.slice(1).filter(Boolean).length), data.tasks.map((_, column) => data.cells.filter((row) => row[column] >= 0).length))
-  assert.equal(table.rows.flat().filter((cell) => cell === '①').length, 59)
+  assert.equal(table.rows.flat().filter((cell) => cell === '①').length, 63)
 })
 
 test('sandbox-three-runs: 50 tasks in three runs, by the Status column of the reports of the day', async () => {
@@ -194,6 +202,7 @@ test('sandbox-three-runs: 50 tasks in three runs, by the Status column of the re
 
 test('sandbox-nineteen-times: the times of the 19 tasks that succeeded both ways', async () => {
   const { numbers, data } = (await built)['sandbox-nineteen-times']
+  assert.deepEqual([numbers.topFrom, numbers.topTo], data.lines[0].slice(1).map(Math.round))
   const [sandbox, server] = ['exp026', 'exp027'].map(firstTable)
   const both = [...server].filter(([task, row]) => row.status === 'success' && sandbox.get(task).status === 'success').map(([task, row]) => ({ task, from: row.ms, to: sandbox.get(task).ms }))
   // The design listed them with the largest rise first.
@@ -275,6 +284,8 @@ test('sandbox-left-over: the 20 tasks that failed in the sandbox, and which need
     const { error_tasks: errors } = await reportEntry(id)
     for (const row of data.groups[2].rows) assert.match(errors.find((one) => one.task_id.startsWith(row.id)).error, /SyntaxError: unterminated triple-quoted string literal/, `${id} ${row.id}`)
   }
+  // "The server's internet was not cut off, but our standard guidance told the model not to use it": in May and in July.
+  for (const commit of ['6e0001503ad4f3760c007dc1981d3bdc53dd785d', FIRST.exp027[0]]) assert.match(gitShow(commit, 'batch-runner/prompts/subprocess_occupation_codegen.yaml'), /Do NOT use any external APIs or network requests/)
   // The internet was cut off in the sandbox and not on the server.
   assert.match(gitShow('8d5631bd', 'batch-runner/core/sandbox_runner.py'), /"--network", "none"/)
   assert.match(await readRepoFile('docs/experiments/EXP030-032_SPECIFICATION.md'), /a network call, fails in the container and can succeed on the host/)

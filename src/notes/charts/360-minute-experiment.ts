@@ -7,7 +7,7 @@ import { charts as korean } from '../ko/charts/360-minute-experiment'
 import { charts as english } from '../en/charts/360-minute-experiment'
 import { noteCharts } from './define'
 
-/** The charts of this note, in reading order. In all of them `a` is the experiment of May and `b` that of July. */
+/** The charts of this note, in reading order. In all of them `a` is the experiment of May and `b` that of July. `c` is a task that failed for whatever reason: it has neither the colour of a low score nor that of an error. */
 export default noteCharts<'360-minute-experiment'>()(files, korean, english, {
   'runtime-one-pass-against-the-limit': {
     at: { section: 1, after: 1 },
@@ -46,7 +46,7 @@ export default noteCharts<'360-minute-experiment'>()(files, korean, english, {
       const strip = dotStrip({
         rows: rows.map((row) => ({ name: sector(row.sector), role: 'b', values: row.values, middle: row.middle, average: row.average, note: say(marks.average, { seconds: Math.round(row.average) }) })),
         domain: [18, 1000], doubling: true, ticks: [30, 60, 120, 240, 480, 960].map((at) => ({ at, name: print(at) })), pack: 'around', print, split: quick,
-        middle: text.middle, average: text.average, chosen: [{ task: longest, name: labels.film }],
+        middle: text.middleKey, average: text.average, chosen: [{ task: longest, name: labels.film }],
         taskName, slots: (task) => ({ end: ends[ended[task]].name }), mark: { value: marks.value, name: marks.name }, tableHead: [text.sector],
       })
       return {
@@ -86,8 +86,8 @@ export default noteCharts<'360-minute-experiment'>()(files, korean, english, {
           return { name: industry.name, tasks: own, cells: own.map((task) => kinds[task]), end: say(marks.twice, { count: own.filter((task) => kinds[task] === 0).length }) }
         }),
         states: [
-          { role: 'failed', name: labels.both }, { role: 'failed', look: 'half', name: labels.onlyMay },
-          { role: 'failed', look: 'outline', name: labels.onlyJuly }, { role: 'context', look: 'soft', name: labels.neither },
+          { role: 'c', name: labels.both }, { role: 'c', look: 'half', name: labels.onlyMay },
+          { role: 'c', look: 'outline', name: labels.onlyJuly }, { role: 'context', look: 'soft', name: labels.neither },
         ],
         columns: 25, taskName, slots: (task) => ({ before: labels.may, after: labels.july, may: record(may[task]), july: record(july[task]) }),
         mark: { value: marks.value, name: marks.name }, tableHead: [text.sector, labels.both, labels.onlyMay, labels.onlyJuly, labels.neither],

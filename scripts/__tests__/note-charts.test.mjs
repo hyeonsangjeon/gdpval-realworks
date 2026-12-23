@@ -13,7 +13,7 @@ import ts from 'typescript'
 import { CHART_SETS, ROOT, buildCharts } from '../aggregate-note-charts.mjs'
 import { CAUSES } from '../note-charts/causes.mjs'
 import { printCharts } from '../note-charts/output.mjs'
-import { INDUSTRIES, PASS_MARK, SECOND_GRADES, loadSources } from '../note-charts/sources.mjs'
+import { HEADLINE_GRADES, INDUSTRIES, PASS_MARK, SECOND_GRADES, loadSources } from '../note-charts/sources.mjs'
 import { NOTE_SLUGS, importSource, loadNotes, numberGaps, readRepoFile } from './note-text.mjs'
 
 const LANGUAGES = ['ko', 'en']
@@ -79,7 +79,7 @@ test('nothing but numbers, codes and dates can leave the build', () => {
     ['an address', (chart) => { chart.data.rows[0][0] = 'https://example.com' }],
     ['a mail address', (chart) => { chart.data.rows[0][0] = 'someone@example.com' }],
     ['Korean', (chart) => { chart.numbers.run = '성공' }],
-    ['a price', (chart) => { chart.numbers.cost = '$31.35' }],
+    ['a price', (chart) => { chart.numbers.cost = '$1.00' }],
     ['a month that is none', (chart) => { chart.numbers.month = '--13' }],
     ['one letter for each task', (chart) => { chart.data.cells = 'o'.repeat(220) }],
     ['NaN', (chart) => { chart.data.rows[0][1] = Number.NaN }],
@@ -262,7 +262,7 @@ test('every chart hangs in a place that is there, and no two in one place', asyn
   assert.ok(places.every((place) => LIST_PLACES.includes(place)))
   assert.equal(new Set(places).size, places.length, `two charts in one place of the list page: ${places}`)
   const source = await readRepoFile('src/pages/Journal.tsx')
-  for (const place of LIST_PLACES.filter((name) => name !== 'timeline')) assert.match(source, new RegExp(`<ChartsIn place="${place}" />`))
+  for (const place of LIST_PLACES) assert.match(source, new RegExp(`<ChartsIn place="${place}" />`))
 })
 
 test('the name of a chart starts with the short name of its note', async () => {
@@ -270,25 +270,42 @@ test('the name of a chart starts with the short name of its note', async () => {
   for (const { slug, id } of await everyChart()) assert.ok(id.startsWith(`${start[slug]}-`), `${id} in ${slug}: ${start[slug]}-…`)
 })
 
-test('the old chart above the text goes as soon as a note has charts in it', async () => {
-  const source = await readRepoFile('src/pages/JournalArticle.tsx')
-  assert.match(source, /\{charts\.length === 0 && displayedChart && /)
-  assert.equal(source.match(/<NoteComparisonChart /g).length, 1)
+test('the reading time of a note goes by its length, with the texts of its charts', async () => {
+  const [{ chartSets }, { wholeNote }] = await Promise.all([page, loadNotes()])
+  for (const [note, slug] of Object.entries(NOTE_SLUGS)) {
+    const { title, dek, thesis, background, sections, readingMinutes } = wholeNote(note, 'ko')
+    const texts = [
+      title, dek, thesis, background.paragraphs, sections.map(({ heading, paragraphs, points = [], callout = '' }) => [heading, paragraphs, points, callout]),
+      chartSets[slug].map(({ words }) => [words.ko.title, words.ko.description, words.ko.caption ?? '']),
+    ].flat(Infinity)
+    // About 600 Korean characters a minute. A few changed words need no new number, a new chart or a new section does.
+    const minutes = texts.join(' ').length / 600
+    assert.ok(Math.abs(minutes - readingMinutes) < 0.75, `${slug}: ${minutes.toFixed(1)} minutes to read, and the page says ${readingMinutes}`)
+  }
+})
+
+test('the pictures above the text have the colours of the charts', async () => {
+  const picture = await readRepoFile('src/components/notes/NoteHeroVisual.tsx')
+  assert.doesNotMatch(picture, /#[0-9a-f]{3,8}\b|rgb\(|\b(?:rose|emerald|amber|blue|red|green)-\d/i, 'a colour that has no meaning')
+  for (const role of ['success', 'failed', 'error', 'a']) assert.ok(picture.includes(`paint('${role}')`), role)
+  // What a picture and the charts below it both show has one role: sound and video, and the three places.
+  assert.match(picture, /const stageRoles: readonly Role\[\] = \['ink', 'a', 'b'\]/)
+  assert.match(picture, /const runPlaceRoles: readonly Role\[\] = \['a', 'b', 'c'\]/)
 })
 
 test('industries, jobs, states and causes have one name each, in one order', async () => {
   const { chartText, commonOf } = await page
-  const codes = { sectors: Object.keys(INDUSTRIES), jobs: Object.values(INDUSTRIES).flat(), causes: [...CAUSES].sort() }
+  const jobs = Object.values(INDUSTRIES).flat()
+  const codes = { sectors: Object.keys(INDUSTRIES), jobs, jobsShort: jobs, causes: [...CAUSES].sort() }
   for (const language of LANGUAGES) {
     const text = chartText[language]
-    for (const [kind, wanted] of Object.entries(codes)) for (const names of [text[kind], text[`${kind}Short`]]) {
-      const own = Object.keys(names)
+    for (const [kind, wanted] of Object.entries(codes)) {
+      const own = Object.keys(text[kind])
       assert.deepEqual(kind === 'causes' ? own.sort() : own, wanted, `${language}: ${kind} in another order than in the build`)
-      assert.equal(new Set(Object.values(names)).size, own.length, `${language}: two ${kind} have the same name`)
+      assert.equal(new Set(Object.values(text[kind])).size, own.length, `${language}: two ${kind} have the same name`)
     }
-    // What has to fit beside five cells on a desktop, or over a block of them on a phone.
-    const room = language === 'ko' ? { sectorsShort: 5, jobsShort: 9 } : { sectorsShort: 13, jobsShort: 20 }
-    for (const [kind, most] of Object.entries(room)) for (const name of Object.values(text[kind])) assert.ok([...name].length <= most, `${name} is too long for a short name`)
+    // What has to fit beside five cells on a desktop.
+    for (const name of Object.values(text.jobsShort)) assert.ok([...name].length <= (language === 'ko' ? 9 : 20), `${name} is too long for a short name`)
     for (const early of [true, false]) {
       const { industries, states } = commonOf(language, early)
       assert.deepEqual(industries.map((industry) => industry.tasks.length), [25, 25, 25, 25, 25, 20, 25, 25, 25])
@@ -301,12 +318,12 @@ test('industries, jobs, states and causes have one name each, in one order', asy
 })
 
 test('dates, months and models are written the way each language writes them', async () => {
-  const { show, SECOND_GRADES: linked } = await page
+  const { show, HEADLINE_GRADES: first, SECOND_GRADES: linked } = await page
   for (const [value, korean, english] of [
     ['2026-05-17', '5월 17일', 'May 17'], ['2026-05', '2026년 5월', 'May 2026'], ['--05', '5월', 'May'], ['2026', '2026', '2026'], [1118, '1,118', '1,118'], [12.4, '12.4', '12.4'], ['1.0', '1.0', '1.0'],
     ['gpt-5.2-chat', 'GPT-5.2-chat', 'GPT-5.2-chat'], ['gpt-5.6-sol', 'GPT-5.6 Sol', 'GPT-5.6 Sol'], ['gpt-audio-1.5', 'gpt-audio-1.5', 'gpt-audio-1.5'], ['exp013', 'exp013', 'exp013'],
   ]) assert.deepEqual([show(value, 'ko'), show(value, 'en')], [korean, english], String(value))
-  assert.deepEqual(linked, SECOND_GRADES, 'the source line links to another second grade than the build read')
+  assert.deepEqual([first, linked], [HEADLINE_GRADES, SECOND_GRADES], 'the source line links to another grade than the build read')
 })
 
 test('numbers, changes and bands are written one way in every drawing and table', async () => {
@@ -319,7 +336,8 @@ test('numbers, changes and bands are written one way in every drawing and table'
   assert.deepEqual(bandNames([50, 60, 70, 100], [60, 99]), ['50–59', '60–69', '70–100'])
   assert.deepEqual(bandNames([3, 4, 5], [4]), ['3', '4–5'])
   assert.deepEqual(bandNames([0, 60, 120], [60, 61.5], ' s'), ['0–60 s', '60–120 s'])
-  assert.deepEqual(bandNames([-20, -10, 0], [-0.5]), ['−20\u00a0…\u00a0−10', '−10\u00a0…\u00a00'])
+  // Beside a minus sign a dash cannot be read.
+  assert.deepEqual(bandNames([-20, -10, 0], [-0.5], ' s', ' to '), ['−20 to −10 s', '−10 to 0 s'])
 })
 
 test('a text has its numbers in it, and the word that goes with each of them', async () => {

@@ -60,16 +60,23 @@ export async function assertChartsAnswer(page) {
   }
 }
 
+/** The button that changes a chart between its drawing and its table. It says what comes next, not what is there. */
+const tableButton = (chart) => chart.locator('button[data-as-table]')
+
 /** One press for the numbers, one more for the drawing. Nothing above the chart moves. */
 export async function assertTables(page) {
   for (const chart of await page.locator('[data-note-chart]').all()) {
-    const button = chart.locator('button[aria-pressed]').last()
+    const button = tableButton(chart)
     await button.scrollIntoViewIfNeeded()
     const top = (await chart.boundingBox()).y
+    const says = await button.innerText()
     await button.click()
     const table = chart.getByRole('table')
     await table.waitFor()
-    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.notEqual(await button.innerText(), says, 'the button does not say how to get the drawing back')
+    // Room for more than two rows, however low the drawing was.
+    const [room, whole] = await table.evaluate((node) => [node.parentElement.clientHeight, node.offsetHeight])
+    assert.ok(room >= Math.min(whole, 340), `${await chart.getAttribute('data-note-chart')}: ${room} px for a table of ${whole}`)
     assert.ok(await table.locator('tbody tr').count() > 0)
     assert.equal(await table.locator('thead th').count(), await table.locator('tbody tr').first().locator('th, td').count())
     assert.equal(await scrollsSideways(page), false, 'a table pushes the page wider')
@@ -93,7 +100,7 @@ export async function assertControls(page) {
     // Tag by tag, with the attributes in order: one that went and came back stands last in the markup, and the drawing is the same.
     const drawing = () => chart.locator('[data-plot] svg').evaluate((svg) => [...svg.querySelectorAll('*')].map((node) => `${node.tagName} ${[...node.attributes].map(({ name, value }) => `${name}="${value}"`).sort().join(' ')} ${node.childElementCount ? '' : node.textContent}`).join('\n'))
     const table = async () => {
-      const button = chart.locator('button[aria-pressed]').last()
+      const button = tableButton(chart)
       await button.click()
       const text = await chart.getByRole('table').innerText()
       await button.click()
@@ -114,8 +121,10 @@ export async function assertControls(page) {
     if (kind === 'slide') {
       assert.ok((await chart.locator('[data-says]').innerText()).trim() && await input.getAttribute('aria-valuetext'), `${id}: nothing says where it stands`)
       const back = chart.locator('[data-chart-control] button')
-      await back.click()
-      assert.equal(await back.isDisabled(), true)
+      await back.focus()
+      await page.keyboard.press('Enter')
+      assert.equal(await back.getAttribute('aria-disabled'), 'true')
+      assert.equal(await back.evaluate((node) => node === document.activeElement), true, `${id}: whoever presses the way back loses the place on the page`)
     } else {
       await input.focus()
       await page.keyboard.press('ArrowLeft')

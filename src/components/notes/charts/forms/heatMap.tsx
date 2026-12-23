@@ -55,16 +55,23 @@ export function heatMap({ rows, columns, kinds = [], values, most, mark, scale, 
         })),
         draw: () => {
           let start = 0
+          /** Where the last name that fits over its columns ends. */
+          let used = 0
           return (
             <>
               {groups.map(({ name, short = '', span }) => {
                 const x = names + start * cell
                 start += span
                 const wide = span * cell - 6
+                const fitting = [name, short].find((one) => one && textWidth(one, TICK) <= wide)
+                if (fitting) used = x + textWidth(fitting, TICK)
+                // The last one says where the row of names leads to, so it may reach back over its neighbours if they have none.
+                const last = !fitting && start === columns.length ? [name, short].find((one) => one && width - textWidth(one, TICK) > used + 8) : undefined
                 return (
                   <g key={name + x}>
                     <line x1={x} x2={x + span * cell - GAP} y1={head - 5.5} y2={head - 5.5} className="stroke-dash-border-active" />
-                    {[name, short].filter((one) => one && textWidth(one, TICK) <= wide).slice(0, 1).map((one) => <text key={one} x={x} y={head - 10} className={TICK}>{one}</text>)}
+                    {fitting && <text x={x} y={head - 10} className={TICK}>{fitting}</text>}
+                    {last && <text x={width - GAP} y={head - 10} textAnchor="end" className={TICK}>{last}</text>}
                   </g>
                 )
               })}

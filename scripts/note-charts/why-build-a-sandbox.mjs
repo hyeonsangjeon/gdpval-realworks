@@ -1,6 +1,6 @@
 /** The charts of the note on the places where the model's code ran. In this note a is our server, b Azure and c the sandbox. */
 import { max, mean, median, rollup, sum } from 'd3-array'
-import { PASS_MARK, must } from './sources.mjs'
+import { PASS_MARK, RULE_CHANGED, must } from './sources.mjs'
 
 const tenth = (value) => Number(value.toFixed(1))
 /** A change between two times as a reader finds it who takes one printed time from the other. */
@@ -22,14 +22,15 @@ export const charts = {
       return {
         seconds: after.map(tenth), middle: tenth(median(exact)),
         longer: exact.filter((value) => value > 0).length, shorter: exact.filter((value) => value < 0).length,
-        off: exact.filter((value) => value < domain[0] || value > domain[1]).length,
+        even: exact.filter((value) => value === 0).length, off: exact.filter((value) => value < domain[0] || value > domain[1]).length,
       }
     }
     const rows = [change(again), change(azure)]
+    must(rows[1].even === 0, 'a task took exactly as long in Azure')
     return {
       numbers: {
         tasks: tasks().length, longer: rows[1].longer, shorter: rows[1].shorter, sameLonger: rows[0].longer, sameShorter: rows[0].shorter,
-        offAbove: rows[0].off, offBelow: rows[1].off, server: 'exp008', again: 'exp011', azure: 'exp010',
+        even: rows[0].even, offAbove: rows[0].off, offBelow: rows[1].off, server: 'exp008', again: 'exp011', azure: 'exp010',
       },
       data: { domain, first: secondsOf(server).map(tenth), rows },
     }
@@ -49,7 +50,7 @@ export const charts = {
         pass: PASS_MARK, tasks: tasks().length, both, serverOnly, azureOnly, neither: count(server, azure, (a, b) => !a && !b),
         serverAll: both + serverOnly, azureAll: both + azureOnly,
         firstOnly: count(server, again, (a, b) => a && !b), againOnly: count(server, again, (a, b) => !a && b),
-        server: 'exp008', azure: 'exp010', again: 'exp011',
+        server: 'exp008', azure: 'exp010', again: 'exp011', may: `--${RULE_CHANGED.slice(5, 7)}`,
       },
       data: { steps: steps.slice(1), pairs, line },
     }
@@ -145,7 +146,7 @@ export const charts = {
       numbers: {
         tasks: rows.length, failedBoth: sum(inOrder, both), web: needed.rows.length, webBoth: both(needed), webRest: needed.rows.length - both(needed),
         files: given.rows.length, filesBoth: both(given), code: code.rows.length, codeBoth: both(code),
-        may: '--05', july: '--07', mayRun: 'exp025', sandboxRun: 'exp026', laterRun: 'exp027', index: 500, short: 15, long: 30,
+        may: '--05', july: '--07', mayRun: 'exp025', sandboxRun: 'exp026', laterRun: 'exp027', pass: PASS_MARK, index: 500, short: 15, long: 30,
       },
       data: { groups: inOrder.map((group) => ({ code: group.code, both: both(group), rows: group.rows.map(({ id, task, cells }) => ({ id, task, cells })) })) },
     }

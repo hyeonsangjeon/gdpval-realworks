@@ -28,27 +28,23 @@ export type ListPlace = typeof LIST_PLACES[number]
 export interface Industry {
   readonly code: string
   readonly name: string
-  readonly short: string
   /** The places of its tasks in the task list. */
   readonly tasks: readonly number[]
   readonly jobs: readonly { readonly code: string; readonly name: string; readonly short: string; readonly tasks: readonly number[] }[]
 }
 
-type StateCode = 'success' | 'failed' | 'error' | 'none'
+type StateCode = 'success' | 'failed' | 'error'
 
 /** What a chart gets besides its own numbers and words. */
 export interface Common {
   readonly text: ChartText
-  readonly language: NoteLanguage
   /** 'A task for registered nurses (Health & social care)' */
   readonly taskName: (task: number) => string
   /** The industries and their jobs in the one order every chart has. */
   readonly industries: readonly Industry[]
-  readonly sector: (code: string, short?: boolean) => string
-  /** The name of a job at the head of a row: 'Registered nurses' */
-  readonly job: (code: string, short?: boolean) => string
+  readonly sector: (code: string) => string
   /** Why a task stopped, by the code the build gives. */
-  readonly cause: (code: string, short?: boolean) => string
+  readonly cause: (code: string) => string
   /**
    * The states a legend or a table names, with their colours: `states('success',
    * 'failed', 'error')`. Where the chart called a low score of an early run
@@ -85,18 +81,16 @@ export function commonOf(language: NoteLanguage, ownScoreOnly: boolean): Common 
   const made = commons.get(key)
   if (made) return made
   const text = chartText[language]
-  const sector = (code: string, short = false) => named(short ? text.sectorsShort : text.sectors, code)
-  const jobInSentence = (code: string) => named(text.jobs, code)
-  const job = (code: string, short = false) => capital(short ? named(text.jobsShort, code) : jobInSentence(code))
+  const sector = (code: string) => named(text.sectors, code)
   const placesOf = (codes: readonly string[], wanted: string) => codes.flatMap((code, task) => (code === wanted ? [task] : []))
   const common: Common = {
-    text, language, sector, job,
-    taskName: (task) => text.task_of(jobInSentence(tasks.occupations[task]), sector(tasks.sectors[task])),
+    text, sector,
+    taskName: (task) => text.task_of(named(text.jobs, tasks.occupations[task]), sector(tasks.sectors[task])),
     industries: tasks.industries.map(({ code, jobs }) => ({
-      code, name: sector(code), short: sector(code, true), tasks: placesOf(tasks.sectors, code),
-      jobs: jobs.map((one) => ({ code: one, name: job(one), short: job(one, true), tasks: placesOf(tasks.occupations, one) })),
+      code, name: sector(code), tasks: placesOf(tasks.sectors, code),
+      jobs: jobs.map((one) => ({ code: one, name: capital(named(text.jobs, one)), short: capital(named(text.jobsShort, one)), tasks: placesOf(tasks.occupations, one) })),
     })),
-    cause: (code, short = false) => named(short ? text.causesShort : text.causes, code),
+    cause: (code) => named(text.causes, code),
     states: (...codes) => codes.map((role) => ({ role, name: text.states[role === 'failed' && ownScoreOnly ? 'low' : role] })),
     show: (value) => show(value, language),
   }
