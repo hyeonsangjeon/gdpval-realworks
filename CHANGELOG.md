@@ -22,6 +22,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   readout, the composite builder and `aggregate-grades.mjs` accept those and no other timeout, and nothing is composed
   while an early timeout is not looked up. A composed entry's pages say how many of its retries rest on this, and name
   them. No published figure changes.
+- 2026-12-23: the owner has now answered on HTTP 408 (`docs/astra-preregistration-amendment-14.md`). Amendment 13 counted
+  it as Azure's loss on its own reading of the pre-registration, and said that the owner had not been asked. The owner
+  chose to solve 24d1e93f and a45bc83b again. No rule, cap or published figure changes.
 
 ### Fixed
 
