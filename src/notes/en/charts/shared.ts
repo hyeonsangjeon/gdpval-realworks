@@ -1,0 +1,181 @@
+import type { Wording } from '../../wording'
+import type * as korean from '../../ko/charts/shared'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/**
+ * What every chart of the notes says, in English. The industries and jobs keep
+ * the names of the public task list, shortened. A job is written the way it
+ * stands inside a sentence; `common.industries` gives it a capital for a row.
+ */
+export const chart: Wording<typeof korean.chart> = {
+  asTable: 'Show as a table',
+  asDrawing: 'Show the chart',
+  source: 'Source',
+  report: (experiment) => `${experiment} report`,
+  grade: (experiment) => `${experiment} grade`,
+  secondGrade: (experiment) => `${experiment} graded by another model`,
+  taskList: 'task list',
+  settings: (experiment) => `${experiment} settings file`,
+  allSettings: 'settings files of the experiments',
+  ourNotes: 'our data file for this note',
+  records: { 'september-errors': 'error record of the September experiment', 'listening-test': 'record of the listening test' },
+  keys: 'Drawing. Use the arrow keys to go through it one by one.',
+  tapForJob: 'Tap a cell to see whose task it is.',
+  task: 'Task',
+  tasks: 'Tasks',
+  experiment: 'Experiment',
+  sector: 'Industry',
+  job: 'Occupation',
+  day_of: 'Date',
+  model: 'Model',
+  sum: 'Total',
+  task_of: (job, industry) => `A task for ${job} (${industry})`,
+  count: (tasks) => `${tasks} ${tasks === '1' ? 'task' : 'tasks'}`,
+  day: (month, day) => `${MONTHS[month - 1]} ${day}`,
+  month: (year, month) => `${MONTHS[month - 1]} ${year}`,
+  monthAlone: (month) => MONTHS[month - 1],
+
+  states: { success: 'Success', failed: 'Failed the self-check', low: 'Own score below 5', error: 'Error' },
+  middle: 'Middle value',
+  middleKey: 'Middle value (half are above it, half below)',
+  average: 'Average',
+
+  causes: {
+    'wrong-guess': 'The model guessed wrong about a file',
+    'code-cut': 'The code was cut off in the middle',
+    confidence: 'The confidence number for the end of the answer got into the code',
+    libreoffice: 'LibreOffice was not on the server',
+    moviepy: 'The installed version of MoviePy did not match',
+    output: 'Our program could not read what the code printed',
+    memory: 'Not enough memory',
+    'no-file': 'No code or no file came out',
+    pages: 'Stopped by a page count check',
+    decoding: 'A file that is not text was read as text',
+    refused: 'The request was refused over a limit',
+    connection: 'The connection was lost before the answer was complete',
+    filtered: 'Stopped by a content filter',
+    'too-long': 'The answer passed the length limit we had set',
+    other: 'Other errors',
+  },
+
+  sectors: {
+    information: 'Information',
+    professional: 'Professional services',
+    finance: 'Finance & insurance',
+    'real-estate': 'Real estate & rental',
+    wholesale: 'Wholesale trade',
+    retail: 'Retail trade',
+    manufacturing: 'Manufacturing',
+    health: 'Health & social care',
+    government: 'Government',
+  },
+  jobs: {
+    editors: 'editors',
+    'news-analysts-reporters-and-journalists': 'reporters and journalists',
+    'producers-and-directors': 'producers and directors',
+    'film-and-video-editors': 'film and video editors',
+    'audio-and-video-technicians': 'audio and video technicians',
+
+    lawyers: 'lawyers',
+    'accountants-and-auditors': 'accountants and auditors',
+    'software-developers': 'software developers',
+    'computer-and-information-systems-managers': 'information systems managers',
+    'project-management-specialists': 'project managers',
+
+    'financial-managers': 'financial managers',
+    'financial-and-investment-analysts': 'financial and investment analysts',
+    'personal-financial-advisors': 'personal financial advisors',
+    'securities-commodities-and-financial-services-sales-agents': 'securities sales agents',
+    'customer-service-representatives': 'customer service representatives',
+
+    'real-estate-brokers': 'real estate brokers',
+    'real-estate-sales-agents': 'real estate sales agents',
+    'property-real-estate-and-community-association-managers': 'property managers',
+    concierges: 'concierges',
+    'counter-and-rental-clerks': 'counter and rental clerks',
+
+    'sales-managers': 'sales managers',
+    'first-line-supervisors-of-non-retail-sales-workers': 'sales team supervisors',
+    'sales-representatives-wholesale-and-manufacturing-except-technical-and-scientific-products': 'sales representatives for general products',
+    'sales-representatives-wholesale-and-manufacturing-technical-and-scientific-products': 'sales representatives for technical products',
+    'order-clerks': 'order clerks',
+
+    'general-and-operations-managers': 'operations managers',
+    'first-line-supervisors-of-retail-sales-workers': 'store supervisors',
+    pharmacists: 'pharmacists',
+    'private-detectives-and-investigators': 'private investigators',
+
+    'mechanical-engineers': 'mechanical engineers',
+    'industrial-engineers': 'industrial engineers',
+    'first-line-supervisors-of-production-and-operating-workers': 'production supervisors',
+    'buyers-and-purchasing-agents': 'purchasing agents',
+    'shipping-receiving-and-inventory-clerks': 'shipping and inventory clerks',
+
+    'registered-nurses': 'registered nurses',
+    'nurse-practitioners': 'nurse practitioners',
+    'medical-and-health-services-managers': 'health services managers',
+    'medical-secretaries-and-administrative-assistants': 'medical secretaries',
+    'first-line-supervisors-of-office-and-administrative-support-workers': 'office supervisors',
+
+    'administrative-services-managers': 'administrative services managers',
+    'compliance-officers': 'compliance officers',
+    'child-family-and-school-social-workers': 'child, family and school social workers',
+    'recreation-workers': 'recreation workers',
+    'first-line-supervisors-of-police-and-detectives': 'police supervisors',
+  },
+  jobsShort: {
+    editors: 'editors',
+    'news-analysts-reporters-and-journalists': 'journalists',
+    'producers-and-directors': 'producers, directors',
+    'film-and-video-editors': 'film, video editors',
+    'audio-and-video-technicians': 'audio, video techs',
+
+    lawyers: 'lawyers',
+    'accountants-and-auditors': 'accountants',
+    'software-developers': 'software developers',
+    'computer-and-information-systems-managers': 'IT managers',
+    'project-management-specialists': 'project managers',
+
+    'financial-managers': 'financial managers',
+    'financial-and-investment-analysts': 'investment analysts',
+    'personal-financial-advisors': 'financial advisors',
+    'securities-commodities-and-financial-services-sales-agents': 'securities agents',
+    'customer-service-representatives': 'customer service',
+
+    'real-estate-brokers': 'real estate brokers',
+    'real-estate-sales-agents': 'real estate agents',
+    'property-real-estate-and-community-association-managers': 'property managers',
+    concierges: 'concierges',
+    'counter-and-rental-clerks': 'rental clerks',
+
+    'sales-managers': 'sales managers',
+    'first-line-supervisors-of-non-retail-sales-workers': 'sales supervisors',
+    'sales-representatives-wholesale-and-manufacturing-except-technical-and-scientific-products': 'general sales reps',
+    'sales-representatives-wholesale-and-manufacturing-technical-and-scientific-products': 'technical sales reps',
+    'order-clerks': 'order clerks',
+
+    'general-and-operations-managers': 'operations managers',
+    'first-line-supervisors-of-retail-sales-workers': 'store supervisors',
+    pharmacists: 'pharmacists',
+    'private-detectives-and-investigators': 'investigators',
+
+    'mechanical-engineers': 'mechanical engineers',
+    'industrial-engineers': 'industrial engineers',
+    'first-line-supervisors-of-production-and-operating-workers': 'plant supervisors',
+    'buyers-and-purchasing-agents': 'purchasing agents',
+    'shipping-receiving-and-inventory-clerks': 'inventory clerks',
+
+    'registered-nurses': 'registered nurses',
+    'nurse-practitioners': 'nurse practitioners',
+    'medical-and-health-services-managers': 'health managers',
+    'medical-secretaries-and-administrative-assistants': 'medical secretaries',
+    'first-line-supervisors-of-office-and-administrative-support-workers': 'office supervisors',
+
+    'administrative-services-managers': 'admin managers',
+    'compliance-officers': 'compliance officers',
+    'child-family-and-school-social-workers': 'social workers',
+    'recreation-workers': 'recreation workers',
+    'first-line-supervisors-of-police-and-detectives': 'police supervisors',
+  },
+}

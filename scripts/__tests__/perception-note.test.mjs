@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript'
@@ -8,6 +9,7 @@ import {
   buildPerceptionNoteData,
   skillDirectoryNames,
 } from '../aggregate-perception-note.mjs'
+import { gitShow } from './note-charts-set.mjs'
 import { exportSource, importSource, loadNotes, textIn } from './note-text.mjs'
 
 const readRepoFile = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
@@ -137,12 +139,11 @@ test('perception selector rejects report identity and source-contract drift inde
 })
 
 test('perception article resolves observations from evidence without static outcome values', async () => {
-  const [journal, page, hero, words, { wholeNote }] = await Promise.all([
+  const [journal, page, hero, words] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/pages/JournalArticle.tsx'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/notes/ko/from-audio-to-multimodal-sandbox.ts'),
-    loadNotes(),
   ])
   const start = journal.indexOf("...journalCatalog['from-audio-to-multimodal-sandbox']")
   const end = journal.indexOf("...journalCatalog['what-does-success-mean']")
@@ -156,10 +157,6 @@ test('perception article resolves observations from evidence without static outc
   for (const narrative of ['baseline', 'audio', 'sandbox', 'results', 'decision']) {
     assert.match(article, new RegExp(`benchmarkNarrative: 'perception-${narrative}'`))
   }
-  // The success counts and the self-check averages are printed on the three cards of the
-  // picture. A chart of the same six numbers, on two scales, would only say them again.
-  assert.doesNotMatch(article, /comparisonChart/)
-  assert.equal(wholeNote('perception', 'ko').comparisonChart, undefined)
   assert.doesNotMatch(article, /25\/25|24\/25|23\/25|96\.0|92\.0|144\.1초/)
   assert.doesNotMatch(article, /성공(?:은|한 과제는)? ?(?:25|24|23)개|5\.80|5\.79|6\.00점/)
   assert.match(page, /usePerceptionNote\(usesPerceptionBenchmark\)/)
@@ -189,7 +186,7 @@ test('perception article starts with background and keeps every limit in plain K
   const mobileHero = hero.slice(hero.indexOf("if (variant === 'perception')"), hero.indexOf("if (variant === 'task-contrast')"))
 
   assert.match(article, /background: \{\s+paragraphs: \[/)
-  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.match(article, /revisedAt: '2026-12-24'/)
 
   // What the runs cannot show, in words a newcomer knows.
   assert.match(article, /실제로 썼는지 적어 두지 않았고 결과물을 따로 채점한 기록도 없어서, 들려준 것이 도움이 됐는지는 알 수 없습니다/)
@@ -292,6 +289,24 @@ test('numbers written by hand in the perception article match the checked-in rec
   assert.match(exp012Report, /^- Output provides planning documents instead of executing the edit\.$/m)
   assert.match(resolver, /영상 대신 계획 문서만 내서 \$\{AUDIO_TASK_SCORES\[3\]\}점을 받았는데도/)
 
+  // The guidance of our server told the model not to make a video, in exp011 and in exp012, and the one of the sandbox did not.
+  const guidance = 'batch-runner/prompts/subprocess_occupation_codegen.yaml'
+  const inExp011 = gitShow('57943f3a', guidance)
+  assert.match(inExp011.split('\n')[42], /Do NOT use matplotlib\.animation, ffmpeg, or any video\/GIF encoding/)
+  assert.equal(gitShow('0eb616c9', guidance), inExp011)
+  assert.doesNotMatch(gitShow('8d5631bd', 'batch-runner/prompts/sandbox_occupation_codegen.yaml'), /Do NOT use[^\n]*(?:ffmpeg|video)/i)
+  assert.match(resolver, /기본 안내에는 영상을 만들지 말라는 말이 그대로 있었습니다/)
+  // What changed besides the tools: the files our program kept, five minutes before exp011 began, and the memory of the model's code.
+  const [generated, minutes, seconds] = [exp011Report.match(/\*\*Generated At\*\* \| (\S+) \|/)[1], ...exp011Report.match(/\*\*Duration\*\* \| (\d+)m (\d+)s/).slice(1).map(Number)]
+  const began = Date.parse(generated) - (minutes * 60 + seconds) * 1000
+  const { KEPT_FILES_COMMIT: kept, MEMORY_LIMIT_COMMIT: memory } = Object.fromEntries([...(await readRepoFile('src/data/journal.ts')).matchAll(/^const (KEPT_FILES_COMMIT|MEMORY_LIMIT_COMMIT) = '([0-9a-f]{40})'/gm)].map(([, name, sha]) => [name, sha]))
+  const madeAt = (commit) => Date.parse(execFileSync('git', ['show', '-s', '--format=%cI', commit], { cwd: new URL('../..', import.meta.url), encoding: 'utf8' }).trim())
+  assert.ok(began - madeAt(kept) > 4.5 * 60_000 && began - madeAt(kept) < 6 * 60_000)
+  assert.ok(began - madeAt(memory) > 3_600_000 && began - madeAt(memory) < 6 * 3_600_000)
+  assert.match(gitShow(`${memory}~1`, 'batch-runner/core/subprocess_runner.py'), /RLIMIT_AS, \(2 \* 1024\*\*3/)
+  assert.match(gitShow(memory, 'batch-runner/core/config.py'), /getenv\("SUBPROCESS_MEMORY_GB", "5"\)/)
+  assert.match(resolver, /메모리의 한도도 2GB에서 5GB로 늘렸습니다/)
+
   // What did not succeed: commercials without a sound or a video file. Two stopped in MoviePy, one scored 4.
   const failed = runs.map((tasks) => tasks.filter((task) => task.status !== 'success'))
   assert.deepEqual(failed.map((tasks) => tasks.map((task) => `${task.id} ${task.status} ${task.score}`)), [
@@ -363,16 +378,16 @@ test('perception article maps detailed inline evidence and pinned source links',
   const expectedIds = [
     'audio-tasks', 'exp011-report', 'exp012-report', 'perception-contract',
     'exp011-config', 'file-preview', 'success-rule', 'self-check-view',
-    'exp012-config', 'audio-history', 'exp027-record', 'exp026-config',
+    'exp012-config', 'audio-history', 'exp027-record', 'kept-files', 'memory-limit', 'exp026-config',
     'sandbox-history', 'docker-history', 'exp026-runner', 'exp026-report',
-    'exp026-failure', 'latency-clock', 'listening-record', 'grades-today',
+    'exp026-failure', 'server-guidance', 'latency-clock', 'listening-record', 'listening-test', 'grades-today',
   ]
   const citationIds = [...citations.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))].map((match) => match[1])
 
-  assert.equal(evidenceIds.length, 20)
-  assert.equal(new Set(evidenceIds).size, 20)
+  assert.equal(evidenceIds.length, 24)
+  assert.equal(new Set(evidenceIds).size, 24)
   assert.deepEqual(evidenceIds, expectedIds)
-  assert.equal(citationIds.length, 47)
+  assert.equal(citationIds.length, 52)
   assert.match(article, /tree\/\$\{REWRITE_SOURCE_SHA\}\/data\/grades/)
   // Every source is cited, and the list is numbered in the order a reader meets the citations.
   assert.deepEqual([...new Set(citationIds)], expectedIds)
@@ -383,6 +398,10 @@ test('perception article maps detailed inline evidence and pinned source links',
   assert.match(article, /sandbox_runner\.py@\$\{PERCEPTION_SOURCE_SHA\.slice\(0, 7\)\} · L1034-L1053/)
   assert.match(article, /exp026_sandbox_skills_multimodal\.yaml@\$\{PERCEPTION_SOURCE_SHA\.slice\(0, 7\)\} · L50-L270/)
   assert.match(article, /commit\/\$\{AUDIO_PREPROCESSOR_COMMIT\}/)
+  assert.match(article, /commit\/\$\{KEPT_FILES_COMMIT\}/)
+  assert.match(article, /commit\/\$\{MEMORY_LIMIT_COMMIT\}/)
+  assert.match(article, /blob\/\$\{EXP011_RESULTS_COMMIT\}\/batch-runner\/prompts\/subprocess_occupation_codegen\.yaml#L41-L43/)
+  assert.match(article, /tree\/\$\{LISTENING_TEST_SHA\}\/batch-runner\/docs\/run_records\/audio_listening_test_20261222`/)
   assert.match(article, /commit\/\$\{SANDBOX_MULTIMODAL_COMMIT\}/)
   assert.match(article, /commit\/\$\{DOCKER_ALWAYS_COMMIT\}/)
   assert.match(article, /commit\/\$\{INTEGRITY_FIX\}/)

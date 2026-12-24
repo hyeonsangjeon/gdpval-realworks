@@ -67,7 +67,7 @@
 ## 기술 스택
 
 ```
-React 18 · TypeScript · Vite · Tailwind CSS · Recharts · Framer Motion
+React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · Framer Motion
 ```
 
 - **빌드 시점**: aggregate 스크립트가 YAML + JSON을 정적 데이터로 변환
@@ -111,6 +111,7 @@ src/
 ├── notes/
 │   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
 │   ├── text.ts                    # 글에 나오는 모든 말을 언어별로 모은 곳
+│   ├── charts/                    # 글에 들어가는 차트의 자리와 그리는 방법. 숫자는 scripts/note-charts/에서 만듦
 │   ├── ko/                        # 한국어. 글 본문은 data/journal.ts
 │   └── en/                        # 영어. 한국어에서 타입을 받아 빠진 문장은 컴파일되지 않음
 └── utils/
@@ -167,5 +168,6 @@ npm run preview
 | 숫자/메트릭 | `font-mono` |
 | 성공률 색상 | ≥96% `emerald` · ≥90% `amber` · <90% `red` |
 | 차트 | Recharts, 다크 툴팁 `bg: #1a1a2e` |
+| Field Notes의 차트 | `components/notes/charts/`의 자체 SVG 도형. 색은 뜻에 따라 정함 (`index.css`의 `--chart-*`) |
 | 애니메이션 | Framer Motion — 페이드인 + 슬라이드업 |
 | 테마 토글 | `ThemeContext.tsx` · 클래스 기반 다크 모드 |

@@ -32,7 +32,7 @@ export const journalCatalog = {
     slug: 'honest-pipeline-lower-score',
     title: '성공으로 기록됐지만 정말 성공이었을까',
     lens: 'experiment',
-    relatedExperiments: ['exp013', 'exp025'],
+    relatedExperiments: ['exp013', 'exp014', 'exp025'],
   },
   'from-audio-to-multimodal-sandbox': {
     slug: 'from-audio-to-multimodal-sandbox',

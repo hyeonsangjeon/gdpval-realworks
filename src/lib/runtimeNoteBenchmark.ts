@@ -88,8 +88,6 @@ export type RuntimeNoteBenchmarkSelection =
   | {
       status: 'ready'
       rows: RuntimeBenchmarkRow[]
-      exp025: RuntimeBenchmarkRow
-      exp026: RuntimeBenchmarkRow
       currentPolicy: RuntimeNoteData['current_policy']
       incident: RuntimeNoteData['incident']
       sources: RuntimeNoteData['sources']
@@ -274,8 +272,6 @@ export function selectRuntimeNoteBenchmark(
   return {
     status: 'ready',
     rows: validRows,
-    exp025: validRows[2],
-    exp026: validRows[3],
     currentPolicy: validRuntimeNote!.current_policy,
     incident: validRuntimeNote!.incident,
     sources: validRuntimeNote!.sources,

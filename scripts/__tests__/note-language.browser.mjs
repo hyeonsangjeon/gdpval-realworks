@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
-import { assertEnglishTwin, assertEveryBarIsLabelled, assertTooltipsFit, cutInTwo, koreanOn, languageOf, pictureProblems, scrollsSideways, shapeOf, soon } from './note-page.mjs'
+import { assertEnglishTwin, cutInTwo, koreanOn, languageOf, pictureProblems, scrollsSideways, shapeOf, soon } from './note-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const NOTES = {
@@ -292,10 +292,9 @@ async function main() {
         await page.waitForLoadState('networkidle')
         await assertLanguage(page, inKorean)
         const shape = await shapeOf(page)
-        assert.ok(shape.evidence.length >= 16 && shape.citations.length >= 20, slug)
+        assert.ok(shape.evidence.length >= 16 && shape.citations.length >= 20 && shape.charts.length >= 5, slug)
         assert.equal(await scrollsSideways(page), false, slug)
         assert.deepEqual(await cutInTwo(page), [], `${slug} in Korean at ${viewport.width}`)
-        await assertEveryBarIsLabelled(page)
         if (viewport === DESKTOP) assert.deepEqual(await pictureProblems(page), [], `${slug} in Korean`)
 
         await english(page).click()
@@ -313,19 +312,6 @@ async function main() {
         await english(page).click()
         const { title: englishTitle } = await languageOf(page)
         await assertEnglishTwin(page, { title: englishTitle.replace(' | RealWorks Field Notes', ''), korean: shape })
-      }
-      await page.context().close()
-    }
-
-    // ── The boxes over the bars, on the smallest phone ──
-    {
-      const page = await open({ viewport: { width: 320, height: 640 }, locale: 'en-US' })
-      for (const slug of ['when-more-prompt-is-less', '360-minute-experiment', 'what-does-success-mean', 'why-build-a-sandbox']) {
-        for (const language of ['ko', 'en']) {
-          await page.goto(`${base}/notes/${slug}?lang=${language}`)
-          await page.waitForLoadState('networkidle')
-          await assertTooltipsFit(page)
-        }
       }
       await page.context().close()
     }

@@ -37,8 +37,24 @@ entries land under a fresh dated heading the day they merge to `main`.
   it as Azure's loss on its own reading of the pre-registration, and said that the owner had not been asked. The owner
   chose to solve 24d1e93f and a45bc83b again. No rule, cap or published figure changes.
 
+- 2026-12-24: the four bar charts at the top of the Field Notes are gone, because the new charts show the same counts and
+  more. The reading time of each note is measured anew with its charts, at about 600 Korean characters a minute: 8 to 12
+  minutes instead of 5 or 6.
+
 ### Fixed
 
+- 2026-12-24: the Field Notes say several things more exactly, in both languages, after every chart was held against the
+  records. Code that ended inside a string looks like our own program's doing and not the model's: it cuts an answer short
+  at the first ``` in it, and it still does. Until March 6 our program threw away the sound and video files that a model
+  made on our own server, and just before exp011 the limit on the memory of the model's code went from 2 GB to 5 GB, so
+  the higher scores of exp011 may not be the new tools' doing. The standard guidance for our own server told the model not
+  to use the internet and not to make any video: of the 11 tasks that need the internet and failed in the sandbox, 9
+  failed both times on the server as well. The self-check of exp026 was shown only the beginning of the files, but the
+  model's own answer to the presentation task, which it was shown too, did say that the content came without the internet.
+  The average grade of exp003, 57.3%, counts 14 tasks as 0 that no judge ever read, besides the 9 that failed. The syntax
+  check of July 15 came after exp026. A task counted as a success when any result file came out, whether or not it was the
+  kind the task asked for; the 35 tasks without a published expert answer could succeed without a file.
+  Sixteen sources are new, and no published figure changes.
 - 2026-12-23: `scripts/compose_full220.py` retries a failure without a recorded cause only when its job log names a fault
   of Azure's (section 6 of `docs/astra-preregistration.md`). It asked for every such row, so a conversation that no
   longer fit the context window would have been solved again as if Azure had failed. `docs/astra-lost-tasks.json` holds
@@ -105,6 +121,20 @@ entries land under a fresh dated heading the day they merge to `main`.
   on the next stage. There is no second round. `test_astra_retry_registration.py` recomputes the ceiling, the averages
   and which tasks have no score from the committed grades and journals. Twelve of the causes are typed in from the runs'
   published reports. No published figure changes.
+- 2026-12-24: the Field Notes have 39 charts, in Korean and in English: 34 in the six notes and five on the list page.
+  One of the five, the 23 experiments with all 220 tasks, also stands above the timeline. Most of them draw every task or
+  every experiment and not only a total. Each has its sources under it and can be shown as a table with the same numbers.
+  Two of them can be changed: how a "success" is counted, and where a run stops. One stands in depth where a browser can
+  do that, and is a flat map on a phone, without WebGL and for a reader who asked for less movement. three.js loads only
+  for that one. The colours go by meaning, are the same in every note and in the pictures above the text, and were tried
+  for colour blindness in both themes.
+- 2026-12-24: `scripts/aggregate-note-charts.mjs` works out the numbers behind these charts as the last step of
+  `npm run aggregate` and writes them to `src/generated/note-charts/`, which is not committed. The page gets numbers,
+  codes and dates only, never a sentence from a report. Each chart names the runs and the grade it reads, so a new
+  experiment, report or grade changes none of them. The step stops when a record that a chart reads is missing, is there
+  twice or contradicts another one. A change that contradicts nothing gets through this step, and then the tests stop the
+  deployment: `scripts/__tests__/note-charts/` counts each chart again in another way and holds the counts of today.
+
 - 2026-12-23: `scripts/compare_runs.py` compares judged runs on a fixed list of tasks, as
   `docs/astra62-preregistration.md` says for gpt-6.2-astra's first run, exp060. The runs of each side and the list are
   arguments. For each side it gives the tasks with a score, both averages, every lost task with whose loss it is, and

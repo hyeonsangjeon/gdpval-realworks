@@ -1,0 +1,38 @@
+# What the charts of the note on long instructions use and no report or settings file holds today.
+# scripts/__tests__/note-charts/when-more-prompt-is-less.test.mjs reads each of them again from the commits.
+installed:
+  # Whether the server had LibreOffice in exp003, in the two runs of exp004 and in exp005.
+  # The settings file of exp004 says that it did, but only since 2026-02-28, after both its runs.
+  value: [false, false, false, true]
+  file: .github/workflows/batch-run.yml
+  commits:
+    - 8b47573eae2cd770a644c82a6cd21fdf4d779af8
+    - 6fc3554ac7c72dae27db8f227d5d2f996aa66efb
+    - 83d206db875e5db1ead4c89de7f66d265a560108
+    - 6c97ffac9a915dc089b8444eaa28af1625f71626
+asks_for_pdf:
+  # Of the 35 tasks whose expert answer GDPval does not publish, those whose text asks for the result as a PDF, such as
+  # cd9efc18: "The deliverable should be a PDF file". We read all 35. 6d2c8e55 wants nine articles saved as PDFs beside a
+  # spreadsheet and is not counted.
+  value: ['45c6237b', '4de6a529', '61f546a8', '85d95ce5', '8c823e32', '91060ff0', '9e8607e7', 'a1963a68', 'bd72994f', 'cd9efc18', 'd3d255b2', 'feb5eefc']
+  source: the prompts of openai/gdpval at 11e7900cdcac61bc4daf59e65feb238acda98fbf, the same texts as prompt_sha256 in gdpval_task_catalog.json
+moved:
+  # On this day the request for a confidence number moved from the instructions, whose words the chart counts, into the
+  # standard guidance our program adds to every task, which it does not count.
+  date: '2026-03-03'
+  words: 38
+  file: batch-runner/prompts/subprocess_occupation_codegen.yaml
+  commit: ee757e376a895b09e20deef4d7b8d47e06dc8874
+replaced:
+  # Two experiments of all 220 tasks were run twice under one number. The report of the first time was replaced,
+  # and only the git history has it. The first run of exp004 is in exp004-first-run.yaml, task by task.
+  exp004:
+    # How often a failed task could be run again. The settings file has said 2 since the second run.
+    reruns: 1
+    commit: 6fc3554ac7c72dae27db8f227d5d2f996aa66efb
+  exp020:
+    date: '2026-03-31'
+    failed_first: 33
+    errors: 10
+    reruns: 2
+    commit: cbb9fd3d8d9e877eafb961da7b6a7c8f1c112be2

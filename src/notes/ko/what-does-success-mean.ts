@@ -25,11 +25,6 @@ export const resolved = (benchmark: SuccessBenchmarkReady) => {
     hero: {
       alt: `금융 분석가의 과제 두 개를 비교한 그림. S&P 500 기업 엑셀은 ${workbookStatus}, 자체 점검 ${workbook.observed.self_qa_score}점이고 ${expectedCompanies}곳 중 ${workbook.inspection.unique_tickers}개 종목만 있음. 라틴아메리카 핀테크 발표 자료는 ${briefingStatus}, 자체 점검 ${briefing.observed.self_qa_score}점이고 파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽에 세 주제가 있지만 내용이 맞는지는 모름. 따로 채점한 기록은 둘 다 없음`,
     },
-    chart: {
-      description: `막대의 높이는 그 점수를 받은 과제 수입니다. ${passingScore}점부터 "성공"이고, 오류로 끝난 ${errorCount}개는 점수가 없어 뺐습니다.`,
-      data: selfCheck.byScore.map(({ score }) => `${score}점`),
-      caveat: `이 글에서 열어 본 엑셀은 ${workbook.observed.self_qa_score}점, 발표 자료는 ${briefing.observed.self_qa_score}점을 받았습니다.`,
-    },
     sections: {
       'success-expectation': {
         paragraphs: [
@@ -57,7 +52,7 @@ export const resolved = (benchmark: SuccessBenchmarkReady) => {
         paragraphs: [
           `두 번째 과제는 투자은행 임원이 고객을 만날 때 쓸 발표 자료입니다. 과제 속 시점은 2023년 가을이고, 고객은 라틴아메리카에서 사업을 넓히려는 인터넷 기업입니다. 지역 경제, 기술·벤처 시장, 핀테크 시장을 약 ${briefing.request.approximate_slide_count}장으로 정리해 파워포인트와 PDF로 만들어 달라는 요청이었습니다.`,
           `파워포인트 ${briefing.inspection.slide_count}장과 PDF ${briefing.inspection.page_count}쪽이 모두 열렸고 빈 페이지는 없었습니다. 요청한 세 주제도 차례로 들어 있었습니다. 하지만 어느 장에도 출처가 적혀 있지 않았고, 어느 나라를 먼저 볼지에 대한 판단이 타당한지도 알 수 없었습니다. 분량과 구성은 요청대로였지만, 내용이 믿을 만한지는 "모름"으로 남겼습니다.`,
-          `마지막 장에는 이런 안내도 있었습니다. 인터넷을 쓸 수 없어 최신 통계 대신 일반적인 시장 지식으로 썼으니, 고객에게 보여 주기 전에 최근 투자 통계 같은 자료를 보태는 것을 고려하라는 내용입니다. 그런데도 모델은 이 자료에 ${briefing.observed.self_qa_score}점을 주고 문제점을 하나도 적지 않았습니다. 출처와 나라별 우선순위를 보태면 좋겠다는 제안만 남겼습니다.`,
+          `마지막 장에는 이런 안내도 있었습니다. 인터넷을 쓸 수 없어 최신 통계 대신 일반적인 시장 지식으로 썼으니, 고객에게 보여 주기 전에 최근 투자 통계 같은 자료를 보태는 것을 고려하라는 내용입니다. 그런데도 모델은 이 자료에 ${briefing.observed.self_qa_score}점을 주고 문제점을 하나도 적지 않았습니다. 점검할 때 모델은 파일의 앞부분만 봐서 마지막 장의 안내는 보지 못했습니다. 하지만 파일과 함께 쓴 답글에도 인터넷 없이 일반적인 시장 지식으로 썼다는 말이 있었고, 이 답글은 점검할 때 함께 봤습니다. 모델은 출처와 나라별 우선순위를 보태면 좋겠다는 제안만 남겼습니다.`,
         ],
       },
       'success-interpretation': {
@@ -121,7 +116,7 @@ export const dataSource = ({ huggingface }: SuccessBenchmarkReady) => ({
   workbook: '엑셀 결과 파일',
   briefing: '발표 자료 결과 파일',
   grades: '채점 파일 목록',
-  explanation: `성공 수와 자체 점검 점수는 실험 보고서에서, 시트 수와 종목 수와 장수는 결과 파일을 직접 열어 잰 값에서 읽어 옵니다. 결과 파일은 AI 자료를 공유하는 사이트 Hugging Face에 있습니다. 나중에 파일이 바뀌면 알아챌 수 있도록 우리가 열어 본 버전(${huggingface.revision.slice(0, 7)})과 파일마다의 고유 번호를 적어 뒀습니다. 금융 전문가가 검토한 것은 아닙니다.`,
+  explanation: `성공 수와 자체 점검 점수는 실험 보고서에서, 시트 수와 종목 수와 장수는 결과 파일을 직접 열어 잰 값에서 읽어 옵니다. exp003의 채점 점수는 그 실험을 채점한 파일에서, 모델이 점검하며 적은 문제는 exp026 보고서에서 읽어 옵니다. 결과 파일은 AI 자료를 공유하는 사이트 Hugging Face에 있습니다. 나중에 파일이 바뀌면 알아챌 수 있도록 우리가 열어 본 버전(${huggingface.revision.slice(0, 7)})과 파일마다의 고유 번호를 적어 뒀습니다. 금융 전문가가 검토한 것은 아닙니다.`,
 } as const)
 
 export const states = {

@@ -13,8 +13,13 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import KeepTogether from '../components/notes/KeepTogether'
 import LanguageSwitch from '../components/notes/LanguageSwitch'
+import NoteChart from '../components/notes/charts/NoteChart'
+import RunBlocks from '../components/notes/charts/RunBlocks'
+import { ChartPatterns } from '../components/notes/charts/forms'
 import { useTheme } from '../contexts/ThemeContext'
 import type { ExperimentGroup, JournalLens, NoteSlug, TimelineEvent } from '../data/journal'
+import { chartsIn, type ListPlace } from '../notes/charts/define'
+import listCharts from '../notes/charts/list'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
 
 const lensStyles: Record<JournalLens, string> = {
@@ -43,6 +48,11 @@ export default function Journal() {
     </NotesProvider>
   )
 }
+
+/** The charts that stand in one place of this page, as wide as they may get. */
+const ChartsIn = ({ place }: { place: ListPlace }) => (
+  <>{chartsIn(listCharts, place).map((chart) => <div key={chart.id} className="mx-auto max-w-[940px]"><NoteChart chart={chart} /></div>)}</>
+)
 
 function NoteList() {
   const navigate = useNavigate()
@@ -116,6 +126,7 @@ function NoteList() {
         </div>
       </section>
 
+      <ChartPatterns />
       <main className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 md:py-16">
         <div className="inline-flex items-center gap-1 p-1 bg-dash-card border border-dash-border rounded-lg mb-12" aria-label={list.views}>
           <button
@@ -175,6 +186,8 @@ function NoteList() {
               </div>
             </section>
 
+            <ChartsIn place="after-notes" />
+
             <section>
               <div className="mb-7">
                 <p className="text-[11px] text-dash-text-muted mb-2">{list.questionCount(groups.length)}</p>
@@ -191,6 +204,7 @@ function NoteList() {
                   ))}
                 </dl>
               </div>
+              <ChartsIn place="before-questions" />
               <div className="border-t border-dash-border">
                 {groups.map((group) => {
                   const meta = stateMeta[group.state]
@@ -232,6 +246,10 @@ function NoteList() {
                 })}
               </div>
             </section>
+
+            <ChartsIn place="after-questions" />
+            <div className="mx-auto max-w-[940px]"><RunBlocks /></div>
+            <ChartsIn place="end" />
           </div>
         ) : (
           <section className="max-w-4xl">
@@ -242,6 +260,7 @@ function NoteList() {
                 {list.timelineIntro}
               </p>
             </div>
+            <ChartsIn place="timeline" />
             <div className="relative border-l border-dash-border ml-2 md:ml-[132px]">
               {events.map((event) => {
                 const kind = kindMeta[event.kind]

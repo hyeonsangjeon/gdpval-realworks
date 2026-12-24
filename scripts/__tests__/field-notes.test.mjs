@@ -59,15 +59,13 @@ test('prompt-complexity selector reads the report index used by experiment detai
       mode: row.executionMode,
       success: `${row.successCount}/${row.totalTasks}`,
       failedFirstPass: row.retriedCount,
-      failedOnInstruction: row.instructionErrorCount,
-      failedOtherwise: row.otherErrorCount,
       completion: row.successRatePct,
       qa: row.avgQaScore,
     })),
     [
-      { shortId: 'exp003', condition: 'Baseline', mode: 'subprocess', success: '211/220', failedFirstPass: 37, failedOnInstruction: 0, failedOtherwise: 9, completion: 95.9, qa: 6.18 },
-      { shortId: 'exp004', condition: 'Elicit', mode: 'subprocess', success: '200/220', failedFirstPass: 72, failedOnInstruction: 9, failedOtherwise: 11, completion: 90.9, qa: 5.87 },
-      { shortId: 'exp005', condition: 'Elicit v2', mode: 'subprocess', success: '199/220', failedFirstPass: 59, failedOnInstruction: 8, failedOtherwise: 13, completion: 90.5, qa: 6.16 },
+      { shortId: 'exp003', condition: 'Baseline', mode: 'subprocess', success: '211/220', failedFirstPass: 37, completion: 95.9, qa: 6.18 },
+      { shortId: 'exp004', condition: 'Elicit', mode: 'subprocess', success: '200/220', failedFirstPass: 72, completion: 90.9, qa: 5.87 },
+      { shortId: 'exp005', condition: 'Elicit v2', mode: 'subprocess', success: '199/220', failedFirstPass: 59, completion: 90.5, qa: 6.16 },
     ],
   )
   assert.equal(selection.completionDeltaPctPoints, -5.5)
@@ -108,7 +106,6 @@ test('prompt-complexity selector rejects duplicate and invalid benchmark rows', 
     ['first-pass failures over total', (report) => { report.summary.retried_count = 221 }],
     ['no error list', (report) => { delete report.error_tasks }],
     ['fewer errors listed than tasks that failed', (report) => { report.error_tasks.pop() }],
-    ['a failure without its error text', (report) => { report.error_tasks[0].error = null }],
     ['non-finite success rate', (report) => { report.summary.success_rate_pct = Number.NaN }],
     ['negative success rate', (report) => { report.summary.success_rate_pct = -1 }],
     ['success rate over 100', (report) => { report.summary.success_rate_pct = 101 }],
@@ -233,14 +230,6 @@ test('journal article resolves visuals from reports and links to source details'
   assert.match(reportsHook, /if \(err\.name === 'AbortError'\) return/)
 })
 
-test('comparison chart preserves mobile labels and reduced-motion behavior', async () => {
-  const chart = await readSource('src/components/notes/NoteComparisonChart.tsx')
-
-  assert.match(chart, /interval=\{chart\.kind === 'dual' \? 0 : undefined\}/)
-  assert.match(chart, /const reduceMotion = useReducedMotion\(\)/)
-  assert.equal(chart.match(/isAnimationActive=\{!reduceMotion\}/g)?.length, 4)
-})
-
 test('legacy journal routes and the public exp026 detail link stay canonical', async () => {
   const [app, article, links, { noteText, benchmarks }] = await Promise.all([
     readSource('src/App.tsx'),
@@ -292,14 +281,11 @@ async function loadProse() {
 
 /** Everything of an article a reader sees that is not a file name or a link. */
 function visibleStrings(article) {
-  const chart = article.comparisonChart
   return [
     article.title, article.dek, article.thesis, article.period,
     ...article.background.paragraphs,
     ...article.metrics.flatMap((metric) => [metric.value, metric.label, metric.note ?? '']),
     article.hero.alt, article.hero.caption,
-    chart.title, chart.description, chart.caveat, chart.primary.label, chart.secondary.label,
-    ...chart.data.map((datum) => datum.label),
     ...article.sections.flatMap((section) => [
       section.label, section.heading, ...section.paragraphs, ...(section.points ?? []), section.callout ?? '',
     ]),
@@ -327,16 +313,15 @@ test('the two notes open with their background and cite every paragraph in readi
   for (const slug of PROSE_NOTES) {
     const note = article(slug)
     assert.ok(note.background.paragraphs.length >= 2 && note.background.paragraphs.length <= 3, `${slug} background`)
-    assert.equal(note.revisedAt, '2026-12-22')
+    assert.equal(note.revisedAt, '2026-12-24')
     const text = visibleStrings(note).join('\n')
     for (const term of note.background.terms) {
       assert.ok(journalTerms[term], `${term} is not a shared term`)
       contains(text, wordInText[term])
     }
-    // The picture, the summary and the chart each say one thing once, and the sections explain it.
+    // The picture and the summary each say one thing once, and the sections explain it.
     assert.equal(sentences(note.hero.caption), 1, `${slug}: the caption is one sentence`)
     assert.ok(sentences(note.thesis) <= 2, `${slug}: the summary is at most two sentences`)
-    assert.ok(sentences(note.comparisonChart.description) <= 2, `${slug}: the chart description is at most two sentences`)
 
     const sections = note.sections.map((section) => {
       if (section.benchmarkNarrative !== 'prompt-complexity-results') return section
@@ -417,7 +402,24 @@ test('numbers typed into the prompt note match the reports, settings and grade i
   ].map(settings))
   assert.deepEqual(long.condition_a.model, short.condition_a.model)
   assert.deepEqual([short, long, revised].map((config) => config.execution.resume_max_rounds), [2, 2, 1])
-  contains(note.comparisonChart.caveat, 'exp003과 exp004에서 두 번까지, exp005에서 한 번만 다시 돌렸습니다')
+  contains(text, '실패한 과제를 다시 돌리는 횟수는 두 번에서 한 번으로 줄였습니다')
+
+  // The rest of the errors: most of them are of a kind the short instructions had too, and a wrong guess at a column is the most frequent.
+  // Our own program cut the code of one task short in all four runs. How it can be seen: note-charts/when-more-prompt-is-less.test.mjs.
+  contains(text, '나머지는 대부분 짧은 지시문에서도 나오던 오류입니다. 모델이 엑셀의 열 이름을 잘못 짐작한 경우가 가장 많습니다')
+  const rest = [exp004, exp005].flatMap((entry) => entry.error_tasks.map((task) => task.error)).filter((error) => ![noProgram, scoreInCode, /Page count/].some((known) => known.test(error)))
+  const guessed = rest.filter((error) => /KeyError|column not found/.test(error))
+  assert.ok(guessed.length > rest.length / 2 && failedWith(exp003, /KeyError/).length > 0)
+  contains(text, '고속도로 지도 자료를 뽑는 과제는 네 번 모두 실패했는데, 모델이 아니라 우리 프로그램 탓이었습니다')
+  const MAP_TASK = '854f3814-681c-4950-91ac-55b0db0e3781'
+  for (const entry of [exp003, exp004, exp005]) assert.match(entry.error_tasks.find((task) => task.task_id === MAP_TASK).error, /SyntaxError: unterminated/)
+  // The source says where in the first result file of exp003 the cut-off rest stands, and that it goes on to the line that saves the file.
+  const firstResults = await readAtCommit('fa8e992fc01688803d696d7f1f977325f97191d7', 'batch-runner/results/exp003_GPT52Chat_baseline_runner_exec/exp003_GPT52Chat_baseline_runner_exec.json')
+  const cutOff = firstResults.split('\n').slice(7090, 7099).join('\n')
+  assert.match(cutOff, new RegExp(`^ +"task_id": "${MAP_TASK}"`))
+  assert.match(cutOff, /"deliverable_text": ".*output_path\.write_text\(content/)
+  const cutter = (await readAtCommit('83d206db875e5db1ead4c89de7f66d265a560108', 'batch-runner/core/subprocess_runner.py')).split('\n').slice(160, 177).join('\n')
+  assert.match(cutter, /def _extract_code[\s\S]*```python\\s\*\\n\(\.\*\?\)```/)
 
   contains(text, `${exp006.summary.total_tasks}개 중 ${won(exp006)}개가 성공했지만(${exp006.summary.success_rate_pct}%)`)
   contains(text, `실패가 ${failedWith(exp006, scoreInCode).length}개 남았습니다`)
@@ -445,12 +447,23 @@ test('numbers typed into the prompt note match the reports, settings and grade i
     import(new URL('../../src/lib/officialExperimentScope.js', import.meta.url)),
   ])
   const official = grades.find((grade) => OFFICIAL_GRADE_IDS.has(grade.id) && grade.id.startsWith('exp003_'))
-  contains(text, `이 실험은 ${exp003.summary.total_tasks}개 중 ${won(exp003)}개가 성공했지만(${exp003.summary.success_rate_pct}%), ${official.summary.graded_tasks}개 과제를 모두 채점한 점수는 평균 ${official.summary.avg_score_pct}%입니다`)
+  contains(text, `이 실험은 ${exp003.summary.total_tasks}개 중 ${won(exp003)}개가 성공했지만(${exp003.summary.success_rate_pct}%), ${official.summary.graded_tasks}개 과제 전체의 평균 점수는 ${official.summary.avg_score_pct}%입니다`)
   // The tasks that stopped on an error are in that average, each as a zero.
   const { tasks: gradedTasks } = JSON.parse(await readSource(`data/grades/${official.id}.json`))
   const zeros = gradedTasks.filter((task) => failedIds(exp003).has(task.task_id) && task.pct === 0)
   assert.equal(zeros.length, exp003.error_tasks.length)
-  contains(text, `실패한 ${zeros.length}개는 0점으로 들어 있습니다`)
+  contains(text, `실패한 ${zeros.length}개가 0점으로 들어 있고`)
+  // So are those that had succeeded, but whose files the grading program took for the wrong kind: no judge ever saw them.
+  const unread = gradedTasks.filter((task) => !failedIds(exp003).has(task.task_id) && task.judge_call_count === 0)
+  assert.ok(unread.every((task) => task.pct === 0 && task.selection_status === 'wrong_format_primary'))
+  contains(text, `찾던 종류의 파일이 없어서 채점하지 못한 ${unread.length}개도 0점으로 들어 있습니다`)
+  const rows = official.tasks.filter((task) => task.reached_judge)
+  assert.equal(rows.length, official.summary.graded_tasks - zeros.length - unread.length)
+  assert.ok(note.evidence.find((source) => source.id === 'exp003-grade').detail.includes(`실제로 채점한 과제는 ${rows.length}개이고, 나머지 ${zeros.length + unread.length}개는 0점으로`))
+  // The confidence number stands in the answers of most tasks, not of all.
+  const { results } = JSON.parse(await readAtCommit('6fc3554ac7c72dae27db8f227d5d2f996aa66efb', 'batch-runner/results/exp004_GPT52Chat_elicit_runner_exec/exp004_GPT52Chat_elicit_runner_exec.json'))
+  const withNumber = results.filter((task) => /CONFIDENCE\s*\[\d{1,3}\]/.test(task.deliverable_text ?? ''))
+  assert.ok(note.evidence.find((source) => source.id === 'exp004-first-answers').detail.startsWith(`과제 ${results.length}개 중 ${withNumber.length}개에는`))
   assert.ok(!grades.some((grade) => /^exp00[45]_/.test(grade.id)), 'a second run of the three has a grade now')
 })
 
@@ -508,14 +521,10 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   assert.equal(fifty.size, exp027.summary.total_tasks)
   contains(note.thesis, `같은 ${fifty.size}개 과제가 샌드박스 없이는 ${exp027.summary.success_count}개, 샌드박스에서는 ${inFifty(passed(exp026))}개 성공했습니다`)
   contains(text, `샌드박스 쪽이 ${inFifty(passed(exp026)) - exp027.summary.success_count}개 더 성공했고`)
-  assert.deepEqual(note.comparisonChart.data, [
-    { label: '샌드박스 없이 (exp027)', primary: belowBar(exp027).length, secondary: exp027.error_tasks.length },
-    { label: '샌드박스에서 (exp026)', primary: inFifty(belowBar(exp026)), secondary: inFifty([...failedIds(exp026)]) },
-  ])
-  const [without, inside] = note.comparisonChart.data
-  assert.equal(without.primary, inside.primary)
-  contains(note.comparisonChart.description, `실행 오류는 샌드박스 없이 ${without.secondary}개, 샌드박스에서 ${inside.secondary}개였습니다`)
-  contains(note.comparisonChart.description, `양쪽 모두 ${without.primary}개로 같았습니다`)
+  // "줄어든 것은 실행 오류였습니다": as many failed the self-check in the sandbox as without it.
+  contains(text, '줄어든 것은 실행 오류였습니다')
+  assert.equal(belowBar(exp027).length, inFifty(belowBar(exp026)))
+  assert.ok(inFifty([...failedIds(exp026)]) < exp027.error_tasks.length)
   const { group_a_non_success_union: failedBefore, group_b_media_controls: mediaControls, group_c_general_controls: otherControls } = config.selection
   contains(text, `성공하지 못한 ${failedBefore}개에, 두 번 다 성공한 ${mediaControls + otherControls}개를 더해 골랐습니다`)
   // "두 번까지" is true of exp027 alone. exp026 was handed from run to run, and every run counts its
@@ -525,7 +534,6 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   const rerunCode = await readAtCommit('8d5631bd4a0497ecf15c4d7cf2aabad69206fb86', 'batch-runner/step2_run_inference.py')
   assert.match(rerunCode, /for round_num in range\(1, resume_max_rounds \+ 1\):/)
   assert.match(rerunCode, /result = _run_task_with_qa\(task\)\n\s+progress\["results"\]\.append\(result\)/)
-  contains(note.comparisonChart.caveat, 'exp027은 두 번까지이고, 여러 번 나눠 돌린 exp026은 그보다 많습니다')
   contains(text, '다시 돌린 횟수도 exp026이 더 많아서')
   assert.equal(config.condition_a.model.reasoning_effort, null)
 
@@ -549,8 +557,56 @@ test('numbers typed into the sandbox note match the runs it compares', async () 
   for (const limit of [
     '3월과 7월의 성공률은 바로 비교할 수 없고', '어느 쪽도 결과물이 좋다는 뜻은 아닙니다', '4개 차이는 우연일 수도 있습니다',
     '샌드박스 덕분이라고 잘라 말할 수는 없습니다', '220개 전체에서도 같은 차이가 난다고 볼 수 없습니다', '무엇이 도움이 됐는지도 알 수 없습니다',
-    '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질도 아직 모릅니다', '도움이 되는지는 이 시험으로 알 수 없습니다', '아직 답이 없습니다', '결과물을 따로 채점한 값이 아닙니다',
+    '우연이 얼마나 섞였는지도 모릅니다', '결과물의 질도 아직 모릅니다', '도움이 되는지는 이 시험으로 알 수 없습니다', '아직 답이 없습니다', '5점에 못 미쳤고',
+    '우리 서버에서도 사정은 비슷했습니다', '중간에 자른 것으로 보입니다', '같은 오류가 또 날 수 있습니다',
   ]) contains(text, limit)
+
+  // The three tasks Azure saved from a wrong column, by their own scores there.
+  const saved = wrongColumn.filter((id) => !failedIds(exp010).has(id)).map((id) => exp010.task_qa[id]).sort((a, b) => b - a)
+  contains(text, `그 ${saved.length}개도 자체 점검에서는 ${saved.map((score) => `${score}점`).join(', ')}으로 5점에 못 미쳤고`)
+  // They succeeded on our own server too, the next day.
+  assert.ok(wrongColumn.filter((id) => !failedIds(exp010).has(id)).every((id) => !failedIds(exp011).has(id)))
+  contains(text, '하루 뒤 우리 서버에서 돌린 exp011에서도 모두 성공했습니다')
+  // In Azure a task was a success whatever had happened on the way: some have no file at all.
+  const tableOf = async (entry) => [...(await readSource(`batch-runner/results/${entry.meta.experiment_id}/report/report.md`)).matchAll(/^\| \d+ \| `([0-9a-f]{8})…` \|[^|]*\|[^|]*\| \S+ (\w+) \| \S+ \| (\d+) \|/gm)].map(([, id, status, files]) => ({ id, status, files: Number(files) }))
+  const withoutFile = (await tableOf(exp010)).filter((row) => row.status === 'success' && row.files === 0)
+  contains(text, `성공한 ${exp010.summary.success_count}개 가운데 ${withoutFile.length}개는 결과 파일이 하나도 없는데, 우리 프로그램이 파일을 꼭 요구하지 않는 과제라서 성공으로 남았습니다`)
+  assert.ok(withoutFile.every((row) => catalog.find((task) => task.task_id.startsWith(row.id)).deliverable_file_extensions.length === 0))
+  // And one of the failures on our server was a code that our own program had cut.
+  const cutShort = failedWith(exp008, /SyntaxError: unterminated/)
+  contains(text, `우리 서버에서 실패한 ${exp008.error_tasks.length}개 가운데 ${cutShort.length}개는`)
+  assert.ok(cutShort.every((id) => id.startsWith('854f3814')))
+  // The internet: which tasks need it is written down for the chart, and its test looks every one up. The guidance of our server said not to use it.
+  const { internet } = parse(await readSource('data/notes/charts/why-build-a-sandbox.yaml'))
+  const needed = Object.keys(internet.value)
+  const [inMay, inJuly] = await Promise.all([report('exp025'), exp027].map(tableOf))
+  const failedTwice = needed.filter((task) => [inMay, inJuly].every((rows) => rows.find((row) => row.id === task).status !== 'success'))
+  contains(text, `이런 과제 ${needed.length}개 가운데 ${failedTwice.length}개는 서버에서도 두 번 다 실패했습니다`)
+  const guidance = 'batch-runner/prompts/subprocess_occupation_codegen.yaml'
+  const inGuidance = note.evidence.find((source) => source.id === 'server-guidance')
+  const [, commit] = inGuidance.href.match(/blob\/([0-9a-f]{40})\//)
+  const line = (await readAtCommit(commit, guidance)).split('\n')[40]
+  assert.match(line, /Do NOT use any external APIs or network requests/)
+  assert.ok(inGuidance.detail.includes('Do NOT use any external APIs or network requests') && inGuidance.href.endsWith('#L41'))
+  assert.equal(await readAtCommit('2a33c998', guidance), await readAtCommit(commit, guidance), 'exp027 had another guidance')
+  // Our program still takes the code out of an answer the way it did for exp026.
+  const taking = (source) => source.slice(source.indexOf('def extract_code('), source.indexOf('\n\n\n', source.indexOf('def extract_code(')))
+  const [then, now] = await Promise.all([readAtCommit('8d5631bd4a0497ecf15c4d7cf2aabad69206fb86', 'batch-runner/core/subprocess_runner.py'), readSource('batch-runner/core/subprocess_runner.py')])
+  assert.ok(taking(now).length > 400)
+  assert.equal(taking(now), taking(then), 'the code is taken out of an answer in another way now: the note says that it is not')
+  // The check of the syntax came the day after the last run this note compares. It is in both runners, and the second try only in the sandbox, which had it before.
+  const syntaxCheck = 'aa6c35c985c3bdb11cf98f4e0c4a4747968d9f8c'
+  contains(text, '오류를 알려 주고 한 번 고쳐 쓰게 했지만 이 3개는 그래도 멈췄습니다. exp026이 끝난 뒤인 7월 15일부터는 샌드박스가 코드를 돌리기 전에 문법부터 검사합니다')
+  assert.match(await readAtCommit('8d5631bd4a0497ecf15c4d7cf2aabad69206fb86', 'batch-runner/core/sandbox_runner.py'), /if not result\.get\("success"\):[\s\S]*?blocking\.insert\(0, f"execution_failed: \{tail\}"\)[\s\S]*?reflection_for_next = self\._build_reflection\(/)
+  assert.ok(note.evidence.find((source) => source.id === 'syntax-check').href.endsWith(syntaxCheck))
+  const { stdout: day } = await execFileAsync('git', ['show', '-s', '--format=%cI', syntaxCheck], { cwd: fileURLToPath(new URL('../..', import.meta.url)) })
+  assert.match(day, /^2026-07-15T.*\+09:00/)
+  for (const entry of [exp026, exp027]) assert.ok(Date.parse(entry.generated_at) < Date.parse(day.trim()), entry.short_id)
+  const [sandboxThen, launcher] = await Promise.all(['sandbox_runner', 'subprocess_runner'].map((file) => readAtCommit(syntaxCheck, `batch-runner/core/${file}.py`)))
+  assert.match(launcher, /compile\(source, "solution\.py", "exec"[\s\S]*except SyntaxError[\s\S]*raise[\s\S]*runpy\.run_path\(/)
+  assert.match(sandboxThen, /"syntax_preflight_failed: "\s+f"\{preflight\.get\('error_type', 'SyntaxError'\)\} at \{location\}"/)
+  assert.match(sandboxThen, /self\.repair_cfg = \{"enabled": True, "max_attempts": 1/)
+  assert.equal(sandboxConfig.execution.sandbox.repair.max_attempts, 1)
 })
 
 const REPORT_COMMITS = {
@@ -748,7 +804,8 @@ test('the shared words of the notes are true of the runs they describe', async (
 
   // What counts as a success, and the day the rule changed. A file that never came was an error before and after.
   const { successRate } = journalTerms
-  contains(successRate.meaning, '코드가 오류 없이 끝나고 필요한 파일이 나오면 성공입니다')
+  // No run looked at the kind of the file: a task that asks for a video counted with a text file too.
+  contains(successRate.meaning, '코드가 오류 없이 끝나고 결과 파일이 하나라도 나오면 성공입니다')
   contains(successRate.meaning, '2026년 5월 17일에 규칙을 바꾼 뒤로는 자체 점검 점수도 10점 만점에 5점 이상이어야 합니다')
   contains(successRate.meaning, '결과물이 좋다는 뜻은 아닙니다')
   const infer = 'batch-runner/step2_run_inference.py'
@@ -767,9 +824,9 @@ test('the shared words of the notes are true of the runs they describe', async (
 
 test('the shared page parts are in Korean, name where they lead, and keep words whole', async () => {
   const { journalArticles, korean } = await loadProse()
-  const [page, list, hero, chart, helper] = await Promise.all([
+  const [page, list, hero, helper] = await Promise.all([
     readSource('src/pages/JournalArticle.tsx'), readSource('src/pages/Journal.tsx'), readSource('src/components/notes/NoteHeroVisual.tsx'),
-    readSource('src/components/notes/NoteComparisonChart.tsx'), readSource('src/components/notes/KeepTogether.tsx'),
+    readSource('src/components/notes/KeepTogether.tsx'),
   ])
   assert.doesNotMatch(`${page}\n${list}`, /title="[A-Za-z ]+"/)
   assert.match(page, /title=\{text\.page\.toNotes\}/)
@@ -793,7 +850,6 @@ test('the shared page parts are in Korean, name where they lead, and keep words 
   assert.doesNotMatch(page, /break-all/)
   assert.match(page, /\[overflow-wrap:anywhere\]"><KeepTogether>\{source\.source\}/)
   assert.equal(hero.match(/<figcaption className="[^"]*text-pretty break-keep[^"]*">/g)?.length, 2)
-  assert.match(chart, /<h2 className="[^"]*break-keep[^"]*">\{chart\.title\}/)
   // Every paragraph of the five data boxes is printed by one component, so all of them wrap the same way.
   assert.match(functionSource(page, 'DataSource'), /paragraphs\.map\(\(paragraph, index\) => \(\s+<div key=\{index\} className="mt-3 text-pretty break-keep text-dash-text-muted">/)
   assert.equal((page.match(/<DataSource\n/g) ?? []).length, 5)

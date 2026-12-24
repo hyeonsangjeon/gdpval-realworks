@@ -1,0 +1,8 @@
+# What the charts of this note use and no report holds.
+# scripts/__tests__/note-charts/what-does-success-mean.test.mjs reads both limits again from the commits of July 2026.
+self_check:
+  # The text of the result files is cut off after so many characters before the model sees it.
+  characters: 3000
+  # Of a PDF, only the first pages are read. A PowerPoint file is not read at all: its name, size and type are given.
+  pdf_pages: 5
+  source: batch-runner/step2_run_inference.py L926-L928 and batch-runner/core/file_preview.py L79 and L250 at 865b3e4
