@@ -141,6 +141,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The checklists, the judge's notes on the official answers and the
+          # dataset table lie on this runner, and the model's commands could
+          # read all of them. Nothing here closes them, so no cell starts. The
+          # input and output checks call no model and stay available.
+          # batch-runner/docs/solver_key_lock.md says what a solve needs first.
+          if [[ "$EXECUTE_REQUESTED" == true ]]; then
+            echo "::error::answer_key_not_locked: the model of this cell could read what it is graded by"
+            exit 1
+          fi
           if [[ "$EXECUTE_REQUESTED" == true && "$INPUT_CHECK_REQUESTED" == true ]]; then
             echo "input_check_and_execute_are_mutually_exclusive"
             exit 1

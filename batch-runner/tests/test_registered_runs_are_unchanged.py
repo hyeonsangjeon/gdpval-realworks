@@ -171,6 +171,8 @@ def _facts(name: str, entry: dict, tmp_path: Path, monkeypatch, capsys, ledgers)
     record = _record(workspace / RECORD_NAME)
     for attempt in record["attempts"]:
         attempt.pop("at_utc")
+        # Counts of item kinds, new on 2026-12-25 (test_solver_command_record.py). They book and send nothing.
+        attempt.pop("codex_items", None)
     record["summary"].pop("closed_at_utc")
     log = capsys.readouterr().out.replace(str(workspace), "{WORKSPACE}")
     return {"overrides": _digest(overrides), "header": _digest(_run_header(record["header"])),

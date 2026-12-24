@@ -46,6 +46,20 @@ entries land under a fresh dated heading the day they merge to `main`.
   If only the charts of an older note are missing, its text stays.
 - 2026-12-24: a chart links to the file its numbers stand in. The browser test of the charts looks at every page before
   it says what is wrong, with the web fonts if they can be had.
+- 2026-12-25: `batch-run.yml` closes the answer key while a model works (`batch-runner/docs/solver_key_lock.md`). The
+  checklists, the judge's notes on the official answers and the git history of both lie on the machine that solves, and
+  Codex's sandbox lets a command read the whole disk. Before the first paid call everything a solve does not need goes
+  behind root-only permissions. Then a free check runs one command in the sandbox the model's commands get, tries every
+  closed place, and searches every file it can open for text of this run's checklists and of the judge's notes. If
+  anything is readable, the run stops before it spends. It also stops when Codex offers the model a web search that the
+  provider runs. After the solve, everything still running from it is ended and everything is put back. The counts go
+  into the run's controls record, which now also counts the kinds of items each attempt completed and where its commands
+  looked.
+- 2026-12-25: `subprocess` mode, and `sandbox` mode that may fall back to the host, no longer start in `batch-run.yml`:
+  the model's program would run with the runner's own rights. The paid starts of `ghcp-ahp-live-fixed5.yml`,
+  `agentic-v2-ghcp-sol-gate.yml`, `codex-budget-pilot-ci-cell.yml`, `codex-retention-first-cell.yml` and
+  `gpt54-time-budget-first-codex.yml` are refused for the same reason, until the lock is brought to them. Their free
+  modes still run. `solver-key-lock-check.yml` tries the lock on a hosted runner without a model.
 
 ### Fixed
 

@@ -1628,7 +1628,8 @@ def test_the_module_sits_outside_core_and_outside_every_seal():
         elif isinstance(node, ast.ImportFrom):
             assert node.level == 0
             roots.add((node.module or "").split(".")[0])
-    assert roots - set(sys.stdlib_module_names) == {"core"}
+    # The two modules beside it: the answer key's lock record and the item counts.
+    assert roots - set(sys.stdlib_module_names) == {"core", "solver_key_lock", "solver_command_record"}
 
     seal = json.loads((BATCH_RUNNER / "experiments/execution_envelope/gpt56_sol_grader_seal_20261030.json")
                       .read_text(encoding="utf-8"))

@@ -62,9 +62,15 @@ other run on the first (:func:`solve_address`). batch-run.yml hands out the
 address and install() refuses a run that arrives with the other one. It also
 takes the second address out of the environment Codex and its agent inherit.
 
+The answer key is closed to the model while it solves (solver_key_lock.py).
+install() refuses every codex_foundry run in batch-run.yml whose job has no
+passed probe, and copies the probe's counts into the record's header.
+
 The module lives outside ``core/`` because the #794 grader seal hashes
 ``core/**/*.py``; a file there would move that seal. It imports only the
-standard library and ``core``, and does no I/O at import time.
+standard library and ``core``, and does no I/O at import time. The two modules
+beside it that hold the lock's record and the item counts are imported where a
+solve uses them, so a paid grade, which imports this module, does not load them.
 """
 
 from __future__ import annotations
@@ -2318,6 +2324,10 @@ class _RequestSizes:
         #: model/rerouted notifications by (from, to, reason); record only.
         self._reroutes: Counter[tuple[str, str, str | None]] = Counter()
         self._reroutes_unreadable = 0
+        #: Kinds of items and places its commands named; record only.
+        from solver_command_record import ItemCounts
+
+        self.items = ItemCounts()
 
     @property
     def sub_agent_items(self) -> int:
@@ -2468,6 +2478,10 @@ class _SizedStream:
                 self._sizes.observe(event)
             except Exception:  # noqa: BLE001 - observing never touches the stream
                 self._sizes.unreadable = True
+            try:
+                self._sizes.items.observe(event)
+            except Exception:  # noqa: BLE001 - a count is not a size, so nothing changes tier
+                pass
             yield event
 
     def close(self) -> Any:
@@ -2841,6 +2855,11 @@ class SolBatchSession:
                 row["model_reroutes"] = reroutes
         except Exception:  # noqa: BLE001
             pass
+        try:
+            if requests is not None:
+                row["codex_items"] = requests.items.as_record()
+        except Exception:  # noqa: BLE001
+            pass
         self.attempts.append(row)
         label = f"[sol-batch] {str(key)[:8]} attempt {row.get('task_attempt')}"
         if "booking_error" in row:
@@ -3163,7 +3182,9 @@ def install(
 ) -> SolBatchSession | None:
     """Attach the Sol controls to step 2's executor, or do nothing at all.
 
-    First, every run whose condition names preprocessors is refused
+    In batch-run.yml nothing starts without this job's proof that the answer
+    key is out of reach (``sol_batch_key_lock_missing``). Then every run whose
+    condition names preprocessors is refused
     (``sol_batch_preprocessors_refused``; :func:`_refuse_preprocessors`)
     unless it is an approved registered run that allows exactly that list;
     such a run whose condition names none is refused too
@@ -3182,7 +3203,19 @@ def install(
     ``executor.runner`` unchanged.
     """
     run = registered_run(experiment_id)
-    # Raised outside the try below, so the code is never rewrapped.
+    # Raised outside the try below, so the code is never rewrapped. In the
+    # workflow that solves tasks, every codex_foundry run needs this job's
+    # proof that the answer key is out of the model's reach.
+    import solver_key_lock
+
+    if solver_key_lock.in_batch_run():
+        if solver_key_lock.passed_record(workspace) is None:
+            raise SolBatchControlsRefused("sol_batch_key_lock_missing")
+        try:
+            # Step 2 has read them by now, and no attempt has started.
+            solver_key_lock.close_start_files(workspace)
+        except Exception:  # noqa: BLE001 - whatever failed, the file may still be open
+            raise SolBatchControlsRefused("sol_batch_key_lock_start_files_open") from None
     _refuse_preprocessors(workspace, condition_key, run)
     if run is None:
         model = getattr(codex_settings, "model", None)
@@ -3460,6 +3493,13 @@ def _install(
         # Only a run with preprocessors carries these, so every other record keeps its shape.
         header["usd"]["preprocessing_call_bound"] = fmt(PREPROCESSING_CALL_BOUND_USD)
         header["preprocessors_sha256"] = run.preprocessors_sha256
+    import solver_key_lock
+
+    key_lock = solver_key_lock.passed_record(workspace)
+    if key_lock is not None:
+        # Counts only: what was closed, what was tried and what was searched.
+        header["answer_key_lock"] = {name: value for name, value in key_lock.items()
+                                     if name not in {"github", "experiment_id"}}
     session = SolBatchSession(
         run=run, ledger=cost_ledger, rates=rates,
         record_path=Path(workspace) / f"sol_batch_controls_{condition_key}.json",

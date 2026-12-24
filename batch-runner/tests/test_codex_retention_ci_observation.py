@@ -102,7 +102,17 @@ def _assert_retention_mode_routes():
                            "PREPARE_REQUESTED": "${{ inputs.prepare }}", "EXECUTE_REQUESTED": "${{ inputs.execute }}",
                            "READ_RESULT_ONLY": "${{ inputs.read_result }}", "OBSERVE_TERMINAL_ONLY": "${{ inputs.observe_terminal }}",
                            "OBSERVE_BUDGET_ONLY": "${{ inputs.observe_budget }}"}
-    assert gate["run"].splitlines() == [
+    lines = gate["run"].splitlines()
+    # A later addition (2026-12-25): no cell starts while its model could read the answer key.
+    start, end = lines.index("# The checklists, the judge's notes on the official answers and the"), lines.index("fi") + 1
+    assert [line for line in lines[start:end] if not line.startswith("#")] == [
+        'if [[ "$EXECUTE_REQUESTED" == true ]]; then',
+        '  echo "::error::answer_key_not_locked: the model of this cell could read what it is graded by"',
+        "  exit 1",
+        "fi",
+    ]
+    del lines[start:end]
+    assert lines == [
         "set -euo pipefail",
         '[[ "$READ_RESULT_ONLY" != true || ( "$PREPARE_REQUESTED" == false && "$EXECUTE_REQUESTED" == false && "$OBSERVE_LOCATOR_ONLY" == false && "$OBSERVE_TERMINAL_ONLY" == false ) ]]',
         '[[ "$OBSERVE_TERMINAL_ONLY" != true || ( "$PREPARE_REQUESTED" == false && "$EXECUTE_REQUESTED" == false && "$OBSERVE_LOCATOR_ONLY" == false && "$READ_RESULT_ONLY" == false ) ]]',

@@ -133,6 +133,7 @@ Step 0-7은 실험 실행과 게시를 담당합니다. 외부 채점은 별도 
 | Azure identity | 배치의 Azure 경로는 GitHub OIDC를 사용하고 `AZURE_OPENAI_API_KEY`를 주입하지 않음 | [`batch-run.yml`](.github/workflows/batch-run.yml), [`llm_client.py`](batch-runner/core/llm_client.py) |
 | 설정 입력 | 인증 정보 없는 job이 실험 이름을 검사하고 YAML을 안전하게 파싱한 뒤 credential job을 시작하며, 일반 배치 경로는 agentic mode를 거부함 | [`batch-run.yml`](.github/workflows/batch-run.yml) |
 | Container sandbox | sandbox 실행은 relay 전체에 immutable image digest를 유지하며, Docker 실행은 network를 끄고 resource limit을 적용함 | [`batch-run.yml`](.github/workflows/batch-run.yml), [`sandbox_runner.py`](batch-runner/core/sandbox_runner.py) |
+| 정답 자료 | 모델이 일하는 동안 체크리스트, 채점 기록, git 이력을 닫아 두고, 첫 유료 호출 전에 비용 없는 검사로 이를 확인함 | [`solver_key_lock.md`](batch-runner/docs/solver_key_lock.md) |
 | Agentic image supply chain | 수동 protected-main 게시에 immutable dependency lock, digest-pinned base, runtime audit, SBOM 근거를 요구함 | [`build-sandbox-image.yml`](.github/workflows/build-sandbox-image.yml) |
 | Agentic self-hosted preflight | 정의돼 있으나 미실행(`not_run`): 수동 model-free job은 `[self-hosted, linux, x64, agentic-sandbox]` 러너를 요구하지만 일치하는 러너가 없음. 이 워크플로 자체는 결과를 만들지 못함 | [`agentic-sandbox-preflight.yml`](.github/workflows/agentic-sandbox-preflight.yml) |
 | Agentic hosted containment 근거 | GitHub-hosted `ubuntu-latest`에서 Docker 통제 8개가 모두 `verified`됨(run [`31193818481`](https://github.com/hyeonsangjeon/gdpval-realworks/actions/runs/31193818481), PR #163 / merge `4b1bff35`; containment report SHA-256 `f0c4ec3cdff7d714d0db8aca58b1f5669c3958c6b6203be00095b8acb827e50e`) | [`build-sandbox-image.yml`](.github/workflows/build-sandbox-image.yml), [`sandbox/v2/README.md`](batch-runner/sandbox/v2/README.md) |
@@ -202,7 +203,7 @@ signature 근거가 미측정이라 aggregate gate도 계속 `blocked`입니다.
 | 모드 | 실행 경계 | 적합한 용도 |
 |---|---|---|
 | `code_interpreter` | Provider-hosted code tool과 파일 회수 | 현재 Azure smoke 경로 |
-| `subprocess` | 생성된 Python을 host 임시 디렉터리에서 실행 | 레거시/로컬 호환. 먼저 신뢰 경계를 검토해야 함 |
+| `subprocess` | 생성된 Python을 host 임시 디렉터리에서 실행 | 로컬 실행 전용. 먼저 신뢰 경계를 검토해야 함. 프로그램이 정답 자료를 읽을 수 있어 배치 workflow는 거부함 |
 | `sandbox` | 가능하면 Docker를 사용하고 network 차단, resource cap, skill, verification, render QA 적용. `auto`는 로컬 fallback 가능 | 재현 가능한 문서·멀티모달 작업 |
 | `json_renderer` | 모델은 spec을 내고 결정적 renderer가 파일 생성 | renderer가 통제된 A/B 비교 |
 

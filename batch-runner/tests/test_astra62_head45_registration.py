@@ -403,7 +403,8 @@ class _Part:
         self.known = {f"inputs.{name}": str(setting["default"]).lower() if "default" in setting else ""
                       for name, setting in workflow[True]["workflow_dispatch"]["inputs"].items()}
         self.known |= {f"inputs.{name}": value for name, value in inputs.items()}
-        self.known |= {"secrets.HF_TOKEN": "x", "secrets.GITHUB_TOKEN": "x", "steps.sandbox_pull.outputs.digest": ""}
+        self.known |= {"secrets.HF_TOKEN": "x", "secrets.GITHUB_TOKEN": "x", "steps.sandbox_pull.outputs.digest": "",
+                       "runner.temp": str(folder / "temp"), "github.repository": "someone/something"}
         self.environment = {
             "PATH": f"{tools}:/usr/bin:/bin", "PYTHONPATH": str(tools), "PYTHONDONTWRITEBYTECODE": "1",
             "HOME": str(folder), "HUB": str(hub), "HF_HUB_OFFLINE": "1", "GITHUB_OUTPUT": str(folder / "output"),

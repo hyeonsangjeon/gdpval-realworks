@@ -81,10 +81,23 @@ UPLOAD_NEW = ('          path: |\n'
               '            ${{ runner.temp }}/ghcp-zero-turn/evidence/summary.md\n')
 
 
+# A later addition (2026-12-25): the paid tasks are refused, because their model could read the answer key.
+KEY_REFUSAL = '''      # The CLI runs the model's commands as the runner's own user, without a
+      # sandbox and with an open network, beside a checkout that holds the
+      # checklists and the judge's notes on the official answers. Neither file
+      # permissions nor a deletion would hold there: the same text is public.
+      # batch-runner/docs/solver_key_lock.md says what a solve needs first.
+      - name: Refuse a paid task whose model could read the answer key
+        run: |
+          echo "::error::answer_key_not_locked: the model of this task could read what it is graded by"
+          exit 1
+'''
+
+
 def restore_workflow(text):
     from .test_ghcp_ahp_default_policy import restore_workflow as restore_default_profile
     text = restore_default_profile(text)
-    for current, original in ((PERMISSIONS, ""), (PREPARATION_STEPS, ""), (USERNS_PREPARE, ""),
+    for current, original in ((KEY_REFUSAL, ""), (PERMISSIONS, ""), (PREPARATION_STEPS, ""), (USERNS_PREPARE, ""),
                               (USERNS_RESTORE, ""), (AUTH_NEW, AUTH_OLD), (UPLOAD_NEW, UPLOAD_OLD)):
         assert text.count(current) == 1, "prewarm workflow inverse must match exactly once"
         text = text.replace(current, original, 1)
