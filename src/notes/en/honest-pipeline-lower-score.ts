@@ -47,7 +47,7 @@ export const article: NoteWords<'honest-pipeline-lower-score', ReturnType<typeof
     },
     'exp025-tasks': {
       label: 'exp025 results, task by task',
-      detail: 'The same table for May. None of the 181 lines that say "success" has a score below 5, and 22 lines say "failed the self-check" (qa_failed). The summary at the top of the report does not mention these 22. The task about academic articles is number 6 here too.',
+      detail: 'The same table for May. None of the 181 lines that say "success" has a score below 5, and 22 lines say "failed the self-check" (qa_failed). The summary at the top of the report does not mention these 22. The task about academic articles is number 6 here too. From number 151 on, the table has the 70 tasks that the second session took over, so the tasks start again from the front. For 20 of them, there is no mark for a rerun (Retry), because they passed as soon as they were taken over.',
     },
     'measurement-contract': {
       label: 'Our own memo about this comparison',
@@ -101,6 +101,14 @@ export const article: NoteWords<'honest-pipeline-lower-score', ReturnType<typeof
       label: 'After the fix: the code that adds the list and saves again',
       detail: 'It saves the code with the list once more just before running it. That way, the code that actually runs has the list in it.',
     },
+    'exp014-tasks': {
+      label: 'exp014 results, task by task',
+      detail: 'The status and self-check score of the same 220 tasks. We ran this experiment on March 31, once more under the same conditions. Of the 211 lines that say "success," 49 have a score below 5.',
+    },
+    'exp014-config': {
+      label: 'exp014 settings file',
+      detail: 'It differs from the settings of exp013 in the names and descriptions, the reasoning effort and the limit on how many sessions may follow. The file says "medium" for the reasoning effort, but that value did not reach the model.',
+    },
     'grades-folder': {
       label: 'Folder of separate grading results',
       detail: 'It has the results of the experiments that have been graded. As of December 22, 2026, exp013 and exp025 are not among them.',
@@ -120,7 +128,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
     ],
     hero: {
       alt: `Two bars that show how the ${before.totalTasks} tasks were recorded. In March, ${before.shortId} had ${before.successCount} successes, including ${before.successBelowPassMark} below 5 in the self-check, and ${before.errorCount} errors. In May, ${after.shortId} had ${after.successCount} successes, ${after.residualCount} tasks below 5 that were recorded separately as having failed the self-check, and ${after.errorCount} errors.`,
-      caption: `Each bar is ${before.totalTasks} tasks. The orange part shows the tasks that the model itself scored below 5.`,
+      caption: `Each bar is ${before.totalTasks} tasks. The middle part shows the tasks that the model itself scored below 5.`,
     },
     sections: {
       'integrity-observation': {
@@ -131,7 +139,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
       },
       'integrity-qa-failed': {
         paragraphs: [
-          `Some tasks failed the self-check in March too. The original plan was to record them as "failed the self-check" and to rerun them after the first pass through all ${before.totalTasks} tasks. But the March program recorded "success" as soon as the code finished without an error and produced the required files. It did not change that record even when the score was below 5. And since these tasks were recorded as "success," they were not rerun.`,
+          `Some tasks failed the self-check in March too. The original plan was to record them as "failed the self-check" and to rerun them after the first pass through all ${before.totalTasks} tasks. But the March program recorded "success" as soon as the code finished without an error and a result file came out. It did not change that record even when the score was below 5. And since these tasks were recorded as "success," they were not rerun.`,
           `Of the ${before.successCount} "successes" in March, ${before.successBelowPassMark} are tasks like this. One of them was to find and review five academic articles on AI and automation in government and sum them up in a one-page table. The model gave its own document a score of 2, pointing out that it had placeholder entries instead of real articles. It was recorded as "success" all the same.`,
           `Since the fix, tasks like this stay recorded as "failed the self-check." The task about academic articles scored 2 again in May, and this time that is how it was recorded. All ${after.residualCount} tasks recorded that way in May had been "successes" in March. Of these, ${belowPassMarkBothTimes} had scored below 5 in March as well. Their scores missed the pass mark both times. What changed was the record. The other ${after.residualCount - belowPassMarkBothTimes} had scored 5 or 6 in March.`,
         ],
@@ -141,7 +149,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
           'Still, we cannot blame the new rule for the whole drop, because other things changed along with it. The settings files do not show them. In both files the tasks, the model, the instructions and the run settings are the same. Both also set the reasoning effort (how long the model thinks before it answers) to high, but because of an error in our program, that setting did not reach the model either time.',
           `First, the tasks did not get the same number of chances. In March, tasks with a low score were not rerun, but in May they were rerun up to three times. So we also cannot just subtract the ${before.successBelowPassMark} tasks below 5 from March's ${before.successCount} and compare what is left with May's ${after.successCount}.`,
           "We also fixed something else in the program at the same time. Some tasks come with reference files, such as an Excel file or a PDF. For these, our program adds a list of the file names to the top of the model's code before running it. But in March it added the list without saving the change, so the code that ran did not have it. The reference files themselves were in place. We don't know whether this fix raised or lowered the success rate, or by how much, because we have never run an experiment that changed only this.",
-          `Some details of how the two experiments were run are also missing. The reports leave out ${missingRecords(benchmark.interpretation.missing_execution_identities)}. The two experiments are almost two months apart, and we had not set the model to give the same answer every time. So we cannot look at the difference of ${gapPoints} percentage points and say "the model got worse" or "this is the effect of fixing the program."`,
+          `Some details of how the two experiments were run are also missing. The reports leave out ${missingRecords(benchmark.interpretation.missing_execution_identities)}. The two experiments are almost two months apart, and we had not set the model to give the same answer every time. When we ran the experiment once more under the same conditions on March 31 (exp014), many tasks came out differently from exp013. So we cannot look at the difference of ${gapPoints} percentage points and say "the model got worse" or "this is the effect of fixing the program."`,
         ],
       },
       'integrity-decision': {
@@ -178,8 +186,8 @@ export const picture: Wording<typeof korean.picture> = ({ before, after }) => ({
   bars: [
     {
       name: `March · ${before.shortId} (before the fix)`,
-      rule: 'A "success" if the code finishes without an error and produces the files',
-      shortRule: 'A success if the code produces the files without an error',
+      rule: 'A "success" if the code finishes without an error and a file comes out',
+      shortRule: 'A success if a file comes out without an error',
       ...barCounts(before),
     },
     {
@@ -201,7 +209,7 @@ export const dataSource: Wording<typeof korean.dataSource> = ({ rows }) => ({
   followup: 'The cleanup that followed',
   merge: 'All of PR #38',
   experiments: rows.map((row) => `${row.shortId} · ${row.successCount} of ${row.totalTasks} succeeded · ${row.successRatePct.toFixed(1)}%`),
-  explanation: 'The numbers of successes, errors and tasks below 5 are read from the two reports that are in the repository now. They do not come from the original reports of the day of the run.',
+  explanation: 'The numbers of successes, errors and tasks below 5 are read from the two reports that are in the repository now. They do not come from the original reports of the day of the run. The charts also use the report of exp014, which ran on March 31, and the reports of the other experiments from before May 17.',
 })
 
 export const states: Wording<typeof korean.states> = {

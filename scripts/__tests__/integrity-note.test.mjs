@@ -135,7 +135,7 @@ const integrityArticleSource = (journal) => journal.slice(
 const integrityProseSource = (words) => exportSource(words, 'resolved')
 
 test('integrity article and hero resolve from evidence without static measurement values', async () => {
-  const [journal, hero, page, words, { noteText, benchmarks, wholeNote }] = await Promise.all([
+  const [journal, hero, page, words, { noteText, benchmarks }] = await Promise.all([
     readRepoFile('src/data/journal.ts'),
     readRepoFile('src/components/notes/NoteHeroVisual.tsx'),
     readRepoFile('src/pages/JournalArticle.tsx'),
@@ -145,15 +145,12 @@ test('integrity article and hero resolve from evidence without static measuremen
   const article = integrityArticleSource(journal)
   const prose = integrityProseSource(words)
   const pictureWords = words.slice(words.indexOf('const barCounts'), words.indexOf('export const dataSource'))
-  const integrityHero = hero.slice(hero.indexOf('const integrityColors'), hero.indexOf('function PerceptionVisual'))
+  const integrityHero = hero.slice(hero.indexOf('const integrityBars'), hero.indexOf('function PerceptionVisual'))
   const phoneHero = hero.slice(hero.indexOf("if (variant === 'integrity')"), hero.indexOf("if (variant === 'perception')"))
 
   assert.match(article, /benchmark: \{ kind: 'integrity' \}/)
   assert.match(article, /readingStyle: 'reflective'/)
   assert.match(article, /metrics: \[\]/)
-  // The picture shows the counts. A second chart of the same two results would only repeat it.
-  assert.doesNotMatch(article, /comparisonChart/)
-  assert.equal(wholeNote('integrity', 'ko').comparisonChart, undefined)
   assert.doesNotMatch(article, /95\.9|82\.3|211\/220|181\/220|13\.6|value: '66'/)
 
   // Every bar length and every number in the picture comes from the two reports.
@@ -183,11 +180,12 @@ test('integrity article and hero resolve from evidence without static measuremen
 // the page reads from the report index, so the text, the index and the reports
 // cannot part ways without a failure.
 test('integrity article text names the counts the two report tables carry', async () => {
-  const [words, journal, exp013Report, exp025Report, exp013Config, exp025Config, fixture] = await Promise.all([
+  const [words, journal, exp013Report, exp025Report, exp014Report, exp013Config, exp025Config, fixture] = await Promise.all([
     readRepoFile('src/notes/ko/honest-pipeline-lower-score.ts'),
     readRepoFile('src/data/journal.ts'),
     readRepoFile('batch-runner/results/exp013_GPT54_reasoning_high/report/report.md'),
     readRepoFile('batch-runner/results/exp025_GPT54_high_postfix/report/report.md'),
+    readRepoFile('batch-runner/results/exp014_GPT54_reasoning_medium/report/report.md'),
     readRepoFile('batch-runner/experiments/exp013_GPT54_reasoning_high.yaml'),
     readRepoFile('batch-runner/experiments/exp025_GPT54_high_postfix.yaml'),
     loadFixture(),
@@ -249,6 +247,24 @@ test('integrity article text names the counts the two report tables carry', asyn
   assert.ok(article.includes(`"성공"으로 적힌 ${marchSuccess.length}줄 가운데 ${marchBelowPassMark.length}줄이 5점 미만`))
   assert.ok(article.includes(`"성공" ${maySuccess.length}줄에는 5점 미만이 없고, "점검 탈락"(qa_failed)이 ${mayQaFailed.length}줄`))
 
+  // The same settings once more in March: as many successes, but many tasks came out differently from exp013.
+  const again = parseTaskRows(exp014Report)
+  const againSuccess = withStatus(again, 'success')
+  assert.ok(article.includes(`한 번 더 돌린 실험이고, "성공" ${againSuccess.length}줄 가운데 ${againSuccess.filter(([, row]) => row.qa < 5).length}줄이 5점 미만입니다`))
+  assert.match(exp014Report, /\| \*\*Date\*\* \| 2026-03-31 \|/)
+  assert.match(prose, /3월 31일에 같은 조건으로 한 번 더 돌린 exp014에서도, exp013과 결과가 달라진 과제가 많았습니다/)
+  const passes = (row) => row.qa !== null && row.qa >= 5
+  assert.ok([...march].filter(([id, row]) => passes(row) !== passes(again.get(id))).length > 220 / 10)
+  // In May a second session took over 70 tasks, which stand once more in the common order at the end of the table.
+  const order = [...march.keys()]
+  const takenOver = [...may].filter(([, row]) => row.position >= 151)
+  const placesOf = (rows) => rows.map(([id]) => order.indexOf(id))
+  for (const part of [[...may].filter(([, row]) => row.position < 151), takenOver]) assert.deepEqual(placesOf(part), [...placesOf(part)].sort((a, b) => a - b))
+  assert.ok(placesOf(takenOver)[0] < placesOf([...may].filter(([, row]) => row.position === 150))[0])
+  const unmarked = takenOver.filter(([, row]) => !row.retried)
+  assert.ok(unmarked.every(([, row]) => row.status === 'success'))
+  assert.ok(article.includes(`표의 151번부터는 두 번째 실행이 이어받은 과제 ${takenOver.length}개라서`) && article.includes(`그 가운데 ${unmarked.length}개는 이어받자마자 통과해서`))
+
   // The example task: scored 2 both times, recorded two different ways.
   assert.deepEqual(march.get('f84ea6ac'), { position: 6, status: 'success', retried: false, qa: 2 })
   assert.deepEqual(may.get('f84ea6ac'), { position: 6, status: 'qa_failed', retried: true, qa: 2 })
@@ -285,7 +301,7 @@ test('integrity article keeps its limits in plain words', async () => {
   assert.match(article, /성공이 줄어든 까닭이 모델인지 프로그램을 고친 것인지는 이 기록만으로 말할 수 없습니다/)
   assert.match(article, /점수를 아예 받지 못한 과제는 고친 뒤에도 "성공"으로 둔다는 설명이 있는데, 이 글의 두 실험에는 그런 과제가 없었습니다/)
   assert.match(article, /Azure의 GPT-5\.4만 쓴 두 실험의 비교에는 해당하지 않습니다/)
-  assert.match(article, /revisedAt: '2026-12-22'/)
+  assert.match(article, /revisedAt: '2026-12-24'/)
   assert.match(article, /background: \{/)
 
   // Both settings files say "high", but the value never reached the model. The note may not claim it did.
@@ -329,15 +345,17 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
     'exp025-reruns',
     'available-files-before',
     'available-files-after',
+    'exp014-tasks',
+    'exp014-config',
     'grades-folder',
   ]
   const citationIds = [...citationSource.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))]
     .map((match) => match[1])
 
-  assert.equal(evidenceIds.length, 16)
+  assert.equal(evidenceIds.length, 18)
   assert.equal(new Set(evidenceIds).size, evidenceIds.length)
   assert.deepEqual(evidenceIds, expectedIds)
-  assert.equal(citationIds.length, 31)
+  assert.equal(citationIds.length, 33)
   assert.deepEqual([...new Set(citationIds)], expectedIds)
   assert.equal((citationSource.match(/paragraphCitations:/g) ?? []).length, 4)
   assert.equal((citationSource.match(/callout/g) ?? []).length, 0)
@@ -350,6 +368,8 @@ test('integrity article maps inline citations to unique detailed evidence IDs', 
   assert.match(article, /step1_prepare_tasks\.py@2b41c06 · L81-L89/)
   assert.match(article, /exp013_GPT54_reasoning_high\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L33-L212/)
   assert.match(article, /exp025_GPT54_high_postfix\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L36-L215/)
+  assert.match(article, /exp014_GPT54_reasoning_medium\.yaml@\$\{INTEGRITY_SOURCE_SHA\.slice\(0, 7\)\} · L33-L211/)
+  assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/results\/exp014_GPT54_reasoning_medium\/report\/report\.md#task-results/)
   assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp013_GPT54_reasoning_high\.yaml#L33-L212/)
   assert.match(article, /\$\{INTEGRITY_SOURCE\}\/batch-runner\/experiments\/exp025_GPT54_high_postfix\.yaml#L36-L215/)
   assert.match(page, /data-citation-id=\{evidenceId\}/)

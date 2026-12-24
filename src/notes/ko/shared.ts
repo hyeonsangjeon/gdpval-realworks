@@ -16,7 +16,6 @@ export const page = {
 
   beforeYouRead: '읽기 전에',
   inShort: '요약',
-  comparison: '비교',
   experimentsHeading: '관련 실험',
   sources: '근거와 원문',
   readNext: '같이 읽을 글',
@@ -70,7 +69,7 @@ export const list = {
 
   questionCount: (count: number) => `질문 ${count}개`,
   questionsHeading: '무엇이 궁금했고, 무엇을 알게 됐나',
-  questionsIntro: '2026년 2월부터 7월까지 돌린 실험(exp003~exp027)을 질문별로 묶었습니다.',
+  questionsIntro: '2026년 2월부터 7월까지 돌린 실험(exp003~exp027)을 질문별로 묶었습니다. 질문보다 먼저 나오는 차트에는 9월과 11월에 돌린 실험 두 개도 들어 있습니다.',
   /** What a reader needs before the first question, in the order the answers use it. */
   readingNotes: [
     {
@@ -79,7 +78,7 @@ export const list = {
     },
     {
       term: '성공',
-      meaning: '코드가 오류 없이 끝나고 필요한 파일이 나왔다는 뜻입니다. 5월부터는 모델이 스스로 매긴 점수도 10점 만점에 5점 이상이어야 합니다. 결과물이 좋다는 뜻은 아닙니다.',
+      meaning: '코드가 오류 없이 끝나고, 파일이 꼭 필요한 과제라면 결과 파일도 나왔다는 뜻입니다. 5월부터는 모델이 스스로 매긴 점수도 10점 만점에 5점 이상이어야 합니다. 다만 9월부터 220개를 모두 돌린 실험에서는 모델에게 점수를 매기게 하지 않았습니다. 어느 쪽이든 결과물이 좋다는 뜻은 아닙니다.',
     },
     {
       term: '코드를 돌린 곳',
@@ -87,7 +86,7 @@ export const list = {
     },
     {
       term: '작은 차이',
-      meaning: '대부분 한 번씩만 돌린 실험입니다. 같은 조건으로 네 번 돌렸을 때도 성공률이 94.5%에서 97.3%까지 달랐으니, 몇 %포인트 차이는 우연일 수 있습니다.',
+      meaning: '대부분 한 번씩만 돌린 실험입니다. GPT-5.2-chat을 같은 조건으로 네 번 돌렸을 때도 성공률이 94.5%에서 97.3%까지 달랐으니, 몇 %포인트 차이는 우연일 수 있습니다.',
     },
   ],
   /** An entry of an experiment list: 'exp003', or a range such as 'exp013~exp024'. */
@@ -97,6 +96,6 @@ export const list = {
 
   eventCount: (count: number) => `날짜별 기록 ${count}건`,
   timelineHeading: '언제 무엇을 했고, 무엇이 잘못됐나',
-  timelineIntro: '2026년 2월부터 7월까지 실험을 돌리며 한 일을 날짜 순서로 적었습니다. exp003 같은 번호는 실험의 이름입니다. 제목 위의 표시는 실험을 돌렸는지, 문제를 찾았는지, 방법을 정했는지를 뜻합니다. 8월부터의 실험은 아직 여기에 없습니다.',
+  timelineIntro: '2026년 2월부터 7월까지 실험을 돌리며 한 일을 날짜 순서로 적었습니다. exp003 같은 번호는 실험의 이름입니다. 제목 위의 표시는 실험을 돌렸는지, 문제를 찾았는지, 방법을 정했는지를 뜻합니다. 8월부터의 실험은 아직 이 기록에 없습니다. 그중 9월과 11월에 과제 220개를 모두 돌린 실험 두 개는 바로 아래 차트에 있습니다.',
   kinds: { experiment: '실험', incident: '문제', decision: '결정' },
 } as const

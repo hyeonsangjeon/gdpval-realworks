@@ -67,7 +67,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 ## Tech Stack
 
 ```
-React 18 · TypeScript · Vite · Tailwind CSS · Recharts · Framer Motion
+React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · Framer Motion
 ```
 
 - **Build-time** aggregate scripts turn YAML + JSON into static data
@@ -111,6 +111,7 @@ src/
 ├── notes/
 │   ├── language.ts                # Which language a reader of the Field Notes gets
 │   ├── text.ts                    # Everything the notes say, once per language
+│   ├── charts/                    # Where each chart of the notes hangs and how it is drawn; its numbers come from scripts/note-charts/
 │   ├── ko/                        # Korean, next to the articles in data/journal.ts
 │   └── en/                        # English, typed from the Korean: one file per note
 └── utils/
@@ -167,5 +168,6 @@ For contributors working on dashboard UI:
 | Numbers / metrics | `font-mono` |
 | Success rate colors | ≥96% `emerald` · ≥90% `amber` · <90% `red` |
 | Charts | Recharts with dark tooltip `bg: #1a1a2e` |
+| Charts in the Field Notes | Own SVG forms in `components/notes/charts/`; colours go by meaning (`--chart-*` in `index.css`) |
 | Animations | Framer Motion — fade-in + slide-up |
 | Theme toggle | `ThemeContext.tsx` · class-based dark mode |

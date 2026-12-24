@@ -88,10 +88,10 @@ async function main() {
     // The box before the first number: what the project is, and the words the note uses.
     const background = page.getByRole('region', { name: '읽기 전에' })
     assert.match(await background.innerText(), /실제 업무 과제 220개[\s\S]*exp011[\s\S]*exp012[\s\S]*exp026[\s\S]*자체 점검 점수 \(Self-QA\)/)
-    // The three tiles split the 25 tasks by what there was to hear or see. No chart repeats the cards.
+    // The three tiles split the 25 tasks by what there was to hear or see.
     assert.match(await page.locator('.grid.grid-cols-3.border-y').innerText(), /4개\s+소리 파일이 딸린 과제[\s\S]*1개\s+영상 파일이 딸린 과제[\s\S]*20개\s+둘 다 없는 과제/)
-    assert.equal(await page.locator('.recharts-wrapper').count(), 0)
-    assert.equal(await page.locator('[data-citation-id]').count(), 47)
+    assert.equal(await page.locator('[data-note-chart]').count(), 6)
+    assert.equal(await page.locator('[data-citation-id]').count(), 52)
     const listeningSection = page.getByRole('heading', { name: chapterTitles[1], exact: true }).locator('xpath=ancestor::section')
     assert.match(await listeningSection.innerText(), /모델 gpt-audio-1\.5를 함께 썼습니다[\s\S]*소리 파일이 딸린 과제는 4개입니다\. 드럼 녹음[\s\S]*색소폰[\s\S]*베이스[\s\S]*홍보 영상[\s\S]*6점, 6점, 6점, 3점으로 똑같았습니다[\s\S]*과제별로 적어 두지 않았습니다/)
     const resultsSection = page.getByRole('heading', { name: chapterTitles[3], exact: true }).locator('xpath=ancestor::section')
@@ -100,7 +100,7 @@ async function main() {
       ['exp011-report', 'exp012-report', 'exp026-report', 'audio-tasks'],
     )
     assert.match(await resultsSection.innerText(), /exp011이 100\.0%, exp012가 96\.0%, exp026이 92\.0%[\s\S]*듣거나 보는 단계가 쓰일 일이 없었습니다[\s\S]*"성공"의 기준도 중간에 바뀌었습니다[\s\S]*3점을 받았는데도 exp011과 exp012에서 성공이었습니다[\s\S]*30\.1초, 25\.6초, 144\.1초[\s\S]*느려졌다고 할 수는 없습니다[\s\S]*정확한 이유는 모릅니다/)
-    assert.equal(await page.locator('[data-evidence-id]').count(), 20)
+    assert.equal(await page.locator('[data-evidence-id]').count(), 24)
     const reportCitation = page.locator('[data-citation-id="exp012-report"]').first()
     await reportCitation.click()
     assert.match(page.url(), /#evidence-exp012-report$/)

@@ -5,31 +5,17 @@ export const PROMPT_COMPLEXITY_REPORT_IDS = ['exp003', 'exp004', 'exp005'] as co
 export type PromptComplexityReportId = (typeof PROMPT_COMPLEXITY_REPORT_IDS)[number]
 
 /**
- * What each report has to say about itself, and the colour the note gives it.
- * The names the reader sees are words, so they live with the other words of
- * the note in `src/notes`.
+ * What each report has to say about itself. The names the reader sees are
+ * words, so they live with the other words of the note in `src/notes`.
  */
-const expectedById: Record<PromptComplexityReportId, { condition: string; executionMode: string; color: string }> = {
-  exp003: { condition: 'Baseline', executionMode: 'subprocess', color: '#2563eb' },
-  exp004: { condition: 'Elicit', executionMode: 'subprocess', color: '#b45309' },
-  exp005: { condition: 'Elicit v2', executionMode: 'subprocess', color: '#be123c' },
+const expectedById: Record<PromptComplexityReportId, { condition: string; executionMode: string }> = {
+  exp003: { condition: 'Baseline', executionMode: 'subprocess' },
+  exp004: { condition: 'Elicit', executionMode: 'subprocess' },
+  exp005: { condition: 'Elicit v2', executionMode: 'subprocess' },
 }
-
-/**
- * Errors a run can only meet while doing what the long instruction asks for and
- * the short one does not: build the files with LibreOffice, end the answer with
- * CONFIDENCE[XX], and stop when the page count is out of range. The error text
- * is in the report index, so the split is counted from the runs, not typed.
- */
-const LONG_INSTRUCTION_ERRORS = [
-  /No such file or directory: '(?:libreoffice|soffice)'/,
-  /name 'CONFIDENCE' is not defined/,
-  /Page count is outside required range/,
-]
 
 export interface PromptComplexityBenchmarkRow {
   shortId: PromptComplexityReportId
-  color: string
   condition: string
   executionMode: string
   successCount: number
@@ -39,9 +25,6 @@ export interface PromptComplexityBenchmarkRow {
    * is the failure count before any re-run, whatever the re-run limit was.
    */
   retriedCount: number
-  /** Tasks still failing after the last re-run, split by {@link LONG_INSTRUCTION_ERRORS}. */
-  instructionErrorCount: number
-  otherErrorCount: number
   successRatePct: number
   avgQaScore: number
 }
@@ -95,9 +78,8 @@ function isValidBenchmarkReport(
   if (!Number.isInteger(successCount) || successCount < 0 || successCount > totalTasks) return false
   // A task still failing at the end failed the first pass too.
   if (!Number.isInteger(retriedCount) || retriedCount < totalTasks - successCount || retriedCount > totalTasks) return false
-  // Every failure needs its error text, or the split by reason would miss it.
+  // The report lists every failure it counts.
   if (!Array.isArray(errorTasks) || errorTasks.length !== totalTasks - successCount) return false
-  if (errorTasks.some((task) => typeof task?.error !== 'string')) return false
   if (!Number.isFinite(successRate) || successRate < 0 || successRate > 100) return false
   // Number.isFinite(null) is already false, so an unmeasured score has always
   // been rejected here. Spelling the null out keeps that deliberate.
@@ -136,19 +118,13 @@ export function selectPromptComplexityBenchmark(
 
   const rows = PROMPT_COMPLEXITY_REPORT_IDS.map((shortId) => {
     const report = validated.get(shortId)!
-    const instructionErrorCount = report.error_tasks
-      .filter((task) => LONG_INSTRUCTION_ERRORS.some((pattern) => pattern.test(task.error)))
-      .length
     return {
       shortId,
-      color: expectedById[shortId].color,
       condition: report.meta.condition_name,
       executionMode: report.meta.execution_mode,
       successCount: report.summary.success_count,
       totalTasks: report.summary.total_tasks,
       retriedCount: report.summary.retried_count,
-      instructionErrorCount,
-      otherErrorCount: report.error_tasks.length - instructionErrorCount,
       successRatePct: report.summary.success_rate_pct,
       avgQaScore: report.summary.avg_qa_score,
     }

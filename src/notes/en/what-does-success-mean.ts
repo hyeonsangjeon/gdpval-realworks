@@ -17,24 +17,13 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
   dek: 'We gave an AI 220 real work tasks, and 200 of them were recorded as "success." To see whether we could believe that, we picked one task recorded as failed and one recorded as a success, and opened the result files ourselves. The failed spreadsheet was missing most of the companies it was supposed to cover. The successful presentation looked complete, but there was no record of anyone checking whether its content was right.',
   background: [
     'GDPval RealWorks is a project that gives AI 220 real work tasks published by OpenAI. We make public how the work went and the files the AI made. This note is about exp026, an experiment we ran in July 2026. For each task, GPT-5.4 wrote Python code, and we ran that code in a sandbox (a workspace with the necessary tools installed in advance and the internet cut off) to make files such as spreadsheets and presentations.',
-    'For each task, our program records whether it was a "success." A task is a success if its code finishes without an error and produces the required files, and the score the model gives its own result (the self-check) is at least 5 out of 10. A task that scores below 5 is recorded as "failed the self-check." At this point, no person and no other model has checked the result. There is a step in which results are graded separately (by another model with a rubric), but exp026 has not been through it yet.',
+    'For each task, our program records whether it was a "success." A task is a success if its code finishes without an error and a result file comes out, and the score the model gives its own result (the self-check) is at least 5 out of 10. A task that scores below 5 is recorded as "failed the self-check." At this point, no person and no other model has checked the result. There is a step in which results are graded separately (by another model with a rubric), but exp026 has not been through it yet.',
     'Counted this way, the success rate of exp026 is 90.9%. We wanted to know whether that number alone was a good enough reason to pass a file made by AI straight on to a client or a colleague.',
   ],
   thesis: "The success rate of 90.9% is the share of tasks that finished without an error and that the model itself scored at 5 or higher. Even the presentation recorded as a success came with a notice saying that it was written without the internet, from general knowledge. It has not been graded separately, so we still don't know whether it can be used as it is.",
   period: 'July 2026',
   hero: {
     caption: 'Both files opened without a problem. But the spreadsheet fell short of what was asked for, and nobody has confirmed whether the content of the presentation is right.',
-  },
-  chart: {
-    title: 'The scores the model gave its own results',
-    primary: {
-      label: 'Success',
-      unit: '', // An English count needs no unit.
-    },
-    secondary: {
-      label: 'Failed the self-check',
-      unit: '', // An English count needs no unit.
-    },
   },
   sections: [
     {
@@ -87,7 +76,7 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
     },
     'grades-today': {
       label: 'List of grading files on December 22, 2026',
-      detail: 'The folder of grading results on the day we rewrote this note. No file in it grades exp026. The _diagnostic folder has an experiment with a similar name, exp026c, but that is a different one, which used 1 task to test how costs are recorded.',
+      detail: 'The folder of grading results on that day. No file in it grades exp026. The _diagnostic folder has an experiment with a similar name, exp026c, but that is a different one, which used 1 task to test how costs are recorded.',
     },
     'workbook-row': {
       label: 'Record of the S&P 500 spreadsheet task',
@@ -103,7 +92,7 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
     },
     'grade-inventory': {
       label: 'List of grading files on July 20, 2026',
-      detail: 'The folder of grading results on the day we put together the sources for this note. It has only test files and the results of exp003 and exp998, and nothing for exp026. We did not use scores from other experiments as scores of exp026.',
+      detail: 'The folder of grading results on the day we put together the sources for this note. It has only test files and the results of exp003 and exp998, and nothing for exp026. We did not use scores from other experiments as scores of exp026. The grades in this note\'s chart belong to exp003.',
     },
     'workbook-prompt': {
       label: 'Full text of the S&P 500 spreadsheet task',
@@ -125,13 +114,21 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
       label: 'Full text of the presentation task',
       detail: "The request to cover the region's economy, its technology and venture markets and its fintech market in about 30 slides, as PowerPoint and PDF. The same record has the problems noted in the self-check (none) and its suggestion (add sources and rank the countries by priority).",
     },
+    'self-check-view': {
+      label: 'How much of the files the self-check sees',
+      detail: 'The part of the program that adds the result files to the self-check. If the text taken from the files is longer than 3,000 characters, the rest is cut off before the model sees it. Only the first 5 pages of a PDF are read, and a PowerPoint file is given only by its name, size and type. That part is in core/file_preview.py (L78-L79, L250). The model is also shown the first 2,000 characters of the text it wrote along with the files (line 939).',
+    },
+    'briefing-answer': {
+      label: 'What the model wrote along with the presentation',
+      detail: 'The row of this task in the public data. The column deliverable_text has the answer of the model, which says: "Because the sandbox has no internet access, the content will be based on durable, high-level market knowledge …"',
+    },
     'readme-signals': {
       label: 'The table that separates the run, the files, the self-check and grading',
       detail: 'A table on the front page of this project on GitHub. The link opens the Korean version, and README.md has the same table in English. It says what each of four things tells you and what it does not: that the run finished, that the expected files are there and passed the checks (the table calls this "artifact integrity"), the self-check (Self-QA), and separate grading ("external grading" in the table).',
     },
     'rule-today': {
       label: 'The rule for a "success" on December 22, 2026',
-      detail: 'The same program on the day we rewrote this note. The part with the rule, again partly in Korean, is exactly the same as in July.',
+      detail: 'The same program on that day. The part with the rule, again partly in Korean, is exactly the same as in July.',
     },
   },
 }
@@ -164,11 +161,6 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
     hero: {
       alt: `Two tasks of a financial analyst side by side. The spreadsheet of S&P 500 companies: ${workbookStatus}, a self-check score of ${workbook.observed.self_qa_score}, and only ${workbook.inspection.unique_tickers} stocks for ${expectedCompanies} companies. The presentation on fintech in Latin America: ${briefingStatus}, a self-check score of ${briefing.observed.self_qa_score}, with all three topics in ${briefing.inspection.slide_count} PowerPoint slides and ${briefing.inspection.page_count} PDF pages, but we don't know whether the content is right. Neither has been graded separately.`,
     },
-    chart: {
-      description: `Each bar stands for one score, and its height is the number of tasks that got it. A score of ${passingScore} or higher is a "success." The ${errorCount} tasks that ended in an error have no score, so they are left out.`,
-      data: selfCheck.byScore.map(({ score }) => `${score}`),
-      caveat: `Of the two results we opened for this note, the spreadsheet got a ${workbook.observed.self_qa_score} and the presentation got a ${briefing.observed.self_qa_score}.`,
-    },
     sections: {
       'success-expectation': {
         paragraphs: [
@@ -178,7 +170,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
       },
       'success-status': {
         paragraphs: [
-          `We could not open the results of all ${report.totalTasks} tasks, so we picked two. Both are jobs for a financial and investment analyst, and the same model did both in the same environment. The spreadsheet of S&P 500 companies got a ${workbook.observed.self_qa_score} and was recorded as "${workbookStatus}." The presentation on the fintech market in Latin America got a ${briefing.observed.self_qa_score} and was recorded as "${briefingStatus}."`,
+          `We could not open the results of all ${report.totalTasks} tasks, so we picked two. Both are tasks for a financial and investment analyst, and the same model did both in the same environment. The spreadsheet of S&P 500 companies got a ${workbook.observed.self_qa_score} and was recorded as "${workbookStatus}." The presentation on the fintech market in Latin America got a ${briefing.observed.self_qa_score} and was recorded as "${briefingStatus}."`,
           'We asked the four questions below about each result. For the first three, we went through the record of the run and the files. For the presentation, though, we could not answer the third question in full: we cannot tell whether it really has the content that was asked for. The fourth, quality, needs an expert, so we left it as "unknown."',
         ],
       },
@@ -196,7 +188,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
         paragraphs: [
           `The second task is a presentation that a managing director of an investment bank can take to a client meeting. The task is set in fall 2023, and the client is an internet company that wants to expand in Latin America. The request was to cover the region's economy, its technology and venture markets and its fintech market in about ${briefing.request.approximate_slide_count} slides, as a PowerPoint file and a PDF.`,
           `All ${briefing.inspection.slide_count} PowerPoint slides and all ${briefing.inspection.page_count} PDF pages opened, and none were blank. The three topics were there, in the order they were asked for. But not one slide named a source, and we could not tell whether the judgment about which countries to look at first was sound. The length and the structure were as requested, but whether the content could be trusted stayed "unknown."`,
-          `The last slide also had a notice. It said that the presentation was written without the internet, from general market knowledge instead of the latest statistics. It asked the reader to consider adding material such as current fundraising statistics before showing it to a client. Even so, the model gave the presentation a ${briefing.observed.self_qa_score} and did not note a single problem. It only suggested adding sources and ranking the countries by priority.`,
+          `The last slide also had a notice. It said that the presentation was written without the internet, from general market knowledge instead of the latest statistics. It asked the reader to consider adding material such as current fundraising statistics before showing it to a client. Even so, the model gave the presentation a ${briefing.observed.self_qa_score} and did not note a single problem. During the self-check it saw only the beginning of the files, so it never saw the notice on the last slide. But the text it had written along with the files also said that they were made without the internet, from general market knowledge, and it was shown that text during the check. It only suggested adding sources and ranking the countries by priority.`,
         ],
       },
       'success-interpretation': {
@@ -264,7 +256,7 @@ export const dataSource: Wording<typeof korean.dataSource> = ({ huggingface }) =
   workbook: 'Result files of the spreadsheet task',
   briefing: 'Result files of the presentation task',
   grades: 'List of grading files',
-  explanation: `The number of successes and the self-check scores are read from the experiment report. The numbers of sheets, stocks and slides are read from what we measured by opening the result files. The result files are on Hugging Face, a site for sharing AI data and models. We noted the version we opened (${huggingface.revision.slice(0, 7)}) and a unique number for each file, so that we can tell if a file changes later. No financial expert has reviewed them.`,
+  explanation: `The number of successes and the self-check scores are read from the experiment report. The numbers of sheets, stocks and slides are read from what we measured by opening the result files. exp003's grades are read from the file that grades that experiment, and the problems the model noted come from the exp026 report. The result files are on Hugging Face, a site for sharing AI data and models. We noted the version we opened (${huggingface.revision.slice(0, 7)}) and a unique number for each file, so that we can tell if a file changes later. No financial expert has reviewed them.`,
 })
 
 export const states: Wording<typeof korean.states> = {

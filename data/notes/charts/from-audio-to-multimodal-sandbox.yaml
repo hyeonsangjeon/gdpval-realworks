@@ -1,0 +1,35 @@
+# What the charts of this note use and no report, no settings file and not the list of tasks holds.
+# scripts/__tests__/note-charts/from-audio-to-multimodal-sandbox.test.mjs compares each of it with its source.
+kept:
+  # The kinds of result file our program kept until just before exp011. It dropped every other one without a word.
+  value: [pdf, docx, xlsx, pptx, png, jpg, html, md, json, txt, zip, csv]
+  source: batch-runner/core/subprocess_runner.py before 12811572840fd4ed9428860f621ef2c7fabb46d0, the change that made it keep all of them
+asks:
+  # The tasks whose scoring rules ask for a kind of file that is not in that list, and the kind.
+  # 38889c3b is not one of them: it hands in one .zip, with the .wav files inside.
+  value:
+    '2c249e0f': yaml
+    '4b894ae3': wav
+    '5e2b6aab': step
+    '75401f7c': mp4
+    'a941b6d8': mp4
+    'c7d83f01': ipynb
+    'c94452e4': mp4
+    'e222075d': mp4
+    'ff85ee58': wav
+  source: tasks[].items[].criterion of the grade of exp003 in data/grades
+lost:
+  # How often, in the runs before the fix whose code output is still on record, the output of the model's code named a file
+  # of that kind that is not among the files we kept. The other two runs before the fix (exp008 and exp009) left no such
+  # record, and of exp004 this is the run in its report. "content" beside "deliverable_files" of each task.
+  runs: [exp003, exp004, exp005, exp006, exp007]
+  commits: [fa8e992fc01688803d696d7f1f977325f97191d7, 8b51e672949300711001a7eca998810113562a62, 1b3ca0f892355e1be036a563ce7a7ad9816af45f, 8c09a688f0df9d0d6da89d53ec189d491cf64980, 28aa744783601600eae1d8b654dc37e82e91706f]
+  value:
+    '2c249e0f': 5
+    '4b894ae3': 3
+    'ff85ee58': 1
+  source: batch-runner/results/<experiment>/<experiment>.json at these commits
+sound:
+  # The tasks whose scoring rules ask for finished sound: one file, or a .zip of them.
+  value: ['38889c3b', '4b894ae3', 'ff85ee58']
+  source: tasks[].items[].criterion of the grade of exp003 in data/grades

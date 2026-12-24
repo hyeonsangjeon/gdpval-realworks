@@ -17,7 +17,6 @@ const chapterTitles = [
   '"성공"이라는 기록만 보고 결과물을 그대로 쓸 수는 없습니다',
   '네 가지 질문에 따로 답하기로 했습니다',
 ]
-const chartTitle = '과제마다 모델이 스스로 매긴 점수'
 const sourceName = '이 글의 숫자가 나온 곳'
 
 const clone = (value) => structuredClone(value)
@@ -27,7 +26,7 @@ async function assertSuccessHidden(page) {
     assert.equal(await page.getByRole('heading', { name: title, exact: true }).count(), 0)
   }
   assert.equal(await page.locator('.grid.grid-cols-3.border-y').count(), 0)
-  assert.equal(await page.getByRole('heading', { name: chartTitle }).count(), 0)
+  assert.equal(await page.locator('[data-note-chart]').count(), 0)
   assert.equal(await page.getByRole('complementary', { name: sourceName }).count(), 0)
   assert.equal(await page.getByText('직접 열어 본 결과 파일 두 개', { exact: true }).count(), 0)
   assert.equal(await page.locator('figure').first().locator('svg:visible').count(), 0)
@@ -68,7 +67,7 @@ async function main() {
     await source.waitFor()
     await page.unroute('**/generated/success-note.json*')
 
-    assert.equal(await source.locator('a').count(), 7)
+    assert.equal(await source.locator('a').count(), 8)
     const exp026Detail = source.getByRole('link', { name: 'exp026 실험 페이지', exact: true })
     assert.equal(
       await exp026Detail.getAttribute('href'),
@@ -103,12 +102,9 @@ async function main() {
     const metricsText = await metrics.innerText()
     assert.match(metricsText, /200\/220[\s\S]*"성공"으로 기록된 과제[\s\S]*점검 탈락 14개, 오류 6개[\s\S]*105개[\s\S]*다시 돌렸다고 표시된 과제[\s\S]*실제로는 더 많음[\s\S]*2개[\s\S]*파일을 직접 열어 본 과제/)
     assert.doesNotMatch(metricsText, /완료율|실행 경로를 완료/)
-    const chart = page.getByRole('heading', { name: chartTitle }).locator('xpath=ancestor::figure')
-    assert.deepEqual(await chart.locator('.recharts-xAxis .recharts-cartesian-axis-tick-value').allTextContents(), ['2점', '3점', '4점', '5점', '6점', '7점', '8점', '9점', '10점'])
-    assert.match(await chart.innerText(), /5점부터 "성공"이고, 오류로 끝난 6개는 점수가 없어 뺐습니다[\s\S]*엑셀은 2점, 발표 자료는 9점을 받았습니다/)
-    assert.equal(await page.getByRole('img', { name: /^과제마다 모델이 스스로 매긴 점수\. .*4점: 성공 0개, 점검 탈락 6개\. 5점: 성공 39개, 점검 탈락 0개/ }).count(), 1)
-    assert.equal(await page.locator('[data-citation-id]').count(), 39)
-    assert.equal(await page.locator('[data-evidence-id]').count(), 16)
+    assert.equal(await page.locator('[data-note-chart]').count(), 6)
+    assert.equal(await page.locator('[data-citation-id]').count(), 41)
+    assert.equal(await page.locator('[data-evidence-id]').count(), 18)
 
     const artifactCitation = page.locator('[data-citation-id="workbook-artifact"]').first()
     await artifactCitation.click()
@@ -122,17 +118,6 @@ async function main() {
     const backref = artifactEvidence.getByRole('link', { name: /^03 첫 번째 결과물, 2번째 문단으로 돌아가기/ })
     assert.equal(await backref.getAttribute('href'), '#citation-section-3-paragraph-2-workbook-artifact')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false)
-
-    await page.evaluate(() => {
-      globalThis.__successChartMutations = 0
-      new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.target instanceof SVGElement && record.target.closest('.recharts-wrapper')) globalThis.__successChartMutations += 1
-        }
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['d', 'width', 'height', 'transform'] })
-    })
-    await page.waitForTimeout(600)
-    assert.equal(await page.evaluate(() => globalThis.__successChartMutations), 0)
 
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.reload()
@@ -207,7 +192,7 @@ async function main() {
     await assertSuccessHidden(page)
     await page.unroute('**/generated/success-note.json*')
 
-    // In English: the same two files and the same bars, and the same silence when the data is missing or wrong.
+    // In English: the same two files and the same charts, and the same silence when the data is missing or wrong.
     await page.goto(`${base}/notes/what-does-success-mean?lang=en`)
     await page.locator('[data-evidence-id]').first().waitFor()
     await assertEnglishTwin(page, { title: 'Does a 90.9% success rate mean the work got done?', korean })

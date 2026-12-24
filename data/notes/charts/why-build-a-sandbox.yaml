@@ -1,0 +1,41 @@
+# What the charts of this note use and no report says as such. The note's test looks every quote up in its source.
+internet:
+  # Which of the 20 tasks that failed in the sandbox need material from the internet. We decided it from two records:
+  # the model noted when it checked a result that the material was not brought in (`noted`, in the report of the run
+  # named), and the public rubric asks for it (`asked`, the start of one criterion). Of the 20, a task that is not here
+  # works from the files it was given, or asks for program code if it came without a file.
+  value:
+    6d2c8e55:
+      noted: {exp026: "Articles were placeholders, not actual peer-reviewed accessible PDFs or links."}
+      asked: "Each article is fully accessible without a paywall or login"
+    94925f49:
+      noted: {exp025: "Reports cite static offline data, not reputable live sources as requested."}
+      asked: "The report lists the official website of"
+    02aa1805:
+      noted: {exp026: "No viable wells were actually investigated from Illinois EPA factsheets."}
+      asked: "The email references the Illinois EPA Source Water Assessment Program factsheets"
+    0353ee0c:
+      noted: {exp025: "Output admits source webpages were not reviewed as required."}
+      asked: "Every factual eligibility statement about exposure, condition, location, or date includes a citation to one of the 19 links"
+    0818571f:
+      noted: {exp026: "Did not source 5-10 active listings from June 2025 onward."}
+      asked: "Each property includes a verifiable public listing link"
+    105f8ad0:
+      noted: {exp025: "Required September 2025 competitor web research was not performed."}
+      asked: "Each competitor row includes a Source URL"
+    8079e27d:
+      noted: {exp026: "Output uses placeholder/local data instead of public web-sourced market data."}
+      asked: "Includes a visible Sources section naming the website(s) used"
+    c94452e4:
+      noted: {exp026: "Did not source publicly available stock footage or music as required."}
+      asked: "All footage is royalty-free stock from public sources."
+    e222075d:
+      noted: {exp027: "Used placeholder local visuals instead of stock footage previews."}
+      asked: "The music track used is sourced from a stock or royalty-free provider (publicly available online)."
+    f1be6436:
+      noted: {exp026: "Used offline estimates instead of live sourced pricing and screenshots."}
+      asked: "The Registration section embeds a legible screenshot from the ACP-IMM website"
+    f2986c1f:
+      noted: {exp026: "Did not identify medications using Drugs.com as required."}
+      asked: "States that the MedlinePlus.gov link for the medication marked as"
+  source: "## QA Issues in the reports of exp025, exp026 and exp027, and the rubric in the published grade of exp003"

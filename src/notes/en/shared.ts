@@ -29,7 +29,6 @@ export const page: Wording<typeof korean.page> = {
 
   beforeYouRead: 'Before you read',
   inShort: 'In short',
-  comparison: 'Comparison',
   experimentsHeading: 'Related experiments',
   sources: 'Sources',
   readNext: 'Read next',
@@ -84,7 +83,7 @@ export const list: Wording<typeof korean.list> = {
 
   questionCount: (count) => `${count} questions`,
   questionsHeading: 'What we wanted to know, and what we found',
-  questionsIntro: 'These are the experiments we ran from February to July 2026 (exp003 to exp027), grouped by question.',
+  questionsIntro: 'These are the experiments we ran from February to July 2026 (exp003 to exp027), grouped by question. The chart that comes before the questions also shows two later experiments, from September and November.',
   readingNotes: [
     {
       term: 'Experiment numbers',
@@ -92,7 +91,7 @@ export const list: Wording<typeof korean.list> = {
     },
     {
       term: 'Success',
-      meaning: 'The code finished without an error and produced the required files. Since May, the score the model gives its own result must also be at least 5 out of 10. A success does not mean that the result is good.',
+      meaning: 'The code finished without an error and, where a task needs a file, a result file came out. Since May, the score the model gives its own result must also be at least 5 out of 10. In the experiments since September that ran all 220 tasks, however, the model was not asked for a score. Either way, a success does not mean that the result is good.',
     },
     {
       term: 'Where the code ran',
@@ -100,7 +99,7 @@ export const list: Wording<typeof korean.list> = {
     },
     {
       term: 'Small differences',
-      meaning: 'Most of the experiments were run only once. Even when we ran the same setup four times, the success rate varied from 94.5% to 97.3%, so a gap of a few percentage points may be chance.',
+      meaning: 'Most of the experiments were run only once. Even when we ran GPT-5.2-chat four times with the same setup, the success rate varied from 94.5% to 97.3%, so a gap of a few percentage points may be chance.',
     },
   ],
   experiments: (idOrRange) => idOrRange.replace('~', ' to '),
@@ -113,7 +112,7 @@ export const list: Wording<typeof korean.list> = {
 
   eventCount: (count) => `${count} events`,
   timelineHeading: 'What we did and when, and what went wrong',
-  timelineIntro: 'This is what we did while running experiments from February to July 2026, in order of date. A number such as exp003 is the name of an experiment. The word above each title says whether we ran an experiment, found a problem or decided how to do something. Experiments from August on are not here yet.',
+  timelineIntro: 'This is what we did while running experiments from February to July 2026, in order of date. A number such as exp003 is the name of an experiment. The word above each title says whether we ran an experiment, found a problem or decided how to do something. Experiments from August on are not in this timeline yet. Two of them, which ran all 220 tasks in September and November, are in the chart right below.',
   kinds: {
     experiment: 'Experiment',
     incident: 'Problem',
@@ -132,7 +131,7 @@ export const terms: Record<JournalTermKey, { term: string; meaning: string }> = 
   },
   successRate: {
     term: 'Success rate',
-    meaning: 'The share of tasks that our program recorded as "success." A task is a success if its code finishes without an error and produces the required files. Since we changed the rule on May 17, 2026, its self-check score must also be at least 5 out of 10. Under either rule, a success does not mean that the result is good.',
+    meaning: 'The share of tasks that our program recorded as "success." A task is a success if its code finishes without an error and at least one result file comes out. The 35 tasks whose expert answer is not published can also count as a success without a file. Since we changed the rule on May 17, 2026, its self-check score must also be at least 5 out of 10. Under either rule, a success does not mean that the result is good.',
   },
   selfQa: {
     term: 'Self-check score (Self-QA in the code)',

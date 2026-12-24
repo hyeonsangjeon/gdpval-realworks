@@ -24,6 +24,9 @@ on:
       - 'data/notes/integrity-incidents.yaml' # integrity-note measurement source
       - 'data/notes/perception-pipeline.yaml' # perception-note architecture source
       - 'data/notes/success-layers.yaml' # success-note artifact and interpretation source
+      - 'data/notes/charts/**'          # what the charts of the notes read besides the reports
+      - 'batch-runner/docs/run_records/audio_listening_test_20261222/**' # note-charts listening test
+      - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**' # note-charts reasons of September's errors
 
   pull_request:
     branches: [main]
@@ -48,6 +51,9 @@ on:
       - 'data/notes/integrity-incidents.yaml'
       - 'data/notes/perception-pipeline.yaml'
       - 'data/notes/success-layers.yaml'
+      - 'data/notes/charts/**'
+      - 'batch-runner/docs/run_records/audio_listening_test_20261222/**'
+      - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**'
       - 'README.md'
       - 'README_KR.md'
       - 'docs/**'
@@ -164,6 +170,10 @@ jobs:
       - name: Verify Field Notes in browser
         timeout-minutes: 8
         run: npm run test:notes-browser:dist
+
+      - name: Verify note charts in browser
+        timeout-minutes: 12
+        run: npm run test:note-charts-browser:dist
 
       - name: Verify per-task cost receipts in browser
         timeout-minutes: 8

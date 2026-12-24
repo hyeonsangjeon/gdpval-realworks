@@ -3,7 +3,7 @@
 //   1. Which language a reader gets: the address, then what they picked before,
 //      then the browser.
 //   2. Both languages have the same notes: sections, paragraphs, points,
-//      citations and their order, sources and links, experiments, chart values.
+//      citations and their order, sources and links, experiments.
 //   3. Every text has the same numbers as its twin, and a number that comes from
 //      the data in Korean comes from the data in English.
 //   4. Somebody has read each text next to its twin since either of them changed.
@@ -20,59 +20,11 @@ import { readdir, writeFile } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript'
 
-import { NOTE_SLUGS, importSource, loadNotes, readRepoFile } from './note-text.mjs'
+import { NOTE_SLUGS, importSource, loadNotes, numberGaps, readRepoFile } from './note-text.mjs'
 
 const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uA960-\uA97F\uAC00-\uD7AF\uD7B0-\uD7FF]/
 
 // ── Numbers ──
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** Small numbers written as words. Either language may write "두 번" or "2번", "twice" or "2 times". */
-const ENGLISH_COUNTS = {
-  zero: 0, no: 0, none: 0, one: 1, once: 1, first: 1, two: 2, twice: 2, both: 2, second: 2, double: 2, three: 3, third: 3, four: 4, fourth: 4,
-  five: 5, fifth: 5, six: 6, sixth: 6, seven: 7, seventh: 7, eight: 8, eighth: 8, nine: 9, ninth: 9, ten: 10, tenth: 10, eleven: 11, twelve: 12,
-}
-const KOREAN_COUNTS = { 하나: 1, 한: 1, 첫: 1, 둘: 2, 두: 2, 셋: 3, 세: 3, 넷: 4, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 }
-const anyOf = (words) => Object.keys(words).sort((a, b) => b.length - a.length).join('|')
-
-const valueOf = (digits) => Number(digits.replace(/,/g, ''))
-const countOf = (word) => ENGLISH_COUNTS[word.toLowerCase()] ?? valueOf(word)
-
-/**
- * The numbers a text states, whichever language it is in: '5월 18일' and
- * 'May 18' are both month 5 and 18, '500억' and '50 billion' are one number,
- * and a name with a digit in it (exp026, GPT-5.4, 8079e27d) is kept whole.
- */
-function numbersIn(text) {
-  const found = new Set()
-  let rest = text
-  const take = (pattern, read) => {
-    rest = rest.replace(pattern, (...match) => { found.add(read(...match)); return ' ' })
-  }
-  take(/(\d{1,2})월/g, (_, month) => `month ${Number(month)}`)
-  take(new RegExp(`\\b(?:${MONTHS.join('|')})\\b`, 'g'), (name) => `month ${MONTHS.indexOf(name) + 1}`)
-  take(/(\d[\d,]*(?:\.\d+)?)억/g, (_, digits) => String(valueOf(digits) * 1e8))
-  take(/(\d[\d,]*(?:\.\d+)?) billion\b/g, (_, digits) => String(valueOf(digits) * 1e9))
-  take(/(\d+)시간 반/g, (_, digits) => String(valueOf(digits) + 0.5))
-  take(new RegExp(`\\b(\\d+|${anyOf(ENGLISH_COUNTS)}) and a half\\b`, 'gi'), (_, word) => String(countOf(word) + 0.5))
-  take(/\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/g, (id) => id)
-  take(/[A-Za-z_][\w.-]*\d[\w.-]*/g, (name) => name.replace(/[.-]+$/, ''))
-  take(/\d[\d,]*(?:\.\d+)?/g, (digits) => String(valueOf(digits)))
-  return found
-}
-
-function countsIn(text) {
-  const english = text.match(new RegExp(`\\b(?:${anyOf(ENGLISH_COUNTS)})\\b`, 'gi')) ?? []
-  const korean = text.match(new RegExp(`(?<![가-힣])(?:${anyOf(KOREAN_COUNTS)})(?=째|번째|[ ,.]|[을를은는이가도만]|$)`, 'g')) ?? []
-  return new Set([...english.map(countOf), ...korean.map((word) => KOREAN_COUNTS[word])].map(String))
-}
-
-/** The numbers one text states and the other does not. */
-function numberGaps(korean, english) {
-  const missingFrom = (from, to) => [...numbersIn(from)].filter((number) => !numbersIn(to).has(number) && !countsIn(to).has(number))
-  return { onlyKorean: missingFrom(korean, english), onlyEnglish: missingFrom(english, korean) }
-}
 
 const NO_GAPS = { onlyKorean: [], onlyEnglish: [] }
 
@@ -112,7 +64,7 @@ const SAME_IN_BOTH = new Set([
 const SAMPLES = {
   intro: [{ notes: 41, questions: 42, events: 43 }],
   experiments: ['exp013~exp024'],
-  dates: ['2026-07-15', '2026-12-22'],
+  dates: ['2026-07-15', '2026-12-24'],
 }
 
 /**
@@ -160,7 +112,7 @@ function allPairs({ noteText: { ko, en }, benchmarks, wholeNote }) {
   return pairs
 }
 
-test('both languages have the same notes: structure, citations, sources, links, experiments and chart values', async () => {
+test('both languages have the same notes: structure, citations, sources, links and experiments', async () => {
   const notes = await loadNotes()
   const { validateJournalCitations } = await importSource('src/lib/journalCitations.ts')
   const pairs = allPairs(notes) // Fails where anything but the words differs.
@@ -176,10 +128,6 @@ test('both languages have the same notes: structure, citations, sources, links, 
     assert.deepEqual(english.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]), korean.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]))
     assert.deepEqual(english.evidence.map(({ id, href, source }) => [id, href, source]), korean.evidence.map(({ id, href, source }) => [id, href, source]))
     assert.equal(validateJournalCitations(english, english.sections), null)
-    if (korean.comparisonChart) {
-      assert.ok(korean.comparisonChart.data.length > 0)
-      assert.deepEqual(english.comparisonChart.data.map(({ primary, secondary }) => [primary, secondary]), korean.comparisonChart.data.map(({ primary, secondary }) => [primary, secondary]))
-    }
   }
 
   // And it does fail where something differs.
@@ -227,15 +175,18 @@ test('every English text is a whole, finished text', async () => {
     assert.doesNotMatch(english, HANGUL, place)
     assert.doesNotMatch(english, /\bundefined\b|\bNaN\b|\[object |\bTODO\b|\bTBD\b|\bto come:/, place)
     assert.equal(english, english.trim(), `${place} starts or ends with a space`)
-    // The unit of a count is a word of its own in Korean only: 50개, but 50.
-    if (korean.trim() && !place.endsWith('.unit')) assert.ok(english.trim(), `${place} is empty`)
+    if (korean.trim()) assert.ok(english.trim(), `${place} is empty`)
   }
 })
 
 test('no English file holds Korean, not even in a comment', async () => {
-  const files = (await readdir(new URL('../../src/notes/en/', import.meta.url))).sort()
+  const names = async (folder) => (await readdir(new URL(`../../src/notes/${folder}`, import.meta.url), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).sort()
+  const [files, charts, koreanCharts] = await Promise.all(['en/', 'en/charts/', 'ko/charts/'].map(names))
   assert.deepEqual(files.filter((name) => name !== 'format.ts'), [...Object.values(NOTE_SLUGS), 'shared'].map((name) => `${name}.ts`).sort())
-  for (const name of files) assert.doesNotMatch(await readRepoFile(`src/notes/en/${name}`), HANGUL, name)
+  // The words of the charts: one file for each note that has some, one for the list, one for its blocks and one for what they share.
+  assert.deepEqual(charts, koreanCharts, 'the charts of a note are in one language only')
+  for (const name of charts) assert.ok([...Object.values(NOTE_SLUGS), 'list', 'blocks', 'shared'].includes(name.replace(/\.ts$/, '')), name)
+  for (const name of [...files, ...charts.map((chart) => `charts/${chart}`)]) assert.doesNotMatch(await readRepoFile(`src/notes/en/${name}`), HANGUL, name)
 })
 
 test('English dates, durations and lists read as English', async () => {
@@ -288,10 +239,12 @@ test('every text has been read next to its twin since either of them changed', a
 
 // ── Nothing outside the text files ──
 
-/** Everything that draws a note. */
+/** Everything that draws a note, its charts included. */
 async function pageFiles() {
-  const components = await readdir(new URL('../../src/components/notes/', import.meta.url))
-  return ['src/pages/Journal.tsx', 'src/pages/JournalArticle.tsx', 'src/notes/NotesProvider.tsx', ...components.map((name) => `src/components/notes/${name}`)]
+  const inFolder = async (folder) => (await readdir(new URL(`../../${folder}`, import.meta.url), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => `${folder}${entry.name}`)
+  const parts = await Promise.all(['src/components/notes/', 'src/components/notes/charts/', 'src/components/notes/charts/forms/'].map(inFolder))
+  // What holds no markup holds no words between tags: the files of `src/notes/charts` have a rule of their own in note-charts.test.mjs.
+  return ['src/pages/Journal.tsx', 'src/pages/JournalArticle.tsx', 'src/notes/NotesProvider.tsx', ...parts.flat().filter((path) => path.endsWith('.tsx'))]
 }
 
 /** The strings an expression can come out as: 'yes' and 'no' of `{b ? 'yes' : 'no'}`, but not 'b' of `{a === 'b' && …}`. */

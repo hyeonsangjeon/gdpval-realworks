@@ -413,7 +413,7 @@ test('Pages cleanliness gate rejects repository drift and ignores build outputs'
       'commit', '--quiet', '-m', 'baseline',
     ], { cwd: fixtureRoot })
 
-    for (const path of ['dist/index.html', 'public/generated/reports-index.json', 'node_modules/package.json']) {
+    for (const path of ['dist/index.html', 'public/generated/reports-index.json', 'src/generated/note-charts/list.json', 'node_modules/package.json']) {
       await mkdir(join(fixtureRoot, path, '..'), { recursive: true })
       await writeFile(join(fixtureRoot, path), '{}\n', 'utf8')
     }

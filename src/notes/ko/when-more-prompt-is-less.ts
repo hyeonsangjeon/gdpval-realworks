@@ -37,17 +37,13 @@ export const resolved = (benchmark: ReadyPromptBenchmark) => {
     hero: {
       alt: `세 지시문이 요구한 일과 결과. ${rows.map((row) => `${row.name}(${row.shortId}, ${row.mode})은 ${row.totalTasks}개 중 ${row.successCount}개 성공`).join('. ')}.`,
     },
-    chart: {
-      description: `${long.name}에서는 실패 ${failedCount(long)}개 중 ${long.instructionErrorCount}개, ${revised.name}에서는 ${failedCount(revised)}개 중 ${revised.instructionErrorCount}개가 지시문이 시킨 일을 하다가 났습니다. ${short.instructionErrorCount === 0 ? `${short.name}에는 이런 실패가 없었습니다.` : `${short.name}에서는 ${short.instructionErrorCount}개였습니다.`}`,
-      data: [short.name, long.name, revised.name],
-    },
     sections: {
       'prompt-complexity-results': {
         paragraphs: [
           `성공률은 ${short.name}이 ${short.successRatePct.toFixed(1)}%, ${long.name}이 ${long.successRatePct.toFixed(1)}%, ${revised.name}이 ${revised.successRatePct.toFixed(1)}%입니다. 실패한 과제는 ${failedCount(short)}개에서 ${failedCount(long)}개, ${failedCount(revised)}개로 늘었습니다.`,
           `이것은 실패한 과제를 다시 돌린 뒤의 숫자입니다. ${revised.shortId}는 다시 돌린 횟수가 한 번 적으니, 처음 한 번에 실패한 과제로 비교하는 편이 공평합니다. 그 수도 ${rows.map((row) => `${row.retriedCount}개`).join(', ')}로 긴 지시문 쪽이 많았습니다.`,
           `긴 지시문은 두 번 돌렸고, 위의 숫자는 두 번째 것입니다. 먼저 돌렸을 때는 처음 한 번에 68개가 실패했고, 한 번 다시 돌린 뒤 191개가 성공했습니다(86.8%). 두 번 다 70개 안팎이 실패했으니, 한 번 돌린 짧은 지시문의 ${short.retriedCount}개와 벌어진 차이를 우연만으로 설명하기는 어렵습니다.`,
-          `모델이 자기 결과물에 스스로 매긴 점수(자체 점검)도 오르지 않았습니다. 10점 만점에 평균 ${rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. 다만 이 점수는 성공한 과제에만 있고 다른 누가 채점한 것도 아니라서, 결과물의 질을 말해 주지는 않습니다.`,
+          `모델이 자기 결과물에 스스로 매긴 점수(자체 점검)도 오르지 않았습니다. 10점 만점에 평균 ${rows.map((row) => `${row.avgQaScore.toFixed(2)}점`).join(', ')}이었습니다. 다만 이 점수는 성공한 과제에만 있고 다른 누가 채점한 것도 아니라서, 이것만으로 결과물이 좋은지 알 수는 없습니다.`,
         ],
       },
     },

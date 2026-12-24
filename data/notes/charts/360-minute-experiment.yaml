@@ -1,0 +1,18 @@
+# What the charts of this note use and no report holds. The page takes the same
+# numbers from src/lib/runtimeNoteBenchmark.ts, and the note's chart test holds
+# the two together.
+first_pass_of_the_stopped_session:
+  value: 250
+  unit: minutes, about
+  source: the description of commit 62471a4a (2026-05-20), "Round 0 finished ~250min"; STOPPED_RUN_FIRST_PASS_MINUTES in src/lib/runtimeNoteBenchmark.ts
+first_session_of_july:
+  # Counted in _checkpoint/progress.json of exp026 on Hugging Face at 68023c78 (2026-07-10).
+  tried: 166
+  temporary_file_errors: 100
+  source: HANDOVER_COUNTS.exp026FirstRun in src/lib/runtimeNoteBenchmark.ts
+longest_attempt_of_july:
+  # The report keeps the last attempt at each task. An earlier one at c94452e4, a commercial, ran longer than any of those.
+  # latency_ms in _checkpoint/progress.json of exp026 on Hugging Face at 873f3c72 (2026-07-10), measured like the times of the report.
+  task: c94452e4
+  seconds: 1303.164
+  source: https://huggingface.co/datasets/HyeonSang/exp026_sandbox_skills_multimodal/blob/873f3c72/_checkpoint/progress.json
