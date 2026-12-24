@@ -1,0 +1,63 @@
+45 tasks from astra62-preregistration.md (digest of the list 431445866c61), rules of docs/astra62-preregistration.md
+
+== Scores
+side          | runs                                    | with a score | average of those | average over all 45
+gpt-6.2-astra | exp060_a62_head45                       | 43           | 77.89            | 74.43              
+gpt-6-astra   | exp048_astra_head20, exp050_astra_ext25 | 43           | 80.06            | 76.50              
+gpt-5.6-sol   | exp049_sol_ctl20, exp051_sol_ctl25      | 44           | 78.07            | 76.34              
+
+== Gap: gpt-6.2-astra minus gpt-6-astra
+over                                                   | tasks | gap   | 95% interval  
+tasks with a score for both                            | 42    | -1.65 | -3.12 to -0.25
+all listed tasks                                       | 45    | -2.08 | -7.41 to +2.64
+tasks with a score for both, items without a mark as 0 | 42    | -1.71 | -3.17 to -0.31
+all listed tasks, items without a mark as 0            | 45    | -2.13 | -7.45 to +2.58
+-> On the 42 tasks that have a score for both, the setup with gpt-6-astra scored higher than the one with gpt-6.2-astra: gpt-6.2-astra minus gpt-6-astra is -1.65 points (95% interval -3.12 to -0.25), and over all 45 tasks, where a lost task counts 0, it is -2.08.
+
+== Gap: gpt-6.2-astra minus gpt-5.6-sol
+over                                                   | tasks | gap   | 95% interval  
+tasks with a score for both                            | 43    | -0.13 | -2.91 to +2.41
+all listed tasks                                       | 45    | -1.91 | -6.66 to +1.75
+tasks with a score for both, items without a mark as 0 | 43    | +1.02 | -2.22 to +4.31
+all listed tasks, items without a mark as 0            | 45    | -0.81 | -5.88 to +3.45
+-> These 45 tasks do not show a gap between gpt-6.2-astra and gpt-5.6-sol. That does not prove that there is none.
+
+A gap is between two setups on these tasks. docs/astra62-preregistration.md, section 4, lists what else differs, and section 2 what a gap cannot say.
+
+== Lost tasks, of 45 (setup is counted with Azure's)
+side          | azure | setup | model | judge | nobody
+gpt-6.2-astra | 1     | 0     | 1     | 0     | 0     
+gpt-6-astra   | 2     | 0     | 0     | 0     | 0     
+gpt-5.6-sol   | 0     | 0     | 1     | 0     | 0     
+
+== Each lost task
+side          | task                                 | run                 | whose | why                           
+gpt-6.2-astra | be830ca0-b352-4658-a5bd-57139d6780ba | exp060_a62_head45   | azure | Azure or the connection failed
+gpt-6.2-astra | 4c18ebae-dfaa-4b76-b10c-61fcdf26734c | exp060_a62_head45   | model | the content filter stopped it 
+gpt-6-astra   | be830ca0-b352-4658-a5bd-57139d6780ba | exp048_astra_head20 | azure | Azure or the connection failed
+gpt-6-astra   | 61f546a8-c374-467f-95cc-d0d9b5656eb6 | exp050_astra_ext25  | azure | Azure or the connection failed
+gpt-5.6-sol   | 4c18ebae-dfaa-4b76-b10c-61fcdf26734c | exp051_sol_ctl25    | model | the content filter stopped it 
+
+== Used per task started, all listed tasks (minutes of the last attempt; booked dollars)
+side          | tasks | minutes | new input | cached input | output | solving USD | judging USD
+gpt-6.2-astra | 45    | 11.21   | 54,455    | 1,001,089    | 38,911 | 2.93        | 2.54       
+gpt-6-astra   | 45    | 11.50   | 81,053    | 1,143,315    | 40,352 | 4.76        | 2.96       
+gpt-5.6-sol   | 45    | 7.85    | 75,496    | 1,884,538    | 38,729 | 2.07        | 2.62       
+
+== Used per task, tasks with a score for both (gpt-6.2-astra minus gpt-6-astra)
+side          | tasks | minutes | new input | cached input | output | solving USD | judging USD
+gpt-6.2-astra | 42    | 11.51   | 56,291    | 1,061,970    | 39,968 | 2.72        | 2.68       
+gpt-6-astra   | 42    | 11.27   | 82,943    | 1,181,490    | 41,163 | 4.49        | 3.01       
+
+== Used per task, tasks with a score for both (gpt-6.2-astra minus gpt-5.6-sol)
+side          | tasks | minutes | new input | cached input | output | solving USD | judging USD
+gpt-6.2-astra | 43    | 11.47   | 55,628    | 1,042,418    | 39,941 | 2.70        | 2.66       
+gpt-5.6-sol   | 43    | 7.96    | 76,219    | 1,896,817    | 39,345 | 2.02        | 2.67       
+
+gpt-6.2-astra: solving is booked at Azure's list price plus 5% (astra62_list_20261222), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)
+gpt-6-astra: solving is booked at Azure's list price plus 5% (astra_list_20261216), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)
+gpt-5.6-sol: solving is booked at the rates Azure billed us plus 5% (tenant_observed_20261126), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)
+The sides' solving dollars are booked at two kinds of rates. So they do not show who used more: compare tokens and minutes
+
+== Before reporting
+(nothing)

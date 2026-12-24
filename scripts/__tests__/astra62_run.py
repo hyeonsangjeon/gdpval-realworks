@@ -280,15 +280,22 @@ def write_list(root: Path, *entries: dict[str, str]) -> None:
 
 
 def tree(root: Path) -> Path:
-    """A repository of links to the real one, with an empty list of lost tasks and room for another grade."""
-    for name in ("experiments", "grading_configs", "docs"):
-        target = root / "batch-runner" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.symlink_to(REPO_ROOT / "batch-runner" / name)
+    """A repository of links to the real one, with an empty list of lost tasks and room for another grade.
+
+    The record of the real exp060 stays out: here the run is made up. Of December's four runs it has the grades that
+    exp060 was compared with, by name. So a second grade of one of them changes no test.
+    """
+    records = root / RECORDS.relative_to(REPO_ROOT)
+    records.mkdir(parents=True)
+    for name in ("experiments", "grading_configs"):
+        (root / "batch-runner" / name).symlink_to(REPO_ROOT / "batch-runner" / name)
+    for folder in RECORDS.iterdir():
+        if folder.is_dir() and not any(folder.glob(f"*/{RUN}.*")):
+            (records / folder.name).symlink_to(folder)
     grades = root / "data/grades"
     grades.mkdir(parents=True)
-    for run in ("exp048", "exp049", "exp050", "exp051"):
-        for path in (REPO_ROOT / "data/grades").glob(f"{run}_*.json"):
-            (grades / path.name).symlink_to(path)
+    compared = json.loads((RECORDS / "astra62_head45_readout_20261224/comparison.json").read_text("utf-8"))["sides"]
+    for name in (run["grade"] for side in compared for run in side["runs"] if run["run"] != RUN):
+        (grades / name).symlink_to(REPO_ROOT / "data/grades" / name)
     write_list(root)
     return root
