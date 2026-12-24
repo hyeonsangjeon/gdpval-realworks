@@ -76,11 +76,17 @@ D-8's USD 3,000: about 846 before amendment 9, 1,139.97 for exp052 and exp053, a
 ## 3. The owner's approval
 
 The run is registered under the approval of 2026-12-21: "보내", to an ask that named one infrastructure retry round and
-USD 1,750 for all of it (amendment 9, section 1). When this was written, no new ask had been made. Section 4 says why
-the owner is asked once more before the run is sent, and the answer is written here before that. That the four timeouts
-are in the round is the owner's decision of 2026-12-22, "다시 푸는 게 나을 것 같아. 애저에서 끄는 거니까." (9a8c8e28 and a941b6d8,
-amendment 13), and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45bc83b, amendment 14). Both registries,
+USD 1,750 for all of it (amendment 9, section 1). Section 4 says why the owner was asked once more before the run is
+sent. That the four timeouts are in the round is the owner's decision of 2026-12-22, "다시 푸는 게 나을 것 같아. 애저에서 끄는
+거니까." (9a8c8e28 and a941b6d8, amendment 13), and of 2026-12-23, "둘 다 추천. 1번 추천, 2번 추천." (24d1e93f and a45bc83b,
+amendment 14). Both registries,
 `sol_batch_controls.RUNS` and `sol_batch_grading.APPROVALS`, quote these answers.
+
+**The one line of section 4, asked and answered.** On 2026-12-24 the owner was told which two stop rules were met and
+what they rest on, that about USD 90 is expected, that the ceiling is the 610 left of the 1,750, that the 220's average
+can rise by at most 5.45 points and cannot fall, and that a task cut off again stays a zero. The question was whether to
+solve and grade the twelve tasks once more on these terms. The owner answered on 2026-12-24 shortly before 03:20 UTC:
+"재시도도해" ("Do the retry as well"). This paragraph was added after that answer and before the run was sent.
 
 ## 4. Order and stop rules
 
