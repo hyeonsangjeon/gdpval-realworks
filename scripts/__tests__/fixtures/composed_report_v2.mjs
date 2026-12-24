@@ -3,8 +3,8 @@
  *
  * It is exp042's published entry under another name, with the blocks
  * `scripts/compose_full220.py` adds to `meta.composition`: the judge, what the
- * runs booked, the tasks judged by ear and the comparison. Every score, count
- * and amount in those blocks is invented. Nothing here is a result, and no
+ * runs booked, the tasks judged by ear, the tasks without a score and the
+ * comparison. Every score, count and amount in those blocks is invented. Nothing here is a result, and no
  * experiment is called exp990. That the real builder writes this shape is
  * checked from the other side, in `test_compose_full220.py`.
  */
@@ -44,6 +44,13 @@ export const V2_BLOCKS = {
       },
     ],
   },
+  unscored: [
+    { task_id: '11e1b169-5fb6-4d79-8a83-82ddf4987a85', outcome: 'content_filter', other_scored: false },
+    { task_id: '46b34f78-6c06-4416-87e2-77b6d8b20ce9', outcome: 'timeout', other_scored: true },
+    { task_id: '4c18ebae-dfaa-4b76-b10c-61fcdf26734c', outcome: 'timeout', other_scored: true },
+    { task_id: '5a2d70da-0a42-4a6b-a3ca-763e03f070a5', outcome: 'grader_side', other_scored: true },
+    { task_id: '7de33b48-5163-4f50-b5f3-8deea8185e57', outcome: 'grader_side', other_scored: false },
+  ],
   comparison: {
     with: 'exp042_sol_full220',
     model: 'gpt-5.6-sol',

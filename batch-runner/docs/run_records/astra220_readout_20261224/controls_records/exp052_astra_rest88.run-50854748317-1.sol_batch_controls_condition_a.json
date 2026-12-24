@@ -1,0 +1,621 @@
+{
+ "attempts": [
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 48016,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T17:27:40+00:00",
+   "basis": "settled",
+   "booked_usd": "2.60482635",
+   "cached_input_tokens": 484337,
+   "call_ids": [
+    "eaacb6a8bf1032603ce617957b386ff175ba11249ad8ee323d8de66de43bc36c"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 532401,
+   "ordinal": 1,
+   "output_tokens": 27913,
+   "reasoning_tokens": 15650,
+   "reported_cache_write_tokens": 48013,
+   "request_sizes": {
+    "observed_sum": 532401,
+    "peak": 48016,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 17
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "196.26446502",
+   "spend_before_usd": "193.65963867",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "ec2fccc9-b7f6-4c73-bf51-896fdb433cec",
+   "tier": "short",
+   "tier_request_input_tokens": 48016,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 47495,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T17:49:23+00:00",
+   "basis": "settled",
+   "booked_usd": "2.53160355",
+   "cached_input_tokens": 748726,
+   "call_ids": [
+    "d471769aaacadc5ef2db005410a9089ca039c17a2d544cd7484cdb6342ec403e"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 796296,
+   "ordinal": 2,
+   "output_tokens": 21354,
+   "reasoning_tokens": 10218,
+   "reported_cache_write_tokens": 47492,
+   "request_sizes": {
+    "observed_sum": 796296,
+    "peak": 47495,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 26
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "198.79606857",
+   "spend_before_usd": "196.26446502",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "8c8fc328-69fc-4559-a13f-82087baef0a1",
+   "tier": "short",
+   "tier_request_input_tokens": 47495,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 83062,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T18:04:08+00:00",
+   "basis": "settled",
+   "booked_usd": "4.39336905",
+   "cached_input_tokens": 825011,
+   "call_ids": [
+    "fe5eddae30f1c57be29bb5a5ff1e673572890437fb15d0f7a782688b51995d85"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 908127,
+   "ordinal": 3,
+   "output_tokens": 46404,
+   "reasoning_tokens": 14953,
+   "reported_cache_write_tokens": 83059,
+   "request_sizes": {
+    "observed_sum": 908127,
+    "peak": 83062,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 19
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "203.18943762",
+   "spend_before_usd": "198.79606857",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "e222075d-5d62-4757-ae3c-e34b0846583b",
+   "tier": "short",
+   "tier_request_input_tokens": 83062,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 60623,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T18:12:36+00:00",
+   "basis": "settled_partial",
+   "booked_usd": "11.54271511",
+   "cached_input_tokens": 509037,
+   "call_ids": [
+    "9f3f7c24bc0443dbf9f959d385592ed3e4b3a41fb538604f4f2d278e7dc193af"
+   ],
+   "error_category": "turn_failed",
+   "in_flight_usd": "8.84211563",
+   "input_tokens": 569702,
+   "ordinal": 4,
+   "output_tokens": 26093,
+   "reasoning_tokens": 8593,
+   "reported_cache_write_tokens": 60620,
+   "request_sizes": {
+    "observed_sum": 569702,
+    "peak": 60623,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 15
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "214.73215273",
+   "spend_before_usd": "203.18943762",
+   "sub_agent_usd": null,
+   "success": false,
+   "task_attempt": 1,
+   "task_id": "c94452e4-39cd-4846-b73a-ab75933d1ad7",
+   "tier": "short",
+   "tier_request_input_tokens": 60623,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 136013,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T18:34:21+00:00",
+   "basis": "settled",
+   "booked_usd": "7.69717410",
+   "cached_input_tokens": 3319092,
+   "call_ids": [
+    "a5af56023d0f820a6080b02e0baa4b843f5c17cad5fc5222bc2401a5fb640086"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 3455240,
+   "ordinal": 5,
+   "output_tokens": 46194,
+   "reasoning_tokens": 29037,
+   "reported_cache_write_tokens": 136010,
+   "request_sizes": {
+    "observed_sum": 3455240,
+    "peak": 136013,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 46
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "222.42932683",
+   "spend_before_usd": "214.73215273",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "75401f7c-396d-406d-b08e-938874ad1045",
+   "tier": "short",
+   "tier_request_input_tokens": 136013,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 74355,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T18:56:58+00:00",
+   "basis": "settled_partial",
+   "booked_usd": "12.14485598",
+   "cached_input_tokens": 778817,
+   "call_ids": [
+    "6d7f9eab983df73d7673b2dd5d1375d99e9bd754435473a7d1b05680dd36c81a"
+   ],
+   "error_category": "timeout",
+   "in_flight_usd": "9.01822688",
+   "input_tokens": 853235,
+   "ordinal": 6,
+   "output_tokens": 25374,
+   "reasoning_tokens": 9730,
+   "reported_cache_write_tokens": 74352,
+   "request_sizes": {
+    "observed_sum": 853235,
+    "peak": 74355,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 22
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "234.57418281",
+   "spend_before_usd": "222.42932683",
+   "sub_agent_usd": null,
+   "success": false,
+   "task_attempt": 1,
+   "task_id": "a941b6d8-4289-4500-b45a-f8e4fc94a724",
+   "tier": "short",
+   "tier_request_input_tokens": 74355,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 96914,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T19:19:22+00:00",
+   "basis": "settled",
+   "booked_usd": "6.29423340",
+   "cached_input_tokens": 1386233,
+   "call_ids": [
+    "5861d6851062e844730fd0fd9be44a1c8363f51532219938f9851cd21dd62d06"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 1483219,
+   "ordinal": 7,
+   "output_tokens": 67919,
+   "reasoning_tokens": 27974,
+   "reported_cache_write_tokens": 96911,
+   "request_sizes": {
+    "observed_sum": 1483219,
+    "peak": 96914,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 25
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "240.86841621",
+   "spend_before_usd": "234.57418281",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "8079e27d-b6f3-4f75-a9b5-db27903c798d",
+   "tier": "short",
+   "tier_request_input_tokens": 96914,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 78215,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T19:37:41+00:00",
+   "basis": "settled",
+   "booked_usd": "4.95589028",
+   "cached_input_tokens": 1314133,
+   "call_ids": [
+    "db35952555c7dcb8adac84546b6072887cdaec73a8481a224d8e5f399bd96139"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 1392426,
+   "ordinal": 8,
+   "output_tokens": 48542,
+   "reasoning_tokens": 25263,
+   "reported_cache_write_tokens": 78212,
+   "request_sizes": {
+    "observed_sum": 1392426,
+    "peak": 78215,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 27
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "245.82430649",
+   "spend_before_usd": "240.86841621",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "e21cd746-404d-4602-b9d2-01d2812c5b87",
+   "tier": "short",
+   "tier_request_input_tokens": 78215,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 112460,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T20:03:07+00:00",
+   "basis": "settled",
+   "booked_usd": "7.70625818",
+   "cached_input_tokens": 2250806,
+   "call_ids": [
+    "f722eea4c26350d34ec67291931bf0d182c12544ce204a46056ebe4b2cfdbdca"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 2363365,
+   "ordinal": 9,
+   "output_tokens": 73630,
+   "reasoning_tokens": 34722,
+   "reported_cache_write_tokens": 112457,
+   "request_sizes": {
+    "observed_sum": 2363365,
+    "peak": 112460,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 34
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "253.53056467",
+   "spend_before_usd": "245.82430649",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "9e8607e7-a38a-491f-ace1-e5ea7dc477cb",
+   "tier": "short",
+   "tier_request_input_tokens": 112460,
+   "window_matches_request": true
+  },
+  {
+   "admitted": true,
+   "app_server": {
+    "last_request_input_tokens": 84267,
+    "model_context_window": 1000000,
+    "usage_observed": true
+   },
+   "at_utc": "2026-12-21T20:22:14+00:00",
+   "basis": "settled",
+   "booked_usd": "4.95956213",
+   "cached_input_tokens": 776205,
+   "call_ids": [
+    "dd99086e15e86e0cf1c5943ca6cf588bfde180668e7eb036fb23252097d2db9c"
+   ],
+   "error_category": null,
+   "in_flight_usd": null,
+   "input_tokens": 860520,
+   "ordinal": 10,
+   "output_tokens": 57865,
+   "reasoning_tokens": 27700,
+   "reported_cache_write_tokens": 84264,
+   "request_sizes": {
+    "observed_sum": 860520,
+    "peak": 84267,
+    "repeats": 0,
+    "shrank": false,
+    "sub_agent_items": 0,
+    "sub_agent_threads": 0,
+    "unobserved_input_tokens": 0,
+    "unreadable": false,
+    "updates": 17
+   },
+   "reserve_usd": "60.00000000",
+   "solve_budget_usd": "525.00000000",
+   "spend_after_usd": "258.49012680",
+   "spend_before_usd": "253.53056467",
+   "sub_agent_usd": null,
+   "success": true,
+   "task_attempt": 1,
+   "task_id": "a1963a68-1bea-4bb1-b7e0-145c92a57449",
+   "tier": "short",
+   "tier_request_input_tokens": 84267,
+   "window_matches_request": true
+  }
+ ],
+ "header": {
+  "added_codex_overrides": [
+   "model_catalog_json=batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json"
+  ],
+  "catalog": {
+   "bundled_window": null,
+   "effective_percent": 100,
+   "model_window": 1050000,
+   "path": "batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json",
+   "sha256": "a26ed4295c7d7e758af8ece3ea34131508f3efb6f87fba973e91fe6001277daa",
+   "slugs": [
+    "gpt-6-astra"
+   ]
+  },
+  "codex": {
+   "cli_distribution": "openai-codex-cli-bin",
+   "cli_installed": "0.147.0",
+   "cli_pinned": "0.147.0",
+   "sdk_distribution": "openai-codex",
+   "sdk_installed": "0.147.0",
+   "sdk_pinned": "0.147.0"
+  },
+  "condition_key": "condition_a",
+  "evidence_boundary": "codex_app_server_client_window_not_foundry_served_capability; the 1000000 window reaches Codex 0.147.0 through the held single-slug catalog (S3 loopback 2026-12-17, model-free, $0); no Astra solve has run in this repo",
+  "experiment_id": "exp052_astra_rest88",
+  "github": {
+   "run_attempt": "1",
+   "run_id": "50854748317"
+  },
+  "registered_run": {
+   "approval": "owner 2026-12-21 (\"\ubcf4\ub0b4\": the Astra 220 completion, the first 88 of the 175 tasks on gpt-6-astra, USD 850 = 525 solve + 325 grading)",
+   "grading_config_name": "exp052_v2_sol_max",
+   "ordered_task_ids_sha256": "08d42dd64c2bde9d96dc6c12c2edde23a89bde86186d7ca2ffdb2f8b08fac442",
+   "task_count": 88
+  },
+  "relay_lineage_id": "exp052_astra_rest88:50756267197:1",
+  "requested": {
+   "model": "gpt-6-astra",
+   "model_context_window": 1000000,
+   "reasoning_effort": "max"
+  },
+  "restored_progress": {
+   "present": true,
+   "status_counts": {
+    "error": 9,
+    "pending": 49,
+    "success": 30
+   }
+  },
+  "run_id": "exp052_astra_rest88:50756267197:1",
+  "schema": "sol-batch-controls-v1",
+  "sources": {
+   "batch-runner/codex_catalogs/codex-0.147.0-models-astra-1m.json": "a26ed4295c7d7e758af8ece3ea34131508f3efb6f87fba973e91fe6001277daa",
+   "batch-runner/experiments/execution_envelope/astra_list_rates_20261216.json": "7b9691ff85229aa1b43316f52dc6ca93d9b4ecf8ae39a990d21a41c335791799",
+   "batch-runner/sol_batch_controls.py": "261bd3117e88dd061c32954355c77e8969da30940bcc5830e240f016a92d1100",
+   "batch-runner/step2_run_inference.py": "e6afe287b2533e460ae5329423e78e0da0754a49f1f4e6c0824b2af9c3ece623"
+  },
+  "usd": {
+   "admit_while_spend_at_most": "465.00000000",
+   "attempt_reserve": "60.00000000",
+   "booking_basis": "astra_list_20261216",
+   "cache_write_rule": "max(reported, input - cached) uncached input tokens; short tier once_at_higher_of_input_and_cache_write, long tier input_plus_cache_write",
+   "ceiling": "850.00000000",
+   "fallback": {
+    "basis": "astra_list_20261216",
+    "meter": {
+     "cache_write": "6-astra LongCo Cd Wr Std Gl 1M Tokens",
+     "cached_input": "6-astra LongCo Cd Inp Std Gl 1M Tokens",
+     "input": "6-astra LongCo Inp Std Gl 1M Tokens",
+     "output": "6-astra LongCo Opt Std Gl 1M Tokens"
+    },
+    "rates": {
+     "cache_write": "26.25",
+     "cached_input": "2.1",
+     "input": "21",
+     "output": "78.75"
+    },
+    "rates_retrieved": "2026-12-16",
+    "rates_source": {
+     "path": "batch-runner/experiments/execution_envelope/astra_list_rates_20261216.json",
+     "sha256": "7b9691ff85229aa1b43316f52dc6ca93d9b4ecf8ae39a990d21a41c335791799"
+    },
+    "tier": "long"
+   },
+   "grading_reserve": "325.00000000",
+   "in_flight_rule": "a settled turn that did not finish, other than a rate refusal, also books the request it may have left in flight: the last reported request's input grown by its output and 100000 tool-output tokens, capped at 1050000, all uncached, plus 128000 output tokens; without one, 1050000 uncached input tokens plus 128000 output tokens; priced at the short tier when that grown input is at most 272000, else at the astra_list_20261216 long tier",
+   "list_rates": {
+    "cache_write": "12.50",
+    "cached_input": "1.00",
+    "input": "10.00",
+    "output": "50.00"
+   },
+   "meter": {
+    "cache_write": "6-astra ShortCo Cd Wr Std Gl 1M Tokens",
+    "cached_input": "6-astra ShortCo Cd Inp Std Gl 1M Tokens",
+    "input": "6-astra ShortCo Inp Std Gl 1M Tokens",
+    "output": "6-astra ShortCo Opt Std Gl 1M Tokens"
+   },
+   "prior_leg_tasks": [
+    "7b08cd4d-df60-41ae-9102-8aaa49306ba2",
+    "43dc9778-450b-4b46-b77e-b6d82b202035",
+    "f84ea6ac-8f9f-428c-b96c-d0884e30f7c7",
+    "a328feea-47db-4856-b4be-2bdc63dd88fb",
+    "17111c03-aac7-45c2-857d-c06d8223d6ad",
+    "99ac6944-4ec6-4848-959c-a460ac705c6f",
+    "f9a1c16c-53fd-4c8f-88cc-5c325ec2f0bb",
+    "38889c3b-e3d4-49c8-816a-3cc8e5313aba",
+    "ff85ee58-bc9f-4aa2-806d-87edeabb1b81",
+    "1b1ade2d-f9f6-4a04-baa5-aa15012b53be",
+    "93b336f3-61f3-4287-86d2-87445e1e0f90",
+    "15ddd28d-8445-4baa-ac7f-f41372e1344e",
+    "24d1e93f-9018-45d4-b522-ad89dfd78079",
+    "05389f78-589a-473c-a4ae-67c61050bfca",
+    "bbe0a93b-ebf0-40b0-98dc-8d9243099034",
+    "85d95ce5-b20c-41e2-834e-e788ce9622b6",
+    "36d567ba-e205-4313-9756-931c6e4691fe",
+    "2696757c-1f8a-4959-8f0d-f5597b9e70fc",
+    "dfb4e0cd-a0b7-454e-b943-0dd586c2764c",
+    "cebf301e-5ea7-41ae-b117-ad8f43e7ac22",
+    "2ea2e5b5-257f-42e6-a7dc-93763f28b19d",
+    "c357f0e2-963d-4eb7-a6fa-3078fe55b3ba",
+    "a45bc83b-22f9-4def-8d89-9c5661b2b86f",
+    "a10ec48c-168e-476c-8fe3-23b2a5f616ac",
+    "fccaa4a1-1c39-49ac-b701-55361a19966b",
+    "f5d428fd-b38e-41f0-8783-35423dab80f6",
+    "2fa8e956-7b35-4c13-95dc-027f02be318b",
+    "0e4fe8cd-16d0-4f41-8247-6385b4762582",
+    "a0ef404e-82a6-4507-bff1-633d7c8e0004",
+    "aa071045-bcb0-4164-bb85-97245d56287e",
+    "476db143-163a-4537-9e21-fe46adad703b",
+    "f3351922-dbdd-45da-85c5-e7110696bbe5",
+    "61717508-4df7-41be-bf97-318dfb2475c0",
+    "0ed38524-a4ad-405f-9dee-7b2252659aad",
+    "d025a41c-c439-4ee1-bc79-dd5c94b27a2d",
+    "401a07f1-d57e-4bb0-889b-22de8c900f0e",
+    "afe56d05-dac8-47d7-a233-ad1d035ca5bd",
+    "9a8c8e28-ce76-408b-83c3-488422892e58",
+    "3a4c347c-4aec-43c7-9a54-eb1f816ab1f9"
+   ],
+   "prior_legs_spend_usd": "193.65963867",
+   "prior_lineage_spend_usd": "0.00000000",
+   "rates": {
+    "cache_write": "13.125",
+    "cached_input": "1.05",
+    "input": "10.5",
+    "output": "52.5"
+   },
+   "rates_retrieved": "2026-12-16",
+   "rates_source": {
+    "path": "batch-runner/experiments/execution_envelope/astra_list_rates_20261216.json",
+    "sha256": "7b9691ff85229aa1b43316f52dc6ca93d9b4ecf8ae39a990d21a41c335791799"
+   },
+   "reasoning": "inside output",
+   "refused_request": "7.56000000",
+   "safety_margin": "1.05",
+   "short_tier_through_request_input_tokens": 272000,
+   "solve_budget": "525.00000000",
+   "sub_agent_rule": "sub-agent threads send their usage to no ledger row and no stream this process reads: each one the parent stream names books the attempt reserve on top of the turn's row, and the turn's usage counts as incomplete",
+   "tier_rule": "short when the turn's largest request input is at most 272000: the largest request its parent stream's token-usage updates name (a re-sent update is no request), any request they missed bounded by what their totals grew by beyond it and by the row's input less what the totals account for; the astra_list_20261216 long tier otherwise, or when unknown, or when the turn used Codex's sub-agent tools",
+   "unknown_usage": "a turn with no reported usage books the attempt reserve; a rate refusal with no completed item books one refused request; a settled turn without priceable counts books the attempt reserve; an abandoned turn books 0"
+  },
+  "wall_timeout_minutes": 170,
+  "window_rule": "stop starting attempts after an app-server window other than 1000000"
+ },
+ "schema": "sol-batch-controls-v1",
+ "summary": {
+  "attempts_admitted": 10,
+  "attempts_refused": 0,
+  "closed_at_utc": "2026-12-21T20:22:14+00:00",
+  "first_refusal": null,
+  "prior_legs_spend_usd": "193.65963867",
+  "prior_lineage_spend_usd": "0.00000000",
+  "remaining_under_ceiling_usd": "591.50987320",
+  "solve_spend_usd": "258.49012680",
+  "this_leg_spend_usd": "64.83048813",
+  "window_mismatch": false
+ }
+}

@@ -1,0 +1,102 @@
+{
+  "schema_version": "composite-grade-v1",
+  "id": "exp059_astra_full220",
+  "experiment_id": "exp059_astra_full220",
+  "label": "GPT-6 Astra · 220 tasks (exp048 + exp050 + exp052 + exp053, retry exp056)",
+  "written_by": "scripts/compose_full220.py",
+  "readout": "batch-runner/docs/run_records/astra220_readout_20261224.md",
+  "parts": [
+    {
+      "experiment_id": "exp048_astra_head20",
+      "role": "first_attempt",
+      "grade_id": "exp048_astra_head20__judge_gpt-5_6-sol__exp048_v2_sol_max__cfg_fe5bab30c916773d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3194c699e9805305dfec291a6bab265d4a985d68__src_bbfc8a0b15eba1c4__v2.2",
+      "grade_sha256": "8564ed00e0e7b0a167e5efa0e4aea230a302839b23ed2a4ffc9c211a18b4796b"
+    },
+    {
+      "experiment_id": "exp050_astra_ext25",
+      "role": "first_attempt",
+      "grade_id": "exp050_astra_ext25__judge_gpt-5_6-sol__exp050_v2_sol_max__cfg_e89a5f79593da0b3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_785f585902754e710c289525b10973a41a46c3f0__src_c16b60c598dce88a__v2.2",
+      "grade_sha256": "603e1f25f61f2f955c31d93182910c8c0796e99189aab12b08bb68fe6fc0d178"
+    },
+    {
+      "experiment_id": "exp052_astra_rest88",
+      "role": "first_attempt",
+      "grade_id": "exp052_astra_rest88__judge_gpt-5_6-sol__exp052_v2_sol_max__cfg_054fde8e3c5df2f8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_0a8cb3983277105dd40d705a1baaf36d383da51d__src_89f07c374a15e51f__v2.2",
+      "grade_sha256": "3c411779332b3a8be2ea312b1b83be127267d6485be633701d48327447a2ce6a"
+    },
+    {
+      "experiment_id": "exp053_astra_rest87",
+      "role": "first_attempt",
+      "grade_id": "exp053_astra_rest87__judge_gpt-5_6-sol__exp053_v2_sol_max__cfg_50e3bbc186f4bc22__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_0db02c769faefc0276d100f74b443e8594c08782__src_a2ebd82f22241b95__v2.2",
+      "grade_sha256": "1840cfe7cf3304b74161ec5448feb2aabf69a8ab5370e7f9eae86bb6fca339c2"
+    },
+    {
+      "experiment_id": "exp056_astra_retry",
+      "role": "retry",
+      "grade_id": "exp056_astra_retry__judge_gpt-5_6-sol__exp056_v2_sol_max__cfg_2b530b55bd8fb0e8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_b67b8d01b0ffb536e1ad4bb6777eaafa491d3df9__src_c62f3b73cceaeb0f__v2.2",
+      "grade_sha256": "1641d2727390eea6996a61c8dada0c80b554e66aaf075fbe102dd6da544f1f54"
+    }
+  ],
+  "retry_replaces": [
+    {
+      "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba",
+      "replaced_part": "exp048_astra_head20",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "61f546a8-c374-467f-95cc-d0d9b5656eb6",
+      "replaced_part": "exp050_astra_ext25",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "99ac6944-4ec6-4848-959c-a460ac705c6f",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "24d1e93f-9018-45d4-b522-ad89dfd78079",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "azure_timeout"
+    },
+    {
+      "task_id": "dfb4e0cd-a0b7-454e-b943-0dd586c2764c",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "a45bc83b-22f9-4def-8d89-9c5661b2b86f",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "azure_timeout"
+    },
+    {
+      "task_id": "2fa8e956-7b35-4c13-95dc-027f02be318b",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "9a8c8e28-ce76-408b-83c3-488422892e58",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "azure_timeout"
+    },
+    {
+      "task_id": "c94452e4-39cd-4846-b73a-ab75933d1ad7",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "a941b6d8-4289-4500-b45a-f8e4fc94a724",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "azure_timeout"
+    },
+    {
+      "task_id": "e996036e-8287-4e7f-8d0a-90a57cb53c45",
+      "replaced_part": "exp052_astra_rest88",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "6d2c8e55-fe20-45c6-bdaf-93e676868503",
+      "replaced_part": "exp053_astra_rest87",
+      "replaced_cause": "unclassified_failure"
+    }
+  ]
+}

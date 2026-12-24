@@ -58,6 +58,7 @@ export interface ComposedMetaLike {
   /** `judge` to `comparison` are `composed-report-v2` only; exp042 carries none of them. */
   composition?: {
     readout?: string
+    with_retry?: { total_tasks: number }
     retry_replaces?: { task_id: string; replaced_cause: string }[]
     judge?: { model: string; reasoning_effort: string }
     booked?: { what: string; basis: string; usd: number; runs: string[] }[]
@@ -73,6 +74,8 @@ export interface ComposedMetaLike {
         other_without_verdict?: number
       }[]
     }
+    /** The tasks without a score, by outcome class; `other_scored`: the entry beside this one has a score for it. */
+    unscored?: { task_id: string; outcome: string; other_scored?: boolean }[]
     comparison?: ComparisonLike | null
   }
 }
@@ -239,7 +242,7 @@ export function causeMeanings(replaced: { replaced_cause: string }[]): { code: s
 // ── What a composed entry's reader needs to not misread it (composed-report-v2) ──
 
 export interface ReadingNote {
-  id: 'runs' | 'azure-timeout' | 'judge' | 'listening' | 'served-model'
+  id: 'runs' | 'no-score' | 'azure-timeout' | 'judge' | 'listening' | 'served-model'
   text: string
   /** Tasks the note names, by the first eight characters of their id. */
   tasks?: { id: string; title: string }[]
@@ -259,6 +262,53 @@ function dateRange(dates: (string | undefined)[]): string {
 const heard = (items: number, withoutVerdict = 0) =>
   `${count(items, 'rubric item')} heard${withoutVerdict > 0 ? `, ${withoutVerdict} without a verdict` : ''}`
 
+/** Why a task left no file to judge, by outcome class (scripts/sol_stage_readout.py). */
+const NO_FILE: Record<string, string> = {
+  timeout: 'stopped by our own time limit',
+  content_filter: 'stopped by the content filter',
+  model_other: 'ended without one',
+  azure_side: 'lost on the Azure side',
+}
+
+/**
+ * What the zeros in the average over all tasks are: a task that ended without
+ * a file is not one whose files the grader could not judge, and our rules count
+ * only the first as the model's. The link opens the record at its table of
+ * them: a v2 entry's record has a section 4 with that heading.
+ */
+function noScoreNote(meta: ComposedMetaLike | null | undefined, total: number): ReadingNote | null {
+  const { unscored = [], comparison } = meta?.composition ?? {}
+  if (unscored.length === 0) return null
+  const grader = unscored.filter((t) => t.outcome === 'grader_side')
+  const outcomes = unscored.filter((t) => t.outcome !== 'grader_side').map((t) => t.outcome)
+  const why = [...new Set(outcomes)]
+    .map((o) => ({ label: NO_FILE[o] ?? `(${o})`, n: outcomes.filter((x) => x === o).length }))
+    .sort((a, b) => b.n - a.n)
+    .map(({ label, n }) => `${n} ${label}`)
+  const uneven = grader.filter((t) => t.other_scored)
+  const href = readoutUrl(meta)
+  return {
+    id: 'no-score',
+    text: `${count(unscored.length, 'task')} ${unscored.length === 1 ? 'has' : 'have'} no score and `
+      + `${unscored.length === 1 ? 'counts' : 'count'} as 0 in the average over all ${total}.`
+      + (outcomes.length > 0 ? ` ${outcomes.length} left no file to judge: ${why.join(', ')}.` : '')
+      + (grader.length > 0
+        ? ` ${grader.length} left files that our grader could not judge. By our rules ${grader.length === 1 ? 'that 0 is'
+          : 'those zeros are'} the grader's.`
+        : '')
+      + (uneven.length > 0 && comparison
+        ? ` ${shortPartId(comparison.with)} has a score for ${uneven.length} of these ${grader.length}, so the comparison `
+          + `over all ${total} is not even-handed:`
+        : ''),
+    ...(uneven.length > 0 && comparison
+      ? { tasks: uneven.map((t) => ({ id: t.task_id.slice(0, 8), title: t.task_id })) }
+      : {}),
+    ...(href
+      ? { link: { label: 'Every task without a score, with its cause', href: `${href}#4-the-tasks-without-a-score` } }
+      : {}),
+  }
+}
+
 /** "exp052, exp053 or exp056" */
 function anyOf(ids: string[]): string {
   const short = ids.map(shortPartId)
@@ -267,10 +317,10 @@ function anyOf(ids: string[]): string {
 
 /**
  * The notes that stand above a composed entry's figures, in the order they
- * matter: which runs and when, which retries rest on a rule written after the
- * losses, who judged, what was judged by ear, and what was not checked. Every
- * fact is the payload's. Empty for exp042, which was published before a
- * payload carried them.
+ * matter: which runs and when, what the zeros are, which retries rest on a
+ * rule written after the losses, who judged, what was judged by ear, and what
+ * was not checked. Every fact is the payload's. Empty for exp042, which was
+ * published before a payload carried them.
  */
 export function readingNotes(meta: ComposedMetaLike | null | undefined): ReadingNote[] {
   const { judge, listening, comparison } = meta?.composition ?? {}
@@ -281,13 +331,15 @@ export function readingNotes(meta: ComposedMetaLike | null | undefined): Reading
   const notes: ReadingNote[] = [{
     id: 'runs',
     text: `Solved in ${count(first.length, 'first-attempt run')}, ${dateRange(first.map((p) => p.date))}, and `
-      + `${count(retry.length, 'retry run')}, ${dateRange(retry.map((p) => p.date))}, for the tasks those lost on the `
-      + 'Azure side.'
+      + `${count(retry.length, 'retry run')}, ${dateRange(retry.map((p) => p.date))}, for the tasks that our rules count `
+      + 'as lost on the Azure side.'
       + (comparison
         ? ` ${shortPartId(comparison.with)} (${comparison.model}) was solved `
           + `${dateRange([comparison.solved.first, comparison.solved.last])}.`
         : ''),
   }]
+  const noScore = noScoreNote(meta, meta?.composition?.with_retry?.total_tasks ?? 0)
+  if (noScore) notes.push(noScore)
   const cut = (meta?.composition?.retry_replaces ?? []).filter((r) => r.replaced_cause === 'azure_timeout')
   if (cut.length > 0) {
     notes.push({
@@ -306,13 +358,18 @@ export function readingNotes(meta: ComposedMetaLike | null | undefined): Reading
         ? ` ${shortPartId(comparison.with)} is that model's own entry, so in the comparison the judge marks its own answers.`
         : ''),
   })
-  if (listening && listening.tasks.length > 0) {
-    const one = listening.tasks.length === 1
+  // The payload also lists the tasks that were heard only for the entry beside this one.
+  const byEar = (listening?.tasks ?? []).filter((t) => t.items > 0)
+  if (listening && byEar.length > 0) {
+    const one = byEar.length === 1
+    const elsewhere = listening.tasks.filter((t) => t.items === 0).map((t) => t.task_id.slice(0, 8))
     notes.push({
       id: 'listening',
-      text: `${count(listening.tasks.length, 'task')} ${one ? 'is' : 'are'} judged partly by ear, through `
-        + `${listening.model}, whose listening is unsteady. Read ${one ? 'its score' : 'their scores'} with care:`,
-      tasks: listening.tasks.map((t) => ({
+      text: `${count(byEar.length, 'task')} ${one ? 'is' : 'are'} judged partly by ear, through ${listening.model}, `
+        + 'whose listening is unsteady'
+        + (elsewhere.length > 0 && comparison ? ` (in ${shortPartId(comparison.with)} also ${elsewhere.join(', ')})` : '')
+        + `. Read ${one ? 'its score' : 'their scores'} with care:`,
+      tasks: byEar.map((t) => ({
         id: t.task_id.slice(0, 8),
         title: `${t.occupation ?? 'Occupation not recorded'}. Here: ${heard(t.items, t.without_verdict)}.`
           + (t.other_items === undefined || !comparison
@@ -343,6 +400,8 @@ export interface ComparisonView {
   /** What the comparison is, and how far the judge itself moved. */
   caveats: string
   ruleHref: string
+  /** The entry's record at its section on what differed between the two, or null when the payload names none. */
+  recordHref: string | null
 }
 
 const points = (n: number) => n.toFixed(2)
@@ -357,19 +416,21 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
   const first = comparison.first_attempt
   const mine = meta?.model ?? 'this entry'
   const drift = comparison.judge_drift
+  const uneven = (meta?.composition?.unscored ?? []).some((t) => t.outcome === 'grader_side' && t.other_scored)
+  const record = readoutUrl(meta)
   return {
     otherShortId: shortPartId(comparison.with),
     otherModel: comparison.model,
     rows: [{
-      id: 'unjudged-as-zero', label: 'All tasks, unjudged ones as 0',
-      mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),
+      id: 'judged-for-both', label: `The ${both.tasks} tasks judged for both`,
+      mine: points(both.this), other: points(both.other), difference: signed(both.mean_difference),
     }, {
       id: 'judged-only', label: 'Judged tasks only',
       mine: `${points(only.this)} (${only.this_tasks})`, other: `${points(only.other)} (${only.other_tasks})`,
       difference: '—',
     }, {
-      id: 'judged-for-both', label: `The ${both.tasks} tasks judged for both`,
-      mine: points(both.this), other: points(both.other), difference: signed(both.mean_difference),
+      id: 'unjudged-as-zero', label: `All tasks, unjudged ones as 0${uneven ? ' (not even-handed, see above)' : ''}`,
+      mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),
     }],
     statistic: `On the ${both.tasks} tasks judged for both, ${mine} minus ${comparison.model} is `
       + `${signed(both.mean_difference)} points on average, with a one-sided 95% lower bound of `
@@ -384,11 +445,12 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
       + `(${first.judged_only.other_tasks}).`,
     caveats: 'This describes the two entries. No threshold was set for it and it decides nothing.'
       + (drift
-        ? ` The marking moved between them too: the same ${drift.tasks} answers from ${comparison.model}, marked again `
+        ? ` The marking may have moved between them too: the same ${drift.tasks} answers from ${comparison.model}, marked again `
           + `later, came out ${points(Math.abs(drift.mean))} points ${drift.mean < 0 ? 'lower' : 'higher'} on average. `
-          + 'That holds changes in the judge, changes in the grading code and noise together.'
+          + 'That can come from the judge, from the grading code or from chance.'
         : ''),
     ruleHref: `${REPO_BLOB_MAIN}/${both.rule}`,
+    recordHref: record && `${record}#7-what-was-not-the-same`,
   }
 }
 

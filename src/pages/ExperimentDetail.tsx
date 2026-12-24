@@ -719,6 +719,7 @@ function ExperimentDetail() {
             supersededRows: meta.composition.superseded_attempt_rows,
             failedAttempts: problemSolvingSummary?.failed_task_count ?? null,
             stillFailing: summary.error_count,
+            booked: bookedText(meta) !== null,
           } : null}
         />
 
@@ -1694,6 +1695,19 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
         >
           How it is computed
         </a>
+        {view.recordHref && (
+          <>
+            {' · '}
+            <a
+              href={view.recordHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-emerald-500 hover:text-emerald-400 underline"
+            >
+              What was not the same between the two
+            </a>
+          </>
+        )}
       </p>
       <p className="text-[11px] text-dash-text-muted leading-relaxed">{view.firstAttempts} {view.caveats}</p>
     </div>
@@ -1713,6 +1727,8 @@ interface ComposedCostNote {
   supersededRows: number
   failedAttempts: number | null
   stillFailing: number
+  /** The Composition panel prints what the runs booked (`composed-report-v2`). */
+  booked: boolean
 }
 
 function CostSummaryCard({
@@ -1768,6 +1784,8 @@ function CostSummaryCard({
           costs are not subtracted from the totals (failed solve attempts {composedNote.failedAttempts ?? '—'} = tasks still
           failing {composedNote.stillFailing} + superseded first attempts {composedNote.supersededRows}). Each run keeps its own
           ledger, so no combined ledger is listed.
+          {composedNote.booked && ' These receipts have no price for the models, so a $0.0000 here is not what the runs '
+            + 'cost. The booked amounts are in the Composition panel above.'}
         </p>
       )}
       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">

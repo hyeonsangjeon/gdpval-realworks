@@ -47,19 +47,27 @@ const textOf = (m, id) => lib.readingNotes(m).find((note) => note.id === id)?.te
 
 // ── the notes ─────────────────────────────────────────────────────────────
 
-test('the notes name the runs and dates, the judge, the tasks judged by ear and what was not checked', () => {
+test('the notes name the runs and dates, the zeros, the judge, the tasks judged by ear and what was not checked', () => {
   const notes = lib.readingNotes(meta());
-  assert.deepEqual(notes.map((note) => note.id), ['runs', 'judge', 'listening', 'served-model']);
+  assert.deepEqual(notes.map((note) => note.id), ['runs', 'no-score', 'judge', 'listening', 'served-model']);
   assert.deepEqual(notes.map((note) => note.text), [
-    'Solved in 3 first-attempt runs, 2026-11-10 to 2026-11-24, and 1 retry run, 2026-11-27, for the tasks those lost '
-      + 'on the Azure side. exp042 (gpt-5.6-sol) was solved 2026-11-10 to 2026-11-27.',
+    'Solved in 3 first-attempt runs, 2026-11-10 to 2026-11-24, and 1 retry run, 2026-11-27, for the tasks that '
+      + 'our rules count as lost on the Azure side. exp042 (gpt-5.6-sol) was solved 2026-11-10 to 2026-11-27.',
+    '5 tasks have no score and count as 0 in the average over all 220. 3 left no file to judge: 2 stopped by our own '
+      + "time limit, 1 stopped by the content filter. 2 left files that our grader could not judge. By our rules "
+      + "those zeros are the grader's. exp042 has a score for 1 of these 2, so the comparison over all 220 is not even-handed:",
     "Judged by gpt-5.6-sol at effort max. exp042 is that model's own entry, so in the comparison the judge marks its "
       + 'own answers.',
     '2 tasks are judged partly by ear, through gpt-audio-1.5, whose listening is unsteady. Read their scores with care:',
     'Not checked: whether another model answered any task of exp040 or exp041. The records that would show it are not '
       + 'in the repository.',
   ]);
-  const heard = notes[2];
+  assert.deepEqual(notes[1].tasks, [{ id: '5a2d70da', title: '5a2d70da-0a42-4a6b-a3ca-763e03f070a5' }]);
+  assert.deepEqual(notes[1].link, {
+    label: 'Every task without a score, with its cause',
+    href: `${BLOB}/${exp042.meta.composition.readout}#4-the-tasks-without-a-score`,
+  });
+  const heard = notes[3];
   assert.deepEqual(heard.tasks, [
     // An item the audio model heard may still get no verdict, and is then left out of the score.
     {
@@ -84,14 +92,30 @@ test('a note says only what the payload says', () => {
   assert.equal(textOf(meta((_m, c) => { c.judge.model = 'gpt-9'; }), 'judge'), 'Judged by gpt-9 at effort max.');
   // Set beside nothing: no other entry's dates, no count of its items, and nothing to check.
   const alone = meta((_m, c) => { c.comparison = null; });
-  assert.deepEqual(lib.readingNotes(alone).map((note) => note.id), ['runs', 'judge', 'listening']);
+  assert.deepEqual(lib.readingNotes(alone).map((note) => note.id), ['runs', 'no-score', 'judge', 'listening']);
+  assert.ok(textOf(alone, 'no-score').endsWith("By our rules those zeros are the grader's."));
+  assert.equal(lib.readingNotes(alone)[1].tasks, undefined);
   assert.equal(textOf(alone, 'runs').includes('exp042'), false);
   assert.equal(textOf(alone, 'judge'), 'Judged by gpt-5.6-sol at effort max.');
-  assert.equal(lib.readingNotes(alone)[2].tasks[0].title, 'Audio and Video Technicians. Here: 1 rubric item heard.');
-  // One task, and none.
+  assert.equal(lib.readingNotes(alone)[3].tasks[0].title, 'Audio and Video Technicians. Here: 1 rubric item heard.');
+  // No task without a score, one, and one the other entry has no score for either.
+  const zeros = (keep) => textOf(meta((_m, c) => { c.unscored = c.unscored.filter(keep); }), 'no-score');
+  assert.equal(zeros(() => false), undefined);
+  assert.equal(zeros((t) => t.outcome === 'content_filter'),
+    '1 task has no score and counts as 0 in the average over all 220. 1 left no file to judge: 1 stopped by '
+      + 'the content filter.');
+  assert.equal(zeros((t) => t.task_id.startsWith('7de33b48')),
+    '1 task has no score and counts as 0 in the average over all 220. 1 left files that our grader could not judge. By '
+      + "our rules that 0 is the grader's.");
+  // One task judged by ear, and none.
   assert.ok(textOf(meta((_m, c) => { c.listening.tasks.length = 1; }), 'listening')
     .startsWith('1 task is judged partly by ear, through gpt-audio-1.5, whose listening is unsteady. Read its score'));
   assert.equal(textOf(meta((_m, c) => { c.listening.tasks = []; }), 'listening'), undefined);
+  // One of the two was heard only for the other entry: it is not one of this entry's.
+  const elsewhere = lib.readingNotes(meta((_m, c) => { c.listening.tasks[0].items = 0; })).find((n) => n.id === 'listening');
+  assert.equal(elsewhere.text, '1 task is judged partly by ear, through gpt-audio-1.5, whose listening is unsteady '
+    + '(in exp042 also 38889c3b). Read its score with care:');
+  assert.deepEqual(elsewhere.tasks.map((task) => task.id), ['ff85ee58']);
   // Every run checked, one not, three not.
   const unchecked = (ids) => textOf(meta((_m, c) => { c.comparison.served_model.not_checked = ids; }), 'served-model');
   assert.equal(unchecked([]), undefined);
@@ -116,8 +140,8 @@ test('a retry that rests on the rule written after the losses says so', () => {
     c.retry_replaces.slice(0, n).forEach((r) => { r.replaced_cause = 'azure_timeout'; });
   });
   const notes = lib.readingNotes(retried(2));
-  assert.deepEqual(notes.map((note) => note.id), ['runs', 'azure-timeout', 'judge', 'listening', 'served-model']);
-  const note = notes[1];
+  assert.deepEqual(notes.map((note) => note.id), ['runs', 'no-score', 'azure-timeout', 'judge', 'listening', 'served-model']);
+  const note = notes[2];
   assert.equal(note.text, '2 of the retried tasks ended on a request to Azure that timed out ("request timed out" or HTTP '
     + '408) before our own time limit. They count as lost on the Azure side by a rule written after the losses were known:');
   assert.deepEqual(note.tasks.map((task) => task.id),
@@ -138,12 +162,14 @@ test('the comparison gives both ways of counting, and the tasks judged for both 
   assert.equal(view.otherShortId, 'exp042');
   assert.equal(view.otherModel, 'gpt-5.6-sol');
   assert.deepEqual(view.rows.map((row) => [row.label, row.mine, row.other, row.difference]), [
-    // The builder's difference, taken before rounding: not 75.33 - 83.71.
-    ['All tasks, unjudged ones as 0', '75.33', '83.71', '-8.37'],
+    ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
     // Two averages over different tasks have no difference to give.
     ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
-    ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
+    // The builder's difference, taken before rounding: not 75.33 - 83.71.
+    ['All tasks, unjudged ones as 0 (not even-handed, see above)', '75.33', '83.71', '-8.37'],
   ]);
+  const even = lib.comparisonView(meta((_m, c) => { c.unscored = c.unscored.filter((t) => !t.other_scored); }));
+  assert.equal(even.rows[2].label, 'All tasks, unjudged ones as 0');
   assert.equal(view.statistic,
     'On the 204 tasks judged for both, made-up-model minus gpt-5.6-sol is -5.12 points on average, with a one-sided '
     + '95% lower bound of -6.01. The bound is not above 0, so these tasks do not show that made-up-model scores higher. '
@@ -151,10 +177,11 @@ test('the comparison gives both ways of counting, and the tasks judged for both 
   assert.equal(view.firstAttempts,
     'First attempts alone: 70.11 against 79.63 with unjudged tasks as 0, and 80.22 (199 judged) against 86.30 (203).');
   assert.equal(view.caveats,
-    'This describes the two entries. No threshold was set for it and it decides nothing. The marking moved between '
-    + 'them too: the same 20 answers from gpt-5.6-sol, marked again later, came out 0.62 points higher on average. '
-    + 'That holds changes in the judge, changes in the grading code and noise together.');
+    'This describes the two entries. No threshold was set for it and it decides nothing. The marking may have moved '
+    + 'between them too: the same 20 answers from gpt-5.6-sol, marked again later, came out 0.62 points higher on average. '
+    + 'That can come from the judge, from the grading code or from chance.');
   assert.equal(view.ruleHref, `${BLOB}/docs/astra-preregistration.md`);
+  assert.equal(view.recordHref, `${BLOB}/${exp042.meta.composition.readout}#7-what-was-not-the-same`);
 });
 
 test('the lower bound decides the wording, and a bound of 0 is not above 0', () => {
@@ -218,6 +245,11 @@ test('the aggregator refuses a composed-report-v2 entry the page could not print
     ['no listening list', (c) => { delete c.listening; }, /listening\.tasks must be a list of tasks/],
     ['a heard task outside the entry', (c) => { c.listening.tasks[0].task_id = 'nope'; },
       /listening\.tasks\[0\]\.task_id must be one of the rows/],
+    ['the tasks without a score left out', (c) => { delete c.unscored; }, /composition\.unscored must be a list of tasks/],
+    ['a task without a score outside the entry', (c) => { c.unscored[0].task_id = 'nope'; },
+      /unscored\[0\]\.task_id must be one of the rows/],
+    ['a zero that says nothing about the other entry', (c) => { delete c.unscored[1].other_scored; },
+      /unscored\[1\]\.other_scored must be true or false/],
     ['the comparison left out', (c) => { delete c.comparison; }, /composition\.comparison must be an object, or null for none/],
     ['a comparison with nothing', (c) => { c.comparison.with = ''; }, /comparison\.with must be an experiment id/],
     ['a missing average', (c) => { delete c.comparison.with_retry.judged_only.other; },

@@ -58,7 +58,7 @@ Which rows each figure counts:
 An entry also carries what a reader needs to not misread it (``meta.composition``,
 schema ``composed-report-v2``): the judge; what the runs booked, each side on
 its own basis and never one sum; the tasks judged partly by ear, through
-gpt-audio-1.5; and, given another composite, the comparison
+gpt-audio-1.5; the tasks without a score, and whose loss each is; and, given another composite, the comparison
 docs/astra-preregistration.md fixes: both ways of counting side by side, and
 section 7's statistic on the tasks judged for both. exp042 was published
 before this and stays ``composed-report-v1``.
@@ -899,6 +899,19 @@ def _listening(runs: dict[str, Run], rows: list[dict], other: Other | None) -> d
     return {"model": models.pop(), "evidence": AUDIO_EVIDENCE, "tasks": tasks}
 
 
+def _unscored(with_retry: dict, other: Other | None) -> list[dict]:
+    """The tasks without a score, each a 0 in the average over all tasks, with their outcome class.
+
+    ``grader_side`` is a zero of the grader's by the rules, not of the model's. ``other_scored`` says whether the entry beside
+    this one has a score for the task: where it has, the average over all tasks does not treat the two alike.
+    """
+    judged = None if other is None else {task["task_id"] for task in other.with_retry["tasks"]
+                                         if task["cause"] == "judged"}
+    return [{"task_id": task["task_id"], "outcome": _readout_tool().outcome_class(task),
+             **({} if judged is None else {"other_scored": task["task_id"] in judged})}
+            for task in with_retry["tasks"] if task["cause"] != "judged"]
+
+
 def _reading(composition: Composition, runs: dict[str, Run], rows: list[dict], first_attempt: dict, with_retry: dict,
              repo_root: Path) -> dict:
     """What ``composed-report-v2`` adds to ``meta.composition``; nothing for v1."""
@@ -909,6 +922,7 @@ def _reading(composition: Composition, runs: dict[str, Run], rows: list[dict], f
         "judge": {"model": JUDGE_MODEL, "reasoning_effort": JUDGE_EFFORT},
         "booked": _booked(with_retry),
         "listening": _listening(runs, rows, other),
+        "unscored": _unscored(with_retry, other),
         "comparison": None if other is None else _comparison(composition, runs, first_attempt, with_retry, other,
                                                             repo_root),
     }

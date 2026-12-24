@@ -487,9 +487,12 @@ async function readingEntry(browser, base, reportsIndex) {
     await notes.first().waitFor()
     assert.deepEqual(
       await notes.evaluateAll((nodes) => nodes.map((node) => node.dataset.readingNote)),
-      ['runs', 'judge', 'listening', 'served-model'],
+      ['runs', 'no-score', 'judge', 'listening', 'served-model'],
       where,
     )
+    // The one zero in the made-up entry that is the grader's, on a task the other entry has a score for.
+    const zeros = await page.locator('[data-reading-note="no-score"]').innerText()
+    assert.ok(zeros.includes('not even-handed: 5a2d70da.'), `${where}: ${zeros}`)
     const heard = await page.locator('[data-reading-note="listening"]').innerText()
     for (const task of V2_BLOCKS.listening.tasks) assert.ok(heard.includes(task.task_id.slice(0, 8)), `${where}: ${heard}`)
     assert.ok(await page.locator('[data-reading-note="listening"] a').getAttribute('href')
@@ -504,9 +507,9 @@ async function readingEntry(browser, base, reportsIndex) {
     const rows = await page.locator('[data-comparison-row]')
       .evaluateAll((nodes) => nodes.map((node) => [...node.children].map((cell) => cell.textContent.trim())))
     assert.deepEqual(rows, [
-      ['All tasks, unjudged ones as 0', '75.33', '83.71', '-8.37'],
-      ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
       ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
+      ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
+      ['All tasks, unjudged ones as 0 (not even-handed, see above)', '75.33', '83.71', '-8.37'],
     ])
     const statistic = await page.locator('[data-testid="composition-statistic"]').innerText()
     assert.ok(statistic.includes('lower bound of -6.01'), statistic)
@@ -517,6 +520,8 @@ async function readingEntry(browser, base, reportsIndex) {
       'solving USD 1,234.50 on made_up_list_prices', 'judging USD 67.80 on made_up_observed_prices', 'it is not a bill',
     ]) assert.ok(money.includes(piece), money)
     assert.equal(money.includes('1,302.30'), false, `the page adds two bases: ${money}`)
+    const receipts = await page.locator('[data-testid="cost-composed-note"]').innerText()
+    assert.ok(receipts.includes('a $0.0000 here is not what the runs cost'), receipts)
 
     // 2. The grade page: the same notes, and where the rest is.
     await page.goto(`${base}/grades/${V2_ID}`)
