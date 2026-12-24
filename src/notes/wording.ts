@@ -1,4 +1,4 @@
-import type { JournalArticle, KoreanNote, NoteSlug } from '../data/journal'
+import type { JournalArticle, KoreanNote, NoteSlug, OwnSlug } from '../data/journal'
 
 /**
  * The same thing said in other words. Every string is free, and everything else
@@ -45,21 +45,24 @@ export type NoteWords<Slug extends NoteSlug, Data = unknown> = {
   readonly dek: string
   readonly background: Wording<KoreanNote<Slug>['background']['paragraphs']>
   readonly thesis: string
-  /** When the experiments ran, as the line above the title says it. */
-  readonly period: string
   readonly sections: SectionList<KoreanNote<Slug>['sections'], Data>
   readonly evidence: {
     readonly [Source in KoreanNote<Slug>['evidence'][number] as Source['id']]: { readonly label: string; readonly detail: string }
   }
 }
   & HeroRest<HeroWords<KoreanNote<Slug>>, Data>
+  /** When the experiments ran, as the line above the title says it. A note with files of its own says it on its card. */
+  & (Slug extends OwnSlug ? unknown : { readonly period: string })
+  /** The titles of the columns the note grew out of, in the same order. */
+  & (KoreanNote<Slug> extends { origin: infer Columns } ? { readonly origin: { readonly [Index in keyof Columns]: string } } : unknown)
 
 /** {@link NoteWords} of any note, for the code that lays them over the Korean one. */
 export interface AnyNoteWords {
   readonly dek: string
   readonly background: readonly string[]
   readonly thesis: string
-  readonly period: string
+  readonly period?: string
+  readonly origin?: readonly string[]
   readonly hero?: { readonly alt?: string; readonly caption?: string }
   readonly sections: readonly {
     readonly label?: string
@@ -85,7 +88,8 @@ export function withWords(article: JournalArticle, title: string, words: AnyNote
     title,
     dek: words.dek,
     thesis: words.thesis,
-    period: words.period,
+    period: words.period ?? NOT_SHOWN,
+    origin: article.origin?.map((column, index) => ({ ...column, title: words.origin?.[index] ?? NOT_SHOWN })),
     background: article.background && { ...article.background, paragraphs: [...words.background] },
     hero: hero && { ...hero, alt: words.hero?.alt ?? NOT_SHOWN, caption: words.hero?.caption ?? NOT_SHOWN },
     sections: article.sections.map((section, index) => {

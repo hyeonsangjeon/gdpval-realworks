@@ -10,6 +10,7 @@ export const chart = {
   settings: (experiment: string) => `${experiment} 설정 파일`,
   allSettings: '실험 설정 파일 모음',
   ourNotes: '이 글의 정리 파일',
+  recordsIn: (repository: string) => `${repository} 저장소의 기록`,
   records: { 'september-errors': '9월 실험의 오류 기록', 'listening-test': '듣는 모델 시험 기록' },
   /** Said once to a screen reader when the drawing gets the focus. */
   keys: '그림. 화살표 키로 하나씩 볼 수 있습니다.',

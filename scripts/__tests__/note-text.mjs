@@ -28,7 +28,7 @@ export async function importSource(path, load = '') {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}${load && `#${load}`}`)
 }
 
-/** What each note is called in `src/notes/text.ts`. */
+/** The short name of each note, which the ids of its charts start with. A test holds the list against the catalog. */
 export const NOTE_SLUGS = {
   prompt: 'when-more-prompt-is-less',
   runtime: '360-minute-experiment',
@@ -36,6 +36,11 @@ export const NOTE_SLUGS = {
   perception: 'from-audio-to-multimodal-sandbox',
   success: 'what-does-success-mean',
   sandbox: 'why-build-a-sandbox',
+  judge: 'how-far-to-trust-an-ai-grade',
+  seen: 'what-the-checker-saw',
+  effort: 'does-more-thinking-help',
+  agent: 'when-an-ai-never-finishes',
+  serving: 'is-your-own-gpu-cheaper',
 }
 
 const generated = (name) => readRepoFile(`public/generated/${name}.json`).then(JSON.parse)
@@ -60,8 +65,9 @@ export async function noteBenchmarks() {
 
 /** A whole note in one language, with its data in it: what a reader sees. */
 export async function loadNotes() {
-  const [{ noteText }, resolve, benchmarks] = await Promise.all([
+  const [{ noteText }, { pages }, resolve, benchmarks] = await Promise.all([
     importSource('src/notes/text.ts'),
+    importSource('scripts/__tests__/fixtures/notes-entry.ts'),
     importSource('src/notes/resolve.ts'),
     noteBenchmarks(),
   ])
@@ -74,7 +80,7 @@ export async function loadNotes() {
   }
   const wholeNote = (note, language, benchmark = benchmarks[note]) => {
     const text = noteText[language]
-    const article = text.articles.find((entry) => entry.slug === NOTE_SLUGS[note])
+    const article = text.articles.find((entry) => entry.slug === NOTE_SLUGS[note]) ?? pages[NOTE_SLUGS[note]].articles?.[language]
     assert.ok(article, `${NOTE_SLUGS[note]} is not in the ${language} notes`)
     if (!resolvers[note]) return article
     return { ...article, ...resolvers[note](article, benchmark, text) }
@@ -129,8 +135,9 @@ const countOf = (word) => ENGLISH_COUNTS[word.toLowerCase()] ?? valueOf(word)
 
 /**
  * The numbers a text states, whichever language it is in: '5월 18일' and
- * 'May 18' are both month 5 and 18, '500억' and '50 billion' are one number,
- * and a name with a digit in it (exp026, GPT-5.4, 8079e27d) is kept whole.
+ * 'May 18' are both month 5 and 18, '500억' and '50 billion' are one number, so
+ * are '200만' and '2 million', and a name with a digit in it (exp026, GPT-5.4,
+ * 8079e27d) is kept whole.
  */
 function numbersIn(text) {
   const found = new Set()
@@ -146,6 +153,9 @@ function numbersIn(text) {
   take(new RegExp(`\\b(\\d+|${anyOf(ENGLISH_COUNTS)}) and a half\\b`, 'gi'), (_, word) => String(countOf(word) + 0.5))
   take(/\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/g, (id) => id)
   take(/[A-Za-z_][\w.-]*\d[\w.-]*/g, (name) => name.replace(/[.-]+$/, ''))
+  // After the names, so that 'exp026만', only exp026, stays a name.
+  take(/(\d[\d,]*(?:\.\d+)?)만/g, (_, digits) => String(Math.round(valueOf(digits) * 1e4)))
+  take(/(\d[\d,]*(?:\.\d+)?) million\b/g, (_, digits) => String(Math.round(valueOf(digits) * 1e6)))
   take(/\d[\d,]*(?:\.\d+)?/g, (digits) => String(valueOf(digits)))
   return found
 }

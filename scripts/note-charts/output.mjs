@@ -9,7 +9,7 @@ const STRINGS = [
   /^--(?:0[1-9]|1[0-2])$/, // a month without its year: '--05'
   /^-?\d+(?:\.\d+)?$/, // a number that keeps its zeros ('6.0'), or a year
 ]
-const SOURCE = /^(?:tasks|(?:report|grade|second-grade|settings|note|facts|record):[a-z0-9-]+)$/
+const SOURCE = /^(?:tasks|(?:report|grade|second-grade|settings|note|facts|record):[a-z0-9-]+|records:[a-z0-9-]+(?:\/[\w.-]+)+)$/
 const MOST_BYTES = 60_000
 
 function walk(value, place) {

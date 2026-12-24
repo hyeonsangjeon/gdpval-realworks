@@ -21,7 +21,8 @@ export interface Heading { name: string; note?: string }
  * A row can begin a group (`group`, a heading over it) or a new rule (`rule`, a
  * dashed line across the chart with its words under it). The thin line over it
  * covers what was called something at the time (`line`), and a number stands at
- * its right end (`end`). The first row has to begin a group. A whole row answers to the pointer, not a part.
+ * its right end (`end`). Without a `lineName` there is no such line, neither in
+ * the legend nor in the table. The first row has to begin a group. A whole row answers to the pointer, not a part.
  */
 export function stackedRows({ rows, parts, lineName, endName, mark, slots, tableHead }: {
   rows: readonly {
@@ -30,28 +31,28 @@ export function stackedRows({ rows, parts, lineName, endName, mark, slots, table
     group?: Heading
     rule?: Heading
     /** How much of the row the thin line covers, counted from the left. */
-    line: number
+    line?: number
     end: string
     /** More columns for the table, after the name: a day, a model. */
     cells: readonly string[]
   }[]
   parts: readonly State[]
-  /** What the thin line means, for the legend. */
-  lineName: string
+  /** What the thin line means, for the legend. Left out: no line. */
+  lineName?: string
   /** A small name over the numbers at the end. */
   endName: string
   /** {row} {end}, and what `slots` gives: the parts of the row in words, for one. */
   mark: MarkText
   slots: (row: number) => Readonly<Record<string, string | number>>
-  /** The row, its `cells`, the parts, and last what the thin line covers. */
+  /** The row, its `cells`, the parts, and last what the thin line covers, if there is one. */
   tableHead: readonly string[]
 }): ChartView {
   const most = max(rows, (row) => sum(row.parts)) ?? 1
   return {
-    legend: [...legendOf(parts), { name: lineName, shape: 'cover' }],
+    legend: [...legendOf(parts), ...(lineName ? [{ name: lineName, shape: 'cover' as const }] : [])],
     total: sum(rows, (row) => sum(row.parts)),
     // The thin line counts the same tasks once more, so it is no number to add up.
-    table: { head: tableHead, rows: rows.map((row) => [row.name, ...row.cells, ...row.parts, String(row.line)]) },
+    table: { head: tableHead, rows: rows.map((row) => [row.name, ...row.cells, ...row.parts, ...(lineName ? [String(row.line ?? 0)] : [])]) },
     layout: (width) => {
       const phone = width < PHONE
       const nameRoom = Math.ceil(max(rows, (row) => textWidth(row.name, TICK)) ?? 0) + 8
@@ -108,7 +109,7 @@ export function stackedRows({ rows, parts, lineName, endName, mark, slots, table
             {rows.map((row, r) => (
               <g key={r}>
                 {pieces[r].map(({ count, index, box }) => <g key={index} data-count={count}><Boxes state={parts[index]} boxes={[box]} /></g>)}
-                {row.line > 0 && <path d={`M${x(0).toFixed(1)} ${boxes[r].y - 2.5}H${(x(row.line) - gap / 2).toFixed(1)}v${tall + 2.5}`} fill="none" strokeWidth="1.5" className="stroke-dash-heading" />}
+                {lineName && row.line !== undefined && row.line > 0 && <path d={`M${x(0).toFixed(1)} ${boxes[r].y - 2.5}H${(x(row.line) - gap / 2).toFixed(1)}v${tall + 2.5}`} fill="none" strokeWidth="1.5" className="stroke-dash-heading" />}
               </g>
             ))}
             <Lines lines={texts} />

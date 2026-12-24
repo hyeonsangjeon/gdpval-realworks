@@ -89,7 +89,8 @@ export async function assertTables(page) {
 /**
  * What a reader can change, by its own keys: the next choice draws another
  * picture and fills the table with other numbers, a scale says where it stands
- * and has a way back, and the chart stays as tall as it was.
+ * and has a way back, and the chart stays as tall as it was, wherever the
+ * control stands.
  */
 export async function assertControls(page) {
   for (const chart of await page.locator('[data-note-chart]:has([data-chart-control])').all()) {
@@ -130,5 +131,26 @@ export async function assertControls(page) {
       await page.keyboard.press('ArrowLeft')
     }
     await soon(async () => assert.deepEqual([await at(), await drawing()], [before.at, before.drawing], `${id}: no way back`))
+    // Place by place, not only at the next one: a sentence of one line more would move the whole page below it.
+    const heights = await chart.evaluate(async (figure) => {
+      const rest = () => new Promise((done) => { setTimeout(done) })
+      const seen = []
+      const look = async (name) => { await rest(); seen.push([name, Math.round(figure.getBoundingClientRect().height)]) }
+      const scale = figure.querySelector('input[type="range"]')
+      if (scale) {
+        const { value: start } = scale
+        // React hears of a change only if the value is set past its own setter.
+        const put = (value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(scale, value); scale.dispatchEvent(new Event('input', { bubbles: true })) }
+        for (let value = Number(scale.min); value <= Number(scale.max); value += 1) { put(value); await look(value) }
+        put(start)
+      } else {
+        const options = [...figure.querySelectorAll('input[type="radio"]')]
+        const start = options.find((option) => option.checked)
+        for (const option of [...options, start]) { option.click(); await look(option.nextSibling.textContent) }
+      }
+      await rest()
+      return seen
+    })
+    assert.ok(heights.length > 1 && heights.every(([, height]) => height === heights[0][1]), `${id}: the page moves with the control: ${JSON.stringify(heights)}`)
   }
 }

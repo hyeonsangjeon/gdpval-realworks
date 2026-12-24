@@ -1,4 +1,4 @@
-import { Fragment, useEffect, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,18 +6,20 @@ import {
   Clock3,
   ExternalLink,
   FlaskConical,
+  FolderGit2,
   Moon,
   Sun,
 } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { useTheme } from '../contexts/ThemeContext'
 import KeepTogether from '../components/notes/KeepTogether'
 import LanguageSwitch from '../components/notes/LanguageSwitch'
 import NoteHeroVisual from '../components/notes/NoteHeroVisual'
+import Prose from '../components/notes/Prose'
 import NoteChart from '../components/notes/charts/NoteChart'
 import { ChartPatterns } from '../components/notes/charts/forms'
-import { chartSets } from '../notes/charts'
-import { chartsAt } from '../notes/charts/define'
+import { useNotePage } from '../notes/useNotePage'
+import { chartAtTop, chartsAt } from '../notes/charts/define'
 import { useReports } from '../hooks/useReports'
 import { useRuntimeNote } from '../hooks/useRuntimeNote'
 import { useIntegrityNote } from '../hooks/useIntegrityNote'
@@ -28,8 +30,9 @@ import { selectRuntimeNoteBenchmark, type ReadyRuntimeBenchmark } from '../lib/r
 import { selectIntegrityNoteBenchmark, type ReadyIntegrityBenchmark } from '../lib/integrityNoteBenchmark'
 import { selectPerceptionBenchmark, type ReadyPerceptionBenchmark } from '../lib/perceptionNoteBenchmark'
 import { selectSuccessNoteBenchmark, type SuccessBenchmarkReady } from '../lib/successNoteBenchmark'
-import type { JournalBackground, JournalEvidence, JournalLens } from '../data/journal'
+import type { JournalBackground, JournalEvidence, JournalLens, NoteOrigin } from '../data/journal'
 import { getExperimentHref, isExternalExperimentHref } from '../data/journalLinks'
+import { repositories, repositoryHref } from '../data/repositories'
 import { validateJournalCitations } from '../lib/journalCitations'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
 import {
@@ -245,7 +248,7 @@ function SuccessDataSource({ benchmark }: { benchmark: SuccessBenchmarkReady }) 
   )
 }
 
-function ArticleBackground({ background }: { background: JournalBackground }) {
+function ArticleBackground({ background, origin }: { background: JournalBackground; origin?: readonly NoteOrigin[] }) {
   const { text } = useNotes()
   return (
     <section className="border-b border-dash-border" aria-labelledby="note-background-heading">
@@ -253,8 +256,19 @@ function ArticleBackground({ background }: { background: JournalBackground }) {
         <h2 id="note-background-heading" className="font-journal-serif text-[22px] md:text-[26px] leading-[1.4] text-dash-heading mb-5">{text.page.beforeYouRead}</h2>
         <div className="space-y-4">
           {background.paragraphs.map((paragraph, index) => (
-            <p key={index} className="text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text"><KeepTogether>{paragraph}</KeepTogether></p>
+            <p key={index} className="text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text"><Prose>{paragraph}</Prose></p>
           ))}
+          {origin && (
+            <p data-origin className="text-[13px]/[1.8] text-pretty break-keep text-dash-text-secondary">
+              {text.page.origin}
+              {origin.map(({ title, day, href }, index) => (
+                <Fragment key={title}>
+                  {index > 0 ? ', ' : ' '}
+                  {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400">{text.page.quoted(title)}</a> : text.page.quoted(title)} <span className="whitespace-nowrap">({day.length > 7 ? day : text.page.issue(day)})</span>
+                </Fragment>
+              ))}
+            </p>
+          )}
         </div>
         {background.terms.length > 0 && (
           <dl className="mt-8 border-t border-dash-border divide-y divide-dash-border">
@@ -274,7 +288,7 @@ function ArticleBackground({ background }: { background: JournalBackground }) {
 function BenchmarkDataState({ message, error }: { message: string; error?: boolean }) {
   return (
     <div className="max-w-[1080px] mx-auto px-4 md:px-6 py-8 md:py-10">
-      <div className="border-y border-dash-border bg-dash-surface px-5 py-8 text-sm text-dash-text-secondary" role={error ? 'alert' : 'status'}>
+      <div className="border-y border-dash-border bg-dash-surface px-5 py-8 text-sm text-pretty break-keep text-dash-text-secondary" role={error ? 'alert' : 'status'}>
         {message}
       </div>
     </div>
@@ -291,12 +305,21 @@ export default function JournalArticle() {
   )
 }
 
+/** Where a reader stood when they left a note, by its entry in the history. */
+const left = new Map<string, number>()
+
 function JournalArticleContent({ slug }: { slug: string | undefined }) {
   const navigate = useNavigate()
   const { isDark, toggle: toggleTheme } = useTheme()
   const { language, text, linkTo } = useNotes()
-  const article = text.articles.find((item) => item.slug === slug)
-  useNoteTitle(article?.title ?? text.page.notFound)
+  const page = useNotePage(slug)
+  const fetched = page === 'missing' ? null : page
+  const entry = text.entries.find((item) => item.slug === slug)
+  // The first six notes have their text at once and wait for their charts. The others wait for both.
+  const article = text.articles.find((item) => item.slug === slug) ?? fetched?.articles?.[language]
+  // Without its charts a note of the first six is still a whole text.
+  const charts = fetched?.charts ?? (page === 'missing' ? [] : undefined)
+  useNoteTitle(entry?.title ?? text.page.notFound)
   const usesPromptBenchmark = article?.benchmark?.kind === 'prompt-complexity'
   const isReflective = article?.readingStyle === 'reflective'
   const usesRuntimeBenchmark = article?.benchmark?.kind === 'runtime'
@@ -342,8 +365,34 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             : null
 
   useEffect(() => {
-    window.scrollTo(0, 0)
+    // At once: the style sheet scrolls smoothly, and from a link far down the next note would first show its middle.
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [slug])
+
+  // Back leads to where the reader stood, at once: by itself the browser rides there through the whole note, or stops at
+  // the citation the address still names. Otherwise the address may name a source or a sentence ('#evidence-…').
+  // Either place is there only once the text has come.
+  const { key, hash } = useLocation()
+  const place = useRef('')
+  place.current = `${key} ${slug} ${hash}`
+  const wanted = useRef<number | string>((useNavigationType() === 'POP' ? left.get(place.current) : undefined) ?? hash.slice(1))
+  useLayoutEffect(() => () => { left.set(place.current, window.scrollY) }, [])
+  useEffect(() => {
+    const { current: to } = wanted
+    if (to === '' || !document.querySelector('[data-evidence-id]')) return
+    wanted.current = ''
+    if (typeof to === 'number') requestAnimationFrame(() => window.scrollTo({ top: to, behavior: 'instant' })) // After the browser's own scrolling.
+    else document.getElementById(to)?.scrollIntoView({ behavior: 'instant' })
+  })
+
+  if (entry && !article) {
+    return (
+      <div lang={language} className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
+        <BenchmarkDataState error={page === 'missing'} message={page === 'missing' ? text.page.notLoaded : text.page.loading} />
+        {page === 'missing' && <p className="text-center"><Link to={linkTo('/notes')} className="text-sm text-emerald-700 dark:text-emerald-400 underline underline-offset-4">{text.page.toNotes}</Link></p>}
+      </div>
+    )
+  }
 
   if (!article) {
     return (
@@ -357,10 +406,12 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
     )
   }
 
-  const charts = chartSets[article.slug as keyof typeof chartSets]
-  const related = text.articles
-    .filter((item) => item.slug !== article.slug && item.relatedExperiments.some((id) => article.relatedExperiments.includes(id)))
-    .slice(0, 2)
+  const related = (entry?.readNext
+    ? entry.readNext.flatMap((next) => text.entries.filter((item) => item.slug === next))
+    : text.entries.filter((item) => item.slug !== article.slug && item.relatedExperiments.some((id) => article.relatedExperiments.includes(id)))
+  ).slice(0, 2)
+  const records = entry?.repositories ?? []
+  const opening = charts && chartAtTop(charts)
   const displayedMetrics = resolved?.metrics ?? article.metrics
   const benchmarkReady = readyPromptBenchmark || readyRuntimeBenchmark || readyIntegrityBenchmark || readyPerceptionBenchmark || readySuccessBenchmark
   const displayedSections = (usesRuntimeBenchmark && !readyRuntimeBenchmark) || (usesIntegrityBenchmark && !readyIntegrityBenchmark) || (usesPerceptionBenchmark && !readyPerceptionBenchmark) || (usesSuccessBenchmark && !readySuccessBenchmark)
@@ -413,7 +464,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
 
   return (
     <div lang={language} className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
-      <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-40 print:static">
         {/* On a phone the switch goes under the name, where there is room for it. */}
         <div className="max-w-[980px] mx-auto px-4 md:px-6 py-3 grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_1fr_auto_auto] items-center gap-x-3">
           <button
@@ -453,12 +504,13 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-dash-border text-[11px] text-dash-text-muted">
               <span>{text.page.dates(article.publishedAt, article.revisedAt)}</span>
               <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {text.page.readingTime(article.readingMinutes)}</span>
-              <span className="inline-flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5" /> {text.page.experimentCount(article.relatedExperiments.length)}</span>
+              {article.relatedExperiments.length > 0 && <span className="inline-flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5" /> {text.page.experimentCount(article.relatedExperiments.length)}</span>}
+              {records.length > 0 && <span className="inline-flex items-center gap-1.5"><FolderGit2 className="w-3.5 h-3.5" /> {text.page.repositoryCount(records.length)}</span>}
             </div>
           </div>
         </header>
 
-        {article.background && <ArticleBackground background={article.background} />}
+        {article.background && <ArticleBackground background={article.background} origin={article.origin} />}
 
         {article.hero && (!usesReportBenchmark || benchmarkReady) && (
           <NoteHeroVisual
@@ -470,6 +522,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             successBenchmark={readySuccessBenchmark ?? undefined}
           />
         )}
+        {/* A note without a drawn picture may have one of its charts in the same place. */}
+        {opening && <div className="max-w-[1080px] mx-auto px-4 md:px-6"><div className="mx-auto max-w-[940px] [&>figure]:mb-0"><NoteChart chart={opening} /></div></div>}
         {usesPromptBenchmark && reportsLoading && <BenchmarkDataState message={text.prompt.states.loading} />}
         {usesPromptBenchmark && reportsError && <BenchmarkDataState error message={text.prompt.states.reportsError(reportsError)} />}
         {usesPromptBenchmark && promptBenchmark?.status === 'missing' && (
@@ -515,7 +569,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
           <BenchmarkDataState error message={text.success.states.invalid(successBenchmark.invalidSources.join(', '))} />
         )}
 
-        {citationsReady && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
+        {page === 'missing' && <BenchmarkDataState error message={text.page.chartsNotLoaded} />}
+        {citationsReady && charts && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
           <div className="mb-14 md:mb-16">
             <div className="flex items-center gap-3 mb-4" aria-hidden="true">
               <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">{text.page.inShort}</span>
@@ -566,7 +621,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                           ? `max-w-[700px] text-[16px]/[2.05] md:text-[17px]/[2.05] text-pretty break-keep ${paragraphIndex === 0 ? 'text-dash-heading' : 'text-dash-text'}`
                           : 'text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text'}
                       >
-                        <KeepTogether>{paragraph}</KeepTogether>
+                        <Prose>{paragraph}</Prose>
                         <InlineCitations
                           evidenceIds={section.paragraphCitations?.[paragraphIndex]}
                           prefix={`section-${sectionIndex + 1}-paragraph-${paragraphIndex + 1}`}
@@ -582,7 +637,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                     {section.points.map((point, pointIndex) => (
                       <li key={pointIndex} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-pretty break-keep text-dash-text-secondary">
                         <span className="font-mono text-[10px] text-emerald-500 pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
-                        <span><KeepTogether>{point}</KeepTogether></span>
+                        <span><Prose>{point}</Prose></span>
                       </li>
                     ))}
                   </ul>
@@ -591,7 +646,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   <div className={isReflective
                     ? 'mt-10 border-y border-dash-border px-1 md:px-6 py-6 font-journal-serif text-[15px]/[1.9] md:text-[16px]/[1.9] text-pretty break-keep text-dash-text-secondary'
                     : 'mt-8 bg-dash-surface/60 border-y border-dash-border px-5 py-5 text-[13px] md:text-sm text-pretty break-keep text-dash-text leading-7'}>
-                    <KeepTogether>{section.callout}</KeepTogether>
+                    <Prose>{section.callout}</Prose>
                     <InlineCitations
                       evidenceIds={section.calloutCitations}
                       prefix={`section-${sectionIndex + 1}-callout`}
@@ -605,7 +660,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
 
           <section className="mt-20 md:mt-24 pt-9 border-t border-dash-border">
             <div className="flex items-center gap-4 mb-5">
-              <h2 className="font-journal-serif text-xl text-dash-heading">{text.page.experimentsHeading}</h2>
+              <h2 className="font-journal-serif text-xl text-dash-heading">{article.relatedExperiments.length ? text.page.experimentsHeading : text.page.recordsHeading}</h2>
               <span className="h-px flex-1 bg-dash-border" aria-hidden="true" />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -622,6 +677,11 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   </Link>
                 )
               })}
+              {records.map((id) => (
+                <a key={id} href={repositoryHref(id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-mono text-[11px] text-dash-text-secondary bg-dash-card border border-dash-border rounded px-2.5 py-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-colors">
+                  {id}@{repositories[id].slice(0, 7)} <ExternalLink className="w-3 h-3" />
+                </a>
+              ))}
             </div>
           </section>
 

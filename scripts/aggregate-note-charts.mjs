@@ -19,11 +19,17 @@ import { INDUSTRIES, loadSources } from './note-charts/sources.mjs'
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 export const CHART_SETS = [
   'when-more-prompt-is-less', '360-minute-experiment', 'honest-pipeline-lower-score',
-  'from-audio-to-multimodal-sandbox', 'what-does-success-mean', 'why-build-a-sandbox', 'list', 'blocks',
+  'from-audio-to-multimodal-sandbox', 'what-does-success-mean', 'why-build-a-sandbox',
+  'how-far-to-trust-an-ai-grade',
+  'what-the-checker-saw',
+  'does-more-thinking-help',
+  'when-an-ai-never-finishes',
+  'is-your-own-gpu-cheaper',
+  'list', 'blocks',
 ]
 
 /** By kind and then by name: files that are asked for together are ready in a different order every time. */
-const KINDS = ['report', 'grade', 'second-grade', 'record', 'settings', 'note', 'facts', 'tasks']
+const KINDS = ['report', 'grade', 'second-grade', 'record', 'records', 'settings', 'note', 'facts', 'tasks']
 const kindOf = (source) => KINDS.indexOf(source.split(':')[0])
 export const inOrder = (sources) => [...sources].sort((a, b) => kindOf(a) - kindOf(b) || a.localeCompare(b, 'en'))
 

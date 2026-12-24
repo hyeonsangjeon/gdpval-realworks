@@ -115,8 +115,9 @@ export interface ChartView {
  * choice)`. It stands between the description and the drawing.
  *
  *   pick    one of a few: the index of the option. A radio group, so the arrow keys move and Tab leaves.
- *   slide   a place on a scale. Arrows go by one, Page Up and Down by `page`. `says` is the sentence under it, and
- *           `back` the button that leads to where it stood at first.
+ *   slide   a place on a scale. Arrows go by one, Page Up and Down by `page`. `says` is the sentence under it, which
+ *           may be longer at one place than at another: the control keeps the room for the longest. `back` is the
+ *           button that leads to where it stood at first.
  *
  * All words come from the note's word files (`words.labels`). Every choice has
  * to be drawn at the same height, so that nothing on the page moves, and where

@@ -11,12 +11,16 @@ type SectionNumber<Slug extends NoteSlug> = KoreanNote<Slug>['sections'] extends
   : never
 type Next<Number extends number> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10][Number]
 
-/** After which paragraph of which section, both counted from 1 like the page does. No chart comes before a section's first paragraph. */
-export type Place<Slug extends NoteSlug = NoteSlug> = { readonly section: SectionNumber<Slug>; readonly after: number }
+/**
+ * After which paragraph of which section, both counted from 1 like the page
+ * does. No chart comes before a section's first paragraph. 'top' is the one
+ * place above the text, where the first six notes have a drawn picture.
+ */
+export type Place<Slug extends NoteSlug = NoteSlug> = { readonly section: SectionNumber<Slug>; readonly after: number } | 'top'
 
 /**
  * Where a chart can stand on the list page. In the questions view, from top to
- * bottom: under the six note cards, between the four reading notes and the
+ * bottom: under the note cards, between the four reading notes and the
  * first question, after the last question, and at the very end, under the
  * blocks. In the timeline view there is one place, under its intro. A chart may
  * name several places, one for each view.
@@ -58,7 +62,7 @@ export interface Common {
 
 export interface ReadyChart {
   readonly id: string
-  readonly at?: { readonly section: number; readonly after: number } | ListPlace | readonly ListPlace[]
+  readonly at?: { readonly section: number; readonly after: number } | 'top' | ListPlace | readonly ListPlace[]
   readonly sources: readonly string[]
   readonly words: Readonly<Record<NoteLanguage, ChartWords>>
   /** The chart as it is with one choice of its control; without a control there is no choice. */
@@ -140,5 +144,7 @@ export const listCharts = <Files extends { [Id in keyof Files]: ChartFile }, Kor
 
 /** The charts that hang after one paragraph of a note. */
 export const chartsAt = (charts: readonly ReadyChart[], section: number, after: number) => charts.filter(({ at }) => typeof at === 'object' && 'section' in at && at.section === section && at.after === after)
+/** The chart above the text of a note that has no drawn picture. */
+export const chartAtTop = (charts: readonly ReadyChart[]) => charts.find(({ at }) => at === 'top')
 /** The charts that hang in one place of the list page. */
 export const chartsIn = (charts: readonly ReadyChart[], place: ListPlace) => charts.filter(({ at }) => at === place || (Array.isArray(at) && at.includes(place)))

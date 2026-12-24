@@ -8,6 +8,17 @@ import {
 export { lensLabels }
 export type { JournalLens, NoteSlug }
 
+/** The notes that have files of their own, in `src/notes/ko` and `src/notes/en`. Types only: naming them here fetches nothing. */
+interface OwnFiles {
+  'how-far-to-trust-an-ai-grade': (typeof import('../notes/ko/how-far-to-trust-an-ai-grade'))['article']
+  'what-the-checker-saw': (typeof import('../notes/ko/what-the-checker-saw'))['article']
+  'does-more-thinking-help': (typeof import('../notes/ko/does-more-thinking-help'))['article']
+  'when-an-ai-never-finishes': (typeof import('../notes/ko/when-an-ai-never-finishes'))['article']
+  'is-your-own-gpu-cheaper': (typeof import('../notes/ko/is-your-own-gpu-cheaper'))['article']
+}
+export type OwnSlug = keyof OwnFiles
+export type JournalSlug = Exclude<NoteSlug, OwnSlug>
+
 export interface JournalMetric {
   value: string
   label: string
@@ -61,6 +72,14 @@ export interface JournalBackground {
   terms: JournalTermKey[]
 }
 
+/** A column in a magazine that a note grew out of. The page names it, once, under "before you read". */
+export interface NoteOrigin {
+  title: string
+  /** The day it was printed, '2026-07-29', or the month of the issue it is cited by, '2027-01'. Only a column with a day has a link. */
+  day: string
+  href?: string
+}
+
 export interface JournalEvidence {
   id?: string
   label: string
@@ -93,6 +112,7 @@ export interface JournalArticle {
   thesisCitations?: string[]
   lens: JournalLens
   background?: JournalBackground
+  origin?: NoteOrigin[]
   publishedAt: string
   /** The day the text was last rewritten. The measurements keep their own dates. */
   revisedAt?: string
@@ -159,6 +179,8 @@ const REWRITE_SOURCE_SHA = 'e47ec38941b509664aa1d914f4f68cdf4af742d9'
 const REWRITE_SOURCE = `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${REWRITE_SOURCE_SHA}`
 const SUCCESS_SOURCE_SHA = '865b3e43093ddcb6942f628eb81544e5de16e15c'
 const SUCCESS_SOURCE = `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${SUCCESS_SOURCE_SHA}`
+/** The program as it was when exp010 ran, three hours before its report was saved. */
+const EXP010_PROGRAM_SHA = 'f15d80c4b66e40236674548ad7b87bf5345bc499'
 const SUCCESS_CONTRACT_SHA = '99601b80b293364de29ce1d437712e6d648ac648'
 const SUCCESS_CONTRACT_SOURCE = `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${SUCCESS_CONTRACT_SHA}`
 const SUCCESS_HF_REVISION = '47aed3c0b13eaa90eb02803bec9d5c75e559f416'
@@ -1216,6 +1238,13 @@ const notes = [
         paragraphCitations: [
           ['success-contract', 'grade-inventory'],
           ['workbook-artifact', 'workbook-row', 'briefing-artifacts', 'briefing-row'],
+          ['exp010-summary', 'exp010-no-file', 'exp010-rule', 'exp010-remarks'],
+        ],
+        points: [
+          '파일의 종류와 개수 (예: 엑셀 1개, PDF 1개)',
+          '꼭 있어야 할 분량 (예: 회사 500개, 발표 자료 30장)',
+          '자료의 날짜와 출처, 그리고 계산식',
+          '확인하지 못한 것을 "모름"으로 적을 자리',
         ],
       },
       {
@@ -1342,6 +1371,34 @@ const notes = [
         detail: '공개 데이터에서 이 과제가 있는 줄입니다. deliverable_text 칸에 영어로 쓴 답글이 있고, 샌드박스에서는 인터넷을 쓸 수 없어서 일반적인 시장 지식으로 썼다는 말(Because the sandbox has no internet access …)이 나옵니다.',
         source: `train-00000-of-00001.parquet@${SUCCESS_HF_REVISION.slice(0, 7)} · 9e8607e7 · deliverable_text`,
         href: `${SUCCESS_HF}/viewer/default/train?row=62`,
+      },
+      {
+        id: 'exp010-summary',
+        label: 'exp010 보고서의 요약',
+        detail: '성공 219개와 오류 1개, 자체 점검 평균 점수가 적힌 표입니다. 이때는 자체 점검 점수가 낮아도 "성공"으로 적었습니다.',
+        source: `exp010 report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L28-L41`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp010_GPT52Chat_resume2_elicit_v2/report/report.md?plain=1#L28-L41`,
+      },
+      {
+        id: 'exp010-no-file',
+        label: '파일 없이 "성공"으로 적힌 과제',
+        detail: '보고서의 과제 표에서 이 과제가 적힌 한 줄입니다. 상태는 success(성공), 파일 수는 0, 자체 점검은 2점입니다. 같은 보고서의 692번째 줄부터 모델이 적은 지적이 있는데, 첫 번째가 엑셀을 만들지 않았다는 내용입니다.',
+        source: `exp010 report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L152`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp010_GPT52Chat_resume2_elicit_v2/report/report.md?plain=1#L152`,
+      },
+      {
+        id: 'exp010-rule',
+        label: 'exp010을 돌릴 때의 "성공" 규칙',
+        detail: '그날의 프로그램입니다. 646번째 줄부터 파일이 있는지 보는데, 파일이 꼭 필요한 과제만 봅니다. 공개된 데이터에서 전문가의 답에 파일이 있는 과제가 그런 과제이고, 이 과제에는 없습니다. 930번째 줄에는 자체 점검에서 떨어진 과제도 성공으로 둔다고 적혀 있습니다.',
+        source: `step2_run_inference.py@${EXP010_PROGRAM_SHA.slice(0, 7)} · L646-L664`,
+        href: `https://github.com/hyeonsangjeon/gdpval-realworks/blob/${EXP010_PROGRAM_SHA}/batch-runner/step2_run_inference.py#L646-L664`,
+      },
+      {
+        id: 'exp010-remarks',
+        label: '모델이 자기 결과물에서 찾은 문제',
+        detail: '과제마다 모델이 찾은 문제와 고칠 점을 적은 목록입니다. 예를 들어 902번째 줄은 PDF 대신 낸 DOCX, 387번째 줄은 소리 파일 대신 낸 계획서, 658번째 줄은 공개 자료 대신 쓴 예시 자료, 509번째 줄은 빠진 워드 문서를 지적합니다. 지적을 읽고 네 가지로 나눈 일은 AI 도우미가 했습니다.',
+        source: `exp010 report.md@${SUCCESS_SOURCE_SHA.slice(0, 7)} · L307`,
+        href: `${SUCCESS_SOURCE}/batch-runner/results/exp010_GPT52Chat_resume2_elicit_v2/report/report.md?plain=1#L307`,
       },
       {
         id: 'readme-signals',
@@ -1708,14 +1765,14 @@ const notes = [
 export const journalArticles: JournalArticle[] = notes
 
 /** One Korean note by its slug, with its exact shape. */
-export type KoreanNote<Slug extends NoteSlug> = Extract<(typeof notes)[number], { slug: Slug }>
+export type KoreanNote<Slug extends NoteSlug> = Slug extends OwnSlug ? OwnFiles[Slug] : Extract<(typeof notes)[number], { slug: Slug }>
 
 /**
  * What the list page says under each note's title: the answer in one or two
  * sentences, then its most important limit in one. Keyed by the catalog, so a
  * note added there without a card here fails `tsc`.
  */
-export const noteCards: Record<NoteSlug, { answer: string; limit: string }> = {
+export const noteCards: Record<JournalSlug, { answer: string; limit: string }> = {
   'when-more-prompt-is-less': {
     answer: '논문에 실린 긴 지시문을 붙이자 실패한 과제가 9개에서 20개로 늘었습니다.',
     limit: '긴 지시문으로 만든 결과물은 따로 채점하지 않아서, 더 좋아졌는지는 모릅니다.',
@@ -1785,6 +1842,7 @@ const groups = [
     experiments: ['exp013~exp024'],
     finding: '이 실험들로는 알 수 없습니다. GPT-5.4, GPT-5.2-chat, GPT-5.4-mini마다 얼마나 오래 생각할지를 네 가지로 설정했지만, 그 설정이 모델에 전달되지 않아 결과가 남은 10개가 모두 기본값으로 돌았습니다.',
     caveat: '나머지 exp015와 exp016은 결과가 남아 있지 않습니다. 답을 얻으려면 다시 돌리고 결과물도 채점해야 합니다.',
+    articleSlug: 'does-more-thinking-help',
     state: 'open',
   },
   {
@@ -1836,7 +1894,7 @@ const events = [
     title: '더 오래 생각하면 나아지는지 보는 실험 12개를 계획',
     description: 'GPT-5.4, GPT-5.2-chat, GPT-5.4-mini마다 얼마나 오래 생각할지(추론 강도)를 네 가지로 정했습니다. 그런데 이 설정이 모델에 전달되지 않았다는 것을 7월 14일에야 알았습니다. 결과가 남은 것은 10개인데, 이 실험들로는 더 오래 생각하면 나아지는지 알 수 없습니다. exp015와 exp016은 결과가 남아 있지 않습니다.',
     experiments: ['exp013~exp024'],
-    articleSlugs: [],
+    articleSlugs: ['does-more-thinking-help'],
     kind: 'experiment',
   },
   {
@@ -1890,7 +1948,7 @@ const events = [
     title: '얼마나 오래 생각할지 정한 설정이 모델에 전달되지 않던 문제를 고침',
     description: '설정 파일에는 적혀 있었지만, 과제를 준비하는 단계에서 이 값(추론 강도)이 빠졌습니다. 3월의 exp013부터 7월의 exp026까지 결과가 남은 실험 12개를 돌린 프로그램을 하나씩 확인해 보니 모두 그랬습니다. 설정을 어떻게 적었든 모델은 기본값대로 생각하고 답했습니다.',
     experiments: ['exp013~exp026'],
-    articleSlugs: [],
+    articleSlugs: ['does-more-thinking-help'],
     kind: 'incident',
   },
   {

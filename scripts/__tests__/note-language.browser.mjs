@@ -2,22 +2,19 @@
 // page opens in, what the switch does, what the links carry, and that every
 // note, the list and the timeline are the same page in both.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
 import { assertEnglishTwin, cutInTwo, koreanOn, languageOf, pictureProblems, scrollsSideways, shapeOf, soon } from './note-page.mjs'
+import { NOTE_SLUGS, importSource } from './note-text.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const NOTES = {
-  'when-more-prompt-is-less': 'Does a more detailed prompt do better on real work?',
-  '360-minute-experiment': 'Getting through 220 work tasks under a time limit',
-  'honest-pipeline-lower-score': 'Recorded as a success, but was it really one?',
-  'from-audio-to-multimodal-sandbox': 'When the AI could not hear the audio files',
-  'what-does-success-mean': 'Does a 90.9% success rate mean the work got done?',
-  'why-build-a-sandbox': 'Why we built our own workspace for the AI',
-}
+/** Every note of the site with its English title: a new one is tested by being in the catalog. */
+const { relatedNoteTitle } = await importSource('src/data/relatedNoteLabels.ts')
+const NOTES = Object.fromEntries(Object.values(NOTE_SLUGS).map((slug) => [slug, relatedNoteTitle(slug)]))
+/** The first six notes have a drawn picture above the text. A later one has a chart there, or nothing. */
+const DRAWN = 'svg[viewBox="0 0 1200 460"]'
 const DESKTOP = { width: 1280, height: 900 }
 const PHONE = { width: 390, height: 844 }
 const DASHBOARD_TITLE = 'GDPVal RealWork Dashboard'
@@ -233,6 +230,17 @@ async function main() {
           assert.ok(Math.abs(y - before.y) <= 2, `at ${viewport.width}: the citation was ${before.y}px down the screen, and is ${y}px down after Back`)
         })
       }
+      // An address with a source in it, as a reader copies it from the bar, opens at that source: the text comes after the page.
+      for (const slug of ['what-the-checker-saw', 'honest-pipeline-lower-score']) {
+        await page.goto(`${base}/notes/${slug}?lang=ko`)
+        const source = await page.locator('[data-evidence-id]').nth(3).getAttribute('data-evidence-id')
+        await page.goto('about:blank')
+        await page.goto(`${base}/notes/${slug}?lang=ko#evidence-${source}`)
+        await soon(async () => {
+          const { read, gap } = await placeOf(page.locator(`[data-evidence-id="${source}"]`))
+          assert.ok(read === 0 && gap < 120, `${slug} at ${viewport.width}: the source stands ${gap}px under the header`)
+        })
+      }
       // At the top of a page there is no place to keep.
       await page.goto(`${base}/notes?lang=ko`)
       await english(page).click()
@@ -283,6 +291,111 @@ async function main() {
       await page.context().close()
     }
 
+    // ── A note fetches its own text and charts, and nobody else's ──
+    {
+      const page = await open({ locale: 'ko-KR' })
+      const slugs = Object.keys(NOTES)
+      /** Which notes a script belongs to: each has one of its own, named after it. */
+      const asked = []
+      page.on('request', (request) => { const name = new URL(request.url()).pathname.split('/').at(-1); asked.push(...slugs.filter((slug) => name.startsWith(`${slug}-`) && name.endsWith('.js'))) })
+      await page.goto(`${base}/notes`)
+      await page.locator('main h3').first().waitFor()
+      await page.waitForLoadState('networkidle')
+      assert.deepEqual(asked, [], 'the list loads the text or the charts of a note')
+      for (const slug of slugs) {
+        asked.length = 0
+        await page.goto(`${base}/notes/${slug}`)
+        await page.locator('[data-evidence-id]').first().waitFor()
+        await page.waitForLoadState('networkidle')
+        assert.deepEqual([...new Set(asked)], [slug], `${slug} loads the charts of another note, or its own come with every page`)
+      }
+
+      // A deployment has removed the file: the page is loaded again once, and then says that it could not.
+      const [slug] = slugs.slice(-1)
+      let loads = 0
+      page.on('load', () => { loads += 1 })
+      await page.route(new RegExp(`/assets/${slug}-`), (route) => route.abort())
+      await page.goto(`${base}/notes/${slug}?lang=en`)
+      const alert = page.getByRole('alert')
+      await alert.waitFor()
+      assert.equal(await alert.innerText(), 'The note could not be loaded. Please reload the page.')
+      assert.equal(loads, 2, 'the page was loaded again other than once')
+      assert.deepEqual(await koreanOn(page), [])
+      assert.equal(await page.getByRole('link', { name: 'All notes' }).getAttribute('href'), '/gdpval-realworks/notes?lang=en', 'the page is a dead end')
+      await page.unroute(new RegExp(`/assets/${slug}-`))
+      await page.reload()
+      await page.locator('[data-evidence-id]').first().waitFor()
+
+      // The first six notes have their text without the file. What is missing are the charts, and the page says so above a whole text.
+      const [first] = slugs
+      await page.route(new RegExp(`/assets/${first}-`), (route) => route.abort())
+      await page.goto(`${base}/notes/${first}?lang=en`)
+      await alert.waitFor()
+      assert.equal(await alert.innerText(), 'The charts could not be loaded, so this is the text without them. Reload the page to try again.')
+      await page.locator('[data-evidence-id]').first().waitFor()
+      assert.equal(await page.locator('[data-note-chart]').count(), 0)
+      assert.ok(await page.locator('article section h2').count() >= 5, 'the text is gone with the charts')
+
+      // Without a network nothing is loaded again: the browser's own error page would take the place of the one that is open.
+      await page.goto(`${base}/notes?lang=en`)
+      await page.evaluate(() => sessionStorage.clear())
+      await page.getByRole('link', { name: NOTES['why-build-a-sandbox'] }).first().click()
+      await page.locator('[data-evidence-id]').first().waitFor()
+      await page.goBack()
+      await page.route(new RegExp(`/assets/${slug}-`), (route) => route.abort())
+      await page.context().setOffline(true)
+      loads = 0
+      await page.locator(`main a[href*="/notes/${slug}"]`).first().click()
+      await alert.waitFor()
+      await page.waitForTimeout(300)
+      assert.equal(loads, 0, 'loaded again without a network')
+      await page.context().close()
+    }
+
+    // ── A note whose runs have no page here says where the records are, at the commit they were read at ──
+    {
+      const page = await open({ locale: 'en-US' })
+      const { journalCatalog } = await importSource('src/data/journalLinks.ts')
+      const { repositories } = await importSource('src/data/repositories.ts')
+      for (const { slug, relatedExperiments, repositories: records = [] } of Object.values(journalCatalog)) {
+        await page.goto(`${base}/notes/${slug}?lang=en`)
+        await page.locator('[data-evidence-id]').first().waitFor()
+        const header = await page.locator('article > header').innerText()
+        assert.doesNotMatch(header, /\b0 experiments/, slug)
+        if (relatedExperiments.length) assert.match(header, new RegExp(`\\b${relatedExperiments.length} experiments?`), slug)
+        if (records.length) assert.match(header, new RegExp(`Records in ${records.length} other public`), slug)
+        for (const id of records) assert.ok(await page.locator(`article a[href="https://github.com/hyeonsangjeon/${id}/tree/${repositories[id]}"]`).count() >= 1, `${slug}: ${id}`)
+        // Such a note has one file of numbers, and the link under each of its charts opens that file, not the folder of all of them.
+        if (records.length) assert.equal(await page.locator(`[data-note-chart] a[href$="/blob/main/data/notes/charts/${slug}.yaml"]`).count(), await page.locator('[data-note-chart]').count(), slug)
+        // A link in the text leads to the other note, in the language the reader is in.
+        const inText = page.locator('[data-prose-link]').first()
+        if (await inText.count()) {
+          const to = await inText.getAttribute('data-prose-link')
+          await inText.click()
+          await page.getByRole('heading', { level: 1, name: NOTES[to] }).waitFor()
+          assert.equal(queryOf(page).get('lang'), 'en')
+          assert.equal(await page.evaluate(() => window.scrollY), 0, `${to} opens in the middle`)
+          // Back leads to the link, not to the top of the note it stands in.
+          await page.goBack()
+          await soon(async () => { const { y } = await page.locator('[data-prose-link]').first().boundingBox(); assert.ok(y > 0 && y < DESKTOP.height, `${slug}: after Back the link is ${Math.round(y)}px down the screen`) })
+        }
+        // The same from the end of every note, after a look at a source: the address then still names the citation the reader came back to.
+        await page.goto(`${base}/notes/${slug}?lang=en`)
+        await page.locator('[data-citation-id]').first().click()
+        await page.locator('[data-evidence-id]:target a[href^="#"]').first().click()
+        await page.waitForURL(/#citation-/)
+        const next = page.locator('article a[href*="/notes/"]').last()
+        await next.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+        const { y: left } = await next.boundingBox()
+        await next.click()
+        await page.waitForURL((url) => !url.pathname.endsWith(slug))
+        await page.locator('[data-evidence-id]').first().waitFor()
+        await page.goBack()
+        await soon(async () => { const { y } = await next.boundingBox(); assert.ok(Math.abs(y - left) <= 10, `${slug}: after Back the link stands at ${Math.round(y)}px, and stood at ${Math.round(left)}px`) })
+      }
+      await page.context().close()
+    }
+
     // ── Every page in both languages, on a desktop and on a phone ──
     for (const viewport of [DESKTOP, PHONE]) {
       const page = await open({ viewport, locale: 'en-US' })
@@ -292,15 +405,16 @@ async function main() {
         await page.waitForLoadState('networkidle')
         await assertLanguage(page, inKorean)
         const shape = await shapeOf(page)
-        assert.ok(shape.evidence.length >= 16 && shape.citations.length >= 20 && shape.charts.length >= 5, slug)
+        assert.ok(shape.evidence.length >= 10 && shape.citations.length >= 15 && shape.charts.length >= 5, slug)
+        const drawn = await page.locator(DRAWN).count() > 0
         assert.equal(await scrollsSideways(page), false, slug)
         assert.deepEqual(await cutInTwo(page), [], `${slug} in Korean at ${viewport.width}`)
-        if (viewport === DESKTOP) assert.deepEqual(await pictureProblems(page), [], `${slug} in Korean`)
+        if (drawn && viewport === DESKTOP) assert.deepEqual(await pictureProblems(page), [], `${slug} in Korean`)
 
         await english(page).click()
         await assertEnglishTwin(page, { title, korean: shape })
         assert.deepEqual(await cutInTwo(page), [], `${slug} in English at ${viewport.width}`)
-        if (viewport === DESKTOP) assert.deepEqual(await pictureProblems(page), [], `${slug} in English`)
+        if (drawn && viewport === DESKTOP) assert.deepEqual(await pictureProblems(page), [], `${slug} in English`)
       }
       for (const path of ['/notes?lang=ko', '/notes?view=timeline&lang=ko']) {
         await page.goto(`${base}${path}`)
@@ -317,9 +431,6 @@ async function main() {
     }
 
     assert.deepEqual(errors, [])
-    // The titles above are the ones the site has, all of them.
-    const labels = await readFile(new URL('../../src/data/relatedNoteLabels.ts', import.meta.url), 'utf8')
-    for (const [slug, title] of Object.entries(NOTES)) assert.ok(labels.includes(`'${slug}': '${title}'`), slug)
   } finally {
     await browser.close()
     await server.close()

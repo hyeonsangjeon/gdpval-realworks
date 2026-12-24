@@ -33,6 +33,8 @@
 //  await note('runtime')     public/generated/runtime-note.json (also integrity, perception, success), without what changes with every new grade
 //  await settings('exp013')  its settings file
 //  await facts('<slug>')     data/notes/charts/<slug>.yaml: what is recorded only in a commit, the CHANGELOG or a task document
+//                            Where these are numbers from other records, extracts.mjs makes them again.
+//  recordsIn('when-reasoning-pays-off', 'benchmarks/02-multi-step-reasoning')   names the records behind such numbers, for the line under the chart
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import YAML from 'yaml'
@@ -339,6 +341,7 @@ export async function loadSources(root) {
         // Without the time it was written, and without the list of all grade files in it: both change with every new grade, and a chart may rest on neither.
         note: async (name) => note(`note:${name}`, await once(`note ${name}`, async () => { const { _generated: _, grade_inventory: __, ...rest } = await json(`public/generated/${name}-note.json`); return frozen(rest) })),
         settings: async (id) => note(`settings:${id}`, await once(`settings ${id}`, async () => frozen(YAML.parse(await text(`batch-runner/experiments/${run(id).entry.meta.experiment_id}.yaml`))))),
+        recordsIn: (repository, folder) => { must(/^[\w./-]+$/.test(folder), `${folder} is no folder`); note(`records:${repository}/${folder}`) },
         facts: async (slug) => note(`facts:${slug}`, await once(`facts ${slug}`, async () => frozen(YAML.parse(await text(`data/notes/charts/${slug}.yaml`))))),
       }
     },

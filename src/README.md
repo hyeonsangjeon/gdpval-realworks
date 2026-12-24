@@ -110,9 +110,10 @@ src/
 │   └── tooltipTexts.ts            # UI tooltip strings
 ├── notes/
 │   ├── language.ts                # Which language a reader of the Field Notes gets
-│   ├── text.ts                    # Everything the notes say, once per language
+│   ├── text.ts                    # What the pages say and what the list needs of every note, once per language
+│   ├── pages/                     # What each note's page fetches when it is opened: its charts, and its text if it has files of its own
 │   ├── charts/                    # Where each chart of the notes hangs and how it is drawn; its numbers come from scripts/note-charts/
-│   ├── ko/                        # Korean, next to the articles in data/journal.ts
+│   ├── ko/                        # Korean. The first six articles are in data/journal.ts, every later one is a file here, with its card in cards/
 │   └── en/                        # English, typed from the Korean: one file per note
 └── utils/
 ```

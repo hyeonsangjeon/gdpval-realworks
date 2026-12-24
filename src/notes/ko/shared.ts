@@ -13,10 +13,21 @@ export const page = {
   dates: (written: string, rewritten: string | undefined) => `${written} 작성${rewritten ? ` · ${rewritten} 고쳐 씀` : ''}`,
   readingTime: (minutes: number) => `읽는 데 ${minutes}분`,
   experimentCount: (count: number) => `실험 ${count}개`,
+  /** Said beside the experiments of this site, whose records are in its own repository. */
+  repositoryCount: (count: number) => `다른 공개 저장소 ${count}곳의 기록`,
+  /** The page prints the columns after it, each with its day, and as a link where there is one. */
+  origin: '이 글은 아이티데일리에 쓴 기고에서 출발했습니다. 본문은 새로 썼고, 숫자는 기록에서 다시 셌습니다.',
+  quoted: (title: string) => `「${title}」`,
+  /** Said of a column that is cited by its issue: '2027-01'. */
+  issue: (month: string) => `컴퓨터월드 ${Number(month.slice(0, 4))}년 ${Number(month.slice(5))}월호`,
 
   beforeYouRead: '읽기 전에',
   inShort: '요약',
   experimentsHeading: '관련 실험',
+  recordsHeading: '기록이 있는 곳',
+  loading: '글을 불러오는 중입니다.',
+  notLoaded: '글을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.',
+  chartsNotLoaded: '차트를 불러오지 못해 글만 보여 드립니다. 페이지를 새로 고치면 다시 불러옵니다.',
   sources: '근거와 원문',
   readNext: '같이 읽을 글',
   read: '읽기',
@@ -65,6 +76,11 @@ export const list = {
 
   noteCount: (count: number) => `글 ${count}편`,
   notesHeading: '한 가지씩 자세히 적은 글',
+  topics: {
+    work: { name: '일을 맡겨 보니', about: '지시문, 시간 한도, 소리, 코드를 돌리는 장소를 바꾸면 무엇이 달라지는지 봤습니다.' },
+    trust: { name: '결과를 믿어도 될까', about: '성공이라는 기록과 자체 점검, AI가 매긴 점수가 실제로 무엇에 근거한 것인지 확인했습니다.' },
+    cost: { name: '얼마가 들까', about: 'AI에게 일을 시키는 데 드는 돈이 무엇에 따라 달라지는지 봤습니다. 대부분 짧은 질문, 컴퓨터 작업, 보건의료 직종 국가시험 문항으로 따로 한 실험입니다. 금액은 사용량에 공개 정가를 곱한 것이고, 청구서에 나온 금액이 아닙니다.' },
+  },
   keepInMind: '조심할 점',
 
   questionCount: (count: number) => `질문 ${count}개`,

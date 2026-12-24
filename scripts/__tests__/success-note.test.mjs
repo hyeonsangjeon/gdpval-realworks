@@ -255,6 +255,57 @@ test('what the success article says about its rules and grades matches the check
   }
 })
 
+test('the success without a file, and the four kinds of unfinished work, are in the report of exp010', async () => {
+  const [journal, words] = await Promise.all([readRepoFile('src/data/journal.ts'), readRepoFile('src/notes/ko/what-does-success-mean.ts')])
+  const report = gitShow('865b3e43093ddcb6942f628eb81544e5de16e15c', 'batch-runner/results/exp010_GPT52Chat_resume2_elicit_v2/report/report.md').split('\n')
+  const line = (number) => report[number - 1]
+  const lines = (from, to) => report.slice(from - 1, to).join('\n')
+
+  // What the text says of the experiment and of the one task.
+  assert.match(words, /2026년 3월에 GPT-5\.2-chat으로 돌린 exp010에서는 과제 220개 중 219개가 "성공"이었습니다\. 그런데 엑셀을 만들어 달라는 재무 관리자의 과제 하나에는 결과 파일이 하나도 없었고, 모델이 스스로 매긴 점수도 2점이었습니다/)
+  assert.match(lines(1, 12), /\| gpt-5\.2-chat \|[\s\S]*\| 2026-03-04 \|/)
+  assert.match(lines(28, 41), /^## Key Metrics\n[\s\S]*\| Total Tasks \| 220 \|\n\| Success \| 219 \(99\.5%\) \|\n\| Errors \| 1 \|[\s\S]*\| Avg QA Score \|/)
+  assert.match(line(152), /^\| 67 \| `5f6c57dd…` \| Finance and Insurance \| Financial Managers \| ✅ success \| - \| 0 \| 2\/10 \|/)
+  assert.match(lines(692, 696), /^### ❌ `5f6c57dd…` — score 2\/10\n- No Excel workbook or worksheets were actually produced\.\n[\s\S]*Produce a complete Excel workbook/)
+  assert.equal(line(307), '## QA Issues')
+
+  // More than one task was a success without a file, as the first sentence says, and all of them by the rule of that day:
+  // the program ran three hours before the report was saved, looked for a file only where the published expert answer
+  // has some, and kept a result that had failed its self-check as a success.
+  assert.match(words, /"성공"으로 적혀 있는데 파일조차 없는 과제도 있었습니다/)
+  assert.match(words, /전문가의 답이 공개되지 않은 과제는 파일이 없어도 성공으로 셌고 그때는 점수가 낮아도 성공으로 적었기 때문입니다/)
+  const { tasks } = JSON.parse(gitShow('9eeee47483a48dc054187f43ba8837211ca06793', 'batch-runner/experiments/gold_corpus/gold_deliverable_manifest.json'))
+  const withoutFile = report.filter((text) => /^\| \d+ \| `[0-9a-f]{8}…`.*\| ✅ success \| [^|]*\| 0 \|/.test(text)).map((text) => text.match(/`([0-9a-f]{8})/)[1])
+  assert.ok(withoutFile.includes('5f6c57dd') && withoutFile.length > 1, withoutFile.join())
+  for (const task of withoutFile) assert.deepEqual(tasks.find(({ task_id: id }) => id.startsWith(task)).files, [], task)
+  const [, program] = journal.match(/const EXP010_PROGRAM_SHA = '([0-9a-f]{40})'/)
+  const rule = gitShow(program, 'batch-runner/step2_run_inference.py').split('\n')
+  assert.match(rule[645], /# needs_files gate/)
+  assert.match(rule.slice(650, 655).join('\n'), /if needs_files and not deliverable_files:\s+return \{\s+"task_id": task_id,\s+"status": "error"/)
+  assert.match(rule[929], /passed=False → success/)
+  assert.match(gitShow(program, 'batch-runner/core/repo_bootstrapper.py'), /files = row\.get\("deliverable_files", \[\]\)[\s\S]*has_files = len\(files\) > 0\s+manifest\["tasks"\]\[task_id\] = \{\s+"needs_files": has_files/)
+
+  // The four kinds, one example each, at the lines the source names.
+  assert.match(words, /부탁한 것과 다른 종류의 파일을 내거나, 파일 대신 계획만 적거나, 근거 없는 숫자를 넣거나, 여러 파일 가운데 하나를 빠뜨리는 것입니다/)
+  const examples = [
+    [902, /Required PDF was not produced; only a DOCX file was delivered/], [387, /only a planning document was delivered/],
+    [658, /illustrative placeholder data, not publicly sourced/], [509, /Word document is missing entirely/],
+  ]
+  for (const [number, said] of examples) {
+    assert.match(line(number), said)
+    assert.ok(journal.includes(`${number}번째 줄`), `the source does not name line ${number}`)
+  }
+  // "되풀이되는 것은": none of them is a single case.
+  const remarks = report.slice(307, report.indexOf('## Failure Analysis')).filter((text) => text.startsWith('- '))
+  for (const kind of [/only (?:a )?(?:DOCX|PPTX) file/, /planning document|described conceptually|describes intent/, /illustrative|unverified estimates|not sourced/, /missing entirely|Letterhead PDF was not|No appointment outreach template text or DOCX/i]) {
+    assert.ok(remarks.filter((text) => kind.test(text)).length >= 2, String(kind))
+  }
+  // Written down beforehand, in the numbers of the two tasks above.
+  assert.match(journal, /points: \[\s+'파일의 종류와 개수 \([^']+\)',\s+'꼭 있어야 할 분량 \(예: 회사 500개, 발표 자료 30장\)',\s+'자료의 날짜와 출처, 그리고 계산식',\s+'확인하지 못한 것을 "모름"으로 적을 자리',\s+\]/)
+  // It is an opinion, and the text says so.
+  assert.match(words, /아래 네 가지로 적어 두는 편이 낫다고 봅니다/)
+})
+
 test('success article maps every reflective claim to pinned detailed evidence', async () => {
   const journal = await readRepoFile('src/data/journal.ts')
   const start = journal.indexOf("...journalCatalog['what-does-success-mean']")
@@ -268,13 +319,13 @@ test('success article maps every reflective claim to pinned detailed evidence', 
     'exp026-summary', 'success-rule', 'passing-score', 'briefing-artifacts', 'grades-today',
     'workbook-row', 'briefing-row', 'success-contract', 'grade-inventory', 'workbook-prompt',
     'workbook-artifact', 'workbook-qa', 'sandbox-network', 'briefing-prompt', 'self-check-view',
-    'briefing-answer', 'readme-signals', 'rule-today',
+    'briefing-answer', 'exp010-summary', 'exp010-no-file', 'exp010-rule', 'exp010-remarks', 'readme-signals', 'rule-today',
   ]
   const citationIds = [...citations.matchAll(new RegExp(`'(${expectedIds.join('|')})'`, 'g'))].map((match) => match[1])
-  assert.equal(evidenceIds.length, 18)
-  assert.equal(new Set(evidenceIds).size, 18)
+  assert.equal(evidenceIds.length, 22)
+  assert.equal(new Set(evidenceIds).size, 22)
   assert.deepEqual(evidenceIds, expectedIds)
-  assert.equal(citationIds.length, 41)
+  assert.equal(citationIds.length, 45)
   // Every source is cited, and the list is numbered in the order a reader meets the citations.
   assert.deepEqual([...new Set(citationIds)], expectedIds)
   assert.match(article, /report\.md@\$\{SUCCESS_SOURCE_SHA\.slice\(0, 7\)\} · L1-L56/)

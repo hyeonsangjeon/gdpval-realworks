@@ -32,6 +32,7 @@ test('the number rule reads both languages and is not fooled by either', () => {
   for (const [korean, english] of [
     ['2026년 5월 18일에 220개 중 211개, 95.9%가 성공했습니다', 'On May 18, 2026, 211 of 220 tasks succeeded, or 95.9%'],
     ['시가총액이 500억 달러로 넷플릭스(8,750억 달러)보다', 'a market value of $50 billion, below Netflix at $875 billion'],
+    ['하루 200만 문항쯤, 많아야 339만 문항이고 exp026만 봤습니다', 'about 2 million questions a day, 3.39 million at most, and only exp026'],
     ['5시간 반 만에 꺼졌고 두 번 다시 돌렸습니다', 'It was cut off after five and a half hours and rerun 2 times'],
     ['답의 길이를 4,000토큰에서 16,384토큰으로', 'from 4,000 tokens to 16,384'],
     ['과제 4개는 exp011과 exp012에서', 'The four tasks in exp011 and exp012.'],
@@ -58,6 +59,7 @@ test('the number rule reads both languages and is not fooled by either', () => {
 const SAME_IN_BOTH = new Set([
   'slug', 'lens', 'publishedAt', 'revisedAt', 'relatedExperiments', 'readingStyle', 'terms', 'kind', 'variant', 'color', 'id', 'href', 'source',
   'thesisCitations', 'paragraphCitations', 'calloutCitations', 'benchmarkNarrative', 'date', 'state', 'experiments', 'articleSlug', 'articleSlugs',
+  'topic', 'repositories', 'readNext', 'day',
 ])
 
 /** What to call a text with, when it is a function of something other than the note's data. */
@@ -65,6 +67,7 @@ const SAMPLES = {
   intro: [{ notes: 41, questions: 42, events: 43 }],
   experiments: ['exp013~exp024'],
   dates: ['2026-07-15', '2026-12-24'],
+  issue: ['2027-01'],
 }
 
 /**
@@ -99,11 +102,13 @@ const WITH_DATA = ['resolved', 'picture', 'dataSource']
 function allPairs({ noteText: { ko, en }, benchmarks, wholeNote }) {
   const pairs = []
   const onPair = (pair) => pairs.push(pair)
-  for (const part of ['page', 'list', 'lensLabels', 'terms', 'cards']) inPairs(ko[part], en[part], part, onPair)
+  for (const part of ['page', 'list', 'lensLabels', 'terms']) inPairs(ko[part], en[part], part, onPair)
   for (const part of ['groups', 'events']) inPairs(ko[part], en[part], part, onPair, SAME_IN_BOTH)
   for (const note of Object.keys(NOTE_SLUGS)) {
+    const [entry, twin] = [ko, en].map((text) => text.entries.find(({ slug }) => slug === NOTE_SLUGS[note]))
+    inPairs({ answer: entry.answer, limit: entry.limit }, { answer: twin.answer, limit: twin.limit }, `${note}.card`, onPair)
     inPairs(wholeNote(note, 'ko', benchmarks[note]), wholeNote(note, 'en', benchmarks[note]), note, onPair, SAME_IN_BOTH)
-    for (const [name, korean] of Object.entries(ko[note])) {
+    for (const [name, korean] of Object.entries(ko[note] ?? {})) {
       if (name === 'resolved') continue // The whole note above has it in place.
       const at = (value) => typeof value === 'function' && WITH_DATA.includes(name) ? value(benchmarks[note], '2026-12-23 01:02') : value
       inPairs(at(korean), at(en[note][name]), `${note}.${name}`, onPair)
@@ -122,7 +127,7 @@ test('both languages have the same notes: structure, citations, sources, links a
   for (const note of Object.keys(NOTE_SLUGS)) {
     const [korean, english] = ['ko', 'en'].map((language) => notes.wholeNote(note, language))
     const places = new Set(pairs.map((pair) => pair.place))
-    for (const place of ['dek', 'thesis', 'period', 'title', 'background.paragraphs.0', 'hero.alt', 'hero.caption', 'sections.0.heading', 'sections.0.paragraphs.0', 'evidence.0.label', 'evidence.0.detail']) {
+    for (const place of ['dek', 'thesis', 'period', 'title', 'background.paragraphs.0', ...(korean.hero ? ['hero.alt', 'hero.caption'] : []), 'sections.0.heading', 'sections.0.paragraphs.0', 'evidence.0.label', 'evidence.0.detail']) {
       assert.ok(places.has(`${note}.${place}`), `${note}.${place} was not compared`)
     }
     assert.deepEqual(english.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]), korean.sections.map((section) => [section.paragraphs.length, section.points?.length, Boolean(section.callout)]))
@@ -180,13 +185,15 @@ test('every English text is a whole, finished text', async () => {
 })
 
 test('no English file holds Korean, not even in a comment', async () => {
-  const names = async (folder) => (await readdir(new URL(`../../src/notes/${folder}`, import.meta.url), { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).sort()
-  const [files, charts, koreanCharts] = await Promise.all(['en/', 'en/charts/', 'ko/charts/'].map(names))
+  // Without a note that has files of its own there is no folder of cards.
+  const names = async (folder) => (await readdir(new URL(`../../src/notes/${folder}`, import.meta.url), { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isFile()).map((entry) => entry.name).sort()
+  const [files, charts, koreanCharts, cards, koreanCards] = await Promise.all(['en/', 'en/charts/', 'ko/charts/', 'en/cards/', 'ko/cards/'].map(names))
   assert.deepEqual(files.filter((name) => name !== 'format.ts'), [...Object.values(NOTE_SLUGS), 'shared'].map((name) => `${name}.ts`).sort())
   // The words of the charts: one file for each note that has some, one for the list, one for its blocks and one for what they share.
   assert.deepEqual(charts, koreanCharts, 'the charts of a note are in one language only')
   for (const name of charts) assert.ok([...Object.values(NOTE_SLUGS), 'list', 'blocks', 'shared'].includes(name.replace(/\.ts$/, '')), name)
-  for (const name of [...files, ...charts.map((chart) => `charts/${chart}`)]) assert.doesNotMatch(await readRepoFile(`src/notes/en/${name}`), HANGUL, name)
+  assert.deepEqual(cards, koreanCards, 'the card of a note is in one language only')
+  for (const name of [...files, ...charts.map((chart) => `charts/${chart}`), ...cards.map((card) => `cards/${card}`)]) assert.doesNotMatch(await readRepoFile(`src/notes/en/${name}`), HANGUL, name)
 })
 
 test('English dates, durations and lists read as English', async () => {
@@ -200,10 +207,17 @@ test('English dates, durations and lists read as English', async () => {
 
 // ── Read side by side ──
 
-/** One mark for each pair of texts: a short fingerprint of the two as they were when somebody read them side by side. */
-const READ_PAIRS = 'scripts/__tests__/fixtures/notes-read-side-by-side.json'
-const HOW_TO_RENEW = `Read these texts next to each other, correct what differs, then renew the marks:
-READ_SIDE_BY_SIDE=1 node --test scripts/__tests__/notes-in-two-languages.test.mjs`
+/**
+ * One mark for each pair of texts: a short fingerprint of the two as they were
+ * when somebody read them side by side. One file for each note and one for what
+ * the pages share, so that two people at two notes never meet in one.
+ */
+const READ_PAIRS = 'scripts/__tests__/fixtures/notes-read'
+const HOW_TO_RENEW = (part) => `Read these texts next to each other, correct what differs, then renew the marks:
+READ_SIDE_BY_SIDE=${part} node --test scripts/__tests__/notes-in-two-languages.test.mjs`
+const PARTS = [...Object.keys(NOTE_SLUGS), 'pages']
+/** 'effort.sections.0.heading' belongs to the note of that name, and 'list.intro' to the pages. */
+const partOf = ({ place }) => (Object.hasOwn(NOTE_SLUGS, place.split('.')[0]) ? place.split('.')[0] : 'pages')
 
 const markOf = ({ korean, english }) => createHash('sha256').update(`${korean}\n${english}`).digest('hex').slice(0, 10)
 
@@ -216,15 +230,18 @@ const notRead = (pairs, marks) => ({
 test('every text has been read next to its twin since either of them changed', async () => {
   const pairs = allPairs(await loadNotes())
   assert.equal(new Set(pairs.map(({ place }) => place)).size, pairs.length, 'two texts share a place')
-  if (process.env.READ_SIDE_BY_SIDE) {
-    const marks = Object.fromEntries(pairs.map((pair) => [pair.place, markOf(pair)]))
-    await writeFile(new URL(`../../${READ_PAIRS}`, import.meta.url), `${JSON.stringify(marks, null, 1)}\n`)
+  const read = process.env.READ_SIDE_BY_SIDE
+  if (read) {
+    assert.ok(PARTS.includes(read), `READ_SIDE_BY_SIDE=${read}: one of ${PARTS.join(', ')}`)
+    const marks = Object.fromEntries(pairs.filter((pair) => partOf(pair) === read).map((pair) => [pair.place, markOf(pair)]))
+    await writeFile(new URL(`../../${READ_PAIRS}/${read}.json`, import.meta.url), `${JSON.stringify(marks, null, 1)}\n`)
   }
-  const marks = JSON.parse(await readRepoFile(READ_PAIRS))
-  assert.deepEqual(notRead(pairs, marks), { changed: [], gone: [] }, HOW_TO_RENEW)
+  const marksOf = async (part) => JSON.parse(await readRepoFile(`${READ_PAIRS}/${part}.json`))
+  for (const part of PARTS) assert.deepEqual(notRead(pairs.filter((pair) => partOf(pair) === part), await marksOf(part)), { changed: [], gone: [] }, HOW_TO_RENEW(part))
 
   // Teeth: what the rules above let through. Either text may be the one that changed.
-  const swapped = pairs.find(({ place }) => place === 'sandbox.sections.1.paragraphs.3')
+  const [own, marks] = [pairs.filter((pair) => partOf(pair) === 'sandbox'), await marksOf('sandbox')]
+  const swapped = own.find(({ place }) => place === 'sandbox.sections.1.paragraphs.3')
   assert.match(swapped.english, /exp008 has 168 and exp010 has 147/)
   for (const change of [
     { english: swapped.english.replace('168', '#').replace('147', '168').replace('#', '147') },
@@ -232,9 +249,9 @@ test('every text has been read next to its twin since either of them changed', a
   ]) {
     const changed = { ...swapped, ...change }
     assert.deepEqual(numberGaps(changed.korean, changed.english), NO_GAPS)
-    assert.deepEqual(notRead(pairs.map((pair) => (pair === swapped ? changed : pair)), marks), { changed: [changed], gone: [] })
+    assert.deepEqual(notRead(own.map((pair) => (pair === swapped ? changed : pair)), marks), { changed: [changed], gone: [] })
   }
-  assert.deepEqual(notRead(pairs.slice(1), marks), { changed: [], gone: [pairs[0].place] })
+  assert.deepEqual(notRead(own.slice(1), marks), { changed: [], gone: [own[0].place] })
 })
 
 // ── Nothing outside the text files ──

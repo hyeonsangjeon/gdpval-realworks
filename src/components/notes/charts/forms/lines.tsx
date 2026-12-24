@@ -163,7 +163,9 @@ export function lines(given: Shared & (Places | Amount)): ChartView {
             ))}
             {all.flatMap((line) => (line.labels ?? []).map((label, index) => {
               const [a, b] = line.points[index]
-              return <text key={line.name + a} x={px(across(a))} y={px(y(b) + (higher(line, index) ? -10 : 19))} textAnchor="middle" className={line.strong ? STRONG : TEXT}>{label}</text>
+              // A line that comes down steeply would run through a number over its end: the number then stands right of it.
+              const steep = higher(line, index) && index > 0 && y(b) - y(line.points[index - 1][1]) > across(a) - across(line.points[index - 1][0])
+              return <text key={line.name + a} x={px(across(a) + (steep ? 3 : 0))} y={px(y(b) + (higher(line, index) ? -10 : 19))} textAnchor={steep ? 'start' : 'middle'} className={line.strong ? STRONG : TEXT}>{label}</text>
             }))}
             {ended.map((line, index) => (
               <text key={line.name} textAnchor="middle" className={TEXT}>
