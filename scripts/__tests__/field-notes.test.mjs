@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 import ts from 'typescript'
 import { parse } from 'yaml'
 
-import { importSource, loadNotes, textIn } from './note-text.mjs'
+import { NOTE_SLUGS, importSource, loadNotes, textIn } from './note-text.mjs'
 
 const readSource = (path) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
 
@@ -775,8 +775,7 @@ test('every page says the same about how often exp026 was rerun', async () => {
   const { journalArticles, noteCards, experimentGroups, timelineEvents, report } = await loadProse()
   // Everything the page adds to the articles: one file per note, and one for what the pages share.
   const [successWords, ...otherWords] = await Promise.all([
-    'what-does-success-mean', 'when-more-prompt-is-less', '360-minute-experiment', 'honest-pipeline-lower-score',
-    'from-audio-to-multimodal-sandbox', 'why-build-a-sandbox', 'shared',
+    'what-does-success-mean', ...Object.values(NOTE_SLUGS).filter((slug) => slug !== 'what-does-success-mean'), 'shared',
   ].map((name) => readSource(`src/notes/ko/${name}.ts`)))
   const { retried_count: marked } = report('exp026').summary
   const texts = [
@@ -795,7 +794,7 @@ test('every page says the same about how often exp026 was rerun', async () => {
 })
 
 test('the shared words of the notes are true of the runs they describe', async () => {
-  const { journalTerms, journalArticles, report } = await loadProse()
+  const { journalTerms, report } = await loadProse()
   const { tasks } = JSON.parse(await readSource('batch-runner/experiments/execution_envelope/gdpval_task_catalog.json'))
   const withReferences = tasks.filter((task) => task.reference_file_extensions.length > 0)
   contains(journalTerms.gdpval.meaning, `공개된 과제는 ${tasks.length}개이고, ${new Set(tasks.map((task) => task.sector)).size}개 산업의 ${new Set(tasks.map((task) => task.occupation)).size}개 직업에서 나왔습니다`)
@@ -818,7 +817,8 @@ test('the shared words of the notes are true of the runs they describe', async (
   assert.ok(Object.entries(report('exp013').task_qa).some(([, score]) => score < 5))
 
   // Every entry is printed somewhere, so none can go stale unread.
-  const printed = new Set(journalArticles.flatMap((entry) => entry.background.terms))
+  const { wholeNote } = await loadNotes()
+  const printed = new Set(Object.keys(NOTE_SLUGS).flatMap((note) => wholeNote(note, 'ko').background.terms))
   assert.deepEqual([...printed].sort(), Object.keys(journalTerms).sort())
 })
 
@@ -900,7 +900,7 @@ test('the list page says what this is, what is here and where to start before an
   const firstScreen = list.slice(list.indexOf('<section'), list.indexOf('<main'))
   const intro = korean.list.intro({ notes: journalArticles.length, questions: experimentGroups.length, events: timelineEvents.length }).join('\n')
 
-  assert.match(firstScreen, /list\.intro\(\{ notes: articles\.length, questions: groups\.length, events: events\.length \}\)/)
+  assert.match(firstScreen, /list\.intro\(\{ notes: entries\.length, questions: groups\.length, events: events\.length \}\)/)
   assert.match(intro, /OpenAI가 GDPval이라는 이름으로 공개한 것입니다/)
   assert.match(intro, /모델이 파일을 만드는 코드를 써 주면, 우리가 그 코드를 돌려 결과 파일을 얻습니다/)
   // 220 is the public part of GDPval, not all of it, so the page may not call GDPval "220 tasks".

@@ -2,6 +2,7 @@ import { ArrowRight, ChartNoAxesColumn, ExternalLink, Table2 } from 'lucide-reac
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getExperimentHref, isExternalExperimentHref } from '../../../data/journalLinks'
+import { repositoryHref, type RepositoryId } from '../../../data/repositories'
 import type { ReadyChart } from '../../../notes/charts/define'
 import { chartText } from '../../../notes/charts/text'
 import { useNotes } from '../../../notes/NotesProvider'
@@ -127,12 +128,15 @@ function Numbers({ name, table, tall }: { name: string; table: TableView; tall: 
   )
 }
 
-/** Where a link would stand twice, it stands once: more than four reports are the index of all of them, more than two settings files are their folder, and what we wrote down ourselves is in one place. */
+/** Where a link would stand twice, it stands once: more than four reports are the index of all of them, more than two settings files are their folder, what we wrote down ourselves is in one folder if it is not a single file, and several folders of one other repository are that repository. */
 const shortened = (sources: readonly string[]) => {
   const kindOf = (source: string) => source.split(':')[0]
   const isMany = (kind: string, most: number) => sources.filter((source) => kindOf(source) === kind).length > most
-  const together = { report: isMany('report', 4) && 'all-reports', settings: isMany('settings', 2) && 'all-settings', note: 'our-notes', facts: 'our-notes' } as Record<string, string | false | undefined>
-  return [...new Set(sources.map((source) => together[kindOf(source)] || source))]
+  const own = sources.filter((source) => ['note', 'facts'].includes(kindOf(source))).length
+  const together = { report: isMany('report', 4) && 'all-reports', settings: isMany('settings', 2) && 'all-settings', note: 'our-notes', facts: own > 1 && 'our-notes' } as Record<string, string | false | undefined>
+  const repositoryOf = (source: string) => source.split('/')[0]
+  const isOneOfMany = (source: string) => kindOf(source) === 'records' && sources.some((other) => other !== source && repositoryOf(other) === repositoryOf(source))
+  return [...new Set(sources.map((source) => together[kindOf(source)] || (isOneOfMany(source) ? repositoryOf(source) : source)))]
 }
 
 const sourceClass = 'inline-flex items-center gap-1 underline decoration-dash-border-active underline-offset-4 hover:text-emerald-600 dark:hover:text-emerald-400'
@@ -153,9 +157,13 @@ function Source({ source }: { source: string }) {
     const grade = kind === 'second-grade' ? SECOND_GRADES[id as keyof typeof SECOND_GRADES] : HEADLINE_GRADES[id as keyof typeof HEADLINE_GRADES]
     return <Link to={`/grades/${encodeURIComponent(grade)}`} className={sourceClass}>{(kind === 'grade' ? text.grade : text.secondGrade)(id)} <ArrowRight className="h-3 w-3" aria-hidden="true" /></Link>
   }
+  if (kind === 'records') {
+    const [repository, ...folder] = id.split('/')
+    return <a href={repositoryHref(repository as RepositoryId, folder.join('/'))} target="_blank" rel="noopener noreferrer" className={sourceClass}>{text.recordsIn(repository)} <ExternalLink className="h-3 w-3" aria-hidden="true" /></a>
+  }
   const [label, path] = kind === 'settings' || kind === 'all-settings' ? [kind === 'settings' ? text.settings(id) : text.allSettings, 'tree/main/batch-runner/experiments']
     : kind === 'tasks' ? [text.taskList, 'blob/main/batch-runner/experiments/execution_envelope/gdpval_task_catalog.json']
       : kind === 'record' ? [text.records[id as keyof typeof RECORDS], `tree/main/batch-runner/docs/run_records/${RECORDS[id as keyof typeof RECORDS]}`]
-        : [text.ourNotes, 'tree/main/data/notes']
+        : [text.ourNotes, kind === 'facts' ? `blob/main/data/notes/charts/${id}.yaml` : 'tree/main/data/notes']
   return <a href={`${REPOSITORY}/${path}`} target="_blank" rel="noopener noreferrer" className={sourceClass}>{label} <ExternalLink className="h-3 w-3" aria-hidden="true" /></a>
 }

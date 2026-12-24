@@ -1,5 +1,5 @@
 import { max, sum } from 'd3-array'
-import { scaleLinear } from 'd3-scale'
+import { scaleLinear, scaleLog } from 'd3-scale'
 import { PHONE, paint, say, written, type ChartView, type Role, type State } from '../view'
 import { Labels, placeLabels, type Span } from './labels'
 import { Dot, isHollow, legendOf } from './looks'
@@ -23,11 +23,13 @@ import { Lines, STRONG, TICK, bandNames, spatially, textWidth, wrap, type MarkTe
  *           along it: between the bars and the field it would read as theirs.
  * labels    names beside dots. One name can belong to several dots that stand together.
  * arrows    from one dot, or the middle of several, to another.
+ * doubling  on an axis: each step is twice the one before. Its domain begins above 0, and it needs `ticks`.
+ * limit     an upright dashed line with a pale ground right of it: what a control moves. Nothing else changes its place.
  *
  * The table counts the dots in bands of x and y; `each` makes it one line for each dot.
  * For whole scores on both axes many dots would lie on each other: that is `countedPairs`, below.
  */
-export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf, taskName, mark, slots, bands = [], diagonal = false, edges, labels = [], arrows = [], each }: {
+export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf, taskName, mark, slots, bands = [], diagonal = false, edges, labels = [], arrows = [], limit, each }: {
   /** [task, x, y] */
   points: readonly (readonly number[])[]
   /** `bands`: the bounds between the lines of the table. */
@@ -48,6 +50,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
   edges?: number
   labels?: readonly { tasks: readonly number[]; name: string }[]
   arrows?: readonly { from: readonly number[]; to: readonly number[] }[]
+  limit?: number
   /** For few dots: a table with a line for each of them, in the order of `points`: its name, x, y and `cells`. */
   each?: { head: readonly string[]; cells: (task: number) => readonly (string | number | null)[] }
 }): ChartView {
@@ -80,8 +83,8 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       const barFoot = edge + (edge ? 3 : 0)
       const top = edge ? barFoot + 4 : upName.length * 14 + 12
       const foot = top + tall
-      const x = scaleLinear().domain([...across.domain]).range([left, right])
-      const y = scaleLinear().domain([...up.domain]).range([foot, top])
+      const x = (across.doubling ? scaleLog().base(2) : scaleLinear()).domain([...across.domain]).range([left, right])
+      const y = (up.doubling ? scaleLog().base(2) : scaleLinear()).domain([...up.domain]).range([foot, top])
 
       // Dots with both values the same are set side by side.
       const placed: { x: number; y: number; task: number; at: number; value: number }[] = []
@@ -109,19 +112,30 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
         return { x1, y1, x2, y2, angle }
       })
       const steps = flights.flatMap(({ x1, y1, x2, y2 }) => Array.from({ length: 13 }, (_, step): Span => { const [cx, cy] = [x1 + ((x2 - x1) * step) / 12, y1 + ((y2 - y1) * step) / 12]; return { x0: cx - 2.5, x1: cx + 2.5, y0: cy - 2.5, y1: cy + 2.5 } }))
-      const placedLabels = placeLabels(labels.map(({ tasks, name }) => ({ ...around(tasks), text: name, sides: ['right', 'left', 'above', 'below'] })), { boxes: [...dots.map((dot) => ({ x0: dot.x - r, x1: dot.x + r, y0: dot.y - r, y1: dot.y + r })), ...steps], left, right, top: top - 6, bottom: foot - 2 })
+      // The dashed line, so that no name lies on it.
+      const [low, high] = [Math.max(across.domain[0], up.domain[0]), Math.min(across.domain[1], up.domain[1])]
+      const slant = diagonal ? Array.from({ length: 61 }, (_, step): Span => { const at = low + ((high - low) * step) / 60; return { x0: x(at) - 3, x1: x(at) + 3, y0: y(at) - 3, y1: y(at) + 3 } }) : []
+      // A name beyond the dot next door would read as the name of that one.
+      const sidesOf = ({ x: cx, y: cy, r: wideness }: ReturnType<typeof around>, tasks: readonly number[]) => (['right', 'left', 'above', 'below'] as const).filter((side) => side === 'above' || side === 'below' || !dots.some((dot) => {
+        const beyond = (side === 'right' ? dot.x - cx : cx - dot.x) - wideness
+        return !tasks.includes(dot.task) && Math.abs(dot.y - cy) < r && beyond > 0 && beyond < 4 * r
+      }))
+      const placedLabels = placeLabels(labels.map(({ tasks, name }) => { const spot = around(tasks); return { ...spot, text: name, sides: sidesOf(spot, tasks) } }), { boxes: [...dots.map((dot) => ({ x0: dot.x - r, x1: dot.x + r, y0: dot.y - r, y1: dot.y + r })), ...steps, ...slant], left, right, top: top - 6, bottom: foot - 2 })
 
       const texts: TextLine[] = upName.map((text, index) => ({ x: left - room, y: 11 + index * 14, text, className: TICK }))
+      // In the corner the first name of the lower axis would touch the lowest one of the upright axis, if it is wide: then all the names under the field stand a little lower.
+      const placeOf = (at: number, name: string) => { const half = textWidth(name, TICK) / 2; return Math.max(half, Math.min(width - half, x(at))) }
+      const under = foot + (yNames.some(({ at }) => y(at) > foot - 6) && xNames.some(({ at, name }) => placeOf(at, name) - textWidth(name, TICK) / 2 < left - 4) ? 4 : 0)
       let last = -Infinity
       for (const { at, name } of xNames) {
         const half = textWidth(name, TICK) / 2
-        const place = Math.max(half, Math.min(width - half, x(at)))
+        const place = placeOf(at, name)
         if (place - half < last + 4) continue
         last = place + half
-        texts.push({ x: place, y: foot + 16, text: name, className: TICK, anchor: 'middle' })
+        texts.push({ x: place, y: under + 16, text: name, className: TICK, anchor: 'middle' })
       }
       const acrossName = wrap(across.name, right, TICK)
-      acrossName.forEach((text, index) => texts.push({ x: right, y: foot + 33 + index * 14, text, className: TICK, anchor: 'end' }))
+      acrossName.forEach((text, index) => texts.push({ x: right, y: under + 33 + index * 14, text, className: TICK, anchor: 'end' }))
 
       /** The small histograms: how many dots stand in each step of an axis. */
       const bars = edges ? ([across, up] as const).map((axis, index) => {
@@ -130,13 +144,14 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       }) : []
       const longest = max(bars.flat()) ?? 1
       return {
-        height: foot + 22 + acrossName.length * 14 + 4,
+        height: under + 22 + acrossName.length * 14 + 4,
         marks: dots.map((dot) => {
           const own = { x: written(dot.at), y: written(dot.value), task: taskName(dot.task), ...slots?.(dot.task, groupOf?.(dot.task) ?? 0) }
           return { x: dot.x, y: dot.y, r, row: -inBand(dot.value, bands.length ? bands : yNames.map(({ at }) => at)), value: say(mark.value, own), name: say(mark.name, own) }
         }),
         draw: () => (
           <>
+            {limit !== undefined && x(limit) < right && <rect x={x(limit)} y={top} width={right - x(limit)} height={foot - top} fill="var(--chart-same)" fillOpacity="0.65" />}
             {yNames.map(({ at, name }) => (
               <g key={at}>
                 <line x1={left} x2={right} y1={y(at)} y2={y(at)} className="stroke-dash-border" />
@@ -149,6 +164,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
                 {bars[1].map((count, step) => { const to = y(up.domain[0] + (step + 1) * edges); return count > 0 && <rect key={step} x={right + 5} y={to + 1} width={(count / longest) * edge} height={y(up.domain[0] + step * edges) - to - 2} rx="1" /> })}
               </g>
             )}
+            {limit !== undefined && <line x1={x(limit)} x2={x(limit)} y1={top} y2={foot} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />}
             {diagonal && <path d={`M${x(Math.max(across.domain[0], up.domain[0]))} ${y(Math.max(across.domain[0], up.domain[0]))}L${x(Math.min(across.domain[1], up.domain[1]))} ${y(Math.min(across.domain[1], up.domain[1]))}`} fill="none" strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />}
             {flights.map(({ x1, y1, x2, y2, angle }, index) => {
               const wing = (turn: number) => `${(x2 - 7 * Math.cos(angle + turn)).toFixed(1)} ${(y2 - 7 * Math.sin(angle + turn)).toFixed(1)}`
@@ -185,6 +201,7 @@ interface Axis {
   name: string
   /** The places the axis names. Left out: round numbers. */
   ticks?: readonly { at: number; name: string }[]
+  doubling?: boolean
 }
 
 /*

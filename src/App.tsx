@@ -4,9 +4,10 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import Dashboard from './pages/Dashboard'
 import ExperimentDetail from './pages/ExperimentDetail'
 import GradeDetail from './pages/GradeDetail'
+import { orReload } from './lib/reloadOnce'
 
-const Journal = lazy(() => import('./pages/Journal'))
-const JournalArticle = lazy(() => import('./pages/JournalArticle'))
+const Journal = lazy(() => orReload(import('./pages/Journal')))
+const JournalArticle = lazy(() => orReload(import('./pages/JournalArticle')))
 
 function LegacyJournalRedirect() {
   const { slug } = useParams()

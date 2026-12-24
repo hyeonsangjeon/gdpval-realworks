@@ -1,0 +1,121 @@
+# What the charts and the text of the note about running a small model on a rented GPU use.
+# scripts/note-charts/extracts/is-your-own-gpu-cheaper.mjs makes every value again from the records.
+# Paths are below quantization/results/kormedmcqa_midm/ in that repository. The exam questions are KorMedMCQA,
+# CC BY-NC 2.0: only totals stand here, no question, no right option and no question id.
+from: ["tune-shrink-serve@afe44ec63f2b1de0d8d93ecf2d2e6a5c97628f23"]
+
+# Public list prices in dollars. The GPU is one H100 NVL (Standard_NC40ads_H100_v5, Linux, West US 2), and the spot
+# price is for a machine that can be taken back at any time. The APIs are Global Standard, East US 2.
+# prices_usd_per_hour in eval_vllm_A_bf16_seed42_h100.json and price_source in managed/eval_managed_*.json
+price: {gpu_hour: 6.98, gpu_hour_spot: 3.537, apis_read_on: "2026-11-12"}
+
+# The server, 2026-11-14: 256 questions from 2021 for each line, none of them sent before, so many at a time. All were answered.
+# reused: the server kept its work on the text that every question begins with (prefix caching).
+# Seconds until the first word and until the whole answer: the middle one of 256, and the time within which 99 of 100 came.
+# in_time: first word within 1 s and whole answer within 2 s, of 256.
+# results[] in online_A_bf16_mcqa_cache{off,on}_seed42_h100.json and online_B_int4_ptq_mcqa_cache{off,on}_seed42_h100.json
+served:
+  questions: 256
+  original_not_reused:
+    - {at_once: 1, per_second: 14.1227, first_word_s: 0.0618, first_word_99_s: 0.0727, whole_s: 0.0703, whole_99_s: 0.0812, in_time: 256}
+    - {at_once: 8, per_second: 26.2562, first_word_s: 0.2698, first_word_99_s: 0.4689, whole_s: 0.2875, whole_99_s: 0.485, in_time: 256}
+    - {at_once: 32, per_second: 26.2754, first_word_s: 1.0397, first_word_99_s: 1.8137, whole_s: 1.1174, whole_99_s: 2.0557, in_time: 120}
+    - {at_once: 64, per_second: 25.8845, first_word_s: 2.0704, first_word_99_s: 3.5781, whole_s: 2.2406, whole_99_s: 3.7224, in_time: 1}
+  original_reused:
+    - {at_once: 1, per_second: 21.25, first_word_s: 0.0369, first_word_99_s: 0.0478, whole_s: 0.045, whole_99_s: 0.0557, in_time: 256}
+    - {at_once: 8, per_second: 39.2591, first_word_s: 0.1982, first_word_99_s: 0.2981, whole_s: 0.207, whole_99_s: 0.3168, in_time: 256}
+    - {at_once: 32, per_second: 33.2181, first_word_s: 0.9503, first_word_99_s: 1.092, whole_s: 0.9666, whole_99_s: 1.0993, in_time: 172}
+    - {at_once: 64, per_second: 32.7681, first_word_s: 1.8177, first_word_99_s: 2.5413, whole_s: 1.8373, whole_99_s: 2.5616, in_time: 0}
+  compressed_not_reused:
+    - {at_once: 1, per_second: 1.7847, first_word_s: 0.5421, first_word_99_s: 0.7354, whole_s: 0.5463, whole_99_s: 0.7395, in_time: 256}
+    - {at_once: 8, per_second: 1.9067, first_word_s: 4.1507, first_word_99_s: 4.4849, whole_s: 4.1769, whole_99_s: 4.4997, in_time: 1}
+    - {at_once: 32, per_second: 1.8909, first_word_s: 14.349, first_word_99_s: 18.3425, whole_s: 16.7717, whole_99_s: 23.3234, in_time: 0}
+    - {at_once: 64, per_second: 1.8957, first_word_s: 26.1744, first_word_99_s: 34.8396, whole_s: 32.7154, whole_99_s: 41.3844, in_time: 0}
+  compressed_reused:
+    - {at_once: 1, per_second: 7.594, first_word_s: 0.1095, first_word_99_s: 0.3019, whole_s: 0.114, whole_99_s: 0.3061, in_time: 256}
+    - {at_once: 8, per_second: 10.9545, first_word_s: 0.724, first_word_99_s: 0.9857, whole_s: 0.7332, whole_99_s: 0.9948, in_time: 256}
+    - {at_once: 32, per_second: 10.3583, first_word_s: 2.8049, first_word_99_s: 4.3285, whole_s: 3.1557, whole_99_s: 4.3495, in_time: 15}
+    - {at_once: 64, per_second: 11.0967, first_word_s: 5.5415, first_word_99_s: 7.0524, whole_s: 6.0245, whole_99_s: 7.2842, in_time: 3}
+
+# All 3,009 questions from 2022 to 2024 handed to the model in one call, without a server. Loading is not in the seconds.
+# The ten timings are of models of the original size, whatever their training: eval_vllm_A_bf16, unsloth_A/eval_vllm_A_bf16,
+# eval_vllm_base, three of steps_rerun/4_eval_*_test.json, and four lines of qat_control/eval_printouts.txt.
+at_once: {questions: 3009, original_seconds: 17.27, original_loading_seconds: 22, compressed_seconds: 266.21,
+  every_timing_of_the_original_size: [17.27, 17.42, 17.39, 17.7, 17.8, 18, 17.51, 17.56, 17.59, 17.59]}
+
+# Answers of exactly 128 tokens, 2026-11-11. First without a server: seconds until so many answers were all complete.
+# Then through the server: answers a second at so many questions at a time.
+# sweep[] in bench_*_seed42_h100.json, results[] in online_*_decode128_cacheon_seed42_h100.json
+long_answers:
+  together: [1, 4, 16, 32, 64, 128, 256]
+  original_seconds: [1.107, 1.134, 1.24, 1.416, 1.742, 2.751, 4.285]
+  compressed_seconds: [0.923, 0.93, 3.065, 5.394, 9.819, 22.482, 38.802]
+  served_at_once: [1, 8, 32, 64]
+  original_per_second: [0.9055, 6.6742, 19.0004, 27.6646]
+  compressed_per_second: [1.4054, 5.6476, 7.6087, 8.0113]
+
+# Milliseconds until the first word.
+first_word:
+  # One question at a time, the middle one of 256. Stored: nothing; the shared beginning; the whole question. The third value
+  # is from the run with long answers of 2026-11-11, whose 256 questions had been sent just before.
+  original: [61.8, 36.9, 37.1]
+  compressed: [542.1, 109.5, 42.6]
+  # Whole question stored and no server in between, 24 calls, original size and compressed copy (bench_*).
+  without_a_server: [14, 15.2]
+  # Whole question stored, 1, 8, 32 and 64 at a time: the middle one of 256, and the time within which 99 of 100 came.
+  middle_original_ms: [37.1, 61.9, 196.4, 564.1]
+  slowest_in_100_original_ms: [38.1, 240.2, 920.1, 1885.4]
+  middle_compressed_ms: [42.6, 67.6, 150.6, 336.2]
+  slowest_in_100_compressed_ms: [44.1, 236.4, 905, 1758.8]
+  # prompt_shared_prefix.json
+  shared_tokens: 530
+  tokens_of_a_question: 653.3
+
+# artifact_sizes.json
+size_gib: {original: 21.51, compressed: 7.2}
+
+# Right answers of 3,009, counted once for each model in the run with everything at once.
+# compressed_pairs: only the original size right, only the compressed copy right.
+# compressed_and_trained: the other compressed copy, trained further for it (eval_vllm_C_int4_qat). The note is about the first.
+# training_seconds: the extra training of our model on the same kind of GPU (A_train_seed42.json).
+right: {original: 2176, before_the_training: 1904, before_the_training_seconds: 17.39, compressed: 2090, compressed_pairs: [198, 112], compressed_and_trained: 2097, training_seconds: 1457.6}
+
+# 2026-11-12, once for each model, default settings, at most 2,048 tokens for an answer.
+# dollars: for 1,000 questions, tokens used x list price. low, high: 95% range of the right answers.
+# only_ours, only_api: right in one of the two. refused: sent back by the content check and counted as wrong.
+# cut: the limit was used up and there is no answer. in_2_s: answers that took no more than 2 seconds, as our program saw it, with the
+# way over the network included (latency_s). items[] in managed/eval_managed_*.json
+apis:
+  - {model: gpt-6-astra, dollars: 3.0851, right: 2960, low: 2944, high: 2972, only_ours: 26, only_api: 810, refused: 8, cut: 0, in_2_s: 310}
+  - {model: gpt-6.1-sol, dollars: 0.6622, right: 2958, low: 2942, high: 2970, only_ours: 24, only_api: 806, refused: 8, cut: 0, in_2_s: 220}
+  - {model: gpt-5.6-sol, dollars: 1.6257, right: 2933, low: 2914, high: 2948, only_ours: 35, only_api: 792, refused: 8, cut: 2, in_2_s: 76}
+  - {model: gpt-6-luna, dollars: 0.0836, right: 2887, low: 2864, high: 2907, only_ours: 50, only_api: 761, refused: 8, cut: 13, in_2_s: 240}
+  - {model: gpt-5.4, dollars: 0.5712, right: 2769, low: 2738, high: 2797, only_ours: 80, only_api: 673, refused: 8, cut: 0, in_2_s: 2659}
+  - {model: deepseek-v4-1-flash, dollars: 0.0685, right: 2559, low: 2519, high: 2596, only_ours: 160, only_api: 543, refused: 7, cut: 0, in_2_s: 1980}
+  - {model: gpt-5.4-mini, dollars: 0.1718, right: 2540, low: 2500, high: 2578, only_ours: 162, only_api: 526, refused: 8, cut: 0, in_2_s: 2732}
+  - {model: gpt-oss-120b, dollars: 0.218, right: 2535, low: 2495, high: 2573, only_ours: 205, only_api: 564, refused: 10, cut: 13, in_2_s: 1940}
+  - {model: llama-4-maverick, dollars: 0.0509, right: 2452, low: 2409, high: 2493, only_ours: 206, only_api: 482, refused: 7, cut: 0, in_2_s: 2589}
+  - {model: mistral-medium-3-5, dollars: 0.3276, right: 2286, low: 2239, high: 2331, only_ours: 283, only_api: 393, refused: 7, cut: 0, in_2_s: 2586}
+  - {model: gpt-5.4-nano, dollars: 0.0459, right: 1953, low: 1901, high: 2004, only_ours: 514, only_api: 291, refused: 8, cut: 0, in_2_s: 2703}
+refused_questions: {different: 11, by_every_api: 7, right_in_our_model: 11}
+
+# How many questions were under way at a time, by model. concurrency in managed/eval_managed_*.json
+apis_at_once: {least: 12, most: 32}
+
+# 1,059 questions from 2021, each way of training against the present model (seed 42, two rounds, trained with Unsloth).
+# lost: right before, wrong now. won: the other way round. Both at the end of the training, and p by the exact test of McNemar.
+# picked: [lost, won] at the best moment of the training, by the rule set for it, which is what we decided on.
+# sweep/summary_dev.json names the files, whose items were counted again.
+recipes:
+  questions: 1059
+  present_right: 746
+  bar: {points: 2, p: 0.05, questions: 22}
+  scores_looked_at: 31
+  rows:
+    - {change: seed, lost: 47, won: 61, p: 0.21, picked: [58, 74]}
+    - {change: four-rounds, lost: 59, won: 61, p: 0.93, picked: [61, 63]}
+    - {change: options-shuffled, lost: 64, won: 74, p: 0.44, picked: [50, 62]}
+    - {change: smaller-steps, lost: 47, won: 61, p: 0.21, picked: [47, 61]}
+    - {change: larger-steps, lost: 83, won: 72, p: 0.42, picked: [99, 83]}
+    - {change: smaller-exams-more-often, lost: 74, won: 67, p: 0.61, picked: [61, 57]}
+    - {change: own-explanations, lost: 50, won: 62, p: 0.3, picked: [50, 62]}

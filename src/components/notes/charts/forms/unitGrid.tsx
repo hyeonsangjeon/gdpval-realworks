@@ -74,7 +74,8 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns = 5
         const beside = !phone && nameRoom < width * 0.36
         const room = beside ? width - nameRoom - endRoom : width
         const pitch = Math.min(room / across, 24)
-        let y = bottom
+        // The name of the first line stands at the middle of its squares: with small squares it needs room above them.
+        let y = bottom + (beside ? Math.max(0, 9 - pitch / 2) : 0)
         grids.forEach((grid, g) => {
           const down = Math.ceil(grid.cells.length / across)
           const head = beside ? { height: 0, lines: [] } : headOf(grid.name, ends[g], room, STRONG, 18)

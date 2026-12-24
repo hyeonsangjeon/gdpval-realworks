@@ -19,6 +19,7 @@ export const chart: Wording<typeof korean.chart> = {
   settings: (experiment) => `${experiment} settings file`,
   allSettings: 'settings files of the experiments',
   ourNotes: 'our data file for this note',
+  recordsIn: (repository) => `records in ${repository}`,
   records: { 'september-errors': 'error record of the September experiment', 'listening-test': 'record of the listening test' },
   keys: 'Drawing. Use the arrow keys to go through it one by one.',
   tapForJob: 'Tap a cell to see whose task it is.',

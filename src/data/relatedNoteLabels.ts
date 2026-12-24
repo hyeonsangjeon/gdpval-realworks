@@ -21,6 +21,11 @@ const relatedNoteTitles: Record<keyof typeof journalCatalog, string> = {
   'from-audio-to-multimodal-sandbox': 'When the AI could not hear the audio files',
   'what-does-success-mean': 'Does a 90.9% success rate mean the work got done?',
   'why-build-a-sandbox': 'Why we built our own workspace for the AI',
+  'how-far-to-trust-an-ai-grade': 'How far can you trust a grade from an AI?',
+  'what-the-checker-saw': 'The AI gave full marks. How much had it seen?',
+  'does-more-thinking-help': 'Is it worth paying an AI to think longer?',
+  'when-an-ai-never-finishes': 'The cost of AI jobs that never finish',
+  'is-your-own-gpu-cheaper': 'Is it cheaper to run a small model yourself?',
 }
 
 /** The English title for a catalog slug. An unknown slug shows as the slug, never as the Korean title. */

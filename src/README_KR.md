@@ -110,9 +110,10 @@ src/
 │   └── tooltipTexts.ts            # UI 툴팁 텍스트
 ├── notes/
 │   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
-│   ├── text.ts                    # 글에 나오는 모든 말을 언어별로 모은 곳
+│   ├── text.ts                    # 페이지에 나오는 말과 목록에 필요한 글 정보를 언어별로 모은 곳
+│   ├── pages/                     # 글 페이지를 열 때 가져오는 것. 그 글의 차트와, 따로 파일이 있는 글이면 본문
 │   ├── charts/                    # 글에 들어가는 차트의 자리와 그리는 방법. 숫자는 scripts/note-charts/에서 만듦
-│   ├── ko/                        # 한국어. 글 본문은 data/journal.ts
+│   ├── ko/                        # 한국어. 처음 여섯 글의 본문은 data/journal.ts, 그 뒤의 글은 여기에 파일 하나씩, 목록의 카드는 cards/
 │   └── en/                        # 영어. 한국어에서 타입을 받아 빠진 문장은 컴파일되지 않음
 └── utils/
 ```

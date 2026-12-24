@@ -17,17 +17,11 @@ import NoteChart from '../components/notes/charts/NoteChart'
 import RunBlocks from '../components/notes/charts/RunBlocks'
 import { ChartPatterns } from '../components/notes/charts/forms'
 import { useTheme } from '../contexts/ThemeContext'
-import type { ExperimentGroup, JournalLens, NoteSlug, TimelineEvent } from '../data/journal'
+import type { ExperimentGroup, TimelineEvent } from '../data/journal'
+import { NOTE_TOPICS } from '../data/journalLinks'
 import { chartsIn, type ListPlace } from '../notes/charts/define'
 import listCharts from '../notes/charts/list'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
-
-const lensStyles: Record<JournalLens, string> = {
-  experiment: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
-  engineering: 'text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/20',
-  task: 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/20',
-  domain: 'text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/20',
-}
 
 const stateMeta: Record<ExperimentGroup['state'], { icon: typeof CheckCircle2; className: string }> = {
   finding: { icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
@@ -59,9 +53,9 @@ function NoteList() {
   const [searchParams] = useSearchParams()
   const { isDark, toggle: toggleTheme } = useTheme()
   const { language, text, linkTo } = useNotes()
-  const { page, list, articles, groups, events } = text
+  const { page, list, entries, groups, events } = text
   const view = searchParams.get('view') === 'timeline' ? 'timeline' : 'questions'
-  const startHere = articles.find((article) => article.featured) ?? articles[0]
+  const startHere = entries.find((entry) => entry.featured) ?? entries[0]
   useNoteTitle(list.tagline)
 
   const changeView = (next: 'questions' | 'timeline') => {
@@ -70,7 +64,7 @@ function NoteList() {
 
   return (
     <div lang={language} className="min-h-screen bg-dash-page text-dash-text font-journal-sans">
-      <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-40 print:static">
         {/* On a phone the switch goes under the tagline, where there is room for it. */}
         <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-3 grid grid-cols-[auto_auto_1fr_auto] sm:grid-cols-[auto_auto_1fr_auto_auto] items-center gap-x-3">
           <button
@@ -107,7 +101,7 @@ function NoteList() {
               {list.heading}
             </h2>
             <div className="max-w-[700px] space-y-3 text-[15px]/[1.8] md:text-[17px]/[1.8] text-pretty break-keep text-dash-text-secondary">
-              {list.intro({ notes: articles.length, questions: groups.length, events: events.length }).map((paragraph, index) => (
+              {list.intro({ notes: entries.length, questions: groups.length, events: events.length }).map((paragraph, index) => (
                 <p key={index}>{paragraph}</p>
               ))}
             </div>
@@ -151,38 +145,40 @@ function NoteList() {
           <div className="space-y-16 md:space-y-20">
             <section>
               <div className="mb-7">
-                <p className="text-[11px] text-dash-text-muted mb-2">{list.noteCount(articles.length)}</p>
+                <p className="text-[11px] text-dash-text-muted mb-2">{list.noteCount(entries.length)}</p>
                 <h3 className="font-journal-serif text-xl md:text-2xl text-pretty break-keep text-dash-heading">{list.notesHeading}</h3>
               </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-                {articles.map((article) => {
-                  const card = text.cards[article.slug as NoteSlug]
-                  return (
-                    <Link
-                      key={article.slug}
-                      to={linkTo(`/notes/${article.slug}`)}
-                      className="group flex flex-col bg-dash-card border border-dash-border rounded-lg p-5 md:p-6 hover:border-dash-border-active hover:bg-dash-card-hover transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-3 mb-4">
-                        <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium whitespace-nowrap ${lensStyles[article.lens]}`}>
-                          {text.lensLabels[article.lens]}
-                        </span>
-                        <span className="text-[11px] text-right break-keep text-dash-text-muted">{article.period}</span>
-                      </div>
-                      <h4 className="font-journal-serif text-[20px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-3">
-                        <KeepTogether>{article.title}</KeepTogether>
-                      </h4>
-                      <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{card.answer}</KeepTogether></p>
-                      <p className="mt-3 text-[12px]/[1.7] text-pretty break-keep text-dash-text-muted">
-                        <span className="block font-semibold">{list.keepInMind}</span>
-                        <KeepTogether>{card.limit}</KeepTogether>
-                      </p>
-                      <div className="mt-auto pt-5 flex items-center justify-end text-[11px] text-dash-text-muted">
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">{page.readingTime(article.readingMinutes)} <ArrowRight className="w-3 h-3" /></span>
-                      </div>
-                    </Link>
-                  )
-                })}
+              <div className="space-y-12 md:space-y-14">
+                {NOTE_TOPICS.filter((topic) => entries.some((entry) => entry.topic === topic)).map((topic) => (
+                  <section key={topic} aria-labelledby={`notes-${topic}`} className="grid gap-5 lg:grid-cols-[230px_1fr] lg:gap-10">
+                    <div className="border-t border-dash-border-active pt-4">
+                      <h4 id={`notes-${topic}`} className="font-journal-serif text-[18px] md:text-[20px] leading-[1.4] text-pretty break-keep text-dash-heading">{list.topics[topic].name}</h4>
+                      <p className="mt-2 text-[12px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{list.topics[topic].about}</KeepTogether></p>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-4 md:gap-5">
+                      {entries.filter((entry) => entry.topic === topic).map((entry) => (
+                        <Link
+                          key={entry.slug}
+                          to={linkTo(`/notes/${entry.slug}`)}
+                          className="group flex flex-col bg-dash-card border border-dash-border rounded-lg p-5 md:p-6 hover:border-dash-border-active hover:bg-dash-card-hover transition-colors"
+                        >
+                          <h5 className="font-journal-serif text-[19px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-3">
+                            <KeepTogether>{entry.title}</KeepTogether>
+                          </h5>
+                          <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{entry.answer}</KeepTogether></p>
+                          <p className="mt-3 text-[12px]/[1.7] text-pretty break-keep text-dash-text-muted">
+                            <span className="block font-semibold">{list.keepInMind}</span>
+                            <KeepTogether>{entry.limit}</KeepTogether>
+                          </p>
+                          <div className="mt-auto pt-5 flex items-center justify-between gap-3 text-[11px] text-dash-text-muted">
+                            <span className="break-keep">{entry.period}</span>
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap">{page.readingTime(entry.readingMinutes)} <ArrowRight className="w-3 h-3" /></span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             </section>
 
@@ -284,7 +280,7 @@ function NoteList() {
                       // One link a line: side by side, two titles read as one sentence.
                       <div className="mt-2.5 flex flex-col items-start gap-1.5">
                         {event.articleSlugs.map((slug) => {
-                          const article = articles.find((item) => item.slug === slug)
+                          const article = entries.find((item) => item.slug === slug)
                           return article ? (
                             <Link
                               key={slug}

@@ -1,5 +1,5 @@
 import { max, sum } from 'd3-array'
-import { PHONE, paint, say, written, type ChartView, type State } from '../view'
+import { PHONE, paint, say, written, type ChartView, type Look, type State } from '../view'
 import { Boxes, type Box } from './looks'
 import { LARGE, Lines, STRONG, TEXT, boxPath, px, spatially, textWidth, widestWord, wrap, type MarkText, type Part, type TextLine } from './parts'
 
@@ -20,6 +20,8 @@ import { LARGE, Lines, STRONG, TEXT, boxPath, px, spatially, textWidth, widestWo
  * A group of one cause needs no sum of its own, so its row has no number. On a
  * wide screen the names and numbers stand beside the squares, on a phone above
  * them. With one square in hand the other squares of the same task are framed.
+ * An item may have a `look` of its own, such as a frame around those that lost
+ * points; the legend for it is the chart's to give.
  */
 
 /** A short text that a table may not break: a date, five numbers. */
@@ -35,7 +37,7 @@ export function causeRows({ groups, taskName, mark, table }: {
   groups: readonly {
     name: string
     state: Part & State
-    rows: readonly { name: string; items: readonly { task: number; slots?: Readonly<Record<string, string | number>> }[] }[]
+    rows: readonly { name: string; items: readonly { task: number; look?: Look; slots?: Readonly<Record<string, string | number>> }[] }[]
   }[]
   taskName: (task: number) => string
   /** {cause}: the name of the row, {group} {task}, and what the item's own `slots` give */
@@ -98,7 +100,7 @@ export function causeRows({ groups, taskName, mark, table }: {
             {strips.map((strip, g) => <path key={g} d={boxPath(0, px(strip.y), STRIP, px(strip.h))} fill={paint(groups[g].state.role)} />)}
             {rows.map(({ g, count }, row) => (
               <g key={row} data-count={count}>
-                <Boxes state={groups[g].state} boxes={squares.filter((square) => square.row === row).map((square) => square.box)} />
+                {[...new Set(rows[row].items.map((item) => item.look))].map((look) => <Boxes key={look ?? 'own'} state={look ? { ...groups[g].state, look } : groups[g].state} boxes={squares.filter((square) => square.row === row && rows[row].items[square.item].look === look).map((square) => square.box)} />)}
               </g>
             ))}
             <Lines lines={texts} />

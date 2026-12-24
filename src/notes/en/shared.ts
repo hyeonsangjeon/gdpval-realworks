@@ -1,7 +1,7 @@
-import type { ExperimentGroupId, JournalTermKey, NoteSlug, TimelineEventId } from '../../data/journal'
+import type { ExperimentGroupId, JournalSlug, JournalTermKey, TimelineEventId } from '../../data/journal'
 import type { Wording } from '../wording'
 import type * as korean from '../ko/shared'
-import { listed } from './format'
+import { listed, monthAndYear } from './format'
 
 /**
  * What the pages share, the list at `/notes` and its timeline, in English.
@@ -26,10 +26,18 @@ export const page: Wording<typeof korean.page> = {
   dates: (written, rewritten) => `Written ${written}${rewritten ? ` · rewritten ${rewritten}` : ''}`,
   readingTime: (minutes) => `${minutes} min read`,
   experimentCount: (count) => `${count} ${count === 1 ? 'experiment' : 'experiments'}`,
+  repositoryCount: (count) => `Records in ${count} other public ${count === 1 ? 'repository' : 'repositories'}`,
+  origin: "This note grew out of the author's writing for the Korean magazine ITDaily. The text is new, and the numbers were counted again from the records.",
+  quoted: (title) => `“${title}”`,
+  issue: (month) => `${monthAndYear(month)} issue`,
 
   beforeYouRead: 'Before you read',
   inShort: 'In short',
   experimentsHeading: 'Related experiments',
+  recordsHeading: 'Where the records are',
+  loading: 'Loading the note.',
+  notLoaded: 'The note could not be loaded. Please reload the page.',
+  chartsNotLoaded: 'The charts could not be loaded, so this is the text without them. Reload the page to try again.',
   sources: 'Sources',
   readNext: 'Read next',
   read: 'Read',
@@ -79,6 +87,11 @@ export const list: Wording<typeof korean.list> = {
 
   noteCount: (count) => `${count} notes`,
   notesHeading: 'One topic at a time, in detail',
+  topics: {
+    work: { name: 'Giving AI the work', about: 'What changed when we changed the instructions, the time limit, the sound or the place where the code runs.' },
+    trust: { name: 'Can the results be trusted?', about: 'What a recorded success, a self-check or a grade from an AI was really based on.' },
+    cost: { name: 'What does it cost?', about: 'What the cost of giving work to an AI depends on. Mostly separate experiments, with short questions, computer tasks and questions from licensing exams for health professions. The amounts are what was used times the public list price, not what an invoice says.' },
+  },
   keepInMind: 'Keep in mind',
 
   questionCount: (count) => `${count} questions`,
@@ -143,7 +156,7 @@ export const terms: Record<JournalTermKey, { term: string; meaning: string }> = 
   },
 }
 
-export const cards: Record<NoteSlug, { answer: string; limit: string }> = {
+export const cards: Record<JournalSlug, { answer: string; limit: string }> = {
   'when-more-prompt-is-less': {
     answer: 'When we added the long instructions (the prompt) from the GDPval paper, the number of failed tasks rose from 9 to 20.',
     limit: "The results made with the long instructions have not been graded separately, so we don't know whether they were any better.",

@@ -16,6 +16,10 @@ import { HALO, STRONG, TEXT, TICK, Words, px, textWidth, wrap, type MarkText, ty
  *
  * - An end of role 'none', or with `look: 'outline'`, is a ring: the older or the
  *   merely recorded value.
+ * - `third`: one more value on the same line, as a diamond, such as what a person
+ *   said about the same thing. Then no numbers stand beside the marks, where they
+ *   would meet: the axis, the box and the table have them.
+ * - `groups`: a heading over so many rows, one group after the other.
  * - `between`: what the line from one dot to the other stands for, where that is
  *   a thing of its own. It gets the colour of its role and a key in the legend.
  * - The two values stand at the outer sides of their dots. `difference` prints
@@ -28,17 +32,19 @@ import { HALO, STRONG, TEXT, TICK, Words, px, textWidth, wrap, type MarkText, ty
  * - For a pair of values in each of many runs, upright and by date, use overTime.
  * - Table: name, (note, if a row has one), from, to, (difference).
  */
-export function dumbbell({ rows, from, to, between, domain, unit, difference = false, highlight, axis, mark, tableHead }: {
-  rows: readonly { name: string; note?: string; from: number; to: number; strong?: boolean }[]
+export function dumbbell({ rows, from, to, third, groups, between, domain, unit, difference = false, highlight, axis, mark, tableHead }: {
+  rows: readonly { name: string; note?: string; from: number; to: number; third?: number; strong?: boolean }[]
   from: Part
   to: Part
+  third?: Part
+  groups?: readonly { name: string; rows: number }[]
   between?: Part
   domain: readonly number[]
   unit: string
   difference?: boolean | string
   highlight?: number
   axis?: { ticks: readonly number[]; name?: string }
-  /** {row} {note} {from} {to} {difference} */
+  /** {row} {note} {from} {to} {third} {difference} */
   mark: MarkText
   tableHead: readonly string[]
 }): ChartView {
@@ -47,8 +53,8 @@ export function dumbbell({ rows, from, to, between, domain, unit, difference = f
   const changed = (row: { from: number; to: number }) => `${change(row.to - row.from, digits)}${unit}`
   const noted = rows.some((row) => row.note)
   return {
-    legend: [...legendOf([from, to], 'dot'), ...(between ? legendOf([between], 'line') : [])],
-    table: { head: tableHead, rows: rows.map((row) => [row.name, ...(noted ? [row.note ?? ''] : []), print(row.from), print(row.to), ...(difference ? [changed(row)] : [])]) },
+    legend: [...legendOf([from, to], 'dot'), ...(third ? legendOf([third], 'diamond') : []), ...(between ? legendOf([between], 'line') : [])],
+    table: { head: tableHead, rows: rows.map((row) => [row.name, ...(noted ? [row.note ?? ''] : []), print(row.from), print(row.to), ...(third ? [row.third === undefined ? null : print(row.third)] : []), ...(difference ? [changed(row)] : [])]) },
     layout: (width) => {
       const phone = width < PHONE
       const nameWidth = max(rows, (row) => textWidth(row.name, row.strong || highlight !== undefined ? STRONG : TEXT)) ?? 0
@@ -66,9 +72,12 @@ export function dumbbell({ rows, from, to, between, domain, unit, difference = f
       const differenceHead = typeof difference === 'string' ? wrap(difference, Math.max(right + 40, 80), TICK, true) : []
       const top = differenceHead.length * 13 + (differenceHead.length ? 6 : 2)
       const x = scaleLinear().domain([...domain]).range([left + air, width - right - air - pad])
-      const y = (index: number) => top + index * pitch + (over ? nameTall + 11 : pitch / 2)
-      const foot = top + rows.length * pitch
-      const slotsOf = (row: typeof rows[number]) => ({ row: row.name, note: row.note ?? '', from: print(row.from), to: print(row.to), difference: changed(row) })
+      // A heading takes 20 px over its rows, and 8 more part it from the group before.
+      const starts = (groups ?? []).map((_, g) => (groups ?? []).slice(0, g).reduce((all, group) => all + group.rows, 0))
+      const pushed = (index: number) => starts.filter((start) => start <= index).length * 28 - (starts.length ? 8 : 0)
+      const y = (index: number) => top + pushed(index) + index * pitch + (over ? nameTall + 11 : pitch / 2)
+      const foot = top + (rows.length ? pushed(rows.length - 1) : 0) + rows.length * pitch
+      const slotsOf = (row: typeof rows[number]) => ({ row: row.name, note: row.note ?? '', from: print(row.from), to: print(row.to), third: row.third === undefined ? '–' : print(row.third), difference: changed(row) })
       const axisName = axis?.name ? wrap(axis.name, width, TICK) : []
       const axisLines = axis ? 1 + axisName.length : 0
       return {
@@ -79,13 +88,16 @@ export function dumbbell({ rows, from, to, between, domain, unit, difference = f
         draw: () => (
           <>
             <g data-back>
-              {highlight !== undefined && rows[highlight] && <rect x={0} y={px(top + highlight * pitch + (over ? 0 : 1))} width={width} height={pitch - 2} rx="4" className="fill-dash-card-active" />}
+              {highlight !== undefined && rows[highlight] && <rect x={0} y={px(top + pushed(highlight) + highlight * pitch + (over ? 0 : 1))} width={width} height={pitch - 2} rx="4" className="fill-dash-card-active" />}
               {axis?.ticks.map((tick) => <line key={tick} x1={px(x(tick))} x2={px(x(tick))} y1={top} y2={px(foot)} className="stroke-dash-border" />)}
             </g>
+            {groups?.map((group, g) => <text key={g} x={pad} y={px(top + pushed(starts[g]) + starts[g] * pitch - 8)} className={STRONG}>{group.name}</text>)}
             {differenceHead.length > 0 && <Words x={width - pad} y={11} anchor="end" words={differenceHead} pitch={13} className={TICK} />}
             {rows.map((row, index) => {
               const ends = [{ value: row.from, part: from }, { value: row.to, part: to }]
               const [low, high] = [...ends].sort((a, b) => a.value - b.value)
+              // On the value of a dot the diamond would hide it, so it goes round the dot, or round the ring where all three are the same.
+              const frame = row.third === row.from || row.third === row.to ? (low.value === high.value ? 12 : 9.5) : 0
               const strong = row.strong || highlight === index
               // The number of a value keeps the line behind its row, or that of the axis, out of its letters. A row with a ground has no such line.
               const numberLook = highlight === index ? { className: TICK } : { ...HALO, className: `${TICK} stroke-dash-page` }
@@ -101,8 +113,11 @@ export function dumbbell({ rows, from, to, between, domain, unit, difference = f
                     : ends.map(({ value, part }, end) => (isHollow(part)
                       ? <circle key={end} cx={px(x(value))} cy={px(y(index))} r="4.5" stroke={paint(part.role)} strokeWidth="2.5" className="fill-dash-page" />
                       : <circle key={end} cx={px(x(value))} cy={px(y(index))} r="5" fill={paint(part.role)} strokeWidth="1.5" className="stroke-dash-page" />))}
-                  {low.value !== high.value && <text x={px(x(low.value) - 10)} y={px(y(index) + 4)} textAnchor="end" {...numberLook}>{print(low.value)}</text>}
-                  <text x={px(x(high.value) + 10)} y={px(y(index) + 4)} {...numberLook}>{print(high.value)}</text>
+                  {third && row.third !== undefined && (frame
+                    ? <path d={`M${px(x(row.third))} ${px(y(index) - frame)}l${frame} ${frame}l${-frame} ${frame}l${-frame} ${-frame}z`} fill="none" stroke={paint(third.role)} strokeWidth="1.75" />
+                    : <path d={`M${px(x(row.third))} ${px(y(index) - 6)}l6 6l-6 6l-6 -6z`} strokeWidth="1.5" {...(isHollow(third) ? { stroke: paint(third.role), className: 'fill-dash-page' } : { fill: paint(third.role), className: 'stroke-dash-page' })} />)}
+                  {!third && low.value !== high.value && <text x={px(x(low.value) - 10)} y={px(y(index) + 4)} textAnchor="end" {...numberLook}>{print(low.value)}</text>}
+                  {!third && <text x={px(x(high.value) + 10)} y={px(y(index) + 4)} {...numberLook}>{print(high.value)}</text>}
                   {difference && <text x={width - pad} y={px(over ? nameAt : y(index) + 4)} textAnchor="end" className={STRONG}>{changed(row)}</text>}
                 </g>
               )

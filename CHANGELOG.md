@@ -40,6 +40,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 - 2026-12-24: the four bar charts at the top of the Field Notes are gone, because the new charts show the same counts and
   more. The reading time of each note is measured anew with its charts, at about 600 Korean characters a minute: 8 to 12
   minutes instead of 5 or 6.
+- 2026-12-24: the list of Field Notes has three parts: giving AI the work, whether the results can be trusted, and what
+  it costs. Each note loads only its own text and charts, so the pages of the six older notes got lighter. A page that
+  asks for a file a later deployment has removed is loaded again once, and then says that it could not load.
+  If only the charts of an older note are missing, its text stays.
+- 2026-12-24: a chart links to the file its numbers stand in. The browser test of the charts looks at every page before
+  it says what is wrong, with the web fonts if they can be had.
 
 ### Fixed
 
@@ -55,6 +61,11 @@ entries land under a fresh dated heading the day they merge to `main`.
   check of July 15 came after exp026. A task counted as a success when any result file came out, whether or not it was the
   kind the task asked for; the 35 tasks without a published expert answer could succeed without a file.
   Sixteen sources are new, and no published figure changes.
+- 2026-12-24: a link far down in a Field Note opens the next one at its top at once. The page used to show the middle
+  first and then scroll up. Back leads to the place the reader left, and an address that names a source opens at it.
+  On paper the bar at the top of a note stands on the first page.
+- 2026-12-24: in the note charts, names in a narrow map, in the corner of two axes and beside a dashed line keep out of
+  each other's way, and no name stands beyond the dot next door. A slider no longer moves the page below it.
 - 2026-12-23: `scripts/compose_full220.py` retries a failure without a recorded cause only when its job log names a fault
   of Azure's (section 6 of `docs/astra-preregistration.md`). It asked for every such row, so a conversation that no
   longer fit the context window would have been solved again as if Azure had failed. `docs/astra-lost-tasks.json` holds
@@ -134,6 +145,27 @@ entries land under a fresh dated heading the day they merge to `main`.
   experiment, report or grade changes none of them. The step stops when a record that a chart reads is missing, is there
   twice or contradicts another one. A change that contradicts nothing gets through this step, and then the tests stop the
   deployment: `scripts/__tests__/note-charts/` counts each chart again in another way and holds the counts of today.
+- 2026-12-24: five new Field Notes, each in Korean and in English, with 34 charts together. How far a grade from an AI
+  can be trusted: 185 expert answers graded, the same answers graded again, and twenty answers opened by a person. How
+  much of a file the grader had seen: 185 of 1,432 pages. Whether it pays to let a model think longer: 2,100 recorded
+  requests, counted one by one. What AI jobs cost that never finish: 14 of the 123 runs whose cost is public took 80% of
+  the money. Whether it is cheaper to run a small model on a rented GPU: 1.1 to 13.7 cents for 1,000 questions, and 11
+  paid APIs beside it. The five grew out of the author's columns for the magazine ITDaily. The text is new, and boxes in
+  three of them correct what a column said. All amounts are recorded use times public list prices.
+- 2026-12-24: two of these notes tell of faults in the grading program that are still there. GPT-5.6 Sol gave 804 answers
+  a grade between August 31 and December 23, counting one grading for each of 21 sets. In at least 26 of them a requested
+  file had been handed in and was set aside. Only the case of a left-out picture, 1 of the 26, was fixed, on November 6
+  (788fdfc). The stills of a video are not from the times written under them, which touches 161 items in 5 published
+  grade files. No published grade changes.
+- 2026-12-24: the numbers of a new note stand in one small file, `data/notes/charts/<slug>.yaml`, and a recipe in
+  `scripts/note-charts/extracts/` makes every value again from the records. Records of our other three public
+  repositories are read at one full commit each, named in `src/data/repositories.ts`. A test compares file and records
+  value by value. For the other repositories it runs in a workflow of its own, `note-records.yml`, so that a repository
+  that cannot be reached never stops the site. What a program cannot take from a record is named as such, with the
+  reason. Where answers had to be read and sorted, AI assistants did it, and the notes say so.
+- 2026-12-24: the note on what a "success" means has a new paragraph and four points: what to write down before handing
+  over a job. In exp010 a task that asked for a workbook was recorded as a success without any file,
+  and the note says by which rule.
 
 - 2026-12-23: `scripts/compare_runs.py` compares judged runs on a fixed list of tasks, as
   `docs/astra62-preregistration.md` says for gpt-6.2-astra's first run, exp060. The runs of each side and the list are

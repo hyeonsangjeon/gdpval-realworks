@@ -1,6 +1,12 @@
 // The charts of the Field Notes as a reader meets them: every note and the
 // list, in both languages, on a small phone, a phone and a desktop. What each
 // chart has to do is in note-charts-page.mjs; a new chart is checked by being there.
+// Whatever is wrong with a page is collected, and told at the end for all pages.
+//
+// The words stand in the web fonts of the site, as for most readers, if those can
+// be had. Without a network they stand in a font of the machine, and that may be
+// wider than the drawings reckon with: then nothing is said about words that do
+// not fit, and everything else is looked at all the same.
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -8,13 +14,19 @@ import { preview } from 'vite'
 
 import { assertChartsAnswer, assertControls, assertTables, chartShape, drawingProblems } from './note-charts-page.mjs'
 import { cutInTwo, koreanOn, scrollsSideways, soon } from './note-page.mjs'
-import { NOTE_SLUGS } from './note-text.mjs'
+import { NOTE_SLUGS, importSource } from './note-text.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+/** NOTE=<slug> looks at that note alone, while it is being built. CI looks at every page. */
+const { NOTE } = process.env
+assert.ok(!NOTE || Object.values(NOTE_SLUGS).includes(NOTE), `NOTE=${NOTE} is no note`)
 /** A path that has an address part of its own keeps it: the language is added. */
-const PAGES = [...Object.values(NOTE_SLUGS).map((slug) => `/notes/${slug}`), '/notes', '/notes?view=timeline']
+const PAGES = NOTE ? [`/notes/${NOTE}`] : [...Object.values(NOTE_SLUGS).map((slug) => `/notes/${slug}`), '/notes', '/notes?view=timeline']
 const inLanguage = (path, language) => `${path}${path.includes('?') ? '&' : '?'}lang=${language}`
 const BLOCKS = '[data-note-chart="list-same-blocks"]'
+const { STRONG, TEXT, textWidth } = await importSource('src/components/notes/charts/forms/parts.tsx')
+/** Words as they come in the drawings, in both weights, each with the width the forms reckon. */
+const SAMPLES = ['Failed the self-check, xhigh, GPT-5.6 Sol, 1,234 of 3,009 (90%)', '자체 점검에서 떨어진 과제, 넣을 숫자 없음'].flatMap((words) => [[400, TEXT], [600, STRONG]].map(([weight, className]) => ({ words, weight, reckoned: textWidth(words, className) })))
 
 async function main() {
   // The browser first: if there is none, nothing is left running that would keep this from ending.
@@ -34,21 +46,42 @@ async function main() {
     await page.goto(`${base}${path}`)
     await page.locator('[data-evidence-id], main h3').first().waitFor()
     await page.waitForLoadState('networkidle')
+    await page.evaluate(() => document.fonts.ready)
   }
+
+  /** What is wrong, page by page. One bad label hides no other, neither on its page nor on the next. */
+  const problems = []
+  const tell = (at, found) => { problems.push(...found.map((problem) => `${at}: ${typeof problem === 'string' ? problem : JSON.stringify(problem)}`)) }
+  const attempt = async (at, check) => { try { await check() } catch (error) { tell(at, [error.message.slice(0, 600)]) } }
+  /** The font the drawings really stand in, and whether its letters are as narrow as the forms take them to be. */
+  const fontOf = (page) => page.evaluate(async (samples) => {
+    const { fontFamily: family } = getComputedStyle(document.querySelector('[data-plot]'))
+    const pen = document.createElement('canvas').getContext('2d')
+    const [first] = family.split(',')
+    const came = await Promise.all(samples.map(({ words, weight }) => document.fonts.load(`${weight} 12px ${first}`, words).then((faces) => faces.length > 0, () => false)))
+    const fits = samples.every(({ words, weight, reckoned }) => { pen.font = `${weight} 12px ${family}`; return pen.measureText(words).width <= reckoned })
+    return { family, web: came.every(Boolean), fits }
+  }, SAMPLES)
 
   try {
     let seen = 0
+    let font
     for (const [width, colorScheme] of [[320, 'dark'], [375, 'light'], [1280, 'light']]) {
       const page = await open({ viewport: { width, height: 900 }, colorScheme })
       for (const path of PAGES) {
         const shapes = []
         for (const language of ['ko', 'en']) {
           await read(page, inLanguage(path, language))
+          if (!font) {
+            font = await fontOf(page)
+            if (!font.web) console.log(`The web fonts cannot be had here. The drawings stand in a font of this machine, ${font.fits ? 'and are looked at in that' : 'which is too wide for them: whether their words fit is not looked at'}.`)
+          }
           const at = `${path} in ${language} at ${width}`
-          assert.deepEqual(await drawingProblems(page), [], at)
-          assert.deepEqual(await cutInTwo(page), [], at)
-          assert.equal(await scrollsSideways(page), false, at)
-          if (language === 'en') assert.deepEqual(await koreanOn(page), [], at)
+          // In a font too wide for the forms, that is no fault of a chart.
+          if (font.fits) tell(at, await drawingProblems(page))
+          tell(at, (await cutInTwo(page)).map((cut) => `cut in two: ${cut}`))
+          if (await scrollsSideways(page)) tell(at, ['scrolls sideways'])
+          if (language === 'en') tell(at, (await koreanOn(page)).map((text) => `Korean: ${text}`))
           shapes.push(await chartShape(page))
           // A reader who asked for stillness gets it: nothing in a drawing changes by itself.
           const moved = await page.evaluate(async () => {
@@ -58,17 +91,18 @@ async function main() {
             await new Promise((done) => { setTimeout(done, 200) })
             return count
           })
-          assert.equal(moved, 0, `${at}: a chart moves by itself`)
-          if (width !== 375) await assertChartsAnswer(page)
-          if (width !== 1280) await assertTables(page)
-          if (width !== 320) await assertControls(page)
+          if (moved) tell(at, ['a chart moves by itself'])
+          if (width !== 375) await attempt(at, () => assertChartsAnswer(page))
+          if (width !== 1280) await attempt(at, () => assertTables(page))
+          if (width !== 320) await attempt(at, () => assertControls(page))
         }
-        assert.deepEqual(shapes[1], shapes[0], `${path} at ${width}: the languages show different charts`)
+        await attempt(`${path} at ${width}`, () => assert.deepEqual(shapes[1], shapes[0], 'the languages show different charts'))
         seen += shapes[0].length
       }
       await page.context().close()
     }
     assert.ok(seen > 0, 'no page has a chart')
+    assert.deepEqual(problems, [])
 
     // ── The page keeps still while it loads and while a reader scrolls through it ──
     for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
@@ -134,7 +168,7 @@ async function main() {
     }
 
     // ── The blocks: in depth where that can be, flat everywhere else ──
-    {
+    if (!NOTE) {
       const asked = (page) => { const requests = []; page.on('request', (request) => { if (/blockScene/.test(request.url())) requests.push(request.url()) }); return requests }
       const wide = await open({ reducedMotion: 'no-preference' })
       const requests = asked(wide)
@@ -164,6 +198,20 @@ async function main() {
       await soon(async () => assert.equal(await wide.locator('[data-depth]').count(), 0))
       assert.equal(await wide.locator(`${BLOCKS} [data-flat] svg`).isVisible(), true, 'the flat map is gone with the picture in depth')
       await wide.context().close()
+
+      // Without its file the flat map stays, and so does the reader: nothing is loaded again for a picture that has a twin.
+      const missing = await open({ reducedMotion: 'no-preference' })
+      const refused = asked(missing)
+      let loads = 0
+      missing.on('load', () => { loads += 1 })
+      await missing.route(/blockScene/, (route) => route.abort())
+      await read(missing, '/notes?lang=ko')
+      await missing.locator(BLOCKS).scrollIntoViewIfNeeded()
+      await soon(async () => assert.equal(refused.length, 1))
+      await missing.waitForTimeout(500)
+      assert.equal(loads, 1, 'the list was loaded again')
+      assert.equal(await missing.locator(`${BLOCKS} [data-flat] svg`).isVisible(), true)
+      await missing.context().close()
 
       // On a tablet it comes by itself too, so a finger has to get an answer from it.
       const tablet = await open({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' })

@@ -102,7 +102,7 @@ export function show(value: number | string, language: NoteLanguage): string {
   const text = chartText[language]
   if (/^--\d{2}$/.test(value)) return text.monthAlone(Number(value.slice(2)))
   const [, year, month, day] = (value.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/) ?? []).map(Number)
-  if (!month) return value.replace(/^gpt-(?=\d)/, 'GPT-').replace(/-sol$/, ' Sol')
+  if (!month) return value.replace(/^gpt-(?=\d)/, 'GPT-').replace(/-(sol|astra|luna)$/, (_, name: string) => ` ${name.charAt(0).toUpperCase()}${name.slice(1)}`)
   return day ? text.day(month, day) : text.month(year, month)
 }
 

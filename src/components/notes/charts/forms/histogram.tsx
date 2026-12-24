@@ -68,7 +68,7 @@ export function histogram({ bins, binNotes, series, down = false, apart = [], li
       const most = max(series.flatMap((one) => one.tasks), (own) => own.length) ?? 1
       const pitchOf = (across: number) => Math.min(phone ? 6.2 : 8.6, (step - (phone ? 4.5 : 9)) / across)
       // As few dots side by side as keep the tallest column low enough.
-      const across = phone ? 4 : [4, 5, 6, 7, 8].find((count) => Math.ceil(most / count) * pitchOf(count) <= (down ? 105 : 130)) ?? 8
+      const across = phone ? [4, 3].find((count) => pitchOf(count) >= 4) ?? 2 : [4, 5, 6, 7, 8].find((count) => Math.ceil(most / count) * pitchOf(count) <= (down ? 105 : 130)) ?? 8
       const pitch = pitchOf(across)
       const r = Number((pitch * 0.42).toFixed(2))
       const tallOf = (count: number) => Math.ceil(count / across) * pitch

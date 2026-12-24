@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react'
-import { useId, type KeyboardEvent } from 'react'
+import { useId, useMemo, type KeyboardEvent } from 'react'
 import type { Control } from './view'
 
 const pill = 'inline-flex min-h-8 cursor-pointer items-center rounded border border-dash-border-active px-3 py-1 text-[12px]/[1.5] break-keep text-dash-text-secondary hover:text-dash-heading'
@@ -48,8 +48,24 @@ export default function ChartControl({ control, value, onChange }: { control: Co
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> {back}
         </button>
       </div>
-      {/* Two lines are kept free, so that a longer sentence moves nothing. */}
-      <p data-says className="mt-1 min-h-[2lh] text-pretty break-keep text-dash-text">{says(value)}</p>
+      <Says control={control} value={value} />
+    </div>
+  )
+}
+
+/**
+ * The sentence under a scale. It gets a line longer or shorter as the reader
+ * moves along, in one font sooner than in another, and nothing on the page may
+ * move with it. So every sentence the scale can say lies in the same place,
+ * unseen, and the longest of them keeps the room for all.
+ */
+function Says({ control: { from, to, says }, value }: { control: Extract<Control, { kind: 'slide' }>; value: number }) {
+  const all = useMemo(() => [...new Set(Array.from({ length: to - from + 1 }, (_, step) => says(from + step)))], [from, to, says])
+  const line = 'col-start-1 row-start-1 text-pretty break-keep'
+  return (
+    <div className="mt-1 grid text-dash-text">
+      <p data-says className={line}>{says(value)}</p>
+      {all.map((sentence) => <span key={sentence} aria-hidden="true" className={`${line} invisible`}>{sentence}</span>)}
     </div>
   )
 }

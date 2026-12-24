@@ -1,7 +1,7 @@
 import { max, sum } from 'd3-array'
-import { PHONE, inkOn, paint, say, type ChartView, type Mark, type Role } from '../view'
-import { isHollow, legendOf, lookOf, opacityOf } from './looks'
-import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textWidth, wrap, type MarkText, type Part } from './parts'
+import { PHONE, inkOn, paint, paintAmount, say, type ChartView, type Mark, type State } from '../view'
+import { isHollow, legendOf, lookOf, opacityOf, strengthOf } from './looks'
+import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textWidth, wrap, type MarkText } from './parts'
 
 /*
  * What became of each task in each run: a map whose cells are states, not
@@ -20,11 +20,14 @@ import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textW
  *   pointed at, but it is not in the legend, the table or the total. Of the
  *   looks in view.ts a cell can be 'solid', 'soft' (a large area of success),
  *   'half', 'outline' and 'crossed', whose cross is drawn where the cells are
- *   large enough: an error without a score.
+ *   large enough: an error without a score. A state may be an `amount` instead
+ *   of a role: a step of "how much", with or without a cross.
+ * - `print` writes the `values` into the cells, where they fit.
  * - `blocks` part the columns, `groups` part the rows; both count how many they
  *   take, one after the other. A block of one sign ('①') is named in the middle
  *   over a line. If one name does not fit over its block, every block takes its
- *   `short` one, and what is still too long goes on in the next line.
+ *   `short` one, and what is still too long goes on in the next line. Single words
+ *   that are too wide stand on two lines in turn, and the last one ends at the edge.
  * - `stack` puts the blocks under each other on a phone, each with all rows.
  * - A group may have a `note`, a word at its right `end` ('11 of 60') and a
  *   dashed `rule` over it. Rows are named at the left; `note` stands behind the
@@ -39,7 +42,10 @@ import { Hatch, STRONG, STRONG_TICK, TEXT, TICK, Words, boxPath, held, px, textW
  *   its numbers do not add up to the cells, `total: undefined`.
  */
 
-type MapState = Part & { readonly quiet?: boolean }
+/** A cross as an area, so that it can have a fill: both arms are 1.5 wide. */
+const crossAt = (x: number, y: number, arm: number) => [1, -1].map((turn) => `M${px(x - arm + 0.53)} ${px(y - turn * (arm + 0.53))}l${px(2 * arm)} ${px(turn * 2 * arm)}l-1.06 ${px(turn * 1.06)}l${px(-2 * arm)} ${px(-turn * 2 * arm)}z`).join('')
+
+type MapState = State & { readonly quiet?: boolean }
 interface MapRow {
   name: string
   note?: string
@@ -50,7 +56,7 @@ interface MapRow {
   values?: readonly (string | number | null)[]
 }
 
-export function stateMap({ states, rows, columns, blocks = [{ name: '', columns: columns.length }], groups = [{ rows: rows.length }], ticks = [], rowNames = true, counts = false, stack = false, rowHeight, follow = 'column', mark, tableHead }: {
+export function stateMap({ states, rows, columns, blocks = [{ name: '', columns: columns.length }], groups = [{ rows: rows.length }], ticks = [], rowNames = true, counts = false, stack = false, print = false, rowHeight, follow = 'column', mark, tableHead }: {
   states: readonly MapState[]
   rows: readonly MapRow[]
   /** What a mark calls each column. */
@@ -61,6 +67,7 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
   rowNames?: boolean
   counts?: boolean
   stack?: boolean
+  print?: boolean
   /** The height of a cell, where 22 (up to 12 rows), 16 or, for rows without names, 12 (9 on a phone) does not suit. */
   rowHeight?: number
   /** What lights up with the cell in hand: its whole column (a task in all runs) or its row. */
@@ -108,10 +115,13 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
         const roomOf = (b: number) => (alone ? width : blocks[b].columns * cellPitch + (b === strip[strip.length - 1] ? 2 : between - 4))
         // One name that is too long for its block makes all of them short, so that they still read as one series.
         const shorten = strip.some((b) => blocks[b].short && wrap(blocks[b].name, roomOf(b), STRONG).length > 1)
-        const heads = strip.map((b) => {
+        const written = strip.map((b) => {
           const { name, short, note = '' } = blocks[b]
           return { b, sign: [...name].length === 1, name: name ? wrap((shorten && short) || name, roomOf(b), STRONG, true) : [], note: note ? wrap(note, roomOf(b), TEXT, true) : [] }
         })
+        // A single word cannot go on in the next line. If one is wider than its block, every second name moves a line up.
+        const tight = !alone && written.some(({ b, sign, name }) => !sign && name.some((line) => textWidth(line, STRONG) > roomOf(b)))
+        const heads = tight ? written.map((head, index) => (index % 2 ? head : { ...head, name: [...head.name, ''] })) : written
         const headTall = (max(heads, (head) => head.name.length + head.note.length) ?? 0) * 15 + (heads.some((head) => head.name.length) ? 5 : 0)
         // Column names: on one line, on two in turn, or only the strong ones.
         const own = ticks.filter((tick) => strip.includes(blockOf[tick.at]))
@@ -189,18 +199,29 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
             </g>
             {loud.map((index) => {
               const state = states[index]
-              const { role } = state
+              const role = 'role' in state ? state.role : undefined
+              const colour = 'role' in state ? paint(state.role) : paintAmount(state.amount)
               const own = cells.filter((cell) => cell.state === index)
               const d = own.map(({ box }) => cellPath(box)).join('')
               const crossed = lookOf(state) === 'crossed'
               const crosses = crossed ? own.filter(({ box }) => box.w >= 7) : []
               return (
-                <g key={index} data-state={role} data-count={own.length}>
-                  {isHollow(state) ? <path d={d} fill="none" stroke={paint(role)} /> : <path d={d} fill={paint(role)} fillOpacity={opacityOf(state)} />}
-                  {/* A cross tells it on paper too. The path stays, so that both languages draw the same shapes. */}
-                  <Hatch d={crosses.length ? '' : d} role={role} />
-                  {crossed && role !== 'none' && <path d={crosses.map(({ box }) => { const arm = Math.min(3.5, box.w / 2 - 1.5); const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2]; return `M${px(cx - arm)} ${px(cy - arm)}l${2 * arm} ${2 * arm}m0 ${-2 * arm}l${-2 * arm} ${2 * arm}` }).join('')} fill="none" stroke={inkOn(role as Exclude<Role, 'none'>)} strokeWidth="1.5" />}
+                <g key={index} data-state={role ?? index} data-count={own.length}>
+                  {isHollow(state) ? <path d={d} fill="none" stroke={colour} /> : <path d={d} fill={colour} fillOpacity={opacityOf(state)} />}
+                  {/* A cross tells it on paper too, and words in the cells do, which lines would run through. The path stays, so that both languages draw the same shapes. */}
+                  {role && <Hatch d={crosses.length || print ? '' : d} role={role} />}
+                  {crossed && role && role !== 'none' && <path d={crosses.map(({ box }) => { const arm = Math.min(3.5, box.w / 2 - 1.5); const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2]; return `M${px(cx - arm)} ${px(cy - arm)}l${2 * arm} ${2 * arm}m0 ${-2 * arm}l${-2 * arm} ${2 * arm}` }).join('')} fill="none" stroke={inkOn(role)} strokeWidth="1.5" />}
+                  {/* On a step of "how much" the ink changes with the step, and the style sheet knows it as a fill. */}
+                  {crossed && 'amount' in state && <path d={crosses.map(({ box }) => crossAt(box.x + box.w / 2, box.y + box.h / 2, Math.min(3.5, box.w / 2 - 1.5))).join('')} className={`chart-amount-${state.amount}`} />}
                 </g>
+              )
+            })}
+            {print && cells.map(({ box, row, column, state }) => {
+              const text = String(rows[row].values?.[column] ?? '')
+              const own = states[state]
+              const full = strengthOf(own) === 1 && !own.quiet
+              return text && box.w >= textWidth(text, TICK) && box.h >= 13 && (
+                <text key={`${row} ${column}`} data-inside x={px(box.x + box.w / 2)} y={px(box.y + box.h / 2 + 4)} textAnchor="middle" {...('amount' in own ? { className: `text-[11px] font-semibold chart-amount-${own.amount}` } : full && own.role !== 'none' ? { fill: inkOn(own.role), className: 'text-[11px] font-semibold' } : { className: STRONG_TICK })}>{text}</text>
               )
             })}
             {drawn.map((strip, s) => (
@@ -208,9 +229,11 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
                 {strip.heads.map(({ b, sign, name, note }) => {
                   const [from, to] = [strip.x(starts[b]), strip.x(starts[b] + blocks[b].columns - 1) + strip.cellPitch]
                   const first = strip.top + strip.headTall - 5 - (name.length + note.length) * 15 + 12
+                  // Over the last block a word may be wider than what is left of the drawing: then it ends at the edge, in any font.
+                  const over = !alone && !sign && name.some((line) => from + textWidth(line, STRONG) > width + 2)
                   return name.length > 0 && (
                     <g key={b}>
-                      <Words x={alone ? 0 : sign ? (from + to) / 2 : from} y={first} anchor={sign ? 'middle' : 'start'} words={name} className={STRONG} />
+                      <Words x={alone ? 0 : over ? width : sign ? (from + to) / 2 : from} y={first} anchor={over ? 'end' : sign ? 'middle' : 'start'} words={name} className={STRONG} />
                       {note.length > 0 && <Words x={alone ? 0 : from} y={first + name.length * 15} words={note} />}
                       {sign && <line x1={from} x2={to - 1} y1={strip.top + strip.headTall - 3.5} y2={strip.top + strip.headTall - 3.5} className="stroke-dash-text-secondary" />}
                     </g>

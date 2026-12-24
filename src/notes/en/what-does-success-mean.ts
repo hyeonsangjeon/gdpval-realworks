@@ -51,6 +51,12 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
     {
       label: 'What we learned',
       heading: 'A record that says "success" is not enough to use a result as it is',
+      points: [
+        'The kinds of files and how many of each (for example 1 Excel file and 1 PDF)',
+        'How much has to be in them (for example 500 companies, or 30 slides)',
+        'The date and the source of the data, and the formulas',
+        'A place to write "unknown" for what nobody has checked',
+      ],
     },
     {
       label: 'What we changed',
@@ -121,6 +127,22 @@ export const article: NoteWords<'what-does-success-mean', ReturnType<typeof kore
     'briefing-answer': {
       label: 'What the model wrote along with the presentation',
       detail: 'The row of this task in the public data. The column deliverable_text has the answer of the model, which says: "Because the sandbox has no internet access, the content will be based on durable, high-level market knowledge …"',
+    },
+    'exp010-summary': {
+      label: 'Summary of the exp010 report',
+      detail: 'The table with 219 successes, 1 error and the average self-check score. At that time a task was recorded as a "success" even if its self-check score was low.',
+    },
+    'exp010-no-file': {
+      label: 'The task recorded as a "success" without a file',
+      detail: 'The one row of this task in the table of tasks. The status is success, the number of files is 0 and the self-check score is 2. From line 692 of the same report the model lists what was wrong, and the first thing it says is that no Excel workbook was made.',
+    },
+    'exp010-rule': {
+      label: 'The rule for a "success" when exp010 ran',
+      detail: 'The program as it was that day. From line 646 it checks whether a file came out, but only for a task that needs one, which is a task whose expert answer in the public data has files. The answer to this task has none. Line 930, a comment partly in Korean, says that a result is still a success if it fails the self-check.',
+    },
+    'exp010-remarks': {
+      label: 'What the model said was wrong with its own results',
+      detail: 'For each task, the problems the model found and what it would improve. Line 902, for example, is about a DOCX file handed in for a PDF, line 387 about a planning document in place of a sound file, line 658 about example data where public data was asked for, and line 509 about a Word document that is missing. An AI assistant read the list and sorted the remarks into four kinds.',
     },
     'readme-signals': {
       label: 'The table that separates the run, the files, the self-check and grading',
@@ -195,6 +217,7 @@ export const resolved: Wording<typeof korean.resolved> = (benchmark) => {
         paragraphs: [
           `At first we thought that a "success" could be used as it is. These records do not support that idea. This does not mean that all ${report.successCount} successes are bad. We opened only two results, so we don't know what the rest are like.`,
           `A file could open without a problem and still lack the content that was asked for. The self-check caught the problems in the spreadsheet, but it gave a ${briefing.observed.self_qa_score} to a presentation without a single source. A high score is no reason to skip checking the result.`,
+          'Some tasks were recorded as a success without so much as a file. In exp010, which ran in March 2026 with GPT-5.2-chat, 219 of 220 tasks were a "success." One of them, a task for a financial manager, asked for an Excel workbook. Not a single file came out, and the model gave itself a 2. It still counted as a success, because a task whose expert answer is not published can be a success without a file, and at that time a low score did not matter. In the remarks the model wrote about its own results in that experiment, four kinds of unfinished work keep coming back: a file of another type, a plan instead of a file, figures with nothing behind them, and a file missing from the set. So before handing over a job, we think it is better to write down what has to come out, in four points that can be counted or checked.',
         ],
       },
       'success-decision': {

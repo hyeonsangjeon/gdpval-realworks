@@ -23,6 +23,8 @@ import { Lines, STRONG, TEXT, TICK, bandNames, headOf, textWidth, wrap, type Mar
  * chosen    dots that stand out, some of them with a name on a short line.
  * split     a dashed line at one value, with words on both sides of it in each row (`sides`).
  * roleOf    the colour of a dot by its value, such as longer and shorter than before.
+ * keys      what the colours of the dots mean, for the legend. A third number in `values` is the place of the dot's
+ *           state in it, where that does not go by its value: passed, not passed, no grade (hollow).
  * cloud     a smoothed outline behind the dots. Only for values that can lie anywhere: whole scores are refused.
  *
  * A value outside the domain is not drawn, but counted in words at the end of its row (`outside`) and in the table.
@@ -32,7 +34,7 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
   rows: readonly {
     name: string
     role: Role
-    /** [task, value] */
+    /** [task, value], or [task, value, place in `keys`] */
     values: readonly (readonly number[])[]
     middle?: number
     average?: number
@@ -145,7 +147,7 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
       }
       if (rows.length > 5) { axisAt(y + 10); y += 18 }
       const plots = rows.map((row, index) => {
-        const dots = packed(row.values.filter(([, value]) => within(value)).map(([task, value]) => ({ task, value, x: x(value), r: chosen.some((one) => one.task === task) ? r + 1 : r })), around)
+        const dots = packed(row.values.filter(([, value]) => within(value)).map(([task, value, state]) => ({ task, value, state, x: x(value), r: chosen.some((one) => one.task === task) ? r + 1 : r })), around)
         const empty = (row.lane ?? []).map((task, place) => {
           const lines = Math.ceil((row.lane?.length ?? 0) / inLane)
           const line = Math.floor(place / inLane)
@@ -231,6 +233,8 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
           return { x: dot.x, y: base + dot.y, r: dot.r, row: index, same: dot.task, value: say(mark.value, own), name: say(mark.name, own) }
         }),
       ])
+      // In rows as low as one dash the line is one stroke in each of them, and the gaps between the rows make the dashes.
+      const dashes = plots.some(({ top, foot }) => foot - top < 16) ? undefined : '6 4'
       return {
         height: Math.ceil(y),
         marks,
@@ -240,17 +244,19 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
             {plots.map(({ row, dots, empty, bar, reach, mean, base, foot, top, tall }, index) => {
               const roles = new Map<Role, typeof dots>()
               const special = dots.filter((dot) => chosen.some((one) => one.task === dot.task))
-              for (const dot of dots) if (!special.includes(dot)) { const role = roleOf?.(dot.value, index) ?? row.role; roles.set(role, [...(roles.get(role) ?? []), dot]) }
+              const stated = dots.filter((dot) => dot.state !== undefined && !special.includes(dot))
+              for (const dot of dots) if (!special.includes(dot) && dot.state === undefined) { const role = roleOf?.(dot.value, index) ?? row.role; roles.set(role, [...(roles.get(role) ?? []), dot]) }
               const density = cloud ? densityOf(row.values.map(([, value]) => x(value)), [x(domain[0]), x(domain[1])], away[index] === 0) : []
               const rise = scaleLinear().domain([0, max(density, ([, d]) => d) ?? 1]).range([0, tall])
               return (
                 <g key={index}>
-                  {split !== undefined && <line x1={x(split)} x2={x(split)} y1={top} y2={foot} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />}
+                  {split !== undefined && <line x1={x(split)} x2={x(split)} y1={top} y2={foot} strokeWidth="1.5" strokeDasharray={dashes} className="stroke-dash-text-secondary" />}
                   {cloud && <path d={area<number[]>().x(([at]) => at).y0(base).y1(([, d]) => base - rise(d)).curve(curveBasis)(density) ?? undefined} fill={paint(row.role)} fillOpacity="0.18" />}
                   {!around && <line x1={0} x2={width} y1={base + 0.5} y2={base + 0.5} className="stroke-dash-border-active" />}
                   {around && bar !== undefined && <path d={`M${bar.toFixed(1)} ${(base - reach).toFixed(1)}v${(2 * reach).toFixed(1)}`} fill="none" strokeWidth="2" className="stroke-dash-heading" />}
                   <g data-count={dots.length}>
                     {[...roles].map(([role, own]) => <path key={role} d={discs(own.map((dot) => ({ x: dot.x, y: base + dot.y })), Number((r - 0.3).toFixed(1)))} fill={paint(role)} />)}
+                    {stated.map((dot) => <Dot key={dot.task} state={keys[dot.state as number]} x={dot.x} y={base + dot.y} r={r - 0.3} />)}
                     {special.map((dot) => <circle key={dot.task} cx={dot.x.toFixed(1)} cy={(base + dot.y).toFixed(1)} r={dot.r} fill={paint(chosen.find((one) => one.task === dot.task)?.role ?? roleOf?.(dot.value, index) ?? row.role)} />)}
                   </g>
                   {empty.length > 0 && <g data-count={empty.length}>{empty.map((dot) => <Dot key={dot.task} state={{ role: 'none' }} x={dot.x} y={base + dot.y} r={r} />)}</g>}

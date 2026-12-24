@@ -1,0 +1,64 @@
+name: Note records from other repositories
+
+# Some Field Notes rest on numbers taken from our other public repositories.
+# This job fetches those repositories at their pinned commits and makes the
+# numbers again. It stands apart from the deployment on purpose: a repository
+# that cannot be reached must not stop the site. It reads no secrets.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/notes/charts/**'
+      - 'scripts/note-charts/**'           # the recipes, and the links under the charts
+      - 'scripts/__tests__/note-charts-extracts.test.mjs'
+      - 'scripts/__tests__/note-charts/is-your-own-gpu-cheaper.test.mjs'
+      - 'src/data/repositories.ts'
+      - 'src/notes/ko/**'                 # the links of a note into those repositories
+      - 'src/notes/charts/**'
+      - '.github/workflows/note-records.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'data/notes/charts/**'
+      - 'scripts/note-charts/**'           # the recipes, and the links under the charts
+      - 'scripts/__tests__/note-charts-extracts.test.mjs'
+      - 'scripts/__tests__/note-charts/is-your-own-gpu-cheaper.test.mjs'
+      - 'src/data/repositories.ts'
+      - 'src/notes/ko/**'                 # the links of a note into those repositories
+      - 'src/notes/charts/**'
+      - '.github/workflows/note-records.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: note-records-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  recount:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The links under the charts are checked too, and those stand in the generated files.
+      - run: npm run aggregate
+      - name: Fetch the repositories, without a checkout
+        run: |
+          set -euo pipefail
+          node --input-type=module -e "import { HERE, commits } from './scripts/note-charts/extracts.mjs'; for (const name of Object.keys(await commits())) if (name !== HERE) console.log(name)" |
+          while read -r name; do
+            git clone -q --no-checkout "https://github.com/hyeonsangjeon/$name" "$RUNNER_TEMP/clones/$name"
+          done
+      - run: node --test scripts/__tests__/note-charts-extracts.test.mjs scripts/__tests__/note-charts/is-your-own-gpu-cheaper.test.mjs
+        env:
+          NOTE_CLONES: ${{ runner.temp }}/clones

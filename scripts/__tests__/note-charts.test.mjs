@@ -17,8 +17,8 @@ import { HEADLINE_GRADES, INDUSTRIES, PASS_MARK, SECOND_GRADES, loadSources } fr
 import { NOTE_SLUGS, importSource, loadNotes, numberGaps, readRepoFile } from './note-text.mjs'
 
 const LANGUAGES = ['ko', 'en']
-/** The column of an article on the smallest phone, on a common one and on a desktop. */
-const WIDTHS = [288, 343, 712]
+/** The column of an article on the smallest phone, on a common one and on a desktop, and the room of a chart above the text. */
+const WIDTHS = [288, 343, 712, 940]
 const page = importSource('scripts/__tests__/fixtures/note-charts-entry.tsx')
 const sources = await loadSources(ROOT)
 
@@ -225,6 +225,30 @@ test('every chart can be drawn on a phone and on a desktop, and its table has th
   }
 })
 
+test('words that are wide keep off the edge and off each other, in a drawing of any note', async () => {
+  const [{ draw }, { scatter, stateMap }] = [await page, await importSource('src/components/notes/charts/forms/index.ts')]
+  const names = ['none', 'low', 'medium', 'high', 'xhigh']
+  const map = stateMap({
+    states: [{ role: 'success', name: 'Right' }], columns: names, blocks: names.map((name) => ({ name, columns: 1 })), rows: [{ name: 'A long question', cells: names.map(() => 0) }],
+    mark: { value: '{state}', name: '{column}' }, tableHead: ['Question', 'Right'],
+  })
+  const last = (width) => draw(map.layout(width).draw()).match(/text-anchor="(\w+)"[^>]*><tspan x="([\d.]+)"[^>]*>xhigh</).slice(1)
+  assert.deepEqual(last(288), ['end', '288'], 'the last name is wider than its block, and runs over the edge')
+  assert.equal(last(712)[0], 'start')
+
+  // Where two axes meet: the lowest name of the one and the first of the other.
+  const apart = (first) => {
+    const markup = draw(scatter({
+      points: [[0, 1, 1]], x: { domain: [0, 2], name: 'Price', ticks: [{ at: 0, name: first }] }, y: { domain: [0, 2], name: 'Right answers', ticks: [{ at: 0, name: '1,800' }] },
+      taskName: () => 'A model', mark: { value: '{y}', name: '{task}' }, each: { head: ['Model', 'Price', 'Right'], cells: () => [] },
+    }).layout(343).draw())
+    const [low, under] = ['1,800', first].map((name) => Number(markup.match(new RegExp(`<text[^>]* y="([\\d.]+)"[^>]*>${name}<`))[1]))
+    return under - low
+  }
+  assert.equal(apart('1'), 12)
+  assert.equal(apart('1 cent'), 16)
+})
+
 test('what a reader picks changes the drawing and the table together, and nothing on the page moves', async () => {
   const { draw } = await page
   const charts = (await everyChart()).filter((chart) => chart.drawings('ko').length > 1)
@@ -252,11 +276,13 @@ test('every chart hangs in a place that is there, and no two in one place', asyn
   for (const [note, slug] of Object.entries(NOTE_SLUGS)) {
     const sections = wholeNote(note, 'ko').sections
     const places = chartSets[slug].map(({ id, at }) => {
+      if (at === 'top') return at
       const section = sections[at.section - 1]
       assert.ok(section && at.after >= 1 && at.after <= section.paragraphs.length, `${id}: there is no paragraph ${at.after} in section ${at.section} of ${slug}`)
       return `${at.section}.${at.after}`
     })
     assert.equal(new Set(places).size, places.length, `${slug}: two charts in one place, with no text between them: ${places}`)
+    assert.ok(!(places.includes('top') && wholeNote(note, 'ko').hero), `${slug}: a drawn picture and a chart, both above the text`)
   }
   const places = listCharts.flatMap(({ at }) => at)
   assert.ok(places.every((place) => LIST_PLACES.includes(place)))
@@ -271,7 +297,7 @@ test('the name of a chart starts with the short name of its note', async () => {
 })
 
 test('the reading time of a note goes by its length, with the texts of its charts', async () => {
-  const [{ chartSets }, { wholeNote }] = await Promise.all([page, loadNotes()])
+  const [{ chartSets }, { wholeNote }, { plainWords }] = await Promise.all([page, loadNotes(), importSource('src/notes/proseLinks.ts')])
   for (const [note, slug] of Object.entries(NOTE_SLUGS)) {
     const { title, dek, thesis, background, sections, readingMinutes } = wholeNote(note, 'ko')
     const texts = [
@@ -279,7 +305,7 @@ test('the reading time of a note goes by its length, with the texts of its chart
       chartSets[slug].map(({ words }) => [words.ko.title, words.ko.description, words.ko.caption ?? '']),
     ].flat(Infinity)
     // About 600 Korean characters a minute. A few changed words need no new number, a new chart or a new section does.
-    const minutes = texts.join(' ').length / 600
+    const minutes = plainWords(texts.join(' ')).length / 600
     assert.ok(Math.abs(minutes - readingMinutes) < 0.75, `${slug}: ${minutes.toFixed(1)} minutes to read, and the page says ${readingMinutes}`)
   }
 })
@@ -321,7 +347,7 @@ test('dates, months and models are written the way each language writes them', a
   const { show, HEADLINE_GRADES: first, SECOND_GRADES: linked } = await page
   for (const [value, korean, english] of [
     ['2026-05-17', '5월 17일', 'May 17'], ['2026-05', '2026년 5월', 'May 2026'], ['--05', '5월', 'May'], ['2026', '2026', '2026'], [1118, '1,118', '1,118'], [12.4, '12.4', '12.4'], ['1.0', '1.0', '1.0'],
-    ['gpt-5.2-chat', 'GPT-5.2-chat', 'GPT-5.2-chat'], ['gpt-5.6-sol', 'GPT-5.6 Sol', 'GPT-5.6 Sol'], ['gpt-audio-1.5', 'gpt-audio-1.5', 'gpt-audio-1.5'], ['exp013', 'exp013', 'exp013'],
+    ['gpt-5.2-chat', 'GPT-5.2-chat', 'GPT-5.2-chat'], ['gpt-5.6-sol', 'GPT-5.6 Sol', 'GPT-5.6 Sol'], ['gpt-6.2-astra', 'GPT-6.2 Astra', 'GPT-6.2 Astra'], ['gpt-4o', 'GPT-4o', 'GPT-4o'], ['gpt-audio-1.5', 'gpt-audio-1.5', 'gpt-audio-1.5'], ['exp013', 'exp013', 'exp013'],
   ]) assert.deepEqual([show(value, 'ko'), show(value, 'en')], [korean, english], String(value))
   assert.deepEqual([first, linked], [HEADLINE_GRADES, SECOND_GRADES], 'the source line links to another grade than the build read')
 })
