@@ -37,7 +37,7 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
     icon: FileWarning,
     accent: 'text-amber-500',
     bar: 'bg-amber-500',
-    blurb: 'Real files were produced, but none in the format the task asked for, so there was no primary deliverable to grade.',
+    blurb: 'Real files were produced, but none in the format our grader took from the task or its checklist, so there was no primary deliverable to grade.',
   },
   inference_failed: {
     icon: PackageX,

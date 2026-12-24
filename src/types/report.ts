@@ -376,6 +376,8 @@ export interface ReportComposition {
   judge?: { model: string; reasoning_effort: string }
   booked?: BookedAmount[]
   listening?: { model: string; evidence: string; tasks: HeardTask[] }
+  /** The tasks without a score, by outcome class. `grader_side`: the grader gave none, whatever the answer was worth. */
+  unscored?: { task_id: string; outcome: string; other_scored?: boolean }[]
   comparison?: ComposedComparison | null
 }
 

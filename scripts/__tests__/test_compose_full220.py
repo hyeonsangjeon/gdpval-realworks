@@ -274,14 +274,27 @@ def test_the_six_tasks_judged_by_ear_are_named(entry):
     assert listening["tasks"][0]["occupation"] == "Audio and Video Technicians"
 
 
+def test_the_tasks_without_a_score_say_whose_loss_they_are(entry, made):
+    payload, _spec = entry
+    unscored = payload["meta"]["composition"]["unscored"]
+    readout = json.loads((made / tree.RECORD / "with_retry.json").read_text("utf-8"))
+    assert [task["task_id"] for task in unscored] == [
+        task["task_id"] for task in readout["tasks"] if task["cause"] != "judged"]
+    # Sol's rows fill the made-up set: its five content-filter stops and the two answers its grader gave no score. One
+    # more content-filter stop and one turn at our own limit are made up, and those two tasks have a score in exp042.
+    assert sorted((task["outcome"], task["other_scored"]) for task in unscored) == [
+        *[("content_filter", False)] * 5, ("content_filter", True), *[("grader_side", False)] * 2, ("timeout", True)]
+
+
 def test_an_entry_beside_nothing_and_exp042_carry_no_comparison(made):
     payload, _spec = builder.compose(ASTRA, made)
     composition = json.loads(payload)["meta"]["composition"]
     assert composition["schema_version"] == "composed-report-v2" and composition["comparison"] is None
     assert composition["judge"] == {"model": "gpt-5.6-sol", "reasoning_effort": "max"}
     assert "other_items" not in composition["listening"]["tasks"][0]
+    assert all(set(task) == {"task_id", "outcome"} for task in composition["unscored"])
     exp042 = json.loads((REPO_ROOT / SOL.payload).read_text("utf-8"))["meta"]["composition"]
-    assert not {"judge", "booked", "listening", "comparison"} & set(exp042)
+    assert not {"judge", "booked", "listening", "unscored", "comparison"} & set(exp042)
 
 
 def test_a_comparison_needs_the_same_tasks_and_the_same_judge(changed):

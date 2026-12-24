@@ -71,3 +71,41 @@ export function sharedTaskSetNotes(grades) {
   }
   return notes
 }
+
+/**
+ * Cards that grade exactly the tasks of one or more runs folded into a composed
+ * card, keyed by grade id, each with a note naming those runs. exp049 and exp051
+ * are Sol's runs on the tasks of gpt-6-astra's exp048 and exp050, and exp060 is
+ * gpt-6.2-astra's on both sets. With exp048 and exp050 folded into exp059's card,
+ * its average over 220 tasks would stand beside theirs over 20, 25 or 45 of them.
+ *
+ * @param {ReadonlyArray<object>} visible the cards on screen
+ * @param {ReadonlyArray<object>} all every grade, the folded ones included
+ * @returns {Map<string, string>}
+ */
+export function foldedPartnerNotes(visible, all) {
+  const ids = (g) => (g?.tasks ?? []).map((t) => t.task_id)
+  const notes = new Map()
+  for (const owner of visible) {
+    const folded = (owner.composite?.parts ?? [])
+      .map(({ grade_id: id }) => all.find((g) => g.id === id))
+      .filter((part) => ids(part).length > 0 && !visible.some((g) => g.id === part.id))
+    for (const g of visible) {
+      const left = new Set(ids(g))
+      if (left.size === 0 || left.size >= owner.tasks.length) continue
+      const partners = []
+      for (const part of folded) {
+        if (!ids(part).every((task) => left.has(task))) continue
+        ids(part).forEach((task) => left.delete(task))
+        partners.push(part)
+      }
+      if (partners.length === 0 || left.size > 0) continue
+      const runs = partners.map((part) => part.experiment_id.split('_')[0]).join(' and ')
+      notes.set(
+        g.id,
+        `Same ${g.tasks.length} tasks as ${partners[0].inference_model}'s ${runs}, now part of that model's ${owner.tasks.length}-task card. Compare task by task, not the two averages.`,
+      )
+    }
+  }
+  return notes
+}

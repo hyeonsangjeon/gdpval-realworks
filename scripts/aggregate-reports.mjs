@@ -339,7 +339,7 @@ export function validateReportSummary(report) {
 // rendered as an ordinary run.
 const COMPOSED_PLAN = 'composed_from_parts';
 // v1 is exp042. v2 (scripts/compose_full220.py) also carries the judge, what
-// the runs booked, the tasks judged by ear and the comparison.
+// the runs booked, the tasks judged by ear, the tasks without a score and the comparison.
 const COMPOSED_SCHEMA_VERSIONS = new Set(['composed-report-v1', 'composed-report-v2']);
 const COMPOSED_ROLES = new Set(['first_attempt', 'retry']);
 
@@ -362,7 +362,7 @@ function composedReadingProblems(composition, partIds, taskIds) {
   text(composition.judge?.model, 'judge.model');
   text(composition.judge?.reasoning_effort, 'judge.reasoning_effort');
 
-  const { booked, listening, comparison } = composition;
+  const { booked, listening, unscored, comparison } = composition;
   need(Array.isArray(booked) && booked.length > 0, 'booked', 'a list of amounts', booked);
   const sides = new Set();
   for (const [i, entry] of (Array.isArray(booked) ? booked : []).entries()) {
@@ -384,6 +384,13 @@ function composedReadingProblems(composition, partIds, taskIds) {
     need(taskIds.has(task?.task_id), `listening.tasks[${i}].task_id`, 'one of the rows', task?.task_id);
     whole(task?.items, `listening.tasks[${i}].items`);
     whole(task?.without_verdict, `listening.tasks[${i}].without_verdict`);
+  }
+
+  need(Array.isArray(unscored), 'unscored', 'a list of tasks', unscored);
+  for (const [i, task] of (Array.isArray(unscored) ? unscored : []).entries()) {
+    need(taskIds.has(task?.task_id), `unscored[${i}].task_id`, 'one of the rows', task?.task_id);
+    text(task?.outcome, `unscored[${i}].outcome`);
+    if (comparison) need(typeof task?.other_scored === 'boolean', `unscored[${i}].other_scored`, 'true or false', task?.other_scored);
   }
 
   if (comparison === null) return problems;

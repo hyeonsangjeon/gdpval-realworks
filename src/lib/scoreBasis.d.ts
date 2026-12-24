@@ -8,3 +8,14 @@ export function sharedTaskSetNotes(
 		tasks?: ReadonlyArray<{ task_id: string; error?: unknown }> | null
 	}>,
 ): Map<string, string>
+interface CardWithTasks {
+	id: string
+	experiment_id: string
+	inference_model: string | null
+	tasks?: ReadonlyArray<{ task_id: string }> | null
+	composite?: { parts: ReadonlyArray<{ grade_id: string }> } | null
+}
+export function foldedPartnerNotes(
+	visible: ReadonlyArray<CardWithTasks>,
+	all: ReadonlyArray<CardWithTasks>,
+): Map<string, string>

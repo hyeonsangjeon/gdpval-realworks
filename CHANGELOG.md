@@ -132,6 +132,20 @@ entries land under a fresh dated heading the day they merge to `main`.
   after the scores were seen, among it a known fault of our grader that touched six of the tasks.
   `test_astra62_head45_report.py` makes the readout and the comparison again from the committed records and works out
   every number in the report or finds it in the pre-registration. No published figure changes.
+- 2026-12-24: the dashboard has an entry for gpt-6-astra on all 220 tasks, `exp059_astra_full220`
+  (`batch-runner/docs/run_records/astra220_readout_20261224.md`). It reads five runs as one: exp048, exp050, exp052 and
+  exp053, and exp056's second try of the 12 tasks that ended when a request to Azure broke off, timed out or was refused.
+  205 tasks have a score, 84.49 on average. With the 15 others as 0 it is 78.73 over all 220. Beside exp042
+  (gpt-5.6-sol), on the 202 tasks with a score for both: 2.04 points less, with a one-sided 95% lower bound of -3.39. No
+  threshold was set, and it decides nothing.
+  - Almost all of that difference lies on 37 tasks where gpt-6-astra wrote that it could not reach the web. This was
+    looked at after the scores were seen (section 9 of the record).
+  - Seven of the 15 zeros are our grader's by our rules: the files are there, but it gave no score. Five of those hit
+    only gpt-6-astra, so the two averages over all 220 are not even-handed. A composed entry's pages now say this above
+    the figures. `scripts/compose_full220.py` writes for each task without a score whose loss it is (`unscored`), and
+    `aggregate-reports.mjs` refuses an entry without it.
+  - The cards of the five runs fold into the new one. exp049, exp051 and exp060, which hold the tasks of exp048 and
+    exp050, stay, and now name the runs they belong beside. No published score changes.
 - 2026-12-24: the one retry round of gpt-6-astra's 220, registered and approved
   (`docs/astra-preregistration-amendment-15.md`). `exp056_astra_retry` solves once more, with exp053's setup and judge,
   the twelve tasks of exp048, exp050, exp052 and exp053 whose first attempt ended on a fault of Azure's. The amendment

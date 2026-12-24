@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
+import { foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
+import { isComposedPartGradeId } from '../../src/lib/officialExperimentScope.js'
 
 // The Grading Analysis cards print `summary.avg_score_pct`, which averages the
 // rows without an error. exp003's 57.30 counts all 220 rows, 23 of them at 0
@@ -76,10 +77,45 @@ test('cards over the same tasks that count different ones are marked; others are
   )
 })
 
-test('the Grading Analysis cards print both notes', () => {
+test('a card whose partner is folded into a composed card names it', () => {
+  const card = (id, tasks, over = {}) => ({
+    id, experiment_id: `${id}_x`, inference_model: 'model-a', tasks: tasks.map((t) => row(t)), ...over,
+  })
+  const part = card('exp048', ['t1', 't2'])
+  const owner = card('exp059', ['t1', 't2', 't3'], { composite: { parts: [{ grade_id: 'exp048' }, { grade_id: 'gone' }] } })
+  const control = card('exp049', ['t2', 't1'], { inference_model: 'model-b' })
+  const other = card('exp051', ['t1', 't3'])
+  assert.deepEqual([...foldedPartnerNotes([owner, control, other], [part, owner, control, other])], [
+    ['exp049', "Same 2 tasks as model-a's exp048, now part of that model's 3-task card. Compare task by task, not the two averages."],
+  ])
+  // A card over the tasks of two folded runs names both; a third run that overlaps them is no partner of it.
+  const wide = card('exp059', ['t1', 't2', 't3', 't4'], {
+    composite: { parts: [{ grade_id: 'exp048' }, { grade_id: 'exp050' }, { grade_id: 'exp056' }] },
+  })
+  const both = card('exp060', ['t3', 't1', 't2'], { inference_model: 'model-c' })
+  const folded = [part, card('exp050', ['t3']), card('exp056', ['t1', 't4'])]
+  assert.deepEqual([...foldedPartnerNotes([wide, both, other], [...folded, wide, both, other])], [
+    ['exp060', "Same 3 tasks as model-a's exp048 and exp050, now part of that model's 4-task card. Compare task by task, not the two averages."],
+  ])
+  // With the folded card on screen (`?debug=1`) the reader sees the partner itself.
+  assert.equal(foldedPartnerNotes([part, owner, control], [part, owner, control]).size, 0)
+})
+
+test('on the published cards, exp049, exp051 and exp060 name the runs on the same tasks', () => {
+  const grades = JSON.parse(readFileSync(join(ROOT, 'public', 'generated', 'grades-index.json'), 'utf8'))
+  const visible = grades.filter((g) => !isComposedPartGradeId(g.id))
+  const notes = new Map([...foldedPartnerNotes(visible, grades)].map(([id, note]) => [id.split('__')[0], note]))
+  const end = "now part of that model's 220-task card. Compare task by task, not the two averages."
+  assert.equal(notes.get('exp049_sol_ctl20'), `Same 20 tasks as gpt-6-astra's exp048, ${end}`)
+  assert.equal(notes.get('exp051_sol_ctl25'), `Same 25 tasks as gpt-6-astra's exp050, ${end}`)
+  assert.equal(notes.get('exp060_a62_head45'), `Same 45 tasks as gpt-6-astra's exp048 and exp050, ${end}`)
+})
+
+test('the Grading Analysis cards print the notes', () => {
   const view = readFileSync(join(ROOT, 'src', 'components', 'dashboard', 'GradingAnalysisView.tsx'), 'utf8')
   assert.match(view, /scoreBasisNote\(grade\)/)
   assert.match(view, /sharedTaskSetNotes\(grades\)/)
+  assert.match(view, /foldedPartnerNotes\(grades, allGrades\)/)
   assert.match(view, /data-testid="grade-card-score-basis"/)
   assert.match(view, /data-testid="grade-card-subset-note"/)
 })

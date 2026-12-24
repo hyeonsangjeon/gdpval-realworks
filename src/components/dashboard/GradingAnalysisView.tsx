@@ -17,7 +17,7 @@ import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
 import { fmtPct } from '../../lib/format'
 import { gradesForAggregate, isHiddenGrade, isOfficialGrade } from '../../lib/officialFilter'
 import { roleLabel, shortPartId } from '../../lib/composedReport'
-import { scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
+import { foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -61,8 +61,12 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
     [allGrades, debug],
   )
   // Cards that grade the same tasks but count different ones read as a
-  // ranking unless they say otherwise.
-  const subsetNotes = useMemo(() => sharedTaskSetNotes(grades), [grades])
+  // ranking unless they say otherwise. A card whose partner is folded into a
+  // composed card names it.
+  const subsetNotes = useMemo(
+    () => new Map([...foldedPartnerNotes(grades, allGrades), ...sharedTaskSetNotes(grades)]),
+    [grades, allGrades],
+  )
 
   const chartTooltip = {
     contentStyle: {

@@ -137,6 +137,16 @@ export const COMPOSED_PART_GRADE_IDS = new Map([
   ['exp040_sol_last97__judge_gpt-5_6-sol__exp040_v2_sol_max__cfg_6d64eb6f39edb1cd__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_e8048ec75f0c582bce29c0f7263c76e6926bbbc9__src_ee5c88d4c83496a7__v2.2', 'exp042_sol_full220'],
   // the 10 Azure-side failures of exp039/exp040, solved and graded again; their rows replace the parents' in exp042
   ['exp041_sol_retry10__judge_gpt-5_6-sol__exp041_v2_sol_max__cfg_44d3801699c0582d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_08ac4b300b78c0c7f56a20a23d3e6746adacf377__src_e9595b1e599952d5__v2.2', 'exp042_sol_full220'],
+  // gpt-6-astra, first attempt: the 20 tasks of the headroom panel
+  ['exp048_astra_head20__judge_gpt-5_6-sol__exp048_v2_sol_max__cfg_fe5bab30c916773d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3194c699e9805305dfec291a6bab265d4a985d68__src_bbfc8a0b15eba1c4__v2.2', 'exp059_astra_full220'],
+  // first attempt: the 25 tasks that extended the panel
+  ['exp050_astra_ext25__judge_gpt-5_6-sol__exp050_v2_sol_max__cfg_e89a5f79593da0b3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_785f585902754e710c289525b10973a41a46c3f0__src_c16b60c598dce88a__v2.2', 'exp059_astra_full220'],
+  // first attempt: the other 175, first 88
+  ['exp052_astra_rest88__judge_gpt-5_6-sol__exp052_v2_sol_max__cfg_054fde8e3c5df2f8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_0a8cb3983277105dd40d705a1baaf36d383da51d__src_89f07c374a15e51f__v2.2', 'exp059_astra_full220'],
+  // first attempt: the other 175, last 87
+  ['exp053_astra_rest87__judge_gpt-5_6-sol__exp053_v2_sol_max__cfg_50e3bbc186f4bc22__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_0db02c769faefc0276d100f74b443e8594c08782__src_a2ebd82f22241b95__v2.2', 'exp059_astra_full220'],
+  // the 12 Azure-side failures of these four runs, solved and graded again; their rows replace the first ones in exp059
+  ['exp056_astra_retry__judge_gpt-5_6-sol__exp056_v2_sol_max__cfg_2b530b55bd8fb0e8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_b67b8d01b0ffb536e1ad4bb6777eaafa491d3df9__src_c62f3b73cceaeb0f__v2.2', 'exp059_astra_full220'],
 ])
 
 /** A grade card that is one part of a composed entry (hidden by default). */
