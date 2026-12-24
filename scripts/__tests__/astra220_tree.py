@@ -7,8 +7,8 @@ that a comparison has something to compare, and with a few tasks taken away
 from their first attempt the way Azure, our own limit or the content filter
 takes them. ``build`` writes a small repository tree that
 ``scripts/compose_full220.py`` and ``scripts/sol_stage_readout.py`` read like
-the real one; ``register`` puts the made-up retry run beside the registered
-ones for the length of a test.
+the real one; ``register`` puts the made-up retry run in the registered one's
+place for the length of a test.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RECORD = "batch-runner/docs/run_records/astra220_made_up"
 COMPOSED_ID = "exp059_astra_full220"
 FIRST = ("exp048_astra_head20", "exp050_astra_ext25", "exp052_astra_rest88", "exp053_astra_rest87")
-#: The retry run is not registered while these tests are written, so its name is only a stand-in.
+#: The retry run's own name. Its registered twelve tasks are not used here: each test's losses decide what it retries.
 RETRY = "exp056_astra_retry"
 SOL = "exp042_sol_full220"
 SOL_RECORD = "batch-runner/docs/run_records/sol220_readout_20261128"
@@ -253,7 +253,7 @@ def build(root: Path, builder, *, lost: dict[str, dict[str, tuple[str, int]]] | 
 
 
 def register(monkeypatch, builder, tasks: list[str]) -> None:
-    """Put the made-up retry run beside the registered ones, and answer step 8's source hash with the grades' own."""
+    """Put the made-up retry run in the registered one's place, and answer step 8's source hash with the grades' own."""
     readout = builder._readout_tool()
     controls = readout._batch_runner_module("sol_batch_controls")
     grading = readout._batch_runner_module("sol_batch_grading")

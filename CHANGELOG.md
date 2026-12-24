@@ -112,6 +112,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-24: the one retry round of gpt-6-astra's 220, registered and approved
+  (`docs/astra-preregistration-amendment-15.md`). `exp056_astra_retry` solves once more, with exp053's setup and judge,
+  the twelve tasks of exp048, exp050, exp052 and exp053 whose first attempt ended on a fault of Azure's. The amendment
+  names each with its cause, and the thirteen other tasks without a score, which stay zeros. The ceiling is what exp052
+  and exp053 left of the USD 1,750 approved on 2026-12-21: 610.03, so USD 610 = 560 solve + 50 grading. About 90 is
+  expected. The owner is asked once more before the run is sent, because exp052 and exp053 met two stop rules that act
+  on the next stage. There is no second round. `test_astra_retry_registration.py` recomputes the ceiling, the averages
+  and which tasks have no score from the committed grades and journals. Twelve of the causes are typed in from the runs'
+  published reports. No published figure changes.
 - 2026-12-24: the Field Notes have 39 charts, in Korean and in English: 34 in the six notes and five on the list page.
   One of the five, the 23 experiments with all 220 tasks, also stands above the timeline. Most of them draw every task or
   every experiment and not only a total. Each has its sources under it and can be shown as a table with the same numbers.

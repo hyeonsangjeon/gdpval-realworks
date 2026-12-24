@@ -7,8 +7,9 @@ regrades at their registered figures. P2b's two runs over the extension (exp050_
 are registered and approved together on 2026-12-19; test_astra_p2b_registration.py holds them. The Astra 220
 completion's two (exp052_astra_rest88, exp053_astra_rest87), on 2026-12-21, are in test_astra_220_registration.py,
 the audio sample's two (exp054_astra_audio4, exp055_sol_audio4) in test_audio_sample_registration.py, its
-rerun's two (exp057_astra_notes3, exp058_sol_notes3) in test_audio_notes_registration.py, and gpt-6.2-astra's first
-run (exp060_a62_head45) in test_astra62_head45_registration.py.
+rerun's two (exp057_astra_notes3, exp058_sol_notes3) in test_audio_notes_registration.py, gpt-6.2-astra's first run
+(exp060_a62_head45) in test_astra62_head45_registration.py, and the Astra 220's one retry round (exp056_astra_retry)
+in test_astra_retry_registration.py.
 
 * exp047_astra_fixed5 (exp036's five), exp048_astra_head20 and
   exp049_sol_ctl20 (the frozen 20-task headroom panel) in
@@ -291,8 +292,8 @@ def test_the_four_regrades_are_registered_exactly_and_approved_at_their_register
         assert run in controls.RUNS and controls.RUNS[run].grading_config_name != config
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
     # Seven before the plan, PR-C's seven, the two second-judge repeats, P2b's two, the 220 completion's two,
-    # the audio sample's two, its rerun's two and gpt-6.2-astra's one.
-    assert len(grading.APPROVALS) == 25
+    # the audio sample's two, its rerun's two, gpt-6.2-astra's one and the 220's retry round.
+    assert len(grading.APPROVALS) == 26
 
 
 def test_every_new_pair_fits_the_name_budget(monkeypatch):

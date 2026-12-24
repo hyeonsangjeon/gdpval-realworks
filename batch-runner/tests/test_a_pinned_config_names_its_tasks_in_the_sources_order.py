@@ -40,10 +40,10 @@ back in their own prepared order (`23ede7c5...` for exp033's five,
 
 So the rule is per-experiment, and this file resolves it per-experiment via
 `rerun_identity.experiment_id`. Getting that wrong is expensive in both
-directions. The eighteen experiments listed below — exp027, exp033, exp034,
+directions. The nineteen experiments listed below — exp027, exp033, exp034,
 exp035, exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048, exp049,
-exp050, exp051, exp052, exp053 and exp060 — pin ids, and all but exp052 and
-exp053 pin them out of base order, so holding their grading configs to the base
+exp050, exp051, exp052, exp053, exp056 and exp060 — pin ids, and all but exp052
+and exp053 pin them out of base order, so holding their grading configs to the base
 order would reject the only pin that can actually work. exp052 and exp053 keep
 the base order's own subsequence, so for them the two references agree.
 exp035 is the sharpest case: it pins the same 220 ids as the base corpus, as
@@ -91,6 +91,7 @@ EXPERIMENTS_THAT_PIN_IDS = (
     "exp051_sol_ctl25",
     "exp052_astra_rest88",
     "exp053_astra_rest87",
+    "exp056_astra_retry",
     "exp060_a62_head45",
 )
 #: The two that pin ids in the base order's own subsequence, on purpose: the

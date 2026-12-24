@@ -153,12 +153,13 @@ def test_the_silent_ones_are_still_silent(qa_budgets):
     the audio sample on the same path, are the thirty-fifth and thirty-sixth.
     exp057_astra_notes3 and exp058_sol_notes3, its rerun with saved notes, are
     the thirty-seventh and thirty-eighth. exp060_a62_head45, gpt-6.2-astra's
-    first run on the same path, is the thirty-ninth. The
+    first run on the same path, is the thirty-ninth. exp056_astra_retry, the
+    Astra 220's one retry round, is the fortieth. The
     number counts files, so adding one moves it, and moving it here in the same
     change that adds the file is the visible decision this pin asks for.
     """
     silent = [c for _, _, v, c in qa_budgets if v <= 1 and not c.strip()]
-    assert len(silent) == 39
+    assert len(silent) == 40
 
 
 def test_the_infra_retry_comment_was_not_swept_up():
