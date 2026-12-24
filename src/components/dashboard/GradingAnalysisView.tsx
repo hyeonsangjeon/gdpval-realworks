@@ -15,9 +15,9 @@ import InfoTooltip from '../common/InfoTooltip'
 import SectionHint from '../common/SectionHint'
 import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
 import { fmtPct } from '../../lib/format'
-import { gradesForAggregate, isHiddenGrade, isOfficialGrade } from '../../lib/officialFilter'
+import { gradesForAggregate, isHiddenGrade, isOfficialGrade, isSupersededGrade } from '../../lib/officialFilter'
 import { roleLabel, shortPartId } from '../../lib/composedReport'
-import { foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
+import { answerKeyNote, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -362,6 +362,8 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: GradeResult; color: string; subsetNote?: string; onNavigate: () => void }) {
   const s = grade.summary
   const basisNote = scoreBasisNote(grade)
+  // exp036's replaced grade (?debug=1) has no score for the marked answer, so the card's words do not fit it.
+  const answerKey = isSupersededGrade(grade) ? null : answerKeyNote(grade.experiment_id)
   // A partial grade's own rows are all it has, so `graded/total` read 1/1,
   // 3/3, 10/10 on runs that covered 1, 3 and 10 of 220 tasks.
   const gradedOf =
@@ -488,13 +490,16 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
           </div>
         </div>
 
-        {(basisNote || subsetNote) && (
+        {(basisNote || subsetNote || answerKey) && (
           <div className="text-[10px] leading-snug mb-2 space-y-0.5">
             {basisNote && (
               <p className="text-dash-text-faint" data-testid="grade-card-score-basis">{basisNote}</p>
             )}
             {subsetNote && (
               <p className="text-amber-600 dark:text-amber-300/80" data-testid="grade-card-subset-note">{subsetNote}</p>
+            )}
+            {answerKey && (
+              <p className="text-amber-600 dark:text-amber-300/80" data-testid="grade-card-answer-key">{answerKey.card}</p>
             )}
           </div>
         )}

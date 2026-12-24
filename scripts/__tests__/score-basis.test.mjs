@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
+import { answerKeyNote, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
 import { isComposedPartGradeId } from '../../src/lib/officialExperimentScope.js'
 
 // The Grading Analysis cards print `summary.avg_score_pct`, which averages the
@@ -77,6 +77,21 @@ test('cards over the same tasks that count different ones are marked; others are
   )
 })
 
+test('beside a marked answer the cards say which tasks to leave out', () => {
+  const grades = JSON.parse(readFileSync(join(ROOT, 'public', 'generated', 'grades-index.json'), 'utf8'))
+  const visible = grades.filter((g) => !isComposedPartGradeId(g.id))
+  const notes = sharedTaskSetNotes(visible)
+  const five = ' Leave out 02aa1805: exp036\'s answer to it holds content of the answer key.'
+  const all = ' Leave out 0353ee0c, 02aa1805, 1d4672c8 and f2986c1f: exp042\'s answers to them hold content of the answer key.'
+  // Said once, although exp036 has two cards, and on no card whose tasks no marked run shares.
+  for (const { id, experiment_id: run } of visible.filter((g) => notes.has(g.id))) {
+    const size = Number(notes.get(id).match(/^Same (\d+) tasks/)[1])
+    assert.equal(notes.get(id).split('not as a ranking.')[1], { 5: five, 220: all }[size] ?? '', run)
+  }
+  const runs = new Set(visible.filter((g) => notes.has(g.id)).map((g) => g.experiment_id.split('_')[0]))
+  for (const run of ['exp003', 'exp035', 'exp036', 'exp042', 'exp043', 'exp044', 'exp045', 'exp046', 'exp047', 'exp059']) assert.ok(runs.has(run), run)
+})
+
 test('a card whose partner is folded into a composed card names it', () => {
   const card = (id, tasks, over = {}) => ({
     id, experiment_id: `${id}_x`, inference_model: 'model-a', tasks: tasks.map((t) => row(t)), ...over,
@@ -109,6 +124,109 @@ test('on the published cards, exp049, exp051 and exp060 name the runs on the sam
   assert.equal(notes.get('exp049_sol_ctl20'), `Same 20 tasks as gpt-6-astra's exp048, ${end}`)
   assert.equal(notes.get('exp051_sol_ctl25'), `Same 25 tasks as gpt-6-astra's exp050, ${end}`)
   assert.equal(notes.get('exp060_a62_head45'), `Same 45 tasks as gpt-6-astra's exp048 and exp050, ${end}`)
+})
+
+// ── the answer key (batch-runner/docs/run_records/answer_key_on_runner_20261225.md) ──
+
+const RECORD = 'batch-runner/docs/run_records/answer_key_on_runner_20261225.md'
+const SOL = ['exp036_sol_fixed5', 'exp037_sol_first25', 'exp041_sol_retry10', 'exp042_sol_full220', 'exp051_sol_ctl25']
+/** Task and run of every marked answer, from the table of the record's section 3. */
+const marked = () => [...readFileSync(join(ROOT, RECORD), 'utf8').split('## 3. The seven answers')[1].split('## 4.')[0]
+  .matchAll(/^\| ([0-9a-f]{8}), [^|]+\| (exp\d+) \|/gm)].map(([, task, run]) => ({ task, run }))
+/** What every card and every page says first: the mistake was ours, and nothing told the model not to read the key. */
+const CARD_START = 'Note of 2026-12-25: by our own mistake the rubrics and quotes from the expert answers lay where the model could read them, and nothing told it not to.'
+const TEXT_START = 'Note of 2026-12-25: by a mistake in our own setup, the answer key (the rubrics that answers are marked by, and quotes from the expert answers that OpenAI published) lay on the machine that the model worked on. Its commands could read it, and nothing told it not to.'
+const twoDecimals = (value) => (Math.round(value * 100 + 1e-7) / 100).toFixed(2)
+/** The tasks with a score of one run, from its published grade: [task, score]. */
+function scored(experiment) {
+  const folder = join(ROOT, 'data', 'grades')
+  if (experiment === 'exp042_sol_full220') {
+    const readout = join(ROOT, 'batch-runner/docs/run_records/sol220_readout_20261128/with_retry.json')
+    return JSON.parse(readFileSync(readout, 'utf8')).tasks.filter((t) => t.cause === 'judged').map((t) => [t.task_id.slice(0, 8), t.pct])
+  }
+  // exp036 has an older grade file, which the current one replaced.
+  const [file, ...more] = readdirSync(folder).filter((name) => name.startsWith(`${experiment}__`) && name.endsWith('__v2.2.json')
+    && !name.includes('src_814d56797e9fc3dc'))
+  assert.equal(more.length, 0, experiment)
+  return JSON.parse(readFileSync(join(folder, file), 'utf8')).tasks.filter((t) => !t.error).map((t) => [t.task_id.slice(0, 8), t.pct])
+}
+const average = (rows) => twoDecimals(rows.reduce((sum, [, pct]) => sum + pct, 0) / rows.length)
+
+test('the note about the answer key names the marked answers and gives the average without them', () => {
+  assert.deepEqual(marked().map(({ task, run }) => `${run} ${task}`), [
+    'exp036 02aa1805', 'exp037 02aa1805', 'exp037 1d4672c8', 'exp037 0353ee0c', 'exp041 f2986c1f', 'exp051 a74ead3b',
+    'exp051 6dcae3f5',
+  ])
+  const sizes = { exp036: 5, exp037: 25, exp041: 10, exp042: 220, exp051: 25 }
+  for (const experiment of SOL) {
+    const runs = experiment.startsWith('exp042') ? ['exp037', 'exp039', 'exp040', 'exp041'] : [experiment.slice(0, 6)]
+    const found = marked().filter(({ run }) => runs.includes(run)).map(({ task }) => task).sort()
+    const { card, text, tasks, link } = answerKeyNote(experiment)
+    assert.deepEqual(tasks.toSorted(), found, experiment)
+    assert.ok(card.startsWith(CARD_START), card)
+    assert.ok(text.startsWith(TEXT_START), text)
+    // The card stands under the average, which still counts them.
+    assert.match(card, /told it not to\. The model's answers? to tasks? .+ holds? content of them\. Do not compare (?:its score\. The average above still counts it|their scores\. The average above still counts them)\. The grade's page says more\.$/)
+    const named = (words) => [...words.matchAll(/\b(?=[0-9a-f]*[a-f])[0-9a-f]{8}\b/g)].map(([task]) => task).sort()
+    assert.deepEqual(named(card), found, experiment)
+    // It counts tasks and not answers: a task can end without one.
+    assert.ok(text.includes(`We found content of it in the model's answers to ${found.length} of these ${sizes[experiment.slice(0, 6)]} tasks: `), text)
+    assert.ok(text.includes('That the model read it there is very likely, but we did not see it.'), text)
+    // Which answers the search leaves open: section 5 of the record, and 0818571f where the run has a score for it.
+    const all = scored(experiment)
+    const unseen = [...(experiment.startsWith('exp042') ? ['2696757c'] : []), ...(all.some(([task]) => task === '0818571f') ? ['0818571f'] : [])]
+    assert.deepEqual(named(text.replace(/2696757c|0818571f/g, '')), found, experiment)
+    for (const task of ['2696757c', '0818571f']) assert.equal(text.split('the average is')[1].includes(`to task ${task}`), unseen.includes(task), `${experiment} ${task}`)
+    const left = all.filter(([task]) => !found.includes(task))
+    assert.equal(all.length - left.length, found.length, `${experiment}: a marked answer without a score`)
+    assert.ok(text.includes(`the average is ${average(left)} over ${left.length} tasks, not ${average(all)} over ${all.length}`), text)
+    assert.ok(text.includes("with any other run's, of this model or of another. No published score was changed."), text)
+    assert.ok(existsSync(join(ROOT, link.href.split('/blob/main/')[1])), 'the link leads nowhere')
+  }
+})
+
+test('beside a marked answer the note gives the comparison without it, as the record has it', () => {
+  const record = readFileSync(join(ROOT, RECORD), 'utf8')
+  const row = (start) => record.split('\n').find((line) => line.startsWith(`| ${start}`)).split('|').map((cell) => cell.trim()).slice(2, 4)
+  for (const [experiment, start] of [
+    ['exp059_astra_full220', 'exp059: gpt-6-astra minus gpt-5.6-sol'], ['exp060_a62_head45', 'exp060: gpt-6.2-astra minus gpt-5.6-sol'],
+  ]) {
+    const [published, without] = row(start).map((cell) => cell.match(/^([-+][\d.]+) \((\d+) tasks\)$/).slice(1))
+    const { text } = answerKeyNote(experiment)
+    assert.ok(text.includes(`minus gpt-5.6-sol is ${without[0]} over ${without[1]} tasks, not ${published[0]} over ${published[1]}.`), text)
+    assert.ok(text.includes('We found none of its content in gpt-6'))
+  }
+  assert.ok(answerKeyNote('exp060_a62_head45').text.endsWith('Either way these tasks show no gap between the two.'))
+  const unmarked = ['exp035_codex_foundry_full220', 'exp049_sol_ctl20', 'exp059_astra_full220', 'exp060_a62_head45']
+  for (const experiment of unmarked) {
+    const { card, text, tasks } = answerKeyNote(experiment)
+    assert.deepEqual(tasks, [])
+    assert.ok(card.startsWith(`${CARD_START} We found none of their content in these answers, but `), card)
+    assert.ok(text.startsWith(TEXT_START), text)
+    assert.ok(text.includes('That gpt-5.6-sol read it there is very likely, but we did not see it.'), text)
+  }
+  assert.ok(answerKeyNote('exp060_a62_head45').text.includes("2 of gpt-5.6-sol's in exp051 hold it, the ones to tasks 6dcae3f5 and a74ead3b."))
+  // Nothing was found in exp049, and its page says so, because exp051 is the other half of the same test.
+  assert.match(answerKeyNote('exp049_sol_ctl20').text, /We found none of its content in these 20 answers\. In exp051/)
+  // exp035 has the same 220 tasks as exp042, whose four marked answers it names.
+  assert.match(answerKeyNote('exp035_codex_foundry_full220').text, /none of its content in gpt-5\.4's answers.+ 0353ee0c, 02aa1805, 1d4672c8 and f2986c1f\./)
+  // The GitHub Copilot runs could not read the key, and gpt-6-astra's own runs are folded into exp059.
+  for (const other of ['exp043_ghcp_fixed5', 'exp048_astra_head20', 'toString', '', null, undefined]) assert.equal(answerKeyNote(other), null)
+  // The record's section 7 lists the runs with a note, and it lists these.
+  const listed = record.replace(/\s+/g, ' ').match(/The dashboard pages of (.+?) carry a dated note\./)[1].match(/exp\d+/g)
+  assert.deepEqual(listed, [...SOL, ...unmarked].map((id) => id.slice(0, 6)).sort())
+})
+
+test('the cards, the grade page and the experiment page print the note about the answer key', () => {
+  const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
+  const card = source('components', 'dashboard', 'GradingAnalysisView.tsx')
+  // Not on a replaced grade: exp036's older one has no score for the marked answer.
+  assert.match(card, /isSupersededGrade\(grade\) \? null : answerKeyNote\(grade\.experiment_id\)/)
+  assert.match(card, /data-testid="grade-card-answer-key">\{answerKey\.card\}/)
+  // By the id alone and at the top, so it stands on a composed entry's pages too, whatever else loads.
+  assert.match(source('pages', 'GradeDetail.tsx'), /<AnswerKeyNote experimentId=\{grade\.experiment_id\} \/>/)
+  assert.match(source('pages', 'ExperimentDetail.tsx'), /<AnswerKeyNote experimentId=\{meta\?\.experiment_id\}/)
+  for (const page of ['GradeDetail.tsx', 'ExperimentDetail.tsx']) assert.match(source('pages', page), /<AnswerKeyMark experimentId=/)
 })
 
 test('the Grading Analysis cards print the notes', () => {

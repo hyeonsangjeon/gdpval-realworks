@@ -8,7 +8,7 @@ export const article: NoteWords<'how-far-to-trust-an-ai-grade'> = {
     'For each item the grader decides whether it is met, partly met or not met, and quotes its evidence. In May and June the grader was GPT-5.4-mini or GPT-5.4. Since August it has been GPT-5.6 Sol.',
   ],
   origin: ['Who checks the grade an AI gave?'],
-  thesis: 'Graded again, the same answers got almost the same average, although about 1 verdict in 20 changed. On the whole, grades moved furthest when a model that had seen only the beginning of each file was allowed to open the whole file. Most items have no answer key, so we cannot say how often the grader is right.',
+  thesis: 'Graded again, the same answers got almost the same average, although about 1 verdict in 20 changed. On the whole, grades moved furthest when a model that had seen only the beginning of each file was allowed to open the whole file. For most items there is no list of right verdicts, so we cannot say how often the grader is right.',
   sections: [
     {
       label: 'Expert answers',
@@ -62,8 +62,8 @@ export const article: NoteWords<'how-far-to-trust-an-ai-grade'> = {
       label: 'Conclusion',
       heading: 'Before you rely on such a grade',
       paragraphs: [
-        'So how far can these grades be trusted? The average over the same answers, graded by the same program, comes out almost the same each time, and that makes it good enough to find large differences. But we would not rely on the grade of a single answer without looking at the evidence behind it. We also cannot say how often the grader is right. There is no answer key, and the only verdicts checked for this note are those that can be settled by looking at the files, such as whether a file was there or how many pages it has. These records have other limits too: every grader is a model from one company, and the tasks and rubrics are in English.',
-        'When you compare two versions, such as before and after a change of instructions, you also have to know how far apart chance alone would put them. GPT-5.6 Sol did the same 44 tasks in November and again in December. The middle value of the difference between its two grades was 2.7 points, and 4 tasks differed by more than 10. By these records, a test with 10 tasks puts two equally good versions more than 4.6 points apart in 5 of 100 tries.',
+        'So how far can these grades be trusted? The average over the same answers, graded by the same program, comes out almost the same each time, and that makes it good enough to find large differences. But we would not rely on the grade of a single answer without looking at the evidence behind it. We also cannot say how often the grader is right. There is no list of right verdicts, and the only verdicts checked for this note are those that can be settled by looking at the files, such as whether a file was there or how many pages it has. These records have other limits too: every grader is a model from one company, and the tasks and rubrics are in English.',
+        'When you compare two versions, such as before and after a change of instructions, you also have to know how far apart chance alone would put them. GPT-5.6 Sol did the same 44 tasks in November and again in December. The middle value of the difference between its two grades was 2.7 points, and 4 tasks differed by more than 10. By these records, a test with 10 tasks puts two equally good versions more than 4.6 points apart in 5 of 100 tries. A correction of December 25, 2026: the largest of the 4 differences was very likely not chance alone. The December answer to that task holds wording that stands only in the rubric. That was our mistake: we had left the rubric on the machine where the AI worked, so the AI could read it, and nothing told it not to. Without this task the 4.6 points would be 3.3.',
         'For anyone who wants to leave the grading to an AI, these records support two pieces of advice.',
       ],
       points: [
@@ -96,6 +96,7 @@ export const article: NoteWords<'how-far-to-trust-an-ai-grade'> = {
     'owners-test': { label: 'The step that picks the answer, and its test', detail: 'The change of June 3. It has the step that takes out input files and picks the answer, together with the test made from the 20 files the owner opened.' },
     'short-test': { label: 'The change that put short sentences in place of the originals', detail: 'The change of July 22. The test used to read the public data file, and from here on it reads short sentences kept in the repository.' },
     'one-sentence': { label: 'The one sentence left in the test', detail: 'The sentence that remains for the desk checklist task, with no item of the rubric. While writing this note we fed the lines of the rubric to the program again, and it dropped the Word file.' },
+    'rubric-within-reach': { label: 'Record of the rubric within the AI\'s reach', detail: 'It says what the AI could read while it worked and since when, which seven answers hold content of the rubrics or of the expert answers, and what is not known. The task is listed there as a74ead3b.' },
     'settings-not-sent': { label: 'The change that stopped sending two settings', detail: 'The change of May 21. The models do not accept temperature and seed, so both were taken out of the request. Before that, every call that carried them had failed with an error and never reached a model. The grade files went on listing the values from the settings file.' },
   },
 }

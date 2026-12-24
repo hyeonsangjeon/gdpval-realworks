@@ -75,10 +75,10 @@ export const article = koreanNote({
       heading: '이런 점수를 쓰기 전에',
       paragraphs: [
         '그러면 이 점수를 어디까지 믿어도 될까요? 같은 답안들을 같은 프로그램으로 채점한 평균은 다시 해도 거의 같으니, 큰 차이를 찾는 데는 쓸 만합니다. 하지만 답안 하나의 점수는 근거를 열어 보기 전에는 믿기 어렵습니다. 채점 AI가 얼마나 자주 맞는지도 말할 수 없습니다. 정답표가 없어서, 이 글에서 따로 확인한 판정은 파일이 있는지, 몇 쪽인지처럼 파일을 보면 바로 아는 것뿐입니다. 채점 AI가 모두 한 회사의 모델이고 과제와 채점표가 영어라는 것도 이 기록의 한계입니다.',
-        '지시문을 고치기 전과 뒤처럼 두 버전을 비교할 때는, 우연히 벌어지는 차이도 재야 합니다. GPT-5.6 Sol에게 같은 과제 44개를 11월과 12월에 두 번 시켜 보니, 두 점수의 차이는 가운데 값이 2.7점이었고 4개는 10점 넘게 달랐습니다. 이 기록으로 계산하면, 과제 10개로 시험할 때 실력이 똑같은 두 버전도 100번에 5번은 평균이 4.6점 넘게 벌어집니다.',
+        '지시문을 고치기 전과 뒤처럼 두 버전을 비교할 때는, 우연히 벌어지는 차이도 재야 합니다. GPT-5.6 Sol에게 같은 과제 44개를 11월과 12월에 두 번 시켜 보니, 두 점수의 차이는 가운데 값이 2.7점이었고 4개는 10점 넘게 달랐습니다. 이 기록으로 계산하면, 과제 10개로 시험할 때 실력이 똑같은 두 버전도 100번에 5번은 평균이 4.6점 넘게 벌어집니다. 2026년 12월 25일에 한 가지를 바로잡습니다. 4개 가운데 가장 큰 차이는 우연만으로 생긴 것이 아닐 가능성이 매우 큽니다. 그 과제의 12월 답안에 채점표에만 있는 표현이 들어 있기 때문입니다. 이것은 우리 잘못입니다. AI가 일하는 컴퓨터에 채점표를 함께 두어 AI가 읽을 수 있었고, 읽지 말라고 알려 주지도 않았습니다. 이 과제를 빼면 4.6점은 3.3점이 됩니다.',
         'AI에게 채점을 맡기려는 사람에게 이 기록으로 권할 수 있는 것은 두 가지입니다.',
       ],
-      paragraphCitations: [['expert-report', 'repeat-report'], ['exp003-grades'], ['one-sentence', 'repeat-report']],
+      paragraphCitations: [['expert-report', 'repeat-report'], ['exp003-grades', 'rubric-within-reach'], ['one-sentence', 'repeat-report']],
       points: [
         '점수가 어떻게 나와야 하는지 이미 아는 답안 몇 개를 파일 종류마다 마련해 두고, 프로그램을 고칠 때마다 다시 채점합니다. 채점표의 문장은 줄이거나 바꾸지 않습니다.',
         '두 버전을 비교하기 전에, 아무것도 바꾸지 않고 다시 채점해 점수가 얼마나 움직이는지 먼저 잽니다. 비교는 같은 과제로 합니다.',
@@ -110,6 +110,7 @@ export const article = koreanNote({
     { id: 'owners-test', label: '답안을 고르는 단계와 그 시험', detail: '6월 3일의 수정입니다. 입력 파일을 걸러 내고 답안을 고르는 단계와, 운영자가 연 20개로 만든 시험이 함께 들어 있습니다.', source: '73b9197', href: `${RECORDS}/commit/73b91978ce58a589d68293cd60870d0d2ea82dfa` },
     { id: 'short-test', label: '지시와 채점표를 짧은 문장으로 바꾼 수정', detail: '7월 22일의 수정입니다. 공개 자료 파일을 읽던 시험이 저장소에 넣어 둔 짧은 문장을 읽게 됐습니다.', source: 'a827761', href: `${RECORDS}/commit/a82776113d617b3fa4bd12c480f36b51cd7b16a3` },
     { id: 'one-sentence', label: '시험에 남은 한 문장', detail: '자리 점검표 과제에 남은 문장입니다. 채점표의 항목은 하나도 없습니다. 이 글을 쓰면서 채점표의 문장을 지금 프로그램에 다시 넣어 보니 워드 파일이 빠졌습니다.', source: 'deliverable_selector_contract_v1.json@9eeee47 · L25-L30', href: `${RECORDS}/blob/${NOW}/batch-runner/tests/fixtures/deliverable_selector_contract_v1.json#L25-L30` },
+    { id: 'rubric-within-reach', label: '채점표를 AI가 읽을 수 있었던 일의 기록', detail: 'AI가 일하는 동안 무엇을 언제부터 읽을 수 있었는지, 채점표나 전문가 답안의 내용이 든 답안 7개가 무엇인지, 무엇을 아직 모르는지 영어로 적었습니다. 이 과제는 거기에 a74ead3b로 나옵니다.', source: 'answer_key_on_runner_20261225.md', href: `${RECORDS}/blob/main/batch-runner/docs/run_records/answer_key_on_runner_20261225.md` },
     { id: 'settings-not-sent', label: '두 설정을 보내지 않게 한 수정', detail: '5월 21일의 수정입니다. 모델이 temperature와 seed를 받지 않아 요청에서 뺐습니다. 그 전에 두 값을 넣은 요청은 모두 오류로 끝나 모델에 닿지 않았습니다. 채점 파일에는 설정 파일의 값이 계속 적혔습니다.', source: '99f5750', href: `${RECORDS}/commit/99f5750d1a5876af1dff37205c517fef953bce87` },
   ],
 })

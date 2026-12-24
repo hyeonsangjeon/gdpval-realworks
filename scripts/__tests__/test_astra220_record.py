@@ -358,8 +358,8 @@ def test_what_was_looked_at_after_the_scores():
     scores = {task[:8]: (_two(NEW[task]["pct"]), _two(SOL[task]["pct"])) for task in NEW}
     _says("On 0353ee0c gpt-6-astra scored {} and gpt-5.6-sol {}".format(*scores["0353ee0c"]),
           "On 0818571f it was {} against {}".format(*scores["0818571f"]),
-          "Without these two the difference is -1.31 over 200 tasks. Without gpt-6-astra's two largest gains instead "
-          "it is -2.29, and without all four it is -1.55")
+          "Without these two the difference is -1.31 over 200 tasks (not the calculation of the -1.31 over 198 tasks in "
+          "section 3). Without gpt-6-astra's two largest gains instead it is -2.29, and without all four it is -1.55")
     earlier = lambda task: OLD[task]["stage"] in RUNS[:2]  # noqa: E731
     assert (_mean_over(earlier), _mean_over(lambda task: not earlier(task))) == ((45, "1.47"), (157, "-3.05"))
     _says("On the 45 tasks of the earlier test it is 1.47 points ahead of gpt-5.6-sol's November answers, and on the "
@@ -383,14 +383,16 @@ NO_WEB = re.compile(r"\buna(vail\w*)?\b|\binac(cessible)?\b|unreachable|\bblocke
 NOT_THE_WEB = {"f2986c1f", "4122f866"}
 
 
-def test_the_tasks_where_the_web_could_not_be_reached():
-    def without_web(readout: dict, record: str) -> set[str]:
-        messages = {task: row.get("deliverable_summary") or "" for task, row in _self_reports(readout, record).items()}
-        assert max(map(len, messages.values())) == 300
-        return {task for task, text in messages.items() if NO_WEB.search(re.sub(r"\]\([^)]*\)", "]", text))}
+def _without_web(readout: dict, record: str) -> set[str]:
+    messages = {task: row.get("deliverable_summary") or "" for task, row in _self_reports(readout, record).items()}
+    assert max(map(len, messages.values())) == 300
+    return {task for task, text in messages.items()
+            if task[:8] not in NOT_THE_WEB and NO_WEB.search(re.sub(r"\]\([^)]*\)", "]", text))}
 
-    mine = {task for task in without_web(WITH, RECORD.name) if task[:8] not in NOT_THE_WEB}
-    assert len(mine) == 41 and without_web(SOL_WITH, "sol220_readout_20261128") == set()
+
+def test_the_tasks_where_the_web_could_not_be_reached():
+    mine = _without_web(WITH, RECORD.name)
+    assert len(mine) == 41 and _without_web(SOL_WITH, "sol220_readout_20261128") == set()
     assert {task[:8] for task in mine} > {"0353ee0c", "0818571f", "2696757c", "c94452e4"}
     said, others = _mean_over(lambda task: task in mine), _mean_over(lambda task: task not in mine)
     assert (said, others) == ((37, "-11.02"), (165, "-0.03"))
@@ -400,6 +402,87 @@ def test_the_tasks_where_the_web_could_not_be_reached():
           f"{said[1]}. On the other {others[0]} it is {others[1]}",
           f"lies on {said[0]} tasks where gpt-6-astra wrote that it could not reach the web.** On the other "
           f"{others[0]} the two are level")
+
+
+# gpt-5.6-sol's answers that hold content of the answer key (answer_key_on_runner_20261225.md, section 3).
+MARKED = ("0353ee0c", "02aa1805", "1d4672c8", "f2986c1f")
+
+
+def test_the_correction_of_25_december():
+    """What the correction adds. The figures without the marked tasks are held in test_answer_key_record.py too.
+
+    Not held here: the 13 and the 88 tasks. They were counted in the full last messages and in the files, which are on
+    Hugging Face and not in the repository.
+    """
+    deltas = {task: delta for task, delta in _deltas().items() if task[:8] not in MARKED}
+    assert _mean_over(lambda task: task[:8] not in MARKED) == (198, "-1.31")
+    rng, drawn = random.Random(20261217), [int(delta * 100) for delta in deltas.values()]
+    means = sorted(sum(drawn[rng.randrange(len(drawn))] for _ in drawn) for _ in range(100_000))
+    assert _two(Fraction(means[4_999], 100 * len(drawn))) == "-2.43"
+    left = [task for task in NEW if task[:8] not in MARKED]
+    zero = sum((_pct(NEW[task]) if _judged(NEW[task]) else 0) - (_pct(SOL[task]) if _judged(SOL[task]) else 0)
+               for task in left) / len(left)
+    assert (len(left), _two(zero)) == (216, "-4.37")
+    ends = [_two(Fraction(means[at], 100 * len(drawn))) for at in (2_499, 97_500)]
+    # The December test without its marked tasks: held in test_answer_key_record.py, and the same figures as there.
+    other = " ".join((RECORDS / "answer_key_on_runner_20261225.md").read_text("utf-8").split())
+    assert "| +1.32 (42 tasks) | +2.52 (40 tasks) | | its one-sided 95% lower bound | -1.15 | +0.76 |" in other
+    assert f"| its 95% interval | -3.67 to -0.59 | {ends[0]} to {ends[1]} |" in other
+    _says("Without both tasks gpt-6-astra was 2.52 points ahead over 40 tasks, with a lower bound of +0.76. The 2.52 is still "
+          "less than 3, so the no stands", "without the four tasks whose answers hold content of the answer key it is "
+          f"{ends[0]} to {ends[1]} for the -1.31. That leaves out 0 too, but only just")
+    _says("**Corrected on 2026-12-25.** By a mistake in our own setup, the answer key lay on the machine that the models "
+          "worked on. Four of gpt-5.6-sol's answers hold content of it. That the model read it there is very likely, but we did "
+          "not see it",
+          "Without these four tasks gpt-6-astra got 1.31 points less, not 2.04",
+          f"Its answers to {', '.join(MARKED[:3])} and {MARKED[3]} hold content of the answer key. Without these tasks "
+          "the difference is -1.31 over 198 tasks, with a lower bound of -2.43. Over all tasks that remain, a task "
+          "without a score as 0, it is -4.37 over 216")
+
+    # What the gap on the 37 tasks is made of.
+    lost = {task: -_deltas()[task] for task in _without_web(WITH, RECORD.name) if task in _deltas()}
+    points = {task[:8]: _two(value) for task, value in lost.items()}
+    key = sum(value for task, value in lost.items() if task[:8] in MARKED)
+    (closed,) = [value for task, value in lost.items() if task.startswith("0818571f")]
+    whole, *parts = [round(value) for value in (sum(lost.values()), key, closed, sum(lost.values()) - key - closed)]
+    assert (whole, parts, sum(parts), len(lost) - 4) == (408, [110, 69, 228], 407, 33)
+    assert "f2986c1f" not in points
+    outside = _two(-next(delta for task, delta in _deltas().items() if task.startswith("f2986c1f")))
+    _says("gpt-6-astra has 408 points less on them in all (the parts are rounded, so they add up to 407)", f"110 points lie on three tasks where gpt-5.6-sol's answer "
+          f"holds content of the answer key: {points['0353ee0c']} on 0353ee0c, {points['02aa1805']} on 02aa1805 and "
+          f"{points['1d4672c8']} on 1d4672c8. A fourth, f2986c1f, is outside the 37 and makes up {outside} points",
+          "69 points lie on 0818571f", "228 points lie on the other 33 tasks",
+          f"It got {points['90f37ff3']} points more")
+
+    # Without the marked tasks, which all lie among the 157.
+    earlier = {task for task in OLD if OLD[task]["stage"] in RUNS[:2]}
+    assert _mean_over(lambda task: task not in earlier and task[:8] not in MARKED) == (153, "-2.13")
+    assert not {task[:8] for task in earlier} & {*MARKED}
+    _says("(Added on 2026-12-25: all four tasks whose answers hold content of the answer key are among the 157. Without them "
+          "it is 2.13 behind over 153.)")
+
+    # The checked facts of section 10: the lists have as many tasks as the sentence says.
+    counted = re.search(r"in each of (\d+) of its answers: (\d+) were right \(([^)]+)\), (\d+) mostly or partly right "
+                        r"\(([^)]+)\), and (\d+) wrong, out of date or made up \(([^)]+)\)", FLAT).groups()
+    lists = [re.findall(r"\b[0-9a-f]{8}\b", counted[at]) for at in (2, 4, 6)]
+    assert [len(tasks) for tasks in lists] == [int(counted[at]) for at in (1, 3, 5)] == [5, 6, 7]
+    assert sum(map(len, lists)) == int(counted[0]) == len({task for tasks in lists for task in tasks})
+    assert all(any(task.startswith(short) for task in NEW) for tasks in lists for short in tasks)
+    assert len({*lists[0]} & {*MARKED}) == 3
+    _says("Three of the 5 right ones are among the four answers that hold content of the answer key")
+    counted = re.search(r"In (\d+) answers of gpt-6-astra (\d+) were right \(([^)]+)\), (\d+) mostly or partly right "
+                        r"\(([^)]+)\), and (\d+) out of date \(([^)]+)\)", FLAT).groups()
+    lists = [re.findall(r"\b[0-9a-f]{8}\b", counted[at]) for at in (2, 4, 6)]
+    assert [len(tasks) for tasks in lists] == [int(counted[at]) for at in (1, 3, 5)] == [8, 3, 1]
+    assert sum(map(len, lists)) == int(counted[0]) == len({task for tasks in lists for task in tasks})
+    assert all(any(task.startswith(short) for task in NEW) for tasks in lists for short in tasks)
+    _says("The full list of the facts, and what they were checked against, is not published")
+
+    # The corrected sentences are gone, and each new passage has its date.
+    for old in ("we do not know why", "We do not know whether gpt-6-astra did not use it",
+                "We do not know what gpt-5.6-sol could reach", "that it had no way to open", "By our own reading"):
+        assert old not in FLAT
+    assert FLAT.count("2026-12-25)") + FLAT.count("on 2026-12-25") >= 8
 
 
 ASKS_FOR = {".docx": r"\.docx|\bword (doc|file)|in word", ".xlsx": r"\.xlsx|excel (file|workbook)",
@@ -513,7 +596,8 @@ def test_no_score_or_amount_stands_only_in_a_sentence():
     figure = re.compile(r"(?<![\w.])-?\d+\.\d\d(?![\w.]\d|\d)")
     worked_out = {"81.82", "0.74", "0.62", "2.04", "2.00", "81.31", "84.42", "-3.11", "-1.31", "18.26", "98.76",
                   "19.64", "88.73", "1.32", "-1.15", "32.53", "-1.89", "-11.02", "-0.03", "-3.67", "-0.59", "-1.51",
-                  "-2.29", "-1.55", "1.47", "3.05", "158.98", "192.35"}
+                  "-2.29", "-1.55", "1.47", "3.05", "158.98", "192.35", "1.31", "-2.43", "-4.37", "80.50", "23.55",
+                  "6.02", "42.20", "33.30", "-2.67", "-0.09", "2.52", "0.76", "2.13"}
     assert set(figure.findall(prose)) - set(figure.findall(tables)) == worked_out
     _says("Seven of those zeros can only make the 78.73 too low", "They can only make the 78.73 too low",
           "two averages over all 220** (78.73 against 83.71)", "The -4.98 is not even-handed",

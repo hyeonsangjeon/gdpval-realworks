@@ -4,6 +4,13 @@ Dated 2026-12-24. This is the record behind the dashboard entry `exp059_astra_fu
 five runs as one measurement. The rules were fixed in `docs/astra-preregistration.md` and its amendments, and this file
 changes none of them and no published score.
 
+**Corrected on 2026-12-25.** By a mistake in our own setup, the answer key lay on the machine that the models worked on.
+Four of gpt-5.6-sol's answers hold content of it. That the model read it there is very likely, but we did not see it.
+And neither model's main session was offered a web search. The passages that changed say so with this date: in "In
+short" and in sections 3, 7, 9 and 10. Section 9 also has a remark in brackets about the two figures of -1.31, and
+section 14 has a new line and a new link. No score and no figure of a table changed. The evidence is in [a record of its
+own](answer_key_on_runner_20261225.md).
+
 **In short**
 
 - Between 18 and 24 December 2026 the AI model gpt-6-astra worked on all 220 tasks of GDPval, OpenAI's public set of
@@ -19,8 +26,13 @@ changes none of them and no published score.
   gpt-6-astra got 2.04 points less on average (84.48 against 86.52). We had set no threshold for this comparison, so it
   decides nothing.
 - **Almost all of that difference lies on 37 tasks where gpt-6-astra wrote that it could not reach the web.** On the
-  other 165 the two are level. We found no such words from gpt-5.6-sol, and we do not know why. We looked at this after
-  we had seen the scores (sections 7 and 9).
+  other 165 the two are level. We looked at this after we had seen the scores (section 9).
+- **Corrected on 2026-12-25: part of that difference rests on content of the answer key.** We had left the key (the
+  checklists, and quotes from the official answers) on the machine that the models worked on, and their commands could
+  read it. Nothing told them not to. That was our mistake. We found content of it in four of gpt-5.6-sol's answers, and
+  in none of gpt-6-astra's. Without these four tasks gpt-6-astra got 1.31 points less, not 2.04. This record had also
+  said that we found no word from gpt-5.6-sol about a missing web. It does say so, on 13 tasks. Neither model's main
+  session was offered a web search (sections 7 and 9).
 - **Do not compare the two averages over all 220** (78.73 against 83.71). The plan was to set them side by side. When
   the scores were in, we found that this is not even-handed: five of our grader's 7 zeros hit only gpt-6-astra.
   gpt-5.6-sol has a score on those five tasks.
@@ -93,15 +105,21 @@ is counted here too.
   not have met it.
 - **An earlier test of the same two models went the other way.** gpt-5.6-sol solved the 45 tasks of exp048 and exp050
   again in December (exp049 and exp051). On the 42 tasks with a score for both, gpt-6-astra was 1.32 points ahead, with
-  a lower bound of -1.15. It needed 3 points and a bound above 0, so that test ended with a no
-  ([amendment 8](../../../docs/astra-preregistration-amendment-8.md)). The other 175 tasks were then solved as a
-  measurement, with no threshold ([amendment 9](../../../docs/astra-preregistration-amendment-9.md)).
+  a lower bound of -1.15. It needed 3 points and a bound above 0, so that test ended with a no ([amendment
+  8](../../../docs/astra-preregistration-amendment-8.md)). The other 175 tasks were then solved as a measurement, with
+  no threshold ([amendment 9](../../../docs/astra-preregistration-amendment-9.md)). (Added on 2026-12-25: gpt-5.6-sol's
+  December answers to 6dcae3f5 and a74ead3b hold content of the answer key too. Without both tasks gpt-6-astra was 2.52
+  points ahead over 40 tasks, with a lower bound of +0.76. The 2.52 is still less than 3, so the no stands.)
 - On the 202 tasks gpt-6-astra scored higher on 87, lower on 103 and the same on 12.
 - **The -2.04 is not free of our grader's faults either.** The largest case we know is a45bc83b, where gpt-6-astra scored
   32.53 points less: our grader kept from the judge the two Word files that the task asks for. Without this task the
   difference is -1.89 over 201 tasks.
 - The -4.98 is not even-handed. Our grader gave no score to five answers of gpt-6-astra on tasks where gpt-5.6-sol has
   one (section 4). There is no task where it is the other way round.
+- **Added on 2026-12-25: four of gpt-5.6-sol's scores in this comparison are not comparable.** Its answers to 0353ee0c,
+  02aa1805, 1d4672c8 and f2986c1f hold content of the answer key. Without these tasks the difference is -1.31 over 198
+  tasks, with a lower bound of -2.43. Over all tasks that remain, a task without a score as 0, it is -4.37 over 216.
+  These figures were worked out after the scores were seen, and stand beside the table, not in its place.
 - The first line leaves out what each model lost by itself. gpt-6-astra has no files on 6 tasks where gpt-5.6-sol has a
   score. gpt-5.6-sol lost 3 tasks to the content filter where gpt-6-astra has a score.
 - **We cannot tell whether the judging moved between the two.** gpt-5.6-sol was judged in November and gpt-6-astra in
@@ -218,9 +236,16 @@ average.
 
 - The same in all nine runs: Codex 0.147.0, the prompt, the setting for how much the model thinks, the time limit, the
   judge and its instructions, and the two programs that make pictures of the files.
-- **Web access.** The working folder had no network for either model. Codex also has a web search of its own. We do not
-  know whether gpt-6-astra did not use it or Azure did not serve it, or where gpt-5.6-sol got what looks like data from
-  the web ([amendment 3](../../../docs/astra-preregistration-amendment-3.md), section 2). Section 9 shows how much of the
+- **Web access (corrected on 2026-12-25).** The same for both: the working folder had no network, and Codex offered
+  neither model's main session a web search. This record had said that Codex has a web search of its own, and that we
+  did not know whether gpt-6-astra did not use it or Azure did not serve it. Codex has one, but it did not offer it to
+  either model's main session. We built the first request of every run again offline, and none holds a web search. One
+  thing stays open: in exp037, exp039 and exp040 a helper on an older model would have been offered one, and our records
+  do not say whether gpt-5.6-sol started any. [Amendment 16](../../../docs/astra-preregistration-amendment-16.md)
+  corrects [amendment 3](../../../docs/astra-preregistration-amendment-3.md), section 2.
+- **The answer key (added on 2026-12-25).** The same for both here too: we had left the checklists and our judge's
+  quotes from the official answers on the runner, and the commands of both models could read them. Nothing told them not
+  to. Four of gpt-5.6-sol's answers hold their content. We found none by gpt-6-astra. Section 9 shows how much of the
   difference lies there.
 - Codex's list of models names the helpers that a model may start. None of gpt-6-astra's 232 attempts started one.
 - Between gpt-6-astra's five runs we know of no difference that could reach an answer, apart from the day and how busy
@@ -250,14 +275,30 @@ So five of its answers were judged partly by ear, and six of gpt-5.6-sol's.
 
 Nothing in this section was planned. We chose what to look at when we knew the scores, so it cannot support a claim.
 
-- **Almost all of the main difference lies on tasks where gpt-6-astra wrote that it could not reach the web.** Our reports
-  keep the first 300 characters of the last message of each answer. In 41 of gpt-6-astra's 220 they say that a website
-  or an online source could not be reached. In gpt-5.6-sol's 220 we found none. On the 37 of these tasks with a score for both
-  the difference is -11.02. On the other 165 it is -0.03. This does not prove that the web is the cause, because tasks
-  that need it may differ from the rest in other ways too. gpt-5.6-sol may have said the same further down: long links
-  to its files often fill its 300 characters.
+- **Almost all of the main difference lies on tasks where gpt-6-astra wrote that it could not reach the web.** Our
+  reports keep the first 300 characters of the last message of each answer. In 41 of gpt-6-astra's 220 they say that a
+  website or an online source could not be reached. In gpt-5.6-sol's 220 we found none. On the 37 of these tasks with a
+  score for both the difference is -11.02. On the other 165 it is -0.03. This does not prove that the web is the cause,
+  because tasks that need it may differ from the rest in other ways too.
+- **gpt-5.6-sol wrote it as well (corrected on 2026-12-25).** This record had found no such words, because long links to
+  its files often fill its 300 characters. Counting the full last messages and the files, it says on 13 tasks that
+  something online was out of reach. gpt-6-astra says so on about 88. On three tasks of each model this is only about
+  installing software or about calling a live service. No file in this repository holds these counts.
+- **What the gap on these 37 tasks is made of (added on 2026-12-25).** gpt-6-astra has 408 points less on them in all
+  (the parts are rounded, so they add up to 407):
+  - 110 points lie on three tasks where gpt-5.6-sol's answer holds content of the answer key: 80.50 on 0353ee0c, 23.55
+    on 02aa1805 and 6.02 on 1d4672c8. A fourth, f2986c1f, is outside the 37 and makes up 42.20 points.
+  - 69 points lie on 0818571f. We did not open the answers to this task.
+  - 228 points lie on the other 33 tasks. As AI assistants read them for us, most of them are for items of the checklist
+    that ask for facts, sources or pictures from outside. gpt-6-astra left such items open and said so. gpt-5.6-sol
+    filled them. For a survey of shop rents (90f37ff3) the task says that the model has access to two listing sites,
+    which our setup did not give it. gpt-6-astra wrote "0 verified comparable spaces". gpt-5.6-sol listed five spaces
+    with prices and named the two sites as their source. Its own commands could not open them, and we do not know
+    whether a helper searched the web (section 7). It got 33.30 points more. Our judge has no web search either, so it
+    could not check them.
 - **Chance in the choice of tasks alone does not explain the difference.** The calculation of section 3 also gives a 95%
-  interval for the -2.04: from -3.67 to -0.59.
+  interval for the -2.04: from -3.67 to -0.59. (Added on 2026-12-25: without the four tasks whose answers hold content
+  of the answer key it is -2.67 to -0.09 for the -1.31. That leaves out 0 too, but only just.)
 - **Files that our grader kept from the judge.** We looked for items of the checklist that ask for a kind of file and got
   0, although the answer holds such a file and our grader had set it aside. There are 14 such answers of gpt-6-astra with
   a score: 1b9ec237, 27e8912c, 3c19c6d1, 403b9234, 40a99a31, 552b7dd0, 61b0946a, 664a42e5, 9a0d8d36, 9efbcd35, a45bc83b,
@@ -268,12 +309,14 @@ Nothing in this section was planned. We chose what to look at when we knew the s
   gpt-5.6-sol's two are among them. On the 213 that remain, with every other task without a score as 0,
   gpt-6-astra averages 81.31 and gpt-5.6-sol 84.42. The difference is -3.11 and not -4.98.
 - **Two tasks carry more than a third of the main difference.** On 0353ee0c gpt-6-astra scored 18.26 and gpt-5.6-sol
-  98.76. On 0818571f it was 19.64 against 88.73. Without these two the difference is -1.31 over 200 tasks. Without
-  gpt-6-astra's two largest gains instead it is -2.29, and without all four it is -1.55. On both of the first two
-  gpt-6-astra wrote that it could not reach the web. For 0353ee0c it handed in a checklist that says the guide "remains
-  incomplete". gpt-5.6-sol wrote the guide.
+  98.76. On 0818571f it was 19.64 against 88.73. Without these two the difference is -1.31 over 200 tasks (not the
+  calculation of the -1.31 over 198 tasks in section 3). Without gpt-6-astra's two largest gains instead it is -2.29,
+  and without all four it is -1.55. On both of the first two gpt-6-astra wrote that it could not reach the web. For
+  0353ee0c it handed in a checklist that says the guide "remains incomplete". gpt-5.6-sol wrote the guide, with wording
+  of the answer key in it (added on 2026-12-25).
 - **The harder tasks went better for gpt-6-astra.** On the 45 tasks of the earlier test it is 1.47 points ahead of
-  gpt-5.6-sol's November answers, and on the other 157 it is 3.05 behind.
+  gpt-5.6-sol's November answers, and on the other 157 it is 3.05 behind. (Added on 2026-12-25: all four tasks whose
+  answers hold content of the answer key are among the 157. Without them it is 2.13 behind over 153.)
 - **A 0 that does count as a score, for both models.** The text of a95a5829 asks for a Word document, and both models
   handed one in. One item of the checklist wants a PDF, and our grader gives 0 for that without asking the judge. It is
   one of the 205 and one of the 213, and it says nothing about either answer.
@@ -283,7 +326,25 @@ Nothing in this section was planned. We chose what to look at when we knew the s
 - **What the seven answers of section 4 would have scored.**
 - **What the answers in section 9 would have scored with all their files.** This record gives no estimate. The search
   there finds only items that name a kind of file, so there may be more such answers.
-- **How much of the difference is web access.** We do not know what gpt-5.6-sol could reach.
+- **How much of the difference would stand without the key and with every fact checked (corrected on 2026-12-25).** As
+  far as our records show, neither model could reach the web, so web access is very likely not the difference. We do not
+  know how many of gpt-5.6-sol's points on tasks that need outside facts would stand if somebody checked all the facts.
+  One fact or one group of facts was checked in each of 18 of its answers: 5 were right (0353ee0c, 02aa1805, f2986c1f,
+  2696757c and 6dcae3f5), 6 mostly or partly right (dd724c67, 1a78e076, f84ea6ac, 105f8ad0, 8384083a and 6d2c8e55), and
+  7 wrong, out of date or made up (1d4672c8, 8079e27d, 94925f49, a10ec48c, 8314d1b1, 61e7b9c6 and f1be6436). Three of
+  the 5 right ones are among the four answers that hold content of the answer key. Two of the 7 say so themselves:
+  8079e27d calls its figures a "reconstruction" to "refresh before use", and f1be6436 says that its captures "are not
+  live webpage screenshots". What was wrong in the 7, in the same order: the index values of ten months, a company's
+  market value (about an eighth of the real one), a school's test results and its district's web address, a restaurant
+  that had closed, a court ruling that a legal memo leaves out, a change of drug warnings that a list of drugs leaves
+  out, and a web page of fees that does not open. The ruling is of 27 February 2026, eleven days after the day up to
+  which gpt-5.6-sol knows the world, and our setup gave it no web. In 12 answers of gpt-6-astra 8 were right (94925f49,
+  0e4fe8cd, f84ea6ac, 8314d1b1, 8384083a, 61e7b9c6, 11e1b169 and 6d2c8e55), 3 mostly or partly right (1a78e076, 6dcae3f5
+  and f2986c1f), and 1 out of date (a10ec48c). The one out of date and two of the 3 say themselves that these facts are
+  unverified. AI assistants (Claude Code, made by Anthropic, another maker of AI models) picked and checked these
+  answers and facts, not at random, so this gives no rate. The full list of the facts, and what they were checked
+  against, is not published. We also do not know whether more of gpt-5.6-sol's answers rest on the answer key without
+  repeating its words.
 - **Which model is better.** The difference is between two setups, some weeks apart, with different instructions from
   Codex.
 - **How large a small difference is.** Every task was solved once and judged once. A second try could give another
@@ -395,9 +456,10 @@ of exp048 and exp050 are in the records of [P2](astra_p2_readout_20261219/contro
 
 | What | Where |
 |---|---|
-| The rules | [pre-registration](../../../docs/astra-preregistration.md), and amendments [3](../../../docs/astra-preregistration-amendment-3.md) (web access), [6](../../../docs/astra-preregistration-amendment-6.md) and [8](../../../docs/astra-preregistration-amendment-8.md) (the earlier test), [9](../../../docs/astra-preregistration-amendment-9.md) (the 220), [13](../../../docs/astra-preregistration-amendment-13.md) and [14](../../../docs/astra-preregistration-amendment-14.md) (requests that timed out) and [15](../../../docs/astra-preregistration-amendment-15.md) (the retry) |
+| The rules | [pre-registration](../../../docs/astra-preregistration.md), and amendments [3](../../../docs/astra-preregistration-amendment-3.md) and [16](../../../docs/astra-preregistration-amendment-16.md) (web access and the answer key), [6](../../../docs/astra-preregistration-amendment-6.md) and [8](../../../docs/astra-preregistration-amendment-8.md) (the earlier test), [9](../../../docs/astra-preregistration-amendment-9.md) (the 220), [13](../../../docs/astra-preregistration-amendment-13.md) and [14](../../../docs/astra-preregistration-amendment-14.md) (requests that timed out) and [15](../../../docs/astra-preregistration-amendment-15.md) (the retry) |
 | Every task with its score or the cause of its zero | [with_retry.json](astra220_readout_20261224/with_retry.json) and [first_attempt.json](astra220_readout_20261224/first_attempt.json), under `tasks` |
 | The same for gpt-5.6-sol, to compare task by task | [with_retry.json](sol220_readout_20261128/with_retry.json) and [first_attempt.json](sol220_readout_20261128/first_attempt.json) of exp042 |
+| The answers that hold content of the answer key | [answer_key_on_runner_20261225.md](answer_key_on_runner_20261225.md) |
 | The dashboard entry | [report_data.json](../../results/exp059_astra_full220/report/report_data.json) |
 | Every mark of the judge | the files `data/grades/exp048_astra_head20__*`, `exp050_astra_ext25__*`, `exp052_astra_rest88__*`, `exp053_astra_rest87__*` and `exp056_astra_retry__*` |
 | Tokens and bookings of every attempt | [controls_records](astra220_readout_20261224/controls_records), one file for each part of a run |

@@ -13,6 +13,35 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-25: by a mistake in our own setup the models could read the answer key while they worked, and our pages and
+  records now say so (`batch-runner/docs/run_records/answer_key_on_runner_20261225.md`). We had left the checklists and
+  our judge's quotes from the official answers on the same machine, and the setting that we used let the models'
+  commands read the whole disk. Nothing told a model not to. Of the 682 published answers that we could search, seven
+  hold content of the key, all by gpt-5.6-sol: 02aa1805 in exp036, 0353ee0c, 02aa1805 and 1d4672c8 in exp037, f2986c1f
+  in exp041 (the last four count in exp042), and 6dcae3f5 and a74ead3b in exp051. The same searches found none by
+  gpt-5.4, gpt-6-astra or gpt-6.2-astra. That gpt-5.6-sol read the files on that machine is very likely and was not
+  seen. **No published score, grade or pre-registration changes.**
+  - Without the tasks of these answers, which the record calls marked, gpt-6-astra minus gpt-5.6-sol is -1.31 points on
+    the 220 tasks, not -2.04, and +2.52 in the December test, not +1.32. That test needed 3, so its no stands.
+    gpt-6.2-astra minus gpt-5.6-sol is +0.90, not -0.13, and still shows no gap. exp042's average is 86.34, not 86.46.
+    On the five tasks of exp036, gpt-5.6-sol's lead over gpt-5.4 is 1.28 points, not 19.85: gpt-5.4 had handed in no
+    file for the marked task. exp036 is no longer ahead of exp043 and exp045, and no longer behind exp046. All of these
+    were worked out after the scores were seen. `test_answer_key_record.py` works them out again from the published
+    grades.
+  - The record of gpt-6-astra's 220 (exp059) said that it had found no word from gpt-5.6-sol about a missing web. It
+    says so on 13 tasks. Neither model's main session was offered a web search. The corrected passages carry the date.
+    `docs/astra-preregistration-amendment-16.md` corrects what amendment 3 said about web access and names the marked
+    tasks, and `batch-runner/docs/gpt56_native_connected_no_web.md` has a dated line about the same.
+  - The cards and pages of exp035, exp036, exp037, exp041, exp042, exp049, exp051, exp059 and exp060 carry a dated note
+    (`answerKeyNote` in `src/lib/scoreBasis.js`), and so does `docs/astra62-head45-report.md`. In the tables of tasks
+    each marked answer has the words "do not compare" beside it. The cards that ask the reader to compare task by task
+    with exp036 or exp042 say which tasks to leave out.
+  - One Field Note is corrected in both languages. "How far can you trust a grade from an AI?" had taken the move of one
+    task from 63 to 96 points for chance.
+  - The dashboard and the READMEs called the judge independent of the model that made the files. On some pages it is the
+    same model. The dashboard now says so, and the READMEs no longer call the judge independent.
+  - Keeping the key out of the models' reach is a separate change of the same day, with an entry of its own below. No
+    model has worked behind it yet.
 - 2026-12-23: one stop sign of gpt-6.2-astra's run no longer stops it by itself
   (`docs/astra62-preregistration-amendment-1.md`). After the first part, new input was 53,505 tokens per task and the
   line is 54,035. The owner was asked and chose to go on: from here this sign alone stops the run only under 40,000.
