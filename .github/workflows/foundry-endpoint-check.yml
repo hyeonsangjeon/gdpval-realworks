@@ -2,9 +2,9 @@ name: Foundry Endpoint Check
 
 # Does the second Foundry address take our GitHub sign-in and answer?
 #
-# gpt-6.2-astra will solve on a second Foundry resource, in East US. Its address
+# gpt-6.2-astra solves on a second Foundry resource, in East US. Its address
 # is the repository secret FOUNDRY_ENDPOINT_EASTUS, in the form
-# https://<account>.openai.azure.com/openai/v1/. This checks it before the first
+# https://<account>.openai.azure.com/openai/v1/. This checked it before the first
 # solve there. batch-runner/scripts/check_foundry_endpoint.py is the whole of it.
 #
 # The dry run calls nothing on Azure: it says whether the secret is set and has

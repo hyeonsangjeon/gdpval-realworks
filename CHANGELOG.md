@@ -123,6 +123,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-24: the report of exp060, gpt-6.2-astra on the 45 tasks of December (`docs/astra62-head45-report.md`), and its
+  record (`batch-runner/docs/run_records/astra62_head45_readout_20261224/`). On the 42 tasks that have a score for both,
+  the setup with gpt-6-astra scored higher than the one with gpt-6.2-astra: gpt-6.2-astra minus gpt-6-astra is -1.65
+  points (95% interval -3.12 to -0.25), and over all 45 tasks, where a lost task counts 0, it is -2.08. The 45 tasks do
+  not show a gap between gpt-6.2-astra and gpt-5.6-sol, which does not prove that there is none. The report also gives the
+  two lost tasks, the tokens and minutes, what amendment 1's lower line could have missed, and what was looked at only
+  after the scores were seen, among it a known fault of our grader that touched six of the tasks.
+  `test_astra62_head45_report.py` makes the readout and the comparison again from the committed records and works out
+  every number in the report or finds it in the pre-registration. No published figure changes.
 - 2026-12-24: the one retry round of gpt-6-astra's 220, registered and approved
   (`docs/astra-preregistration-amendment-15.md`). `exp056_astra_retry` solves once more, with exp053's setup and judge,
   the twelve tasks of exp048, exp050, exp052 and exp053 whose first attempt ended on a fault of Azure's. The amendment

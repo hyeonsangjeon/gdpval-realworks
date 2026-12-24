@@ -7,9 +7,10 @@
 * Whose a loss is, for every row of section 5's table.
 * Every refusal.
 * A made-up exp060 (``astra62_run.py``) through scripts/sol_stage_readout.py and
-  then this script, with the commands the real one will need.
+  then this script, with the commands the real one was read with
+  (test_astra62_head45_report.py holds that one).
 
-December's inputs are the committed files. Model-free and offline.
+December's inputs are the committed files, its grades the four that exp060 was compared with. Model-free and offline.
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ RUNS = _load("compare_runs")
 READOUT = RUNS.SSR
 
 
-def run_it(tmp_path: Path, *sides: tuple[str, ...], tasks: Path = DOC_PATH, root: Path = REPO_ROOT,
+def run_it(tmp_path: Path, *sides: tuple[str, ...], tasks: Path = DOC_PATH, root: Path,
            record: Path | None = None) -> dict:
     out = tmp_path / "out.json"
     argv = ["--tasks", str(tasks), "--repo-root", str(root), "--json", str(out)]
@@ -56,7 +57,8 @@ def run_it(tmp_path: Path, *sides: tuple[str, ...], tasks: Path = DOC_PATH, root
 
 @pytest.fixture(scope="module")
 def december(tmp_path_factory) -> dict:
-    return run_it(tmp_path_factory.mktemp("december"), ASTRA, SOL)
+    folder = tmp_path_factory.mktemp("december")
+    return run_it(folder, ASTRA, SOL, root=made.tree(folder / "tree"))
 
 
 @pytest.fixture
@@ -125,9 +127,9 @@ def test_decembers_losses_and_what_was_used(december):
     assert {name: figures["tasks_started"] for name, figures in both.items()} == {"gpt-6-astra": 42, "gpt-5.6-sol": 42}
 
 
-def test_the_table_says_what_a_booked_dollar_is(tmp_path, capsys):
+def test_the_table_says_what_a_booked_dollar_is(root, tmp_path, capsys):
     # gpt-6-astra's 4.76 is at the list price, and gpt-5.6-sol's 2.07 at the lower rates that Azure billed.
-    run_it(tmp_path, ASTRA, SOL)
+    run_it(tmp_path, ASTRA, SOL, root=root)
     out = capsys.readouterr().out
     assert "gpt-6-astra: solving is booked at Azure's list price plus 5% (astra_list_20261216), judging at the " in out
     assert "gpt-5.6-sol: solving is booked at the rates Azure billed us plus 5% (tenant_observed_20261126), " in out
@@ -135,8 +137,8 @@ def test_the_table_says_what_a_booked_dollar_is(tmp_path, capsys):
     assert "(digest of the list 431445866c61)" in out
 
 
-def test_the_other_way_round_is_the_mirror_image(december, tmp_path):
-    (there,), (back,) = december["comparisons"], run_it(tmp_path, SOL, ASTRA)["comparisons"]
+def test_the_other_way_round_is_the_mirror_image(december, root, tmp_path):
+    (there,), (back,) = december["comparisons"], run_it(tmp_path, SOL, ASTRA, root=root)["comparisons"]
     for name, entry in there["gaps"].items():
         mirrored = back["gaps"][name]["exact"]
         assert {key: -Fraction(value) for key, value in entry["exact"].items()} == {
@@ -346,8 +348,8 @@ def test_a_list_in_another_order_is_refused(root, tmp_path, change):
     assert "the list is in no side's registered order" in refusal(root, tmp_path, ASTRA, SOL, tasks=other)
 
 
-def test_the_runs_of_a_side_may_be_named_in_any_order(december, tmp_path):
-    assert run_it(tmp_path, ASTRA[::-1], SOL)["comparisons"] == december["comparisons"]
+def test_the_runs_of_a_side_may_be_named_in_any_order(december, root, tmp_path):
+    assert run_it(tmp_path, ASTRA[::-1], SOL, root=root)["comparisons"] == december["comparisons"]
 
 
 def test_runs_of_one_side_at_different_rates_are_refused(root, tmp_path, monkeypatch):
@@ -462,7 +464,7 @@ def _judged(root: Path, run: Made, change=None) -> Path:
     """
     marks = {}
     for name in ASTRA:
-        (path,) = (REPO_ROOT / "data/grades").glob(f"{name}__*.json")
+        (path,) = (root / "data/grades").glob(f"{name}__*.json")
         grade = json.loads(path.read_text("utf-8"))
         marks.update({task["task_id"]: task for task in grade["tasks"]})
     report = run.self_report()

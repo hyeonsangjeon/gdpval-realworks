@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Does the second Foundry address take our GitHub sign-in and answer? At most one request, under one cent.
 
-gpt-6.2-astra will solve on a second Foundry resource, in East US. The repository secret
-``FOUNDRY_ENDPOINT_EASTUS`` holds its address, and .github/workflows/foundry-endpoint-check.yml runs this
+gpt-6.2-astra solves on a second Foundry resource, in East US. The repository secret
+``FOUNDRY_ENDPOINT_EASTUS`` holds its address, and .github/workflows/foundry-endpoint-check.yml ran this
 script before the first solve there.
 
 Without ``--ask`` nothing is called: the script says whether the secret is set and has the right form, and

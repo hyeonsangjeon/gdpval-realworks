@@ -1,0 +1,773 @@
+{
+ "schema_version": "run-comparison-v1",
+ "rules": "docs/astra62-preregistration.md",
+ "tasks": {
+  "count": 45,
+  "source": "astra62-preregistration.md",
+  "ordered_task_ids_sha256": "431445866c61a815b0562268ad7324d68580ecc24c1732a2c873c27eb7b0ea71"
+ },
+ "interval": {
+  "draws": 100000,
+  "seed": 20261217,
+  "low": "2500th smallest average",
+  "high": "2500th largest average"
+ },
+ "sides": [
+  {
+   "side": "gpt-6.2-astra",
+   "model": "gpt-6.2-astra",
+   "runs": [
+    {
+     "run": "exp060_a62_head45",
+     "model": "gpt-6.2-astra",
+     "grade": "exp060_a62_head45__judge_gpt-5_6-sol__exp060_v2_sol_max__cfg_74835e89642db6a1__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3f64fae3af18e638082a04907a8263018f6834eb__src_071963eaba940b21__v2.2.json",
+     "grade_sha256": "69a603b6d098a27d7847000708a86e1dd7b989b0a1348b1179046e5e2f0cf9eb",
+     "readout": "exp060_a62_head45.readout.json",
+     "part_records": [
+      "exp060_a62_head45.run-51241561422-1.sol_batch_controls_condition_a.json",
+      "exp060_a62_head45.run-51289350109-1.sol_batch_controls_condition_a.json",
+      "exp060_a62_head45.run-51323059289-1.sol_batch_controls_condition_a.json"
+     ],
+     "judge": {
+      "model": "gpt-5.6-sol",
+      "prompt_version": "v2.2",
+      "reasoning_effort": "max",
+      "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+     },
+     "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+     "renderer": {
+      "libreoffice_binary": "soffice",
+      "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+      "pymupdf_version": "2.1"
+     },
+     "solve_basis": "astra62_list_20261222",
+     "judge_basis": "tenant_observed_20261126"
+    }
+   ],
+   "tasks_with_a_score": 43,
+   "average_of_those": "77.89",
+   "average_over_all_listed": "74.43",
+   "lost": {
+    "azure": 1,
+    "setup": 0,
+    "model": 1,
+    "judge": 0,
+    "nobody": 0
+   },
+   "lost_tasks": [
+    {
+     "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba",
+     "run": "exp060_a62_head45",
+     "whose": "azure",
+     "how": "azure",
+     "why": "Azure or the connection failed",
+     "minutes": "7.56"
+    },
+    {
+     "task_id": "4c18ebae-dfaa-4b76-b10c-61fcdf26734c",
+     "run": "exp060_a62_head45",
+     "whose": "model",
+     "how": "content_filter",
+     "why": "the content filter stopped it",
+     "minutes": "3.89"
+    }
+   ],
+   "used": {
+    "tasks_started": 45,
+    "minutes_per_task": "11.21",
+    "tokens_per_task": {
+     "new_input": 54455,
+     "cached_input": 1001089,
+     "output": 38911
+    },
+    "tokens_not_computed": null,
+    "tokens_per_task_at_least": null,
+    "booked_solving_usd": {
+     "per_task": "2.93",
+     "total": "131.71",
+     "basis": "astra62_list_20261222"
+    },
+    "booked_judging_usd": {
+     "per_task": "2.54",
+     "total": "114.36",
+     "basis": "tenant_observed_20261126"
+    }
+   }
+  },
+  {
+   "side": "gpt-6-astra",
+   "model": "gpt-6-astra",
+   "runs": [
+    {
+     "run": "exp048_astra_head20",
+     "model": "gpt-6-astra",
+     "grade": "exp048_astra_head20__judge_gpt-5_6-sol__exp048_v2_sol_max__cfg_fe5bab30c916773d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3194c699e9805305dfec291a6bab265d4a985d68__src_bbfc8a0b15eba1c4__v2.2.json",
+     "grade_sha256": "8564ed00e0e7b0a167e5efa0e4aea230a302839b23ed2a4ffc9c211a18b4796b",
+     "readout": "exp048_astra_head20.readout.json",
+     "part_records": [
+      "exp048_astra_head20.run-50391863819-1.sol_batch_controls_condition_a.json",
+      "exp048_astra_head20.run-50418127214-1.sol_batch_controls_condition_a.json"
+     ],
+     "judge": {
+      "model": "gpt-5.6-sol",
+      "prompt_version": "v2.2",
+      "reasoning_effort": "max",
+      "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+     },
+     "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+     "renderer": {
+      "libreoffice_binary": "soffice",
+      "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+      "pymupdf_version": "2.1"
+     },
+     "solve_basis": "astra_list_20261216",
+     "judge_basis": "tenant_observed_20261126"
+    },
+    {
+     "run": "exp050_astra_ext25",
+     "model": "gpt-6-astra",
+     "grade": "exp050_astra_ext25__judge_gpt-5_6-sol__exp050_v2_sol_max__cfg_e89a5f79593da0b3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_785f585902754e710c289525b10973a41a46c3f0__src_c16b60c598dce88a__v2.2.json",
+     "grade_sha256": "603e1f25f61f2f955c31d93182910c8c0796e99189aab12b08bb68fe6fc0d178",
+     "readout": "exp050_astra_ext25.readout.json",
+     "part_records": [
+      "exp050_astra_ext25.run-50541641769-1.sol_batch_controls_condition_a.json",
+      "exp050_astra_ext25.run-50559763455-1.sol_batch_controls_condition_a.json"
+     ],
+     "judge": {
+      "model": "gpt-5.6-sol",
+      "prompt_version": "v2.2",
+      "reasoning_effort": "max",
+      "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+     },
+     "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+     "renderer": {
+      "libreoffice_binary": "soffice",
+      "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+      "pymupdf_version": "2.1"
+     },
+     "solve_basis": "astra_list_20261216",
+     "judge_basis": "tenant_observed_20261126"
+    }
+   ],
+   "tasks_with_a_score": 43,
+   "average_of_those": "80.06",
+   "average_over_all_listed": "76.50",
+   "lost": {
+    "azure": 2,
+    "setup": 0,
+    "model": 0,
+    "judge": 0,
+    "nobody": 0
+   },
+   "lost_tasks": [
+    {
+     "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba",
+     "run": "exp048_astra_head20",
+     "whose": "azure",
+     "how": "azure",
+     "why": "Azure or the connection failed",
+     "minutes": "9.50"
+    },
+    {
+     "task_id": "61f546a8-c374-467f-95cc-d0d9b5656eb6",
+     "run": "exp050_astra_ext25",
+     "whose": "azure",
+     "how": "azure",
+     "why": "Azure or the connection failed",
+     "minutes": "18.21"
+    }
+   ],
+   "used": {
+    "tasks_started": 45,
+    "minutes_per_task": "11.50",
+    "tokens_per_task": {
+     "new_input": 81053,
+     "cached_input": 1143315,
+     "output": 40352
+    },
+    "tokens_not_computed": null,
+    "tokens_per_task_at_least": null,
+    "booked_solving_usd": {
+     "per_task": "4.76",
+     "total": "213.99",
+     "basis": "astra_list_20261216"
+    },
+    "booked_judging_usd": {
+     "per_task": "2.96",
+     "total": "133.34",
+     "basis": "tenant_observed_20261126"
+    }
+   }
+  },
+  {
+   "side": "gpt-5.6-sol",
+   "model": "gpt-5.6-sol",
+   "runs": [
+    {
+     "run": "exp049_sol_ctl20",
+     "model": "gpt-5.6-sol",
+     "grade": "exp049_sol_ctl20__judge_gpt-5_6-sol__exp049_v2_sol_max__cfg_991c66cd36b556e0__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_be5134e92223595e8e4c57b573b8be62364c2052__src_4ffa218163766c55__v2.2.json",
+     "grade_sha256": "22c2afe9428c1258eba36721e214b9f7e4d1f3d6a1320689074c9365feb7b336",
+     "readout": "exp049_sol_ctl20.readout.json",
+     "part_records": [
+      "exp049_sol_ctl20.run-50462984638-1.sol_batch_controls_condition_a.json"
+     ],
+     "judge": {
+      "model": "gpt-5.6-sol",
+      "prompt_version": "v2.2",
+      "reasoning_effort": "max",
+      "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+     },
+     "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+     "renderer": {
+      "libreoffice_binary": "soffice",
+      "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+      "pymupdf_version": "2.1"
+     },
+     "solve_basis": "tenant_observed_20261126",
+     "judge_basis": "tenant_observed_20261126"
+    },
+    {
+     "run": "exp051_sol_ctl25",
+     "model": "gpt-5.6-sol",
+     "grade": "exp051_sol_ctl25__judge_gpt-5_6-sol__exp051_v2_sol_max__cfg_6ff9d70f7bb77591__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_a59c1c9f672a3685528687a29fd777efea6a6163__src_137f59dc5579e72a__v2.2.json",
+     "grade_sha256": "1fcd6dbbcc9b90dbc4d0e45f89e5b1465fe3dd103a540e8ef541500f61da4d2e",
+     "readout": "exp051_sol_ctl25.readout.json",
+     "part_records": [
+      "exp051_sol_ctl25.run-50575365114-1.sol_batch_controls_condition_a.json",
+      "exp051_sol_ctl25.run-50590578793-1.sol_batch_controls_condition_a.json"
+     ],
+     "judge": {
+      "model": "gpt-5.6-sol",
+      "prompt_version": "v2.2",
+      "reasoning_effort": "max",
+      "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+     },
+     "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+     "renderer": {
+      "libreoffice_binary": "soffice",
+      "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+      "pymupdf_version": "2.1"
+     },
+     "solve_basis": "tenant_observed_20261126",
+     "judge_basis": "tenant_observed_20261126"
+    }
+   ],
+   "tasks_with_a_score": 44,
+   "average_of_those": "78.07",
+   "average_over_all_listed": "76.34",
+   "lost": {
+    "azure": 0,
+    "setup": 0,
+    "model": 1,
+    "judge": 0,
+    "nobody": 0
+   },
+   "lost_tasks": [
+    {
+     "task_id": "4c18ebae-dfaa-4b76-b10c-61fcdf26734c",
+     "run": "exp051_sol_ctl25",
+     "whose": "model",
+     "how": "content_filter",
+     "why": "the content filter stopped it",
+     "minutes": "1.00"
+    }
+   ],
+   "used": {
+    "tasks_started": 45,
+    "minutes_per_task": "7.85",
+    "tokens_per_task": {
+     "new_input": 75496,
+     "cached_input": 1884538,
+     "output": 38729
+    },
+    "tokens_not_computed": null,
+    "tokens_per_task_at_least": null,
+    "booked_solving_usd": {
+     "per_task": "2.07",
+     "total": "93.36",
+     "basis": "tenant_observed_20261126"
+    },
+    "booked_judging_usd": {
+     "per_task": "2.62",
+     "total": "117.69",
+     "basis": "tenant_observed_20261126"
+    }
+   }
+  }
+ ],
+ "comparisons": [
+  {
+   "gap_is": "gpt-6.2-astra minus gpt-6-astra",
+   "first": "gpt-6.2-astra",
+   "other": "gpt-6-astra",
+   "gaps": {
+    "scored_for_both": {
+     "tasks": 42,
+     "gap": "-1.65",
+     "low": "-3.12",
+     "high": "-0.25",
+     "exact": {
+      "gap": "-124/75",
+      "low": "-2183/700",
+      "high": "-149/600"
+     }
+    },
+    "all_listed": {
+     "tasks": 45,
+     "gap": "-2.08",
+     "low": "-7.41",
+     "high": "+2.64",
+     "exact": {
+      "gap": "-1559/750",
+      "low": "-11113/1500",
+      "high": "11891/4500"
+     }
+    },
+    "scored_for_both_unmarked_items_as_0": {
+     "tasks": 42,
+     "gap": "-1.71",
+     "low": "-3.17",
+     "high": "-0.31",
+     "exact": {
+      "gap": "-7181/4200",
+      "low": "-4441/1400",
+      "high": "-263/840"
+     }
+    },
+    "all_listed_unmarked_items_as_0": {
+     "tasks": 45,
+     "gap": "-2.13",
+     "low": "-7.45",
+     "high": "+2.58",
+     "exact": {
+      "gap": "-3197/1500",
+      "low": "-33541/4500",
+      "high": "2906/1125"
+     }
+    }
+   },
+   "sentence": "On the 42 tasks that have a score for both, the setup with gpt-6-astra scored higher than the one with gpt-6.2-astra: gpt-6.2-astra minus gpt-6-astra is -1.65 points (95% interval -3.12 to -0.25), and over all 45 tasks, where a lost task counts 0, it is -2.08.",
+   "used_on_tasks_with_a_score_for_both": {
+    "gpt-6.2-astra": {
+     "tasks_started": 42,
+     "minutes_per_task": "11.51",
+     "tokens_per_task": {
+      "new_input": 56291,
+      "cached_input": 1061970,
+      "output": 39968
+     },
+     "tokens_not_computed": null,
+     "tokens_per_task_at_least": null,
+     "booked_solving_usd": {
+      "per_task": "2.72",
+      "total": "114.06",
+      "basis": "astra62_list_20261222"
+     },
+     "booked_judging_usd": {
+      "per_task": "2.68",
+      "total": "112.36",
+      "basis": "tenant_observed_20261126"
+     }
+    },
+    "gpt-6-astra": {
+     "tasks_started": 42,
+     "minutes_per_task": "11.27",
+     "tokens_per_task": {
+      "new_input": 82943,
+      "cached_input": 1181490,
+      "output": 41163
+     },
+     "tokens_not_computed": null,
+     "tokens_per_task_at_least": null,
+     "booked_solving_usd": {
+      "per_task": "4.49",
+      "total": "188.59",
+      "basis": "astra_list_20261216"
+     },
+     "booked_judging_usd": {
+      "per_task": "3.01",
+      "total": "126.54",
+      "basis": "tenant_observed_20261126"
+     }
+    }
+   }
+  },
+  {
+   "gap_is": "gpt-6.2-astra minus gpt-5.6-sol",
+   "first": "gpt-6.2-astra",
+   "other": "gpt-5.6-sol",
+   "gaps": {
+    "scored_for_both": {
+     "tasks": 43,
+     "gap": "-0.13",
+     "low": "-2.91",
+     "high": "+2.41",
+     "exact": {
+      "gap": "-557/4300",
+      "low": "-291/100",
+      "high": "10343/4300"
+     }
+    },
+    "all_listed": {
+     "tasks": 45,
+     "gap": "-1.91",
+     "low": "-6.66",
+     "high": "+1.75",
+     "exact": {
+      "gap": "-4301/2250",
+      "low": "-29969/4500",
+      "high": "394/225"
+     }
+    },
+    "scored_for_both_unmarked_items_as_0": {
+     "tasks": 43,
+     "gap": "+1.02",
+     "low": "-2.22",
+     "high": "+4.31",
+     "exact": {
+      "gap": "4381/4300",
+      "low": "-2387/1075",
+      "high": "4634/1075"
+     }
+    },
+    "all_listed_unmarked_items_as_0": {
+     "tasks": 45,
+     "gap": "-0.81",
+     "low": "-5.88",
+     "high": "+3.45",
+     "exact": {
+      "gap": "-916/1125",
+      "low": "-6617/1125",
+      "high": "1553/450"
+     }
+    }
+   },
+   "sentence": "These 45 tasks do not show a gap between gpt-6.2-astra and gpt-5.6-sol. That does not prove that there is none.",
+   "used_on_tasks_with_a_score_for_both": {
+    "gpt-6.2-astra": {
+     "tasks_started": 43,
+     "minutes_per_task": "11.47",
+     "tokens_per_task": {
+      "new_input": 55628,
+      "cached_input": 1042418,
+      "output": 39941
+     },
+     "tokens_not_computed": null,
+     "tokens_per_task_at_least": null,
+     "booked_solving_usd": {
+      "per_task": "2.70",
+      "total": "116.08",
+      "basis": "astra62_list_20261222"
+     },
+     "booked_judging_usd": {
+      "per_task": "2.66",
+      "total": "114.36",
+      "basis": "tenant_observed_20261126"
+     }
+    },
+    "gpt-5.6-sol": {
+     "tasks_started": 43,
+     "minutes_per_task": "7.96",
+     "tokens_per_task": {
+      "new_input": 76219,
+      "cached_input": 1896817,
+      "output": 39345
+     },
+     "tokens_not_computed": null,
+     "tokens_per_task_at_least": null,
+     "booked_solving_usd": {
+      "per_task": "2.02",
+      "total": "86.99",
+      "basis": "tenant_observed_20261126"
+     },
+     "booked_judging_usd": {
+      "per_task": "2.67",
+      "total": "114.94",
+      "basis": "tenant_observed_20261126"
+     }
+    }
+   }
+  }
+ ],
+ "before_reporting": [],
+ "booked_dollars": [
+  "gpt-6.2-astra: solving is booked at Azure's list price plus 5% (astra62_list_20261222), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)",
+  "gpt-6-astra: solving is booked at Azure's list price plus 5% (astra_list_20261216), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)",
+  "gpt-5.6-sol: solving is booked at the rates Azure billed us plus 5% (tenant_observed_20261126), judging at the rates Azure billed us plus 5% (tenant_observed_20261126)",
+  "The sides' solving dollars are booked at two kinds of rates. So they do not show who used more: compare tokens and minutes"
+ ],
+ "say_beside_a_gap": "A gap is between two setups on these tasks. docs/astra62-preregistration.md, section 4, lists what else differs, and section 2 what a gap cannot say.",
+ "per_task": [
+  {
+   "task_id": "b7a5912e-0e63-41f5-8c22-9cdb8f46ab01",
+   "gpt-6.2-astra": "80.70",
+   "gpt-6-astra": "79.47",
+   "gpt-5.6-sol": "81.32"
+  },
+  {
+   "task_id": "1752cb53-5983-46b6-92ee-58ac85a11283",
+   "gpt-6.2-astra": "53.03",
+   "gpt-6-astra": "51.97",
+   "gpt-5.6-sol": "50.14"
+  },
+  {
+   "task_id": "a46d5cd2-55fe-48fa-a4c6-6aaf6b9991b5",
+   "gpt-6.2-astra": "90.62",
+   "gpt-6-astra": "92.67",
+   "gpt-5.6-sol": "88.15"
+  },
+  {
+   "task_id": "90edba97-74f0-425a-8ff6-8b93182eb7cb",
+   "gpt-6.2-astra": "67.18",
+   "gpt-6-astra": "72.72",
+   "gpt-5.6-sol": "66.46"
+  },
+  {
+   "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba",
+   "gpt-6.2-astra": "azure",
+   "gpt-6-astra": "azure",
+   "gpt-5.6-sol": "80.45"
+  },
+  {
+   "task_id": "b1a79ce1-86b0-41fb-97dc-9206dfd7b044",
+   "gpt-6.2-astra": "91.42",
+   "gpt-6-astra": "88.68",
+   "gpt-5.6-sol": "89.72"
+  },
+  {
+   "task_id": "76d10872-9ffa-4ede-83ee-e0f1ec5e2b8d",
+   "gpt-6.2-astra": "72.60",
+   "gpt-6-astra": "69.26",
+   "gpt-5.6-sol": "74.43"
+  },
+  {
+   "task_id": "0ec25916-1b5c-4bfe-93d3-4e103d860f3a",
+   "gpt-6.2-astra": "89.70",
+   "gpt-6-astra": "83.49",
+   "gpt-5.6-sol": "89.25"
+  },
+  {
+   "task_id": "46b34f78-6c06-4416-87e2-77b6d8b20ce9",
+   "gpt-6.2-astra": "88.63",
+   "gpt-6-astra": "83.74",
+   "gpt-5.6-sol": "87.44"
+  },
+  {
+   "task_id": "ce864f41-8584-49ba-b24f-9c9104b47bf0",
+   "gpt-6.2-astra": "90.09",
+   "gpt-6-astra": "91.38",
+   "gpt-5.6-sol": "79.38"
+  },
+  {
+   "task_id": "b39a5aa7-cd1b-47ad-b249-90afd22f8f21",
+   "gpt-6.2-astra": "80.65",
+   "gpt-6-astra": "90.65",
+   "gpt-5.6-sol": "85.81"
+  },
+  {
+   "task_id": "ab81b076-e5d8-473a-9bdb-7ea7c38f6ebc",
+   "gpt-6.2-astra": "86.54",
+   "gpt-6-astra": "89.62",
+   "gpt-5.6-sol": "90.38"
+  },
+  {
+   "task_id": "bf68f2ad-eac5-490a-adec-d847eb45bd6f",
+   "gpt-6.2-astra": "91.07",
+   "gpt-6-astra": "94.46",
+   "gpt-5.6-sol": "89.46"
+  },
+  {
+   "task_id": "4de6a529-4f61-41a1-b2dc-64951ba03457",
+   "gpt-6.2-astra": "64.32",
+   "gpt-6-astra": "66.27",
+   "gpt-5.6-sol": "63.47"
+  },
+  {
+   "task_id": "6a900a40-8d2b-4064-a5b1-13a60bc173d8",
+   "gpt-6.2-astra": "95.10",
+   "gpt-6-astra": "95.29",
+   "gpt-5.6-sol": "90.98"
+  },
+  {
+   "task_id": "6974adea-8326-43fa-8187-2724b15d9546",
+   "gpt-6.2-astra": "81.98",
+   "gpt-6-astra": "76.59",
+   "gpt-5.6-sol": "75.05"
+  },
+  {
+   "task_id": "ee09d943-5a11-430a-b7a2-971b4e9b01b5",
+   "gpt-6.2-astra": "75.68",
+   "gpt-6-astra": "76.80",
+   "gpt-5.6-sol": "68.31"
+  },
+  {
+   "task_id": "045aba2e-4093-42aa-ab7f-159cc538278c",
+   "gpt-6.2-astra": "77.81",
+   "gpt-6-astra": "80.03",
+   "gpt-5.6-sol": "80.00"
+  },
+  {
+   "task_id": "575f8679-b4c1-47a2-8e96-d570d4ed9269",
+   "gpt-6.2-astra": "88.62",
+   "gpt-6-astra": "89.69",
+   "gpt-5.6-sol": "88.31"
+  },
+  {
+   "task_id": "19403010-3e5c-494e-a6d3-13594e99f6af",
+   "gpt-6.2-astra": "81.45",
+   "gpt-6-astra": "81.05",
+   "gpt-5.6-sol": "81.25"
+  },
+  {
+   "task_id": "76418a2c-a3c0-4894-b89d-2493369135d9",
+   "gpt-6.2-astra": "81.11",
+   "gpt-6-astra": "91.94",
+   "gpt-5.6-sol": "60.63"
+  },
+  {
+   "task_id": "87da214f-fd92-4c58-9854-f4d0d10adce0",
+   "gpt-6.2-astra": "77.41",
+   "gpt-6-astra": "84.26",
+   "gpt-5.6-sol": "84.19"
+  },
+  {
+   "task_id": "4520f882-715a-482d-8e87-1cb3cbdfe975",
+   "gpt-6.2-astra": "49.13",
+   "gpt-6-astra": "50.63",
+   "gpt-5.6-sol": "39.11"
+  },
+  {
+   "task_id": "11dcc268-cb07-4d3a-a184-c6d7a19349bc",
+   "gpt-6.2-astra": "52.71",
+   "gpt-6-astra": "57.36",
+   "gpt-5.6-sol": "64.65"
+  },
+  {
+   "task_id": "c44e9b62-7cd8-4f72-8ad9-f8fbddb94083",
+   "gpt-6.2-astra": "85.25",
+   "gpt-6-astra": "86.80",
+   "gpt-5.6-sol": "88.36"
+  },
+  {
+   "task_id": "4b894ae3-1f23-4560-b13d-07ed1132074e",
+   "gpt-6.2-astra": "80.00",
+   "gpt-6-astra": "74.04",
+   "gpt-5.6-sol": "71.73"
+  },
+  {
+   "task_id": "7bbfcfe9-132d-4194-82bb-d6f29d001b01",
+   "gpt-6.2-astra": "56.49",
+   "gpt-6-astra": "53.30",
+   "gpt-5.6-sol": "56.04"
+  },
+  {
+   "task_id": "0fad6023-767b-42c1-a1b3-027cd4f583cb",
+   "gpt-6.2-astra": "81.85",
+   "gpt-6-astra": "77.20",
+   "gpt-5.6-sol": "85.68"
+  },
+  {
+   "task_id": "27e8912c-8bd5-44ba-ad87-64066ea05264",
+   "gpt-6.2-astra": "61.79",
+   "gpt-6-astra": "59.43",
+   "gpt-5.6-sol": "55.66"
+  },
+  {
+   "task_id": "a4a9195c-5ebe-4b8d-a0c2-4a6b7a49da8b",
+   "gpt-6.2-astra": "77.71",
+   "gpt-6-astra": "84.15",
+   "gpt-5.6-sol": "83.34"
+  },
+  {
+   "task_id": "f9f82549-fdde-4462-aff8-e70fba5b8c66",
+   "gpt-6.2-astra": "85.91",
+   "gpt-6-astra": "93.03",
+   "gpt-5.6-sol": "95.45"
+  },
+  {
+   "task_id": "bb863dd9-31c2-4f64-911a-ce11f457143b",
+   "gpt-6.2-astra": "59.79",
+   "gpt-6-astra": "60.82",
+   "gpt-5.6-sol": "59.69"
+  },
+  {
+   "task_id": "83d10b06-26d1-4636-a32c-23f92c57f30b",
+   "gpt-6.2-astra": "85.87",
+   "gpt-6-astra": "89.05",
+   "gpt-5.6-sol": "81.32"
+  },
+  {
+   "task_id": "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f",
+   "gpt-6.2-astra": "59.35",
+   "gpt-6-astra": "55.88",
+   "gpt-5.6-sol": "95.88"
+  },
+  {
+   "task_id": "7d7fc9a7-21a7-4b83-906f-416dea5ad04f",
+   "gpt-6.2-astra": "91.14",
+   "gpt-6-astra": "91.24",
+   "gpt-5.6-sol": "88.00"
+  },
+  {
+   "task_id": "61f546a8-c374-467f-95cc-d0d9b5656eb6",
+   "gpt-6.2-astra": "64.38",
+   "gpt-6-astra": "azure",
+   "gpt-5.6-sol": "55.93"
+  },
+  {
+   "task_id": "c2e8f271-7858-412f-b460-472463ad81d9",
+   "gpt-6.2-astra": "69.57",
+   "gpt-6-astra": "85.49",
+   "gpt-5.6-sol": "82.84"
+  },
+  {
+   "task_id": "a73fbc98-90d4-4134-a54f-2b1d0c838791",
+   "gpt-6.2-astra": "89.77",
+   "gpt-6-astra": "94.25",
+   "gpt-5.6-sol": "94.19"
+  },
+  {
+   "task_id": "c6269101-fdc8-4602-b345-eac7597c0c81",
+   "gpt-6.2-astra": "64.26",
+   "gpt-6-astra": "68.24",
+   "gpt-5.6-sol": "77.42"
+  },
+  {
+   "task_id": "c7d83f01-2874-4876-b7fd-52582ec99e1a",
+   "gpt-6.2-astra": "91.42",
+   "gpt-6-astra": "93.72",
+   "gpt-5.6-sol": "88.53"
+  },
+  {
+   "task_id": "4c18ebae-dfaa-4b76-b10c-61fcdf26734c",
+   "gpt-6.2-astra": "model",
+   "gpt-6-astra": "88.48",
+   "gpt-5.6-sol": "model"
+  },
+  {
+   "task_id": "b5d2e6f1-62a2-433a-bcdd-95b260cdd860",
+   "gpt-6.2-astra": "83.51",
+   "gpt-6-astra": "91.15",
+   "gpt-5.6-sol": "73.94"
+  },
+  {
+   "task_id": "b3573f20-5d3e-4954-948f-9461fda693d2",
+   "gpt-6.2-astra": "94.59",
+   "gpt-6-astra": "91.89",
+   "gpt-5.6-sol": "83.78"
+  },
+  {
+   "task_id": "6dcae3f5-bf1c-48e0-8b4b-23e6486a934c",
+   "gpt-6.2-astra": "86.51",
+   "gpt-6-astra": "87.25",
+   "gpt-5.6-sol": "92.52"
+  },
+  {
+   "task_id": "ec591973-04d5-48c0-981c-1ab2fcec2dc1",
+   "gpt-6.2-astra": "72.47",
+   "gpt-6-astra": "79.29",
+   "gpt-5.6-sol": "76.56"
+  }
+ ]
+}
