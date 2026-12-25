@@ -564,6 +564,11 @@ def search_listing(*, runner_temp: Path, state: Path = STATE_DIR, workers: int |
     (``system`` owns those), to the run's own earlier answers or to the files
     its tasks were given: an answer may hold a packed repository or an archive
     with a password, and would otherwise end every later relay leg.
+
+    One piece of the key in a file of the runner image is chance: the image was
+    on the disk before the job, and an ordinary phrase of a checklist stands in
+    some program's guide. A copy of the key holds more than one. In a file that
+    this job brought, one piece stops the run.
     """
     import gzip as gzip_module
     import multiprocessing
@@ -581,7 +586,7 @@ def search_listing(*, runner_temp: Path, state: Path = STATE_DIR, workers: int |
     # The runner image brings repositories of its own. Their history cannot be this one's.
     older = {record[1:] for record in records if record[0] == "-"}
     controls: set[int] = set()
-    key_files, own_files, packs, sealed, gone, searched = [], [], [], [], [], 0
+    key_files, own_files, chance, packs, sealed, gone, searched = [], [], [], [], [], [], 0
     not_opened = dict.fromkeys(("stops_the_run", "own_answers", "given", "system"), 0)
 
     def take(path: str, owner: int, result: search.FileResult | None) -> None:
@@ -592,8 +597,8 @@ def search_listing(*, runner_temp: Path, state: Path = STATE_DIR, workers: int |
         searched += result.searched_bytes
         controls |= {index for index in result.found if index >= first_control}
         own = _is_in(path, checkout, OWN_ANSWERS)
-        if any(index < first_control for index in result.found):
-            (own_files if own else key_files).append(path)
+        if pieces := sum(index < first_control for index in result.found):
+            (own_files if own else chance if pieces == 1 and path in older else key_files).append(path)
         if not result.notes:
             return
         whose = ("own_answers" if own else "given" if _is_in(path, checkout, (f"{REFERENCE_ROOT}/reference_files",))
@@ -616,6 +621,7 @@ def search_listing(*, runner_temp: Path, state: Path = STATE_DIR, workers: int |
         "files": len(entries) - len(gone), "megabytes": round(searched / 1e6, 1),
         "gone_before_the_search": len(gone),
         "files_with_key_text": len(key_files), "own_answers_with_shared_text": len(own_files),
+        "image_files_with_one_piece": len(chance),
         "processes_with_key_text": int(any(index < first_control for index in around.found)),
         "git_packs": len(packs), "sealed_files": len(sealed), "not_opened": not_opened,
         "controls_found": len(controls), "controls_planted": len(secret["controls"]),
