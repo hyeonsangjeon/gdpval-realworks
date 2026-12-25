@@ -192,6 +192,13 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-26: the readout of the three audio runs exp054, exp057 and exp058
+  (`batch-runner/docs/run_records/audio_runs_readout_20261226.md`). No effect of the saved listening notes shows on
+  either model: the largest difference is 6.86 points, and the line set before the grades was more than 10. ff85ee58
+  is 14.07 points higher with gpt-audio-1.5's own answer, all of it on items that the judge left to that model. We do
+  not call that an effect, for a reason chosen after the score was seen. 75401f7c cannot be read in the runs with notes,
+  because our grader did not pick the right file. `batch-runner/scripts/read_audio_runs.py` works the numbers out again
+  from the published grades.
 - 2026-12-24: the report of exp060, gpt-6.2-astra on the 45 tasks of December (`docs/astra62-head45-report.md`), and its
   record (`batch-runner/docs/run_records/astra62_head45_readout_20261224/`). On the 42 tasks that have a score for both,
   the setup with gpt-6-astra scored higher than the one with gpt-6.2-astra: gpt-6.2-astra minus gpt-6-astra is -1.65

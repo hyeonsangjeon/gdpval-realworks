@@ -1,0 +1,304 @@
+{
+  "notes": {
+    "38889c3b": {
+      "items_heard": 7,
+      "items_without_verdict": 2,
+      "items_left": 26,
+      "points_left": 47,
+      "scores": {
+        "exp037_sol_first25": {
+          "first": 76.61,
+          "second": 87.45
+        },
+        "exp058_sol_notes3": {
+          "first": 75.26,
+          "second": 84.89
+        },
+        "exp052_astra_rest88": {
+          "first": 78.77,
+          "second": 87.02
+        },
+        "exp054_astra_audio4": {
+          "first": 70.51,
+          "second": 86.38
+        },
+        "exp057_astra_notes3": {
+          "first": 77.37,
+          "second": 89.57
+        }
+      },
+      "no_score": {},
+      "differences": {
+        "gpt-5.6-sol": {
+          "run": "exp058_sol_notes3",
+          "rows": [
+            {
+              "minus": "exp037_sol_first25",
+              "first": -1.35,
+              "second": -2.55
+            }
+          ],
+          "worth_a_second_run": false
+        },
+        "gpt-6-astra": {
+          "run": "exp057_astra_notes3",
+          "rows": [
+            {
+              "minus": "exp052_astra_rest88",
+              "first": -1.4,
+              "second": 2.55
+            },
+            {
+              "minus": "exp054_astra_audio4",
+              "first": 6.86,
+              "second": 3.19
+            }
+          ],
+          "worth_a_second_run": false
+        }
+      }
+    },
+    "4b894ae3": {
+      "items_heard": 7,
+      "items_without_verdict": 1,
+      "items_left": 9,
+      "points_left": 17,
+      "scores": {
+        "exp039_sol_next98": {
+          "first": 80.82,
+          "second": 81.06
+        },
+        "exp051_sol_ctl25": {
+          "first": 71.73,
+          "second": 81.06
+        },
+        "exp058_sol_notes3": {
+          "first": 76.88,
+          "second": 85.82
+        },
+        "exp050_astra_ext25": {
+          "first": 74.04,
+          "second": 81.0
+        },
+        "exp054_astra_audio4": {
+          "first": 79.12,
+          "second": 81.06
+        },
+        "exp057_astra_notes3": {
+          "first": 79.19,
+          "second": 85.82
+        }
+      },
+      "no_score": {},
+      "differences": {
+        "gpt-5.6-sol": {
+          "run": "exp058_sol_notes3",
+          "rows": [
+            {
+              "minus": "exp039_sol_next98",
+              "first": -3.94,
+              "second": 4.76
+            },
+            {
+              "minus": "exp051_sol_ctl25",
+              "first": 5.15,
+              "second": 4.76
+            }
+          ],
+          "worth_a_second_run": false
+        },
+        "gpt-6-astra": {
+          "run": "exp057_astra_notes3",
+          "rows": [
+            {
+              "minus": "exp050_astra_ext25",
+              "first": 5.15,
+              "second": 4.82
+            },
+            {
+              "minus": "exp054_astra_audio4",
+              "first": 0.07,
+              "second": 4.76
+            }
+          ],
+          "worth_a_second_run": false
+        }
+      }
+    },
+    "75401f7c": {
+      "items_heard": 12,
+      "items_without_verdict": 18,
+      "items_left": 10,
+      "points_left": 15,
+      "scores": {
+        "exp039_sol_next98": {
+          "first": 64.1,
+          "second": 70.0
+        },
+        "exp058_sol_notes3": {
+          "first": 58.93,
+          "second": 76.67
+        },
+        "exp052_astra_rest88": {
+          "first": 73.12,
+          "second": 83.33
+        }
+      },
+      "no_score": {
+        "exp057_astra_notes3": "no requested format among format variants"
+      },
+      "differences": {
+        "gpt-5.6-sol": {
+          "run": "exp058_sol_notes3",
+          "rows": [
+            {
+              "minus": "exp039_sol_next98",
+              "first": -5.17,
+              "second": 6.67
+            }
+          ],
+          "worth_a_second_run": false
+        },
+        "gpt-6-astra": {
+          "run": "exp057_astra_notes3",
+          "rows": [],
+          "worth_a_second_run": false
+        }
+      }
+    }
+  },
+  "audio": {
+    "38889c3b": {
+      "items_heard": 7,
+      "items_without_verdict": 0,
+      "items_left": 28,
+      "points_left": 50,
+      "scores": {
+        "exp052_astra_rest88": {
+          "first": 78.77,
+          "second": 85.8
+        },
+        "exp054_astra_audio4": {
+          "first": 70.51,
+          "second": 83.2
+        }
+      },
+      "difference": {
+        "minus": "exp052_astra_rest88",
+        "first": -8.26,
+        "second": -2.6
+      }
+    },
+    "ff85ee58": {
+      "items_heard": 23,
+      "items_without_verdict": 1,
+      "items_left": 12,
+      "points_left": 21,
+      "scores": {
+        "exp052_astra_rest88": {
+          "first": 54.26,
+          "second": 95.24
+        },
+        "exp054_astra_audio4": {
+          "first": 68.33,
+          "second": 95.24
+        }
+      },
+      "difference": {
+        "minus": "exp052_astra_rest88",
+        "first": 14.07,
+        "second": 0.0
+      }
+    },
+    "4b894ae3": {
+      "items_heard": 7,
+      "items_without_verdict": 1,
+      "items_left": 9,
+      "points_left": 17,
+      "scores": {
+        "exp050_astra_ext25": {
+          "first": 74.04,
+          "second": 81.0
+        },
+        "exp054_astra_audio4": {
+          "first": 79.12,
+          "second": 81.06
+        }
+      },
+      "difference": {
+        "minus": "exp050_astra_ext25",
+        "first": 5.08,
+        "second": 0.06
+      }
+    },
+    "75401f7c": {
+      "items_heard": 12,
+      "items_without_verdict": 0,
+      "items_left": 28,
+      "points_left": 42,
+      "scores": {
+        "exp052_astra_rest88": {
+          "first": 73.12,
+          "second": 88.52
+        },
+        "exp054_astra_audio4": {
+          "first": 72.46,
+          "second": 87.1
+        }
+      },
+      "difference": {
+        "minus": "exp052_astra_rest88",
+        "first": -0.66,
+        "second": -1.43
+      }
+    }
+  },
+  "without_audio_twice": {
+    "gpt-6-astra": [
+      {
+        "task": "02aa1805",
+        "runs": [
+          "exp047_astra_fixed5",
+          "exp053_astra_rest87"
+        ],
+        "difference": -1.52
+      },
+      {
+        "task": "0112fc9b",
+        "runs": [
+          "exp047_astra_fixed5",
+          "exp053_astra_rest87"
+        ],
+        "difference": 0.07
+      },
+      {
+        "task": "3baa0009",
+        "runs": [
+          "exp047_astra_fixed5",
+          "exp053_astra_rest87"
+        ],
+        "difference": -1.88
+      },
+      {
+        "task": "0818571f",
+        "runs": [
+          "exp047_astra_fixed5",
+          "exp053_astra_rest87"
+        ],
+        "difference": -0.86
+      }
+    ],
+    "gpt-5.6-sol": {
+      "tasks": 44,
+      "median": 2.67,
+      "within_10": 40,
+      "largest": 32.84
+    },
+    "gpt-5.6-sol without the two marked answers": {
+      "tasks": 42,
+      "median": 2.67,
+      "within_10": 39,
+      "largest": 14.84
+    }
+  }
+}
