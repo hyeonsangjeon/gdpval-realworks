@@ -40,6 +40,11 @@ entries land under a fresh dated heading the day they merge to `main`.
     task from 63 to 96 points for chance.
   - The dashboard and the READMEs called the judge independent of the model that made the files. On some pages it is the
     same model. The dashboard now says so, and the READMEs no longer call the judge independent.
+  - The four Hugging Face datasets that hold these answers (exp036, exp037, exp041 and exp051) get a dated note above
+    OpenAI's text on their cards. `.github/workflows/answer-key-card-notes.yml`, started by hand from `main`, writes one
+    commit to each that changes README.md only, and then checks without a token that every other file kept its content
+    (`batch-runner/answer_key_card_notes.py`). Merging alone writes nothing there. Grades stay pinned to the revisions
+    before these commits.
   - Keeping the key out of the models' reach is a separate change of the same day, with an entry of its own below. No
     model has worked behind it yet.
 - 2026-12-23: one stop sign of gpt-6.2-astra's run no longer stops it by itself

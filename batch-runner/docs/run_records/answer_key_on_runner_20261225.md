@@ -322,8 +322,9 @@ gpt-5.4 handed in no file for 02aa1805, because Azure's content filter stopped i
 - **The seven answers are marked, not removed.** The dashboard pages of exp035, exp036, exp037, exp041, exp042, exp049,
   exp051, exp059 and exp060 carry a dated note. On the cards that stand beside a marked run, the line on comparing says
   which answers to leave out. The pages of the other runs in section 2 carry no note. One of them is exp039, whose
-  answer to 2696757c stays open (section 5). On Hugging Face, where the answers themselves lie, the pages of the runs in
-  section 3 carry no note. The scores stay as published.
+  answer to 2696757c stays open (section 5). On Hugging Face, where the answers themselves lie, the pages of the four
+  runs in section 3 get a dated note as well, which [a job of its own](../../answer_key_card_notes.py) puts there. The
+  answers and the scores stay as published.
 - **Four published texts are corrected, each with this date:** the record of exp059, the report of exp060, one Field
   Note ("How far can you trust a grade from an AI?"), and the page on [a test without web
   search](../gpt56_native_connected_no_web.md). The dashboard and the READMEs also no longer call the judge independent,

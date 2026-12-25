@@ -1,0 +1,76 @@
+name: Answer key notes on Hugging Face dataset cards
+
+# Dispatch only, from main, meant to run once (owner's yes of 2026-12-25). Puts
+# one dated note on the cards of the four datasets that hold marked answers:
+# exp036_sol_fixed5, exp037_sol_first25, exp041_sol_retry10 and
+# exp051_sol_ctl25. The datasets, their pinned revisions and the words are in
+# batch-runner/answer_key_card_notes.py; there is nothing to fill in. Each
+# dataset gets one commit that changes README.md only, and the last step checks
+# without a token that every other file kept its content. Grades stay pinned to
+# the revisions before these commits. No environment and no paid call: the only
+# secret is HF_TOKEN, and only the upload step sees it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: answer-key-card-notes
+  cancel-in-progress: false
+
+jobs:
+  notes:
+    name: Add the note to the four dataset cards
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12.11'
+      - name: Install only the pinned publisher dependencies
+        env:
+          PIP_CONFIG_FILE: /dev/null
+        run: >-
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r batch-runner/requirements-ghcp-sol-gate.txt
+      - name: Build the four cards from the published ones (anonymous, no token)
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/card-notes"
+          mkdir -p "$root"
+          export HF_HOME="$root/hf-build"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/answer_key_card_notes.py build --output "$root/build"
+      - name: Write one README.md commit to each dataset
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/card-notes"
+          python -B batch-runner/answer_key_card_notes.py upload --build "$root/build" --receipt "$root/upload.json" --scratch "$root/heads"
+      - name: Check that only README.md changed (anonymous, no token)
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/card-notes"
+          export HF_HOME="$root/hf-verify"
+          export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+          python -B batch-runner/answer_key_card_notes.py verify --build "$root/build" --receipt "$root/upload.json" --output "$root/verify" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the cards and the receipts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: answer-key-card-notes-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/card-notes/build
+            ${{ runner.temp }}/card-notes/upload.json
+            ${{ runner.temp }}/card-notes/verify/verify.json
+          if-no-files-found: warn
+          retention-days: 90
+          include-hidden-files: false
