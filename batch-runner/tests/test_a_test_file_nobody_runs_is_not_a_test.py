@@ -60,6 +60,21 @@ STEP9_MERGE_RUN = (
     f'python -m pytest -m "not integration" --tb=short -q -rs {STEP9_MERGE_TEST}\n'
 )
 STEP9_MERGE_CORE_IGNORE = f" --ignore={STEP9_MERGE_TEST}"
+SCRIPT_STEP = {
+    "name": "Run repo-root script tests",
+    "run": 'python -m pytest scripts/__tests__ -m "not integration" --tb=short -q -rs',
+}
+RETENTION_GLOB = "tests/test_codex_retention_*.py"
+SOL_ASTRA_GLOBS = ("tests/test_sol_*.py", "tests/test_solver_*.py", "tests/test_astra*.py")
+RETENTION_RUN = (
+    "cd batch-runner\n"
+    f'python -m pytest -m "not integration" --tb=short -q -rs {RETENTION_GLOB}\n'
+)
+SOL_ASTRA_RUN = (
+    "cd batch-runner\n"
+    f'python -m pytest -m "not integration" --tb=short -q -rs {" ".join(SOL_ASTRA_GLOBS)}\n'
+)
+CORE_SPLIT_CORE_IGNORES = "".join(f" --ignore-glob='{glob}'" for glob in (RETENTION_GLOB, *SOL_ASTRA_GLOBS))
 PRE_SUCCESSOR_PARTITION_WORKFLOW_SHA256 = "a2e0e2fe0451b905ab7d2eddd163f9c87b25eede7a6f7e383cb42b3722687664"
 TIME_BUDGET_RUN = (
     "cd batch-runner\n"
@@ -148,11 +163,54 @@ def _without_owned_host_ci_evidence(workflow):
     return previous
 
 
+def _without_core_split(workflow):
+    """Validate the exact three splits of 2026-12-25, then undo them.
+
+    Undo this before _without_step9_merge_shards: the core run line now ends
+    with these four ignores, and that undo requires the step9 ignore to end
+    it. The byte-level twin is restore_pre_core_split_bytes.
+    """
+    previous = deepcopy(workflow)
+    jobs = previous["jobs"]
+    core = jobs["pytest"]
+    assert [step["name"] for step in core["steps"][6:]] == ["Run tests"]
+    for name, step in (
+        ("repo-script-tests", SCRIPT_STEP),
+        ("retention-contracts", {"name": "Run Codex retention contracts", "run": RETENTION_RUN}),
+        ("sol-astra-contracts", {"name": "Run Sol and Astra contracts", "run": SOL_ASTRA_RUN}),
+    ):
+        family = jobs[name]
+        assert set(family) == {"runs-on", "timeout-minutes", "steps"}
+        assert family["runs-on"] == core["runs-on"] == "ubuntu-24.04"
+        assert family["timeout-minutes"] == core["timeout-minutes"] == 45
+        assert family["steps"] == core["steps"][:6] + [step]
+    # Each glob appears once to select and once to ignore, and the script
+    # directory once, nowhere else.
+    for name, count in ((RETENTION_GLOB, 2), *((glob, 2) for glob in SOL_ASTRA_GLOBS), ("scripts/__tests__", 1)):
+        assert sum(step.get("run", "").count(name)
+                   for job in jobs.values() for step in job["steps"]) == count
+    run = core["steps"][6]["run"]
+    lines = run.splitlines()
+    assert len(lines) == 2 and lines[0] == "cd batch-runner"
+    tokens = shlex.split(lines[1])
+    assert tokens[:3] == ["python", "-m", "pytest"]
+    ignores = [f"--ignore-glob={glob}" for glob in (RETENTION_GLOB, *SOL_ASTRA_GLOBS)]
+    assert tokens[-4:] == ignores and all(tokens.count(token) == 1 for token in ignores)
+    assert run.count(CORE_SPLIT_CORE_IGNORES) == 1 and run.endswith(CORE_SPLIT_CORE_IGNORES + "\n")
+    core["steps"][6]["run"] = run.removesuffix(CORE_SPLIT_CORE_IGNORES + "\n") + "\n"
+    assert shlex.split(core["steps"][6]["run"].splitlines()[1]) == tokens[:-4]
+    core["steps"].append(jobs.pop("repo-script-tests")["steps"][-1])
+    jobs.pop("retention-contracts")
+    jobs.pop("sol-astra-contracts")
+    return previous
+
+
 def _without_step9_merge_shards(workflow):
     """Validate the exact step9 merge-shard split, then undo it.
 
-    Undo this before _without_ghcp_ahp_contracts: the core run line now ends
-    with this one ignore, and that undo requires the GHCP AHP pair to end it.
+    Undo this right after _without_core_split and before
+    _without_ghcp_ahp_contracts: the core run line then ends with this one
+    ignore, and that undo requires the GHCP AHP pair to end it.
     The byte-level twin is restore_pre_step9_merge_job_bytes.
     """
     previous = deepcopy(workflow)
@@ -548,13 +606,68 @@ def test_successor_grader_assignment_refuses_missing_or_duplicate_owners(mutatio
         _without_successor_grader_partition(workflow)
 
 
-def test_step9_merge_split_is_the_only_backend_workflow_delta_after_the_ghcp_ahp_job():
-    from .test_ghcp_vm_gate_contract import CURRENT_WORKFLOW_SHA256, PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256
-    from .test_workflow_ubuntu_runner_pins import STEP9_MERGE_JOB_PIN, restore_pre_step9_merge_job_bytes
+def test_the_core_split_is_the_only_backend_workflow_delta_after_the_step9_merge_job():
+    from .test_ghcp_vm_gate_contract import CURRENT_WORKFLOW_SHA256, PRE_CORE_SPLIT_WORKFLOW_SHA256
+    from .test_workflow_ubuntu_runner_pins import CORE_SPLIT_PIN, restore_pre_core_split_bytes
 
     data = WORKFLOW.read_bytes()
-    assert STEP9_MERGE_JOB_PIN == (PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256, CURRENT_WORKFLOW_SHA256)
+    assert CORE_SPLIT_PIN == (PRE_CORE_SPLIT_WORKFLOW_SHA256, CURRENT_WORKFLOW_SHA256)
     assert hashlib.sha256(data).hexdigest() == CURRENT_WORKFLOW_SHA256
+    previous = restore_pre_core_split_bytes(data)
+    assert hashlib.sha256(previous).hexdigest() == PRE_CORE_SPLIT_WORKFLOW_SHA256
+    # Same undo by structure and by bytes; the older undo chain then still runs.
+    assert _without_core_split(yaml.safe_load(data)) == yaml.safe_load(previous)
+    _without_step9_merge_shards(yaml.safe_load(previous))
+    with pytest.raises(AssertionError):
+        _without_step9_merge_shards(yaml.safe_load(data))
+
+
+@pytest.mark.parametrize("mutation", [
+    "core_ignore_missing", "job_glob_missing", "job_extra_file", "second_owner", "script_step_in_both",
+    "script_step_gone", "script_step_narrowed", "other_setup", "longer_timeout", "other_runner",
+])
+def test_the_core_split_refuses_missing_or_duplicate_owners(mutation):
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    _without_core_split(workflow)  # only the mutation can refuse
+    core = workflow["jobs"]["pytest"]["steps"]
+    scripts = workflow["jobs"]["repo-script-tests"]
+    family = workflow["jobs"]["sol-astra-contracts"]
+    run = family["steps"][-1]
+    if mutation == "core_ignore_missing":
+        core[6]["run"] = core[6]["run"].replace(f" --ignore-glob='{SOL_ASTRA_GLOBS[1]}'", "", 1)
+    elif mutation == "job_glob_missing":
+        run["run"] = run["run"].replace(" " + SOL_ASTRA_GLOBS[1], "", 1)
+    elif mutation == "job_extra_file":
+        run["run"] = run["run"].rstrip("\n") + " " + STEP9_ROUNDTRIP_TEST + "\n"
+    elif mutation == "second_owner":
+        workflow["jobs"]["comparison-contracts"]["steps"].append(
+            {"name": "duplicate owner", "run": "python -m pytest " + RETENTION_GLOB})
+    elif mutation == "script_step_in_both":
+        core.append(deepcopy(SCRIPT_STEP))
+    elif mutation == "script_step_gone":
+        scripts["steps"].pop()
+    elif mutation == "script_step_narrowed":
+        scripts["steps"][-1]["run"] += " -k compare"
+    elif mutation == "other_setup":
+        scripts["steps"][1]["with"]["fetch-depth"] = 1
+    elif mutation == "longer_timeout":
+        family["timeout-minutes"] = 60
+    else:
+        scripts["runs-on"] = "ubuntu-22.04"
+    with pytest.raises(AssertionError):
+        _without_core_split(workflow)
+
+
+def test_step9_merge_split_is_the_only_backend_workflow_delta_after_the_ghcp_ahp_job():
+    from .test_ghcp_vm_gate_contract import PRE_CORE_SPLIT_WORKFLOW_SHA256, PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256
+    from .test_workflow_ubuntu_runner_pins import (
+        STEP9_MERGE_JOB_PIN, restore_pre_core_split_bytes, restore_pre_step9_merge_job_bytes,
+    )
+
+    # The splits of 2026-12-25 came after this one; undo them exactly first.
+    data = restore_pre_core_split_bytes(WORKFLOW.read_bytes())
+    assert STEP9_MERGE_JOB_PIN == (PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256, PRE_CORE_SPLIT_WORKFLOW_SHA256)
+    assert hashlib.sha256(data).hexdigest() == PRE_CORE_SPLIT_WORKFLOW_SHA256
     previous = restore_pre_step9_merge_job_bytes(data)
     assert hashlib.sha256(previous).hexdigest() == PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256
     # Same undo by structure and by bytes; the older undo chain then still runs.
@@ -569,7 +682,8 @@ def test_step9_merge_split_is_the_only_backend_workflow_delta_after_the_ghcp_ahp
     "longer_timeout", "other_runner",
 ])
 def test_step9_merge_split_refuses_missing_or_duplicate_owners(mutation):
-    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    # Start from the exact workflow before the core split, so only the mutation can refuse.
+    workflow = _without_core_split(yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))
     core = next(step for step in workflow["jobs"]["pytest"]["steps"] if step.get("name") == "Run tests")
     family = workflow["jobs"]["merge-shards-contracts"]
     run = family["steps"][-1]
@@ -593,11 +707,12 @@ def test_step9_merge_split_refuses_missing_or_duplicate_owners(mutation):
 def test_ghcp_ahp_split_is_the_only_backend_workflow_delta_after_the_runner_pins():
     from .test_ghcp_vm_gate_contract import PRE_GHCP_AHP_JOB_WORKFLOW_SHA256, PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256
     from .test_workflow_ubuntu_runner_pins import (
-        GHCP_AHP_JOB_PIN, restore_pre_ghcp_ahp_job_bytes, restore_pre_step9_merge_job_bytes,
+        GHCP_AHP_JOB_PIN, restore_pre_core_split_bytes, restore_pre_ghcp_ahp_job_bytes,
+        restore_pre_step9_merge_job_bytes,
     )
 
-    # The step9 merge-shard split came after this one; undo it exactly first.
-    data = restore_pre_step9_merge_job_bytes(WORKFLOW.read_bytes())
+    # The later splits came after this one; undo them exactly first.
+    data = restore_pre_step9_merge_job_bytes(restore_pre_core_split_bytes(WORKFLOW.read_bytes()))
     assert GHCP_AHP_JOB_PIN == (PRE_GHCP_AHP_JOB_WORKFLOW_SHA256, PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256)
     assert hashlib.sha256(data).hexdigest() == PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256
     previous = restore_pre_ghcp_ahp_job_bytes(data)
@@ -615,7 +730,8 @@ def test_ghcp_ahp_split_is_the_only_backend_workflow_delta_after_the_runner_pins
 ])
 def test_ghcp_ahp_split_refuses_missing_or_duplicate_owners(mutation):
     # Start from the exact pre-step9 workflow, so only the mutation can refuse.
-    workflow = _without_step9_merge_shards(yaml.safe_load(WORKFLOW.read_text(encoding="utf-8")))
+    workflow = _without_step9_merge_shards(_without_core_split(
+        yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))))
     core = next(step for step in workflow["jobs"]["pytest"]["steps"] if step.get("name") == "Run tests")
     family = workflow["jobs"]["ghcp-ahp-contracts"]
     run = family["steps"][-1]
@@ -751,7 +867,7 @@ def test_budget_readout_partition_preserves_exact_commands_and_guards():
 
 
 def test_backend_jobs_partition_the_comparison_contracts():
-    """Twelve jobs cover every node once, including time-budget, GHCP AHP, step9 and shared files."""
+    """Fifteen jobs cover every node once, including the split-off families and shared files."""
     from .test_ghcp_vm_gate_contract import CURRENT_WORKFLOW_SHA256
 
     text = WORKFLOW.read_text(encoding="utf-8")
@@ -764,6 +880,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
         "pilot-external-receipt-contracts", "pilot-external-publication-contracts",
         "wire-contracts", "native-host-contracts", "budget-readout-contracts",
         "time-budget-contracts", "ghcp-ahp-contracts", "merge-shards-contracts",
+        "repo-script-tests", "retention-contracts", "sol-astra-contracts",
     }
     assert workflow["permissions"] == {"contents": "read"}
     assert workflow["concurrency"] == {
@@ -790,6 +907,9 @@ def test_backend_jobs_partition_the_comparison_contracts():
     native_host = jobs["native-host-contracts"]["steps"]
     ghcp_ahp = jobs["ghcp-ahp-contracts"]["steps"]
     merge_shards = jobs["merge-shards-contracts"]["steps"]
+    scripts = jobs["repo-script-tests"]["steps"]
+    retention = jobs["retention-contracts"]["steps"]
+    sol_astra = jobs["sol-astra-contracts"]["steps"]
     setup_names = [
         "Verify dispatch contract",
         "Checkout",
@@ -798,10 +918,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
         "Install dependencies",
         "Verify integration tests stay deselected",
     ]
-    assert [step["name"] for step in core] == setup_names + [
-        "Run tests",
-        "Run repo-root script tests",
-    ]
+    assert [step["name"] for step in core] == setup_names + ["Run tests"]
     assert [step["name"] for step in comparison] == setup_names + [
         "Run comparison contracts"
     ]
@@ -821,9 +938,13 @@ def test_backend_jobs_partition_the_comparison_contracts():
     assert [step["name"] for step in native_host] == setup_names + ["Run native host contracts"]
     assert [step["name"] for step in ghcp_ahp] == setup_names + ["Run GHCP AHP contracts"]
     assert [step["name"] for step in merge_shards] == setup_names + ["Run step9 merge-shard contracts"]
+    assert [step["name"] for step in scripts] == setup_names + ["Run repo-root script tests"]
+    assert [step["name"] for step in retention] == setup_names + ["Run Codex retention contracts"]
+    assert [step["name"] for step in sol_astra] == setup_names + ["Run Sol and Astra contracts"]
     assert all(steps[:6] == core[:6] for steps in (
         comparison, pilot, pilot_preflight, pilot_external, pilot_publication,
         wire, native_host, budget_readouts, time_budget, ghcp_ahp, merge_shards,
+        scripts, retention, sol_astra,
     ))
     assert core[1] == {
         "name": "Checkout",
@@ -862,10 +983,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
     assert set(core[5]) == {"name", "run"}
     assert 'grep -qE \'^addopts = .*-m "not integration"\' pytest.ini' in core[5]["run"]
     assert "exit 1" in core[5]["run"]
-    assert core[-1] == {
-        "name": "Run repo-root script tests",
-        "run": 'python -m pytest scripts/__tests__ -m "not integration" --tb=short -q -rs',
-    }
+    assert scripts[-1] == SCRIPT_STEP
 
     argv = []
     for step, command_count in (
@@ -873,6 +991,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
         (pilot_preflight[6], 1), (pilot_external[6], 1), (pilot_publication[6], 1),
         (wire[6], 1), (native_host[6], 1), (pilot[7], 1), (budget_readouts[6], 1),
         (time_budget[6], 1), (ghcp_ahp[6], 1), (merge_shards[6], 1),
+        (retention[6], 1), (sol_astra[6], 1),
     ):
         assert set(step) == {"name", "run"}
         lines = step["run"].splitlines()
@@ -885,11 +1004,12 @@ def test_backend_jobs_partition_the_comparison_contracts():
         "python", "-m", "pytest", "-m", "not integration", "--tb=short", "-q", "-rs"
     ]
     assert all(command[:len(prefix)] == prefix for command in argv)
-    # The GHCP AHP pair, then the step9 ignore, end the core line; each is
-    # checked on its own below.
-    assert argv[0][-3:] == [f"--ignore-glob={GHCP_AHP_GLOB}", f"--ignore={GHCP_REHEARSAL_TEST}",
-                            f"--ignore={STEP9_MERGE_TEST}"]
-    excluded = [arg.removeprefix("--ignore=") for arg in argv[0][len(prefix):-3]
+    # The GHCP AHP pair, the step9 ignore, then the four globs of the core
+    # split end the core line; each is checked on its own below.
+    split_globs = (RETENTION_GLOB, *SOL_ASTRA_GLOBS)
+    assert argv[0][-7:] == [f"--ignore-glob={GHCP_AHP_GLOB}", f"--ignore={GHCP_REHEARSAL_TEST}",
+                            f"--ignore={STEP9_MERGE_TEST}", *[f"--ignore-glob={glob}" for glob in split_globs]]
+    excluded = [arg.removeprefix("--ignore=") for arg in argv[0][len(prefix):-7]
                 if arg.startswith("--ignore=")]
     selected = argv[1][len(prefix):]
     pilot_selected = argv[2][len(prefix):]
@@ -903,15 +1023,19 @@ def test_backend_jobs_partition_the_comparison_contracts():
     time_budget_selected = argv[10][len(prefix):]
     ghcp_ahp_selected = argv[11][len(prefix):]
     merge_shards_selected = argv[12][len(prefix):]
+    retention_selected = argv[13][len(prefix):]
+    sol_astra_selected = argv[14][len(prefix):]
     budget_glob = BUDGET_GLOB
     # shlex removes quotes: verify the actual shell expands only the target,
     # while pytest receives the core ignore glob literally.
     assert core[6]["run"].endswith(
         f" --ignore-glob='{budget_glob}' --ignore-glob='{TIME_BUDGET_GLOB}'{GHCP_AHP_CORE_IGNORES}"
-        f"{STEP9_MERGE_CORE_IGNORE}\n"
+        f"{STEP9_MERGE_CORE_IGNORE}{CORE_SPLIT_CORE_IGNORES}\n"
     )
     assert ghcp_ahp[6]["run"] == GHCP_AHP_RUN
     assert merge_shards[6]["run"] == STEP9_MERGE_RUN
+    assert retention[6]["run"] == RETENTION_RUN
+    assert sol_astra[6]["run"] == SOL_ASTRA_RUN
     assert pilot[7]["run"] == BUDGET_NONREADER_RUN
     assert budget_readouts[6]["run"] == BUDGET_READOUT_RUN
     assert time_budget[6]["run"] == TIME_BUDGET_RUN
@@ -922,6 +1046,8 @@ def test_backend_jobs_partition_the_comparison_contracts():
     assert _pytest_target_arguments(ghcp_ahp_selected) == ghcp_ahp_selected == [
         GHCP_AHP_GLOB, GHCP_REHEARSAL_TEST]
     assert _pytest_target_arguments(merge_shards_selected) == merge_shards_selected == [STEP9_MERGE_TEST]
+    assert _pytest_target_arguments(retention_selected) == retention_selected == [RETENTION_GLOB]
+    assert _pytest_target_arguments(sol_astra_selected) == sol_astra_selected == list(SOL_ASTRA_GLOBS)
     assert _pytest_target_arguments(["--ignore-glob", budget_glob]) == []
     assert _pytest_target_arguments(["--ignore-glob", TIME_BUDGET_GLOB]) == []
     with pytest.raises(AssertionError, match="missing pytest option value"):
@@ -971,6 +1097,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
         *[f"--ignore={path}" for path in actual], f"--ignore-glob={budget_glob}",
         f"--ignore-glob={TIME_BUDGET_GLOB}", f"--ignore-glob={GHCP_AHP_GLOB}",
         f"--ignore={GHCP_REHEARSAL_TEST}", f"--ignore={STEP9_MERGE_TEST}",
+        *[f"--ignore-glob={glob}" for glob in split_globs],
     ]
     assert excluded == actual
     assert selected == comparison_files
@@ -1081,21 +1208,25 @@ def test_backend_jobs_partition_the_comparison_contracts():
     time_budget_tests = {path for path in all_tests if fnmatch(path, TIME_BUDGET_GLOB)}
     assert time_budget_tests == set(time_budget_files), "nested time-budget file omitted by shell glob"
     assert not time_budget_tests & (set(excluded) | budget_tests)
-    # The shell expands the GHCP AHP job's glob; pytest matches the core ignore
+    # The shell expands a family job's globs; pytest matches the core ignores
     # with fnmatch. Run the job's literal script with python() stubbed to print
     # its argv, as above, and require both readings to name the same files.
-    expansion = subprocess.run(
-        ["/bin/bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c",
-         'python() { printf "%s\\0" "$@"; }\n' + ghcp_ahp[6]["run"]],
-        cwd=REPO_ROOT, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
-        capture_output=True, timeout=10, check=False,
-    )
-    assert expansion.returncode == 0 and expansion.stderr == b"", expansion.stderr
-    expanded = expansion.stdout.decode().split("\0")[:-1]
-    assert expanded[:len(prefix) - 1] == prefix[1:]
-    ghcp_ahp_files = expanded[len(prefix) - 1:]
-    assert len(ghcp_ahp_files) == len(set(ghcp_ahp_files)) > 1
-    assert all((runner / path).is_file() for path in ghcp_ahp_files)
+    def files_the_shell_selects(run: str) -> list[str]:
+        expansion = subprocess.run(
+            ["/bin/bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c",
+             'python() { printf "%s\\0" "$@"; }\n' + run],
+            cwd=REPO_ROOT, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+            capture_output=True, timeout=10, check=False,
+        )
+        assert expansion.returncode == 0 and expansion.stderr == b"", expansion.stderr
+        expanded = expansion.stdout.decode().split("\0")[:-1]
+        assert expanded[:len(prefix) - 1] == prefix[1:]
+        files = expanded[len(prefix) - 1:]
+        assert len(files) == len(set(files)) > 1
+        assert all((runner / path).is_file() for path in files)
+        return files
+
+    ghcp_ahp_files = files_the_shell_selects(ghcp_ahp[6]["run"])
     ghcp_ahp_tests = {path for path in all_tests if fnmatch(path, GHCP_AHP_GLOB)} | {GHCP_REHEARSAL_TEST}
     assert ghcp_ahp_tests == set(ghcp_ahp_files), "nested GHCP AHP file omitted by shell glob"
     assert GHCP_VM_GATE_TEST not in ghcp_ahp_tests
@@ -1106,17 +1237,26 @@ def test_backend_jobs_partition_the_comparison_contracts():
     assert (runner / STEP9_MERGE_TEST).is_file() and merge_shards_tests <= all_tests
     assert STEP9_ROUNDTRIP_TEST in all_tests
     assert not merge_shards_tests & (set(excluded) | budget_tests | time_budget_tests | ghcp_ahp_tests)
+    # The two families of the core split, read by the shell and by fnmatch.
+    retention_tests = {path for path in all_tests if fnmatch(path, RETENTION_GLOB)}
+    sol_astra_tests = {path for path in all_tests if any(fnmatch(path, glob) for glob in SOL_ASTRA_GLOBS)}
+    assert retention_tests == set(files_the_shell_selects(retention[6]["run"])), "nested retention file omitted"
+    assert sol_astra_tests == set(files_the_shell_selects(sol_astra[6]["run"])), "nested Sol/Astra file omitted"
+    assert not retention_tests & sol_astra_tests
+    assert not (retention_tests | sol_astra_tests) & (
+        set(excluded) | budget_tests | time_budget_tests | ghcp_ahp_tests | merge_shards_tests)
     previous_core_tests = all_tests - set(excluded)
     core_tests = (previous_core_tests - budget_tests - time_budget_tests - ghcp_ahp_tests
-                  - merge_shards_tests)
+                  - merge_shards_tests - retention_tests - sol_astra_tests)
     assert GHCP_VM_GATE_TEST in core_tests
     assert STEP9_ROUNDTRIP_TEST in core_tests
     assert not core_tests & budget_tests
     assert not core_tests & time_budget_tests
     assert not core_tests & ghcp_ahp_tests
     assert not core_tests & merge_shards_tests
+    assert not core_tests & (retention_tests | sol_astra_tests)
     assert (core_tests | budget_tests | time_budget_tests | ghcp_ahp_tests
-            | merge_shards_tests) == previous_core_tests
+            | merge_shards_tests | retention_tests | sol_astra_tests) == previous_core_tests
     comparison_tests = set(selected)
     assert not set(pilot_selected) & budget_tests
     pilot_tests = set(pilot_selected) | budget_nonreader_files
@@ -1129,6 +1269,7 @@ def test_backend_jobs_partition_the_comparison_contracts():
         ("time-budget-contracts", time_budget_tests),
         ("ghcp-ahp-contracts", ghcp_ahp_tests),
         ("merge-shards-contracts", merge_shards_tests),
+        ("retention-contracts", retention_tests), ("sol-astra-contracts", sol_astra_tests),
         ("pilot-preflight-contracts", pilot_preflight_tests),
         ("pilot-external-receipt-contracts", pilot_preflight_tests),
         ("pilot-external-publication-contracts", pilot_preflight_tests),
@@ -1159,14 +1300,19 @@ def test_backend_jobs_partition_the_comparison_contracts():
         core_tests | comparison_tests | pilot_tests | reader_tests | pilot_preflight_tests
         | shared_wire_tests | time_budget_tests | ghcp_ahp_tests
     )
+    assert (retention_tests | sol_astra_tests).isdisjoint(
+        comparison_tests | pilot_tests | reader_tests | pilot_preflight_tests | shared_wire_tests
+    )
     # Every other file is selected once without a keyword filter. The shared
     # wire and preflight files have exhaustive/disjoint node splits above.
     assert (core_tests | comparison_tests | pilot_tests | reader_tests | pilot_preflight_tests
-            | shared_wire_tests | time_budget_tests | ghcp_ahp_tests | merge_shards_tests) == all_tests
+            | shared_wire_tests | time_budget_tests | ghcp_ahp_tests | merge_shards_tests
+            | retention_tests | sol_astra_tests) == all_tests
     # The same claim per file: no file is run by zero job families or by two.
     # A family is one job, or the jobs that split one shared file by node.
     families = (core_tests, comparison_tests, pilot_tests, reader_tests, time_budget_tests,
-                ghcp_ahp_tests, merge_shards_tests, pilot_preflight_tests, shared_wire_tests)
+                ghcp_ahp_tests, merge_shards_tests, retention_tests, sol_astra_tests,
+                pilot_preflight_tests, shared_wire_tests)
     owner_counts = {path: sum(path in files for files in families) for path in all_tests}
     assert {path: count for path, count in owner_counts.items() if count != 1} == {}
 

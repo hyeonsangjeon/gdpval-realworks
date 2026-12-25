@@ -438,6 +438,78 @@ def restore_pre_step9_merge_job_bytes(data):
     return restored
 
 
+# backend-tests.yml changed a third time after the runner pins: run 51738644579
+# was cut at the core job's 45 minutes (2026-12-25), so the repo-root script
+# step moved into repo-script-tests and two test families into
+# retention-contracts and sol-astra-contracts. Undone in one exact step before
+# the step9 step, so every older hash is still checked.
+CORE_SPLIT_PIN = (
+    "73d5f636a17398d063d82075634f40ce4835f8dd546e70735d7f0905ef18e07c",  # plus merge-shards-contracts
+    "63c91ab8a22a010a89a1d19c9911ff96009323859b0ea6e623991ea415b0e5a0",  # plus the three core splits
+)
+CORE_SPLIT_JOBS = ("repo-script-tests", "retention-contracts", "sol-astra-contracts")
+CORE_SPLIT_START = "\n  # The next three jobs were split off the core job after run 51738644579 was\n"
+CORE_SPLIT_CORE_IGNORES = (
+    " --ignore=tests/test_step9_merge_shards.py --ignore-glob='tests/test_codex_retention_*.py'"
+    " --ignore-glob='tests/test_sol_*.py' --ignore-glob='tests/test_solver_*.py'"
+    " --ignore-glob='tests/test_astra*.py'\n",
+    " --ignore=tests/test_step9_merge_shards.py\n",
+)
+CORE_SPLIT_COMMENTS = (
+    ("    #\n"
+     "    # That happened on 2026-12-25: run 51738644579 was cut here at 45:00. The\n"
+     "    # suite had grown; the machines had not changed. On machines of one speed,\n"
+     "    # file by file, this whole job took 35 to 36 minutes on 16 December (runs\n"
+     "    # 49746553717, 49887683854) and 43.7 to 44.5 on the 24th. The repo-root\n"
+     "    # script tests, then a step of this job, went from 1 minute to 6.5, the\n"
+     "    # core tests from 32-33 to about 35.5. GitHub's fast machines hide this:\n"
+     "    # one took 29 minutes that same day. The number stayed; the last three jobs\n"
+     "    # of this file were split off instead.\n",
+     ""),
+    ("      # GPT-5.4/GPT-5.6, budget-pilot, time-budget, GHCP AHP, step9 merge-shard, Codex retention and\n"
+     "      # Sol/Astra tests run in their family jobs, and the repo-root script tests in repo-script-tests;\n"
+     "      # no additional tests are deselected across the fifteen jobs. The partition\n",
+     "      # GPT-5.4/GPT-5.6, budget-pilot, time-budget, GHCP AHP and step9 merge-shard contracts run in\n"
+     "      # their family jobs; no additional tests are deselected across the twelve jobs. The partition\n"),
+    ("  # ceiling. `pytest` remains the core check; all fifteen job verdicts must be\n",
+     "  # ceiling. `pytest` remains the core check; all twelve job verdicts must be\n"),
+)
+# The script step moved whole, with its comment; only this sentence of it changed.
+SCRIPT_STEP_START = "      # `scripts/__tests__/` holds Python tests for the repo-root `scripts/`\n"
+SCRIPT_STEP_RUN = '        run: python -m pytest scripts/__tests__ -m "not integration" --tb=short -q -rs\n'
+SCRIPT_STEP_COMMENT = (
+    "      # tooling, and until 2026-09-02 nothing ran them: the core job changes into\n"
+    "      # `batch-runner` first, and `npm test` wires only the `.mjs` files that\n",
+    "      # tooling, and until now nothing ran them: the step above changes into\n"
+    "      # `batch-runner` first, and `npm test` wires only the `.mjs` files that\n",
+)
+AFTER_CORE_JOB = "\n  # Separate read-only runners give each contract family its own 45-minute\n"
+
+
+def restore_pre_core_split_bytes(data):
+    """Undo exactly the three splits of 2026-12-25, requiring both complete hashes."""
+    before_hash, after_hash = CORE_SPLIT_PIN
+    assert hashlib.sha256(data).hexdigest() == after_hash
+    text = data.decode("utf-8")
+    # The jobs are the file's last three blocks; cut them whole, from their comment to EOF.
+    assert text.count(CORE_SPLIT_START) == 1
+    start = text.index(CORE_SPLIT_START)
+    jobs = text[start:]
+    assert tuple(re.findall(r"^  ([A-Za-z0-9_-]+):$", jobs, re.MULTILINE)) == CORE_SPLIT_JOBS
+    text = text[:start]
+    # The script step goes back to the end of the core job.
+    assert jobs.count(SCRIPT_STEP_START) == jobs.count(SCRIPT_STEP_RUN) == 1
+    step = jobs[jobs.index(SCRIPT_STEP_START):jobs.index(SCRIPT_STEP_RUN) + len(SCRIPT_STEP_RUN)]
+    assert step.count(SCRIPT_STEP_COMMENT[0]) == 1 and text.count(AFTER_CORE_JOB) == 1
+    text = text.replace(AFTER_CORE_JOB, "\n" + step.replace(*SCRIPT_STEP_COMMENT) + AFTER_CORE_JOB)
+    for new, old in (CORE_SPLIT_CORE_IGNORES, *CORE_SPLIT_COMMENTS):
+        assert text.count(new) == 1
+        text = text.replace(new, old)
+    restored = text.encode("utf-8")
+    assert hashlib.sha256(restored).hexdigest() == before_hash
+    return restored
+
+
 PREVIOUS_BATCH_RUNNER = (
     "${{ needs.inspect-mode.outputs.uses_codex_foundry == 'true' "
     "&& 'ubuntu-24.04' || 'ubuntu-latest' }}"
@@ -446,6 +518,8 @@ PREVIOUS_BATCH_RUNNER = (
 
 def restore_pre_ubuntu_2404_runner_bytes(name, data):
     """Undo exactly the approved runner lines, requiring both complete hashes."""
+    if name == "backend-tests.yml" and hashlib.sha256(data).hexdigest() == CORE_SPLIT_PIN[1]:
+        data = restore_pre_core_split_bytes(data)
     if name == "backend-tests.yml" and hashlib.sha256(data).hexdigest() == STEP9_MERGE_JOB_PIN[1]:
         data = restore_pre_step9_merge_job_bytes(data)
     if name == "backend-tests.yml" and hashlib.sha256(data).hexdigest() == GHCP_AHP_JOB_PIN[1]:
@@ -488,7 +562,8 @@ def test_only_reviewed_runner_lines_change_and_historical_bytes_survive(name):
     if name == "batch-run.yml":
         current = restore_pre_result_pr_job_bytes(restore_pre_placement_guard_bytes(current))
     if name == "backend-tests.yml":
-        current = restore_pre_ghcp_ahp_job_bytes(restore_pre_step9_merge_job_bytes(current))
+        current = restore_pre_ghcp_ahp_job_bytes(restore_pre_step9_merge_job_bytes(
+            restore_pre_core_split_bytes(current)))
     before = yaml.safe_load(historical)
     after = yaml.safe_load(current)
     for job in RUNNER_PINS[name][2]:
@@ -620,7 +695,8 @@ def test_the_placement_reconstruction_rejects_other_bytes(mutation):
 
 
 def test_the_ghcp_ahp_job_is_the_only_backend_change_after_the_runner_pins():
-    current = restore_pre_step9_merge_job_bytes((WORKFLOWS / "backend-tests.yml").read_bytes())
+    current = restore_pre_step9_merge_job_bytes(
+        restore_pre_core_split_bytes((WORKFLOWS / "backend-tests.yml").read_bytes()))
     after = yaml.safe_load(current)
     before = yaml.safe_load(restore_pre_ghcp_ahp_job_bytes(current))
     moved = after["jobs"].pop("ghcp-ahp-contracts")
@@ -635,7 +711,8 @@ def test_the_ghcp_ahp_job_is_the_only_backend_change_after_the_runner_pins():
 
 @pytest.mark.parametrize("mutation", ["extra_byte", "already_restored", "core_ignores_dropped"])
 def test_the_ghcp_ahp_job_reconstruction_rejects_other_bytes(mutation):
-    data = restore_pre_step9_merge_job_bytes((WORKFLOWS / "backend-tests.yml").read_bytes())
+    data = restore_pre_step9_merge_job_bytes(
+        restore_pre_core_split_bytes((WORKFLOWS / "backend-tests.yml").read_bytes()))
     if mutation == "extra_byte":
         data += b"\n"
     elif mutation == "already_restored":
@@ -648,7 +725,7 @@ def test_the_ghcp_ahp_job_reconstruction_rejects_other_bytes(mutation):
 
 
 def test_the_step9_merge_job_is_the_only_backend_change_after_the_ghcp_ahp_job():
-    current = (WORKFLOWS / "backend-tests.yml").read_bytes()
+    current = restore_pre_core_split_bytes((WORKFLOWS / "backend-tests.yml").read_bytes())
     after = yaml.safe_load(current)
     before = yaml.safe_load(restore_pre_step9_merge_job_bytes(current))
     moved = after["jobs"].pop("merge-shards-contracts")
@@ -663,7 +740,7 @@ def test_the_step9_merge_job_is_the_only_backend_change_after_the_ghcp_ahp_job()
 
 @pytest.mark.parametrize("mutation", ["extra_byte", "already_restored", "core_ignore_dropped"])
 def test_the_step9_merge_job_reconstruction_rejects_other_bytes(mutation):
-    data = (WORKFLOWS / "backend-tests.yml").read_bytes()
+    data = restore_pre_core_split_bytes((WORKFLOWS / "backend-tests.yml").read_bytes())
     if mutation == "extra_byte":
         data += b"\n"
     elif mutation == "already_restored":
@@ -673,6 +750,42 @@ def test_the_step9_merge_job_reconstruction_rejects_other_bytes(mutation):
         data = data.replace(new_ignore.encode(), old_ignore.encode(), 1)
     with pytest.raises(AssertionError):
         restore_pre_step9_merge_job_bytes(data)
+
+
+def test_the_core_split_is_the_only_backend_change_after_the_step9_merge_job():
+    current = (WORKFLOWS / "backend-tests.yml").read_bytes()
+    after = yaml.safe_load(current)
+    before = yaml.safe_load(restore_pre_core_split_bytes(current))
+    for name, step in zip(CORE_SPLIT_JOBS, (
+        "Run repo-root script tests", "Run Codex retention contracts", "Run Sol and Astra contracts",
+    )):
+        moved = after["jobs"].pop(name)
+        assert moved["runs-on"] == "ubuntu-24.04" and moved["timeout-minutes"] == 45
+        assert moved["steps"][-1]["name"] == step
+        if name == "repo-script-tests":
+            after["jobs"]["pytest"]["steps"].append(moved["steps"][-1])
+    (core,) = [step for step in after["jobs"]["pytest"]["steps"] if step.get("name") == "Run tests"]
+    new_ignores, old_ignores = CORE_SPLIT_CORE_IGNORES
+    assert core["run"].count(new_ignores) == 1
+    core["run"] = core["run"].replace(new_ignores, old_ignores)
+    assert after == before
+
+
+@pytest.mark.parametrize("mutation", ["extra_byte", "already_restored", "core_ignores_dropped", "script_step_dropped"])
+def test_the_core_split_reconstruction_rejects_other_bytes(mutation):
+    data = (WORKFLOWS / "backend-tests.yml").read_bytes()
+    if mutation == "extra_byte":
+        data += b"\n"
+    elif mutation == "already_restored":
+        data = restore_pre_core_split_bytes(data)
+    elif mutation == "core_ignores_dropped":
+        new_ignores, old_ignores = CORE_SPLIT_CORE_IGNORES
+        data = data.replace(new_ignores.encode(), old_ignores.encode(), 1)
+    else:
+        assert data.count(SCRIPT_STEP_RUN.encode()) == 1
+        data = data.replace(SCRIPT_STEP_RUN.encode(), b"        run: 'true'\n", 1)
+    with pytest.raises(AssertionError):
+        restore_pre_core_split_bytes(data)
 
 
 @pytest.mark.parametrize("mutation", ["extra_byte", "already_restored"])

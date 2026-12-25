@@ -299,24 +299,31 @@ def test_result_check_refuses_missing_reduced_extra_failed_or_skipped_cases(tmp_
 
 def restore_main_backend_workflow(data):
     # Main's reviewed runner pins and successor partition own the workflow; then
-    # came only the ghcp-ahp-contracts job and its core ignores, and then only
-    # the merge-shards-contracts job and its core ignore. Check its exact bytes
+    # came only the ghcp-ahp-contracts job and its core ignores, then only the
+    # merge-shards-contracts job and its core ignore, and then only the three
+    # jobs split off the core job on 2026-12-25. Check its exact bytes
     # AND each existing ownership guard before rebuilding the unchanged
     # historical bytes; no hash accepts an arbitrary update.
     from .test_a_test_file_nobody_runs_is_not_a_test import (
         PRE_SUCCESSOR_PARTITION_WORKFLOW_SHA256, SUCCESSOR_GRADER_TEST,
-        _without_ghcp_ahp_contracts, _without_step9_merge_shards, _without_successor_grader_partition,
+        _without_core_split, _without_ghcp_ahp_contracts, _without_step9_merge_shards,
+        _without_successor_grader_partition,
     )
     from .test_ghcp_vm_gate_contract import (
-        CURRENT_WORKFLOW_SHA256, PRE_GHCP_AHP_JOB_WORKFLOW_SHA256, PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256,
+        CURRENT_WORKFLOW_SHA256, PRE_CORE_SPLIT_WORKFLOW_SHA256, PRE_GHCP_AHP_JOB_WORKFLOW_SHA256,
+        PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256,
     )
     from .test_workflow_ubuntu_runner_pins import (
-        restore_pre_ghcp_ahp_job_bytes, restore_pre_step9_merge_job_bytes,
+        restore_pre_core_split_bytes, restore_pre_ghcp_ahp_job_bytes, restore_pre_step9_merge_job_bytes,
         restore_pre_ubuntu_2404_runner_bytes,
     )
 
     assert hashlib.sha256(data).hexdigest() == CURRENT_WORKFLOW_SHA256
     assert PRE_SUCCESSOR_PARTITION_WORKFLOW_SHA256 == ORIGINAL_WORKFLOWS["backend-tests.yml"]
+    split = _without_core_split(yaml.safe_load(data))
+    data = restore_pre_core_split_bytes(data)
+    assert hashlib.sha256(data).hexdigest() == PRE_CORE_SPLIT_WORKFLOW_SHA256
+    assert yaml.safe_load(data) == split
     split = _without_step9_merge_shards(yaml.safe_load(data))
     data = restore_pre_step9_merge_job_bytes(data)
     assert hashlib.sha256(data).hexdigest() == PRE_STEP9_MERGE_JOB_WORKFLOW_SHA256

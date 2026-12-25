@@ -1,7 +1,9 @@
 """Tests for core.narrative_analyzer — standalone Responses API module."""
 
 import json
+import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -130,8 +132,26 @@ class TestNarrativeResult:
 class TestHeartbeat:
     """Test heartbeat start/stop without hanging threads."""
 
-    def test_heartbeat_lifecycle(self):
-        """Heartbeat starts and stops cleanly."""
+    def test_heartbeat_lifecycle(self, monkeypatch, capsys):
+        """Heartbeat starts, prints while it waits, and stops cleanly.
+
+        Stopping joins a thread that is inside a 30-second sleep, so with the
+        real clock this test waited out those 30 seconds. The module's sleep
+        is replaced here; the interval it asks for is still checked.
+        """
+        naps, second_nap = [], threading.Event()
+
+        def short_nap(seconds):
+            naps.append(seconds)
+            if len(naps) == 2:
+                second_nap.set()
+            time.sleep(0.01)
+
+        monkeypatch.setattr(
+            "core.narrative_analyzer.time",
+            SimpleNamespace(sleep=short_nap, strftime=time.strftime),
+        )
+
         # Create analyzer with mocked client (bypass Azure auth)
         analyzer = NarrativeAnalyzer.__new__(NarrativeAnalyzer)
         analyzer.client = MagicMock()
@@ -142,14 +162,18 @@ class TestHeartbeat:
         # Start
         analyzer._start_heartbeat()
         assert analyzer._heartbeat_active is True
-        assert analyzer._heartbeat_thread is not None
-        assert analyzer._heartbeat_thread.daemon is True
+        thread = analyzer._heartbeat_thread
+        assert thread is not None
+        assert thread.daemon is True
+        assert second_nap.wait(timeout=10), "the heartbeat never beat"
 
         # Stop
         analyzer._stop_heartbeat()
         assert analyzer._heartbeat_active is False
-        # Give daemon thread time to notice the flag
-        time.sleep(0.1)
+        assert analyzer._heartbeat_thread is None
+        assert not thread.is_alive()
+        assert set(naps) == {30}
+        assert "waiting for narrative response" in capsys.readouterr().out
 
 
 # ─── create_narrative_analyzer factory tests ──────────────────────────────

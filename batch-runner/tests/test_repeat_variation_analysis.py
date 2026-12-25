@@ -119,6 +119,19 @@ def report(grade_files) -> dict:
     )
 
 
+@pytest.fixture
+def few_resamples(monkeypatch) -> int:
+    """The registered number of resamples, made small for the two setting mutations.
+
+    They ask whether one changed setting is noticed, not what the interval is,
+    and at ten thousand resamples the pair took about a minute on GitHub's
+    machines. The registered value itself is small here, so the count still
+    matches it and only the setting each test changes can be the reason.
+    """
+    monkeypatch.setattr(rv, "BOOTSTRAP_RESAMPLES", 200)
+    return rv.BOOTSTRAP_RESAMPLES
+
+
 # -- the inputs really are one run, repeated -------------------------------
 
 
@@ -220,11 +233,21 @@ def test_mutation_c_a_forged_verdict_value_is_refused(runs):
     assert any("mostly_pass" in problem for problem in problems)
 
 
-def test_mutation_d_resampling_items_is_marked_unregistered(runs):
+def test_mutation_d_resampling_items_is_marked_unregistered(runs, few_resamples):
     """Item resampling still produces a number. It is not the official one."""
+    # The same call with the registered unit is the registered analysis.
+    unchanged = rv.analyze(
+        runs,
+        resamples=few_resamples,
+        seed=rv.BOOTSTRAP_SEED,
+        resample_unit="task",
+    )
+    assert unchanged["settings"]["as_registered"] is True
+    assert unchanged["verdict_ok"] is True
+
     swapped = rv.analyze(
         runs,
-        resamples=rv.BOOTSTRAP_RESAMPLES,
+        resamples=few_resamples,
         seed=rv.BOOTSTRAP_SEED,
         resample_unit="item",
     )
@@ -233,10 +256,10 @@ def test_mutation_d_resampling_items_is_marked_unregistered(runs):
     assert swapped["verdict_ok"] is False
 
 
-def test_mutation_e_a_different_seed_is_marked_unregistered(runs):
+def test_mutation_e_a_different_seed_is_marked_unregistered(runs, few_resamples):
     moved = rv.analyze(
         runs,
-        resamples=rv.BOOTSTRAP_RESAMPLES,
+        resamples=few_resamples,
         seed=rv.BOOTSTRAP_SEED + 1,
         resample_unit="task",
     )

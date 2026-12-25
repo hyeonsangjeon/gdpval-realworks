@@ -33,7 +33,7 @@ jobs:
   check:
     name: Close, probe and put back (no model)
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - name: Which machine this is
         run: |
@@ -117,7 +117,9 @@ jobs:
 
       - name: 'Answer key: refuse to continue if a model command can read any of it'
         id: key_probe
-        timeout-minutes: 30
+        # With whole_disk about 970,000 files (73 GB): 15 minutes on one machine and 30:05 on
+        # another (run 51750667782, which had passed and was cut on its last line).
+        timeout-minutes: 45
         env:
           WHOLE_DISK: ${{ inputs.whole_disk }}
         run: |
