@@ -60,6 +60,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   `agentic-v2-ghcp-sol-gate.yml`, `codex-budget-pilot-ci-cell.yml`, `codex-retention-first-cell.yml` and
   `gpt54-time-budget-first-codex.yml` are refused for the same reason, until the lock is brought to them. Their free
   modes still run. `solver-key-lock-check.yml` tries the lock on a hosted runner without a model.
+  Its first run, the same day, tried all 268 closed places and could read none, and found one ordinary phrase of a
+  checklist in the guide of a program that every runner brings. One such phrase in the runner's own files is now
+  counted as chance; two stop the check, and one still does in a file that the job brought.
 
 ### Fixed
 

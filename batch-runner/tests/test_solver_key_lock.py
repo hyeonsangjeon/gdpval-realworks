@@ -594,6 +594,13 @@ def test_the_search_reads_the_listed_files_and_reports_counts(tmp_path):
     found = run(leak)
     assert found["files_with_key_text"] == 1 and found["paths"] == [str(leak)]
     assert run(inherited=[leak])["files_with_key_text"] == 1 and run(leak, age=b"-")["files_with_key_text"] == 1
+    # One ordinary phrase in the runner image's own files is chance. In a file that the job brought it stops the run.
+    phrase = tmp_path / "guide.md"
+    phrase.write_text(f"Make sure that it {CHECKLIST[:48]}", encoding="utf-8")
+    old, new = run(phrase, age=b"-"), run(phrase)
+    assert (old["files_with_key_text"], old["image_files_with_one_piece"], old["paths"]) == (0, 1, [])
+    assert (new["files_with_key_text"], new["image_files_with_one_piece"], new["paths"]) == (1, 0, [str(phrase)])
+    assert run(inherited=[phrase])["files_with_key_text"] == 1
     # Packed git history cannot be searched, so one that this job brought stops the run. The image's own do not.
     pack = tmp_path / "x.pack"
     pack.write_bytes(b"PACK\0\0\0\2" + b"\0" * 40)

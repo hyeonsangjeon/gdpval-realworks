@@ -46,7 +46,7 @@ What the later steps need, and so has to come back:
 | `RUNNER_TEMP` | Step scripts and the runner's own files | The runner writes here while the job runs, so the folder stays open. Anything the runner did not put there, such as a downloaded artifact, is closed. |
 | Other checkouts beside this one | None in this workflow | Closed if there are any. |
 | Files a relay leg brings back | The run's own earlier answers and its progress file | Stay open. They were written behind this lock. Text they share with the key is counted apart and is no reason to stop. |
-| The tool cache and the runner image | Not searched yet. The free check below searches them; a solving job only counts their older files | Stay open, because the model's commands use them. |
+| The tool cache and the runner image | Nothing of the key. The free check searched all 974,041 readable files on 25 December 2026. One, the guide of a program for network devices, shares an ordinary phrase of six words with a checklist item. A solving job only counts the older files | Stay open, because the model's commands use them. |
 | Other processes and their environments | The sandbox has its own process list | The probe reads every environment and command line it can see and searches them too. |
 | Root rights and local services | The runner's user may use `sudo` and Docker | The probe tries both from inside the sandbox. Either one working stops the run. |
 | The web, from a command | The checklists are also public | The probe tries to open a connection. Anything but a refusal inside the sandbox stops the run, also when only the other end does not answer. |
@@ -60,7 +60,7 @@ It opens Office files, zip, gzip, bzip2, xz, Parquet tables and loose git object
 
 It finds copies. It does not find a paraphrase, a translation, a sentence that a line break cuts in two, or text in a picture. It also does not see text in PDF, base64, UTF-16, bare zlib, compressed Arrow files, or a container packed into a tar file, and does not notice that it missed them. Those are kept away by the first half of the lock, the permissions, and not by the search.
 
-A solving job searches the files that arrived or changed since a day before the machine started; the older ones belong to the runner image and are only counted. The kernel sets that time, not the program that writes the file. The free check below searches the image too.
+A solving job searches the files that arrived or changed since a day before the machine started; the older ones belong to the runner image and are only counted. The kernel sets that time, not the program that writes the file. The free check below searches the image too. There, one piece alone in a file is chance and is only counted, and two stop the check: a copy of the key would hold more than one. In a file that the job brought, one piece stops the run.
 
 ## The record
 
