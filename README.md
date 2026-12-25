@@ -246,8 +246,8 @@ before changing execution modes.
 ### Self-QA is not external grading
 
 Self-QA asks the same model to inspect its own result and retry below a configured
-threshold. It is an inference-time reflection gate. Independent rubric grading
-is recorded by a separate pipeline and displayed as a separate signal.
+threshold. It is an inference-time reflection gate. Rubric grading is recorded
+by a separate pipeline and displayed as a separate signal.
 
 ---
 

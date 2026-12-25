@@ -287,10 +287,18 @@ test('section 5: twenty files opened by hand, and the test that kept passing', a
 
 test('section 6: how far to trust it, what chance does, and what is corrected', async () => {
   assert.equal(sum(experts.tasks.map((task) => task.items.length)), 8816)
-  says(6, 1, ['말할 수 없습니다', '정답표가 없어서', '파일이 있는지, 몇 쪽인지처럼 파일을 보면 바로 아는 것뿐', '한 회사의 모델', '영어'], ['cannot say how often', 'no answer key', 'settled by looking at the files, such as whether a file was there or how many pages it has', 'one company', 'in English'])
+  says(6, 1, ['말할 수 없습니다', '정답표가 없어서', '파일이 있는지, 몇 쪽인지처럼 파일을 보면 바로 아는 것뿐', '한 회사의 모델', '영어'], ['cannot say how often', 'no list of right verdicts', 'settled by looking at the files, such as whether a file was there or how many pages it has', 'one company', 'in English'])
   const gaps = facts.done_twice.map(([, november, december]) => Math.abs(december - november)).sort((a, b) => a - b)
   assert.deepEqual([gaps.length, ((gaps[21] + gaps[22]) / 2).toFixed(1), gaps.filter((gap) => gap > 10).length, facts.by_chance['doing-again'][9].toFixed(1)], [44, '2.7', 4, '4.6'])
   says(6, 2, ['44개', '11월과 12월', '2.7점', '4개는 10점', '10개', '100번에 5번은 평균이 4.6점 넘게'], ['44', 'November', 'December', '2.7', '4 tasks', '10', '10 tasks', 'more than 4.6 points apart in 5 of 100 tries'])
+  // The correction of December 25: the task that moved furthest is the one whose December answer holds the rubric's own words.
+  const furthest = facts.done_twice.find(([, november, december]) => Math.abs(december - november) === gaps.at(-1))
+  assert.deepEqual([furthest[0], facts.by_chance_without_the_largest.toFixed(1)], ['a74ead3b', '3.3'])
+  assert.match(await readRepoFile('batch-runner/docs/run_records/answer_key_on_runner_20261225.md'), /^\| a74ead3b, [^|]+\| exp051 \| 95\.88 \| The checklist's own wording/m)
+  says(6, 2, ['4.6점', '12월 25일', '우연만으로 생긴 것이 아닐 가능성이 매우 큽니다', '채점표에만 있는 표현', '우리 잘못', '읽지 말라고 알려 주지도 않았습니다', '3.3점'], ['4.6 points', 'December 25, 2026', 'very likely not chance alone', 'wording that stands only in the rubric', 'our mistake', 'nothing told it not to', '3.3'])
+  // It names its source, and the task by the record's own number.
+  assert.deepEqual(ko.sections[5].paragraphCitations[1], ['exp003-grades', 'rubric-within-reach'])
+  for (const note of [ko, en]) assert.match(note.evidence.find((source) => source.id === 'rubric-within-reach').detail, /a74ead3b/)
   assert.deepEqual([ko.sections[5].points.length, en.sections[5].points.length], [2, 2])
 
   // The two settings stand in the grade files and in no request: the file that makes the requests does not know them.

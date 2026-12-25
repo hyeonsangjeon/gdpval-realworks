@@ -10,7 +10,7 @@ export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 export const tooltipTexts = {
   kpi: {
     bestSuccessRate:
-      "Highest task-completion rate based on the LLM's self-QA check during inference. This is the model judging its own deliverable — NOT the same as the LLM-judge grade (rubric-based, run via grade-run.yml). Both signals are independent.",
+      "Highest task-completion rate based on the LLM's self-QA check during inference. This is the model judging its own deliverable — NOT the same as the LLM-judge grade (rubric-based, run via grade-run.yml). The two are separate signals.",
     experiments:
       `Total number of experiment runs. Each experiment tests a different prompt strategy or token configuration against the same ${TASK_TOTAL_PLACEHOLDER} tasks.`,
     tasksEvaluated:
@@ -32,7 +32,7 @@ export const tooltipTexts = {
     deltaBest:
       "Difference from the best experiment's success rate. 0% means this is the top performer.",
     qaScore:
-      'Average self-QA score (0–10), model rates its own output. Independent from the LLM-judge grade (see Grading Analysis tab).',
+      'Average self-QA score (0–10), model rates its own output. Separate from the LLM-judge grade (see Grading Analysis tab).',
     tasks: 'Completed tasks / total tasks.',
   },
   errors: {
@@ -52,7 +52,7 @@ export const tooltipTexts = {
     ci:
       '95% confidence interval for the overall score, calculated via bootstrap sampling.',
     judgeVsInference:
-      'LLM-judge model evaluates outputs against the rubric. Distinct from the inference model that produced them.',
+      'The model that marks the outputs against the rubric. On some pages it is the same model that produced them: compare the two names.',
   },
   health: {
     row:
@@ -72,9 +72,9 @@ export const tooltipTexts = {
   },
   calibration: {
     selfQa:
-      'Self-rated quality score during inference (0-10). The inference model evaluates its own output. Distinct from external rubric judge.',
+      'Self-rated quality score during inference (0-10). The inference model evaluates its own output. Distinct from the rubric grade.',
     rubric:
-      'Independent rubric-based score by external judge LLM. Objective and decoupled from the inference model.',
+      'Score by a judge model against the rubric. On some pages the judge is the same model.',
     gap:
       'Rubric − Self-QA (percentage points). Negative = model overconfident (risk). Positive = model underconfident. |Δ| ≤ 10pp is well-calibrated.',
     status:
@@ -82,7 +82,7 @@ export const tooltipTexts = {
   },
   badge: {
     selfAssessed:
-      "This experiment has no LLM-judge grade yet. Numbers shown come from the model's own self-QA check during inference (independent signal). Run grade-run.yml to generate rubric-based grades.",
+      "This experiment has no LLM-judge grade yet. Numbers shown come from the model's own self-QA check during inference (a separate signal). Run grade-run.yml to generate rubric-based grades.",
   },
   wow: {
     rubricCoverage:
@@ -129,8 +129,8 @@ export const aboutContent = {
       bullets: [
         'Success Rate — Did inference complete with a deliverable that passed self-QA?',
         "Self-QA Score (0-10) — Model's own rating of its output (runtime signal)",
-        'LLM-Judge Grade — Independent rubric-based scoring run via grade-run.yml (Grading Analysis tab)',
-        'Note: Self-QA and LLM-judge grade are independent signals — high self-QA does not guarantee high rubric grade.',
+        'LLM-Judge Grade — Scoring by a rubric, run via grade-run.yml (Grading Analysis tab). The judge is an AI too, and on some pages it is the same model that did the work.',
+        'Note: Self-QA and LLM-judge grade are separate signals — high self-QA does not guarantee high rubric grade.',
       ],
     },
   ],

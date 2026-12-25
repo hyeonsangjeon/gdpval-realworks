@@ -71,9 +71,9 @@ export const charts = koreanCharts<typeof files>()({
   'judge-how-large-a-gap': {
     title: '과제가 적으면 큰 차이도 우연일 수 있습니다',
     description: '똑같이 좋은 두 버전도 평균 점수는 다르게 나올 수 있습니다. 그 차이는 {tries}번 가운데 {within}번은 선 아래에 들고, 선은 과제가 많을수록 내려갑니다.',
-    alt: '과제 수가 늘수록 우연으로 벌어지는 차이가 줄어드는 선 두 개. 과제 {start}개에서는 {tries}번 가운데 {within}번이 다시 채점하기만 하면 {gapAgain}점, 일을 다시 시키면 {gapDoing}점 안에 듭니다.',
-    caption: '아래 선은 같은 모델이 두 번 채점한 답안 {again}개로, 위 선은 한 모델이 {november}과 {december}에 두 번 한 과제 {twice}개로 계산했습니다. 과제는 모두 앞선 모델이 {below}점에 못 미친 것이고, 그 밖의 {missing}개는 {december}에 낸 파일이 없어 뺐습니다. {jumpFrom}점에서 {jumpTo}점이 된 과제 하나를 빼면 과제 {start}개의 {gapDoing}점은 {gapWithout}점이 되니, 위 선은 대략의 크기로만 보는 편이 좋습니다. 두 버전에 서로 다른 과제를 시키면 우연만으로도 훨씬 크게 벌어집니다.',
+    alt: '과제 수가 늘수록 똑같이 좋은 두 버전의 평균 차이가 줄어드는 선 두 개. 과제 {start}개에서는 {tries}번 가운데 {within}번이 다시 채점하기만 하면 {gapAgain}점, 일을 다시 시키면 {gapDoing}점 안에 듭니다.',
+    caption: '아래 선은 같은 모델이 두 번 채점한 답안 {again}개로, 위 선은 한 모델이 {november}과 {december}에 두 번 한 과제 {twice}개로 계산했습니다. 과제는 모두 앞선 모델이 {below}점에 못 미친 것이고, 그 밖의 {missing}개는 {december}에 낸 파일이 없어 뺐습니다. {jumpFrom}점에서 {jumpTo}점이 된 과제 하나는 위에서 바로잡은 과제이고, 그 차이는 우연만으로 생긴 것이 아닐 가능성이 매우 큽니다. 이 과제를 빼면 과제 {start}개의 {gapDoing}점은 {gapWithout}점이 되니, 위 선은 대략의 크기로만 보는 편이 좋습니다. 두 버전에 서로 다른 과제를 시키면 우연만으로도 훨씬 크게 벌어집니다.',
     labels: { tasks: '시험에 쓰는 과제 수', again: '다시 채점하기만 했을 때', doing: '일을 다시 시켰을 때', back: '{start}개로 돌아가기', gap: '두 평균의 차이(점)' },
-    marks: { value: '과제 {x}개', both: '일을 다시 시켰을 때 {doing}점, 다시 채점하기만 했을 때 {again}점', says: '과제 {tasks}개라면 차이는 대개 다시 채점하기만 할 때 {again}점, 일을 다시 시킬 때 {doing}점 안에 듭니다.', stop: '{tasks}개', chosen: '고른 수, {tasks}개', points: '{value}점', alt: '과제 {tasks}개에서 우연으로 벌어지는 차이는 대개 다시 채점하기만 하면 {again}점, 일을 다시 시키면 {doing}점 안에 듭니다.' },
+    marks: { value: '과제 {x}개', both: '일을 다시 시켰을 때 {doing}점, 다시 채점하기만 했을 때 {again}점', says: '과제 {tasks}개라면 차이는 대개 다시 채점하기만 할 때 {again}점, 일을 다시 시킬 때 {doing}점 안에 듭니다.', stop: '{tasks}개', chosen: '고른 수, {tasks}개', points: '{value}점', alt: '과제 {tasks}개에서 똑같이 좋은 두 버전의 차이는 대개 다시 채점하기만 하면 {again}점, 일을 다시 시키면 {doing}점 안에 듭니다.' },
   },
 })

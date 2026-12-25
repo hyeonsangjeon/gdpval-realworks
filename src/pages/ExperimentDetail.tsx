@@ -16,6 +16,7 @@ import { useReport, HF_BASE } from '../hooks/useReports'
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useTheme } from '../contexts/ThemeContext'
 import ScopeBadge from '../components/ScopeBadge'
+import AnswerKeyNote, { AnswerKeyMark } from '../components/AnswerKeyNote'
 import ComposedReading from '../components/ComposedReading'
 import { useExperimentPrompt } from '../hooks/useExperimentPrompt'
 import { useGrades, GradeResult, TaskGrade } from '../hooks/useGrades'
@@ -448,6 +449,7 @@ function ExperimentDetail() {
 
       {/* Main Content */}
       <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 md:py-8">
+        <AnswerKeyNote experimentId={meta?.experiment_id} className="mb-4 md:mb-6" />
         {/* Quick Stats (6 cards) */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -1342,7 +1344,10 @@ function ExperimentDetail() {
                         <XCircle className="h-3.5 w-3.5 text-red-400" />
                       )}
                     </td>
-                    <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]">{task.task_id}</td>
+                    <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]">
+                      {task.task_id}
+                      <AnswerKeyMark experimentId={meta?.experiment_id} taskId={task.task_id} />
+                    </td>
                     {composed && (
                       <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]" data-task-part={task.part} title={task.part}>
                         {shortPartId(task.part)}

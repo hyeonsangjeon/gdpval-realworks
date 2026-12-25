@@ -300,6 +300,14 @@ async function composedEntry(browser, base) {
     for (const id of ['composed-reading', 'composition-comparison']) {
       assert.equal(await page.locator(`[data-testid="${id}"]`).count(), 0, `exp042 shows ${id}`)
     }
+    // The dated note about the answer key stands in a box of its own, with its record, and the marked rows say so.
+    const answerKey = async (where) => {
+      const note = page.locator('[data-testid="answer-key-note"]')
+      assert.match(await note.innerText(), /a mistake in our own setup[\s\S]+in the model's answers to 4 of these 220 tasks/, where)
+      assert.match(await note.locator('a').getAttribute('href'), /\/answer_key_on_runner_20261225\.md$/, where)
+      assert.ok(await page.locator('[data-testid="answer-key-mark"]').count() > 0, `${where}: no marked row`)
+    }
+    await answerKey(`/experiments/${COMPOSED_SHORT_ID}`)
     assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
     // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop; on a phone the
     // model, the mode and the badge did.
@@ -378,6 +386,7 @@ async function composedEntry(browser, base) {
       gradeParts.map((href) => href.replace(/^.*\/grades\//, '/grades/')),
       composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
     )
+    await answerKey(`/grades/${COMPOSED_ID}`)
     // Each unscored task's cause, from its own row: five content-filtered
     // solves left no file, one the selector declined, one a grading error.
     // None of the seven is inside the judged-only 86.46.

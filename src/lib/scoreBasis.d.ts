@@ -5,6 +5,7 @@ export function scoreBasisNote(grade: {
 export function sharedTaskSetNotes(
 	grades: ReadonlyArray<{
 		id: string
+		experiment_id?: string
 		tasks?: ReadonlyArray<{ task_id: string; error?: unknown }> | null
 	}>,
 ): Map<string, string>
@@ -19,3 +20,9 @@ export function foldedPartnerNotes(
 	visible: ReadonlyArray<CardWithTasks>,
 	all: ReadonlyArray<CardWithTasks>,
 ): Map<string, string>
+export function answerKeyNote(experimentId: string | null | undefined): {
+	tasks: string[]
+	card: string
+	text: string
+	link: { label: string; href: string }
+} | null

@@ -215,7 +215,7 @@ Docker fallback을 허용하지 않으려면 `execution.sandbox.use_docker`를
 
 Self-QA는 산출물을 만든 같은 모델에게 결과를 검사하게 하고 설정한
 threshold 아래에서 재시도합니다. inference-time reflection gate입니다.
-독립 루브릭 채점은 별도 파이프라인에서 기록하고 별도 신호로 표시합니다.
+루브릭 채점은 별도 파이프라인에서 기록하고 별도 신호로 표시합니다.
 
 ---
 

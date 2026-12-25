@@ -55,6 +55,7 @@ import {
 } from '../components/wow'
 import { readGraderConsistency } from '../components/grades/consistencyReading'
 import InfoTooltip from '../components/common/InfoTooltip'
+import AnswerKeyNote, { AnswerKeyMark } from '../components/AnswerKeyNote'
 import { tooltipTexts } from '../data/tooltipTexts'
 import {
   NEAR_PERFECT_DEF,
@@ -421,6 +422,7 @@ function GradeDetail() {
               <span>{provenanceNotice.description}</span>
             </div>
           )}
+          <AnswerKeyNote experimentId={grade.experiment_id} />
           <div className="flex flex-wrap items-center gap-3 mb-1">
             <h1 className="text-2xl md:text-4xl font-bold text-foreground">
               {grade.label}
@@ -904,7 +906,7 @@ function GradeDetail() {
                   </thead>
                   <tbody>
                     {filteredTasks.slice(0, 50).map((task, i) => (
-                      <TaskRow key={task.task_id} task={task} index={i} showPart={Boolean(composite)} />
+                      <TaskRow key={task.task_id} task={task} index={i} showPart={Boolean(composite)} experimentId={grade.experiment_id} />
                     ))}
                   </tbody>
                 </table>
@@ -1226,7 +1228,7 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
   )
 }
 
-function TaskRow({ task, index, showPart = false }: { task: TaskGrade; index: number; showPart?: boolean }) {
+function TaskRow({ task, index, showPart = false, experimentId }: { task: TaskGrade; index: number; showPart?: boolean; experimentId: string }) {
   const getStatusBadge = () => {
     const badge = task.outcome ? OUTCOME_BADGES[task.outcome] : undefined
     if (badge) {
@@ -1256,7 +1258,10 @@ function TaskRow({ task, index, showPart = false }: { task: TaskGrade; index: nu
   return (
     <tr className="border-b border-border/50 hover:bg-muted/30 transition-colors">
       <td className="py-2 px-3 text-muted-foreground">{index + 1}</td>
-      <td className="py-2 px-3 font-mono text-xs text-foreground">{task.task_id.slice(0, 8)}…</td>
+      <td className="py-2 px-3 font-mono text-xs text-foreground">
+        {task.task_id.slice(0, 8)}…
+        <AnswerKeyMark experimentId={experimentId} taskId={task.task_id} />
+      </td>
       {showPart && (
         <td className="py-2 px-3 font-mono text-xs text-muted-foreground" data-task-part={task.part}>
           {shortPartId(task.part)}

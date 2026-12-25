@@ -5,6 +5,16 @@ Dated 2026-12-24. This is the report of the run exp060_a62_head45. Its rules wer
 (`docs/astra62-preregistration-amendment-1.md`). This file names both and edits neither. It changes no rule and no
 published figure.
 
+**Note of 2026-12-25.** By a mistake in our own setup, the answer key (the checklists, and quotes from the official
+answers) lay on the machine that every one of these models worked on. Their commands could read it, and nothing told
+them not to. Two answers of gpt-5.6-sol in this comparison hold content of it: to 6dcae3f5 (exp051, 92.52 points) and to
+a74ead3b (exp051, 95.88 points). That the model read it there is very likely, but we did not see it. We found none in
+the answers of the other two. Without both tasks gpt-6.2-astra minus gpt-5.6-sol is +0.90 over 41 tasks (95% interval
+-1.18 to +3.03), and what the rules let us say about the two stays the same. The gap to gpt-6-astra is not touched. This
+was looked at after the scores were seen. The evidence is in [a record of its
+own](../batch-runner/docs/run_records/answer_key_on_runner_20261225.md). The rest of this report is as it was written,
+apart from two sentences in section 7 with this date.
+
 **In short**
 
 - On 2026-12-23 the AI model gpt-6.2-astra worked on 45 tasks from GDPval, OpenAI's public set of 220 work tasks. Two
@@ -239,7 +249,9 @@ Every one of these intervals leaves out 0, the last two only just.
   bring the gap closer to 0. The interval of the main figure ends 0.25 points from 0, so a change of that size would be
   enough for it to reach 0.
 - **What a second try would give.** Each task was solved once. When gpt-5.6-sol solved these tasks twice, in November
-  and in December, its average moved by 0.19 points, but one task moved by 33. So a single task says little.
+  and in December, its average moved by 0.19 points, but one task moved by 33. So a single task says little. (Added on
+  2026-12-25: that one task is a74ead3b, so its move is very likely not chance alone. Without it the average moved by
+  -0.57 points, and the next largest move is 14.84.)
 - **What gpt-6.2-astra scores on all 220 tasks.** These 45 were picked because an older model, gpt-5.4, had scored
   below 85 on each of them. They are harder than the rest.
 - **Whether the judge favors its own answers.** The judge is one of the three models. This matters for the comparison

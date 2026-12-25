@@ -43,9 +43,11 @@ export function scoreBasisNote(grade) {
 /**
  * Cards that grade exactly the same tasks while not all counting the same ones,
  * keyed by grade id, each with a note saying so. Cards without task rows are
- * left out, as is any group whose members all count the same tasks.
+ * left out, as is any group whose members all count the same tasks. Where an
+ * answer of one of the cards holds content of the answer key (below), the note
+ * says to leave its task out.
  *
- * @param {ReadonlyArray<{ id: string, tasks?: ReadonlyArray<{ task_id: string, error?: unknown }> | null }>} grades
+ * @param {ReadonlyArray<{ id: string, experiment_id?: string, tasks?: ReadonlyArray<{ task_id: string, error?: unknown }> | null }>} grades
  * @returns {Map<string, string>}
  */
 export function sharedTaskSetNotes(grades) {
@@ -55,17 +57,26 @@ export function sharedTaskSetNotes(grades) {
     const all = g.tasks.map((t) => t.task_id).sort().join('\n')
     const counted = g.tasks.filter((t) => !t.error).map((t) => t.task_id).sort().join('\n')
     if (!groups.has(all)) groups.set(all, [])
-    groups.get(all).push({ id: g.id, size: g.tasks.length, counted })
+    groups.get(all).push({ id: g.id, size: g.tasks.length, counted, experiment: g.experiment_id })
   }
   const notes = new Map()
   for (const members of groups.values()) {
     if (members.length < 2) continue
     if (new Set(members.map((m) => m.counted)).size < 2) continue
     const others = members.length - 1
+    // One run can have two cards, an older grade and the one that replaced it.
+    const leaveOut = [...new Set(members.map((m) => m.experiment ?? ''))]
+      .map((experiment) => ({ experiment, tasks: ANSWER_KEY_NOTES.get(experiment)?.tasks ?? [] }))
+      .filter(({ tasks }) => tasks.length > 0)
+      .map(({ experiment, tasks }) => {
+        const one = tasks.length === 1
+        return ` Leave out ${listed(tasks)}: ${experiment.split('_')[0]}'s answer${one ? '' : 's'} to ${one ? 'it holds' : 'them hold'} content of the answer key.`
+      })
+      .join('')
     for (const m of members) {
       notes.set(
         m.id,
-        `Same ${m.size} tasks as ${others} other card${others === 1 ? '' : 's'} here, but they do not all count the same ones: compare task by task, not as a ranking.`,
+        `Same ${m.size} tasks as ${others} other card${others === 1 ? '' : 's'} here, but they do not all count the same ones: compare task by task, not as a ranking.${leaveOut}`,
       )
     }
   }
@@ -108,4 +119,84 @@ export function foldedPartnerNotes(visible, all) {
     }
   }
   return notes
+}
+
+/** `a`, `a and b`, `a, b and c`. */
+const listed = (names) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
+/**
+ * What a mistake in our own setup did to published scores. While a model worked,
+ * the answer key (the checklists, which the pages call rubrics, and our judge's
+ * quotes from the official answers) lay on the machine, and its commands could
+ * read it. Nothing told a model not to. Seven answers of gpt-5.6-sol hold content
+ * of it. No score was changed: the pages say so instead. The record has the
+ * evidence and the limits, and score-basis.test.mjs works the figures out again
+ * from the published grades.
+ */
+const ANSWER_KEY_RECORD =
+  'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/answer_key_on_runner_20261225.md'
+
+const DATED = 'Note of 2026-12-25: '
+const CARD_START =
+  `${DATED}by our own mistake the rubrics and quotes from the expert answers lay where the model could read them, and nothing told it not to.`
+const TEXT_START =
+  `${DATED}by a mistake in our own setup, the answer key (the rubrics that answers are marked by, and quotes from the expert answers that OpenAI published) lay on the machine that the model worked on. Its commands could read it, and nothing told it not to.`
+const MORE = "The grade's page says more."
+
+/**
+ * The note on a run with marked answers. It counts tasks, as the averages do: a
+ * task can end without an answer. `more` is what else the page has to say.
+ */
+function marked(taskCount, tasks, averages, more = '') {
+  const one = tasks.length === 1
+  const list = listed(tasks)
+  return {
+    tasks,
+    card: `${CARD_START} The model's answer${one ? '' : 's'} to ${one ? 'task' : 'tasks'} ${list} hold${one ? 's' : ''} content of them. Do not compare ${one ? 'its score' : 'their scores'}. The average above still counts ${one ? 'it' : 'them'}. ${MORE}`,
+    text: `${TEXT_START} We found content of it in the model's answers to ${tasks.length} of these ${taskCount} tasks: ${list}. That the model read it there is very likely, but we did not see it. Do not compare ${one ? 'that score' : 'those scores'} with any other run's, of this model or of another. No published score was changed. Without ${one ? 'it' : 'them'} the average is ${averages}.${more}`,
+  }
+}
+
+/** The note on a run without any, whose scores stand beside marked ones of gpt-5.6-sol. */
+function unmarked(found, text, more = '') {
+  return {
+    tasks: [],
+    card: `${CARD_START} We found none of their content in these answers, but ${found} it. ${MORE}`,
+    text: `${TEXT_START} ${text} That gpt-5.6-sol read it there is very likely, but we did not see it.${more}`,
+  }
+}
+
+const NOVEMBER = ['0353ee0c', '02aa1805', '1d4672c8', 'f2986c1f']
+
+const ANSWER_KEY_NOTES = new Map(Object.entries({
+  exp035_codex_foundry_full220: unmarked("4 of exp042's hold",
+    `We found none of its content in gpt-5.4's answers, but 4 of gpt-5.6-sol's in exp042, on the same 220 tasks, hold it: the ones to tasks ${listed(NOVEMBER)}.`),
+  // Its page exists twice: the newer grade replaced an older one with another average.
+  exp036_sol_fixed5: marked(5, ['02aa1805'], "89.73 over 3 tasks, not 90.83 over 4 (in the newer of this run's two grades)"),
+  exp037_sol_first25: marked(25, ['0353ee0c', '02aa1805', '1d4672c8'], '88.29 over 21 tasks, not 88.55 over 24',
+    ' We did not look at the answer to task 0818571f.'),
+  exp041_sol_retry10: marked(10, ['f2986c1f'], '88.62 over 9 tasks, not 89.57 over 10'),
+  exp042_sol_full220: marked(220, NOVEMBER, '86.34 over 209 tasks, not 86.46 over 213',
+    ' For the answer to task 2696757c we cannot tell, and we did not look at the one to task 0818571f.'),
+  exp049_sol_ctl20: unmarked("2 of exp051's hold",
+    'We found none of its content in these 20 answers. In exp051, the other part of the same test, two answers hold it.'),
+  exp051_sol_ctl25: marked(25, ['6dcae3f5', 'a74ead3b'], '74.87 over 22 tasks, not 76.48 over 24'),
+  exp059_astra_full220: unmarked("4 of exp042's, which they are compared with, hold",
+    `We found none of its content in gpt-6-astra's answers (we did not look at the one to task 0818571f), but 4 of gpt-5.6-sol's in exp042 hold it, the ones to tasks ${listed(NOVEMBER)}.`,
+    ' No published score was changed. Without these tasks gpt-6-astra minus gpt-5.6-sol is -1.31 over 198 tasks, not -2.04 over 202.'),
+  exp060_a62_head45: unmarked("2 of exp051's, which they are compared with, hold",
+    "We found none of its content in gpt-6.2-astra's answers, but 2 of gpt-5.6-sol's in exp051 hold it, the ones to tasks 6dcae3f5 and a74ead3b.",
+    ' No published score was changed. Without these tasks gpt-6.2-astra minus gpt-5.6-sol is +0.90 over 41 tasks, not -0.13 over 43. Either way these tasks show no gap between the two.'),
+}))
+
+/**
+ * The dated note about the answer key for an experiment: `card` for its card,
+ * `text` for its pages, and `tasks`, the marked answers by the first eight
+ * characters of their task. `null` where there is nothing to say.
+ *
+ * @param {string | null | undefined} experimentId
+ */
+export function answerKeyNote(experimentId) {
+  const note = ANSWER_KEY_NOTES.get(experimentId ?? '')
+  return note ? { ...note, link: { label: 'The evidence and its limits', href: ANSWER_KEY_RECORD } } : null
 }

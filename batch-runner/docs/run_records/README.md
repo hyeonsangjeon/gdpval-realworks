@@ -62,6 +62,12 @@ Error: 1 of 28 report(s) could not be loaded:
 `scripts/compose_full220.py`, record [`astra220_readout_20261224.md`](astra220_readout_20261224.md)). Make no experiment
 YAML, grading config or run with this number. `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` holds it.
 
+**A correction that touches several records has a file of its own:**
+[`answer_key_on_runner_20261225.md`](answer_key_on_runner_20261225.md) (by a mistake in our own setup the models could
+read the answer key, and seven answers of gpt-5.6-sol hold content of it). The record of exp059 and the report of exp060
+carry dated corrections. The older records that use one of these scores, of exp036 and of exp042, stay as they were
+written, and the file names them.
+
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.
 

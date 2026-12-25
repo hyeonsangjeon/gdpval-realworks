@@ -574,6 +574,24 @@ def test_every_number_of_the_report(tree, again):
     text.take(f"The interval of the main figure ends {_two(-Fraction(main['exact']['high']))} points from 0")
     assert "the average moved by 0.19 points" in RULES and "2.7 points or less, and one by 33" in RULES
     text.take("its average moved by 0.19 points, but one task moved by 33")
+    # The note of 25 December and its words in section 7: gpt-5.6-sol's December answers to two tasks hold content of the
+    # answer key (batch-runner/docs/run_records/answer_key_on_runner_20261225.md).
+    (marked,) = [task for task in order if task.startswith("a74ead3b")]
+    (cases,) = [task for task in order if task.startswith("6dcae3f5")]
+    text.take(f"to 6dcae3f5 (exp051, {score[SOL]['6dcae3f5']} points) and to a74ead3b (exp051, {score[SOL]['a74ead3b']} points)")
+    kept = RUNS.gap([differences[SOL][task] for task in order if task in differences[SOL] and task not in (marked, cases)])
+    text.take(f"Without both tasks {NEW} minus {SOL} is {kept['gap']} over {kept['tasks']} tasks (95% interval "
+              f"{_interval(kept)})")
+    assert kept["_"]["low"] < 0 < kept["_"]["high"] and "do not show a gap" in to_sol["sentence"]
+    november = {task["task_id"]: Fraction(str(task["pct"])) for task in json.loads(
+        (RECORDS / "sol220_readout_20261128/with_retry.json").read_text("utf-8"))["tasks"] if task["cause"] == "judged"}
+    moves = {task: Fraction(score[SOL][task[:8]]) - november[task] for task in order
+             if task in november and score[SOL][task[:8]] is not None}
+    assert (len(moves), _two(sum(moves.values()) / len(moves)), round(moves[marked])) == (44, "0.19", 33)
+    rest = [move for task, move in moves.items() if task != marked]
+    text.take(f"that one task is {marked[:8]}, so its move is very likely not chance alone")
+    text.take(f"Without it the average moved by {_points(sum(rest) / len(rest))} points, and the next largest move is "
+              f"{_two(max(map(abs, rest)))}")
     assert "because gpt-5.4 had scored below 85 on each of them" in RULES
     text.take("an older model, gpt-5.4, had scored below 85 on each of them")
 
@@ -609,7 +627,7 @@ def test_every_number_of_the_report(tree, again):
     left = text.left
     for name in (r"\]\([^)]*\)", r"`[^`]*`", r"\[(?:\d{11}|HyeonSang/\S+|test_\w+\.py)", r"\bexp0\d\d(?:_\w+)?",
                  r"\bgpt-\d+(?:\.\d+)?(?:-\w+)?", r"\b(?:27e8912c|61f546a8|be830ca0|4c18ebae|a73fbc98|87da214f|c2e8f271"
-                 r"|4b894ae3)\b", r"^# .*?Dated 2026-12-24\.", r"\b24 December\b", r"\b[Aa]mendment \d\b",
+                 r"|4b894ae3|a74ead3b)\b", r"^# .*?Dated 2026-12-24\.", r"\bNote of 2026-12-25\b", r"\(Added on 2026-12-25\b", r"\b24 December\b", r"\b[Aa]mendment \d\b",
                  r"\b[Ss]ections? \d(?: (?:to|and) \d)?\b", r"## \d+\. ", r"\b95% interval\b",
                  r"\b(?:all|the same|on|these|These|All|first) 45\b", r"\b45 (?:hard )?tasks\b", r"\b220\b",
                  r"\bcounts? 0 in\b",

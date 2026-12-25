@@ -20,6 +20,11 @@ token precheck accepts only locally visible text and function/custom tool
 definitions. This is a demonstrated incompatibility, not proof that it was
 the only cause of the live refusal: that run did not retain the request body.
 
+(Added on 2026-12-25: the first sentence does not hold for gpt-5.6-sol in our
+batch runs. Its first request, built again offline with this version of Codex
+and their settings, holds no web search. See
+[amendment 16](../../docs/astra-preregistration-amendment-16.md), section 1.)
+
 [Official Codex configuration](https://developers.openai.com/codex/config-reference/)
 documents `web_search = "disabled"` as removing that tool. Codex 0.147.0's
 schema includes the same value. The runner now sets it only for the existing
