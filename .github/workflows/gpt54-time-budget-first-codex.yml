@@ -81,6 +81,16 @@ jobs:
           assert request["ci"]["run_number"] == int(os.environ["GITHUB_RUN_NUMBER"])
           PY
 
+      # The checklists, the judge's notes on the official answers and the git
+      # history lie on this runner, more than once with the two worktrees below,
+      # and the model's commands could read all of them. Nothing here closes
+      # them, so no cell starts.
+      # batch-runner/docs/solver_key_lock.md says what a solve needs first.
+      - name: Refuse a cell whose model could read the answer key
+        run: |
+          echo "::error::answer_key_not_locked: the model of this cell could read what it is graded by"
+          exit 1
+
       - name: Check out the exact reviewed bootstrap and workflow
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

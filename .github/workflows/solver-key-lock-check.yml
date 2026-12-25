@@ -1,0 +1,171 @@
+name: Answer key lock - free check on GitHub's machine
+
+# Tries the lock of batch-run.yml on a hosted runner, without a model, a secret
+# or a write anywhere: check out, fetch the public dataset table, close what a
+# solve does not need, try to read it from the sandbox the model's commands get,
+# and put everything back. Before that it leaves a process running, as a
+# cancelled solve does, and shows that the last part ends it. Dispatch only.
+#
+# It differs from a solve in these ways. It takes the needles of all 220 tasks,
+# not of one run. It has no prepared run, so no reference file is on the disk,
+# Codex gets the settings of a registered run, and nothing calls `require`, the
+# last check before step 2. It runs on whatever cloud GitHub picks and prints
+# which; a paid leg runs on Azure only. And with whole_disk it also searches the
+# runner image's own files, which a solve only counts: they were on the disk
+# before the job brought the key.
+on:
+  workflow_dispatch:
+    inputs:
+      whole_disk:
+        description: Search the runner image's own files too (slower; shows once that nothing of the key is in them)
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solver-key-lock-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Close, probe and put back (no model)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Which machine this is
+        run: |
+          printf 'vendor: %s\nkernel: %s\n' "$(cat /sys/class/dmi/id/sys_vendor 2> /dev/null || true)" "$(uname -r)"
+
+      - name: Checkout, with the history a solve has
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      # The office programs and fonts too: a solve has them, and its probe searches them.
+      - name: Install the system packages a solve has, and bubblewrap
+        run: |
+          APT_OPTS=(
+            -o Acquire::Retries=3
+            -o Acquire::http::Timeout=30
+            -o Acquire::https::Timeout=30
+            -o DPkg::Lock::Timeout=60
+          )
+          install_packages() {
+            sudo timeout 240 apt-get "${APT_OPTS[@]}" update -qq || return 1
+            sudo DEBIAN_FRONTEND=noninteractive timeout 900 apt-get "${APT_OPTS[@]}" install -y \
+              --no-install-recommends \
+              pkg-config libcairo2-dev libffi-dev graphviz libgraphviz-dev bubblewrap \
+              libreoffice-core libreoffice-calc libreoffice-impress libreoffice-writer \
+              fonts-noto-core fonts-noto-cjk ffmpeg libsndfile1 tesseract-ocr poppler-utils wkhtmltopdf \
+              ghostscript libzbar0 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 \
+              libgl1 libglib2.0-0 || return 1
+          }
+          for attempt in 1 2 3; do
+            if install_packages; then
+              break
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::apt could not install the packages after 3 attempts"
+              exit 1
+            fi
+            echo "::warning::apt attempt $attempt failed; retrying in $((attempt * 60))s"
+            sleep "$((attempt * 60))"
+          done
+
+      - name: Install dependencies
+        run: pip install -r batch-runner/requirements.txt
+
+      - name: Refuse to continue unless this host can isolate
+        working-directory: batch-runner
+        run: |
+          set -euo pipefail
+          python3 -c "from core.codex_runtime_config import require_pinned_runtime; print('pinned runtime:', require_pinned_runtime())"
+          python3 scripts/prepare_codex_sandbox_host.py --out "$RUNNER_TEMP/codex-sandbox-preflight.json"
+          python3 scripts/diagnose_codex_sandbox_host.py
+
+      # The library, not curl, so its caches hold what they hold in a solve.
+      - name: Fetch the public dataset table without a token
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from huggingface_hub import snapshot_download
+
+          snapshot_download(
+              "openai/gdpval", repo_type="dataset", token=False,
+              revision="11e7900cdcac61bc4daf59e65feb238acda98fbf",
+              allow_patterns=["data/*.parquet"], local_dir="data/gdpval-local",
+          )
+          PY
+
+      - name: 'Answer key: close everything a solve does not need'
+        id: key_lock
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 solver_key_lock.py lock --all-tasks
+
+      - name: 'Answer key: refuse to continue if a model command can read any of it'
+        id: key_probe
+        timeout-minutes: 30
+        env:
+          WHOLE_DISK: ${{ inputs.whole_disk }}
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          if [[ "$WHOLE_DISK" == true ]]; then
+            python3 solver_key_lock.py probe --whole-disk
+          else
+            python3 solver_key_lock.py probe
+          fi
+
+      - name: Leave a process running, as a cancelled solve does
+        run: |
+          set -euo pipefail
+          nohup setsid sleep 3600 > /dev/null 2>&1 < /dev/null &
+          sleep 1
+          kill -0 "$!"
+          echo "LEFT_RUNNING=$!" >> "$GITHUB_ENV"
+
+      - name: 'Answer key: put everything back'
+        id: key_unlock
+        if: always() && steps.key_lock.outcome != 'skipped'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 solver_key_lock.py unlock
+
+      - name: Show that nothing was left running and the checkout is as it was
+        run: |
+          set -euo pipefail
+          if kill -0 "$LEFT_RUNNING" 2> /dev/null; then
+            echo "::error::the process left running was not ended"
+            exit 1
+          fi
+          test -r data/grades/README.md
+          test "$(find data .git batch-runner -name '.solver-key-lock-*' | wc -l)" -eq 0
+          changed="$(git status --porcelain=v1 --untracked-files=no)"
+          if [[ -n "$changed" ]]; then
+            printf '%s\n' "$changed"
+            exit 1
+          fi
+
+      - name: Keep the counts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: solver-key-lock-check
+          path: batch-runner/workspace/solver_key_lock.json
+          if-no-files-found: warn
+          retention-days: 30

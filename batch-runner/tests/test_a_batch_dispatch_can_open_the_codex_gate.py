@@ -263,7 +263,14 @@ def test_the_credentialed_job_does_not_start_at_all(workflow):
     The two are siblings, not a sequence. Leaving this guard off would give a
     run that is red *and* has already spent.
     """
-    assert workflow["jobs"]["batch-run"]["if"] == (
+    condition = workflow["jobs"]["batch-run"]["if"]
+    # The GPT-5.4 comparison's approved source goes through this check too, and
+    # is older than the job that refuses a mode whose model could read the key.
+    if "reject-exposed-key" in workflow["jobs"]:
+        exposed = " && needs.inspect-mode.outputs.key_exposed != 'true'"
+        assert condition.endswith(exposed)
+        condition = condition.removesuffix(exposed)
+    assert condition == (
         "needs.inspect-mode.result == 'success' && "
         "needs.inspect-mode.outputs.uses_agentic != 'true' && "
         "needs.inspect-mode.outputs.codex_blocked != 'true'"

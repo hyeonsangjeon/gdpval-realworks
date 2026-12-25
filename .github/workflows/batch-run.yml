@@ -88,6 +88,7 @@ jobs:
       uses_codex_foundry: ${{ steps.mode.outputs.uses_codex_foundry }}
       codex_confirmed: ${{ steps.mode.outputs.codex_confirmed }}
       codex_blocked: ${{ steps.mode.outputs.codex_blocked }}
+      key_exposed: ${{ steps.mode.outputs.key_exposed }}
     steps:
       - name: Verify dispatch contract
         env:
@@ -269,11 +270,28 @@ jobs:
           # relay forwards every input on every leg and a run must not start
           # failing halfway through for carrying a flag it never used.
           codex_blocked = uses_codex_foundry && confirmed_raw != 'true'
+          # The answer key lies on this workflow's disk (the checklists, what
+          # the judge wrote about the official answers, and their history). It
+          # is closed while a model works, by file permissions. That holds a
+          # command in Codex's sandbox, a program in a container, and nothing
+          # else: a subprocess-mode program runs as the runner's own user, who
+          # may use sudo and the network. Such a mode is refused here, before a
+          # credentialed job starts. A config that names no mode runs as
+          # subprocess. solver_key_lock.refuse_mode asks the same again later.
+          key_exposed = !uses_agentic && case execution['mode']
+                                         when 'codex_foundry', 'code_interpreter', 'json_renderer'
+                                           false
+                                         when 'sandbox'
+                                           sandbox['use_docker'] != 'always'
+                                         else
+                                           true
+                                         end
           File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |output|
             output.puts("uses_agentic=#{uses_agentic}")
             output.puts("uses_codex_foundry=#{uses_codex_foundry}")
             output.puts("codex_confirmed=#{confirmed_raw}")
             output.puts("codex_blocked=#{codex_blocked}")
+            output.puts("key_exposed=#{key_exposed}")
           end
           RUBY
 
@@ -316,9 +334,29 @@ jobs:
           echo "codex_foundry_confirmed: true."
           exit 1
 
+  reject-exposed-key:
+    needs: inspect-mode
+    if: needs.inspect-mode.outputs.key_exposed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Reject a mode whose model could read the answer key
+        run: |
+          echo "FATAL: in this experiment's execution mode the model's program"
+          echo "runs on the runner itself, as the runner's own user. That user"
+          echo "may use sudo and the network, so no file permission keeps the"
+          echo "checklists and the judge's notes away from it. No credentialed"
+          echo "job was started and nothing was spent."
+          echo
+          echo "Use codex_foundry, or sandbox with execution.sandbox.use_docker"
+          echo "set to always. There the model's commands are held, and the"
+          echo "job proves it before the first paid call."
+          exit 1
+
   batch-run:
     needs: inspect-mode
-    if: needs.inspect-mode.result == 'success' && needs.inspect-mode.outputs.uses_agentic != 'true' && needs.inspect-mode.outputs.codex_blocked != 'true'
+    if: needs.inspect-mode.result == 'success' && needs.inspect-mode.outputs.uses_agentic != 'true' && needs.inspect-mode.outputs.codex_blocked != 'true' && needs.inspect-mode.outputs.key_exposed != 'true'
     # Other modes keep their existing host. Codex is pinned to the owner's
     # hosted 24.04 target, not a moving label. The historical baseline in
     # batch-runner/docs/codex_sandbox_hosts.json is unchanged: this new prepared
@@ -1152,6 +1190,34 @@ jobs:
           cd batch-runner
           python3 scripts/azure_ai_route_preflight.py --verify-token
 
+      # ── Answer key: closed before the first model call, put back after it ──
+      # The checkout, the dataset table and the download caches hold what the
+      # tasks are graded by, and the model's commands can read every file this
+      # job's user can read. So everything a solve does not need goes behind
+      # root-only permissions (the list in solver_key_lock.py names what stays
+      # open). Then one command runs where the model's commands will run, tries
+      # each closed place and lists what it can open, and those files are
+      # searched for text of the checklists and of the judge's notes on the
+      # official answers. It calls no model. Every relay leg does all of it,
+      # because every leg is a new machine. Nothing that calls a model with a
+      # shell may stand before the probe or after the last step here;
+      # tests/test_solver_key_lock_workflow.py holds that.
+      - name: 'Answer key: close everything a solve does not need'
+        id: key_lock
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 solver_key_lock.py lock
+
+      - name: 'Answer key: refuse to continue if a model command can read any of it'
+        id: key_probe
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 solver_key_lock.py probe
+
       - name: 'Step 2a: Run inference (condition_a)'
         id: step2a
         # Nominally 60min above the 290min watchdog. This is not guaranteed
@@ -1190,6 +1256,8 @@ jobs:
             rm "$RUNNER_TEMP/solve-address.env" || exit 1
           fi
           cd batch-runner
+          # This job's probe passed and every closed place is still closed.
+          python3 solver_key_lock.py require || exit 1
           WALL_TIMEOUT="$WALL_TIMEOUT_INPUT"
           if ! [[ "$WALL_TIMEOUT" =~ ^[0-9]+$ ]]; then
             echo "WALL_TIMEOUT_INPUT is not a decimal integer."
@@ -1210,6 +1278,24 @@ jobs:
           STEP2_EXIT_CODE=$?
           echo "exit_code=$STEP2_EXIT_CODE" >> "$GITHUB_OUTPUT"
           exit "$STEP2_EXIT_CODE"
+        continue-on-error: true
+
+      # Whatever happened above, a refusal, a crash or a cancelled run included.
+      # A cancel or a timeout stops only step 2a's own shell, so this first ends
+      # everything the solve left running; if something stays, nothing is opened.
+      # The table (steps 3 to 7), the git history (the result pull request), the
+      # scripts and the caches are needed again from here on. The checkpoint
+      # below needs its own script and workspace/, which stay open all the time,
+      # and has a download cache of its own: a place that cannot be put back must
+      # not cost a leg the tasks it finished.
+      - name: 'Answer key: put everything back'
+        id: key_unlock
+        if: always() && steps.placement.outcome == 'success' && steps.key_lock.outcome != 'skipped'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cd batch-runner
+          python3 solver_key_lock.py unlock
         continue-on-error: true
 
       # ── Check if relay is needed (exit code 42 = pending tasks) ──
@@ -1239,6 +1325,8 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           SOURCE_REPO: ${{ steps.read_config.outputs.source_repo }}
           SANDBOX_IMAGE_DIGEST: ${{ steps.sandbox_pull.outputs.digest }}
+          # Not ~/.cache/huggingface: it is closed if the key could not be put back.
+          HF_HOME: ${{ runner.temp }}/checkpoint-hub
         run: |
           set -euo pipefail
           cd batch-runner
@@ -1255,6 +1343,8 @@ jobs:
       - name: 'Retrigger relay run'
         if: steps.check_relay.outputs.needs_relay == 'true'
         env:
+          # Without this gh asks git, and .git is closed if the key could not be put back.
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Pinned digest from the preflight (empty for non-sandbox runs, where
           # the pull step is skipped). Forwarding it keeps every relay leg on the
@@ -1607,6 +1697,19 @@ jobs:
           echo "Dry Run: $DRY_RUN_INPUT"
           echo ""
           echo "Check artifacts for full pipeline output."
+
+      # Only when the key could not be put back. The step below then stops at the
+      # closed files and keeps nothing, so this one keeps the leg's answers: all
+      # of workspace/ but the one file in it that is closed.
+      - name: Keep the answers when the key stayed closed
+        if: always() && steps.placement.outcome == 'success' && steps.key_lock.outcome == 'success' && steps.key_unlock.outcome != 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: batch-answers-${{ github.run_id }}
+          path: |
+            batch-runner/workspace/
+            !batch-runner/workspace/step0_needs_files_manifest.json
+          retention-days: 30
 
       # ── Upload artifacts ──
       - name: Upload artifacts

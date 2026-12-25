@@ -3,7 +3,8 @@ name: GHCP AHP live fixed-five tasks
 # Dispatch only. One job per task, one at a time, 02aa1805 last.
 # mode=rehearsal (default) authenticates and opens one session per task but
 # never sends a turn. mode=paid sends one GPT-5.6 Sol turn per task, and only
-# from main on run attempt 1. A systemic stop (controller exit 3) fails the
+# from main on run attempt 1; it is refused for now, because the model could
+# read the answer key (see the first step). A systemic stop (controller exit 3) fails the
 # job, and fail-fast cancels the remaining tasks. Shares the gate's
 # concurrency group, so it never overlaps a gate run.
 # mode=rehearsal also records LibreOffice sandbox diagnostics in evidence/lo-diag.json (the step never fails the job; batch-runner/ghcp_ahp_live_lo_diag.py)
@@ -95,6 +96,18 @@ jobs:
           if [[ "$MODE" == paid && ( "$GITHUB_REF" != refs/heads/main || "$GITHUB_RUN_ATTEMPT" != 1 ) ]]; then
             echo "::error::A paid run starts only from main on run attempt 1."
             exit 2
+          fi
+          # The task job's checkout holds the checklists' text and the judge's
+          # notes on the official answers, and the input bundle holds the whole
+          # dataset table, which the controller opens in the process that also
+          # talks to the model. The agent's commands could read all of it, and
+          # with network=enabled fetch the public copy. So no turn is sent until
+          # the controller drops the table before the turn and the job closes the
+          # rest. batch-runner/docs/solver_key_lock.md says how. A rehearsal
+          # sends no turn and stays available.
+          if [[ "$MODE" == paid ]]; then
+            echo "::error::answer_key_not_locked: the model of these tasks could read what it is graded by"
+            exit 1
           fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

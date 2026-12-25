@@ -214,8 +214,62 @@ SECOND_SOLVE_ADDRESS_SOURCED = {
 }
 
 
+# batch-run.yml changed a sixth time (2026-12-25): the answer key is closed while
+# a model works. Three steps around step 2a, one line in it, one refused kind of
+# mode, a cache of its own for the checkpoint upload, the repository's name for the
+# command that starts the next leg, and one step that keeps the answers if the key
+# stays closed; nothing else moved. Undone first, so every hash above is still
+# checked. The added blocks are cut whole, and the hash decides whether what is
+# left is the file as it was.
+ANSWER_KEY_LOCK_PIN = (
+    SECOND_SOLVE_ADDRESS_PIN[1],
+    "d0ce0a7dcb349444684210208b2543eb88fac1eecd0d194bc5eb83a4aeaf2390",
+)
+ANSWER_KEY_LOCK_CUTS = (
+    ("  reject-exposed-key:\n", "  batch-run:\n    needs: inspect-mode\n"),
+    ("      # ── Answer key: closed before the first model call, put back after it ──\n",
+     "      - name: 'Step 2a: Run inference (condition_a)'\n"),
+    ("      # Whatever happened above, a refusal, a crash or a cancelled run included.\n",
+     "      # ── Check if relay is needed (exit code 42 = pending tasks) ──\n"),
+    ("          # The answer key lies on this workflow's disk (the checklists, what\n",
+     "          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |output|\n"),
+    ("      # Only when the key could not be put back. The step below then stops at the\n",
+     "      # ── Upload artifacts ──\n"),
+)
+ANSWER_KEY_LOCK_ADDED = (
+    "      key_exposed: ${{ steps.mode.outputs.key_exposed }}\n",
+    '            output.puts("key_exposed=#{key_exposed}")\n',
+    " && needs.inspect-mode.outputs.key_exposed != 'true'",
+    "          # This job's probe passed and every closed place is still closed.\n"
+    "          python3 solver_key_lock.py require || exit 1\n",
+    "          # Not ~/.cache/huggingface: it is closed if the key could not be put back.\n"
+    "          HF_HOME: ${{ runner.temp }}/checkpoint-hub\n",
+    "          # Without this gh asks git, and .git is closed if the key could not be put back.\n"
+    "          GH_REPO: ${{ github.repository }}\n",
+)
+
+
+def restore_pre_answer_key_lock_bytes(data):
+    """Undo exactly the answer key's lock, requiring both complete hashes."""
+    before_hash, after_hash = ANSWER_KEY_LOCK_PIN
+    assert hashlib.sha256(data).hexdigest() == after_hash
+    text = data.decode("utf-8")
+    for start_marker, end_marker in ANSWER_KEY_LOCK_CUTS:
+        assert text.count(start_marker) == 1
+        start = text.index(start_marker)
+        text = text[:start] + text[text.index(end_marker, start):]
+    for addition in ANSWER_KEY_LOCK_ADDED:
+        assert text.count(addition) == 1
+        text = text.replace(addition, "")
+    restored = text.encode("utf-8")
+    assert hashlib.sha256(restored).hexdigest() == before_hash
+    return restored
+
+
 def restore_pre_second_solve_address_bytes(data):
     """Undo exactly the second solve address, requiring both complete hashes."""
+    if hashlib.sha256(data).hexdigest() == ANSWER_KEY_LOCK_PIN[1]:
+        data = restore_pre_answer_key_lock_bytes(data)
     before_hash, after_hash = SECOND_SOLVE_ADDRESS_PIN
     assert hashlib.sha256(data).hexdigest() == after_hash
     text = data.decode("utf-8")
@@ -229,7 +283,7 @@ def restore_pre_second_solve_address_bytes(data):
 
 def restore_pre_comparison_input_projection_bytes(data):
     """Undo only the exact comparison adapter, preserving the #810 seal."""
-    if hashlib.sha256(data).hexdigest() == SECOND_SOLVE_ADDRESS_PIN[1]:
+    if hashlib.sha256(data).hexdigest() in (SECOND_SOLVE_ADDRESS_PIN[1], ANSWER_KEY_LOCK_PIN[1]):
         data = restore_pre_second_solve_address_bytes(data)
     before_hash, after_hash = COMPARISON_INPUT_PROJECTION_PIN
     assert hashlib.sha256(data).hexdigest() == after_hash
@@ -278,7 +332,9 @@ PLACEMENT_ADDED = (
 
 def restore_pre_placement_guard_bytes(data):
     """Undo exactly the placement guard and its re-send job, requiring both hashes."""
-    if hashlib.sha256(data).hexdigest() in (COMPARISON_INPUT_PROJECTION_PIN[1], SECOND_SOLVE_ADDRESS_PIN[1]):
+    if hashlib.sha256(data).hexdigest() in (
+        COMPARISON_INPUT_PROJECTION_PIN[1], SECOND_SOLVE_ADDRESS_PIN[1], ANSWER_KEY_LOCK_PIN[1],
+    ):
         data = restore_pre_comparison_input_projection_bytes(data)
     before_hash, after_hash = PLACEMENT_GUARD_PIN
     assert hashlib.sha256(data).hexdigest() == after_hash
@@ -396,6 +452,7 @@ def restore_pre_ubuntu_2404_runner_bytes(name, data):
         data = restore_pre_ghcp_ahp_job_bytes(data)
     if name == "batch-run.yml" and hashlib.sha256(data).hexdigest() in (
         PLACEMENT_GUARD_PIN[1], COMPARISON_INPUT_PROJECTION_PIN[1], SECOND_SOLVE_ADDRESS_PIN[1],
+        ANSWER_KEY_LOCK_PIN[1],
     ):
         data = restore_pre_placement_guard_bytes(data)
     if name == "batch-run.yml" and hashlib.sha256(data).hexdigest() == RESULT_PR_JOB_PIN[1]:
@@ -627,7 +684,7 @@ def test_the_comparison_input_reconstruction_rejects_other_bytes(mutation):
 
 
 def test_the_second_solve_address_adds_one_step_and_moves_no_environment():
-    current = (WORKFLOWS / "batch-run.yml").read_bytes()
+    current = restore_pre_answer_key_lock_bytes((WORKFLOWS / "batch-run.yml").read_bytes())
     after = yaml.safe_load(current)
     before = yaml.safe_load(restore_pre_second_solve_address_bytes(current))
     steps = after["jobs"]["batch-run"]["steps"]
@@ -650,6 +707,41 @@ def test_the_second_solve_address_reconstruction_rejects_other_bytes(mutation):
     data = data + b"\n" if mutation == "extra_byte" else restore_pre_second_solve_address_bytes(data)
     with pytest.raises(AssertionError):
         restore_pre_second_solve_address_bytes(data)
+
+
+def test_the_answer_key_lock_adds_its_own_steps_and_moves_no_other():
+    current = (WORKFLOWS / "batch-run.yml").read_bytes()
+    after, before = yaml.safe_load(current), yaml.safe_load(restore_pre_answer_key_lock_bytes(current))
+    assert list(after["jobs"].pop("reject-exposed-key")) == ["needs", "if", "runs-on", "permissions", "steps"]
+    inspect, batch = after["jobs"]["inspect-mode"], after["jobs"]["batch-run"]
+    assert inspect["outputs"].pop("key_exposed") == "${{ steps.mode.outputs.key_exposed }}"
+    batch["if"] = batch["if"].removesuffix(" && needs.inspect-mode.outputs.key_exposed != 'true'")
+    added = [step for step in batch["steps"] if step.get("name", "").startswith("Answer key: ")]
+    assert [step["id"] for step in added] == ["key_lock", "key_probe", "key_unlock"]
+    (kept,) = [step for step in batch["steps"] if step.get("name") == "Keep the answers when the key stayed closed"]
+    batch["steps"] = [step for step in batch["steps"] if step not in (*added, kept)]
+    (upload,) = [step for step in batch["steps"] if step.get("name") == "Checkpoint: Upload to HuggingFace"]
+    assert upload["env"].pop("HF_HOME") == "${{ runner.temp }}/checkpoint-hub"
+    (again,) = [step for step in batch["steps"] if "$NEXT_RELAY" in step.get("run", "")]
+    assert again["env"].pop("GH_REPO") == "${{ github.repository }}"
+    (solve,) = [step for step in batch["steps"] if step.get("id") == "step2a"]
+    lines = ("# This job's probe passed and every closed place is still closed.\n"
+             "python3 solver_key_lock.py require || exit 1\n")
+    assert solve["run"].count(lines) == 1
+    solve["run"] = solve["run"].replace(lines, "")
+    # The mode script gained one decision and one published line; its text is held by the byte hash.
+    for document in (after, before):
+        (mode,) = [step for step in document["jobs"]["inspect-mode"]["steps"] if step.get("id") == "mode"]
+        mode.pop("run")
+    assert after == before
+
+
+@pytest.mark.parametrize("mutation", ["extra_byte", "already_restored"])
+def test_the_answer_key_lock_reconstruction_rejects_other_bytes(mutation):
+    data = (WORKFLOWS / "batch-run.yml").read_bytes()
+    data = data + b"\n" if mutation == "extra_byte" else restore_pre_answer_key_lock_bytes(data)
+    with pytest.raises(AssertionError):
+        restore_pre_answer_key_lock_bytes(data)
 
 
 # codex-foundry-connection-diagnostic.yml is a registered auxiliary role of the

@@ -2813,6 +2813,7 @@ The primary execution mode, powered by the **Azure OpenAI Responses API with bui
 For providers that don't support the Responses API (e.g., Anthropic).
 
 - LLM generates Python code → executed in an **isolated temp directory** with whitelisted environment variables
+- Local runs only: `batch-run.yml` refuses it, because the program could read the checklists the tasks are graded by ([`docs/solver_key_lock.md`](docs/solver_key_lock.md))
 - Requires local Python packages (openpyxl, reportlab, etc.) to be installed
 - Suitable for any model provider
 

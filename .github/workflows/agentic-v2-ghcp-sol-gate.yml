@@ -605,6 +605,15 @@ jobs:
       GHCP_PAID_EXECUTION: 'true'
       GHCP_EXECUTION_ADAPTER: ${{ inputs.execution_adapter || 'copilot-cli' }}
     steps:
+      # The CLI runs the model's commands as the runner's own user, without a
+      # sandbox and with an open network, beside a checkout that holds the
+      # checklists and the judge's notes on the official answers. Neither file
+      # permissions nor a deletion would hold there: the same text is public.
+      # batch-runner/docs/solver_key_lock.md says what a solve needs first.
+      - name: Refuse a paid task whose model could read the answer key
+        run: |
+          echo "::error::answer_key_not_locked: the model of this task could read what it is graded by"
+          exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false

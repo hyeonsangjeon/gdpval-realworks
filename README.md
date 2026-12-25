@@ -164,6 +164,7 @@ These are code-backed, path-specific controls, not a blanket security claim:
 | Azure identity | The batch Azure path uses GitHub OIDC and does not inject `AZURE_OPENAI_API_KEY` | [`batch-run.yml`](.github/workflows/batch-run.yml), [`llm_client.py`](batch-runner/core/llm_client.py) |
 | Configuration input | A no-credential job validates the experiment name and safely parses YAML before the credentialed job; agentic modes are rejected from the general batch path | [`batch-run.yml`](.github/workflows/batch-run.yml) |
 | Container sandbox | Sandbox runs resolve an immutable image digest across relay jobs; Docker execution disables networking and applies resource limits | [`batch-run.yml`](.github/workflows/batch-run.yml), [`sandbox_runner.py`](batch-runner/core/sandbox_runner.py) |
+| Answer key | While a model works, the checklists, the judge's notes and the git history are closed to it, and a free check has to show that before the first paid call | [`solver_key_lock.md`](batch-runner/docs/solver_key_lock.md) |
 | Agentic image supply chain | Manual protected-main publication requires immutable dependency locks, a digest-pinned base, runtime audit, and SBOM evidence | [`build-sandbox-image.yml`](.github/workflows/build-sandbox-image.yml) |
 | Agentic self-hosted preflight | Defined but never run (`not_run`): the manual model-free job requires `[self-hosted, linux, x64, agentic-sandbox]`, and no matching runner exists. This workflow itself has produced no result. | [`agentic-sandbox-preflight.yml`](.github/workflows/agentic-sandbox-preflight.yml) |
 | Agentic hosted containment evidence | The eight Docker controls are `verified` on GitHub-hosted `ubuntu-latest` (run [`31193818481`](https://github.com/hyeonsangjeon/gdpval-realworks/actions/runs/31193818481), PR #163 / merge `4b1bff35`; containment report SHA-256 `f0c4ec3cdff7d714d0db8aca58b1f5669c3958c6b6203be00095b8acb827e50e`) | [`build-sandbox-image.yml`](.github/workflows/build-sandbox-image.yml), [`sandbox/v2/README.md`](batch-runner/sandbox/v2/README.md) |
@@ -234,7 +235,7 @@ secrets, cost boundaries, artifacts, and common failures.
 | Mode | Execution boundary | Use it for |
 |---|---|---|
 | `code_interpreter` | Provider-hosted code tools and file retrieval | The current Azure smoke path |
-| `subprocess` | Generated Python runs in a host temporary directory | Legacy/local compatibility; review the trust boundary first |
+| `subprocess` | Generated Python runs in a host temporary directory | Local runs only; review the trust boundary first. The batch workflow refuses it, because its program could read the answer key |
 | `sandbox` | Docker when available, with no network, resource caps, skills, verification, and render QA; `auto` can fall back locally | Reproducible document and multimodal work |
 | `json_renderer` | The model emits a spec and a deterministic renderer creates files | Renderer-controlled A/B comparisons |
 

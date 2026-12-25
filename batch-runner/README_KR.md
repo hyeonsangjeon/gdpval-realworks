@@ -292,6 +292,7 @@ provider는 credential 탐색에서 제외되지 않습니다.
 Responses API를 지원하지 않는 프로바이더(예: Anthropic)용.
 
 - LLM이 Python 코드 생성 → **격리된 임시 디렉토리**에서 화이트리스트 환경 변수만으로 실행
+- 로컬 실행 전용: 프로그램이 채점용 체크리스트를 읽을 수 있어 `batch-run.yml`은 이 모드를 거부함 ([`docs/solver_key_lock.md`](docs/solver_key_lock.md))
 - 로컬에 Python 패키지(openpyxl, reportlab 등) 설치 필요
 - 모든 모델 프로바이더에서 사용 가능
 

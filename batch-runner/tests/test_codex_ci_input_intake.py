@@ -544,14 +544,15 @@ def test_ci_input_intake_shell_wait_still_times_out_and_reaps(monkeypatch, tmp_p
 
 
 @pytest.mark.parametrize("execute,input_check,allowed", [
-    ("false", "false", True), ("false", "true", True), ("true", "false", True), ("true", "true", False),
+    ("false", "false", True), ("false", "true", True), ("true", "false", False), ("true", "true", False),
 ])
 def test_ci_input_intake_workflow_modes_fail_before_credentials(monkeypatch, tmp_path, execute, input_check, allowed):
+    # Since 2026-12-25 no cell starts: the answer key lies on this workflow's runner (docs/solver_key_lock.md).
     result = shell_block(workflow()["jobs"]["cell"]["steps"][0]["run"], monkeypatch=monkeypatch, tmp_path=tmp_path,
                          extra_env={"EXECUTE_REQUESTED": execute, "INPUT_CHECK_REQUESTED": input_check})
     assert (result.returncode == 0) == allowed
     if not allowed:
-        assert result.stdout.strip() == "input_check_and_execute_are_mutually_exclusive"
+        assert result.stdout.startswith("::error::answer_key_not_locked: ") and result.stdout.count("\n") == 1
 
 
 @pytest.mark.parametrize("failure", ["intake", "installed_check", None])
