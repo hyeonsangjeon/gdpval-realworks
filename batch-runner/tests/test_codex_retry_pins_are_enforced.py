@@ -53,9 +53,11 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -266,6 +268,43 @@ class _RedirectedProvider(CodexProviderLike):
 # ── One turn, measured ──────────────────────────────────────────────────────
 
 
+def processes_of(root: Path) -> set[int]:
+    """Every live process that has ``root`` in its environment.
+
+    The runtime's children inherit ``CODEX_HOME`` and ``HOME``, which lie below
+    the task's root. This process does not have them. Empty where ``/proc`` is
+    not available.
+    """
+    found: set[int] = set()
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if os.fsencode(root) in (entry / "environ").read_bytes():
+                found.add(int(entry.name))
+        except OSError:  # it ended, or it is not ours
+            continue
+    return found - {os.getpid()}
+
+
+def stop_processes_of(root: Path) -> None:
+    """Stop what the runtime left running, so that its files can be removed.
+
+    When it starts, the runtime downloads its list of plugins with ``git``.
+    ``close`` ends the runtime but not that ``git``, which then belongs to init
+    and is out of ``sweep_orphans``'s sight. Removing the directory while it
+    still writes there fails with "Directory not empty", as in run 51802551363.
+    The solves of our experiments ignore that error, a test would fail for it.
+    """
+    started = time.monotonic()
+    while (left := processes_of(root)) and time.monotonic() - started < 10:
+        late = time.monotonic() - started > 5
+        for pid in left:
+            try:
+                os.kill(pid, signal.SIGKILL if late else signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                continue
+        time.sleep(0.05)
+
+
 def _one_turn(
     tmp_path: Path,
     *,
@@ -312,6 +351,7 @@ def _one_turn(
                 # Match _run_one_turn's lifecycle before removing its files.
                 # The snapshot excludes children that predate this runtime.
                 sweep_orphans(before_pids)
+                stop_processes_of(workspace.root)
                 workspace.cleanup()
 
         return {
@@ -393,6 +433,34 @@ def test_runtime_descendants_finish_before_workspace_removal(tmp_path, monkeypat
         for child in reversed(children):
             child.stdin.close()
             child.wait(timeout=10)
+
+
+@pytest.mark.skipif(not Path("/proc/self/environ").exists(), reason="needs /proc")
+def test_what_outlives_the_runtime_is_stopped_and_nothing_else(tmp_path):
+    """``sweep_orphans`` cannot see such a process. Another task's stays."""
+    from core.codex_runner import _descendant_pids
+
+    mine, another = tmp_path / "mine", tmp_path / "another"
+
+    def left_behind(root: Path) -> int:
+        # The shell ends at once, so its child goes to init, as git does.
+        shell = subprocess.run(
+            ["sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"],
+            env={**os.environ, "CODEX_HOME": str(root / "codex_home")},
+            capture_output=True, text=True, check=True,
+        )
+        return int(shell.stdout)
+
+    try:
+        first, second = left_behind(mine), left_behind(another)
+        assert not {first, second} & _descendant_pids(os.getpid())
+        assert processes_of(mine) == {first}
+        stop_processes_of(mine)
+        assert processes_of(mine) == set()
+        assert processes_of(another) == {second}
+    finally:
+        stop_processes_of(mine)
+        stop_processes_of(another)
 
 
 # ── What the shipped settings cost ──────────────────────────────────────────

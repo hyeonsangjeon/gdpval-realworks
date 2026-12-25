@@ -113,6 +113,11 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-26: the tests that start the real Codex runtime no longer fail now and then with "Directory not empty", as
+  Backend Tests did once on `main` (run 51802551363). When it starts, the runtime downloads its list of plugins with
+  `git` for about three seconds. Closing the runtime does not end that `git`, and the sweep for leftover processes
+  cannot see it, so it could still write into the folder that the test was removing. The two test files now stop it
+  first. The solves of our experiments were not affected: on their path an error at that point is ignored.
 - 2026-12-24: the Field Notes say several things more exactly, in both languages, after every chart was held against the
   records. Code that ended inside a string looks like our own program's doing and not the model's: it cuts an answer short
   at the first ``` in it, and it still does. Until March 6 our program threw away the sound and video files that a model

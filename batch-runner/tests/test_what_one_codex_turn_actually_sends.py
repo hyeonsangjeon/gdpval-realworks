@@ -24,7 +24,8 @@ and both change what a contrast against the direct Python path is able to
 control for: not the body, which differs by two orders of magnitude, but the
 resource, the deployment, the identity and the route.
 
-Nothing here mints a token or reaches any network but loopback.
+Nothing here mints a token, and the turn reaches no network but loopback. The
+runtime itself asks GitHub for its list of plugins each time it starts.
 """
 
 from __future__ import annotations
@@ -56,6 +57,7 @@ from tests.test_codex_retry_pins_are_enforced import (  # noqa: E402
     REAL_SHAPED_SETTINGS,
     _RedirectedProvider,
     _token_printer,
+    stop_processes_of,
 )
 
 _RUNTIME_PROBLEM: str | None = None
@@ -247,6 +249,7 @@ def _one_refused_turn(tmp_path: Path) -> dict:
                     codex.close()
                 except Exception:  # noqa: BLE001 - teardown, not the subject
                     pass
+            stop_processes_of(workspace.root)
             workspace.cleanup()
 
         return {
