@@ -92,6 +92,19 @@ entries land under a fresh dated heading the day they merge to `main`.
   Its first run, the same day, tried all 268 closed places and could read none, and found one ordinary phrase of a
   checklist in the guide of a program that every runner brings. One such phrase in the runner's own files is now
   counted as chance; two stop the check, and one still does in a file that the job brought.
+- 2026-12-25: Backend Tests runs in fifteen jobs instead of twelve. The core `pytest` job of run 51738644579 was cut at
+  its 45 minutes, and the ceiling is not raised. The suite had grown; the machines had
+  not changed. On machines of one speed this whole job took 35 to 36 minutes on 16 December and 43.7 to 44.5 on the
+  24th: the repo-root script tests, a step of that job, went from about 1 minute to 6.5, and the core tests from 32-33
+  to about 35.5. They now run in `repo-script-tests`, `tests/test_codex_retention_*.py` in
+  `retention-contracts`, and `tests/test_sol_*.py`, `tests/test_solver_*.py` and `tests/test_astra*.py` in
+  `sol-astra-contracts`, each with the core job's six setup steps and 45 minutes. The 16,954 tests of the old core
+  selection are the 15,324 left in core, 51 and 1,579. The partition guard covers all fifteen jobs, and one new exact
+  undo step rebuilds the previous workflow bytes (`73d5f636…`), so every older pin is still checked.
+- 2026-12-25: two core tests no longer waste time. The heartbeat test of `core/narrative_analyzer.py` slept through a real
+  30-second interval; it now replaces the sleep, and also checks the interval, the printed line and that the thread
+  ended. Two setting checks in `test_repeat_variation_analysis.py` repeated the full 10,000-fold resampling only to see
+  a changed setting refused; they now use a small registered number and check first that the unchanged settings pass.
 
 ### Fixed
 
