@@ -15,7 +15,7 @@ So a score only counts for the model's own work if the key is out of reach while
 
 Every relay leg does all of it, because every leg is a new machine. The first paid call comes after the proof, so a refusal costs nothing.
 
-The list in `solver_key_lock.py` names what stays **open**, not what is closed: the harness's own code and requirements, its catalogs, prompts, prices and skills, `workspace/`, the files this run's tasks were given, and the listening notes if the run is registered with them. A file nobody thought of is closed. The judge's own modules under `core/` are closed as well, since no solve imports them, and so is a helper that only they use.
+The list in `solver_key_lock.py` names what stays **open**, not what is closed: the harness's own code and requirements, its catalogs, prompts, prices and skills, `workspace/`, the files this run's tasks were given, and the listening notes if the run is registered with them. A file nobody thought of is closed. The judge's own modules under `core/` are closed as well, since no solve imports them, and so is a helper that only they use. So is `answer_key_card_notes.py`: no solve imports it either, and it names tasks whose published answers held content of the key.
 
 What the later steps need, and so has to come back:
 

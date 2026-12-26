@@ -143,7 +143,7 @@ def test_the_real_registry_and_approvals_name_eight_astra_runs_and_approve_them(
     # One run is gpt-6.2-astra's, every other one Sol's.
     assert {name for name, run in controls.RUNS.items() if name not in astra and run.model != controls.SOL_MODEL} == {
         "exp060_a62_head45"}
-    assert len(sol_batch_grading.APPROVALS) == 26
+    assert len(sol_batch_grading.APPROVALS) == 27
     # Besides the second-judge repeats of exp048 and exp049 (graded by gpt-6.3-astra, solving nothing),
     # "astra" appears only in the eight Astra twins and in gpt-6.2-astra's, each carrying its run's ceiling.
     repeats = [approval for approval in sol_batch_grading.APPROVALS

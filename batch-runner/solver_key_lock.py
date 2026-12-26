@@ -98,8 +98,10 @@ ONLY_AT_THE_START = ("batch-runner/workspace/step0_needs_files_manifest.json",)
 #: Closed although a pattern above would leave them open. The judge's own
 #: modules are here because no solve imports them and some quote checklist items.
 #: ``media_types.py`` serves the judge alone, and a comment in it does the same.
+#: ``answer_key_card_notes.py`` belongs to a workflow of its own.
 CLOSED_IN_CHECKOUT = (
     *ONLY_AT_THE_START,
+    "batch-runner/answer_key_card_notes.py",
     "batch-runner/step8_grade.py",
     "batch-runner/step9_merge_shards.py",
     "batch-runner/core/deliverable_selector.py",

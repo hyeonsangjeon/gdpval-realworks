@@ -33,7 +33,9 @@ front of three tasks' prompts (:data:`LISTENING_NOTES`). gpt-6.2-astra's first
 run, exp060_a62_head45 (approved 2026-12-22), solves the 45 tasks of exp048 and
 exp050. The Astra 220's one retry round, exp056_astra_retry, was registered on
 2026-12-24 under the completion's approval: the twelve tasks of exp048, exp050,
-exp052 and exp053 that ended on a fault of Azure's.
+exp052 and exp053 that ended on a fault of Azure's. exp063_sol_marked6, registered
+on 2026-12-27, solves the six tasks of docs/astra-preregistration-amendment-17.md
+once more on gpt-5.6-sol with exp051's setup.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -1114,6 +1116,41 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA_LIST_20261216,
         model=ASTRA_MODEL,
+    ),
+    # Six tasks once more on gpt-5.6-sol with exp051's setup and judge, in the
+    # base corpus order: one solve and one grade each
+    # (docs/astra-preregistration-amendment-17.md). Nothing here stops a second
+    # dispatch, and it would start from 0. Whoever sends the run checks that it
+    # has not been sent before.
+    #
+    # Solve, from this model's earlier bookings of the same six tasks. Three are
+    # on this basis: 5.46593523 + 4.64807616 (exp051) + 3.46603719 (exp041) =
+    # 13.58. Three are exp037's on list_long_context: 10.3719745 + 23.7099525 +
+    # 37.118473 = 71.20. The ten exp037 tasks whose tokens its report holds
+    # booked 52.53 there and book 19.66 here, so the three come to 26.65.
+    # Together 40.23. In the dearest case, all output (45 / 21), the three book
+    # 33.23 and all six 46.81. The ask to the owner names 110 solve. That is
+    # 2.30 under 40.23 x 1.3 + 30 attempt reserve + 30 for one attempt without
+    # reported usage (exp058's rule) = 112.30, and it holds: with one such
+    # attempt even the dearest case books 76.81. Grading: exp051's grade, 64.86
+    # for the 1,140 rubric items it judged, x 360 / 1,140 x 1.3 + the 2.00
+    # narrative = 28.63, so 30. USD 140 = 110 solve + 30 grading, and attempts
+    # start while booked solve spend <= 80. The solve never runs beside a grade:
+    # it shares the judge's deployment.
+    SolRun(
+        experiment_id="exp063_sol_marked6",
+        grading_config_name="exp063_v2_sol_max",
+        task_count=6,
+        ordered_task_ids_sha256="18b2c4b62edeec0db0179ec5797626f25e0633ff0d69ec666963ee7a9e8347f6",
+        # Single quotes: the owner's words go in with double ones.
+        approval=('owner 2026-12-27 ("보내", 02:10 KST, 2026-12-26 17:10 UTC): the six tasks of amendment 17'
+                  ' once more on gpt-5.6-sol, USD 140 = 110 solve + 30 grading'),
+        ceiling_usd=Decimal("140"),
+        grading_reserve_usd=Decimal("30"),
+        attempt_reserve_usd=Decimal("30"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_TENANT_20261126,
+        catalog=CATALOG_SOL_SINGLE_SLUG,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file

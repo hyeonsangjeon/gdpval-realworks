@@ -13,6 +13,9 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-27: the lock on the answer key closes one more file while a model works (`batch-runner/solver_key_lock.py`):
+  `batch-runner/answer_key_card_notes.py`. No solve uses it, and it names the tasks whose answers held content of the
+  key.
 - 2026-12-25: by a mistake in our own setup the models could read the answer key while they worked, and our pages and
   records now say so (`batch-runner/docs/run_records/answer_key_on_runner_20261225.md`). We had left the checklists and
   our judge's quotes from the official answers on the same machine, and the setting that we used let the models'
@@ -196,6 +199,24 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-27: the six marked tasks once more, registered (`docs/astra-preregistration-amendment-17.md`).
+  `exp063_sol_marked6` solves the six tasks whose published answers hold content of the answer key once more on
+  gpt-5.6-sol, with exp051's setup and judge. It is the first run registered since the key was put out of the models'
+  reach. Each task is solved once and graded once, and every result is published. The amendment fixes before the run how
+  the new scores are read: beside the published figures and never in their place, without a threshold, and what happens
+  to a score that is missing, rests on a part of the checklist or belongs to an answer that is marked too. The new
+  answers are searched for content of the key before the grade is sent. How often the model's commands named our data
+  folder or the repository's history is published as well. The ceiling is USD 140 = 110 solve + 30 grading, and about 63
+  is expected. The owner's answer stands in section 8 of the amendment. `test_sol_marked_registration.py` works the
+  tasks, the marked scores and the money out again from the committed files. No published figure changes.
+- 2026-12-27: `scripts/marked_tasks_readout.py` reads the grade of `exp063_sol_marked6` as section 5 of that amendment
+  says. It prints the six new scores beside the seven marked ones, and the table of section 6 of the record of 25
+  December with one more column: every figure as published, without the marked tasks, and with the new scores. Beside
+  each of the scores it gives the points that it rests on and the files that our grader kept from the judge, and with a
+  missing score whose loss it is. `--marked` names new answers that hold content of the key, and gives the readings
+  without them too. Its tests give it the marked scores as if they were new, and it returns every published figure.
+  Without the marked tasks it returns the figures of the record. It goes on `main` before the run is sent, and refuses
+  until there is exactly one final grade.
 - 2026-12-26: the readout of the three audio runs exp054, exp057 and exp058
   (`batch-runner/docs/run_records/audio_runs_readout_20261226.md`). No effect of the saved listening notes shows on
   either model: the largest difference is 6.86 points, and the line set before the grades was more than 10. ff85ee58
