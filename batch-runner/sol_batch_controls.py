@@ -1120,23 +1120,26 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # Six tasks once more on gpt-5.6-sol with exp051's setup and judge, in the
     # base corpus order: one solve and one grade each
     # (docs/astra-preregistration-amendment-17.md). Nothing here stops a second
-    # dispatch, and it would start from 0. Whoever sends the run checks that it
-    # has not been sent before.
+    # dispatch, and until the first has published its answers it would start from
+    # 0. Whoever sends the run checks that no earlier one has sent a paid request.
     #
-    # Solve, from this model's earlier bookings of the same six tasks. Three are
-    # on this basis: 5.46593523 + 4.64807616 (exp051) + 3.46603719 (exp041) =
-    # 13.58. Three are exp037's on list_long_context: 10.3719745 + 23.7099525 +
-    # 37.118473 = 71.20. The ten exp037 tasks whose tokens its report holds
-    # booked 52.53 there and book 19.66 here, so the three come to 26.65.
-    # Together 40.23. In the dearest case, all output (45 / 21), the three book
-    # 33.23 and all six 46.81. The ask to the owner names 110 solve. That is
-    # 2.30 under 40.23 x 1.3 + 30 attempt reserve + 30 for one attempt without
-    # reported usage (exp058's rule) = 112.30, and it holds: with one such
-    # attempt even the dearest case books 76.81. Grading: exp051's grade, 64.86
-    # for the 1,140 rubric items it judged, x 360 / 1,140 x 1.3 + the 2.00
-    # narrative = 28.63, so 30. USD 140 = 110 solve + 30 grading, and attempts
-    # start while booked solve spend <= 80. The solve never runs beside a grade:
-    # it shares the judge's deployment.
+    # Solve, from this model's earlier bookings of the same six tasks (section 8
+    # of the amendment). Three are on this basis: 5.46593523 + 4.64807616
+    # (exp051) + 3.46603719 (exp041) = 13.58. Three are exp037's on
+    # list_long_context. One of them, 10.3719745, comes to 3.88 here: the ten
+    # exp037 tasks whose tokens its report holds booked 52.53 there and book
+    # 19.66 here. The other two, 23.7099525 + 37.118473, stay as they are: their
+    # requests held 190,172 to 276,559 input tokens (exp037's job log), and
+    # above 187,594 this basis books the list_long_context amount. Together
+    # 78.29, or 55.90 to 63.57 if the last task needs one attempt instead of
+    # two. The 110 solve of the ask is under the usual sum, 78.29 x 1.3 + 30
+    # attempt reserve + 30 for one attempt without reported usage (exp058's
+    # rule) = 161.78. 41.17 is booked before the last task, so it starts with
+    # one such attempt (71.17) and not with two (101.17). Grading: exp051's
+    # grade, 64.86 for the 1,140 rubric items of its tasks with a score, x 360 /
+    # 1,140 x 1.3 + the 2.00 narrative = 28.63, so 30. USD 140 = 110 solve + 30
+    # grading, and attempts start while booked solve spend <= 80. The solve
+    # never runs beside a grade: it shares the judge's deployment.
     SolRun(
         experiment_id="exp063_sol_marked6",
         grading_config_name="exp063_v2_sol_max",

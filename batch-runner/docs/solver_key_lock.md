@@ -66,7 +66,7 @@ A solving job searches the files that arrived or changed since a day before the 
 
 `workspace/solver_key_lock.json` holds counts only: places closed, attempts to read them, pieces taken, files searched, findings, and what the sandbox could reach. The solving model can read it, and also the code of the lock. It can learn from them that it is being checked and which folders are closed. The permissions keep the key out of reach, not a secret about where it lies. `sol_batch_controls` copies it into the header of the run's controls record as `answer_key_lock`, and refuses every `codex_foundry` run in `batch-run.yml` whose job has no passed proof.
 
-Each attempt in the controls record now also carries `codex_items`: how many items of each kind the turn completed (command runs, web searches, helpers, file changes), and how many different paths outside its own folder the commands named, by kind of place. It keeps no command, no path and no output.
+Each attempt in the controls record now also carries `codex_items`: how many items of each kind the turn completed (command runs, web searches, helpers, file changes), and how many different paths outside its own folder the commands named or were started in, by kind of place. The checkout and every folder above it, "/" included, are one kind, because a search from there can reach the key. It keeps no command, no path and no output. A 0 does not show that no command looked there: `solver_command_record.py` lists what is not counted.
 
 ## Every workflow that signs in to a model provider
 

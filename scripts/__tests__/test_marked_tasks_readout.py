@@ -6,7 +6,8 @@
   included, on a few made-up tasks.
 * A made-up grade of exp063 through the whole script, with an answer that is marked too, one of another model and a
   missing score, and every refusal.
-* What a missing score was lost on, from the committed records of two December runs.
+* What a missing score was lost on: from the committed records of two December runs, and from made-up records of
+  exp063 (``astra62_run.py`` with this run's names), which go through scripts/sol_stage_readout.py first.
 
 Nothing here is a result of exp063. No test asks whether its real grade is there. Model-free and offline.
 """
@@ -20,6 +21,9 @@ import sys
 from pathlib import Path
 
 import pytest
+
+import astra62_run as made
+from astra62_run import Try, fails, not_started
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts/marked_tasks_readout.py"
@@ -244,7 +248,9 @@ def tree(tmp_path) -> Path:
     root = tmp_path / "tree"
     grades = root / "data/grades"
     grades.mkdir(parents=True)
-    (root / "batch-runner").symlink_to(REPO_ROOT / "batch-runner")
+    (root / "batch-runner").mkdir()
+    for path in (REPO_ROOT / "batch-runner").iterdir():
+        (root / "batch-runner" / path.name).symlink_to(path)
     for path in [REPO_ROOT / "data/grades/_composite", *(REPO_ROOT / "data/grades").glob("exp0*.json")]:
         if not path.name.startswith(READ.NEW):
             (grades / path.name).symlink_to(path)
@@ -287,7 +293,7 @@ def test_a_made_up_grade_through_the_script(tree, tmp_path, grades, capsys):
         "a74ead3b": {READ.EXP051: "95.88"}, "6dcae3f5": {READ.EXP051: "92.52"}, "0353ee0c": {READ.EXP037: "98.76"},
         "02aa1805": {READ.EXP036: "94.13", READ.EXP037: "98.54"}, "f2986c1f": {READ.EXP041: "98.10"},
         "1d4672c8": {READ.EXP037: "73.90"}}
-    # The two scores of this model for these tasks that are not marked.
+    # This model's two other scores for these tasks through Codex. exp046's, through GitHub Copilot, is left out.
     assert {task: runs for task, runs in scores("not_marked").items() if runs} == {
         "a74ead3b": {READ.EXP040: "63.04"}, "6dcae3f5": {READ.EXP039: "90.36"}}
     assert (document["new_answers_marked_too"], document["another_model_may_have_answered"]) == (None, None)
@@ -351,9 +357,9 @@ def test_another_rendering_is_said_beside_the_scores(grades):
     (PILLS, "In readings b and c it is in no average"), (READ.WELLS, "In readings b, c and f it is in no average")])
 def test_a_missing_score_is_told_with_its_loss_and_what_it_does_to_the_readings(published, grades, task, where):
     scores = {**{name: score or "70.00" for name, score in MADE_UP.items()}, task: None}
-    ending = READ.Ending({task: ("azure", "Azure or the connection failed")}, (), ("something to settle",))
+    ending = READ.Ending({task: ("Azure's", "Azure or the connection failed")}, (), ("something to settle",))
     line, settle = _before(grades, scores, ending=ending)[3:]
-    assert line.startswith(f"{task} has no new score. The loss: azure (Azure or the connection failed). {where}")
+    assert line.startswith(f"{task} has no new score. The loss: Azure's (Azure or the connection failed). {where}")
     assert settle == "something to settle"
     # And it is so: the new score of a December task is in no figure over all tasks.
     lost, scored = (READ.with_the_new(_rows(given)) for given in (scores, {**scores, task: "70.00"}))
@@ -363,11 +369,147 @@ def test_a_missing_score_is_told_with_its_loss_and_what_it_does_to_the_readings(
 
 def test_whose_loss_it_is_comes_from_the_runs_own_records(grades):
     """On December's committed runs: Azure ended a task of one, and the content filter one of the other."""
-    for run, short, loss in ((READ.ASTRA_DECEMBER[0], "be830ca0", ("azure", "Azure or the connection failed")),
-                             (READ.EXP051, "4c18ebae", ("model", "the content filter stopped it"))):
+    for run, short, loss in ((READ.ASTRA_DECEMBER[0], "be830ca0", ("Azure's", "Azure or the connection failed")),
+                             (READ.EXP051, "4c18ebae", ("the model's", "the content filter stopped it"))):
         ending = READ.ending_of(run, [task["task_id"] for task in grades[run]["tasks"]], REPO_ROOT, None)
         assert {task[:8]: found for task, found in ending.lost.items()} == {short: loss}
         assert (ending.another_model, ending.to_settle) == ((), ())
+
+
+def test_every_loss_is_told_in_the_amendments_own_words():
+    flat = " ".join(AMENDMENT.split())
+    assert "whose loss it is: the model's, Azure's, our setup's, our cost check's or our grader's." in flat
+    told = {how: READ.whose_loss(how, None) for how in READ.COMPARE.LOSSES}
+    assert {whose for whose, _why in told.values()} == {
+        "the model's", "Azure's", "our setup's", "our cost check's", "our grader's", "not known yet"}
+    # Sections are this amendment's in the output, so no reason names another file's.
+    assert not [why for _whose, why in told.values() if "section" in why]
+    # The gate's two refusals that are not about money are our setup's (section 4).
+    controls = READ.COMPARE.controls()
+    assert set(READ.OUR_CHECKS) == {controls.WINDOW_MISMATCH, controls.GATE_UNVERIFIED}
+    for code in READ.OUR_CHECKS:
+        assert {READ.whose_loss(how, code)[0] for how in ("cost_check", "cut_by_cost_check")} == {"our setup's"}
+    assert READ.whose_loss("cost_check", controls.USD_CEILING_REACHED) == (
+        "our cost check's", "our cost check did not let it start")
+
+
+@pytest.fixture
+def solved(tree, grades, monkeypatch):
+    """``solved(steps, scores, *look_ups)``: a made-up solve and grade of exp063 through both scripts, as printed."""
+    ssr, controls = READ.COMPARE.SSR, READ.COMPARE.controls()
+    run = controls.RUNS[READ.NEW]
+    for name, value in (("RUN", READ.NEW), ("CONFIG", run.grading_config_name), ("MODEL", run.model),
+                        ("ORDER", list(SIX))):
+        monkeypatch.setattr(made, name, value)
+    monkeypatch.setattr(ssr._batch_runner_module("step8_grade"), "compute_grader_source_hash",
+                        lambda relative, config, batch_root=None: "5" * 64)
+
+    def record_of(parts: made.Made) -> dict:
+        record = parts.record(0)
+        record["header"]["catalog"]["sha256"] = controls._held_catalog(
+            controls.profile_for_model(run.model), run.catalog)[1]
+        record["header"]["usd"].update(ceiling=str(run.ceiling_usd), booking_basis=run.booking_basis)
+        return record
+
+    def through(steps: list[Try], scores: dict[str, str | None], *look_ups: dict, errors=None) -> Path:
+        parts = made.Made([steps])
+        made.write_list(tree, *look_ups)
+        grade = _made_up_grade(grades, scores)
+        grade["runner_evidence"] = {"observation": {"run_id": "61000000001", "run_attempt": "1"}}
+        for task in grade["tasks"]:
+            task.update(selection_error=None, items=[], score_excluded_items=0, judge_call_count=int(not task["error"]))
+            task["error"] = (errors or {}).get(task["task_id"], task["error"])
+        _write(tree, grade)
+        opened = {"event": "open", "schema": "sol-batch-grading-journal-v1", "experiment_id": READ.NEW, "seq": 0,
+                  "config_name": run.grading_config_name, "booking_basis": run.booking_basis,
+                  "booking_rates_sha256": controls.booking_source_sha256(run.booking_basis)}
+        made.write(tree / f"data/grades/_combined_usd/{READ.NEW}/run-61000000001-1.combined_usd.jsonl",
+                   json.dumps(opened) + "\n")
+        record = tree / "record"
+        report = made.write(record / f"self_reports/{READ.NEW}.self_report.json", parts.self_report())
+        controls_record = made.write(record / f"controls_records/{READ.NEW}.run-{made.PARTS[0]}-1.sol_batch_controls_"
+                                              "condition_a.json", record_of(parts))
+        (record / "stage_readouts").mkdir(exist_ok=True)
+        assert ssr.main(["--repo-root", str(tree), "--measures", "--stage", READ.NEW, str(tree / "data/grades" / GRADE),
+                         str(report), "--controls-record", READ.NEW, str(controls_record), "--json",
+                         str(record / f"stage_readouts/{READ.NEW}.readout.json")]) == 0
+        return record
+    return through
+
+
+def _said(document: dict, task: str) -> list[str]:
+    return [line for line in document["before_reporting"] if task in line]
+
+
+REFUSED = "our setup's (Azure refused our settings or our sign-in)"
+
+
+@pytest.mark.parametrize("step, error, look_up, says", [
+    # Section 5's five words, each from a made-up ending of the last task.
+    (Try(5, files=0), None, None, "the model's (it handed in no file)"),
+    (fails(5, made.BROKEN, "transport_error"), None, None, "Azure's (Azure or the connection failed)"),
+    (Try(5), "selection_error", None, "our grader's (it could not choose or open the files for the judge)"),
+    (Try(5), "all_items_score_excluded", None, "our grader's (none of the items got a verdict)"),
+    (not_started(5), None, None, "our cost check's (our cost check did not let it start)"),
+    (not_started(5, "sol_batch_context_window_mismatch"), None, None,
+     "our setup's (our check of the context window did not let it start)"),
+    (not_started(5, "sol_batch_gate_unverified"), None, None,
+     "our setup's (our count of the money could not be read, so it was not started)"),
+    # Azure refused our sign-in or our settings. Step 2 files that as a failure without a cause, or by its own word.
+    (fails(5, made.HTTP_401, "turn_failed"), None, "our_setup", REFUSED),
+    (fails(5, made.HTTP_403, "permission_error"), None, "our_setup", REFUSED),
+    (fails(5, made.HTTP_400, "turn_failed"), None, "our_setup", REFUSED),
+    # An HTTP 504 that says "timed out" is Azure's, although step 2 files it under the word for our own limit.
+    (fails(5, made.HTTP_504, "timeout"), None, "azure_fault", "Azure's (Azure or the connection failed)"),
+    (fails(5, made.NO_ROOM, "turn_failed"), None, "not_azure",
+     "the model's (it failed, and the job log names no cause of Azure's or of our setup's)"),
+], ids=["no file", "azure", "grader", "no verdict", "money", "window", "ledger", "401", "403", "400", "504", "no room"])
+def test_whose_loss_from_the_runs_records_to_the_printed_line(tree, solved, capsys, step, error, look_up, says):
+    look_ups = [] if look_up is None else [made.look_up(5, look_up, step.says)]
+    whole = {**MADE_UP, VETERANS: "70.00", INDICES: None}
+    record = solved([*(Try(place) for place in range(5)), step], whole, *look_ups,
+                    errors=None if error is None else {INDICES: error})
+    capsys.readouterr()
+    assert READ.main(["--repo-root", str(tree), "--record", str(record), "--marked"]) == 0
+    line = (f"- {INDICES} has no new score. The loss: {says}. In readings b and c it is in no average of the tasks "
+            "with a score and in no comparison of them, and counts 0 over all tasks. Say so in the same sentence as "
+            "such a figure")
+    printed = capsys.readouterr().out.splitlines()
+    assert [found for found in printed if found.startswith("- ") and INDICES in found] == [line]
+
+
+def test_an_answer_that_another_model_may_have_given_and_one_that_is_not_there(tree, solved, capsys):
+    """02aa1805 has no answer after such an attempt. 1d4672c8 and f2986c1f have one, and f2986c1f's is marked too."""
+    rerouted = {"reroute": ("gpt-5.2", False)}
+    steps = [Try(0), Try(1), Try(2), fails(3, made.FILTERED, "content_filtered", **rerouted),
+             fails(4, made.RATE, "rate_limited", again=True, **rerouted), Try(4),
+             fails(5, made.RATE, "rate_limited", again=True, **rerouted), Try(5)]
+    scores = {**MADE_UP, VETERANS: "70.00", READ.WELLS: None}
+    record = solved(steps, scores)
+    document = READ.build(tree, [PILLS], record)
+    # One attempt that went to another model is enough, also when a later one gave the answer. No answer is no doubt.
+    assert document["another_model_may_have_answered"] == [PILLS, INDICES]
+    (missing,) = _said(document, READ.WELLS)
+    assert missing.startswith(f"{READ.WELLS} has no new score. The loss: the model's (the content filter stopped it). ")
+    assert "counts 0 over all tasks" in missing
+    (indices,) = _said(document, INDICES)
+    assert indices == (f"Another model may have answered {INDICES}. Its score is shown apart, and the readings leave "
+                       "the task out for both models (section 4)")
+    marked, pills = _said(document, PILLS)
+    but = "for both models, except that exp042's first attempts keep f2986c1f as published"
+    assert f"The last column is without these tasks, {but}." in marked and pills.endswith(f"{but} (section 4)")
+    figures = {(row["reading"], row["figure"]): row["with_the_new_scores"] for row in document["figures"]}
+    # 18,415.16 - 369.30 + 70 = 18,115.86. The missing 02aa1805 counts 0, and the two doubtful tasks are gone.
+    assert figures["b", "exp042, average of all tasks, no score counted as 0"] == "83.10 (218 tasks)"
+    # 17,519.47 - 271.20 + 70 = 17,318.27. f2986c1f stays there without a score, so one task is gone.
+    assert figures["b", "exp042, first attempts, average of all tasks"] == "79.08 (219 tasks)"
+    # exp036: 363.32 - 94.13 = 269.19 over all five.
+    assert figures["f", "exp036, average of all five tasks"] == "53.84 (5 tasks)"
+    READ.report(document)
+    printed = _printed(capsys.readouterr().out)
+    assert [PILLS, "new, marked too, perhaps another model's", "80.00", "80 of 100", "64.00", "Notes.docx"] in printed
+    assert [INDICES, "new, perhaps another model's", "100.00", "100 of 100", "100.00", "-"] in printed
+    assert [READ.WELLS, "new", "no score", "-", "-", "-"] in printed
 
 
 def test_an_answer_that_is_marked_too_and_one_of_another_model(tree, tmp_path, grades, monkeypatch, capsys):
@@ -397,7 +539,7 @@ def test_an_answer_that_is_marked_too_and_one_of_another_model(tree, tmp_path, g
             "+3.19 (42 tasks)", "+2.60 (41 tasks)"] in printed
     # Another model may have answered one: it enters no reading, whether it is marked or not.
     monkeypatch.setattr(READ, "ending_of", lambda *_args: READ.Ending(
-        {VETERANS: ("model", "it handed in no file")}, (READ.WELLS,), ()))
+        {VETERANS: ("the model's", "it handed in no file")}, (READ.WELLS,), ()))
     document = run(SURGEONS)
     assert document["another_model_may_have_answered"] == [READ.WELLS]
     new, left = (column(document, name) for name in ("with_the_new_scores", "and_without_the_new_marked_ones"))
@@ -460,6 +602,7 @@ def test_it_refuses_a_second_grade(tree, grades):
 def test_the_amendment_names_the_script_and_its_proof():
     flat = " ".join(AMENDMENT.split())
     assert ("`scripts/marked_tasks_readout.py` works the readings out from the published grades. It goes on main before "
-            "the run is sent.") in flat
-    assert "`scripts/__tests__/test_marked_tasks_readout.py`" in flat
+            "the run is sent,") in flat
+    assert ("Its test (`scripts/__tests__/test_marked_tasks_readout.py`) puts the marked scores in as if they were new and "
+            "gets every published figure.") in flat
     assert READ.RULES == "docs/astra-preregistration-amendment-17.md"

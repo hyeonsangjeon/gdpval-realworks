@@ -134,7 +134,8 @@ is a request to Azure that timed out before the run's own limit
 the measures. A timeout is never Azure's by its category alone.
 
 docs/astra62-preregistration.md section 5 goes by what the log says, whatever
-word step 2 filed the failure under. So for a gpt-6.2-astra run, and for no
+word step 2 filed the failure under. So for a gpt-6.2-astra run, for
+exp063_sol_marked6 (docs/astra-preregistration-amendment-17.md) and for no
 other, ``azure_fault`` also fits a row filed as ``timeout`` or
 ``permission_error``: an HTTP 504 whose text says "timed out" is one. And
 ``our_setup`` is Azure refusing our settings or our sign-in: HTTP 400, 401,
@@ -207,6 +208,9 @@ AZURE_TIMEOUTS = ("the Codex turn failed: request timed out", "the Codex turn fa
 SETUP_REFUSALS = re.compile(r"the Codex turn failed: (?:unexpected status (?:400|401|403|404)\b|\{\s*\"error\"\s*:)")
 NOT_THE_SETUP = re.compile(r"context_length_exceeded|context window|content_filter|content management policy"
                            r"|invalid_prompt|usage polic(?:y|ies)", re.IGNORECASE)
+#: The run of another model that takes docs/astra62-preregistration.md's rules for a lost task
+#: (docs/astra-preregistration-amendment-17.md, section 5).
+ALSO_BY_THE_LOG = frozenset({"exp063_sol_marked6"})
 DOCUMENT_EXTENSIONS = frozenset({".pdf", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".csv", ".md", ".txt",
                                  ".html", ".htm", ".json", ".eml", ".msg", ".zip"})
 EMAIL_EXTENSIONS = frozenset({".eml", ".msg"})
@@ -511,15 +515,16 @@ def check_entry(entry: dict[str, str], where: str) -> None:
         if not SETUP_REFUSALS.search(line) or NOT_THE_SETUP.search(line):
             raise SystemExit(f"{where}: its log line does not show that Azure refused our settings or our sign-in "
                              "(HTTP 400, 401, 403 or 404)")
-        if not _is_astra62(stage):
+        if not _goes_by_the_log(stage):
             raise SystemExit(f"{where}: {OUR_SETUP} is docs/astra62-preregistration.md's rule for "
                              f"gpt-6.2-astra, and {stage} is not a run of it")
 
 
-def _is_astra62(experiment_id: str) -> bool:
+def _goes_by_the_log(experiment_id: str) -> bool:
     """Whether docs/astra62-preregistration.md's rules for a lost task hold for this run."""
     controls = _batch_runner_module("sol_batch_controls")
-    return getattr(controls.registered_run(experiment_id), "model", None) == controls.ASTRA62_MODEL
+    return (experiment_id in ALSO_BY_THE_LOG
+            or getattr(controls.registered_run(experiment_id), "model", None) == controls.ASTRA62_MODEL)
 
 
 def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | None, own_limit: int) -> None:
@@ -534,7 +539,7 @@ def _check_lost_task(entry: dict[str, str], solved: dict | None, cause: str | No
         # The shared table's last word covers two kinds of failure as well as an answer without files.
         row = {"permission_error": "permission_error", None: "no_category"}.get(observability.get("error_category"),
                                                                                  cause)
-    by_the_log = ("turn_timeout", "permission_error") if _is_astra62(entry["experiment_id"]) else ()
+    by_the_log = ("turn_timeout", "permission_error") if _goes_by_the_log(entry["experiment_id"]) else ()
     fits = {AZURE_FAULT: ("unclassified_failure", *by_the_log), OUR_SETUP: ("unclassified_failure", *by_the_log),
             # It moves no loss, so it may name every failure that only the log explains, whatever the run.
             NOT_AZURE: ("turn_timeout", "unclassified_failure", "permission_error", "no_category"),

@@ -10,10 +10,10 @@ its grade is in ``data/grades/``:
 
 It prints two tables, and with ``--json`` writes them as JSON:
 
-* reading a: the six new scores beside the seven marked ones and this model's two
-  scores for these tasks that are not marked. Beside each stand the points that
-  got a verdict, the score with the other items as 0, and the files that our
-  grader kept from the judge;
+* reading a: the six new scores beside the seven marked ones and the two other
+  scores that this model got for these tasks through Codex with our setting.
+  Beside each stand the points that got a verdict, the score with the other items
+  as 0, and the files that our grader kept from the judge;
 * readings b to f: the table of section 6 of the record
   (batch-runner/docs/run_records/answer_key_on_runner_20261225.md), as published
   and without the marked tasks, with one more column. There a new score stands
@@ -28,8 +28,8 @@ their published order.
 and its pair leaves the comparisons. Over all tasks it counts 0. The grade does
 not say why a score is missing. scripts/compare_runs.py works out whose loss it
 is, from the readout that scripts/sol_stage_readout.py writes and the run's own
-records. They are looked for in ``--record`` and then in the committed run
-records, as compare_runs.py does.
+records, and this script says it in the words of section 5. The records are looked
+for in ``--record`` and then in the committed run records, as compare_runs.py does.
 
 **A new answer that is marked too.** ``--marked`` names the tasks whose new
 answers were found to hold content of the key, and stands alone when there is
@@ -37,11 +37,15 @@ none. Their scores stay in every reading, and one more column gives the readings
 without these tasks, for both models.
 
 **An answer that another model may have given** is shown in reading a and enters
-no other: its task is left out for both models. Only the run's own records say so.
+no other: its task is left out for both models. Only the run's own records say so,
+and one attempt that was handed to another model is enough, whichever attempt gave
+the answer. Without a score there is nothing to leave out, so the task counts 0
+over all tasks as above, and only that is said.
 
 **f2986c1f in exp042's first attempts.** Azure refused that attempt, so there is
 no marked score to replace. The task stays without a score, and counts 0 over all
-tasks. The column without the marked tasks leaves it out, as the record does.
+tasks, whatever becomes of the new answer. The column without the marked tasks
+leaves it out, as the record does.
 
 It refuses a run without exactly one final grade of its registered tasks, in
 order, by gpt-5.6-sol at max under its own config, and grades that were made with
@@ -93,13 +97,14 @@ ASTRA62 = "exp060_a62_head45"
 #: exp036's first grade, made before a fault of our file picker was repaired. The record of 9 November replaced it.
 REPLACED_GRADE = "src_814d56797e9fc3dc"
 
-WELLS = "02aa1805-c658-4069-8a6a-02dec146063a"
+WELLS, PILLS = "02aa1805-c658-4069-8a6a-02dec146063a", "f2986c1f-2bbf-4b83-bc93-624a9d617f45"
 #: The marked answers that each set of published scores counts: the task, and the run that wrote the answer.
 NOVEMBER = {WELLS: EXP037, "0353ee0c-18b5-4ad3-88e8-e001d223e1d7": EXP037,
-            "1d4672c8-b0a7-488f-905f-9ab4e25a19f7": EXP037, "f2986c1f-2bbf-4b83-bc93-624a9d617f45": EXP041}
+            "1d4672c8-b0a7-488f-905f-9ab4e25a19f7": EXP037, PILLS: EXP041}
 DECEMBER = {"6dcae3f5-bf1c-48e0-8b4b-23e6486a934c": EXP051, "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f": EXP051}
 FIVE_TASKS = {WELLS: EXP036}
-#: The same model's answers to these tasks that are not marked, for reading a.
+#: The same model's answers to these tasks through Codex with our setting that are not marked, for reading a. exp046
+#: has one more, through GitHub Copilot with the web within reach. Amendment 17 leaves it out.
 NOT_MARKED = {"6dcae3f5-bf1c-48e0-8b4b-23e6486a934c": EXP039, "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f": EXP040}
 
 
@@ -303,23 +308,47 @@ EARLIER = (EXP036, EXP037, EXP039, EXP040, EXP041, *SOL_DECEMBER, *ASTRA_DECEMBE
 
 # -- what the grade does not say --------------------------------------------------------------
 
+#: Whose loss it is in the words of section 5, by the words of scripts/compare_runs.py.
+WHOSE = {"model": "the model's", "azure": "Azure's", "setup": "our setup's", "nobody": "our cost check's",
+         "judge": "our grader's", "unknown": "not known yet"}
+#: The endings that scripts/compare_runs.py tells by a section of another file.
+WHY = {"grader": "it could not choose or open the files for the judge",
+       "judge": "none of the items got a verdict",
+       "no_cause": "it failed, and the job log names no cause of Azure's or of our setup's"}
+#: The two refusals before an attempt that are not about money (section 4), by their codes in sol_batch_controls.
+OUR_CHECKS = {
+    "sol_batch_context_window_mismatch": "our check of the context window did not let it start",
+    "sol_batch_gate_unverified": "our count of the money could not be read, so it was not started"}
+
+
+def whose_loss(how: str, category: str | None) -> tuple[str, str]:
+    """(Whose loss, how it was lost) for a key of LOSSES in scripts/compare_runs.py and the ending in the readout."""
+    if category in OUR_CHECKS:
+        return WHOSE["setup"], OUR_CHECKS[category]
+    whose, why = COMPARE.LOSSES[how]
+    return WHOSE[whose], WHY.get(how, why)
+
 
 @dataclass(frozen=True)
 class Ending:
     """What the readout and the run's own records say, by the rules of scripts/compare_runs.py."""
 
     lost: dict[str, tuple[str, str]]         # task without a score -> whose loss, and how it was lost
-    another_model: tuple[str, ...]           # tasks that another model may have answered
+    another_model: tuple[str, ...]           # tasks with a score whose answer another model may have given
     to_settle: tuple[str, ...]               # what compare_runs.py wants settled first
 
 
 def ending_of(run: str, tasks: list[str], repo_root: Path, record: Path | None) -> Ending | None:
     """None while the run's readout is neither in ``record`` nor committed."""
-    if not COMPARE.find_record(f"stage_readouts/{run}.readout.json", repo_root, record):
+    found = COMPARE.find_record(f"stage_readouts/{run}.readout.json", repo_root, record)
+    if not found:
         return None
     side = COMPARE.read_side([run], tasks, repo_root, record)
-    return Ending(lost={task["task_id"]: (task["whose"], task["why"]) for task in COMPARE.describe(side)["lost_tasks"]},
-                  another_model=side.doubtful,
+    ended = {row["task_id"]: row.get("error_category")
+             for row in json.loads(found[0].read_text(encoding="utf-8"))["tasks"]}
+    return Ending(lost={task: whose_loss(row.lost, ended[task]) for task, row in side.tasks.items() if row.lost},
+                  another_model=tuple(task for task, row in side.tasks.items()
+                                      if task in side.doubtful and row.score is not None),
                   # Amendment 17 has its own rule for an answer of another model.
                   to_settle=tuple(COMPARE.before_reporting([replace(side, doubtful=())])))
 
@@ -346,6 +375,11 @@ def without_a_score(task: str) -> str:
             "counts 0 over all tasks. Say so in the same sentence as such a figure")
 
 
+def but_in_the_first_attempts(left_out: Collection[str]) -> str:
+    """The one place where a task that is left out stays: exp042's first attempts have no score of it to replace."""
+    return ", except that exp042's first attempts keep f2986c1f as published" if PILLS in left_out else ""
+
+
 def before_reporting(new: dict[str, Any], grades: dict[str, dict], marked_again: tuple[str, ...] | None,
                      ending: Ending | None) -> list[str]:
     """What amendment 17 wants done or said with the scores."""
@@ -354,7 +388,7 @@ def before_reporting(new: dict[str, Any], grades: dict[str, dict], marked_again:
                  "found, and stands alone if nothing was"]
     elif marked_again:
         found = [f"The new answers to {', '.join(marked_again)} are marked too (section 6). The last column is without "
-                 "these tasks, for both models. Both columns are reported"]
+                 f"these tasks, for both models{but_in_the_first_attempts(marked_again)}. Both columns are reported"]
     else:
         found = ["No new answer is marked (section 6). That does not prove that the earlier answers had read our files"]
     found += [
@@ -371,7 +405,8 @@ def before_reporting(new: dict[str, Any], grades: dict[str, dict], marked_again:
             found.append(f"{task} has no new score. The loss: {whose} ({why}). {without_a_score(task)}")
     if ending:
         found += [f"Another model may have answered {task}. Its score is shown apart, and the readings leave the task "
-                  "out for both models (section 4)" for task in ending.another_model]
+                  f"out for both models{but_in_the_first_attempts([task])} (section 4)"
+                  for task in ending.another_model]
         found += ending.to_settle
     if len(renderers := {json.dumps(grade["renderer_fingerprint"], sort_keys=True) for grade in grades.values()}) > 1:
         found.append("The runs' files were rendered by different versions, which is to be said beside the scores: "
@@ -406,8 +441,9 @@ def build(repo_root: Path, marked_again: list[str] | None = None, record: Path |
 
 def report(document: dict[str, Any]) -> None:
     print(f"{document['new_grade']['file']}\nread by {document['rules']}")
-    said = {**dict.fromkeys(document["new_answers_marked_too"] or [], "new, marked too"),
-            **dict.fromkeys(document["another_model_may_have_answered"] or [], "new, perhaps another model's")}
+    marked, doubtful = (document[name] or [] for name in ("new_answers_marked_too", "another_model_may_have_answered"))
+    said = {task: "new" + ", marked too" * (task in marked) + ", perhaps another model's" * (task in doubtful)
+            for task in (entry["task_id"] for entry in document["tasks"])}
 
     def shown(task: str, what: str, one: dict[str, Any]) -> dict[str, str]:
         return {"task": task, "answer": what, "score": one["score"] or "no score",
@@ -417,7 +453,7 @@ def report(document: dict[str, Any]) -> None:
 
     P2._print_table("a. The six new scores beside the seven marked ones", [
         row for task in document["tasks"] for row in (
-            shown(task["task_id"], said.get(task["task_id"], "new"), task["new"]),
+            shown(task["task_id"], said[task["task_id"]], task["new"]),
             *(shown(task["task_id"], f"{COMPOSE._short(run)}, {kind.replace('_', ' ')}", one)
               for kind in ("marked", "not_marked") for run, one in task[kind].items()))],
         ["task", "answer", "score", "points with a verdict", "other items as 0", "kept from the judge"])

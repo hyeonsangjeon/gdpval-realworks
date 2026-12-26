@@ -34,20 +34,24 @@
 # -----
 #
 # Amendment 17, section 8, on tenant_observed_20261126: USD 140 = 110 solve + 30
-# grading. The solve should book about 40.23, from the same tasks' earlier
-# bookings, and 46.81 in the dearest case. The attempt reserve is Sol's usual
-# 30, so attempts start while booked solve spend <= 80. An attempt that reports
-# no usage books the whole 30: the line has room for one, a second one can close
-# it before the last two tasks, and a third one stops every task that has not
-# started. The solve never runs beside a grade: it shares the judge's deployment.
+# grading. The solve should book up to 78.29, from the same tasks' earlier
+# bookings. 60.83 of it is two tasks whose requests are too large for this
+# basis's cheaper rates, and one of them needed two attempts. The attempt
+# reserve is Sol's usual 30, so attempts start while booked solve spend <= 80.
+# An attempt that reports no usage books the whole 30: the line has room for
+# one, with two the last task gets no answer, and a third one stops every task
+# that has not started. The solve never runs beside a grade: it shares the
+# judge's deployment.
 #
 # The wall clock and the relay legs
 # ---------------------------------
 #
-# The same six tasks took 90 minutes in their earlier solves: one leg of 170.
-# If every task ran to the 30-minute limit it would be 180 minutes, two legs.
-# relay_max_runs 10 allows eleven, as in exp051. Grading: 360 checklist items at
-# exp051's 16.0 s per item are 1.6 hours, one chunk.
+# The same six tasks took about 105 minutes in their earlier solves, with one
+# attempt that Azure refused midway. Step 2 starts no new task after 170 minutes
+# (wall_timeout), so one leg is expected. If every task ran to the 30-minute limit
+# the sixth would start after 150, in the first leg too. relay_max_runs 10 allows
+# eleven legs, as in exp051. Grading: 360 checklist items at exp051's 16.0 s per
+# item are 1.6 hours, one chunk.
 
 experiment:
   id: "exp063_sol_marked6"

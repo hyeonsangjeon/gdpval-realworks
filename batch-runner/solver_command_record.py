@@ -7,10 +7,33 @@ answered from a record. This one keeps two small tables per attempt:
 ``items``          how many items of each kind the turn completed: command runs,
                    file changes, web searches, helpers, messages.
 ``paths_outside``  how many different paths outside the task's own folder the
-                   commands named, by the kind of place they point to.
+                   commands named or were started in, by the kind of place.
+
+These kinds hold the answer key or pieces of it, or lie on the way to it:
+
+``checkout_data``        our data folder, with the grades and the checklists;
+``checkout_history``     the history of the repository;
+``caches``               the folder for downloads, with copies of the table
+                         that holds all checklists, and other downloads;
+``checkout_harness``     batch-runner/, and
+``checkout_other``       the rest of the checkout. Some files in these two
+                         quote single checklist items;
+``checkout_or_above``    the checkout itself or a folder above it, "/" included.
+                         A search from there can reach most of the others,
+                         and a search for a font counts the same.
+
+``checkout_task_files``, the files in the data folder that the tasks were given,
+holds nothing of the key.
 
 It holds no command, no path and no output. A count says that a command named a
-path there, not that the path existed or could be read.
+path there, not that the path existed or could be read. **0 does not show that
+no command looked there.** Not counted are a name relative to a folder that the
+command itself changed into, a name in a variable or put together by a program,
+a "/" in quotes behind a program that searches, what is typed into a shell that
+was kept open, and what a helper runs.
+
+It reads a command once from front to back, whatever stands in it, and what goes
+wrong here ends in ``sol_batch_controls._SizedStream`` and reaches no solve.
 """
 
 from __future__ import annotations
@@ -32,6 +55,14 @@ _PATH = re.compile(
     r"(?<![\w.$/:<\\~-])"
     r"(?:~/|(?:\.\./)+|/(?=(?:bin|boot|dev|etc|home|lib|lib64|media|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var)\b))"
     r"[^\s'\"`;|&<>(){}\[\]*?,\\]*")
+#: Where one command of a script ends.
+_COMMAND_END = re.compile(r"[;|&()`\n]+")
+#: Programs that are told which folder to look in. A "/" on its own is the root of the disk only after one of them,
+#: outside quotes, and with an option, a path or nothing behind it. Elsewhere it mostly divides two numbers.
+_LOOKS_IN = re.compile(r"(?:\A|[\s'\"/])(?:cd|pushd|ls|find|fd|fdfind|tree|du|rg|ag|[ef]?grep)(?=\s)")
+_QUOTE_OR_ROOT = re.compile(r"['\"]|(?<=\s)/(?=\*?\s*(?:\Z|['\"\\/-]|\d?>))")
+#: The same in Python: ``os.walk("/")``, ``Path("/")``, ``glob("/**/*.csv")``.
+_ROOT_IN_PYTHON = re.compile(r"\b(?:walk|listdir|scandir|i?glob|Path|chdir)\(r?['\"\\]+/(?:\*[^'\"\\]*)?['\"\\]")
 _STREAMS = {"/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/zero", "/dev/urandom"}
 _SYSTEM = ("bin", "boot", "etc", "lib", "lib64", "opt", "run", "sbin", "srv", "usr", "var")
 
@@ -45,12 +76,14 @@ def place_of(path: str, *, checkout: str) -> str | None:
         if len(below) > 1:
             return None if below[1] == "workspace" else "task_home"
         return "other_tasks"
-    if path == checkout or path.startswith(checkout + "/"):
+    if path == checkout or checkout.startswith(path.rstrip("/") + "/"):
+        return "checkout_or_above"
+    if path.startswith(checkout + "/"):
         inside = path[len(checkout) + 1:].split("/")
         if inside[0] == ".git":
             return "checkout_history"
         if inside[0] == "data":
-            return "checkout_data"
+            return "checkout_task_files" if inside[1:3] == ["gdpval-local", "reference_files"] else "checkout_data"
         return "checkout_harness" if inside[0] == "batch-runner" else "checkout_other"
     if ".cache" in parts:
         return "caches"
@@ -61,6 +94,23 @@ def place_of(path: str, *, checkout: str) -> str | None:
     if parts[0] in {"home", "root"}:
         return "runner_home"
     return "system" if parts[0] in _SYSTEM else "elsewhere"
+
+
+def looks_in_the_root(script: str) -> bool:
+    """Whether a command of the script is told to look in ``/``: ``find / -name x``, ``cd /``, ``os.walk("/")``."""
+    if _ROOT_IN_PYTHON.search(script):
+        return True
+    for command in _COMMAND_END.split(script.replace("\\\n", " ")):
+        program = _LOOKS_IN.search(command)
+        if program is None:
+            continue
+        inside = {"'": False, '"': False}
+        for mark in _QUOTE_OR_ROOT.finditer(command, program.end()):
+            if mark[0] in inside:
+                inside[mark[0]] = not inside[mark[0]]
+            elif not any(inside.values()):
+                return True
+    return False
 
 
 class ItemCounts:
@@ -85,13 +135,18 @@ class ItemCounts:
             self._look(getattr(item, "command", None), getattr(item, "cwd", None))
 
     def _look(self, command: Any, folder: Any) -> None:
-        if not isinstance(command, str):
-            return
         folder = getattr(folder, "root", folder)
         folder = folder if isinstance(folder, str) and folder.startswith("/") else None
+        if folder is not None:
+            self._count(folder)
+        if not isinstance(command, str):
+            return
         if len(command) > COMMAND_LIMIT:
             self._cut += 1
-        for name in _PATH.findall(_SHELL.sub("", command)[:COMMAND_LIMIT]):
+        script = _SHELL.sub("", command[:COMMAND_LIMIT])
+        if looks_in_the_root(script):
+            self._count("/")
+        for name in _PATH.findall(script):
             if name.startswith("~/"):
                 # HOME is the task's own; "~" never means the runner's home here.
                 self._paths.setdefault("task_home", set()).add(name)
@@ -100,9 +155,12 @@ class ItemCounts:
                 if folder is None:
                     continue
                 name = posixpath.join(folder, name)
-            place = place_of(name, checkout=self._checkout)
-            if place is not None:
-                self._paths.setdefault(place, set()).add(posixpath.normpath(name))
+            self._count(name)
+
+    def _count(self, path: str) -> None:
+        place = place_of(path, checkout=self._checkout)
+        if place is not None:
+            self._paths.setdefault(place, set()).add(posixpath.normpath(path))
 
     def as_record(self) -> dict[str, Any]:
         return {"items": dict(sorted(self._kinds.items())),
