@@ -113,6 +113,10 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Fixed
 
+- 2026-12-26: a grade's page lists every task. Its table stopped at the first 50, so on the page of exp042 the answer to
+  f2986c1f, which holds content of the answer key, stood nowhere with its mark, though the note at the top named it. The
+  explanation of the two numbers under Avg now stands above the table, and the browser test asks for all four marks
+  instead of any.
 - 2026-12-26: the tests that start the real Codex runtime no longer fail now and then with "Directory not empty", as
   Backend Tests did once on `main` (run 51802551363). When it starts, the runtime downloads its list of plugins with
   `git` for about three seconds. Closing the runtime does not end that `git`, and the sweep for leftover processes
