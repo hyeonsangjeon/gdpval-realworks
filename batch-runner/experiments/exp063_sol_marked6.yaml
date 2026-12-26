@@ -1,0 +1,164 @@
+# Codex against Foundry — GPT-5.6 Sol, six tasks solved once more with the answer key closed
+# =====================================================================================
+#
+# docs/astra-preregistration-amendment-17.md says why, names the tasks and
+# fixes how the scores are read. In short: seven published answers of
+# gpt-5.6-sol, to six tasks, hold content of the answer key, which lay within
+# the model's reach on the machine
+# (batch-runner/docs/run_records/answer_key_on_runner_20261225.md). The key is
+# closed now while a model works (batch-runner/docs/solver_key_lock.md). This
+# run solves those six tasks once behind that lock and grades the answers once.
+# Every result is published, and there is no second round.
+#
+# Step 1 copies the name and the description below into the workspace, which the
+# model's commands can read. So the two do not give the reason.
+#
+# Approval
+# --------
+#
+# The owner was asked for USD 140 for the solve and its grade together. The
+# answer: 2026-12-27 ("보내", 02:10 KST, 2026-12-26 17:10 UTC).
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry it. The run is
+# not sent without it.
+#
+# What differs from exp051_sol_ctl25
+# ----------------------------------
+#
+# The tasks, and that the answer key is closed, with everything else of ours that
+# a solve does not need. Model, prompt, Codex, held single-slug catalog, booking
+# basis and judge are exp051's. exp036, exp037 and exp041, which hold the marked
+# answers to four of the six, ran with the eight-model catalog. The lock refuses
+# that one.
+#
+# Money
+# -----
+#
+# Amendment 17, section 8, on tenant_observed_20261126: USD 140 = 110 solve + 30
+# grading. The solve should book up to 78.29, from the same tasks' earlier
+# bookings. 60.83 of it is two tasks whose requests are too large for this
+# basis's cheaper rates, and one of them needed two attempts. The attempt
+# reserve is Sol's usual 30, so attempts start while booked solve spend <= 80.
+# An attempt that reports no usage books the whole 30: the line has room for
+# one, with two the last task gets no answer, and a third one stops every task
+# that has not started. The solve never runs beside a grade: it shares the
+# judge's deployment.
+#
+# The wall clock and the relay legs
+# ---------------------------------
+#
+# The same six tasks took about 105 minutes in their earlier solves, with one
+# attempt that Azure refused midway. Step 2 starts no new task after 170 minutes
+# (wall_timeout), so one leg is expected. If every task ran to the 30-minute limit
+# the sixth would start after 150, in the first leg too. relay_max_runs 10 allows
+# eleven legs, as in exp051. Grading: 360 checklist items at exp051's 16.0 s per
+# item are 1.6 hours, one chunk.
+
+experiment:
+  id: "exp063_sol_marked6"
+  name: "Codex command-line tool against Foundry — GPT-5.6 Sol, six tasks solved once more"
+  description: >-
+    Six base-corpus tasks solved once more by gpt-5.6-sol with
+    exp051_sol_ctl25's setup and judge, one solve and one grade each.
+    docs/astra-preregistration-amendment-17.md fixes how they are read.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-27"
+
+control:
+  fixed:
+    # The six tasks are held too: the same model has solved each of them before.
+    - tasks
+    - model
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+  changed:
+    # Against the same model's earlier solves of these tasks: the answer key is
+    # closed while the model works, and against exp036, exp037 and exp041 the
+    # held catalog lists one model instead of eight.
+    - answer_key_access
+    - codex_catalog
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp063_sol_marked6"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # The six tasks of amendment 17, section 2, in the base corpus order.
+    # sol_batch_controls.RUNS pins their ordered_task_ids_sha256 18b2c4b6...
+    task_ids:
+      - "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f"
+      - "6dcae3f5-bf1c-48e0-8b4b-23e6486a934c"
+      - "0353ee0c-18b5-4ad3-88e8-e001d223e1d7"
+      - "02aa1805-c658-4069-8a6a-02dec146063a"
+      - "f2986c1f-2bbf-4b83-bc93-624a9d617f45"
+      - "1d4672c8-b0a7-488f-905f-9ab4e25a19f7"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-5.6-sol"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-5.6-sol"
+    # Max: the 0.147.0 catalog's default for gpt-5.6-sol is low.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. See "The wall clock and the relay legs" in the header.
+  wall_timeout: 170
+  # Leg zero plus ten relay legs, the most batch-run.yml accepts.
+  relay_max_runs: 10
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false

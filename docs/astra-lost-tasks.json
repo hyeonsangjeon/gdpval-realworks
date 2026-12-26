@@ -4,7 +4,7 @@
   "verdicts": {
     "azure_fault": "The line names a fault that section 6 of docs/astra-preregistration.md counts as Azure's, or section 5 of docs/astra62-preregistration.md for gpt-6.2-astra. The one retry round solves the task again.",
     "azure_timeout": "A request to Azure timed out before our own limit: \"request timed out\" or HTTP 408. docs/astra-preregistration-amendment-13.md counts it as Azure's too, and docs/astra62-preregistration.md does for gpt-6.2-astra.",
-    "our_setup": "Azure refused our settings or our sign-in: HTTP 400, 401, 403 or 404. docs/astra62-preregistration.md counts it with Azure's, for gpt-6.2-astra only.",
+    "our_setup": "Azure refused our settings or our sign-in: HTTP 400, 401, 403 or 404. docs/astra62-preregistration.md counts it with Azure's, for gpt-6.2-astra. docs/astra-preregistration-amendment-17.md counts it as our setup's, for exp063_sol_marked6. No other run may have this verdict.",
     "not_azure": "The line names no such fault. The task stays a zero, and the stage holds and asks its owner."
   },
   "tasks": [
