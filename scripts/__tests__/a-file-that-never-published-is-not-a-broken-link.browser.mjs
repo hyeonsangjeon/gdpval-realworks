@@ -305,7 +305,10 @@ async function composedEntry(browser, base) {
       const note = page.locator('[data-testid="answer-key-note"]')
       assert.match(await note.innerText(), /a mistake in our own setup[\s\S]+in the model's answers to 4 of these 220 tasks/, where)
       assert.match(await note.locator('a').getAttribute('href'), /\/answer_key_on_runner_20261225\.md$/, where)
-      assert.ok(await page.locator('[data-testid="answer-key-mark"]').count() > 0, `${where}: no marked row`)
+      // All of them: a table that stopped at 50 rows once left out f2986c1f and passed a test for "some mark".
+      const marked = await page.locator('td', { has: page.locator('[data-testid="answer-key-mark"]') })
+        .evaluateAll((cells) => cells.map((cell) => cell.textContent.match(/[0-9a-f]{8}/)?.[0]))
+      assert.deepEqual(marked.sort(), ['02aa1805', '0353ee0c', '1d4672c8', 'f2986c1f'], `${where}: marked rows`)
     }
     await answerKey(`/experiments/${COMPOSED_SHORT_ID}`)
     assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
@@ -387,6 +390,8 @@ async function composedEntry(browser, base) {
       composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
     )
     await answerKey(`/grades/${COMPOSED_ID}`)
+    // The table holds a row for every task of the run, not the first 50.
+    assert.equal(await page.locator('[data-task-part]').count(), composite.tasks.length)
     // Each unscored task's cause, from its own row: five content-filtered
     // solves left no file, one the selector declined, one a grading error.
     // None of the seven is inside the judged-only 86.46.

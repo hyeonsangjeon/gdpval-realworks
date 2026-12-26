@@ -883,6 +883,33 @@ function GradeDetail() {
               </div>
             </CardHeader>
             <CardContent>
+              {/*
+                Only appears when a task in this run actually shows two
+                numbers, so a run whose grading read every rubric item is not
+                told about a problem it does not have. It stands above the
+                table: below 220 rows nobody would meet it.
+              */}
+              {(() => {
+                const affected = grade.tasks.filter((t: TaskGrade) => t.score_exclusion)
+                if (affected.length === 0) return null
+                const worst = affected.reduce((acc: number, t: TaskGrade) => {
+                  const ex = t.score_exclusion
+                  if (!ex) return acc
+                  return Math.max(acc, ex.pct_published - ex.pct_full_denominator)
+                }, 0)
+                return (
+                  <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+                    <strong className="text-foreground">Two numbers in Avg</strong>{' '}
+                    ({affected.length} of {grade.tasks.length} tasks): the judge
+                    failed to read some rubric items, and those items left the
+                    denominator along with the numerator. The left figure is the
+                    score out of what was read — the one this run publishes. The
+                    right figure is the same points out of the whole rubric. The
+                    real score is between them. The widest gap here is{' '}
+                    {worst.toFixed(1)} points.
+                  </p>
+                )
+              })()}
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -905,42 +932,11 @@ function GradeDetail() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredTasks.slice(0, 50).map((task, i) => (
+                    {filteredTasks.map((task, i) => (
                       <TaskRow key={task.task_id} task={task} index={i} showPart={Boolean(composite)} experimentId={grade.experiment_id} />
                     ))}
                   </tbody>
                 </table>
-                {filteredTasks.length > 50 && (
-                  <p className="text-center text-xs text-muted-foreground mt-3 py-2">
-                    … and {filteredTasks.length - 50} more tasks (showing first 50 only)
-                  </p>
-                )}
-                {/*
-                  Only appears when a task in this run actually shows two
-                  numbers, so a run whose grading read every rubric item is not
-                  told about a problem it does not have.
-                */}
-                {(() => {
-                  const affected = grade.tasks.filter((t: TaskGrade) => t.score_exclusion)
-                  if (affected.length === 0) return null
-                  const worst = affected.reduce((acc: number, t: TaskGrade) => {
-                    const ex = t.score_exclusion
-                    if (!ex) return acc
-                    return Math.max(acc, ex.pct_published - ex.pct_full_denominator)
-                  }, 0)
-                  return (
-                    <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                      <strong className="text-foreground">Two numbers in Avg</strong>{' '}
-                      ({affected.length} of {grade.tasks.length} tasks): the judge
-                      failed to read some rubric items, and those items left the
-                      denominator along with the numerator. The left figure is the
-                      score out of what was read — the one this run publishes. The
-                      right figure is the same points out of the whole rubric. The
-                      real score is between them. The widest gap here is{' '}
-                      {worst.toFixed(1)} points.
-                    </p>
-                  )
-                })()}
                 {(() => {
                   const counts = s.calibration_counts
                   if (!counts) return null
