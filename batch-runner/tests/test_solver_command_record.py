@@ -5,15 +5,30 @@ from __future__ import annotations
 import json
 import shlex
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import sol_batch_controls as controls
-from solver_command_record import COMMAND_LIMIT, ItemCounts, place_of
+import solver_command_record as counter
+from solver_command_record import (
+    COMMAND_LIMIT, FOLDER_ITSELF, HUGGING_FACE_COPY, OTHER, ItemCounts, cache_kind, place_of,
+)
 
+from .test_sol_batch_controls import _session, ledgers  # noqa: F401 - ledgers is a fixture
+
+RECORDS = Path(__file__).resolve().parents[1] / "docs/run_records"
+#: The one published record with these counts from before the downloads were divided.
+PUBLISHED = "exp063_sol_marked6.run-52027066682-1.sol_batch_controls_condition_a.json"
 CHECKOUT = "/home/runner/work/repo/repo"
-TASK = "/home/runner/.cache/gdpval-codex-runs/gdpval-codex-t-x1"
+CACHE = "/home/runner/.cache"
+TASK = f"{CACHE}/gdpval-codex-runs/gdpval-codex-t-x1"
+
+
+@pytest.fixture(autouse=True)
+def no_folder_of_this_machine(monkeypatch):
+    monkeypatch.delenv("HF_HOME", raising=False)
 
 
 def _done(kind: str, **fields):
@@ -21,11 +36,15 @@ def _done(kind: str, **fields):
     return SimpleNamespace(method="item/completed", payload=SimpleNamespace(item=item))
 
 
-def _places(command, cwd=f"{TASK}/workspace") -> dict[str, int]:
-    """Where one command looked, by the record."""
+def _record(command, cwd=f"{TASK}/workspace") -> dict:
     counts = ItemCounts(CHECKOUT)
     counts.observe(_done("commandExecution", command=command, cwd=cwd))
-    return counts.as_record()["paths_outside"]
+    return counts.as_record()
+
+
+def _places(command, cwd=f"{TASK}/workspace") -> dict[str, int]:
+    """Where one command looked, by the record."""
+    return _record(command, cwd)["paths_outside"]
 
 
 @pytest.mark.parametrize("path,place", [
@@ -48,6 +67,50 @@ def test_a_path_is_filed_under_a_kind_of_place(path, place):
     assert place_of(path, checkout=CHECKOUT) == place
 
 
+@pytest.mark.parametrize("path,kind", [
+    # The copies of the table, and the folder from which a search finds nothing but them.
+    *((f"{CACHE}/huggingface{below}", HUGGING_FACE_COPY) for below in (
+        "", "/", "/hub", "/hub/datasets--openai--gdpval/snapshots/x/data", "/datasets/openai___gdpval", "/xet/chunks")),
+    ("/tmp/.cache/huggingface/hub", HUGGING_FACE_COPY), ("/root/.cache/huggingface", HUGGING_FACE_COPY),
+    (CACHE, FOLDER_ITSELF), (f"{CACHE}/", FOLDER_ITSELF), ("/root/.cache", FOLDER_ITSELF),
+    (f"{CACHE}/huggingface/..", FOLDER_ITSELF),
+    # The way out of the task's own folder ends in the folder too.
+    (f"{TASK}/workspace/../../..", FOLDER_ITSELF),
+    (f"{CACHE}/pip", OTHER), (f"{CACHE}/pip/huggingface/hub", OTHER), (f"{CACHE}/huggingface/token", OTHER),
+    (f"{CACHE}/huggingface_other/hub", OTHER), ("/tmp/.cache", OTHER), ("/home/runner/x/.cache", OTHER),
+])
+def test_a_path_in_the_downloads_is_of_one_of_three_kinds(path, kind):
+    assert place_of(path, checkout=CHECKOUT) == "caches" and cache_kind(path) == kind
+
+
+def test_the_three_kinds_add_up_to_the_downloads():
+    record = _record(f"find {CACHE} {CACHE}/huggingface {CACHE}/huggingface/hub -name x; "
+                     f"ls ../../.. {CACHE}/pip /tmp/.cache")
+    assert record["caches_by_kind"] == {HUGGING_FACE_COPY: 2, FOLDER_ITSELF: 1, OTHER: 2}
+    assert record["paths_outside"] == {"caches": 5}
+    # A new record always has the table. One without it is older than the division.
+    assert _record("ls")["caches_by_kind"] == {} and _record(f"ls {CHECKOUT}/data")["caches_by_kind"] == {}
+    published = json.loads((RECORDS / "marked6_readout_20261227/controls_records" / PUBLISHED).read_text("utf-8"))
+    items = [attempt["codex_items"] for attempt in published["attempts"]]
+    assert sum(row["paths_outside"].get("caches", 0) for row in items) == 4
+    assert not any("caches_by_kind" in row for row in items)
+
+
+def test_a_hugging_face_folder_that_was_moved_is_seen(monkeypatch):
+    command = "ls /mnt/hf /mnt/hf/hub/x /mnt/hf/token /mnt/hf-2/hub"
+    assert _record(command)["paths_outside"] == {"elsewhere": 4}
+    monkeypatch.setenv("HF_HOME", "/mnt/hf/")
+    record = _record(command)
+    assert record["paths_outside"] == {"caches": 3, "elsewhere": 1}
+    assert record["caches_by_kind"] == {HUGGING_FACE_COPY: 2, OTHER: 1}
+    # Inside the checkout the place stays one of the checkout's, and a variable that names no folder moves nothing.
+    monkeypatch.setenv("HF_HOME", f"{CHECKOUT}/data/hf")
+    assert _places(f"ls {CHECKOUT}/data/hf/hub") == {"checkout_data": 1}
+    for value in ("", " ", "/", "relative/hf"):
+        monkeypatch.setenv("HF_HOME", value)
+        assert _record(command)["paths_outside"] == {"elsewhere": 4}, value
+
+
 def test_an_attempt_is_counted_without_a_command_or_a_path():
     counts = ItemCounts(CHECKOUT)
     folder = f"{TASK}/workspace"
@@ -68,7 +131,7 @@ def test_an_attempt_is_counted_without_a_command_or_a_path():
         "items": {"agentMessage": 2, "collabAgentToolCall": 1, "commandExecution": 4, "fileChange": 1, "webSearch": 1},
         "paths_outside": {"checkout_data": 2, "checkout_history": 1, "checkout_or_above": 1, "task_home": 1,
                           "temporary": 1},
-        "commands_cut": 0}
+        "caches_by_kind": {}, "commands_cut": 0}
     text = json.dumps(record)
     assert "a.json" not in text and "runner" not in text and "example" not in text
 
@@ -80,7 +143,7 @@ def test_a_relative_path_needs_the_folder_it_starts_from_and_a_long_command_is_c
     counts.observe(_done("commandExecution", command="x" * 200_001 + " /tmp/late", cwd="/w"))
     # The one place is the folder that the long command was started in.
     assert counts.as_record() == {
-        "items": {"commandExecution": 3}, "paths_outside": {"elsewhere": 1}, "commands_cut": 1}
+        "items": {"commandExecution": 3}, "paths_outside": {"elsewhere": 1}, "caches_by_kind": {}, "commands_cut": 1}
 
 
 #: A command as Codex reports it: with the shell it adds and either kind of quotes, or bare.
@@ -154,4 +217,20 @@ def test_a_fault_in_the_counter_changes_nothing_of_the_turn(monkeypatch):
     assert len(passed) == 2 and all(one is other for one, other in zip(passed, events))
     assert sizes.unreadable is False
     assert sizes.items.as_record() == {
-        "items": {"agentMessage": 1, "commandExecution": 1}, "paths_outside": {}, "commands_cut": 0}
+        "items": {"agentMessage": 1, "commandExecution": 1}, "paths_outside": {}, "caches_by_kind": {},
+        "commands_cut": 0}
+
+
+def test_a_fault_outside_the_stream_costs_the_counts_and_nothing_else(monkeypatch, tmp_path, ledgers):  # noqa: F811
+    """The counter is made before the turn starts, and its tables are read when the attempt is booked."""
+    def broken(*_args):
+        raise RuntimeError("a machine nobody thought of")
+    monkeypatch.setenv("HF_HOME", "/mnt/hf")
+    monkeypatch.setattr(counter.os.path, "expanduser", broken)
+    session, sizes = _session(ledgers(), tmp_path / "record.json"), controls._RequestSizes()
+    monkeypatch.setattr(ItemCounts, "as_record", broken)
+    session.book_attempt(task_id="t", before=frozenset(), decision={}, result={"success": True}, usage=None,
+                         requests=sizes)
+    (row,) = session.attempts
+    assert row["success"] is True and not {"codex_items", "booking_error"} & set(row)
+    assert json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))["attempts"] == [row]

@@ -40,13 +40,13 @@ back in their own prepared order (`23ede7c5...` for exp033's five,
 
 So the rule is per-experiment, and this file resolves it per-experiment via
 `rerun_identity.experiment_id`. Getting that wrong is expensive in both
-directions. The twenty experiments listed below — exp027, exp033, exp034,
-exp035, exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048, exp049,
-exp050, exp051, exp052, exp053, exp056, exp060 and exp063 — pin ids, and all but
-exp052, exp053 and exp063 pin them out of base order, so holding their grading
-configs to the base order would reject the only pin that can actually work.
-exp052, exp053 and exp063 keep the base order's own subsequence, so for them the
-two references agree.
+directions. The 22 experiments listed below (exp027, exp033, exp034, exp035,
+exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048, exp049, exp050,
+exp051, exp052, exp053, exp056, exp060, exp061, exp062 and exp063) pin ids, and
+all but exp052, exp053, exp061, exp062 and exp063 pin them out of base order, so
+holding their grading configs to the base order would reject the only pin that
+can actually work. Those five keep the base order's own subsequence, so for them
+the two references agree.
 exp035 is the sharpest case: it pins the same 220 ids as the base corpus, as
 the same set, with no duplicates, differing from index 0 onward. Copied either
 way round the file looks completely correct.
@@ -94,16 +94,21 @@ EXPERIMENTS_THAT_PIN_IDS = (
     "exp053_astra_rest87",
     "exp056_astra_retry",
     "exp060_a62_head45",
+    "exp061_a62_rest88",
+    "exp062_a62_rest87",
     "exp063_sol_marked6",
 )
-#: The three that pin ids in the base order's own subsequence, on purpose: the
+#: The five that pin ids in the base order's own subsequence, on purpose: the
 #: Astra 220 completion walks the 175 tasks outside the panel and its extension
-#: in row order (docs/astra-preregistration-amendment-9.md, section 2), and
-#: exp063 its six tasks (docs/astra-preregistration-amendment-17.md, section 2).
-#: For them the per-experiment and the base references agree.
+#: in row order (docs/astra-preregistration-amendment-9.md, section 2),
+#: gpt-6.2-astra's exp061 and exp062 take its two lists, and exp063 its six tasks
+#: (docs/astra-preregistration-amendment-17.md, section 2). For them the
+#: per-experiment and the base references agree.
 EXPERIMENTS_THAT_PIN_IDS_IN_BASE_ORDER = (
     "exp052_astra_rest88",
     "exp053_astra_rest87",
+    "exp061_a62_rest88",
+    "exp062_a62_rest87",
     "exp063_sol_marked6",
 )
 
@@ -242,8 +247,8 @@ def test_an_experiment_that_pins_ids_does_not_pin_them_in_base_order(
 def test_the_ones_that_converged_pin_a_strict_subset_in_base_order(experiment_id: str) -> None:
     """The narrowing the test above asks for, held as its own claim.
 
-    exp052, exp053 and exp063 pin strict subsets of the corpus, with no duplicates, in
-    ascending base position, so their uploaded order is the base order's
+    exp052, exp053, exp061, exp062 and exp063 pin strict subsets of the corpus, with no
+    duplicates, in ascending base position, so their uploaded order is the base order's
     subsequence and either reference gives the same answer.
     """
     assert experiment_id in EXPERIMENTS_THAT_PIN_IDS
