@@ -2,16 +2,20 @@
 
 The search itself cannot be repeated here: its program and what it compares with hold the answer key. So its tables are
 held to the output that was committed with them. The table of places, the bookings and the failed task are held to what
-the run recorded, and the rules' numbers to docs/astra-preregistration-amendment-17.md. Model-free and offline.
+the run recorded, and the rules' numbers to docs/astra-preregistration-amendment-17.md. Section 8, added after the
+grade, is held to the published grades, to scripts/marked_tasks_readout.py and to the output of the search by points.
+Model-free and offline.
 """
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 import sys
 from collections import Counter
 from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +37,9 @@ COUNTS = (FOLDER / "search_counts.md").read_text("utf-8")
 COUNTS_SHA256 = "6b0fdbc6d1fad5691d5719de1f4abc15c9a93b71b5e8564b02c501ef1ab3f316"
 REPORT_SHA256 = "a031e3ee710af45e0ee006872d534f3ed45caa75dc33a5eba701499238be2d50"
 REPORT = FOLDER / f"stage_reports/{RUN}.report.md"
+#: The output of the search by points below the line.
+POINTS = (FOLDER / "search_by_points.md").read_text("utf-8")
+POINTS_SHA256 = "38ae79a48e3e15bf294ae9f2705c701f7d5d9c839615cf4cfb8cb88e2a6b5f0a"
 NUMBERS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 PILLS = "f2986c1f"
 
@@ -261,3 +268,169 @@ def test_every_link_leads_somewhere_and_the_index_names_the_record():
     assert f"[`{RECORD.name}`]({RECORD.name})" in (RECORDS / "README.md").read_text("utf-8")
     for name in ("search_counts.md", "controls_records", "stage_reports"):
         assert (FOLDER / name).exists() and f"`{name}" in TEXT
+
+
+# -- section 8, added after the grade ----------------------------------------------------------
+
+
+@lru_cache(maxsize=None)
+def _readout():
+    path = REPO_ROOT / "scripts/marked_tasks_readout.py"
+    spec = importlib.util.spec_from_file_location("marked6_record_readout", path)
+    sys.modules[spec.name] = module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@lru_cache(maxsize=None)
+def _graded(run: str) -> dict[str, dict]:
+    """The run's final grade: the first eight characters of a task -> its row."""
+    _path, grade = _readout().grade_of(run, REPO_ROOT)
+    return {row["task_id"][:8]: row for row in grade["tasks"]}
+
+
+def _items(run: str, task: str) -> dict[str, dict]:
+    return {item["rubric_item_id"]: item for item in _graded(run)[task]["items"]}
+
+
+def _more(run: str, over: str, task: str) -> dict[str, Decimal]:
+    """The points that one run's answer has more than the other's, by item; a minus where it has fewer."""
+    one, other = _items(run, task), _items(over, task)
+    assert set(one) == set(other)
+    gaps = {name: Decimal(str(one[name]["awarded_score"])) - Decimal(str(other[name]["awarded_score"])) for name in one}
+    return {name: gap for name, gap in gaps.items() if gap}
+
+
+RUNS = {"exp036": "exp036_sol_fixed5", "exp037": "exp037_sol_first25", "exp039": "exp039_sol_next98",
+        "exp040": "exp040_sol_last97", "exp041": "exp041_sol_retry10", "exp051": "exp051_sol_ctl25"}
+
+
+def test_section_8_has_the_scores_of_the_grades():
+    rows = _tables(TEXT, "| Task | Marked score | New score | New minus marked | Score of an answer that is not marked |")
+    module = _readout()
+    wanted = []
+    for task in ATTEMPTS:
+        full = next(row["task_id"] for row in CONTROLS_DATA["attempts"] if row["task_id"].startswith(task))
+        marked = [name for name, run in RUNS.items() for answers in (module.FIVE_TASKS, module.NOVEMBER, module.DECEMBER)
+                  if answers.get(full) == run]
+        other = [name for name, run in RUNS.items() if module.NOT_MARKED.get(full) == run]
+        new = _graded(RUN)[task]
+        for name in marked:
+            before = Decimal(str(_graded(RUNS[name])[task]["pct"]))
+            score = None if new["error"] else Decimal(str(new["pct"]))
+            wanted.append([task, f"{before:.2f} ({name})", "no score" if score is None else f"{score:.2f}",
+                           "" if score is None else f"{score - before:+.2f}",
+                           "".join(f"{_graded(RUNS[one])[task]['pct']:.2f} ({one})" for one in other)])
+    assert [[row[0][:8], *row[1:]] for row in rows] == wanted and len(rows) == 7
+    # What the scores rest on, and what the judge did not get.
+    new = {task: module.answer(module.grade_of(RUN, REPO_ROOT)[1], row["task_id"])
+           for task, row in _graded(RUN).items() if not row["error"]}
+    assert all(len(set(one["points_with_a_verdict"].split(" of "))) == 1 for one in new.values())
+    wells = module.answer(module.grade_of(RUNS["exp037"], REPO_ROOT)[1], _graded(RUN)["02aa1805"]["task_id"])
+    assert (wells["points_with_a_verdict"], wells["score_with_the_other_items_as_0"]) == ("79 of 86", "90.52")
+    assert "it rests on 79 of 86 points and is 90.52 with the others as 0." in FLAT
+    assert {task: one["kept_from_the_judge"] for task, one in new.items() if one["kept_from_the_judge"]} == {
+        "0353ee0c": ["PACT_Act_One_Stop_Guide.html"]}
+    # The first lines of the summary.
+    falls = {row[0][:8]: [] for row in rows if row[3]}
+    for row in rows:
+        if row[3]:
+            falls[row[0][:8]].append(Decimal(row[3]))
+    down = sorted(-gaps[0] for gaps in falls.values() if gaps[0] < 0 and len(gaps) == 1)
+    assert f"three of the five new scores are lower than the marked ones by {down[0]:.0f} to {down[-1]:.0f} points" in FLAT
+    assert [f"{-gap:.0f}" for gap in falls["02aa1805"]] == ["4", "8"] and "one is lower by 4 to 8, and" in FLAT
+    assert f"one is higher by {falls['1d4672c8'][0]:.0f}.**" in FLAT
+    # Within what the model moves by itself, by amendment 17's figure: 02aa1805 alone.
+    assert "moved by up to 14.84 points between two solves" in RULES and "up to 14.84 points between two solves" in FLAT
+    assert [task for task, gaps in falls.items() if all(abs(gap) <= Decimal("14.84") for gap in gaps)] == ["02aa1805"]
+
+
+def test_section_8_booked_what_the_journal_says():
+    (journal,) = (REPO_ROOT / f"data/grades/_combined_usd/{RUN}").glob("*.jsonl")
+    lines = [json.loads(line) for line in journal.read_text("utf-8").splitlines()]
+    first, last = lines[0], lines[-1]
+    assert (first["event"], last["event"], last["step8_exit"]) == ("open", "close", 0)
+    grade, solve = Decimal(last["spent_usd"]), Decimal(first["solve_usd"])
+    assert f"The grade booked USD {grade:.2f}. With the solve that is {grade + solve:.2f} of the 140 that were allowed." in FLAT
+    assert Decimal(first["ceiling_usd"]) == 140 and first["github_run_id"] in journal.name
+    assert f"actions/runs/{first['github_run_id']}))" in TEXT and f"run {first['github_run_id']}](" in FLAT
+
+
+def test_section_8_says_where_the_points_went():
+    def total(gaps):
+        return sum(gaps.values())
+
+    lessons = _more(RUNS["exp051"], RUN, "a74ead3b")
+    ahead = {name: gap for name, gap in lessons.items() if gap > 0}
+    (behind,) = [gap for gap in lessons.values() if gap < 0]
+    top = Decimal(str(_graded(RUN)["a74ead3b"]["total_max"]))
+    assert f"has {total(ahead):.2f} of the {top:.0f} points more than the new one on some items and {-behind:.2f} fewer" in FLAT
+    near = Decimal(str(_graded(RUNS["exp040"])["a74ead3b"]["pct"])) - Decimal(str(_graded(RUN)["a74ead3b"]["pct"]))
+    assert f"They are {near:.2f} points apart." in FLAT
+
+    numbers = {name for name, item in _items(RUN, "6dcae3f5").items() if "minimum number required" in item["criterion"]}
+    passed = lambda run: sum(_items(run, "6dcae3f5")[name]["verdict"] == "pass" for name in numbers)  # noqa: E731
+    assert (len(numbers), passed(RUN), passed(RUNS["exp039"]), passed(RUNS["exp051"])) == (14, 2, 14, 14)
+    cases = _more(RUNS["exp051"], RUN, "6dcae3f5")
+    assert min(cases.values()) > 0
+    assert (f"That makes {sum(cases[name] for name in numbers if name in cases):.2f} of the {total(cases):.2f} points "
+            f"(of {_graded(RUN)['6dcae3f5']['total_max']}) that the marked answer has more.") in FLAT
+
+    indices = _more(RUN, RUNS["exp037"], "1d4672c8")
+    more = {name: gap for name, gap in indices.items() if gap > 0}
+    assert (f"The new answer has {total(more):.2f} of the {_graded(RUN)['1d4672c8']['total_max']} points more, on "
+            f"{len(more)} items.") in FLAT
+    asks = re.compile(r"excel|workbook|input (data|series)|correlation matrix|row labels", re.I)
+    assert all(asks.search(_items(RUN, "1d4672c8")[name]["criterion"]) for name in more)
+    assert [path for path in _graded(RUNS["exp037"])["1d4672c8"]["selected_deliverables"]["support_artifacts"]
+            if path.endswith(".xlsx")]
+
+    wells = [item for item in _items(RUN, "02aa1805").values() if re.search(r"Well ID WL\d{5}", item["criterion"])]
+    asked = [item for item in wells if "if it appears" not in item["criterion"]]
+    only_then = [item for item in wells if "if it appears" in item["criterion"]]
+    points = lambda items, key: sum(item[key] for item in items)  # noqa: E731
+    assert (points(asked, "max_score"), points(asked, "awarded_score"), points(only_then, "awarded_score")) == (7, 0, 7)
+    assert "It gives 7 of its 86 points for official wells on the list, and the new answer got none of them." in FLAT
+    assert f"**02aa1805: {_graded(RUN)['02aa1805']['pct']} does not mean that the wells are real.**" in FLAT
+
+
+def test_section_8_has_the_search_by_points_as_printed():
+    printed = POINTS.split("\n---\n", 1)[1]
+    assert hashlib.sha256(printed.encode("utf-8")).hexdigest() == POINTS_SHA256
+    source = _tables(POINTS, "| Task | Items not in the task: lead | Items in the task: lead | z | Place among the 610 |")
+    rows = _tables(TEXT, "| Task | Lead on items that the task does not state | Lead on items that it states | z value | "
+                         "Place among the 610 answers of December | Place of the marked answer |")
+    assert [[cell.replace(" items)", ")") for cell in row[:5]] for row in rows] == source
+    assert [row[0] for row in rows] == list(ATTEMPTS)
+    places = [int(place) for row in rows for place in re.findall(r"\d+(?= \(exp|$)", row[5].split(",")[0])
+              ] + [int(re.search(r", (\d+) \(", rows[3][5])[1])]
+    assert len(places) == 7 and sorted(places)[:2] == [1, 2] and sorted(places)[2] > 100
+    before = " ".join((RECORDS / "answer_key_on_runner_20261225.md").read_text("utf-8").split())
+    assert "f2986c1f and a74ead3b come first and second of 610 answers" in before
+    assert "Five of the seven marked answers do not stand out in it." in FLAT
+
+
+def test_section_8_has_the_published_figures_with_the_new_scores():
+    """Every cell from the script, whose last column is the one that it gives when a new answer is marked."""
+    document = _readout().build(REPO_ROOT, ["0353ee0c"])
+    columns = ("as_published", "without_the_marked_tasks", "with_the_new_scores", "and_without_the_new_marked_ones")
+    rows = _tables(TEXT, "| Figure | As published | Without the marked tasks | With the new scores | "
+                         "The same without 0353ee0c |")
+    assert [[row[0].rstrip("*"), *row[1:]] for row in rows] == [
+        [entry["figure"], *(entry[name] for name in columns)] for entry in document["figures"]]
+    # The committed file is the script's own, without the column that the record adds.
+    committed = json.loads((FOLDER / "readings.json").read_text("utf-8"))
+    assert committed == _readout().build(REPO_ROOT, []) and committed["new_answers_marked_too"] == []
+    assert [{**entry, columns[3]: None} for entry in committed["figures"]] == [
+        {**entry, columns[3]: None} for entry in document["figures"]]
+    # A figure that holds the 0 of f2986c1f is told by its star.
+    assert [row[0] for row in rows if row[0].endswith("*")] == [
+        f"{entry['figure']}*" for entry in document["figures"] if entry["reading"] in "bc" and "all tasks" in entry["figure"]]
+    assert _graded(RUN)[PILLS]["error"] and "these figures count f2986c1f as 0, a loss of our setup by our rule" in FLAT
+    at = {row[0].rstrip("*"): row[3] for row in rows if not row[0].startswith("its ")}
+    assert at["exp059: gpt-6-astra minus gpt-5.6-sol"] == "-1.84 (201 tasks)" and "by 1.84 points over the 201 tasks" in FLAT
+    assert at["Amendment 8, December: gpt-6-astra minus gpt-5.6-sol"].startswith("+2.68 ") and "the 2.68 points are still too few" in FLAT
+    changes = " ".join((REPO_ROOT / "CHANGELOG.md").read_text("utf-8").split())
+    for words in ("would be -1.84 points on the 220 tasks, not -2.04, and +2.68 in the December test, not +1.32",
+                  "gpt-6.2-astra minus gpt-5.6-sol would be +1.20, not -0.13"):
+        assert words in changes

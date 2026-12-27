@@ -1,0 +1,256 @@
+{
+ "schema_version": "marked-tasks-readout-v1",
+ "rules": "docs/astra-preregistration-amendment-17.md, section 5",
+ "new_grade": {
+  "run": "exp063_sol_marked6",
+  "file": "exp063_sol_marked6__judge_gpt-5_6-sol__exp063_v2_sol_max__cfg_100ef91100575d22__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_4ccfa2f63dc0bfbbcadc45482260600408bcb30f__src_75f7901ef2f05e10__v2.2.json",
+  "sha256": "09b591c3d09a9c6b86516a94612d46d750abd233f65bd032f8e8281c7ad01036"
+ },
+ "draws": {
+  "seed": 20261217,
+  "count": 100000
+ },
+ "new_answers_marked_too": [],
+ "another_model_may_have_answered": null,
+ "tasks": [
+  {
+   "task_id": "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f",
+   "new": {
+    "score": "62.82",
+    "points_with_a_verdict": "85 of 85",
+    "score_with_the_other_items_as_0": "62.82",
+    "kept_from_the_judge": []
+   },
+   "marked": {
+    "exp051_sol_ctl25": {
+     "score": "95.88",
+     "points_with_a_verdict": "85 of 85",
+     "score_with_the_other_items_as_0": "95.88",
+     "kept_from_the_judge": []
+    }
+   },
+   "not_marked": {
+    "exp040_sol_last97": {
+     "score": "63.04",
+     "points_with_a_verdict": "85 of 85",
+     "score_with_the_other_items_as_0": "63.04",
+     "kept_from_the_judge": []
+    }
+   }
+  },
+  {
+   "task_id": "6dcae3f5-bf1c-48e0-8b4b-23e6486a934c",
+   "new": {
+    "score": "68.42",
+    "points_with_a_verdict": "67 of 67",
+    "score_with_the_other_items_as_0": "68.42",
+    "kept_from_the_judge": []
+   },
+   "marked": {
+    "exp051_sol_ctl25": {
+     "score": "92.52",
+     "points_with_a_verdict": "67 of 67",
+     "score_with_the_other_items_as_0": "92.52",
+     "kept_from_the_judge": []
+    }
+   },
+   "not_marked": {
+    "exp039_sol_next98": {
+     "score": "90.36",
+     "points_with_a_verdict": "67 of 67",
+     "score_with_the_other_items_as_0": "90.36",
+     "kept_from_the_judge": []
+    }
+   }
+  },
+  {
+   "task_id": "0353ee0c-18b5-4ad3-88e8-e001d223e1d7",
+   "new": {
+    "score": "82.71",
+    "points_with_a_verdict": "109 of 109",
+    "score_with_the_other_items_as_0": "82.71",
+    "kept_from_the_judge": [
+     "PACT_Act_One_Stop_Guide.html"
+    ]
+   },
+   "marked": {
+    "exp037_sol_first25": {
+     "score": "98.76",
+     "points_with_a_verdict": "109 of 109",
+     "score_with_the_other_items_as_0": "98.76",
+     "kept_from_the_judge": []
+    }
+   },
+   "not_marked": {}
+  },
+  {
+   "task_id": "02aa1805-c658-4069-8a6a-02dec146063a",
+   "new": {
+    "score": "90.17",
+    "points_with_a_verdict": "86 of 86",
+    "score_with_the_other_items_as_0": "90.17",
+    "kept_from_the_judge": []
+   },
+   "marked": {
+    "exp036_sol_fixed5": {
+     "score": "94.13",
+     "points_with_a_verdict": "86 of 86",
+     "score_with_the_other_items_as_0": "94.13",
+     "kept_from_the_judge": []
+    },
+    "exp037_sol_first25": {
+     "score": "98.54",
+     "points_with_a_verdict": "79 of 86",
+     "score_with_the_other_items_as_0": "90.52",
+     "kept_from_the_judge": []
+    }
+   },
+   "not_marked": {}
+  },
+  {
+   "task_id": "f2986c1f-2bbf-4b83-bc93-624a9d617f45",
+   "new": {
+    "score": null,
+    "points_with_a_verdict": null,
+    "score_with_the_other_items_as_0": null,
+    "kept_from_the_judge": []
+   },
+   "marked": {
+    "exp041_sol_retry10": {
+     "score": "98.10",
+     "points_with_a_verdict": "157 of 157",
+     "score_with_the_other_items_as_0": "98.10",
+     "kept_from_the_judge": []
+    }
+   },
+   "not_marked": {}
+  },
+  {
+   "task_id": "1d4672c8-b0a7-488f-905f-9ab4e25a19f7",
+   "new": {
+    "score": "98.98",
+    "points_with_a_verdict": "59 of 59",
+    "score_with_the_other_items_as_0": "98.98",
+    "kept_from_the_judge": []
+   },
+   "marked": {
+    "exp037_sol_first25": {
+     "score": "73.90",
+     "points_with_a_verdict": "59 of 59",
+     "score_with_the_other_items_as_0": "73.90",
+     "kept_from_the_judge": [
+      "NexVen_International_Correlation_Analysis.xlsx"
+     ]
+    }
+   },
+   "not_marked": {}
+  }
+ ],
+ "figures": [
+  {
+   "reading": "b",
+   "figure": "exp042, average of the tasks with a score",
+   "as_published": "86.46 (213 tasks)",
+   "without_the_marked_tasks": "86.34 (209 tasks)",
+   "with_the_new_scores": "86.40 (212 tasks)"
+  },
+  {
+   "reading": "b",
+   "figure": "exp042, average of all tasks, no score counted as 0",
+   "as_published": "83.71 (220 tasks)",
+   "without_the_marked_tasks": "83.55 (216 tasks)",
+   "with_the_new_scores": "83.26 (220 tasks)"
+  },
+  {
+   "reading": "b",
+   "figure": "exp042, first attempts, average of the tasks with a score",
+   "as_published": "86.30 (203 tasks)",
+   "without_the_marked_tasks": "86.24 (200 tasks)",
+   "with_the_new_scores": "86.31 (203 tasks)"
+  },
+  {
+   "reading": "b",
+   "figure": "exp042, first attempts, average of all tasks",
+   "as_published": "79.63 (220 tasks)",
+   "without_the_marked_tasks": "79.85 (216 tasks)",
+   "with_the_new_scores": "79.64 (220 tasks)"
+  },
+  {
+   "reading": "c",
+   "figure": "exp059: gpt-6-astra minus gpt-5.6-sol",
+   "as_published": "-2.04 (202 tasks)",
+   "without_the_marked_tasks": "-1.31 (198 tasks)",
+   "with_the_new_scores": "-1.84 (201 tasks)"
+  },
+  {
+   "reading": "c",
+   "figure": "its one-sided 95% lower bound",
+   "as_published": "-3.39",
+   "without_the_marked_tasks": "-2.43",
+   "with_the_new_scores": "-3.11"
+  },
+  {
+   "reading": "c",
+   "figure": "its 95% interval",
+   "as_published": "-3.67 to -0.59",
+   "without_the_marked_tasks": "-2.67 to -0.09",
+   "with_the_new_scores": "-3.37 to -0.48"
+  },
+  {
+   "reading": "c",
+   "figure": "the same over all tasks, no score counted as 0",
+   "as_published": "-4.98 (220 tasks)",
+   "without_the_marked_tasks": "-4.37 (216 tasks)",
+   "with_the_new_scores": "-4.54 (220 tasks)"
+  },
+  {
+   "reading": "d",
+   "figure": "Amendment 8, December: gpt-6-astra minus gpt-5.6-sol",
+   "as_published": "+1.32 (42 tasks)",
+   "without_the_marked_tasks": "+2.52 (40 tasks)",
+   "with_the_new_scores": "+2.68 (42 tasks)"
+  },
+  {
+   "reading": "d",
+   "figure": "its one-sided 95% lower bound",
+   "as_published": "-1.15",
+   "without_the_marked_tasks": "+0.76",
+   "with_the_new_scores": "+0.87"
+  },
+  {
+   "reading": "e",
+   "figure": "exp060: gpt-6.2-astra minus gpt-5.6-sol",
+   "as_published": "-0.13 (43 tasks)",
+   "without_the_marked_tasks": "+0.90 (41 tasks)",
+   "with_the_new_scores": "+1.20 (43 tasks)"
+  },
+  {
+   "reading": "e",
+   "figure": "its 95% interval",
+   "as_published": "-2.91 to +2.41",
+   "without_the_marked_tasks": "-1.18 to +3.03",
+   "with_the_new_scores": "-0.94 to +3.38"
+  },
+  {
+   "reading": "f",
+   "figure": "exp036, average of the tasks with a score",
+   "as_published": "90.83 (4 tasks)",
+   "without_the_marked_tasks": "89.73 (3 tasks)",
+   "with_the_new_scores": "89.84 (4 tasks)"
+  },
+  {
+   "reading": "f",
+   "figure": "exp036, average of all five tasks",
+   "as_published": "72.66 (5 tasks)",
+   "without_the_marked_tasks": "67.30 (4 tasks)",
+   "with_the_new_scores": "71.87 (5 tasks)"
+  }
+ ],
+ "before_reporting": [
+  "No new answer is marked (section 6). That does not prove that the earlier answers had read our files",
+  "Each reading stands beside the published figure and never in its place. There is no threshold: P2b stays NO-GO and H1 stays shown false (section 5)",
+  "One solve per task. Neither a fall nor a rise is the size of the key's effect (sections 5 and 7)",
+  "Whose loss a missing score is, and whether another model answered, is not known yet: the run's readout is not there (--record)",
+  "f2986c1f-2bbf-4b83-bc93-624a9d617f45 has no new score. The loss: not known yet (no_deliverables). In readings b and c it is in no average of the tasks with a score and in no comparison of them, and counts 0 over all tasks. Say so in the same sentence as such a figure"
+ ]
+}
