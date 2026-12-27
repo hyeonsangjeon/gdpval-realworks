@@ -71,8 +71,10 @@
 # shows the job in red. After every part, whoever runs the experiment reads the
 # stop signs with scripts/stop_signs.py. Time-outs are looked up in the job log
 # and named before that, because the script counts one without a name as the
-# model's. If a sign is met, nothing is sent until the owner has decided. If
-# none is met, the next part is sent without asking:
+# model's. If a sign is met, nothing is sent until the owner has decided. If one
+# cannot be read, nothing is sent either, and two more things hold the run
+# (section 8 of amendment 2 names them). Otherwise the next part is sent without
+# asking:
 #
 #   gh workflow run batch-run.yml --ref main \
 #     -f experiment_yaml=exp062_a62_rest87 -f wall_timeout=0 \
@@ -89,9 +91,10 @@
 # The first part is the same command without relay_run, relay_lineage_id and
 # source_sha. It is sent only after exp061's solve has ended, because both use
 # the one deployment of gpt-6.2-astra. It may run beside exp061's grade, which
-# uses another. From exp061's first part to exp062's first part the lock
-# (solver_key_lock.py and what it imports) and the model's Codex entry do not
-# change either, so that the 175 tasks have one setup.
+# uses another. From exp061's first part to the first part of the retry round
+# the lock (solver_key_lock.py and what it imports) and the model's Codex entry
+# do not change either, so that the 175 tasks have one setup. The retry round
+# gets it too.
 #
 # Send every part once, and only when no exp062 run is queued or running. The
 # list, `gh run list --workflow batch-run.yml`, does not say which experiment a

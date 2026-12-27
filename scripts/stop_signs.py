@@ -142,6 +142,8 @@ COST_FROM = 44                                           # tasks started: half o
 #: What gpt-6.2-astra is expected to use, as a multiple of gpt-6-astra's average on the same tasks.
 EXPECTED = {"new_input": Fraction("0.7"), "cached_input": Fraction(1), "output": Fraction(1)}
 TIMES_OFF = Fraction("1.5")
+#: The version that answered on 23 December. A report that names another one is a report of another model.
+VERSION = "gpt-6.2-astra-2026-11-17"
 LEAST_TASKS = 5
 #: gpt-6-astra's 220: the parts' own records, its one retry run, and the time of the attempt that counts for each task.
 ASTRA_RECORD, ASTRA_RETRY, ASTRA_TASKS = "astra220_readout_20261224", "exp056_astra_retry", "with_retry.json"
@@ -809,6 +811,10 @@ def content_filter(run: SoFar) -> dict:
 def another_model(run: SoFar) -> dict:
     """Only a part's own record names one. No report does not prove that the model asked for answered every request."""
     other, unclear = P2.reroute_tasks(run.attempts)
+    if run.rest:                                         # another version waits for the owner too (section 10 there)
+        other |= {row["task_id"] for row in run.attempts
+                  for pair in (row.get("model_reroutes") or {}).get("pairs") or []
+                  if isinstance(pair, dict) and pair.get("to_model") != VERSION}
     unread = len(run.parts) - run.records
     missing = (f"the record of {unread} of the {len(run.parts)} parts was not given: needs {RECORD}" if unread else
                "the record holds reports that cannot be read")
@@ -943,7 +949,7 @@ def report(document: dict) -> None:
         print(f"\nNOT CLEAR, cannot be read: {', '.join(document['cannot_be_read'])}")
     if document["another_window"]:
         print("\nSTOP AND ASK THE OWNER: Codex reported another context window than the one asked for. No further "
-              "attempt starts, so the tasks of a next part would all be lost (section 7).")
+              "attempt starts, so a next part would start none of its tasks (section 7).")
     if clear(document):
         later = document.get("not_read_yet")
         print("\nEvery sign was read and none is met." if not later else

@@ -125,7 +125,7 @@ def test_with_every_task_it_gives_gpt_6_astras_published_gaps(astra, sol, full_d
 
 
 def test_without_the_marked_tasks_and_with_the_new_scores_it_gives_the_published_figures(astra, sol, full_draws_for):
-    full_draws_for(198, 201, 197)
+    full_draws_for(198, 201, 200, 197)
     found = READ.readings(astra.counted, astra.counted, sol.counted, HEAD, False, REPO_ROOT)
     published = _of_27_december()
 
@@ -135,6 +135,13 @@ def test_without_the_marked_tasks_and_with_the_new_scores_it_gives_the_published
 
     assert of("second") == published[1] == ("-1.31 (198 tasks)", "-2.67 to -0.09")
     assert of("second_with_new_scores") == published[2] == ("-1.84 (201 tasks)", "-3.37 to -0.48")
+    without_the_guide = found["second_with_new_scores_without_0353ee0c"]
+    assert of("second_with_new_scores_without_0353ee0c") == published[3] == ("-1.53 (200 tasks)", "-2.91 to -0.27")
+    assert [_shown(without_the_guide["gaps"][name])[:2] for name in ("a_first_45", "a_other_175")] == [
+        (45, "+1.47"), (155, "-2.40")]
+    assert {entry["task_id"][:8]: entry["reason"] for entry in without_the_guide["left_out_of_every_figure"]} == {
+        "0353ee0c": "a looser reading of one rule would mark gpt-5.6-sol's new answer too",
+        "f2986c1f": "gpt-5.6-sol's answer holds content of the answer key, and exp063_sol_marked6 has no score for it"}
     # -260.08 over the 198. On 0818571f it is 19.64 against 88.73: -260.08 + 69.09 = -190.99, / 197 = -0.969.
     assert _shown(found["second_without_0818571f"]["gaps"]["a"]) == (197, "-0.97", "-2.09 to +0.12")
     # (b) by hand. gpt-6-astra has 17,319.96 points on the 220, and 18.26 + 74.99 + 55.90 + 67.88 = 217.03 of them on
@@ -228,7 +235,7 @@ def test_every_loss_counts_0_over_all_tasks_but_a_zero_of_our_grader(full_draws_
     scored = SimpleNamespace(score=6000, score_unmarked_as_0=5000, lost=None)
     lost = SimpleNamespace(score=None, score_unmarked_as_0=None, lost=how)
     level = SimpleNamespace(tasks={"t": scored, "u": scored})
-    counted = how not in ("judge", "grader")
+    counted = how not in ("judge", "grader", "cost_check")               # the last one never started
     for mine, other, gap, strict in ((lost, scored, "-30.00", "-25.00"), (scored, lost, "+30.00", "+25.00")):
         gaps = READ.figures(SimpleNamespace(tasks={"t": scored, "u": mine}), SimpleNamespace(
             tasks={**level.tasks, "u": other}), (), ["t"])
@@ -460,7 +467,7 @@ def document(made) -> dict:
 
 
 def test_the_made_up_220(document):
-    main, second, new, unsearched, _without_the_guide = document["gaps"].values()
+    main, second, new, unsearched, without_the_guide = document["gaps"].values()
     assert [side["side"] for side in document["sides"]] == ["gpt-6.2-astra", "gpt-6-astra", "gpt-5.6-sol"]
     assert [run["run"] for run in document["sides"][0]["runs"]] == [*READ.FIRST, RETRY]
     # The made-up runs are 3 points below gpt-6-astra on each of the 160 tasks with a score.
@@ -482,6 +489,8 @@ def test_the_made_up_220(document):
            "more likely to have cost it points than to have helped it.")
     assert all(one["sentence"].endswith(key) for one in (main, second, unsearched))
     assert "gpt-5.6-sol did so on only 3 of them" in new["sentence"]
+    assert "gpt-5.6-sol did so on only 2 of them" in without_the_guide["sentence"]
+    assert without_the_guide["what"].endswith("new scores for 2 of the four, without 0353ee0c")
     assert document["answer_key_closed_after_the_first_45"] is True
     assert (document["marked"], document["without_the_marked_tasks"]) == ([], None)
 
@@ -767,8 +776,17 @@ def test_a_task_that_our_cost_check_never_let_start_goes_to_the_owner(astra, sol
     never = dataclasses.replace(task, score=None, score_unmarked_as_0=None, lost="cost_check", began=False)
     mine = READ.Answers(astra.first, dataclasses.replace(astra.counted, tasks={**astra.counted.tasks, name: never}), {})
     lines = READ.before_reporting([mine, astra, sol], [], REPO_ROOT)
-    assert lines[1] == (f"{task.run} {name}: our cost check did not let it start. It counts 0 here all the same, and "
-                        "the 220 are not complete. Without its answer, give no figure over all tasks")
+    assert lines[1] == (f"{task.run} {name}: our cost check did not let it start. It leaves every gap, and the 220 "
+                        "are not complete. Without its answer, give no average over all 220")
+
+
+def test_a_task_that_never_started_has_its_first_attempt_in_the_retry_run(astra):
+    """Section 4 of the amendment: such an answer counts like a first one."""
+    name, task = next(item for item in astra.first.tasks.items() if item[1].score is not None)
+    never = dataclasses.replace(task, score=None, score_unmarked_as_0=None, lost="cost_check", began=False)
+    late = READ.Answers(dataclasses.replace(astra.first, tasks={**astra.first.tasks, name: never}), astra.counted,
+                        {name: dataclasses.replace(task, run="again")})
+    assert READ.all_averages([late], HEAD) == READ.all_averages([astra], HEAD)
 
 
 @contextlib.contextmanager

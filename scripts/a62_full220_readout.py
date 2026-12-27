@@ -363,7 +363,7 @@ def figures(mine: Any, other: Any, left_out: Iterable[str], head: Iterable[str])
     skip, first_45 = set(left_out), set(head)
     kept = [(name, task, other.tasks[name]) for name, task in mine.tasks.items() if name not in skip]
     both = [row for row in kept if row[1].score is not None and row[2].score is not None]
-    everywhere = [row for row in kept if not graders_zero(row[1]) and not graders_zero(row[2])]
+    everywhere = [row for row in kept if not any(graders_zero(task) or never_started(task) for task in row[1:])]
 
     def drawn(rows: list[tuple], field: str) -> dict[str, Any] | None:
         return _drawn(tuple((getattr(a, field) or 0) - (getattr(b, field) or 0) for _name, a, b in rows))
@@ -377,6 +377,11 @@ def figures(mine: Any, other: Any, left_out: Iterable[str], head: Iterable[str])
 def graders_zero(task: Any) -> bool:
     """Whether the task has an answer to which our grader gave no score."""
     return task.lost is not None and _whose(task) == "judge"
+
+
+def never_started(task: Any) -> bool:
+    """Whether our cost check never let the task start. Then it is not lost, and it counts nowhere as 0."""
+    return task.lost is not None and _whose(task) == "nobody"
 
 
 # -- the words -----------------------------------------------------------------------------------
@@ -437,8 +442,11 @@ def reading(what: str, mine: Any, other: Any, left_out: dict[str, str], head: li
         "left_out_of_a_and_c": _by_name({task: "no score: " + " and ".join(
             f"{side.label} ({MARKED.WHOSE[_whose(side.tasks[task])]} loss)" for side in lost)
             for task, lost in pairs if lost}),
-        "left_out_of_b_and_d": _by_name({task: f"our grader gave {' and '.join(by)} no score" for task, lost in pairs
-                                         if (by := [side.label for side in lost if graders_zero(side.tasks[task])])}),
+        "left_out_of_b_and_d": _by_name({
+            **{task: f"our cost check never let {' and '.join(by)} start it" for task, lost in pairs
+               if (by := [side.label for side in lost if never_started(side.tasks[task])])},
+            **{task: f"our grader gave {' and '.join(by)} no score" for task, lost in pairs
+               if (by := [side.label for side in lost if graders_zero(side.tasks[task])])}}),
     }
 
 
@@ -464,11 +472,17 @@ def readings(mine: Any, astra: Any, sol: Any, head: list[str], closed: bool, rep
     }
 
 
+def first_answers(answers: Answers) -> Any:
+    """The first attempts. A task that our cost check never let start has its first one in the retry run."""
+    late = {name: task for name, task in answers.retried.items() if never_started(answers.first.tasks[name])}
+    return dataclasses.replace(answers.first, tasks={**answers.first.tasks, **late})
+
+
 def all_averages(models: Iterable[Answers], head: list[str], marked: Iterable[str] = ()) -> list[dict[str, Any]]:
     skip, first_45 = set(marked), set(head)
     result = []
     for answers in models:
-        for which, side in (("with the retry", answers.counted), ("first attempts", answers.first)):
+        for which, side in (("with the retry", answers.counted), ("first attempts", first_answers(answers))):
             tasks = [task for task in side.tasks if task not in skip]
             result += [{"model": answers.label, "answers": which, "over": over, **averages(side, group)}
                        for over, group in (("all", tasks), ("the first 45", [t for t in tasks if t in first_45]),
@@ -549,7 +563,7 @@ def beside(answers: Answers, head: list[str], closed: bool) -> list[str]:
     return lines + [
         f"gpt-5.6-sol's averages are {COMPOSE._short(SOL)}'s as published. They hold the scores of its four marked "
         "answers, which no other model's are to be compared with (docs/astra-preregistration-amendment-16.md)",
-        f"The reading with {COMPOSE._short(NEW_SCORES)}'s scores was chosen after those scores had been seen "
+        f"The two readings with {COMPOSE._short(NEW_SCORES)}'s scores were chosen after those scores had been seen "
         f"({MARKED.RULES}, section 5)",
         "The judge may have changed between the runs. In December it gave 20 answers of gpt-5.6-sol 0.62 points more "
         "on average than in November, and nothing later was measured. No interval covers that",
@@ -575,8 +589,8 @@ def before_reporting(models: list[Answers], marked: list[str] | None, repo_root:
     if marked is None:
         found.append("The new answers are searched for content of the answer key before they are judged. --marked says "
                      "what was found, and stands alone if nothing was")
-    found += [f"{task.run} {task.task_id}: our cost check did not let it start. It counts 0 here all the same, and the 220 "
-              "are not complete. Without its answer, give no figure over all tasks"
+    found += [f"{task.run} {task.task_id}: our cost check did not let it start. It leaves every gap, and the 220 are "
+              "not complete. Without its answer, give no average over all 220"
               for task in mine.counted.tasks.values() if task.lost and _whose(task) == "nobody"]
     found += [f"{about['run']} was marked by another state of our grader than the one in this checkout. So nothing "
               "here shows that one grader marked all of the runs"

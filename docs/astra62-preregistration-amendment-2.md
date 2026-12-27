@@ -26,7 +26,7 @@ says nothing, the two earlier files hold. Section 11 lists every rule of theirs 
 | Gap | gpt-6.2-astra's score minus the other model's on the same task, averaged over the tasks |
 | Interval | How far a gap could move with other tasks of the same kind, with 95% confidence. It covers no other source of error |
 | Booked dollars | What our own cost check counts. It is not the bill |
-| Mark, marked | The judge gives an item of the checklist a mark, and a few items get none. An answer is "marked" when the search of section 7 finds content of the key in it. The two have nothing to do with each other |
+| Mark, marked | The judge gives an item of the checklist a mark, and a few items get none. An answer is "marked" when the rules of a search (section 7) find enough content of the key in it. The two have nothing to do with each other |
 | Token | A piece of text, often a few letters. New input is read for the first time, cached input is sent to the model again, and output is what it writes |
 
 ## 1. The question
@@ -84,8 +84,8 @@ change that.
 
 ## 4. Lost tasks and the one retry round
 
-The table in section 5 of the registration stays. We say one row more exactly. Azure answers some requests with HTTP
-400, the code for a request that it does not accept:
+The table in section 5 of the registration stays, with one change: a task that never started (below). We also say one
+row more exactly. Azure answers some requests with HTTP 400, the code for a request that it does not accept:
 
 - **It is our setup's loss** if Azure refuses a setting, or a request with more pictures than it takes. [Azure takes
   50](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses) in one request, and with each request our
@@ -99,8 +99,8 @@ The table in section 5 of the registration stays. We say one row more exactly. A
 One ending looks like a broken connection and is none: Codex writes "stream disconnected" also when a reply has reached
 the model's own output limit ("reason: max_output_tokens"). That is the model's loss.
 
-**There is one retry round for the whole 220.** It starts when both new runs are solved and judged. Only then is it
-known what they leave of the money (section 9).
+**There is one retry round for the whole 220.** It starts when both new runs are solved and judged, or stopped for good.
+Only then is it known what they leave of the money (section 9).
 
 - It takes every task lost on Azure's side or our setup's: be830ca0 of exp060, and those of exp061 and exp062. The list
   follows from the job logs alone. A dated note names each task and its line in the log before the round is sent.
@@ -108,13 +108,15 @@ known what they leave of the money (section 9).
   whatever it scores.** If it is lost again, for any reason, it counts 0. There is no second round.
 - Not solved again: our own limit of 30 minutes, the content filter, no file handed in, no named cause, and an answer
   that our grader gave no score.
-- **A task that never started** is not lost, whether our cost check refused it or its run was stopped for good. Section
-  8 stops the run for it, so the owner of this project decides before that run is judged whether the task is solved
-  later, in the retry round for example. If so, its answer counts like a first one. If not, the 220 stay incomplete: we
-  give no figure over all tasks, and say beside the others how many tasks are missing. The same holds for a task that
-  the retry round has no money to start.
+- **A task that never started** is not lost, whether our cost check refused it, Codex reported another context window or
+  its run was stopped for good. Section 8 stops the run for it, so the owner of this project decides before that run is
+  judged whether the task is solved later, in the retry round for example. If so, its answer counts like a first one, in
+  the figures for the first attempts too. If not, the 220 stay incomplete: we give no average over all 220, the task
+  leaves b and d (section 6) for both models, and we say beside the figures how many tasks are missing. The same holds
+  for a task that the retry round has no money to start.
 - **Every answer is judged once,** and that score counts. A later judging would be a measurement of its own.
-- The published figures of exp060 do not change. be830ca0's new score counts in the 220 only.
+- The published figures of exp060 do not change. be830ca0's new score counts in the 220 only, and it is the only one of
+  the 45 from behind the lock.
 
 ## 5. The averages
 
@@ -152,7 +154,7 @@ sentence, both stand in the same paragraph.
 | | Over | An item without a mark |
 |---|---|---|
 | a, **the main figure** | the tasks with a score for both | left out |
-| b | all tasks, a lost task as 0, without those where our grader gave either model no score | left out |
+| b | all tasks, a lost task as 0, without those that never started and those where our grader gave either model no score | left out |
 | c | as a | counts 0 |
 | d | as b | counts 0 |
 
@@ -182,9 +184,10 @@ We take no difference between two averages. They are not over the same tasks, an
 December. On 6dcae3f5 its answers of November and of 27 December, neither of them marked, are 21.94 points apart.
 
 **What else is left out of the gaps,** for both models at once and named with its reason: a task without a score (a and
-c), an answer that our grader gave no score (b and d), and an answer that another model may have given, by the run's
-record. The averages keep the last kind and name it. The tasks that the second gap leaves out and the marked answers of
-section 7 have rules of their own. Any other look is called "chosen after the scores were seen".
+c), a task that never started or an answer that our grader gave no score (b and d), and an answer that another model may
+have given, by the run's record. The averages keep the last kind and name it. The tasks that the second gap leaves out
+and the marked answers of section 7 have rules of their own. Any other look is called "chosen after the scores were
+seen".
 
 **The program** for these figures, `scripts/a62_full220_readout.py`, is in this repository before the first of the 175
 is judged. On published runs it has to give the published figures. A later change to it is named beside the figures.
@@ -192,8 +195,9 @@ is judged. On published runs it has to give the published figures. A later chang
 ## 7. The search and the count
 
 **Before each judging is sent, the new answers are searched for content of the key.** The search changes no score. An
-answer in which it finds some is marked and keeps its score, and the figures with it stay the main ones. Every figure
-that uses it stands once more without that task, for both models, as in amendment 17 of gpt-6-astra's rules.
+answer in which it finds enough for a rule below is marked and keeps its score, and the figures with it stay the main
+ones. Every figure that uses it stands once more without that task, for both models, as in amendment 17 of gpt-6-astra's
+rules.
 
 0818571f is left out. An earlier answer to it (exp044) held names of people from other websites, and since then we open
 none. So the search covers 174 of the 175. The answers of the retry round are searched by the same rule, be830ca0's too.
@@ -229,7 +233,8 @@ holds:
 - **What it cannot see.**
   - A checklist put into other words, or fewer than five copied items. Where the line is high, more has to be copied:
     for 43dc9778, with its line of 32, five items picked at random are marked in about 5 of 100 tries, and ten in about
-    70. Pictures, sound and video.
+    70.
+  - Pictures, sound and video.
   - An official answer copied as a whole, because it holds quoted and other figures alike.
   - For most tasks, facts: the part on figures can be met in only 9 of the 174 new tasks, all of them in exp062.
   - Nearly all earlier answers were written with the key within reach. If one of them holds some of it that we did not
@@ -247,7 +252,7 @@ holds:
 - **Reading.** The program also names answers that the rule does not mark but that have something to look at, such as
   sentences that come back from an earlier answer. They are read before the judging. What is found there is described
   and marks nothing. Reading adds a mark in one case only: text that the program could not open is saved in a form that
-  it can open and counted again, and we say so.
+  it can open and counted again, and we say so. For the four tasks above, amendment 17 says what reading can change.
 - **What we publish,** before the judging is sent: for every task the counts, the line, the result, also when nothing is
   found, and how many of its files were not read. The program and what it compares with are not published, because the
   second is the key. The list of the sha256 of all these files has itself the sha256
@@ -273,7 +278,7 @@ for.
 
 | Sign | Stop and ask when |
 |---|---|
-| Cost | From the 44th task started on: more than 5.31 (exp061) or 5.37 (exp062) booked dollars per task started. At that pace the money for solving ends before the last task. An attempt that reported no tokens is booked at 48. That is taken off the money once and is not in the pace |
+| Cost | From the 44th task started on: more than 5.31 (exp061) or 5.37 (exp062) booked dollars per task started. At that pace the money for solving ends before the last task. An attempt that reported no tokens is booked at 48. That is taken off the money once and is not in the pace. The same holds for what an earlier start of the run had booked (section 10) |
 | Tokens | gpt-6.2-astra's average is more than 1.5 times above or below what we expect, for new input, cached input or output. We expect gpt-6-astra's average on the same tasks, x 0.7 for new input and as it is for the two others |
 | Time | More than 1.5 times gpt-6-astra's minutes per attempt on the same tasks |
 | Our 30-minute limit | More than 15% of the attempts, and at least 3 |
@@ -293,6 +298,10 @@ for.
   the second in 9 of 10. One that loses 15% would be found in about 7 of 10 runs.
 - **A request that timed out** counts as the model's loss until the job log has been read and the case is named as
   Azure's. That is done after every part, before the signs are read.
+- **A failure without a named cause** is one that the table in section 5 of the registration does not name. Three of the
+  model's losses in section 4 are of this kind and stop the run as well: a conversation that no longer fits, a stop by
+  the check of the usage policy, and a reply that has reached the model's own output limit.
+- **Another model** is also another version than gpt-6.2-astra-2026-11-17 (section 10).
 - **A sign on which the owner has decided** stops the run again only when a further case is added. For cost, tokens and
   time the decision says from where on they are read again.
 - The chances are from simulations that draw on gpt-6-astra's December runs. They are estimates.
@@ -314,8 +323,8 @@ no sign is met. The answer was "보내" ("send it"), on 2026-12-27 at 15:12 UTC.
 | Up to the next 5 | **240** | **230** |
 | Ceiling | **755** | **745** |
 
-- The two ceilings use up the 1,500. **The retry round gets what the runs leave of it.** If that is too little for all
-  of its tasks, the owner is asked before it is sent.
+- The two ceilings use up the 1,500. **The retry round gets what the runs leave of it,** by an entry of its own. If that
+  is too little for all of its tasks, the owner is asked before it is sent.
 - Attempts start while booked solving is at most 467. An attempt that has started is not stopped for money.
 - Azure should bill nothing for a request that it refuses, but we book the most it can have cost. In November Azure
   refused three tasks of gpt-5.6-sol within two minutes.
@@ -342,9 +351,9 @@ part in a decision about exp062.
 cannot go on: every part runs the first part's code, the lock included. Then the owner decides about a new start. It
 solves all tasks of the run again, and only its answers count. We say what the first start had solved and booked.
 
-**Until the last judging of this file,** these stay as they are: our grader's program (`batch-runner/core/`,
-`step8_grade.py`, `scripts/download_inference_from_hf.py`), its instructions, its schema, its libraries
-(`requirements*.txt`, `grading_constraints/`) and `grade-run.yml`. From exp061's first part to the first part of the
+**Until the last judging of this file,** these stay as they are: our grader's program (in `batch-runner/`: `core/`,
+`step8_grade.py` and `scripts/download_inference_from_hf.py`), its instructions, its schema, its libraries (also there:
+`requirements*.txt` and `grading_constraints/`) and `grade-run.yml`. From exp061's first part to the first part of the
 retry round, the lock and gpt-6.2-astra's Codex entry do not change either. If one of them has to change, we stop and
 ask.
 
@@ -360,9 +369,11 @@ ask.
 | 8 of Azure's losses in all, any attempt without tokens (section 7) | 13 in a run, more than 3 in a run. The runs are about twice as long, and there is money for three |
 | HTTP 400 is a refusal of our settings (section 5) | Section 4 says which of these refusals are our setup's loss and which are the model's |
 | A task that our cost check never let start counts 0, and a retry run cannot take it (sections 5 and 7) | It is not lost, and the 220 are not complete without it. The retry round takes it if the owner says so (section 4) |
-| In the gap over all tasks, a task without a score counts 0, whatever the reason, and this gap has to point the same way as the main one (sections 5 and 6) | b takes its place. A task that our grader gave no score leaves b and d for both models (section 6) |
+| In the gap over all tasks, a task without a score counts 0, whatever the reason, and this gap has to point the same way as the main one (sections 5 and 6) | b takes its place. A task that never started and one that our grader gave no score leave b and d for both models (section 6) |
 | The gap to gpt-5.6-sol is over all tasks of the list (section 6) | Four tasks are left out for both models, and more readings stand beside it (section 6) |
 | A sign that is met holds the run until the owner has decided (section 7) | The same. After that decision only a further case stops the run again (section 8) |
+| After a report of another context window the later tasks are lost (section 7) | They never started, so they are not lost (section 4) |
+| The other models' scores on the 45 are those of December, and gpt-6-astra's retry stands beside them (section 6) | In the 220 gpt-6-astra counts with its retry, and gpt-5.6-sol with its answers of November, the only ones that it has to all 220 (section 6) |
 | Each part's record is downloaded with the owner's yes (section 7) | The yes of 27 December covers the records of all parts and the new answers |
 
 ## 12. What this cannot show

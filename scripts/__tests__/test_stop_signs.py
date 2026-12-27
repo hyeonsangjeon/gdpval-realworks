@@ -438,6 +438,9 @@ def test_a_request_that_timed_out_after_our_limit_is_the_models(root, says, how)
     (made.HTTP_408_TIMED_OUT, "timeout", "model", "unnamed_timeout", "azure_timeout", "azure_timeout"),
     (made.HTTP_400, "turn_failed", "setup", "setup_refusal", "our_setup", "setup_refusal"),
     (made.HTTP_401, "turn_failed", "setup", "setup_refusal", "our_setup", "setup_refusal"),
+    # A refusal of a setting that only has the name of the output limit in it.
+    (made.HTTP_400.replace("max is not supported", "Unsupported parameter: 'max_output_tokens'"), "turn_failed",
+     "setup", "setup_refusal", "our_setup", "setup_refusal"),
     (made.HTTP_403, "permission_error", "setup", "setup_refusal", "our_setup", "setup_refusal"),
     # A 400 that is about the prompt is not about our settings, so the owner is asked.
     (made.HTTP_400_PROMPT, "turn_failed", "model", "no_cause", "not_azure", "no_cause"),
@@ -1163,6 +1166,14 @@ def test_the_other_signs_of_the_other_175_are_as_published(rest, parts):
         steps = [these.fails(place, made.FILTERED, "content_filtered") if place in places else these.a_try(place)
                  for place in range(40)]
         assert readings(these.read([steps] if parts == 1 else [steps[:20], steps[20:]]))[FILTER] == reading
+
+
+@pytest.mark.parametrize("name, reading", [("gpt-6.2-astra-2026-11-17", NOT_MET), ("gpt-6.2-astra-2026-12-20", MET)])
+def test_another_version_is_another_model(rest, name, reading):
+    # Section 10 of amendment 2: another version than the one of 23 December waits for the owner.
+    these = rest()
+    document = these.read([[these.made.Try(0, reroute=(name, True)), *(these.made.Try(place) for place in range(1, 14))]])
+    assert readings(document)[OTHER] == reading
 
 
 # -- naming the time-outs of a run that goes on -----------------------------------------------
