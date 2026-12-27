@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -181,7 +181,7 @@ test('the note about the answer key names the marked answers and gives the avera
     assert.equal(all.length - left.length, found.length, `${experiment}: a marked answer without a score`)
     assert.ok(text.includes(`the average is ${average(left)} over ${left.length} tasks, not ${average(all)} over ${all.length}`), text)
     assert.ok(text.includes("with any other run's, of this model or of another. No published score was changed."), text)
-    assert.ok(existsSync(join(ROOT, link.href.split('/blob/main/')[1])), 'the link leads nowhere')
+    assert.equal(link.href.split('/blob/main/')[1], RECORD, experiment)
   }
 })
 
@@ -199,7 +199,8 @@ test('beside a marked answer the note gives the comparison without it, as the re
   assert.ok(answerKeyNote('exp060_a62_head45').text.endsWith('Either way these tasks show no gap between the two.'))
   const unmarked = ['exp035_codex_foundry_full220', 'exp049_sol_ctl20', 'exp059_astra_full220', 'exp060_a62_head45']
   for (const experiment of unmarked) {
-    const { card, text, tasks } = answerKeyNote(experiment)
+    const { card, text, tasks, link } = answerKeyNote(experiment)
+    assert.equal(link.href.split('/blob/main/')[1], RECORD, experiment)
     assert.deepEqual(tasks, [])
     assert.ok(card.startsWith(`${CARD_START} We found none of their content in these answers, but `), card)
     assert.ok(text.startsWith(TEXT_START), text)
@@ -215,6 +216,41 @@ test('beside a marked answer the note gives the comparison without it, as the re
   // The record's section 7 lists the runs with a note, and it lists these.
   const listed = record.replace(/\s+/g, ' ').match(/The dashboard pages of (.+?) carry a dated note\./)[1].match(/exp\d+/g)
   assert.deepEqual(listed, [...SOL, ...unmarked].map((id) => id.slice(0, 6)).sort())
+})
+
+test('the note on the six marked tasks once more says what its record says', () => {
+  const { card, text, tasks, link } = answerKeyNote('exp063_sol_marked6')
+  const path = link.href.split('/blob/main/')[1]
+  const record = readFileSync(join(ROOT, path), 'utf8')
+  assert.equal(path, 'batch-runner/docs/run_records/marked6_readout_20261227.md')
+  const rows = [...record.split('| Task | What the rules say | Marked? |')[1].split('\n\n')[0].matchAll(/^\| ([0-9a-f]{8}) \| .+ \| (.+?) \|$/gm)]
+    .map(([, task, result]) => ({ task, result }))
+  // The six are the tasks of the seven marked answers.
+  assert.deepEqual(rows.map(({ task }) => task).sort(), [...new Set(marked().map(({ task }) => task))].sort())
+  assert.deepEqual(tasks, rows.filter(({ result }) => result === 'yes').map(({ task }) => task))
+  assert.deepEqual(rows.filter(({ result }) => result === 'no answer').map(({ task }) => task), ['f2986c1f'])
+  assert.equal(rows.filter(({ result }) => result === 'no').length, 5)
+  const flat = record.replace(/\s+/g, ' ')
+  assert.ok(flat.includes('none holds enough content of the key to reach the limits in our rules.'))
+  assert.match(text, / We searched the five new answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules\. /)
+  // The finding that points the other way stands beside it, as in the record.
+  const [, tasksWithPlaces] = flat.match(/\*\*Downloads above 0, on (\w+) tasks:\*\*/)
+  assert.ok(text.includes(`On ${tasksWithPlaces} tasks the commands of the model named places where files of ours can lie, by our rules a sign that it had read them for the earlier answers. That is no proof, and neither is the result of the search.`), text)
+  const [, opened, most] = flat.match(/the model opened (\d+) pictures, and Azure, the cloud that runs it, takes at most (\d+) in one request/)
+  assert.ok(text.includes(`One task, f2986c1f, has no answer: the model had opened ${opened} pictures, and Azure takes at most ${most} in one request.`), text)
+  // How far one score moves between two solves is amendment 17's figure, and so is what a larger difference means.
+  const rules = readFileSync(join(ROOT, 'docs/astra-preregistration-amendment-17.md'), 'utf8').replace(/\s+/g, ' ')
+  const [moves] = rules.match(/on \d+ other tasks this model's score moved by up to [\d.]+ points between two solves/i)
+  assert.ok(text.toLowerCase().includes(`${moves.toLowerCase()}, and a larger difference is no measure of the key.`), text)
+  assert.match(rules, /and a larger one we do not call an effect of the key either\./)
+  // The card and the pages print an average of these tasks. Amendment 17 wants it said that it says nothing.
+  assert.match(card, /Because of how the tasks were picked, the average above says nothing about the model\. Read the scores task by task\. The grade's page says more\.$/)
+  assert.match(text, /Their average says nothing about the model, because of how the tasks were picked\./)
+  assert.match(text, /No published score was changed: the new ones stand beside them\.$/)
+  for (const words of [card, text]) {
+    assert.ok(words.startsWith('Note of 2026-12-27: we picked these six tasks because earlier answers of gpt-5.6-sol to them held content of the answer key'), words)
+    assert.ok(words.includes(', which by our own mistake lay where the model could read it. Here it got them once more with our copy of the key closed. '), words)
+  }
 })
 
 test('the cards, the grade page and the experiment page print the note about the answer key', () => {

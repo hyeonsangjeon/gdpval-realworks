@@ -71,6 +71,14 @@
       "run_id": "50991320966",
       "logged_at": "2026-12-22T08:49:40.3288090Z",
       "log_line": "[sol-batch] 6d2c8e55 attempt 1: booked 13.60350810 (settled_partial); app-server window 1000000; last request input tokens 95032; tier short at 95032; solve spend 54.85458617 ✗ the Codex turn failed: stream disconnected before completion: The system is currently experiencing high demand and cannot process your request. Your request exceeds the maximum usage size allowed during peak load. For improved capacity reliability, consider switching to Provisioned Throughput., mem=215MB"
+    },
+    {
+      "experiment_id": "exp063_sol_marked6",
+      "task_id": "f2986c1f-2bbf-4b83-bc93-624a9d617f45",
+      "verdict": "our_setup",
+      "run_id": "52027066682",
+      "logged_at": "2026-12-27T00:39:48.4368519Z",
+      "log_line": "[sol-batch] f2986c1f attempt 1: booked 3.99953631 (settled_partial); app-server window 1000000; last request input tokens 51071; tier short at 51071; solve spend 15.22755003 ✗ the Codex turn failed: { \"error\": { \"message\": \"Exceeded maximum number of images (50) allowed in the request.\", \"type\": \"invalid_request_error\", \"param\": \"input\", \"code\": null } }, mem=212MB"
     }
   ]
 }

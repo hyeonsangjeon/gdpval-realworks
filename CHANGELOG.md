@@ -13,6 +13,17 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-27: gpt-5.6-sol got six tasks once more, with our copy of the answer key closed (`exp063_sol_marked6`). Its
+  earlier answers to them held content of the key. The new ones were searched before they were graded
+  (`batch-runner/docs/run_records/marked6_readout_20261227.md`). None of the five new answers holds enough of the key to
+  reach the limits in our rules. Finding nothing while our files were closed does not prove that the model had read them
+  for the earlier ones. Its commands named places in our repository on two of the tasks, and one place that counts as
+  the folder for downloads on four. By the rules these are signs that it had read them, but not proof. f2986c1f has no
+  answer: Azure takes at most 50 pictures in one request, and the model had opened 52. `docs/astra-lost-tasks.json`
+  gives the loss to our setup, as `scripts/stop_signs.py` does. The dashboard's note on this run says that its average
+  says nothing about the model (`src/lib/scoreBasis.js`).
+- 2026-12-27: a correction to the record of 25 December: 11 public pages for 0353ee0c were compared as of May 2025, and
+  not 13. Two copies could not be read. It changes no count.
 - 2026-12-27: the lock on the answer key closes one more file while a model works (`batch-runner/solver_key_lock.py`):
   `batch-runner/answer_key_card_notes.py`. No solve uses it, and it names the tasks whose answers held content of the
   key.

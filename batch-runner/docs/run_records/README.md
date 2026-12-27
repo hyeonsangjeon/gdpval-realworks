@@ -72,6 +72,9 @@ read the answer key, and seven answers of gpt-5.6-sol hold content of it). The r
 carry dated corrections. The older records that use one of these scores, of exp036 and of exp042, stay as they were
 written, and the file names them.
 
+**The same model got the six tasks of these seven answers once more** with our copy of the key closed, and answered five
+of them (exp063): [`marked6_readout_20261227.md`](marked6_readout_20261227.md). It has no entry in `results/`.
+
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.
 

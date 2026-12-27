@@ -435,6 +435,13 @@ def test_what_the_log_says_of_a_failure_without_a_cause(root, says, category, wh
         assert (document["lost_tasks"][0]["how"], document["to_name"]) == (named, []), (logs, records)
 
 
+def test_the_published_list_says_what_this_script_reads_in_its_lines():
+    for entry in json.loads((REPO_ROOT / "docs/astra-lost-tasks.json").read_text("utf-8"))["tasks"]:
+        said = SIGNS._MEMORY.sub("", entry["log_line"].split("✗ ", 1)[1]).strip()
+        assert SIGNS.verdict_of(said) == entry["verdict"], entry["task_id"]
+        assert SIGNS.public(entry["log_line"]) == entry["log_line"], entry["task_id"]
+
+
 def test_an_entry_that_the_reader_of_the_list_would_refuse_is_not_printed(root):
     # Our setup's verdict is for gpt-6.2-astra's runs only, and exp050 is gpt-6-astra's.
     row = {"task_id": ORDER[20], "task_attempt": 1, "admitted": True, "at_utc": "2026-12-20T00:00:00Z",
