@@ -244,13 +244,18 @@ GRADE = (f"{READ.NEW}__judge_gpt-5_6-sol__exp063_v2_sol_max__cfg_made_up__rubric
 
 @pytest.fixture
 def tree(tmp_path) -> Path:
-    """A repository of links to the real one, without a grade of exp063."""
+    """A repository of links to the real one, without a grade or a record of exp063: here the run is made up."""
     root = tmp_path / "tree"
     grades = root / "data/grades"
     grades.mkdir(parents=True)
-    (root / "batch-runner").mkdir()
+    records = root / "batch-runner/docs/run_records"
+    records.mkdir(parents=True)
     for path in (REPO_ROOT / "batch-runner").iterdir():
-        (root / "batch-runner" / path.name).symlink_to(path)
+        if path.name != "docs":
+            (root / "batch-runner" / path.name).symlink_to(path)
+    for path in (REPO_ROOT / "batch-runner/docs/run_records").iterdir():
+        if not any(path.glob(f"*/{READ.NEW}.*")):
+            (records / path.name).symlink_to(path)
     for path in [REPO_ROOT / "data/grades/_composite", *(REPO_ROOT / "data/grades").glob("exp0*.json")]:
         if not path.name.startswith(READ.NEW):
             (grades / path.name).symlink_to(path)

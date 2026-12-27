@@ -339,7 +339,8 @@ gpt-5.4 handed in no file for 02aa1805, because Azure's content filter stopped i
   read none of them either, but ended red. One stopped at an ordinary phrase in the guide of a program that every runner
   brings, and the other needed a few seconds more than its limit to search the whole disk. No model has worked behind it
   yet.
-- Not decided on this day: whether the six tasks are solved again on a machine without the key.
+- Not decided on this day: whether the six tasks are solved again on a machine without the key. (Added on 2026-12-27:
+  the model got them once more, with [these results](marked6_readout_20261227.md).)
 
 These older texts also use a marked score. They stay as they were written: the [record of the 220 tasks of
 November](sol220_readout_20261128.md), the [record of exp036](exp036_sol_fixed5_regrade_20261109.md), its comparison
@@ -406,5 +407,8 @@ find /home/runner/work -path '*/node_modules' -prune -o -type f -size -20M -prin
 ```
 
 **The public pages.** They were read on 25 December 2026, and 13 of the 19 for 0353ee0c also as they were in May 2025.
+(Correction of 2026-12-27: 11 and not 13. Two of the May copies, on Agent Orange and on Camp Lejeune, had been saved in
+a form that the program could not read. This changes no count: section 3 of [the search of the new
+answers](marked6_readout_20261227.md) says how we checked that.)
 We found lesson 13 of the manual only as a scan, which we turned into text. A public slide summary of that lesson has
 none of the 18 strings.

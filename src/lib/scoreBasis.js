@@ -168,6 +168,26 @@ function unmarked(found, text, more = '') {
 
 const NOVEMBER = ['0353ee0c', '02aa1805', '1d4672c8', 'f2986c1f']
 
+/**
+ * The note on exp063: the six marked tasks once more, with our copy of the answer
+ * key closed. Its card and pages print an average, which says nothing about the
+ * model (docs/astra-preregistration-amendment-17.md, section 5). `found` is what
+ * the search of the new answers found, and `tasks` the new answers that are marked
+ * too, by the first eight characters of their task. The link leads to the record.
+ */
+const SIX_MARKED_TASKS =
+  'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/marked6_readout_20261227.md'
+
+function onceMore(dated, tasks, found) {
+  const why = `${dated}we picked these six tasks because earlier answers of gpt-5.6-sol to them held content of the answer key (the rubrics, and quotes from the expert answers), which by our own mistake lay where the model could read it. Here it got them once more with our copy of the key closed.`
+  return {
+    tasks,
+    card: `${why} Because of how the tasks were picked, the average above says nothing about the model. Read the scores task by task. ${MORE}`,
+    text: `${why} Their average says nothing about the model, because of how the tasks were picked. One solve says little about one task either: on 42 other tasks this model's score moved by up to 14.84 points between two solves, and a larger difference is no measure of the key. ${found} No published score was changed: the new ones stand beside them.`,
+    link: { label: 'What was found and how it is read', href: SIX_MARKED_TASKS },
+  }
+}
+
 const ANSWER_KEY_NOTES = new Map(Object.entries({
   exp035_codex_foundry_full220: unmarked("4 of exp042's hold",
     `We found none of its content in gpt-5.4's answers, but 4 of gpt-5.6-sol's in exp042, on the same 220 tasks, hold it: the ones to tasks ${listed(NOVEMBER)}.`),
@@ -187,6 +207,8 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
   exp060_a62_head45: unmarked("2 of exp051's, which they are compared with, hold",
     "We found none of its content in gpt-6.2-astra's answers, but 2 of gpt-5.6-sol's in exp051 hold it, the ones to tasks 6dcae3f5 and a74ead3b.",
     ' No published score was changed. Without these tasks gpt-6.2-astra minus gpt-5.6-sol is +0.90 over 41 tasks, not -0.13 over 43. Either way these tasks show no gap between the two.'),
+  exp063_sol_marked6: onceMore('Note of 2026-12-27: ', [],
+    'We searched the five new answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. On four tasks the commands of the model named places where files of ours can lie, by our rules a sign that it had read them for the earlier answers. That is no proof, and neither is the result of the search. One task, f2986c1f, has no answer: the model had opened 52 pictures, and Azure takes at most 50 in one request.'),
 }))
 
 /**
@@ -198,5 +220,5 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
  */
 export function answerKeyNote(experimentId) {
   const note = ANSWER_KEY_NOTES.get(experimentId ?? '')
-  return note ? { ...note, link: { label: 'The evidence and its limits', href: ANSWER_KEY_RECORD } } : null
+  return note ? { link: { label: 'The evidence and its limits', href: ANSWER_KEY_RECORD }, ...note } : null
 }
