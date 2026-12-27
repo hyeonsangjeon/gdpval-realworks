@@ -73,7 +73,8 @@ carry dated corrections. The older records that use one of these scores, of exp0
 written, and the file names them.
 
 **The same model got the six tasks of these seven answers once more** with our copy of the key closed, and answered five
-of them (exp063): [`marked6_readout_20261227.md`](marked6_readout_20261227.md). It has no entry in `results/`.
+of them (exp063): [`marked6_readout_20261227.md`](marked6_readout_20261227.md), with the scores in its section 8. It has
+no entry in `results/`.
 
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.

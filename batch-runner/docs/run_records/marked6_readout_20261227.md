@@ -1,6 +1,7 @@
 # The six marked tasks once more: what the new answers hold
 
-Dated 2026-12-27, before the new answers were graded. The scores will be added here later, with a date of their own.
+Dated 2026-12-27. Everything but section 8 and what is marked "added after the grade" was written before the new answers
+were graded. The scores came later on the same day. Section 8 has them.
 
 **What this is about.** We give AI models office tasks from GDPval, OpenAI's public set, and an AI, our judge, grades
 their files by a checklist. By a mistake in our own setup the answer key (the checklists, and the judge's quotes from
@@ -14,6 +15,10 @@ named in its commands.
 
 **In short**
 
+- **Added after the grade: three of the five new scores are lower than the marked ones by 16 to 33 points, one is
+  lower by 4 to 8, and one is higher by 25.** None of this measures what the key was worth. The rise lies on items
+  that need a workbook, and our own program had kept the earlier answer's workbook from the judge. For the three large
+  falls we cannot tell what part the key had, if any. No published conclusion changes (section 8).
 - **No new answer is marked: none holds enough content of the key to reach the limits in our rules.** Five of the six
   tasks have a new answer. Claude Code, an AI assistant made by Anthropic, another maker of AI models, searched them
   with a program and by reading. One of the five, the guide for veterans (0353ee0c), is close: it would be marked by the
@@ -258,6 +263,8 @@ the scores and the comparisons that amendment 17 has fixed are added here, and e
 veterans is given once more without it. One solve per task says little about one task, and the average of the six says
 nothing about the model, because the tasks were picked for what their earlier answers held.
 
+(Added after the grade: section 8 has all of it.)
+
 ## 7. What is in the folder
 
 | File in `marked6_readout_20261227/` | What it is |
@@ -265,8 +272,164 @@ nothing about the model, because the tasks were picked for what their earlier an
 | `search_counts.md` | The counts and the results of the rules, as the search program printed them. Numbers only |
 | `controls_records/` | What the solve recorded of its settings, the lock, the places and the bookings. Copied unchanged from the run's bundle on GitHub, which expires on 2027-01-26 |
 | `stage_reports/` | The report from the solve's own pull request, unchanged. A model wrote its text without seeing the job log, so what it says about the failed task is a guess |
+| `readings.json` | Added after the grade: the scores and the published figures of section 8, as `scripts/marked_tasks_readout.py` wrote them. It calls the loss of f2986c1f "not known yet", because it takes that from a file of the run that is not here. Section 5 has it |
+| `search_by_points.md` | Added after the grade: the last search, as the search program printed it |
 
 Claude Code also drafted this file. The search program and what it compares with are not published, because they hold
 the key. So nobody can repeat the search from this repository. Amendment 17 names the fingerprint (sha256) of all these
 files, and it was the same before and after the search. `scripts/__tests__/test_marked6_record.py` checks the tables of
 sections 2 and 4 against the files in the folder.
+
+## 8. The scores
+
+Added on 2026-12-27, after the grade. The answers were graded once ([GitHub run
+52081781062](https://github.com/hyeonsangjeon/gdpval-realworks/actions/runs/52081781062)), after a rehearsal that cost
+nothing. The grade booked USD 15.36. With the solve (17.18) and 2.00 set aside for a short text about the run, that is
+34.54 of the 140 that were allowed.
+
+**The new scores beside the marked ones** (reading a of amendment 17)
+
+| Task | Marked score | New score | New minus marked | Score of an answer that is not marked |
+|---|---|---|---|---|
+| a74ead3b, two lessons for a parent | 95.88 (exp051) | 62.82 | -33.06 | 63.04 (exp040) |
+| 6dcae3f5, case counts of surgeons in training | 92.52 (exp051) | 68.42 | -24.10 | 90.36 (exp039) |
+| 0353ee0c, a guide for veterans | 98.76 (exp037) | 82.71 | -16.05 | |
+| 02aa1805, wells for a hydrogen project | 94.13 (exp036) | 90.17 | -3.96 | |
+| 02aa1805 | 98.54 (exp037) | 90.17 | -8.37 | |
+| f2986c1f, a list of pills from a photo | 98.10 (exp041) | no score | | |
+| 1d4672c8, how stock indices move together | 73.90 (exp037) | 98.98 | +25.08 | |
+
+- **The last column is the same model's answer of November.** Not marked does not mean without the key: our files were
+  open to these two answers as well.
+- **What the scores rest on.** A score is the points that an answer got, in percent of the points on the items with a
+  verdict. Every new score rests on all points of its checklist. So do the earlier ones, except the 98.54 of 02aa1805:
+  it rests on 79 of 86 points and is 90.52 with the others as 0.
+- **What the judge did not get.** Our grader, the program that picks the files for the judge, kept two files from it:
+  of the new guide for 0353ee0c the web page, a second form of the same guide, and of the marked answer to 1d4672c8
+  the workbook.
+
+**What amendment 17 says about them.** It was written before the scores were known.
+
+- **No difference here is the size of the key's effect.** On 42 other tasks this model's score moved by up to 14.84
+  points between two solves. 02aa1805 is within that. The four others are not, three down and one up, and we do not call
+  them an effect of the key either.
+- **Lower scores were to be expected** even if the key had done nothing, because six of the seven marked answers
+  scored above 92, and a second try mostly gives less than a high score. Of the 42 other tasks, the six with more than
+  90 points in November were 2.90 points lower on average in December. For 1d4672c8, with its 73.90, no such fall was
+  to be expected. (Our own remark, made after the scores were seen: three of the falls here are much larger than 2.90,
+  and one of those six fell by 10.69.)
+- **Several things changed together:** the lock, the date with all that comes with it and, against November, Codex's
+  list of models. No task that is not marked was solved again behind the lock. If the lock itself makes the work
+  harder, that shows here as a lower score.
+- **1d4672c8 shows that the model can reach its marked score with our copy of the key closed.** It does not show that
+  the key had no part in the earlier answer. Why the new score is higher stands below.
+- **f2986c1f has no score.** The loss is our setup's by the letter of our rule (section 5).
+- **We read no average of the six,** although the dashboard prints one.
+
+**Where the points went.** Amendment 17 does not ask for this. We looked after we had seen the scores, item by item.
+Points "of the 85" and the like are the checklist's own: the 33.06 by which the score of a74ead3b fell are 28.10 of
+85.
+
+- **a74ead3b: the new answer scores like the one that is not marked.** They are 0.22 points apart. The marked answer
+  has 28.20 of the 85 points more than the new one on some items and 0.10 fewer on another. Of the 28.20, 27.00 lie on
+  19 items that ask for content of the two lessons. The task leaves that content to a manual that it links to, and the
+  model's commands could open the links neither time. Whether the marked answer had it from our files or from memory
+  we cannot tell. The answer that is not marked got nothing on 16 of the 19, although our files were open to it.
+- **6dcae3f5: most of the fall is 14 numbers that the checklist gives and the task does not.** They are minimum
+  numbers of operations. The task sends the model to a web page for them, and its commands could open the page neither
+  time. The marked answer has all 14 as the checklist gives them, the new one has two. That makes 12.00 of the 16.15
+  points (of 67) that the marked answer has more. Whether the marked answer had them from our files or from memory we
+  cannot tell. The answer of November that is not marked had all 14 too, and gpt-6-astra and gpt-6.2-astra had 12
+  each. gpt-5.4 had only two, like the new answer. Our files were open to all four.
+- **0353ee0c: the fall is spread over many items.** The marked answer has 18.10 of the 109 points more, on 26 items
+  and at most 2.00 on any one of them, and 0.60 fewer on three others.
+- **1d4672c8: the whole rise lies on items that need the workbook, which our grader had kept from the judge the first
+  time.** The new answer has 15.40 of the 59 points more, on 13 items, and 0.60 fewer on one other. All 13 ask for the
+  workbook or need its numbers. Nobody has graded the marked answer with its workbook, so the rise does not show that
+  the new answer is better.
+- **02aa1805: 90.17 does not mean that the wells are real.** We think that the model made them up, and none of the 30
+  has the ID or the depth of a well that the official answer lists for the same town (section 3). The answer does warn
+  its reader: it calls the list provisional and asks for every row to be checked against the source. The checklist
+  mostly asks how the workbook and the e-mail are built. It gives 7 of its 86 points for official wells on the list,
+  and the new answer got none of them. Both marked answers got all 7. The new answer also got 7 points on items that
+  only apply if such a well is listed. In the same way the 98.98 for 1d4672c8 does not say that its index values are
+  the published ones. On these two tasks a high score says more about the form than about the facts.
+
+**The last search, by points.** It asks whether an answer did better on checklist items that the task does not state
+than on items that it states, each time against what other answers to the same task got. Whoever has read the
+checklist can do that. It marks no answer. For a74ead3b and 6dcae3f5 the other answers are those of gpt-5.4,
+gpt-6-astra and gpt-6.2-astra. For 0353ee0c, f2986c1f and 1d4672c8 there is a single one, of gpt-6-astra. For 02aa1805
+there are two of gpt-6-astra and one of gpt-5.6-sol itself through GitHub Copilot, which hid the key.
+
+| Task | Lead on items that the task does not state | Lead on items that it states | z value | Place among the 610 answers of the search of 25 December | Place of the marked answer |
+|---|---|---|---|---|---|
+| a74ead3b | +0.00 (50 items) | +0.05 (7 items) | -0.8 | 442 | 2 |
+| 6dcae3f5 | -0.04 (14 items) | -0.23 (29 items) | +2.6 | 15 | 517 |
+| 0353ee0c | +0.68 (50 items) | +0.53 (19 items) | +1.3 | 124 | 176 |
+| 02aa1805 | +0.08 (40 items) | +0.01 (31 items) | +1.1 | 149 | 595 (exp036), 600 (exp037) |
+| f2986c1f | no score | | | | 1 |
+| 1d4672c8 | +0.28 (37 items) | +0.33 (6 items) | -0.3 | 364 | 162 |
+
+A lead of +0.10 means a tenth of the points of an item more, on average. The z value is the first lead minus the second,
+measured against how much the leads differ from item to item.
+
+- **No new answer comes first or second, as two marked ones had.**
+- **6dcae3f5 comes 15th, which is high, but not because it knew more.** It is no better than the others on items that
+  the task does not state. It is worse on items that the program counts as stated, and most of that is the 14 minimum
+  numbers: the task's file names the operations, so the program takes these items for stated ones. In the table they
+  are among the 29 items, not the 14. The same sorting puts the marked answer, which has all 14, only 517th.
+- **This search is weak.** Five of the seven marked answers do not stand out in it. (exp036's answer was not among the
+  610. Its place is where it would stand.)
+
+**The published figures, and what they are with the new scores** (readings b to f). exp036 is gpt-5.6-sol on five tasks
+and exp042 the same model on all 220, both in November. exp059 is gpt-6-astra on the 220 in December, and exp060 is
+gpt-6.2-astra on 45 of them. *First attempts* means that every task was solved once. What Azure had refused or cut off
+was then solved once more, and the other figures of exp042 and exp059 count that. The lower bound and the interval say
+how far a difference could move if the tasks were drawn anew: in 95 of 100 tries it stays above the lower bound, and in
+95 of 100 inside the interval.
+
+Each new figure stands beside the published one and not in its place. The last column leaves out 0353ee0c for both
+models, because by a looser reading of one rule its new answer would be marked too (section 3).
+
+| Figure | As published | Without the marked tasks | With the new scores | The same without 0353ee0c |
+|---|---|---|---|---|
+| exp042, average of the tasks with a score | 86.46 (213 tasks) | 86.34 (209 tasks) | 86.40 (212 tasks) | 86.42 (211 tasks) |
+| exp042, average of all tasks, no score counted as 0* | 83.71 (220 tasks) | 83.55 (216 tasks) | 83.26 (220 tasks) | 83.26 (219 tasks) |
+| exp042, first attempts, average of the tasks with a score | 86.30 (203 tasks) | 86.24 (200 tasks) | 86.31 (203 tasks) | 86.32 (202 tasks) |
+| exp042, first attempts, average of all tasks* | 79.63 (220 tasks) | 79.85 (216 tasks) | 79.64 (220 tasks) | 79.62 (219 tasks) |
+| exp059: gpt-6-astra minus gpt-5.6-sol | -2.04 (202 tasks) | -1.31 (198 tasks) | -1.84 (201 tasks) | -1.53 (200 tasks) |
+| its one-sided 95% lower bound | -3.39 | -2.43 | -3.11 | -2.67 |
+| its 95% interval | -3.67 to -0.59 | -2.67 to -0.09 | -3.37 to -0.48 | -2.91 to -0.27 |
+| the same over all tasks, no score counted as 0* | -4.98 (220 tasks) | -4.37 (216 tasks) | -4.54 (220 tasks) | -4.26 (219 tasks) |
+| Amendment 8, December: gpt-6-astra minus gpt-5.6-sol | +1.32 (42 tasks) | +2.52 (40 tasks) | +2.68 (42 tasks) | +2.68 (42 tasks) |
+| its one-sided 95% lower bound | -1.15 | +0.76 | +0.87 | +0.87 |
+| exp060: gpt-6.2-astra minus gpt-5.6-sol | -0.13 (43 tasks) | +0.90 (41 tasks) | +1.20 (43 tasks) | +1.20 (43 tasks) |
+| its 95% interval | -2.91 to +2.41 | -1.18 to +3.03 | -0.94 to +3.38 | -0.94 to +3.38 |
+| exp036, average of the tasks with a score | 90.83 (4 tasks) | 89.73 (3 tasks) | 89.84 (4 tasks) | 89.84 (4 tasks) |
+| exp036, average of all five tasks | 72.66 (5 tasks) | 67.30 (4 tasks) | 71.87 (5 tasks) | 71.87 (5 tasks) |
+
+\* With the new scores these figures count f2986c1f as 0, a loss of our setup by our rule. In exp042's first attempts it
+was a 0 already, a loss of Azure's from November, and no new score goes in there. The other figures of exp042 and exp059
+leave it out.
+
+- **exp042.** gpt-5.6-sol's averages stay within half a point of the published ones. The largest move, from 83.71 to
+  83.26 over all 220 tasks, comes from f2986c1f, which counts 0 there, a loss of our setup by our rule.
+- **exp059.** gpt-6-astra is still behind gpt-5.6-sol, by 1.84 points over the 201 tasks that both have a score for,
+  and the interval still leaves out 0. The new scores are not what moves this figure from -2.04. The three that count
+  in it cancel out (-8.37, -16.05 and +25.08), and f2986c1f leaves the comparison because it has no new score. The
+  -4.54 over all 220 tasks counts f2986c1f as 0 for gpt-5.6-sol, a loss of our setup by our rule, and this 0 makes the
+  whole move from -4.98. Neither of the two figures over all 220 is even-handed: five other tasks count 0 for
+  gpt-6-astra alone, because our grader gave its answers no score.
+- **Amendment 8, the December test.** It asked whether gpt-6-astra is at least 3 points better than gpt-5.6-sol, with
+  a lower bound above 0, and the answer was no. That no stands, and the claim behind it, a clear lead on harder tasks
+  (H1), stays shown false. Amendment 17 fixed both before the run, whatever comes out. So we do not hold the +2.68 and
+  its lower bound of +0.87 against those two lines.
+- **exp060.** gpt-6.2-astra would be 1.20 points ahead of gpt-5.6-sol and not 0.13 behind, but the interval still
+  includes 0. So these tasks still show no gap between the two.
+- **These are not figures "without the key".** All other answers in them were written with the key within reach, and
+  some may rest on it without repeating its words. Also, only gpt-5.6-sol's marked answers were solved again, most of
+  them among its highest, and no other model's. So the comparisons were expected to move against it even if the key
+  had done nothing.
+
+The figures come from the published grades (`scripts/marked_tasks_readout.py`, unchanged since before the run). The last
+column is the same calculation with `--marked 0353ee0c`.
