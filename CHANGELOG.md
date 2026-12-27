@@ -14,17 +14,22 @@ entries land under a fresh dated heading the day they merge to `main`.
 ### Changed
 
 - 2026-12-27: the scores of the six tasks that gpt-5.6-sol got once more with the answer key closed
-  (`exp063_sol_marked6`) are in section 8 of `batch-runner/docs/run_records/marked6_readout_20261227.md`, beside the
-  marked ones. a74ead3b has 62.82 (95.88 before), 6dcae3f5 68.42 (92.52), 0353ee0c 82.71 (98.76), 02aa1805 90.17 (94.13
-  and 98.54) and 1d4672c8 98.98 (73.90). f2986c1f has no score, by our rule a loss of our setup. By amendment 17 no
-  difference is the size of the key's effect. We looked at the single items only after the scores were known: the rise
-  of 1d4672c8 lies on items that need a workbook, and the judge had not been given it the first time. Most of the fall
-  of 6dcae3f5 lies on 14 numbers that the checklist gives and the task does not. **No published score or conclusion
-  changes.** With the new scores gpt-6-astra minus gpt-5.6-sol would be -1.84 points over the 201 tasks that both have
-  a score for, not -2.04 over 202, and +2.68 in the December test, not +1.32. The no of that test stands whatever
-  these figures are, as amendment 17 had fixed before the run. gpt-6.2-astra minus gpt-5.6-sol would be +1.20, not
-  -0.13, and still shows no gap, because the interval includes 0. The dashboard's note on this run says that the model
-  probably made up the wells in its answer to 02aa1805, which scored 90.17.
+  (`exp063_sol_marked6`) are in section 8 of `batch-runner/docs/run_records/marked6_readout_20261227.md`, beside those
+  of its earlier answers, which hold content of the key. a74ead3b has 62.82 (95.88 before), 6dcae3f5 68.42 (92.52),
+  0353ee0c 82.71 (98.76), 02aa1805 90.17 (94.13 and 98.54) and 1d4672c8 98.98 (73.90). f2986c1f has no score, by our
+  rule a loss of our setup. **No published score or conclusion changes.**
+  - By amendment 17 no difference is the size of the key's effect. We looked at the single items only after the scores
+    were known. The rise of 1d4672c8 lies on items that need a workbook, and our own program had kept the earlier
+    answer's workbook from the judge. Most of the fall of 6dcae3f5 lies on 14 numbers that the task sends the model to
+    a web page for. The model's commands could open the page neither time, and we cannot tell where the earlier answer
+    had the numbers from.
+  - With the new scores gpt-6-astra minus gpt-5.6-sol would be -1.84 points over the 201 tasks that both have a score
+    for, not -2.04 over 202, and +2.68 in the December test, not +1.32. The move to -1.84 is not the work of the new
+    scores, which cancel out there: f2986c1f has no score and leaves that comparison. The no of the December test
+    stands whatever these figures are, as amendment 17 had fixed before the run. gpt-6.2-astra minus gpt-5.6-sol would
+    be +1.20, not -0.13, and still shows no gap, because the interval includes 0.
+  - The dashboard's note on this run says that the model probably made up the wells in its answer to 02aa1805, which
+    scored 90.17, and that the answer itself calls its list provisional.
 - 2026-12-27: gpt-5.6-sol got six tasks once more, with our copy of the answer key closed (`exp063_sol_marked6`). Its
   earlier answers to them held content of the key. The new ones were searched before they were graded
   (`batch-runner/docs/run_records/marked6_readout_20261227.md`). None of the five new answers holds enough of the key to

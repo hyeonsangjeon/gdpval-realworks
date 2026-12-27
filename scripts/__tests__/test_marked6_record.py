@@ -340,6 +340,15 @@ def test_section_8_has_the_scores_of_the_grades():
     assert f"three of the five new scores are lower than the marked ones by {down[0]:.0f} to {down[-1]:.0f} points" in FLAT
     assert [f"{-gap:.0f}" for gap in falls["02aa1805"]] == ["4", "8"] and "one is lower by 4 to 8, and" in FLAT
     assert f"one is higher by {falls['1d4672c8'][0]:.0f}.**" in FLAT
+    # The falls that were to be expected: the 42 other tasks that this model solved in November and in December.
+    november, december = (
+        {task: Decimal(str(row["pct"])) for run in runs for task, row in _graded(run).items() if not row["error"]}
+        for runs in ([RUNS[name] for name in ("exp037", "exp039", "exp040", "exp041")], module.SOL_DECEMBER))
+    moves = {task: december[task] - score for task, score in november.items() if task in december and task not in ATTEMPTS}
+    high = [move for task, move in moves.items() if november[task] > 90]
+    assert (len(moves), len(high)) == (42, 6)
+    assert f"were {-sum(high) / 6:.2f} points lower on average in December." in FLAT
+    assert f"and one of those six fell by {-min(high):.2f}.)" in FLAT
     # Within what the model moves by itself, by amendment 17's figure: 02aa1805 alone.
     assert "moved by up to 14.84 points between two solves" in RULES and "up to 14.84 points between two solves" in FLAT
     assert [task for task, gaps in falls.items() if all(abs(gap) <= Decimal("14.84") for gap in gaps)] == ["02aa1805"]
@@ -362,11 +371,23 @@ def test_section_8_says_where_the_points_went():
     def total(gaps):
         return sum(gaps.values())
 
+    def falls_of(task, before):
+        return Decimal(str(_graded(RUNS[before])[task]["pct"])) - Decimal(str(_graded(RUN)[task]["pct"]))
+
     lessons = _more(RUNS["exp051"], RUN, "a74ead3b")
     ahead = {name: gap for name, gap in lessons.items() if gap > 0}
     (behind,) = [gap for gap in lessons.values() if gap < 0]
     top = Decimal(str(_graded(RUN)["a74ead3b"]["total_max"]))
     assert f"has {total(ahead):.2f} of the {top:.0f} points more than the new one on some items and {-behind:.2f} fewer" in FLAT
+    lost = {name for name in ahead if _items(RUN, "a74ead3b")[name]["awarded_score"] == 0
+            and _items(RUNS["exp051"], "a74ead3b")[name]["awarded_score"] == _items(RUN, "a74ead3b")[name]["max_score"]}
+    content = {name for name in lost if "contrast" not in _items(RUN, "a74ead3b")[name]["criterion"]
+               and "24 pt" not in _items(RUN, "a74ead3b")[name]["criterion"]}
+    nothing = sum(_items(RUNS["exp040"], "a74ead3b")[name]["awarded_score"] == 0 for name in content)
+    assert (f"Of the {total(ahead):.2f}, {sum(ahead[name] for name in content):.2f} lie on {len(content)} items that ask for "
+            "content of the two lessons.") in FLAT
+    assert f"The answer that is not marked got nothing on {nothing} of the {len(content)}, although" in FLAT
+    assert f"the {falls_of('a74ead3b', 'exp051'):.2f} by which the score of a74ead3b fell are {total(lessons):.2f} of {top:.0f}." in FLAT
     near = Decimal(str(_graded(RUNS["exp040"])["a74ead3b"]["pct"])) - Decimal(str(_graded(RUN)["a74ead3b"]["pct"]))
     assert f"They are {near:.2f} points apart." in FLAT
 
@@ -375,7 +396,12 @@ def test_section_8_says_where_the_points_went():
     assert (len(numbers), passed(RUN), passed(RUNS["exp039"]), passed(RUNS["exp051"])) == (14, 2, 14, 14)
     assert passed("exp050_astra_ext25") == passed("exp060_a62_head45") == 12
     assert "The marked answer has all 14 as the checklist gives them, the new one has two." in FLAT
-    assert "The answer of November that is not marked had all 14 too, and gpt-6-astra and gpt-6.2-astra had 12 each" in FLAT
+    # grade_of() knows no run of gpt-5.4, so exp035's one grade is opened here.
+    (path,) = (REPO_ROOT / "data/grades").glob("exp035_codex_foundry_full220__*__v2.2.json")
+    (older,) = [row for row in json.loads(path.read_text("utf-8"))["tasks"] if row["task_id"].startswith("6dcae3f5")]
+    assert sum(item["verdict"] == "pass" for item in older["items"] if item["rubric_item_id"] in numbers) == 2
+    assert ("The answer of November that is not marked had all 14 too, and gpt-6-astra and gpt-6.2-astra had 12 each. "
+            "gpt-5.4 had only two, like the new answer. Our files were open to all four.") in FLAT
     cases = _more(RUNS["exp051"], RUN, "6dcae3f5")
     assert min(cases.values()) > 0
     assert (f"That makes {sum(cases[name] for name in numbers if name in cases):.2f} of the {total(cases):.2f} points "
@@ -407,6 +433,7 @@ def test_section_8_says_where_the_points_went():
     assert ("It gives 7 of its 86 points for official wells on the list, and the new answer got none of them. Both marked "
             "answers got all 7. The new answer also got 7 points on items that only apply if such a well is listed.") in FLAT
     assert f"**02aa1805: {_graded(RUN)['02aa1805']['pct']} does not mean that the wells are real.**" in FLAT
+    assert f"In the same way the {_graded(RUN)['1d4672c8']['pct']} for 1d4672c8 does not say" in FLAT
 
 
 def test_section_8_has_the_search_by_points_as_printed():
@@ -428,6 +455,7 @@ def test_section_8_has_the_search_by_points_as_printed():
         ", ".join(ranks[run, row[0]] + (f" ({run})" if len(runs[row[0]]) > 1 else "") for run in runs[row[0]]) for row in rows]
     places = sorted(int(ranks[run, task]) for task, found in runs.items() for run in found)
     assert len(places) == 7 and places[:2] == [1, 2] and places[2] > 100
+    assert f"**6dcae3f5 comes {rows[1][4]}th, " in FLAT and f"which has all 14, only {rows[1][5]}th." in FLAT
     before = " ".join((RECORDS / "answer_key_on_runner_20261225.md").read_text("utf-8").split())
     assert "f2986c1f and a74ead3b come first and second of 610 answers" in before
     assert "Five of the seven marked answers do not stand out in it." in FLAT
@@ -462,6 +490,20 @@ def test_section_8_has_the_published_figures_with_the_new_scores():
         (row,) = [row for row in rows if row[0] == f"{name}*"]
         old, new = row[1].split()[0], row[3].split()[0]
         assert sentence.format(old, new) in FLAT and abs(abs(Decimal(new) - Decimal(old)) - zero) < Decimal("0.02")
+    # What moves the gap over the tasks with two scores: not the new scores, but the task that leaves.
+    module = _readout()
+    _paths, grades = module.read_grades(REPO_ROOT, (RUN, *module.EARLIER))
+    published, new = module.read_published(REPO_ROOT, grades), module._rows(grades, RUN)
+    (pills,) = [task for task in new if task.startswith(PILLS)]
+    kept = {**new, pills: published.sol.rows[pills]}
+    one_out = {**{task: published.sol.rows[task] for task in new}, pills: new[pills]}
+    gaps = [module.gap(published.astra, module.with_the_new(scores)(published.sol)) for scores in (kept, one_out, new)]
+    assert gaps == ["-2.04 (202 tasks)", "-1.84 (201 tasks)", "-1.84 (201 tasks)"]
+    assert "The three that count in it cancel out (-8.37, -16.05 and +25.08), and f2986c1f leaves the comparison" in FLAT
+    (row,) = [row for row in rows if row[0].startswith("exp060")]
+    old, new = row[1].split()[0], row[3].split()[0]
+    assert (f"gpt-6.2-astra would be {new.lstrip('+')} points ahead of gpt-5.6-sol and not {old.lstrip('-')} behind, "
+            "but the interval still includes 0.") in FLAT
     # No threshold: the December test keeps its no whatever the new figure is.
     lower = [row[3] for row in rows if row[0] == "its one-sided 95% lower bound"][1]
     lead = at["Amendment 8, December: gpt-6-astra minus gpt-5.6-sol"].split()[0]
