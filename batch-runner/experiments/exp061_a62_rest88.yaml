@@ -27,14 +27,14 @@
 # - The tasks and the money.
 # - The answer key is closed while the model works
 #   (batch-runner/docs/solver_key_lock.md). For exp060 the checklists lay where
-#   the model's commands could read them. What the model is sent is the same.
+#   the model's commands could read them. The first request to it is the same.
 # - Nobody has to say yes between two parts. The stop signs decide (see below).
 #
 # The model, its Codex entry, the prompt, the limits, the Azure resource in East
-# US, the booked prices and the judge are exp060's. Nothing keeps the model from
-# putting more pictures into one request than the 50 that Azure takes. If a task
-# ends on that refusal, the loss counts as our setup's, and the retry round may
-# solve it once more.
+# US, the booked prices and the judge are exp060's. Azure takes 50 pictures in
+# one request, and with each request Codex sends every earlier picture again. If
+# a task ends on that refusal, the loss counts as our setup's, and the retry
+# round solves it once more.
 #
 # Money (approved 2026-12-27)
 # ---------------------------

@@ -429,7 +429,8 @@ def verdict_of(said: str) -> str:
         return SSR.NOT_AZURE
     if any(message in said for message in SSR.AZURE_TIMEOUTS):
         return SSR.AZURE_TIMEOUT
-    if SSR.NOT_THE_SETUP.search(said):
+    # Codex reports a reply that reached the model's own output limit as a broken connection.
+    if SSR.NOT_THE_SETUP.search(said) or "reason: max_output_tokens" in said:
         return SSR.NOT_AZURE
     if SSR.SETUP_REFUSALS.search(said):
         return SSR.OUR_SETUP
@@ -677,12 +678,18 @@ def cost_in_the_budget(run: SoFar) -> dict:
     """The other 175 tasks: whether the solve budget would reach the last task at the pace so far, from half-way on."""
     entry, started = RUNS.controls().registered_run(run.run), len(run.started)
     # An attempt without tokens is booked at the most it can have cost. That says nothing about the attempts to come.
-    silent = [Fraction(row["booked_usd"]) for row in run.attempts if RUNS.reported_no_tokens(row) and row["booked_usd"]]
-    once = sum(silent, Fraction(0))
+    # A booking that failed has no figure of its own. What it came to is in the part's total, and so in the pace.
+    silent = [Fraction(row["booked_usd"]) for row in run.attempts
+              if RUNS.reported_no_tokens(row) and row.get("booked_usd")]
+    # The budget also holds what an earlier start of this run had booked (prior_lineage_spend_usd), and once as well.
+    earlier = Fraction(entry.prior_lineage_spend_usd)
+    once = sum(silent, earlier)
     spent = Fraction(run.parts[-1]["spent"]) - once
     pace = spent / started
+    of = ([f"{len(silent)} attempt{'s' * (len(silent) > 1)} without tokens"] if silent else []) + (
+        ["an earlier start"] if earlier else [])
     value = f"{P2.two_dp(pace)} ({P2.two_dp(spent)} for {started} tasks)" + (
-        f", and {P2.two_dp(once)} once for {len(silent)} attempt{'s' * (len(silent) > 1)} without tokens" if once else "")
+        f", and {P2.two_dp(once)} once for {' and '.join(of)}" if once else "")
     if entry.ceiling_usd is None:
         return sign("Cost", value, UNREADABLE, f"no money is registered for {run.run}", line="not registered")
     most = Fraction(entry.admit_while_at_most_usd)

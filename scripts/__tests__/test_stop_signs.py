@@ -443,6 +443,9 @@ def test_a_request_that_timed_out_after_our_limit_is_the_models(root, says, how)
     (made.HTTP_400_PROMPT, "turn_failed", "model", "no_cause", "not_azure", "no_cause"),
     (made.NO_ROOM, "turn_failed", "model", "no_cause", "not_azure", "no_cause"),
     ("the Codex turn failed: the sandbox timed out", "timeout", "model", "no_cause", "not_azure", "no_cause"),
+    # A reply that reached the model's own output limit. The words of a broken connection stand before it.
+    ("the Codex turn failed: stream disconnected before completion: Incomplete response returned, reason: "
+     "max_output_tokens", "turn_failed", "model", "no_cause", "not_azure", "no_cause"),
     ("the Codex turn failed: Permission denied (os error 13)", "permission_error", "model", "no_cause", "not_azure",
      "no_cause"),
     (made.RUNNER_ERROR, None, "model", "no_cause", "not_azure", "no_cause"),
@@ -933,6 +936,38 @@ def test_a_booking_without_tokens_counts_once_and_not_in_the_pace(rest, run, lin
                               "tokens")
     assert entry["line"] == (f"from the 44th task started on: more than {line} booked dollars per task started (467.00 "
                              f"less 144.00 for {len(these.order)})")
+
+
+def test_a_booking_that_failed_does_not_break_the_reading(rest):
+    # Such a row has no figure of its own in the record. What it was booked at is only in the part's total.
+    these = rest()
+    argv = these.inputs([these.tries(range(44), usd="5.00000000")])
+    log, record = (Path(argv[argv.index(flag) + place]) for flag, place in (("--log", 2), ("--part-record", 1)))
+    document = json.loads(record.read_text("utf-8"))
+    first = document["attempts"][0]
+    document["attempts"][0] = {**{key: first[key] for key in ("task_id", "task_attempt", "at_utc", "admitted")},
+                               "booking_error": "ValueError"}
+    made.write(record, document)
+    printed = "attempt 1: booking failed (ValueError); the next admission reads the ledger again"
+    made.write(log, re.sub(r"attempt 1: booked .*? solve spend \S+", printed, log.read_text("utf-8"), count=1))
+    read = SIGNS.build(SIGNS.so_far(these.run, [(PARTS[0], log)], [record], [Path(argv[-1])], these.root))
+    assert (read["signs"][COST]["reading"], read["signs"][COST]["value"]) == (NOT_MET, "5.00 (220.00 for 44 tasks)")
+    assert (read["signs"][NONE]["value"], read["cannot_be_read"]) == ("1 case", ["A sub-agent started"])
+
+
+def test_what_an_earlier_start_had_booked_counts_once(rest):
+    # A fresh start carries it in prior_lineage_spend_usd. (467 - 134) / 88 = 3.784 is left for each task.
+    these = rest()
+    these.register(dataclasses.replace(these.entry, prior_lineage_spend_usd=Decimal(134)))
+    for usd, reading in (("3.78000000", NOT_MET), ("3.79000000", MET)):
+        argv = these.inputs([these.tries(range(44), usd=usd)])
+        log = Path(argv[argv.index("--log") + 2])
+        text = re.sub(r"(?<=solve spend )[\d.]+", lambda spent: f"{Decimal(spent.group()) + 134:.8f}",
+                      log.read_text("utf-8"))
+        made.write(log, text.replace("prior lineages 0.00000000", "prior lineages 134.00000000"))
+        read = SIGNS.build(SIGNS.so_far(these.run, [(PARTS[0], log)], [], [Path(argv[-1])], these.root))
+        assert read["signs"][COST]["reading"] == reading
+    assert read["signs"][COST]["value"] == "3.79 (166.76 for 44 tasks), and 134.00 once for an earlier start"
 
 
 def test_the_cost_line_moves_with_the_registered_money(rest):

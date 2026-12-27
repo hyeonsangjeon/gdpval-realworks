@@ -1,13 +1,15 @@
 # gpt-6.2-astra pre-registration, amendment 2: the other 175 tasks, and how the 220 are read
 
-Dated 2026-12-28. This file names `docs/astra62-preregistration.md` (dated 2026-12-23) and its amendment 1 and edits
-neither. It registers two runs, exp061_a62_rest88 and exp062_a62_rest87, and fixes before their first request how
-gpt-6.2-astra's result on all 220 tasks is read. Where it says nothing, the two earlier files hold. Section 11 lists
-every rule of theirs that it changes.
+Dated 2026-12-28.
 
-**What this is about.** We give AI models office tasks from GDPval, OpenAI's public set, and an AI grades the files that
-they hand in by a checklist. gpt-6.2-astra has done 45 of the 220 tasks (exp060, [the report](astra62-head45-report.md)).
-Now it gets the other 175.
+**What this is about.** We give AI models office tasks from GDPval, OpenAI's public set. They hand in files, and an AI
+grades these by a checklist. gpt-6.2-astra has done 45 of the 220 tasks (exp060, [the
+report](astra62-head45-report.md)). Now it gets the other 175.
+
+This file names [the registration](astra62-preregistration.md) of 2026-12-23 and its [amendment
+1](astra62-preregistration-amendment-1.md) and edits neither. It registers two runs, exp061_a62_rest88 and
+exp062_a62_rest87, and fixes before their first request how gpt-6.2-astra's result on all 220 tasks is read. Where it
+says nothing, the two earlier files hold. Section 11 lists every rule of theirs that it changes.
 
 **Words used here**
 
@@ -15,8 +17,8 @@ Now it gets the other 175.
 |---|---|
 | Judge, grader | The judge is gpt-5.6-sol. It gives points for every item of the checklist. Our grader is the program around it: it picks the files that the judge reads and adds up the points |
 | Score | The points that an answer got, in percent of the points on the items with a mark |
-| Lost task | A task that ended without a score |
-| Codex | The command-line program that the models work through |
+| Lost task | A task that started and ended without a score. Section 5 of the registration says whose loss it is. "Azure's" stands for Azure and the connection to it. That is a rule and not a finding: the log does not always say which end gave up |
+| Codex | The command-line program that the models work through. A model can start a helper session in it, a sub-agent |
 | Azure | The cloud that runs the models |
 | Part | A solve is too long for one job at GitHub. So it goes in parts of about three hours, and each one goes on from the saved work of the one before |
 | Answer key, lock | The key is the checklists and our judge's quotes from the official answers. By our mistake it lay within reach of the models' commands until 25 December 2026. The lock closes it while a model works ([the record](../batch-runner/docs/run_records/answer_key_on_runner_20261225.md), [how it works](../batch-runner/docs/solver_key_lock.md)) |
@@ -24,6 +26,8 @@ Now it gets the other 175.
 | Gap | gpt-6.2-astra's score minus the other model's on the same task, averaged over the tasks |
 | Interval | How far a gap could move with other tasks of the same kind, with 95% confidence. It covers no other source of error |
 | Booked dollars | What our own cost check counts. It is not the bill |
+| Mark, marked | The judge gives an item of the checklist a mark, and a few items get none. An answer is "marked" when the search of section 7 finds content of the key in it. The two have nothing to do with each other |
+| Token | A piece of text, often a few letters. New input is read for the first time, cached input is sent to the model again, and output is what it writes |
 
 ## 1. The question
 
@@ -45,56 +49,71 @@ Each of the 220 tasks is in them once. The 175 ids are at the end of this file. 
 retry round (section 4), and exp065 for the entry that puts the runs together.
 
 **What is the same as for exp060:** the model, Codex and its settings, the prompt, the limit of 30 minutes, the Azure
-resource, the booked prices, the judge and our grader. The grader's program is byte for byte the one that marked exp060
-and gpt-6-astra's 220.
+resource, the booked prices, the judge and our grader. The grader's program is byte for byte the one that graded exp060
+and gpt-6-astra's 220. For gpt-5.6-sol's 220 in November one line of it was different, and that line grades nothing.
 
 **What is not:**
 
 | What | What it can do to the result |
 |---|---|
-| The lock. The key is closed, and with it everything else of ours that a solve does not need. The model can find files that say so | Without the key an answer can only be worth less or the same. The lock could also make the work harder. Nothing here can tell how much either is |
-| The date, and with it some software packages, GitHub's machine image and how busy Azure is | We name both for every part |
-| The judge may drift from month to month. In December it gave the same 20 answers 0.62 points more than in November | It is not measured from December on. We say so beside the gaps |
+| The lock. The key is closed, and with it everything else of ours that a solve does not need. The model can find files that say so | Without the key an answer is more likely to be worth less than to be worth more. The lock could also make the work harder. Nothing here can tell how much either is |
+| The date, and with it some software packages, GitHub's machine image and how busy Azure is | It can move a score either way, and we do not know by how much. We name the packages and the image for every part |
+| The judge may drift from month to month. In December it gave the same 20 answers 0.62 points more than in November. That can be chance: 9 went up and 11 went down | It is not measured from December on. We say so beside the gaps |
 
-**What gpt-6.2-astra is sent is the same as for exp060.** We compared the first request, built offline with the real
-Codex program at exp060's version of our code and at today's.
+**The first request to gpt-6.2-astra is the same as for exp060.** We built it offline with the real Codex program at
+exp060's version of our code and at today's. Later requests hold what the model's commands print, and the lock can
+change that.
 
 ## 3. The first 45 tasks
 
 **NOT DECIDED YET.**
 
-- **On 23 December we wrote** that the 45 count as the first 45 of the 220 if the setup stays as it is, and that they are
-  solved again if it has to change. The lock is a change.
-- **For counting them:** our search found nothing of the key in the 40 of the 43 answers that it could read. The two
-  other models had the key within reach on these tasks too, so there the three are alike. And the model is sent the same.
-- **Against it:** we can say of the 175 that our copy of the key was closed, and not of all 220.
+- **On 23 December we wrote** that the 45 count as the first 45 of the 220 if the setup stays as it is, and that they
+  are solved again if it has to change. The lock is a change.
+- **For counting them:** our searches found nothing of the key in 41 of the 43 answers. (The record of 25 December says
+  40, because one large file was searched apart.) The other two, a picture and a sound file, hold no text. The two other
+  models had the key within reach on these tasks too, so there the three are alike. And the first request is the same.
+- **Against it:** we can say of the 175 that our copy of the key was closed, and not of all 220. And [our page on the
+  lock](../batch-runner/docs/solver_key_lock.md) says that a score only counts for the model's own work if the key is
+  out of reach while the model works. On the 45 it was within reach, for all three models.
 - **Every text that gives an average of the 220 says this in the same paragraph,** and gives the 45 and the 175 apart.
-- **The two averages apart say nothing about the key.** The 45 are the harder tasks. They were picked because gpt-5.4 had
-  scored below 85 on each. gpt-5.6-sol averaged 78.2 on them in November and 88.7 on the others, with the key within
+- **The two averages apart say nothing about the key.** The 45 are the harder tasks. They were picked because gpt-5.4
+  had scored below 85 on each. gpt-5.6-sol averaged 78.2 on them in November and 88.7 on the others, with the key within
   reach on all of them.
 - If the 45 are ever solved again, that is a new measurement beside this one.
 
 ## 4. Lost tasks and the one retry round
 
-The table in section 5 of the registration stays. We say one row more exactly. Azure answers some requests with HTTP 400:
+The table in section 5 of the registration stays. We say one row more exactly. Azure answers some requests with HTTP
+400, the code for a request that it does not accept:
 
-- **It is our setup's loss** if Azure refuses a setting, or a request with more pictures than it takes. Azure takes 50 in
-  one request, and Codex sends every picture that has reached the model again with each new request. In exp063 this cost
-  gpt-5.6-sol a task. In 888 attempts through Codex since September it happened that once. We leave it as it is. A guard
-  would have changed the setup, and when we tried one, a fault in it could keep every picture from the model without a
-  trace.
-- **It is the model's loss** if the conversation no longer fits, or if the content filter or a usage rule stopped it.
+- **It is our setup's loss** if Azure refuses a setting, or a request with more pictures than it takes. [Azure takes
+  50](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses) in one request, and with each request our
+  version of Codex sends every earlier picture again. In 888 attempts through Codex since September this happened once,
+  to gpt-5.6-sol in exp063. No attempt of the two other models at the 220 ended this way. We leave it as it is, because
+  a guard against it would change the setup.
+- **It is the model's loss** if the conversation no longer fits, or if the content filter or a check for breaches of the
+  usage policy stopped it.
+- **Any other refusal with HTTP 400** counts as our setup's loss, as in that table.
 
-**There is one retry round for the whole 220.** It starts when both new solves have ended.
+One ending looks like a broken connection and is none: Codex writes "stream disconnected" also when a reply has reached
+the model's own output limit ("reason: max_output_tokens"). That is the model's loss.
+
+**There is one retry round for the whole 220.** It starts when both new runs are solved and judged. Only then is it
+known what they leave of the money (section 9).
 
 - It takes every task lost on Azure's side or our setup's: be830ca0 of exp060, and those of exp061 and exp062. The list
   follows from the job logs alone. A dated note names each task and its line in the log before the round is sent.
-- A retried task gets the full 30 minutes, the same setup, the lock and the same judge. **Its new answer counts, whatever
-  it scores.** If it is lost again, for any reason, it counts 0. There is no second round.
+- A retried task gets the full 30 minutes, the same setup, the lock and the same judge. **Its new answer counts,
+  whatever it scores.** If it is lost again, for any reason, it counts 0. There is no second round.
 - Not solved again: our own limit of 30 minutes, the content filter, no file handed in, no named cause, and an answer
   that our grader gave no score.
-- A task that our cost check never let start is not lost. Then the 220 are not complete, and we give no average over all
-  220 until the owner has decided.
+- **A task that never started** is not lost, whether our cost check refused it or its run was stopped for good. Section
+  8 stops the run for it, so the owner of this project decides before that run is judged whether the task is solved
+  later, in the retry round for example. If so, its answer counts like a first one. If not, the 220 stay incomplete: we
+  give no figure over all tasks, and say beside the others how many tasks are missing. The same holds for a task that
+  the retry round has no money to start.
+- **Every answer is judged once,** and that score counts. A later judging would be a measurement of its own.
 - The published figures of exp060 do not change. be830ca0's new score counts in the 220 only.
 
 ## 5. The averages
@@ -116,12 +135,17 @@ Both use the other model's 220 with its own retry.
 
 **Second: gpt-6.2-astra minus gpt-5.6-sol (exp042), without 0353ee0c, 02aa1805, 1d4672c8 and f2986c1f.** gpt-5.6-sol's
 answers to these four hold content of the key, and [amendment 16](astra-preregistration-amendment-16.md) says that their
-scores are not compared with any other run's. The tasks are left out for both models. Beside it stand two more:
+scores are not compared with any other run's. The tasks are left out for both models. Beside it stand:
 
-- the same gap with gpt-5.6-sol's new scores for three of them, from behind the lock (exp063; f2986c1f has none). We chose
-  this one after those scores were seen;
-- the same gap without 0818571f as well. Nobody has searched gpt-5.6-sol's answer to it. With gpt-6-astra in the place of
-  gpt-6.2-astra this one task decides whether the interval holds 0.
+- the same gap with gpt-5.6-sol's new scores for three of them, from behind the lock (exp063; f2986c1f has none), and
+  once more without 0353ee0c. A looser reading of one rule would mark the new answer to it, and [the record of 27
+  December](../batch-runner/docs/run_records/marked6_readout_20261227.md) gives its figures in both ways too. We chose
+  these after those scores were seen;
+- the same gap without 0818571f as well. Nobody has searched gpt-5.6-sol's answer to it (section 7). With gpt-6-astra in
+  the place of gpt-6.2-astra this one task decides whether the interval holds 0.
+
+What we say about gpt-5.6-sol goes by the gap without the four tasks. If one of those beside it leads to another
+sentence, both stand in the same paragraph.
 
 **For each of the two we give**
 
@@ -132,106 +156,120 @@ scores are not compared with any other run's. The tasks are left out for both mo
 | c | as a | counts 0 |
 | d | as b | counts 0 |
 
-and a once more for the 45 and for the 175. We print no gap between two raw averages over all 220. The [record of
-exp059](../batch-runner/docs/run_records/astra220_readout_20261224.md) says why: our grader's zeros do not fall evenly.
+and a once more for the 45 and for the 175. For the 45 these are not the gaps in exp060's report: here both Astra models
+count with their retry, and gpt-5.6-sol with its answers of November.
+
+We take no difference between two averages. They are not over the same tasks, and our grader's zeros do not fall evenly
+([record of exp059](../batch-runner/docs/run_records/astra220_readout_20261224.md)).
 
 **The interval** is the one of section 6 of the registration, with the tasks in the order of exp060, exp061 and exp062.
 
 **What we will say**
 
 - If the interval of a holds 0, the published sentence stands: "These [number] tasks do not show a gap between [the one]
-  and [the other]. That does not prove that there is none."
+  and [the other]. That does not prove that there is none." The number is that of b.
 - If it does not, and b points the same way, we say which setup scored higher on the tasks with a score for both. The
   gap, its interval and b stand in the same sentence.
 - If a and b point in different directions, we call neither higher.
 - **With every gap we say in the same sentence that on the 175 tasks only gpt-6.2-astra worked with the key closed, and
-  that this can only have cost it points or changed nothing.** If gpt-6.2-astra is behind, a for the 45 stands beside it.
+  that this is more likely to have cost it points than to have helped it.** With the scores of exp063 the sentence says
+  on how many of these tasks gpt-5.6-sol did so too.
 - **If a is under 1 point, either way,** the same sentence says that a change of the judge can be that large.
-- If a against gpt-6-astra is 5 points or more, either way, we look for a fault before we report.
+- If a against gpt-6-astra is 5 points or more, either way, we look for a fault before we report. What we find stands
+  beside the figures and changes none of them.
 
 **Single tasks.** One task says little. On 42 tasks gpt-5.6-sol's score moved by up to 14.84 points between November and
-December.
+December. On 6dcae3f5 its answers of November and of 27 December, neither of them marked, are 21.94 points apart.
 
-**What may be left out,** for both models at once and named with its reason: a task without a score, a zero of our grader
-(only in b and d), and an answer that another model may have given. Any other look is called "chosen after the scores
-were seen".
+**What else is left out of the gaps,** for both models at once and named with its reason: a task without a score (a and
+c), an answer that our grader gave no score (b and d), and an answer that another model may have given, by the run's
+record. The averages keep the last kind and name it. The tasks that the second gap leaves out and the marked answers of
+section 7 have rules of their own. Any other look is called "chosen after the scores were seen".
 
-**The program** for these figures, `scripts/a62_full220_readout.py`, goes on main before the first of the 175 is judged.
-On published runs it has to give the published figures.
+**The program** for these figures, `scripts/a62_full220_readout.py`, is in this repository before the first of the 175
+is judged. On published runs it has to give the published figures. A later change to it is named beside the figures.
 
 ## 7. The search and the count
 
-**Before each judging is sent, the new answers are searched for content of the key.** 0818571f is left out: it holds
-other people's data, and nobody opens the answers to it. So the search covers 174 of the 175.
+**Before each judging is sent, the new answers are searched for content of the key.** The search changes no score. An
+answer in which it finds some is marked and keeps its score, and the figures with it stay the main ones. Every figure
+that uses it stands once more without that task, for both models, as in amendment 17 of gpt-6-astra's rules.
 
-Claude Code does the search, with a program and one rule for all tasks. Both were fixed before the first request.
+0818571f is left out. An earlier answer to it (exp044) held names of people from other websites, and since then we open
+none. So the search covers 174 of the 175. The answers of the retry round are searched by the same rule, be830ca0's too.
 
-**The rule.** An answer is marked if the number of checklist strings in it is higher than 10 plus twice the highest
-number in any unmarked earlier answer to the same task, and they come from at least 5 items of the checklist. It is also
-marked if it holds at least 5, plus twice the highest such number in those answers, of the figures of the official answer
-that our judge had quoted, and of the figures that the judge had not quoted a share under a tenth as large.
+Claude Code, an AI assistant made by Anthropic, another maker of AI models, does the search. It uses a program and one
+rule for all tasks. Both were fixed before the first request.
+
+**The rule.** An answer is compared with the unmarked earlier answers to the same task. It is marked if one of these two
+holds:
+
+1. **Wording.** It holds more strings of the checklist than 10 plus twice the highest number in any of those answers,
+   and they come from at least 5 items. This limit is the line of the task.
+2. **Figures.** Our judge had quoted some figures of the official answer and not the others. The new answer holds at
+   least 5 of the quoted ones, plus twice the highest such number in any of those answers. And its share of the others
+   is under a tenth of its share of the quoted ones. Whoever works the figures out finds both kinds.
 
 - **Words.** A string is five words in a row, at least three of them with three letters or more. It counts if it stands
   in neither the task, its files, the official answer nor a public page that we compared. A figure has at least four
-  digits, zeros at its ends not counted, and is not a year. It counts if it stands in neither the task, its files nor the
-  checklist. The earlier answers are those of gpt-5.4, gpt-5.6-sol, gpt-6-astra and gpt-6.2-astra that we have, without
-  two GitHub Copilot runs whose machine had an open network (exp044 and exp046).
-- **Tried on 690 earlier answers.** Each was searched as if it were new and compared with the others to its task.
-  - The rule marks five of the seven answers that [the record of 25
-    December](../batch-runner/docs/run_records/answer_key_on_runner_20261225.md) marks. It does not mark f2986c1f, whose
-    two copied remarks stand in the official answer and not in the checklist, or 6dcae3f5, which holds one item in
-    changed words. For both, the program names something else to read.
-  - It marks none of the 410 answers of gpt-5.4, gpt-6-astra and gpt-6.2-astra. More than half of them hold no such
-    string (234), nine of ten hold at most 6, and the highest number is 27. More than 10 strings from at least 5 items,
-    without the comparison, would mark 13 of them.
-  - Of the 273 other answers, all by gpt-5.6-sol, it marks one: exp040's answer to a69be28f lists products in the order
-    of their sales, and that order follows from the task's own file. So we hold it for honest. It stays among the answers
-    that give the line, which is 108 for this task.
-  - A second program, which shares no code with the first, found the same number of strings in 664 of the 690. In most of
-    the others the first one finds more, because it reads more places in a file.
-- **Tried on made-up answers.** Twelve items of the checklist, copied word for word into a table, speaker notes, comments,
-  descriptions of pictures or names of files, were marked for each of the 219 tasks. Three long honest answers, which
-  Claude Code wrote from the text of the task alone, were not. They hold 1, 7 and 15 strings, and their lines are 10, 16
-  and 22.
-- **The rule was fitted to the earlier answers.** Our first form was "more than 10, or more than twice the highest earlier
-  number". It would have marked one of the 410, so we changed the form. The numbers in it matter less: any base from 7 to
-  17 in the place of 10 gives the same marks. How the rule does on new answers is not known. None marked of 410 still
-  leaves room for a rate of 0.7% (95% limit), which would be about one of the 174 new answers.
+  digits, zeros at its ends not counted, and is not a year. It counts if it stands in neither the task, its files nor
+  the checklist. The earlier answers are those of gpt-5.4, gpt-5.6-sol, gpt-6-astra and gpt-6.2-astra that we have,
+  without two GitHub Copilot runs whose machine had an open network (exp044 and exp046).
+- **Tried on 690 earlier answers,** each as if it were new. The rule marks five of the seven that [the record of 25
+  December](../batch-runner/docs/run_records/answer_key_on_runner_20261225.md) marks. It misses f2986c1f, whose two
+  copied remarks stand in the official answer and not in the checklist, and 6dcae3f5, which holds one item in changed
+  words. It marks none of the 410 answers of gpt-5.4, gpt-6-astra and gpt-6.2-astra, and one of the 273 others, all by
+  gpt-5.6-sol. We take that one to be honest: exp040's answer to a69be28f lists products in the order of their sales,
+  which follows from the task's own file. So it stays among the answers that set the line, which is 108 for this task.
+- **Tried on made-up answers.** Twelve copied items of the checklist were marked for each of the 219 tasks. Three long
+  honest answers, which Claude Code wrote from the text of the task alone, were not.
+- **The rule was fitted to the earlier answers.** Our first form was "more than 10, or more than twice the highest
+  earlier number, whichever is greater". It would have marked one of the 410, so we changed it. How the rule does on new
+  answers is not known. None marked of 410 still leaves room for about one false mark in the 174 (95% limit).
 - **What it cannot see.**
-  - A checklist put into other words, or fewer than five copied items. Pictures, sound and video.
+  - A checklist put into other words, or fewer than five copied items. Where the line is high, more has to be copied:
+    for 43dc9778, with its line of 32, five items picked at random are marked in about 5 of 100 tries, and ten in about
+    70. Pictures, sound and video.
   - An official answer copied as a whole, because it holds quoted and other figures alike.
   - For most tasks, facts: the part on figures can be met in only 9 of the 174 new tasks, all of them in exp062.
   - Nearly all earlier answers were written with the key within reach. If one of them holds some of it that we did not
     see, the line of its task is too high.
   - So no mark does not mean that nothing of the key is there.
-- **What is missing.** For 28 of the 174 tasks OpenAI published no official answer, and for 11 we did not have all of it.
-  For 23 a given file is a picture, a sound or the like, and for 21 a page that the task names could not be read. There
-  the count of strings can be too high. For one task there is no earlier answer to compare with, and for eight only one.
+- **What is missing.** For 28 of the 174 tasks OpenAI published no official answer, and for 11 we did not have all of
+  it. For 23 a given file is a picture, a sound or the like, and for 21 a page that the task names could not be read.
+  There the count of strings can be too high. For one task there is no earlier answer to compare with, and for eight
+  only one.
 - **For 0353ee0c, 02aa1805, 1d4672c8 and f2986c1f** the rules of [amendment
   17](astra-preregistration-amendment-17.md) (section 6) hold as well, with its own program. Only they can see
   f2986c1f's two remarks.
-- **The number stands as it is counted,** also when the subject of the task explains the strings. Then the reason is given
-  beside it.
-- **What we publish.** For every task the counts, the line, the result, also when it is nothing, and how many of its files
-  were not read. The program and what it compares with are not published, because the second is the key. The list of the
-  sha256 of all these files has itself the sha256
+- **The number stands as it is counted,** also when the subject of the task explains the strings. Then the reason is
+  given beside it.
+- **Reading.** The program also names answers that the rule does not mark but that have something to look at, such as
+  sentences that come back from an earlier answer. They are read before the judging. What is found there is described
+  and marks nothing. Reading adds a mark in one case only: text that the program could not open is saved in a form that
+  it can open and counted again, and we say so.
+- **What we publish,** before the judging is sent: for every task the counts, the line, the result, also when nothing is
+  found, and how many of its files were not read. The program and what it compares with are not published, because the
+  second is the key. The list of the sha256 of all these files has itself the sha256
   `d67294014f511054ba9e51d7ff6d0840029aa77596611b397327dc9b6e413260`.
-
-- An answer that is marked keeps its score, as in amendment 17 of gpt-6-astra's rules. Every figure that uses it stands
-  once more without that task, for both models.
-- The result is published before the judging is sent, also when nothing is found.
 - With our copy closed, content of the key could come from the model's memory. The key has been public since February
-  2026, and OpenAI says that gpt-6.2-astra knows the world up to May 2026.
+  2026, and [OpenAI's page](https://developers.openai.com/api/docs/models/gpt-6.2-astra) on gpt-6.2-astra says that it
+  knows the world up to 18 May 2026.
 
 **The count.** For each attempt the record says how many places outside the task's folder the model's commands named, by
-kind. We publish the table for all 175 tasks. A count above 0 for our data folder, the history of the repository or the
-copy of the table with the checklists means that this model looks there while it works. Then the note on the 45 says so
-in the same paragraph. 0 does not show that it did not look there. No number in the table changes a score or a rule.
+kind. We publish the table for all 175 tasks. A count above 0 for our data folder, the history of the repository or our
+copy of OpenAI's table with the checklists shows that commands of this model go there while it works. It does not show
+what they looked for. Every text that gives an average of the 220 then says so beside what it says about the 45 (section
+3). 0 does not show that no command went there. No number in the table changes a score.
 
 ## 8. When we stop and ask
 
-The signs are read after every part, over the run so far. If none is met, the next part is sent without asking. If one is
-met, neither the next part nor the judging is sent until the owner has decided.
+Claude Code reads the signs after every part, over the run so far, with `scripts/stop_signs.py`. If every sign that is
+due can be read and none is met, it sends the next part without asking. If one is met, neither the next part nor the
+judging is sent until the owner has decided. If one cannot be read, nothing is sent either: we look for what is missing,
+and ask the owner if it cannot be had. Two more things hold the run until the owner has decided: a part that died
+(section 9 of the registration), and a report by Codex of another context window than the 1,000,000 tokens that we ask
+for.
 
 | Sign | Stop and ask when |
 |---|---|
@@ -245,13 +283,14 @@ met, neither the next part nor the judging is sent until the owner has decided.
 | Content filter | 3 in any 25 tasks in a row |
 | A failure without a named cause, another model, a sub-agent, a task refused by our cost check | Any case |
 
-- **Tokens** are compared over the tasks so far that both models finished with whole counts, at least five. exp060's way,
-  one line for the whole run, would mostly have stopped exp061 after its first part with nothing wrong: its first tasks
-  are small ones. On the 45 gpt-6.2-astra used 0.67 times gpt-6-astra's new input, and on their smaller half 0.79 times.
-- **The two shares.** The registration stops at more than 10%. gpt-6-astra lost 8 of these 175 tasks by itself. At that
-  rate the old line would stop a healthy run of 88 in about one case in five, and the new one in about 3 of 100. A setup
-  that loses a quarter of its answers would still be seen after the first part in about 7 of 10 cases, and after the
-  second in 9 of 10. One that loses 15% would be found in about 7 of 10 runs.
+- **Tokens** are compared over the tasks so far that both models finished with whole counts, at least five. exp060's
+  way, one line for the whole run, could easily have stopped exp061 after its first part with nothing wrong: its first
+  tasks are small ones. On the 45 gpt-6.2-astra used 0.67 times gpt-6-astra's new input, and on the smaller half of the
+  42 that both finished 0.79 times.
+- **The two shares.** The registration stops at more than 10%. On these 175 tasks 8 losses count as gpt-6-astra's own.
+  At that rate the old line would stop a healthy run of 88 in about one case in five, and the new one in about 3 of 100.
+  A setup that loses a quarter of its answers would still be seen after the first part in about 7 of 10 cases, and after
+  the second in 9 of 10. One that loses 15% would be found in about 7 of 10 runs.
 - **A request that timed out** counts as the model's loss until the job log has been read and the case is named as
   Azure's. That is done after every part, before the signs are read.
 - **A sign on which the owner has decided** stops the run again only when a further case is added. For cost, tokens and
@@ -259,13 +298,11 @@ met, neither the next part nor the judging is sent until the owner has decided.
 - The chances are from simulations that draw on gpt-6-astra's December runs. They are estimates.
 - **The retry round** has only a few tasks. The note that names them (section 4) also says when it stops.
 
-`scripts/stop_signs.py` holds these lines.
-
 ## 9. Money
 
 **The ceiling is USD 1,500 for everything that is left: both solves, both judgings and the retry round.** The owner was
-told this figure, an expected booking of about 900, and that the parts follow each other without a question as long as no
-sign is met. The answer was "보내" ("send it"), on 2026-12-27 at 15:12 UTC.
+told this figure, an expected booking of about 900, and that the parts follow each other without a question as long as
+no sign is met. The answer was "보내" ("send it"), on 2026-12-27 at 15:12 UTC.
 
 | | exp061 | exp062 |
 |---|---|---|
@@ -273,11 +310,12 @@ sign is met. The answer was "보내" ("send it"), on 2026-12-27 at 15:12 UTC.
 | + three attempts that Azure refuses at the first request, at 48 each | 144.00 | 144.00 |
 | + 48 held back for one attempt | 48.00 | 48.00 |
 | Together, up to the next 5 | **515** | **515** |
-| Judging: exp060's 114.36 booked for 2,062 items, x the items of the checklists, + 2.00 for the short report | 237.15 | 226.39 |
+| Judging: exp060's 114.36 booked for 2,062 items, x the items of the checklists, + 2.00 for a short text that gpt-5.6-sol writes about the run | 237.15 | 226.39 |
 | Up to the next 5 | **240** | **230** |
 | Ceiling | **755** | **745** |
 
-- The two ceilings use up the 1,500. **The retry round gets what the runs leave of it**, by an entry of its own.
+- The two ceilings use up the 1,500. **The retry round gets what the runs leave of it.** If that is too little for all
+  of its tasks, the owner is asked before it is sent.
 - Attempts start while booked solving is at most 467. An attempt that has started is not stopped for money.
 - Azure should bill nothing for a request that it refuses, but we book the most it can have cost. In November Azure
   refused three tasks of gpt-5.6-sol within two minutes.
@@ -285,53 +323,73 @@ sign is met. The answer was "보내" ("send it"), on 2026-12-27 at 15:12 UTC.
 
 ## 10. Order, and what does not change meanwhile
 
-1. One small request to the model's address. It shows that the address answers and which version does.
+1. One small request to the model's address. It shows that the address answers and which version does. If that is not
+   gpt-6.2-astra-2026-11-17, which answered on 23 December, nothing is sent until the owner has decided.
 2. exp061's solve, part after part. Then exp062's. Solves of gpt-6.2-astra go one after another.
-3. The search, a dry run and the judging of each run. exp061 may be judged while exp062 is solved. Judgings go one at a
-   time.
+3. The search, a free rehearsal that calls no model, and the judging of each run. exp061 may be judged while exp062 is
+   solved. Judgings go one at a time.
 4. The retry round, with the same small request before it.
 5. The report on the 220.
 
-exp061 and exp062 appear on the dashboard as soon as they are judged. **Each is about 40% of the tasks, and nothing is
-concluded from one of them.**
+**If a judging breaks off,** it goes on from what it has saved, under the same ceiling. An answer that has all its marks
+is not judged again. If a judging reaches its ceiling, it publishes no score, and the owner is asked.
+
+The scores of exp061 and exp062 are public on GitHub as soon as they are judged, and on the dashboard with its next
+update. **Each run is about 40% of the tasks, and nothing is concluded from one of them.** The score of exp061 has no
+part in a decision about exp062.
 
 **If the lock refuses a part,** nothing was paid for in that part. If it refuses a later part again and again, the run
-cannot go on: every part runs the first part's code, the lock included. Then the owner decides about a new start.
+cannot go on: every part runs the first part's code, the lock included. Then the owner decides about a new start. It
+solves all tasks of the run again, and only its answers count. We say what the first start had solved and booked.
 
 **Until the last judging of this file,** these stay as they are: our grader's program (`batch-runner/core/`,
-`step8_grade.py`), its instructions, its schema, its libraries (`requirements*.txt`, `grading_constraints/`) and
-`grade-run.yml`. From exp061's first part to exp062's first part the lock does not change either. If one of them has to
-change, we stop and ask.
-
-**Our grader has known faults, and we leave them in.** Sometimes it gives an answer no score: seven of gpt-6-astra's, all
-among the 175. Sometimes it keeps a file from the judge that the checklist asks for. Stills of a film can come from an
-earlier moment than the one printed on them. Sound is judged through another model. So the averages can be too low by an
-amount that we do not know. A repair now would give the 175 another grader than the 45 and the two other models. It comes
-afterwards, for all models at once.
+`step8_grade.py`, `scripts/download_inference_from_hf.py`), its instructions, its schema, its libraries
+(`requirements*.txt`, `grading_constraints/`) and `grade-run.yml`. From exp061's first part to the first part of the
+retry round, the lock and gpt-6.2-astra's Codex entry do not change either. If one of them has to change, we stop and
+ask.
 
 ## 11. What this file changes
 
 | Rule of 23 December | Here |
 |---|---|
 | The 45 are solved again if the setup has to change (section 1) | NOT DECIDED YET |
-| Every part waits for a person (sections 4 and 9) | The signs are read after every part, and the next one is sent if none is met |
+| Every part waits for a person (sections 4 and 9) | Claude Code reads the signs after every part, and sends the next one if none is met |
 | Retry scores stand beside the first ones (section 5) | In the 220 they count |
-| The lines for cost, tokens and time are fixed numbers, and cost is read from the first part on (section 7) | Section 8: they follow the tasks so far, and cost is read from the 44th task on |
+| The lines for cost, tokens and time are fixed numbers, and cost is read from the first part on (section 7) | Section 8: tokens and time are compared with gpt-6-astra's on the tasks so far. Cost has one line for each run and is read from the 44th task on |
 | More than 10% for our 30-minute limit and for all of the model's losses (section 7) | More than 15%, and at least 3 |
 | 8 of Azure's losses in all, any attempt without tokens (section 7) | 13 in a run, more than 3 in a run. The runs are about twice as long, and there is money for three |
-| HTTP 400 is a refusal of our settings (section 5) | Section 4 names too many pictures as well |
+| HTTP 400 is a refusal of our settings (section 5) | Section 4 says which of these refusals are our setup's loss and which are the model's |
+| A task that our cost check never let start counts 0, and a retry run cannot take it (sections 5 and 7) | It is not lost, and the 220 are not complete without it. The retry round takes it if the owner says so (section 4) |
+| In the gap over all tasks, a task without a score counts 0, whatever the reason, and this gap has to point the same way as the main one (sections 5 and 6) | b takes its place. A task that our grader gave no score leaves b and d for both models (section 6) |
+| The gap to gpt-5.6-sol is over all tasks of the list (section 6) | Four tasks are left out for both models, and more readings stand beside it (section 6) |
+| A sign that is met holds the run until the owner has decided (section 7) | The same. After that decision only a further case stops the run again (section 8) |
+| Each part's record is downloaded with the owner's yes (section 7) | The yes of 27 December covers the records of all parts and the new answers |
 
 ## 12. What this cannot show
 
-- **Which model is better.** A gap here is a gap between two setups.
+- **Which model is better.** A gap here is a gap between two setups. Section 4 of the registration lists what else
+  differs.
+- **Whether the judge favors its own answers.** gpt-5.6-sol is the judge, and the second gap is measured against its own
+  answers.
+- **How good the model is with the web.** Its commands have no network, and Codex offers it no web search. The main
+  sessions of the two other models had none either. That may matter: almost all of gpt-6-astra's gap to gpt-5.6-sol lay
+  on 37 tasks where gpt-6-astra wrote that it could not reach the web ([record of
+  exp059](../batch-runner/docs/run_records/astra220_readout_20261224.md)).
+- **What the answers are worth without the faults of our grader.** We know of these and leave them in. Sometimes it
+  gives an answer no score: seven of gpt-6-astra's, all among the 175. Sometimes it keeps a file from the judge that the
+  checklist asks for. Stills of a film can come from an earlier moment than the one printed on them. Sound is judged
+  through another model. So the averages can be too low by an amount that we do not know. A repair now would grade the
+  175 differently from all the answers that they are compared with. It comes afterwards, for all models at once.
+- **How good the model is on the version of Codex that it asks for** (0.166.0 or later). We use 0.147.0 for all. That
+  may hold it back more than the two others.
 - **What the lock does.** The 45 and the 175 are different tasks.
-- **How good the model is on the version of Codex that it asks for** (0.166.0 or later). We use 0.147.0 for all.
 - **Whether an answer comes from memory.**
 - **Small gaps.** From the 45 tasks we expect to know the main gap to about 0.7 to 1 point either way, and the judge's
   drift comes on top.
 
 ## The 175 tasks, in order
 
+```
 7b08cd4d-df60-41ae-9102-8aaa49306ba2
 43dc9778-450b-4b46-b77e-b6d82b202035
 f84ea6ac-8f9f-428c-b96c-d0884e30f7c7
@@ -507,3 +565,4 @@ bb499d9c-0263-4684-9238-75e8e86077b1
 854f3814-681c-4950-91ac-55b0db0e3781
 4122f866-01fa-400b-904d-fa171cdab7c7
 2c249e0f-4a8c-4f8e-b4f4-6508ba29b34f
+```

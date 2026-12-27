@@ -17,7 +17,8 @@ It prints tables, and with ``--json`` writes the same figures as JSON:
 * the gap to gpt-6-astra (exp059), which is the main one, and to gpt-5.6-sol
   (exp042) without the four tasks whose answers hold content of the answer key.
   Beside the second: with the new scores that gpt-5.6-sol got for three of the four
-  (exp063), and without 0818571f as well, whose answers nobody has searched;
+  (exp063), once with all three and once without 0353ee0c, and without 0818571f as
+  well, whose answers nobody has searched;
 * for each gap six figures with a two-sided 95% interval, the tasks that are left
   out for both models by name with the reason, and the one sentence that the rules
   allow;
@@ -111,6 +112,9 @@ FIRST = (HEAD, "exp061_a62_rest88", "exp062_a62_rest87")
 ASTRA, SOL, NEW_SCORES = MARKED.ASTRA_220, MARKED.SOL_220, MARKED.NEW
 #: Nobody opens the answers to this task, so no model's was ever searched for content of the key.
 NEVER_SEARCHED = "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+#: A looser reading of one rule would mark gpt-5.6-sol's new answer to this task, so the record of 27 December gives
+#: every figure that uses it once more without the task.
+NEARLY_MARKED = "0353ee0c-18b5-4ad3-88e8-e001d223e1d7"
 #: Whose losses the one retry run has to take, and whose tasks it may take as well: the ones that our cost check never
 #: let start, if the owner has said so.
 RETRIED, MAY_BE_RETRIED = frozenset({"azure", "setup"}), frozenset({"nobody"})
@@ -125,6 +129,7 @@ WHY = {**MARKED.WHY, "setup_refusal": "Azure refused our settings, our sign-in o
 HOLDS_THE_KEY = "gpt-5.6-sol's answer holds content of the answer key"
 NOT_SEARCHED = "nobody has searched the answers to it for content of the answer key"
 MARKED_TOO = "the search marked gpt-6.2-astra's answer"
+LOOSER = "a looser reading of one rule would mark gpt-5.6-sol's new answer too"
 
 GAPS = {
     "a": "tasks with a score for both",
@@ -378,11 +383,12 @@ def graders_zero(task: Any) -> bool:
 
 JUDGE_CLAUSE = ("the gap on the tasks that have a score for both is under 1 point, and a change of the judge can be "
                 "that large")
-KEY_CLAUSE = ("on the 175 tasks after the first 45 only {first} worked with the answer key closed, and that can only "
-              "have cost it points or changed nothing")
+KEY_CLAUSE = ("on the 175 tasks after the first 45 only {first} worked with the answer key closed, and that is more "
+              "likely to have cost it points than to have helped it")
 #: Where gpt-5.6-sol's new scores are used: it got those with the key closed too.
 KEY_CLAUSE_NEW = ("on the 175 tasks after the first 45 {first} worked with the answer key closed and {other} did so on "
-                  "only {count} of them, and that can only have cost either of them points or changed nothing")
+                  "only {count} of them, and that is more likely to have cost either of them points than to have "
+                  "helped it")
 
 
 def sentence(first: str, other: str, gaps: dict[str, dict | None], closed: bool, new_scores: int = 0) -> str:
@@ -438,7 +444,7 @@ def reading(what: str, mine: Any, other: Any, left_out: dict[str, str], head: li
 
 def readings(mine: Any, astra: Any, sol: Any, head: list[str], closed: bool, repo_root: Path,
              marked: Iterable[str] = ()) -> dict[str, dict[str, Any]]:
-    """The main gap, the second one and the two that stand beside the second, without the tasks in ``marked``."""
+    """The main gap, the second one and the three that stand beside the second, without the tasks in ``marked``."""
     out = {task: MARKED_TOO for task in marked}
     of_sol = {task: HOLDS_THE_KEY for task in MARKED.NOVEMBER}
     renewed, no_new_score = with_new_scores(sol, repo_root)
@@ -452,6 +458,9 @@ def readings(mine: Any, astra: Any, sol: Any, head: list[str], closed: bool, rep
         "second_without_0818571f": reading(
             "Beside the second: without 0818571f as well", mine, sol,
             {**out, **of_sol, NEVER_SEARCHED: NOT_SEARCHED}, head, closed),
+        "second_with_new_scores_without_0353ee0c": reading(
+            f"Beside the second: with gpt-5.6-sol's new scores for {{new}} of the four, without {NEARLY_MARKED[:8]}",
+            mine, renewed, {**out, **no_new_score, NEARLY_MARKED: LOOSER}, head, closed, MARKED.NOVEMBER),
     }
 
 
@@ -566,8 +575,8 @@ def before_reporting(models: list[Answers], marked: list[str] | None, repo_root:
     if marked is None:
         found.append("The new answers are searched for content of the answer key before they are judged. --marked says "
                      "what was found, and stands alone if nothing was")
-    found += [f"{task.run} {task.task_id}: our cost check did not let it start. It counts 0 all the same, and the 220 "
-              "are not complete. Give no figure over all tasks before the owner has decided"
+    found += [f"{task.run} {task.task_id}: our cost check did not let it start. It counts 0 here all the same, and the 220 "
+              "are not complete. Without its answer, give no figure over all tasks"
               for task in mine.counted.tasks.values() if task.lost and _whose(task) == "nobody"]
     found += [f"{about['run']} was marked by another state of our grader than the one in this checkout. So nothing "
               "here shows that one grader marked all of the runs"

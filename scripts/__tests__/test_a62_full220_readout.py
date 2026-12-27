@@ -280,8 +280,8 @@ NEITHER = ("Neither setup is called higher: on the 200 tasks that have a score f
            "210 tasks it is {}")
 JUDGE = ("; the gap on the tasks that have a score for both is under 1 point, and a change of the judge can be that "
          "large")
-KEY = ("; on the 175 tasks after the first 45 only A worked with the answer key closed, and that can only have cost it "
-       "points or changed nothing")
+KEY = ("; on the 175 tasks after the first 45 only A worked with the answer key closed, and that is more likely to "
+       "have cost it points than to have helped it")
 
 
 @pytest.mark.parametrize("main, everywhere, said", [
@@ -305,7 +305,7 @@ def test_the_sentence(main, everywhere, said):
     assert READ.sentence("A", "B", gaps, False) == f"{said.removesuffix(KEY)}."
     assert READ.sentence("A", "B", gaps, True, 3).endswith(
         "; on the 175 tasks after the first 45 A worked with the answer key closed and B did so on only 3 of them, and "
-        "that can only have cost either of them points or changed nothing.")
+        "that is more likely to have cost either of them points than to have helped it.")
 
 
 def test_without_a_task_that_both_have_a_score_for_there_is_no_gap():
@@ -460,7 +460,7 @@ def document(made) -> dict:
 
 
 def test_the_made_up_220(document):
-    main, second, new, unsearched = document["gaps"].values()
+    main, second, new, unsearched, _without_the_guide = document["gaps"].values()
     assert [side["side"] for side in document["sides"]] == ["gpt-6.2-astra", "gpt-6-astra", "gpt-5.6-sol"]
     assert [run["run"] for run in document["sides"][0]["runs"]] == [*READ.FIRST, RETRY]
     # The made-up runs are 3 points below gpt-6-astra on each of the 160 tasks with a score.
@@ -478,8 +478,8 @@ def test_the_made_up_220(document):
         213, P2._exact((of_44 - 480 - Fraction("88.48")) / 213))
     assert main["sentence"].startswith("On the 204 tasks that have a score for both, the setup with gpt-6-astra scored "
                                        "higher than the one with gpt-6.2-astra: gpt-6.2-astra minus gpt-6-astra is ")
-    key = ("; on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, and that can "
-           "only have cost it points or changed nothing.")
+    key = ("; on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, and that is "
+           "more likely to have cost it points than to have helped it.")
     assert all(one["sentence"].endswith(key) for one in (main, second, unsearched))
     assert "gpt-5.6-sol did so on only 3 of them" in new["sentence"]
     assert document["answer_key_closed_after_the_first_45"] is True
@@ -576,7 +576,7 @@ def test_marked_answers_give_every_figure_once_more_without_them(document, made)
     assert _shown(main["gaps"]["a_other_175"]) == (158, "-3.00", "-3.00 to -3.00")
     assert main["gaps"]["a"]["exact"]["gap"] == P2._exact((Fraction(before["a"]["exact"]["gap"]) * 204 + 6) / 202)
     assert [without["gaps"][name]["gaps"]["a"]["tasks"] - document["gaps"][name]["gaps"]["a"]["tasks"]
-            for name in document["gaps"]] == [-2, -1, -2, -1]            # the guide is out of the second gap already
+            for name in document["gaps"]] == [-2, -1, -2, -1, -1]        # the guide is out of the second gap already
     assert "gpt-5.6-sol did so on only 2 of them" in without["gaps"]["second_with_new_scores"]["sentence"]
     averages = {(row["model"], row["answers"], row["over"]): row for row in without["averages"]}
     row = averages["gpt-6.2-astra", "with the retry", "all"]
@@ -767,8 +767,8 @@ def test_a_task_that_our_cost_check_never_let_start_goes_to_the_owner(astra, sol
     never = dataclasses.replace(task, score=None, score_unmarked_as_0=None, lost="cost_check", began=False)
     mine = READ.Answers(astra.first, dataclasses.replace(astra.counted, tasks={**astra.counted.tasks, name: never}), {})
     lines = READ.before_reporting([mine, astra, sol], [], REPO_ROOT)
-    assert lines[1] == (f"{task.run} {name}: our cost check did not let it start. It counts 0 all the same, and the "
-                        "220 are not complete. Give no figure over all tasks before the owner has decided")
+    assert lines[1] == (f"{task.run} {name}: our cost check did not let it start. It counts 0 here all the same, and "
+                        "the 220 are not complete. Without its answer, give no figure over all tasks")
 
 
 @contextlib.contextmanager

@@ -18,7 +18,7 @@ entries land under a fresh dated heading the day they merge to `main`.
   checklists, other downloads, and the folder that a command reaches when it goes up three levels from its own.
   `caches_by_kind` now says beside it how many were the Hugging Face copy, the home folder's `.cache` itself, and
   anything else. The sum stays in `caches`, so the published record of `exp063_sol_marked6` reads as before. The count
-  is a record only: nothing that a model is sent changes, and no rule reads it.
+  is a record only: it changes nothing that a model is sent, and no score.
 - 2026-12-27: the scores of the six tasks that gpt-5.6-sol got once more with the answer key closed
   (`exp063_sol_marked6`) are in section 8 of `batch-runner/docs/run_records/marked6_readout_20261227.md`, beside those
   of its earlier answers, which hold content of the key. a74ead3b has 62.82 (95.88 before), 6dcae3f5 68.42 (92.52),
@@ -243,9 +243,10 @@ entries land under a fresh dated heading the day they merge to `main`.
 - 2026-12-28: gpt-6.2-astra's other 175 tasks of the 220, registered and approved
   (`docs/astra62-preregistration-amendment-2.md`). `exp061_a62_rest88` takes gpt-6-astra's exp052 list of 88 tasks and
   `exp062_a62_rest87` its exp053 list of 87. With `exp060_a62_head45` they are all 220 tasks, once each. They are set up
-  and judged as exp060 was, with one difference: the answer key is closed while the model works. The owner approved
-  USD 1,500 for all that is left on 2026-12-27 ("보내", 15:12 UTC): USD 755 = 515 solve + 240 grading for exp061,
-  USD 745 = 515 + 230 for exp062, and what the two leave for one retry round.
+  and judged as exp060 was, with two differences: the answer key is closed while the model works, and the next part is
+  sent without a question as long as no stop sign is met. The owner approved USD 1,500 for all that is left on
+  2026-12-27 ("보내", 15:12 UTC): USD 755 = 515 solve + 240 grading for exp061, USD 745 = 515 + 230 for exp062, and
+  what the two leave for one retry round.
   `test_astra62_rest175_registration.py` works the lists and the figures out again from committed files. The head of
   each run file says how the parts are sent, which red jobs spent nothing, and what happens if the lock refuses a later
   part.
@@ -253,13 +254,15 @@ entries land under a fresh dated heading the day they merge to `main`.
   (`docs/astra62-preregistration-amendment-2.md`, section 8). Tokens and time are compared with what gpt-6-astra used on
   the same tasks, cost is read from the 44th task on, and the two shares of lost attempts stop at more than 15% and at
   least 3 cases. `--lost-tasks` reads a copy of the list of lost tasks, so that time-outs can be named while a run goes
-  on. exp060's lines and results stay as they were.
+  on. A reply that reached the model's own output limit is no longer read as a broken connection. exp060's lines and
+  results stay as they were.
 - 2026-12-28: `scripts/a62_full220_readout.py` will work out gpt-6.2-astra's 220 tasks and its gaps to gpt-6-astra and
   gpt-5.6-sol. The other 175 tasks have not been solved yet, so it has no result. It puts exp060, exp061, exp062 and one
   retry run together and gives the averages with the retry and without it, six figures with a two-sided 95% interval for
   each gap, every task that is left out with the reason, and the sentence that the rules allow. The gap to gpt-5.6-sol
   leaves out, for both models, the four tasks whose answers by gpt-5.6-sol hold content of the answer key, and stands
-  once more with that model's new scores for three of them and once more without 0818571f, which nobody has searched.
+  once more with that model's new scores for three of them, with those but without 0353ee0c, and without 0818571f, which
+  nobody has searched.
   `--marked` gives every average and gap once more without the new answers that hold such content too. It refuses a run
   that is missing, a loss that nobody has looked up, a retry run of the wrong tasks, a run whose readout and grade name
   different judges, and a run of the other 175 tasks whose record does not say that the key was closed.
