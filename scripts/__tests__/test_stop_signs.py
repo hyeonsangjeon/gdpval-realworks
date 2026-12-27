@@ -4,19 +4,24 @@ The runs are made up (``astra62_run.py``), except where December's committed
 records are read. Each sign is met just past its line and not met on it, and a
 sign that something is missing for is "cannot be read", never "not met". The
 lines are the document's, and the job log's lines are held to the code that
-prints them. Model-free and offline.
+prints them. The runs of the other 175 tasks have lines of their own and a
+section of their own below. Model-free and offline.
 """
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import json
 import re
 import sys
 from decimal import Decimal
+from fractions import Fraction
+from math import ceil, floor
 from pathlib import Path
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 
 import pytest
+import yaml
 
 import astra62_run as made
 from astra62_run import ORDER, PARTS, RUN, Made, Try, fails, look_up, not_saved, not_started, refused_for_rate
@@ -87,6 +92,34 @@ def test_the_lines_are_the_documents():
         f"{SIGNS.AZURE_IN_TEN_MINUTES} within {SIGNS.P2.AZURE_CLUSTER_SECONDS // 60} minutes of each other, or "
         f"{SIGNS.AZURE_IN_ALL} in all",
         f"{SIGNS.FILTERED} in any {SIGNS.FILTER_WINDOW} tasks in a row", *["Any case"] * 4]
+
+
+def test_the_lines_of_the_other_175_are_the_documents():
+    text = (REPO_ROOT / SIGNS.REST_RULES).read_text(encoding="utf-8")
+    table = text.split("| Sign | Stop and ask when |", 1)[1].split("\n\n", 1)[0].splitlines()[2:]
+    said = dict([cell.strip() for cell in row.strip("|").split("|")] for row in table)
+    most = {run: SIGNS.RUNS.controls().registered_run(run).admit_while_at_most_usd for run in SIGNS.SAME_TASKS}
+    lines = [SIGNS.P2.two_dp(Fraction(usd) / len(SIGNS._registered_order(run, REPO_ROOT))) for run, usd in most.items()]
+    share = f"More than {int(SIGNS.SHARE_ABOVE_IN_A_REST_RUN * 100)}% of the attempts, and at least {SIGNS.LEAST_LOST}"
+    assert said.pop("Cost").startswith(
+        f"From the {SIGNS.COST_FROM}th task started on: more than {lines[0]} (exp061) or {lines[1]} (exp062) booked "
+        "dollars per task started. ")
+    times = {meter: f"{float(value):g}" for meter, value in SIGNS.EXPECTED.items()}
+    assert times == {"new_input": "0.7", "cached_input": "1", "output": "1"}
+    assert said.pop("Tokens") == (
+        f"gpt-6.2-astra's average is more than {float(SIGNS.TIMES_OFF)} times above or below what we expect, for new "
+        "input, cached input or output. We expect gpt-6-astra's average on the same tasks, x 0.7 for new input and as "
+        "it is for the two others")
+    assert said == {
+        "Time": f"More than {float(SIGNS.TIMES_OFF)} times gpt-6-astra's minutes per attempt on the same tasks",
+        "Our 30-minute limit": share, "All of the model's losses": share,
+        "Azure's losses, our setup's with them":
+            f"{SIGNS.AZURE_IN_TEN_MINUTES} within {SIGNS.P2.AZURE_CLUSTER_SECONDS // 60} minutes of each other, or "
+            f"{SIGNS.AZURE_IN_A_REST_RUN} in a run",
+        "Attempts that reported no tokens": f"More than {SIGNS.WITHOUT_TOKENS} in a run",
+        "Content filter": f"{SIGNS.FILTERED} in any {SIGNS.FILTER_WINDOW} tasks in a row",
+        "A failure without a named cause, another model, a sub-agent, a task refused by our cost check": "Any case"}
+    assert (SIGNS.LEAST_TASKS, "at least five" in text) == (5, True)
 
 
 def test_a_quiet_run_meets_no_sign_from_the_records_from_the_logs_and_from_both(root):
@@ -652,3 +685,599 @@ def test_the_log_lines_are_the_ones_the_code_prints(capsys, tmp_path):
     runner = (REPO_ROOT / "batch-runner/core/codex_runner.py").read_text("utf-8")
     for words in (*SIGNS.ENDINGS, SIGNS.FAILED_TURN):
         assert f'f"{words}{{' in runner, words
+
+
+# -- exp060's lines stay exp060's -------------------------------------------------------------
+
+
+def test_exp060s_published_readings_stay_as_they_are(capsys):
+    assert SIGNS.main([RUN]) == 0
+    out = capsys.readouterr().out
+    read = SIGNS.build(SIGNS.so_far(RUN, [], [], []))
+    # batch-runner/docs/run_records/astra62_head45_readout_20261224: after the last part none was met.
+    assert [(entry["value"], entry["line"], entry["reading"]) for entry in read["signs"]] == [
+        ("2.93 (131.71 for 45 tasks)", "more than 5.71 booked dollars per task started", NOT_MET),
+        ("new input 54,455, cached input 1,001,089, output 38,911",
+         "outside new input 54,035 to 121,579, cached input 762,210 to 1,714,973, output 26,901 to 60,527", NOT_MET),
+        ("11.21 minutes", "more than 17 minutes per attempt on average", NOT_MET),
+        ("0 of 45 attempts (0.0%)", "more than 10% of the attempts", NOT_MET),
+        ("1 of 45 attempts (2.2%)", "more than 10% of the attempts", NOT_MET),
+        ("none", "any case", NOT_MET),
+        ("1 in all, no 3 within 10 minutes", "3 within 10 minutes of each other, or 8 in all", NOT_MET),
+        ("1 in all, at most 1 in 25 tasks in a row", "3 in any 25 tasks in a row", NOT_MET),
+        *[("none", "any case", NOT_MET)] * 4]
+    assert set(read) == {
+        "schema_version", "rules", "run", "parts", "parts_with_their_own_record", "tasks_started", "tasks_listed",
+        "attempts", "signs", "another_window", "met", "cannot_be_read", "lost_tasks", "to_name", "to_look_up",
+        "no_entry", "notes"}
+    assert "== Signs of docs/astra62-preregistration.md, section 7\n" in out and "gpt-6-astra" not in out
+    assert out.endswith("\nEvery sign was read and none is met.\n")
+
+
+def test_exp060s_first_part_still_meets_the_sign_that_amendment_1_is_about():
+    first = SIGNS.RUNS.part_records(RUN, REPO_ROOT)[0]
+    read = SIGNS.build(SIGNS.so_far(RUN, [], [first], []))
+    assert (read["tasks_started"], read["met"]) == (14, ["Tokens per task"])
+    assert read["signs"][TOKENS]["value"] == "new input 53,505, cached input 908,672, output 42,018"
+
+
+# -- the other 175 tasks ----------------------------------------------------------------------
+
+FIRST, SECOND = "exp061_a62_rest88", "exp062_a62_rest87"
+#: Each run's ceiling and what is kept of it for the judging, by the plan. Both solve budgets are 515.
+MONEY = {FIRST: ("755", "240"), SECOND: ("745", "230")}
+
+
+class Rest:
+    """A made-up solve of one of the two runs, registered for a test, beside the real figures of gpt-6-astra."""
+
+    def __init__(self, run: str, root: Path, monkeypatch) -> None:
+        self.run, self.root = run, root
+        astra = SIGNS.SAME_TASKS[run]
+        experiments = root / "batch-runner/experiments"
+        experiments.unlink()
+        experiments.mkdir()
+        for path in (REPO_ROOT / "batch-runner/experiments").glob("*.yaml"):
+            if path.name != f"{run}.yaml":
+                (experiments / path.name).symlink_to(path)
+        self.order = yaml.safe_load((experiments / f"{astra}.yaml").read_text("utf-8"))["data"]["filter"]["task_ids"]
+        self.list_tasks(self.order)
+        self.controls = made._registry()
+        self.monkeypatch = monkeypatch
+        ceiling, grading = map(Decimal, MONEY[run])
+        self.register(dataclasses.replace(
+            self.controls.RUNS[RUN], experiment_id=run, task_count=len(self.order), ceiling_usd=ceiling,
+            ordered_task_ids_sha256=self.controls.RUNS[astra].ordered_task_ids_sha256, grading_reserve_usd=grading))
+        # astra62_run.py makes up exp060. A copy of it makes up this run.
+        spec = importlib.util.spec_from_file_location(f"astra62_run_{run}", made.__file__)
+        self.made = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, spec.name, self.made)
+        spec.loader.exec_module(self.made)
+        self.made.RUN, self.made.ORDER = run, self.order
+        self.beside = SIGNS.beside(run, self.order, root)
+        #: The places of the tasks that gpt-6-astra finished with whole counts, and of the others.
+        self.finished = [place for place, task in enumerate(self.order) if task in self.beside.tokens]
+        self.lost = [place for place, task in enumerate(self.order) if task not in self.beside.tokens]
+
+    def register(self, entry) -> None:
+        self.entry = entry
+        self.monkeypatch.setattr(self.controls, "RUNS", MappingProxyType({**self.controls.RUNS, self.run: entry}))
+
+    def list_tasks(self, order: list[str]) -> None:
+        (self.root / "batch-runner/experiments" / f"{self.run}.yaml").write_text(
+            yaml.safe_dump({"data": {"filter": {"task_ids": order}}, "execution": {"timeout": 1800}}), "utf-8")
+
+    def a_try(self, place: int, **changes):
+        """An answer that used what we expect, and took as long as gpt-6-astra's."""
+        theirs = self.beside.tokens.get(self.order[place])
+        expected = (56_000, 900_000, 38_000) if theirs is None else tuple(
+            round(theirs[meter] * times) for meter, times in SIGNS.EXPECTED.items())
+        seconds = float(self.beside.minutes[self.order[place]] * 60)
+        return self.made.Try(place, **{"tokens": expected, "seconds": seconds, **changes})
+
+    def tries(self, places, **changes) -> list:
+        return [self.a_try(place, **changes) for place in places]
+
+    def fails(self, place: int, says: str, category: str | None, **changes):
+        return self.made.fails(place, says, category, **changes)
+
+    def inputs(self, parts: list[list]) -> list[str]:
+        """The script's arguments for all parts, with every input."""
+        run, folder = self.made.Made(parts), self.root.parent / "inputs"
+        argv = [self.run, "--repo-root", str(self.root)]
+        for number in range(len(parts)):
+            record = run.record(number)
+            if self.entry.ceiling_usd is not None:
+                record["header"]["usd"]["ceiling"] = f"{self.entry.ceiling_usd:.8f}"
+            argv += ["--log", PARTS[number], str(made.write(folder / f"{number}.log", run.log(number, run=self.run))),
+                     "--part-record", str(made.write(folder / f"{number}.record.json", record))]
+        return [*argv, "--saved", str(made.write(folder / "progress.json", run.progress(len(parts))))]
+
+    def read(self, parts: list[list], *, without: str = "", lost_tasks: Path | None = None) -> dict:
+        """The document over ``parts``; ``without`` names the inputs to leave out: logs, records or saved."""
+        argv = self.inputs(parts)
+        given = {flag: [argv[n + 1:n + 3] for n, word in enumerate(argv) if word == flag]
+                 for flag in ("--log", "--part-record", "--saved")}
+        return SIGNS.build(SIGNS.so_far(
+            self.run, [] if "logs" in without else [(part, Path(path)) for part, path in given["--log"]],
+            [] if "records" in without else [Path(path) for path, *_ in given["--part-record"]],
+            [] if "saved" in without else [Path(path) for path, *_ in given["--saved"]], self.root, lost_tasks))
+
+
+@pytest.fixture
+def rest(root, monkeypatch):
+    return lambda run=FIRST: Rest(run, root, monkeypatch)
+
+
+def test_what_gpt_6_astra_used_on_the_same_tasks():
+    # Its 220 are committed. Three tasks of the first run and four of the second have no whole count: it reached our
+    # own limit on them, or the content filter stopped it. The two runs are registered with its lists.
+    for run, whole, lost, averages, took in (
+            (FIRST, 85, ["d025a41c", "3a4c347c", "5e2b6aab"], (71_944, 902_633, 37_708), "13.22"),
+            (SECOND, 83, ["ef8719da", "e4f664ea", "1bff4551", "0e386e32"], (68_144, 819_632, 35_682), "10.37")):
+        order = SIGNS._registered_order(run, REPO_ROOT)
+        theirs = SIGNS.beside(run, order, REPO_ROOT)
+        assert (len(theirs.tokens), [task[:8] for task in order if task not in theirs.tokens]) == (whole, lost)
+        assert tuple(round(sum(task[meter] for task in theirs.tokens.values()) / whole)
+                     for meter in SIGNS.EXPECTED) == averages
+        assert SIGNS.P2.two_dp(sum(theirs.minutes.values()) / len(order)) == took
+
+
+def test_a_task_that_azure_cut_off_stands_with_its_retry_run(rest):
+    these = rest()
+    folder = REPO_ROOT / SIGNS.RUNS.RECORDS / SIGNS.ASTRA_RECORD
+    (retry,) = (folder / "controls_records").glob("exp056_astra_retry.*")
+    again = {row["task_id"]: row for row in json.loads(retry.read_text("utf-8"))["attempts"]}
+    rows = {row["task_id"]: row for row in json.loads((folder / "with_retry.json").read_text("utf-8"))["tasks"]}
+    cut_off = [task for task in these.order if task in again]
+    assert len(cut_off) == 9 and these.beside.again == set(cut_off)
+    for task in cut_off:
+        assert these.beside.tokens[task] == {
+            "new_input": again[task]["input_tokens"] - again[task]["cached_input_tokens"],
+            "cached_input": again[task]["cached_input_tokens"], "output": again[task]["output_tokens"]}
+        assert rows[task]["stage"] == "exp056_astra_retry"
+        assert these.beside.minutes[task] == Fraction(repr(rows[task]["solve_seconds"])) / 60
+
+
+def test_a_run_with_other_tasks_than_gpt_6_astras_is_refused(rest):
+    these = rest()
+    other = [*these.order[1:], these.order[0]]
+    these.list_tasks(other)
+    these.register(dataclasses.replace(
+        these.entry, ordered_task_ids_sha256=these.controls.ordered_task_ids_sha256(other)))
+    these.made.ORDER = other
+    with pytest.raises(SystemExit, match="does not have the tasks of exp052_astra_rest88 in their order"):
+        these.read([[these.made.Try(place) for place in range(14)]])
+
+
+def test_a_record_of_gpt_6_astra_that_lacks_the_time_of_a_task_is_refused(rest):
+    these = rest()
+    folder = these.root / SIGNS.RUNS.RECORDS / SIGNS.ASTRA_RECORD
+    real = folder.resolve()
+    folder.unlink()
+    folder.mkdir()
+    (folder / "controls_records").symlink_to(real / "controls_records")
+    times = json.loads((real / "with_retry.json").read_text("utf-8"))
+    times["tasks"] = [row for row in times["tasks"] if row["task_id"] != these.order[3]]
+    made.write(folder / "with_retry.json", times)
+    with pytest.raises(SystemExit, match=f"no time of exp052_astra_rest88 or exp056_astra_retry for {these.order[3]}"):
+        SIGNS.beside(FIRST, these.order, these.root)
+
+
+@pytest.mark.parametrize("run", [FIRST, SECOND])
+def test_a_quiet_part_of_the_other_175_and_what_it_was_compared_with(rest, capsys, run):
+    these = rest(run)
+    argv = these.inputs([these.tries(range(14))])
+    assert SIGNS.main(argv) == 0
+    out = capsys.readouterr().out
+    assert out.count(" | not met ") == 11 and out.count(" | not read yet | ") == 1
+    assert "Every sign that is due was read and none is met. Not read yet: Cost\n" in out
+    assert ("== Signs of docs/astra62-preregistration.md, section 7, with the lines of "
+            "docs/astra62-preregistration-amendment-2.md\n") in out
+    assert "The lines were set for" not in out
+    document = these.read([these.tries(range(14))])
+    assert readings(document) == [SIGNS.NOT_YET] + [NOT_MET] * 11
+    # How many tasks, both averages and the line.
+    whole = [these.order[place] for place in these.finished if place < 14]
+    new = sum(these.beside.tokens[task]["new_input"] for task in whole) / len(whole)
+    # Azure cut off two of the 14 in exp052 and one in exp053. They stand here with the retry run.
+    astra = f"{SIGNS.SAME_TASKS[run]} ({2 if run == FIRST else 1} of them with its retry run, exp056_astra_retry)"
+    assert (f"- Tokens per task compares {len(whole)} of the 14 tasks started, which both finished with whole counts, "
+            f"with {astra}.\n    new input: {new * 0.7:,.0f}, beside gpt-6-astra's {new:,.0f}. We expect "
+            f"{new * 0.7:,.0f} (x 0.7). The lines are {new * 0.7 / 1.5:,.0f} and {new * 0.7 * 1.5:,.0f}\n") in out
+    took = float(sum(these.beside.minutes[task] for task in these.order[:14]) / 14)
+    assert (f"- Time compares every attempt on the 14 tasks started, with {astra}.\n    {took:.2f} minutes, beside "
+            f"gpt-6-astra's {took:.2f}. The line is 1.5 times that: {took * 1.5:.2f}\n") in out
+    assert document["signs"][TOKENS]["compared"]["tasks"] == len(whole)
+
+
+@pytest.mark.parametrize("run, dollars", [(FIRST, "233.50000000"), (SECOND, "236.18390804")])
+def test_cost_is_read_from_half_way_on(rest, run, dollars):
+    # (515 - 48) / 88 x 44 = 233.5, and (515 - 48) / 87 x 44 = 236.18390804597...
+    these = rest(run)
+    more = str(Decimal(dollars) + Decimal("0.00000001"))
+    for tasks, usd, reading in ((43, "400", SIGNS.NOT_YET), (44, dollars, NOT_MET), (44, more, MET),
+                                (45, more, NOT_MET)):
+        document = these.read([[*these.tries(range(1), usd=usd), *these.tries(range(1, tasks), usd="0")]])
+        entry = document["signs"][COST]
+        assert (entry["reading"], SIGNS.clear(document)) == (reading, reading != MET), tasks
+        assert document["not_read_yet"] == (["Cost"] if tasks == 43 else [])
+    assert entry["line"] == (f"from the 44th task started on: more than {'5.31' if run == FIRST else '5.37'} booked "
+                             f"dollars per task started (467.00 for {len(these.order)})")
+
+
+def test_the_cost_of_the_other_175_is_per_task_and_not_per_attempt(rest):
+    # Azure refused the first one and answered then: 212 booked dollars for 44 tasks and 45 attempts, and 48 once. The
+    # line is (467 - 48) / 88 = 4.76, and 212 / 45 would be 4.71.
+    these = rest()
+    steps = [these.made.refused_for_rate(0, again=True), these.a_try(0, usd="212"), *these.tries(range(1, 44), usd="0")]
+    entry = these.read([steps])["signs"][COST]
+    assert (entry["reading"], entry["value"]) == (
+        MET, "4.82 (212.00 for 44 tasks), and 48.00 once for 1 attempt without tokens")
+
+
+@pytest.mark.parametrize("run, line", [(FIRST, "3.67"), (SECOND, "3.71")])
+def test_a_booking_without_tokens_counts_once_and_not_in_the_pace(rest, run, line):
+    # Azure refused three first requests, at 48 each: (467 - 144) / 88 x 44 = 161.5, and (467 - 144) / 87 x 44 = 163.35...
+    these = rest(run)
+    left = Fraction(467 - 144, len(these.order)) * 44
+    below = Decimal(floor(left * 10**8)) / 10**8
+    refusals = [dataclasses.replace(step, minute=60 * number)
+                for number, step in enumerate(refused_as_busy(these, (0, 1, 2)))]
+    for usd, reading in ((below + Decimal("0.00000001"), MET), (below, NOT_MET)):
+        steps = [*refusals, these.a_try(3, usd=f"{usd:.8f}", minute=600), *these.tries(range(4, 44), usd="0", minute=601)]
+        for without in ("", "records", "logs"):
+            entry = these.read([steps], without=without)["signs"][COST]
+            assert entry["reading"] == reading, (usd, without)
+    assert entry["value"] == (f"{line} ({SIGNS.P2.two_dp(usd)} for 44 tasks), and 144.00 once for 3 attempts without "
+                              "tokens")
+    assert entry["line"] == (f"from the 44th task started on: more than {line} booked dollars per task started (467.00 "
+                             f"less 144.00 for {len(these.order)})")
+
+
+def test_the_cost_line_moves_with_the_registered_money(rest):
+    these = rest()
+    parts = [these.tries(range(44), usd="4.00000000")]
+    assert these.read(parts)["signs"][COST]["reading"] == NOT_MET
+    these.register(dataclasses.replace(these.entry, ceiling_usd=Decimal("600")))
+    entry = these.read(parts)["signs"][COST]
+    assert (entry["reading"], "more than 3.55 booked dollars" in entry["line"]) == (MET, True)
+    these.register(dataclasses.replace(these.entry, ceiling_usd=None, grading_reserve_usd=None))
+    entry = these.read(parts, without="records")["signs"][COST]
+    assert (entry["reading"], entry["why"]) == (UNREADABLE, f"no money is registered for {FIRST}")
+
+
+@pytest.mark.parametrize("run", [FIRST, SECOND])
+@pytest.mark.parametrize("meter, times", [("new_input", "0.7"), ("cached_input", "1"), ("output", "1")])
+def test_tokens_beside_gpt_6_astras_on_the_same_tasks(rest, run, meter, times):
+    these = rest(run)
+    places = these.finished[:9]
+    index = list(SIGNS.EXPECTED).index(meter)
+    theirs = [these.beside.tokens[these.order[place]][meter] for place in places]
+    expected = sum(theirs) * Fraction(times)
+
+    def using(total: int) -> list:
+        """The nine answers with ``total`` tokens of this meter between them, each its share."""
+        counts = [int(Fraction(total * count, sum(theirs))) for count in theirs]
+        counts[-1] += total - sum(counts)
+        tries = these.tries(places)
+        return [dataclasses.replace(step, tokens=(*step.tokens[:index], count, *step.tokens[index + 1:]))
+                for step, count in zip(tries, counts)]
+
+    lowest, highest = ceil(expected / Fraction("1.5")), floor(expected * Fraction("1.5"))
+    for total, reading in ((lowest - 1, MET), (lowest, NOT_MET), (highest, NOT_MET), (highest + 1, MET)):
+        for without in ("", "records", "saved"):         # from the records, and from the saved work
+            entry = these.read([using(total)], without=without)["signs"][TOKENS]
+            assert entry["reading"] == reading, (total, without)
+            assert entry["compared"][meter]["average"] == pytest.approx(total / 9)
+            assert entry["compared"][meter]["gpt-6-astra"] == pytest.approx(sum(theirs) / 9)
+
+
+def test_only_tasks_that_both_finished_with_whole_counts_are_compared(rest):
+    these = rest()
+    four, wild = these.finished[:4], (1, 9_000_000, 1)
+    cut, resumed, stopped, silent, busy, helped, lost = *these.finished[4:10], these.lost[0]
+    others = [
+        these.fails(cut, made.BROKEN, "transport_error", tokens=wild),
+        # An attempt that is cut off leaves an open request that no count has, also when a later one answers.
+        these.fails(resumed, made.RATE, "rate_limited", tokens=wild, again=True), these.a_try(resumed),
+        # This one has every count, and no answer.
+        these.fails(stopped, made.NO_ROOM, "turn_failed", tokens=wild, basis="settled"),
+        these.fails(silent, made.BUSY, "turn_failed", basis="usage_unreported", tokens=None),
+        # The first attempt of the one and the sub-agent of the other are in no count.
+        these.made.refused_for_rate(busy, again=True), these.a_try(busy, tokens=wild),
+        these.a_try(helped, tokens=wild, sub_agents=1),
+        # gpt-6-astra did not finish this one.
+        these.a_try(lost, tokens=wild)]
+    for without in ("", "records"):
+        entry = these.read([[*these.tries(four), *others]], without=without)["signs"][TOKENS]
+        assert (entry["reading"], entry["value"]) == (UNREADABLE, "4 tasks to compare")
+        assert entry["why"] == ("it compares 4 of the 11 tasks started, which both finished with whole counts, and "
+                                "needs at least 5")
+        # With a fifth task it is read, and the others still do not count.
+        entry = these.read([[*these.tries(four), *others, these.a_try(these.finished[10])]], without=without)[
+            "signs"][TOKENS]
+        assert (entry["reading"], entry["compared"]["tasks"]) == (NOT_MET, 5)
+
+
+def test_an_attempt_that_never_began_does_not_keep_a_task_out(rest):
+    these = rest()
+    idle = these.fails(these.finished[0], "the Codex turn would not start: no", "turn_start_failed", basis="abandoned",
+                       tokens=None, usd="0", again=True)
+    for without in ("", "records", "saved"):
+        entry = these.read([[idle, *these.tries(these.finished[:5])]], without=without)["signs"][TOKENS]
+        assert (entry["reading"], entry["compared"]["tasks"]) == (NOT_MET, 5), without
+
+
+def test_tokens_of_the_other_175_that_nobody_gave_cannot_be_read(rest):
+    these = rest()
+    entry = these.read([these.tries(these.finished[:9])], without="records saved")["signs"][TOKENS]
+    assert (entry["reading"], entry["value"]) == (UNREADABLE, "known for 0 of 9 tasks")
+    assert entry["why"].startswith("9 of the tasks to compare have no tokens in what was given: needs ")
+    # One task without them is enough: an average over the others would say nothing about it.
+    steps = [*these.tries(these.finished[:8]), these.a_try(these.finished[8], tokens=None)]
+    entry = these.read([steps])["signs"][TOKENS]
+    assert (entry["reading"], entry["value"]) == (UNREADABLE, "known for 8 of 9 tasks")
+
+
+@pytest.mark.parametrize("run", [FIRST, SECOND])
+def test_time_beside_gpt_6_astras_on_the_same_tasks(rest, run):
+    these = rest(run)
+    line = sum(these.beside.minutes[task] for task in these.order[:10]) * 60 / 10 * Fraction("1.5")
+    below, above = floor(line * 1000) / 1000, floor(line * 1000 + 1) / 1000
+    for seconds, reading in ((below, NOT_MET), (above, MET)):
+        assert these.read([these.tries(range(10), seconds=seconds)])["signs"][TIME]["reading"] == reading
+    # An attempt whose time nobody kept took between 0 and our own limit, as before.
+    again = [these.made.refused_for_rate(0, again=True), *these.tries(range(10), seconds=below)]
+    entry = these.read([again])["signs"][TIME]
+    assert (entry["reading"], entry["value"].endswith("over 10 of 11 attempts")) == (UNREADABLE, True)
+
+
+# How many of how many attempts are lost, and in which of the parts so far they are -> met or not.
+SHARES = [(run, parts, *case) for run, parts in ((FIRST, 1), (FIRST, 2), (FIRST, 3), (SECOND, 1), (SECOND, 2))
+          for case in ((2, 9, NOT_MET), (3, 20, NOT_MET), (3, 19, MET), (4, 27, NOT_MET), (4, 26, MET))]
+
+
+@pytest.mark.parametrize("run, parts, lost, attempts, reading", SHARES)
+def test_the_two_shares_of_the_other_175(rest, run, parts, lost, attempts, reading):
+    these = rest(run)
+    for loss, signs in ((("the limit", made.OWN_LIMIT, "timeout", 1800.9), (LIMIT, MODELS)),
+                        (("the filter", made.FILTERED, "content_filtered", 60.0), (MODELS,))):
+        _name, says, category, seconds = loss
+        steps = [*(these.fails(place, says, category, seconds=seconds) for place in range(lost)),
+                 *these.tries(range(lost, attempts))]
+        split = [steps[:-parts + 1] if parts > 1 else steps, *([step] for step in steps[len(steps) - parts + 1:])]
+        assert len(split) == parts and sum(map(len, split)) == attempts
+        document = these.read(split)
+        assert [readings(document)[number] for number in (LIMIT, MODELS)] == [
+            reading if number in signs else NOT_MET for number in (LIMIT, MODELS)]
+        line = "more than 15% of the attempts, and at least 3 cases"
+        assert [document["signs"][number]["line"] for number in (LIMIT, MODELS)] == [line] * 2
+
+
+def test_time_outs_that_may_be_our_own_limit_need_three_as_well(rest):
+    these = rest(SECOND)
+    for lost, reading in ((2, NOT_MET), (3, UNREADABLE)):
+        steps = [*(these.fails(place, made.OWN_LIMIT, "timeout", seconds=1800.9) for place in range(lost)),
+                 *these.tries(range(lost, 14))]
+        assert readings(these.read([steps], without="logs saved"))[LIMIT] == reading
+
+
+@pytest.mark.parametrize("run", [FIRST, SECOND])
+def test_azures_losses_of_the_other_175(rest, run):
+    these = rest(run)
+    for lost, apart, reading in ((12, 30, NOT_MET), (13, 30, MET), (3, 5, MET), (3, 5.02, NOT_MET)):
+        steps = [*(these.fails(place, made.BROKEN, "transport_error", minute=apart * place) for place in range(lost)),
+                 *these.tries(range(lost, 60), minute=1000)]
+        entry = these.read([steps])["signs"][AZURE]
+        assert (entry["reading"], entry["line"]) == (reading, "3 within 10 minutes of each other, or 13 in all"), lost
+
+
+@pytest.mark.parametrize("run, parts, silent, reading", [
+    (FIRST, 1, 0, NOT_MET), (FIRST, 1, 3, NOT_MET), (FIRST, 1, 4, MET), (FIRST, 2, 3, NOT_MET), (FIRST, 2, 4, MET),
+    (SECOND, 1, 3, NOT_MET), (SECOND, 1, 4, MET)])
+def test_attempts_without_tokens_of_the_other_175(rest, run, parts, silent, reading):
+    these = rest(run)
+    steps = [step for place in range(silent) for step in (these.made.refused_for_rate(place, again=True),
+                                                          these.a_try(place))]
+    split = [[*steps, *these.tries(range(silent, 20))], these.tries(range(20, 24))][:parts]
+    for without in ("", "records"):
+        entry = these.read(split, without=without)["signs"][NONE]
+        assert (entry["reading"], len(entry["cases"])) == (reading, silent)
+        assert entry["line"] == "more than 3 in the run"
+
+
+def refused_as_busy(these: Rest, places) -> list:
+    """As Azure did to three tasks on 24 November 2026: it refuses the first request, which books the whole reserve."""
+    return [these.fails(place, made.BUSY, "turn_failed", basis="usage_unreported", tokens=None, usd="48.00000000",
+                        seconds=2.4) for place in places]
+
+
+@pytest.mark.parametrize("run, parts", [(FIRST, 1), (FIRST, 2), (SECOND, 1)])
+def test_three_refusals_in_a_row(rest, run, parts):
+    these = rest(run)
+    steps = [*these.tries(range(14)), *refused_as_busy(these, range(14, 17)), *these.tries(range(17, 24))]
+    document = these.read([steps] if parts == 1 else [steps[:14], steps[14:]])
+    assert (document["met"], document["cannot_be_read"]) == (["Azure's losses"], [])
+    assert document["signs"][AZURE]["value"] == "3 in all, 3 within 10 minutes"
+    assert document["signs"][NONE]["value"] == "3 cases"
+
+
+def test_a_first_part_in_which_azure_refuses_everything(rest):
+    # Ten attempts book 480, and our cost check then refuses the other 78 tasks.
+    these = rest()
+    steps = [*refused_as_busy(these, range(10)), *(these.made.not_started(place) for place in range(10, 88))]
+    document = these.read([steps])
+    assert document["met"] == ["Azure's losses", "An attempt reported no tokens", "Our cost check refused a task"]
+    assert (document["cannot_be_read"], document["not_read_yet"]) == (["Tokens per task"], ["Cost"])
+    assert document["signs"][TOKENS]["value"] == "0 tasks to compare"
+    assert (document["tasks_started"], len(document["signs"][GATE]["cases"])) == (10, 78)
+
+
+@pytest.mark.parametrize("parts", [1, 2])
+def test_the_other_signs_of_the_other_175_are_as_published(rest, parts):
+    these = rest()
+    for loss, number in ((these.fails(0, made.NO_ROOM, "turn_failed"), NO_CAUSE),
+                         (these.a_try(0, sub_agents=1), AGENT), (these.a_try(0, reroute=("gpt-6-astra", False)), OTHER),
+                         (these.made.not_started(29), GATE)):
+        steps = [loss, *these.tries(range(1, 29))] if loss.refusal is None else [*these.tries(range(29)), loss]
+        document = these.read([steps] if parts == 1 else [steps[:20], steps[20:]])
+        assert document["met"] == [list(SIGNS.LINES)[number]], number
+        assert document["signs"][number]["line"] == "any case"
+    for places, reading in (((0, 12, 24), MET), ((0, 12, 25), NOT_MET)):
+        steps = [these.fails(place, made.FILTERED, "content_filtered") if place in places else these.a_try(place)
+                 for place in range(40)]
+        assert readings(these.read([steps] if parts == 1 else [steps[:20], steps[20:]]))[FILTER] == reading
+
+
+# -- naming the time-outs of a run that goes on -----------------------------------------------
+
+
+def test_time_outs_are_named_in_a_copy_of_the_list_before_the_signs_are_read(rest, tmp_path, capsys):
+    # As in exp052, where four of six hand-overs would have stopped on Azure's time-outs.
+    these = rest()
+    committed = these.root / "docs/astra-lost-tasks.json"
+    before = committed.read_text("utf-8")
+    lost = [these.fails(place, made.TIMED_OUT, "timeout", seconds=900.0, minute=40 * place) for place in range(5)]
+    parts = [[*lost, *these.tries(range(5, 14), minute=300)], these.tries(range(14, 28), minute=400)]
+    argv = these.inputs(parts)
+    assert SIGNS.main(argv) == 3
+    out = capsys.readouterr().out
+    # The sign is met, and it is not a case for the owner before they are named.
+    assert "All of the model's losses                      | met " in out and "STOP AND ASK THE OWNER" not in out
+    assert ("NAME THE LOST TASKS FIRST, then read the signs again: \"All of the model's losses\" is met only because "
+            "lost tasks without a name count as the model's (5 of them).\n") in out
+    assert "add them to a copy of it and read the signs again with --lost-tasks <copy>." in out
+    entries = these.read(parts)["to_name"]
+    assert [entry["verdict"] for entry in entries] == ["azure_timeout"] * 5
+    # The entries as they were printed, in a copy of the list.
+    copy = made.write(tmp_path / "with names.json", {**json.loads(before), "tasks": entries})
+    assert SIGNS.main([*argv, "--lost-tasks", str(copy)]) == 0
+    out = capsys.readouterr().out
+    # Only its name: the folder is private, and what is printed here may go into a public record.
+    assert "The lost tasks are named by with names.json, with 5 of the run's tasks.\n" in out and str(copy) not in out
+    document = these.read(parts, lost_tasks=copy)
+    assert (document["met"], document["to_name"]) == ([], [])
+    assert [task["how"] for task in document["lost_tasks"]] == ["azure_timeout"] * 5
+    assert document["signs"][AZURE]["value"] == "5 in all, no 3 within 10 minutes"
+    assert committed.read_text("utf-8") == before
+
+
+@pytest.mark.parametrize("filtered, stop", [(2, False), (3, True)])
+def test_a_time_out_without_a_name_does_not_hold_back_the_question(rest, capsys, filtered, stop):
+    # 17 attempts, one time-out and two or three answers that the content filter stopped, 25 tasks apart or more.
+    these = rest()
+    lost = {0: (made.TIMED_OUT, "timeout"),
+            **dict.fromkeys([1, 26, 60][:filtered], (made.FILTERED, "content_filtered"))}
+    places = [*range(15), 26, 60]
+    steps = [these.fails(place, *lost[place]) if place in lost else these.a_try(place) for place in places]
+    assert SIGNS.main(these.inputs([steps[:14], steps[14:]])) == 3
+    out = capsys.readouterr().out
+    assert ("STOP AND ASK THE OWNER: All of the model's losses\n" in out, "NAME THE LOST TASKS FIRST" in out) == (
+        stop, not stop)
+    assert ("count as the model's (1 of them)." in out) == (not stop)
+
+
+def test_one_unnamed_time_out_leaves_azures_sign_open_until_it_is_named(rest, tmp_path):
+    these = rest(SECOND)
+    lost = [these.fails(place, made.BROKEN, "transport_error", minute=30 * place) for place in range(12)]
+    cut = these.fails(12, made.HTTP_408, "turn_failed", seconds=900.0, minute=390)
+    parts = [[*lost, cut, *these.tries(range(13, 60), minute=1000)]]
+    document = these.read(parts)
+    assert readings(document)[AZURE] == UNREADABLE and "name them" in document["signs"][AZURE]["why"]
+    copy = made.write(tmp_path / "copy.json", {"schema_version": "astra-lost-tasks-v1", "tasks": document["to_name"]})
+    assert readings(these.read(parts, lost_tasks=copy))[AZURE] == MET
+
+
+def test_a_copy_of_the_list_is_checked_like_the_list(rest, tmp_path):
+    these = rest()
+    parts = [[these.fails(0, made.TIMED_OUT, "timeout", seconds=900.0), *these.tries(range(1, 14))]]
+    (entry,) = these.read(parts)["to_name"]
+
+    def given(*entries: dict, **changes) -> Path:
+        return made.write(tmp_path / "copy.json", {"schema_version": "astra-lost-tasks-v1", "tasks": list(entries),
+                                                   **changes})
+    copy = tmp_path / "copy.json"
+    for tasks, message in (
+            ([{**entry, "verdict": "azure_fault"}], f"{copy} entry 1: its log line names no fault"),
+            ([{**entry, "log_line": entry["log_line"] + " https://a-resource.example.test"}],
+             f"{copy} entry 1: its log line holds an address"),
+            ([entry, entry], f"{copy} names {FIRST}'s {these.order[0]} twice"),
+            ([{**entry, "run_id": "1"}],
+             f"{copy} names {FIRST}'s {these.order[0]} in run 1, and its row is run 60000000001's"),
+            ([{**entry, "task_id": these.order[5], "log_line": entry["log_line"].replace(
+                these.order[0][:8], these.order[5][:8])}], f"{copy} names {these.order[5]}, and it handed in files")):
+        with pytest.raises(SystemExit, match=re.escape(message)):
+            these.read(parts, lost_tasks=given(*tasks))
+    with pytest.raises(SystemExit, match="is not an astra-lost-tasks-v1 list"):
+        these.read(parts, lost_tasks=given(entry, schema_version="another"))
+    copy.write_text('{"schema_version": "astra-lost-tasks-v1", "tasks": [', "utf-8")
+    with pytest.raises(SystemExit, match="copy.json is not JSON"):
+        these.read(parts, lost_tasks=copy)
+    with pytest.raises(SystemExit, match="there is no list of lost tasks at .*nothing.json"):
+        these.read(parts, lost_tasks=tmp_path / "nothing.json")
+    # It is read in place of the committed list and not beside it.
+    made.write_list(these.root, entry)
+    assert [task["how"] for task in these.read(parts)["lost_tasks"]] == ["azure_timeout"]
+    assert [task["how"] for task in these.read(parts, lost_tasks=given())["lost_tasks"]] == ["unnamed_timeout"]
+
+
+def test_exp060_says_stop_as_before_when_nobody_named_its_time_outs(root, capsys):
+    run = Made([[*(fails(place, made.TIMED_OUT, "timeout", seconds=900.0) for place in range(2)),
+                 *(Try(place) for place in range(2, 14))]])
+    log, record = made.write(root / "a.log", run.log(0)), made.write(root / "a.json", run.record(0))
+    argv = [RUN, "--repo-root", str(root), "--log", PARTS[0], str(log), "--part-record", str(record)]
+    assert SIGNS.main([*argv, "--saved", str(made.write(root / "p.json", run.progress(1)))]) == 3
+    out = capsys.readouterr().out
+    assert "\nSTOP AND ASK THE OWNER: All of the model's losses\n" in out and "NAME THE LOST TASKS" not in out
+
+
+def test_a_copy_of_the_list_serves_exp060_too(root, tmp_path):
+    parts = [[fails(3, made.TIMED_OUT, "timeout", seconds=1212.0), *(Try(place) for place in range(4, 20))]]
+    (entry,) = read(root, parts)["to_name"]
+    copy = made.write(tmp_path / "copy.json", {"schema_version": "astra-lost-tasks-v1", "tasks": [entry]})
+    run = Made(parts)
+    log, record = made.write(tmp_path / "a.log", run.log(0)), made.write(tmp_path / "a.json", run.record(0))
+    found = SIGNS.build(SIGNS.so_far(RUN, [(PARTS[0], log)], [record], [], root, copy))
+    assert [task["how"] for task in found["lost_tasks"]] == ["azure_timeout"]
+
+
+# -- December's real runs by the new lines ------------------------------------------------------
+
+
+@pytest.mark.parametrize("run, compared, nameless", [
+    # Counted by hand from the committed records: the tasks that gpt-6-astra finished, after each part. And the parts
+    # after which the sign for the model's losses is met as long as nobody has named what only a job log explains: 7 of
+    # exp052's losses and 1 of exp053's.
+    (FIRST, [12, 23, 31, 39, 54, 71, 76], range(3, 6)), (SECOND, [11, 27, 46, 67, 80, 82], [])])
+def test_decembers_runs_on_these_tasks_meet_no_sign_once_they_are_named(rest, tmp_path, run, compared, nameless):
+    these, astra = rest(run), SIGNS.SAME_TASKS[run]
+    folder = REPO_ROOT / SIGNS.RUNS.RECORDS / SIGNS.ASTRA_RECORD
+    (path,) = folder.glob(f"self_reports/{astra}.self_report.json")
+    report = json.loads(path.read_text("utf-8"))
+    report["meta"]["experiment_id"] = run
+    to_come = {row["task_id"]: row for row in report["task_results"]}
+    status = {task: row["status"] for task, row in to_come.items()}
+    for row in to_come.values():
+        row["status"] = "pending"
+    listed = json.loads((REPO_ROOT / "docs/astra-lost-tasks.json").read_text("utf-8"))["tasks"]
+    names = made.write(tmp_path / "names.json", {"schema_version": "astra-lost-tasks-v1", "tasks": [
+        {**entry, "experiment_id": run} for entry in listed if entry["experiment_id"] == astra]})
+    records = []
+    for number, part in enumerate(SIGNS.RUNS.part_records(astra, REPO_ROOT, folder), start=1):
+        record = json.loads(part.read_text("utf-8"))
+        # The same attempts under the new run's name. Dollars, tokens, times and endings stay gpt-6-astra's.
+        header = record["header"]
+        header.update(experiment_id=run, requested={**header["requested"], "model": made.MODEL},
+                      catalog={**header["catalog"], "sha256": these.controls.ASTRA62_CATALOG_SHA256},
+                      usd={**header["usd"], "ceiling": MONEY[run][0], "booking_basis": these.entry.booking_basis})
+        records.append(made.write(tmp_path / f"{number}.json", record))
+        for row in record["attempts"]:
+            to_come[row["task_id"]]["status"] = status[row["task_id"]]
+        saved = made.write(tmp_path / "saved.json", report)
+        document = SIGNS.build(SIGNS.so_far(run, [], records, [saved], these.root, names))
+        assert (document["met"], document["cannot_be_read"]) == ([], []), number
+        assert document["signs"][TOKENS]["compared"]["tasks"] == compared[number - 1]
+        without = SIGNS.build(SIGNS.so_far(run, [], records, [saved], these.root))["signs"][MODELS]
+        assert [without["reading"] == MET, "met_by_nameless" in without] == [number in nameless] * 2, number
+    assert len(records) == len(compared)

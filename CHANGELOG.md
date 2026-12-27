@@ -13,6 +13,12 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-28: the count of the places that a model's commands looked in divides the kind `caches`
+  (`batch-runner/solver_command_record.py`). It stood for every folder named `.cache`: the copies of the table with all
+  checklists, other downloads, and the folder that a command reaches when it goes up three levels from its own.
+  `caches_by_kind` now says beside it how many were the Hugging Face copy, the home folder's `.cache` itself, and
+  anything else. The sum stays in `caches`, so the published record of `exp063_sol_marked6` reads as before. The count
+  is a record only: nothing that a model is sent changes, and no rule reads it.
 - 2026-12-27: the scores of the six tasks that gpt-5.6-sol got once more with the answer key closed
   (`exp063_sol_marked6`) are in section 8 of `batch-runner/docs/run_records/marked6_readout_20261227.md`, beside those
   of its earlier answers, which hold content of the key. a74ead3b has 62.82 (95.88 before), 6dcae3f5 68.42 (92.52),
@@ -234,6 +240,20 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2026-12-28: gpt-6.2-astra's other 175 tasks of the 220, registered and approved
+  (`docs/astra62-preregistration-amendment-2.md`). `exp061_a62_rest88` takes gpt-6-astra's exp052 list of 88 tasks and
+  `exp062_a62_rest87` its exp053 list of 87. With `exp060_a62_head45` they are all 220 tasks, once each. They are set up
+  and judged as exp060 was, with one difference: the answer key is closed while the model works. The owner approved
+  USD 1,500 for all that is left on 2026-12-27 ("보내", 15:12 UTC): USD 755 = 515 solve + 240 grading for exp061,
+  USD 745 = 515 + 230 for exp062, and what the two leave for one retry round.
+  `test_astra62_rest175_registration.py` works the lists and the figures out again from committed files. The head of
+  each run file says how the parts are sent, which red jobs spent nothing, and what happens if the lock refuses a later
+  part.
+- 2026-12-28: `scripts/stop_signs.py` has lines of their own for gpt-6.2-astra's other 175 tasks
+  (`docs/astra62-preregistration-amendment-2.md`, section 8). Tokens and time are compared with what gpt-6-astra used on
+  the same tasks, cost is read from the 44th task on, and the two shares of lost attempts stop at more than 15% and at
+  least 3 cases. `--lost-tasks` reads a copy of the list of lost tasks, so that time-outs can be named while a run goes
+  on. exp060's lines and results stay as they were.
 - 2026-12-27: the six marked tasks once more, registered (`docs/astra-preregistration-amendment-17.md`).
   `exp063_sol_marked6` solves the six tasks whose published answers hold content of the answer key once more on
   gpt-5.6-sol, with exp051's setup and judge. It is the first run registered since the key was put out of the models'

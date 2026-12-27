@@ -8,7 +8,9 @@ audio sample (2026-12-21), are held by test_audio_sample_registration.py, and ex
 USD 80, its rerun with saved notes (2026-12-22), by test_audio_notes_registration.py. exp060 at USD 475,
 gpt-6.2-astra's first run (2026-12-22), is held by test_astra62_head45_registration.py, and exp056 at USD 610,
 the Astra 220's one retry round (registered 2026-12-24), by test_astra_retry_registration.py. exp063 at USD 140,
-six tasks once more on gpt-5.6-sol (registered 2026-12-27), is held by test_sol_marked_registration.py.
+six tasks once more on gpt-5.6-sol (registered 2026-12-27), is held by test_sol_marked_registration.py, and
+exp061 and exp062, gpt-6.2-astra's other 175 tasks (registered 2026-12-28), by
+test_astra62_rest175_registration.py.
 
 Model-free and offline. Every task list is re-derived from the committed
 catalogue and the earlier stages' files, never trusted from the registry.
@@ -61,6 +63,8 @@ EXP060 = "exp060_a62_head45"
 EXP056 = "exp056_astra_retry"
 #: Six tasks once more on gpt-5.6-sol, registered on 2026-12-27.
 EXP063 = "exp063_sol_marked6"
+#: gpt-6.2-astra's other 175 tasks of the 220, registered on 2026-12-28.
+EXP061, EXP062 = "exp061_a62_rest88", "exp062_a62_rest87"
 #: An Astra-looking id that stays unregistered (the model guard's probe).
 UNREGISTERED_ASTRA = "exp990_astra_unregistered"
 #: exp037's measured solve minutes per task: the readout's mean of the last
@@ -108,7 +112,7 @@ def test_the_registry_is_well_formed_and_both_sides_name_the_same_runs():
     assert controls.registry_problems() == []
     assert set(controls.RUNS) == {EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
                                   EXP050, EXP051, EXP052, EXP053, EXP054, EXP055, EXP056, EXP057, EXP058,
-                                  EXP060, EXP063}
+                                  EXP060, EXP061, EXP062, EXP063}
     assert grading.approval_problems() == []
     sol_side = {approval.experiment_id: (approval.config_name, approval.ceiling_usd, approval.approved is not None)
                 for approval in grading.APPROVALS if approval.solve_seed == grading.SOLVE_SEED_SOL_BATCH}
@@ -489,7 +493,7 @@ def test_exp041s_header_does_not_send_its_reader_to_exp037s_reserve():
 
 @pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
                                            EXP050, EXP051, EXP052, EXP053, EXP056, EXP057, EXP058, EXP060,
-                                           EXP063])
+                                           EXP061, EXP062, EXP063])
 def test_every_registered_run_is_exp036s_setup_on_its_own_tasks(experiment_id):
     run = controls.RUNS[experiment_id]
     document = _yaml(EXPERIMENTS / f"{experiment_id}.yaml")
@@ -692,7 +696,7 @@ def test_each_half_fits_its_relay_legs_at_exp037s_measured_rate(experiment_id):
 
 @pytest.mark.parametrize("experiment_id", [EXP036, EXP037, EXP038, EXP039, EXP040, EXP041, EXP047, EXP048, EXP049,
                                            EXP050, EXP051, EXP052, EXP053, EXP056, EXP057, EXP058, EXP060,
-                                           EXP063])
+                                           EXP061, EXP062, EXP063])
 def test_every_registered_config_is_the_template_and_fits_the_name_budget(monkeypatch, experiment_id):
     monkeypatch.chdir(BATCH_RUNNER)
     name = controls.RUNS[experiment_id].grading_config_name

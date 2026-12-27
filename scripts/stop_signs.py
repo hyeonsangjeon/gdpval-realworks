@@ -3,17 +3,17 @@
 
 Run it after each part of the solve, and once more before the judging:
 
-    python -I -B scripts/stop_signs.py exp060_a62_head45 \\
+    python -I -B scripts/stop_signs.py exp061_a62_rest88 \\
         --log <GitHub run id> <job log> [--log ... the next part's] \\
         --part-record <sol_batch_controls_condition_a.json> [--part-record ... the next part's] \\
-        --saved <progress.json> [--saved <self_report.json>] [--json <file>]
+        --saved <progress.json> [--saved <self_report.json>] [--lost-tasks <file>] [--json <file>]
 
 It prints one line per sign: what was read, where the line is, and "met",
 "not met" or "cannot be read". A sign that cannot be read is not clear: the
 reason says what is missing. The script calls no model and no network and
-changes no file but the ``--json`` one. It exits with 0 when every sign was
-read, none is met and Codex reported the context window we asked for, and with
-3 otherwise.
+changes no file but the ``--json`` one. It exits with 0 when every sign that is
+due was read, none is met and Codex reported the context window we asked for,
+and with 3 otherwise.
 
 What each input holds:
 
@@ -31,6 +31,26 @@ Give each of them for every part so far, the first part first. At least the
 logs or the records are needed. With no input at all, the run's committed
 records are read.
 
+**The lines belong to a run.** exp060_a62_head45 has the ones of section 7.
+exp061_a62_rest88 and exp062_a62_rest87, the other 175 tasks, have those of
+docs/astra62-preregistration-amendment-2.md:
+
+* Cost is read from the 44th task started on. Before that it is "not read yet",
+  which holds nothing up. The line is the solve budget, less what is kept back
+  for one attempt, per task of the run (sol_batch_controls.RUNS). An attempt
+  that reported no tokens is booked at the most it can have cost. Such a booking
+  counts once: it is taken off the budget and is not in the pace.
+* Tokens are compared with what gpt-6-astra used on the same tasks, over the
+  tasks so far that both models finished with whole counts. The time of an
+  attempt is compared with gpt-6-astra's on the tasks so far. Its figures are
+  in the committed record of its 220 tasks. A task that Azure cut off in its
+  first run stands there with its retry run.
+* Our 30-minute limit and all of the model's losses: more than 15% of the
+  attempts, and at least 3. Azure's losses: 13 in a run in the place of 8.
+  Attempts without tokens: more than 3 in a run.
+
+Any other run is read with exp060's lines, and the output says so.
+
 **Ranges.** Some figures are known only between two bounds: an attempt that
 reported no tokens, an earlier attempt of a task whose minutes nobody kept, a
 time-out nobody has named. A sign is "met" when it is met at the lower bound and
@@ -40,9 +60,12 @@ time-out nobody has named. A sign is "met" when it is met at the lower bound and
 scripts/compare_runs.py. A time-out that docs/astra-lost-tasks.json does not name
 counts as the model's. The script prints the entry that would name it, without
 the address in the log line, and only one that the reader of that list takes.
-Check it before you add it: the list is public. A failure for which the run
-recorded no category looks like an answer without files until the log is given,
-so the sign for it cannot be read before that.
+Check it before you add it: the list is public. While a run goes on, add it to a
+copy of the list and give that with ``--lost-tasks``: it is read in place of the
+committed list, by the same rules. In the other 175 tasks a sign can be met only
+because lost tasks have no name yet. Then the output asks for their names first.
+A failure for which the run recorded no category looks like an answer without
+files until the log is given, so the sign for it cannot be read before that.
 
 **What it refuses.** A log or a record of another run, a part missing from the
 front or the middle, a log that ends before its part closed, a log or a record
@@ -56,7 +79,9 @@ import argparse
 import importlib.util
 import json
 import re
+import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -80,6 +105,8 @@ P2, P2B, SSR = RUNS.P2, RUNS.P2B, RUNS.SSR
 refuse = RUNS.refuse
 
 MET, NOT_MET, UNREADABLE = "met", "not met", "cannot be read"
+#: A sign that is not due. It holds nothing up, and the output does not call it read.
+NOT_YET = "not read yet"
 #: Section 7's lines, and the run whose tasks and ceiling they were set for.
 SET_FOR = "exp060_a62_head45"
 COST_ABOVE = Fraction("5.71")
@@ -103,6 +130,21 @@ LINES = {
     "An attempt reported no tokens": "any case",
     "Our cost check refused a task": "any case",
 }
+
+
+#: The lines of the other 175 tasks, and gpt-6-astra's run on each run's tasks.
+REST_RULES = "docs/astra62-preregistration-amendment-2.md"
+SAME_TASKS = {"exp061_a62_rest88": "exp052_astra_rest88", "exp062_a62_rest87": "exp053_astra_rest87"}
+SHARE_ABOVE_IN_A_REST_RUN, LEAST_LOST = Fraction(15, 100), 3
+WITHOUT_TOKENS = 3                                       # attempts without tokens that do not meet the sign
+AZURE_IN_A_REST_RUN = 13
+COST_FROM = 44                                           # tasks started: half of a run
+#: What gpt-6.2-astra is expected to use, as a multiple of gpt-6-astra's average on the same tasks.
+EXPECTED = {"new_input": Fraction("0.7"), "cached_input": Fraction(1), "output": Fraction(1)}
+TIMES_OFF = Fraction("1.5")
+LEAST_TASKS = 5
+#: gpt-6-astra's 220: the parts' own records, its one retry run, and the time of the attempt that counts for each task.
+ASTRA_RECORD, ASTRA_RETRY, ASTRA_TASKS = "astra220_readout_20261224", "exp056_astra_retry", "with_retry.json"
 LOG, RECORD, SAVED = "the job log (--log)", "the parts' own records (--part-record)", "the saved work (--saved)"
 
 # -- a part's job log ------------------------------------------------------------------------
@@ -292,6 +334,74 @@ def read_saved(run: str, path: Path, order: list[str]) -> dict[str, dict]:
     return saved
 
 
+# -- gpt-6-astra on the same tasks -------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Beside:
+    """What gpt-6-astra used on the tasks of a run."""
+
+    run: str
+    tokens: dict[str, dict[str, int]]                    # only the tasks it finished with whole counts
+    minutes: dict[str, Fraction]                         # every task, the attempt that counts
+    again: frozenset[str]                                # the tasks that stand here with the retry run
+
+    def with_these(self, tasks: list[str]) -> dict[str, Any]:
+        """Which run ``tasks`` are compared with, and how many of them with its retry run."""
+        return {"tasks": len(tasks), "with": self.run, "with_the_retry_run": sum(task in self.again for task in tasks)}
+
+
+def finished_whole(attempts: list[dict]) -> set[str]:
+    """The tasks whose last attempt is an answer, and whose attempts all reported everything they used."""
+    by_task: dict[str, list[dict]] = {}
+    for row in attempts:
+        by_task.setdefault(row["task_id"], []).append(row)
+    # A cut-off attempt is booked as settled_partial: the request that was open is in no count.
+    return {task for task, rows in by_task.items() if rows[-1].get("success") and all(
+        "settled_partial" not in str(row.get("basis")) and not RUNS.reported_no_tokens(row)
+        and RUNS.started_a_sub_agent(row) is False for row in rows)}
+
+
+def _registered_order(run: str, repo_root: Path) -> list[str]:
+    """The tasks of a registered run, from its experiment file."""
+    import yaml
+
+    entry = RUNS.controls().registered_run(run)
+    if entry is None:
+        refuse(f"{run} is not registered in sol_batch_controls.RUNS")
+    experiment = repo_root / "batch-runner/experiments" / f"{run}.yaml"
+    order = yaml.safe_load(experiment.read_text(encoding="utf-8"))["data"]["filter"]["task_ids"]
+    if RUNS.controls().ordered_task_ids_sha256(order) != entry.ordered_task_ids_sha256:
+        refuse(f"{experiment.name} does not hold {run}'s registered tasks")
+    return order
+
+
+def beside(run: str, order: list[str], repo_root: Path) -> Beside:
+    """gpt-6-astra's tokens and minutes per task, from the committed record of its 220 tasks.
+
+    A task that Azure cut off in the first run is there with the retry run,
+    for both figures.
+    """
+    first, record = SAME_TASKS[run], repo_root / RUNS.RECORDS / ASTRA_RECORD
+    if _registered_order(first, repo_root) != order:
+        refuse(f"{run} does not have the tasks of {first} in their order, so there is nothing to compare it with")
+    tokens: dict[str, dict[str, int]] = {}
+    for source in (ASTRA_RETRY, first):
+        paths = RUNS.part_records(source, repo_root, record)
+        if not paths:
+            refuse(f"{record} has no part records of {source}")
+        attempts = RUNS.read_attempts(source, [json.loads(path.read_text(encoding="utf-8")) for path in paths],
+                                      _registered_order(source, repo_root))
+        whole, (counted, _short) = finished_whole(attempts), RUNS.tokens_of(attempts)
+        tokens.update({task: counted[task] for task in whole if task in order})
+    rows = {row["task_id"]: row for row in json.loads((record / ASTRA_TASKS).read_text(encoding="utf-8"))["tasks"]}
+    for task in order:
+        if rows.get(task, {}).get("stage") not in (first, ASTRA_RETRY) or not rows[task]["solve_seconds"]:
+            refuse(f"{record / ASTRA_TASKS} has no time of {first} or {ASTRA_RETRY} for {task}")
+    return Beside(first, tokens, {task: Fraction(repr(float(rows[task]["solve_seconds"]))) / 60 for task in order},
+                  frozenset(task for task in order if rows[task]["stage"] == ASTRA_RETRY))
+
+
 # -- the run so far -----------------------------------------------------------------------------
 
 
@@ -401,6 +511,13 @@ class SoFar:
     saved: dict[str, dict]
     own_limit: int
     records: int                 # parts whose own record was given
+    beside: Beside | None = None     # for the runs of the other 175 tasks
+    looked_up: str = ""          # the list that names the time-outs, when it is not the committed one
+
+    @property
+    def rest(self) -> bool:
+        """Whether the lines of the other 175 tasks hold. Else every line is section 7's."""
+        return self.beside is not None
 
     @property
     def attempts(self) -> list[dict]:
@@ -412,18 +529,29 @@ class SoFar:
         return [task for task in self.order if task in tried]
 
 
-def so_far(run: str, logs: list[tuple[str, Path]], records: list[Path], saved_paths: list[Path],
-           repo_root: Path = REPO_ROOT) -> SoFar:
-    """Read and join the inputs of one run; refuses inputs that contradict each other."""
-    import yaml
+def named_losses(run: str, repo_root: Path, given: Path | None) -> dict[str, dict[str, str]]:
+    """The run's entries on the list of lost tasks: the committed one, or the copy that was given in its place."""
+    if given is None:
+        return SSR.lost_tasks(repo_root).get(run, {})
+    if not given.is_file():                              # the committed list may be missing, and a named one may not
+        refuse(f"there is no list of lost tasks at {given}")
+    # The reader of the list takes a folder, so it gets one that holds the copy and nothing else.
+    with tempfile.TemporaryDirectory() as folder:
+        there = Path(folder) / SSR.LOST_TASKS
+        there.parent.mkdir(parents=True)
+        shutil.copyfile(given, there)
+        try:
+            return SSR.lost_tasks(Path(folder)).get(run, {})
+        except json.JSONDecodeError as broken:
+            refuse(f"{given} is not JSON: {broken}")
+        except SystemExit as refused:
+            refuse(str(refused).replace(str(there), str(given)))
 
-    entry = RUNS.controls().registered_run(run)
-    if entry is None:
-        refuse(f"{run} is not registered in sol_batch_controls.RUNS")
-    experiment = repo_root / "batch-runner/experiments" / f"{run}.yaml"
-    order = yaml.safe_load(experiment.read_text(encoding="utf-8"))["data"]["filter"]["task_ids"]
-    if RUNS.controls().ordered_task_ids_sha256(order) != entry.ordered_task_ids_sha256:
-        refuse(f"{experiment.name} does not hold {run}'s registered tasks")
+
+def so_far(run: str, logs: list[tuple[str, Path]], records: list[Path], saved_paths: list[Path],
+           repo_root: Path = REPO_ROOT, lost_tasks: Path | None = None) -> SoFar:
+    """Read and join the inputs of one run; refuses inputs that contradict each other."""
+    order = _registered_order(run, repo_root)
     if not (logs or records or saved_paths):
         records = RUNS.part_records(run, repo_root)
         saved_paths = RUNS.find_record(f"stage_readouts/{run}.readout.json", repo_root)
@@ -455,15 +583,20 @@ def so_far(run: str, logs: list[tuple[str, Path]], records: list[Path], saved_pa
             last.get("said") is not None and (category, row["category"]) == ("turn_failed", "rate_limited"))
         if row["github_run"] not in (None, part_of[task]) or not same:
             refuse(f"{task}: the saved work does not show the attempt that the log or the record shows")
-    listed = SSR.lost_tasks(repo_root).get(run, {})
+    listed = named_losses(run, repo_root, lost_tasks)
     own_limit = SSR.own_limit_seconds(run, repo_root / "batch-runner")
-    tasks = [how_it_ended(run, part_of[task], by_task[task], saved.get(task), listed.get(task), own_limit)
-             for task in order if task in by_task]
+    try:
+        tasks = [how_it_ended(run, part_of[task], by_task[task], saved.get(task), listed.get(task), own_limit)
+                 for task in order if task in by_task]
+    except SystemExit as refused:                        # the reader's own checks name the committed list
+        refuse(str(refused).replace(str(SSR.LOST_TASKS), str(lost_tasks or SSR.LOST_TASKS)))
     astray = [task for task in listed if task in by_task and next(
         ended.lost for ended in tasks if ended.task_id == task) is None]
     if astray:
-        refuse(f"{SSR.LOST_TASKS} names {astray[0]}, and it handed in files")
-    return SoFar(run, order, parts, rows, tasks, saved, own_limit, len(in_records))
+        refuse(f"{lost_tasks or SSR.LOST_TASKS} names {astray[0]}, and it handed in files")
+    return SoFar(run, order, parts, rows, tasks, saved, own_limit, len(in_records),
+                 beside(run, order, repo_root) if run in SAME_TASKS else None,
+                 "" if lost_tasks is None else f"{lost_tasks.name}, with {len(listed)} of the run's tasks")
 
 
 # -- the signs ----------------------------------------------------------------------------------
@@ -474,9 +607,11 @@ def between(low: Fraction | int, high: Fraction | int | None, line: Fraction | i
     return MET if low > line else NOT_MET if high is not None and high <= line else UNREADABLE
 
 
-def sign(name: str, value: str, reading: str, missing: str | None = None, cases: Iterable[str] = ()) -> dict[str, Any]:
-    return {"sign": name, "value": value, "line": LINES[name], "reading": reading,
-            "why": missing if reading == UNREADABLE else None, "cases": list(cases)}
+def sign(name: str, value: str, reading: str, missing: str | None = None, cases: Iterable[str] = (),
+         line: str | None = None, compared: dict[str, Any] | None = None) -> dict[str, Any]:
+    entry = {"sign": name, "value": value, "line": line or LINES[name], "reading": reading,
+             "why": missing if reading == UNREADABLE else None, "cases": list(cases)}
+    return entry if compared is None else {**entry, "compared": compared}
 
 
 def _lost(run: SoFar, kinds: Iterable[str]) -> tuple[list[Ended], list[Ended]]:
@@ -523,7 +658,7 @@ def tokens(run: SoFar) -> dict:
     return sign(name, ", ".join(shown) + over + ("" if not short else " (at least)"), reading, "; ".join(reasons))
 
 
-def minutes(run: SoFar) -> dict:
+def minutes(run: SoFar, above: Fraction | int = MINUTES_ABOVE) -> dict:
     """The saved work has the time of a task's last attempt. Any other attempt took between 0 and our own limit."""
     known = [run.saved[ended.task_id]["seconds"] for ended in run.tasks
              if ended.lost not in ("cut_by_cost_check", "cost_check")
@@ -534,18 +669,99 @@ def minutes(run: SoFar) -> dict:
     value = (f"{P2.two_dp(sum(known, Fraction(0)) / len(known) / 60)} minutes" if known else
              "no attempt's time is in what was given")
     return sign("Time", value + ("" if not unknown or not known else f" over {len(known)} of {attempts} attempts"),
-                between(low, high, MINUTES_ABOVE),
+                between(low, high, above),
                 f"the time of {unknown} of the {attempts} attempts is not known: needs {SAVED} of every part")
+
+
+def cost_in_the_budget(run: SoFar) -> dict:
+    """The other 175 tasks: whether the solve budget would reach the last task at the pace so far, from half-way on."""
+    entry, started = RUNS.controls().registered_run(run.run), len(run.started)
+    # An attempt without tokens is booked at the most it can have cost. That says nothing about the attempts to come.
+    silent = [Fraction(row["booked_usd"]) for row in run.attempts if RUNS.reported_no_tokens(row) and row["booked_usd"]]
+    once = sum(silent, Fraction(0))
+    spent = Fraction(run.parts[-1]["spent"]) - once
+    pace = spent / started
+    value = f"{P2.two_dp(pace)} ({P2.two_dp(spent)} for {started} tasks)" + (
+        f", and {P2.two_dp(once)} once for {len(silent)} attempt{'s' * (len(silent) > 1)} without tokens" if once else "")
+    if entry.ceiling_usd is None:
+        return sign("Cost", value, UNREADABLE, f"no money is registered for {run.run}", line="not registered")
+    most = Fraction(entry.admit_while_at_most_usd)
+    above = (most - once) / len(run.order)
+    return sign("Cost", value, between(pace, pace, above) if started >= COST_FROM else NOT_YET,
+                line=f"from the {COST_FROM}th task started on: more than {P2.two_dp(above)} booked dollars per task "
+                     f"started ({P2.two_dp(most)}{f' less {P2.two_dp(once)}' if once else ''} for {len(run.order)})")
+
+
+def _whole(value: Fraction) -> str:
+    return f"{int(P2._places(value, '1')):,}"
+
+
+def tokens_beside(run: SoFar) -> dict:
+    """The other 175 tasks: averages over the tasks that both models finished with whole counts."""
+    name, theirs, whole = "Tokens per task", run.beside.tokens, finished_whole(run.attempts)
+    both = [task for task in run.started if task in whole and task in theirs]
+    mine: dict[str, dict[str, int]] = {}
+    for task in both:
+        rows = [row for row in run.attempts if row["task_id"] == task and not RUNS.never_began(row)]
+        # The log has no counts, and the saved work has them.
+        found = (RUNS.tokens_of(rows)[0][task] if all(row.get("input_tokens") is not None for row in rows)
+                 else run.saved.get(task, {}).get("tokens"))
+        if found is not None:
+            mine[task] = found
+    shown = f"{len(both)} of the {len(run.started)} tasks started, which both finished with whole counts"
+    compared = {**run.beside.with_these(both), "what": shown}
+    line = f"more than {float(TIMES_OFF):g} times above or below what we expect from gpt-6-astra's use of them"
+    if len(both) < LEAST_TASKS:
+        return sign(name, f"{len(both)} tasks to compare", UNREADABLE,
+                    f"it compares {shown}, and needs at least {LEAST_TASKS}", line=line, compared=compared)
+    if len(mine) < len(both):
+        return sign(name, f"known for {len(mine)} of {len(both)} tasks", UNREADABLE,
+                    f"{len(both) - len(mine)} of the tasks to compare have no tokens in what was given: needs {RECORD} "
+                    f"or {SAVED} of every part", line=line, compared=compared)
+    readings, values, bounds = [], [], []
+    for meter, times in EXPECTED.items():
+        average = Fraction(sum(mine[task][meter] for task in both), len(both))
+        other = Fraction(sum(theirs[task][meter] for task in both), len(both))
+        low, high = other * times / TIMES_OFF, other * times * TIMES_OFF
+        readings.append(MET if average > high or average < low else NOT_MET)
+        words = meter.replace("_", " ")
+        values.append(f"{words} {_whole(average)}")
+        bounds.append(f"{words} {_whole(low)} to {_whole(high)}")
+        compared[meter] = {"average": float(average), "gpt-6-astra": float(other), "expected": float(other * times),
+                           "low": float(low), "high": float(high)}
+    return sign(name, f"{', '.join(values)} over {len(both)} tasks", MET if MET in readings else NOT_MET,
+                line="outside " + ", ".join(bounds), compared=compared)
+
+
+def minutes_beside(run: SoFar) -> dict:
+    """The other 175 tasks: as ``minutes``, beside the time that gpt-6-astra's attempts on the same tasks took."""
+    started = run.started
+    other = sum((run.beside.minutes[task] for task in started), Fraction(0)) / len(started)
+    entry = minutes(run, other * TIMES_OFF)
+    return {**entry, "line": f"more than {P2.two_dp(other * TIMES_OFF)} minutes per attempt on average", "compared": {
+        **run.beside.with_these(started), "what": f"every attempt on the {len(started)} tasks started",
+        "gpt-6-astra": float(other), "high": float(other * TIMES_OFF)}}
 
 
 def share(name: str, run: SoFar, kinds: Iterable[str], missing: str) -> dict:
     sure, perhaps = _lost(run, kinds)
     attempts = len(run.attempts)
+    above, least = (SHARE_ABOVE_IN_A_REST_RUN, LEAST_LOST) if run.rest else (SHARE_ABOVE, 1)
+
+    def reached(tasks: int) -> bool:
+        return tasks >= least and Fraction(tasks, attempts) > above
+
     value = f"{len(sure)} of {attempts} attempts ({P2._places(Fraction(100 * len(sure), attempts), '0.1')}%)"
     if perhaps:
         value += f", and {len(perhaps)} that may be"
-    return sign(name, value, between(Fraction(len(sure), attempts), Fraction(len(sure) + len(perhaps), attempts),
-                                     SHARE_ABOVE), missing, [describe(ended) for ended in sure])
+    reading = MET if reached(len(sure)) else UNREADABLE if reached(len(sure) + len(perhaps)) else NOT_MET
+    entry = sign(name, value, reading, missing, [describe(ended) for ended in sure],
+                 f"more than {int(above * 100)}% of the attempts, and at least {least} cases" if run.rest else None)
+    # In the other 175 tasks time-outs are named before the signs are read. Until then they count as the model's.
+    nameless = sum(ended.lost in RUNS.LOOK_UP for ended in sure)
+    if run.rest and reading == MET and not reached(len(sure) - nameless):
+        entry["met_by_nameless"] = nameless
+    return entry
 
 
 def any_case(name: str, cases: list[str], unknown: Any = None, missing: str | None = None) -> dict:
@@ -557,12 +773,13 @@ def any_case(name: str, cases: list[str], unknown: Any = None, missing: str | No
 def azure(run: SoFar) -> dict:
     """Azure's losses and our setup's, which section 5 counts with them, each at its last attempt."""
     sure, perhaps = _lost(run, _whose("azure", "setup"))
+    in_all = AZURE_IN_A_REST_RUN if run.rest else AZURE_IN_ALL
 
     def close(tasks: list[Ended]) -> bool:
         return bool(P2.azure_clusters([(P2._utc(ended.at), ended.task_id, ended.lost) for ended in tasks]))
 
     def reached(tasks: list[Ended]) -> bool:
-        return len(tasks) >= AZURE_IN_ALL or close(tasks)
+        return len(tasks) >= in_all or close(tasks)
 
     reading = MET if reached(sure) else UNREADABLE if reached(sure + perhaps) else NOT_MET
     value = (f"{len(sure)} in all, {'' if close(sure) else 'no '}{AZURE_IN_TEN_MINUTES} within 10 minutes"
@@ -570,7 +787,8 @@ def azure(run: SoFar) -> dict:
     return sign("Azure's losses", value, reading,
                 f"with the {len(perhaps)} that may be Azure's it would be met: look them up in the job log and name "
                 "them",
-                [describe(ended) for ended in sure])
+                [describe(ended) for ended in sure],
+                f"{AZURE_IN_TEN_MINUTES} within 10 minutes of each other, or {in_all} in all")
 
 
 def content_filter(run: SoFar) -> dict:
@@ -599,9 +817,13 @@ def sub_agents(run: SoFar) -> dict:
 
 
 def no_tokens(run: SoFar) -> dict:
-    return any_case("An attempt reported no tokens", [
+    entry = any_case("An attempt reported no tokens", [
         f"{row['task_id']} attempt {row['task_attempt']}: {row.get('basis') or 'booking failed'}, "
         f"booked {row.get('booked_usd') or 'nothing'}" for row in run.attempts if RUNS.reported_no_tokens(row)])
+    if not run.rest:
+        return entry
+    return {**entry, "reading": MET if len(entry["cases"]) > WITHOUT_TOKENS else NOT_MET,
+            "line": f"more than {WITHOUT_TOKENS} in the run"}
 
 
 def refused(run: SoFar) -> dict:
@@ -612,8 +834,10 @@ def refused(run: SoFar) -> dict:
 def signs(run: SoFar) -> list[dict]:
     """Section 7's table, one entry per sign, in its order."""
     unnamed, unsaid = _lost(run, {"no_cause"})
+    averages = ([cost_in_the_budget(run), tokens_beside(run), minutes_beside(run)] if run.rest else
+                [cost(run), tokens(run), minutes(run)])
     return [
-        cost(run), tokens(run), minutes(run),
+        *averages,
         share("Our 30-minute limit", run, {"own_limit"}, f"a time-out's length is not known: needs {LOG} or {SAVED}"),
         share("All of the model's losses", run, _whose("model"),
               f"whether an answer holds files is not known: needs {LOG} or {SAVED}"),
@@ -631,7 +855,7 @@ def describe(ended: Ended) -> str:
 
 def build(run: SoFar) -> dict[str, Any]:
     read = signs(run)
-    notes = [] if run.run == SET_FOR else [f"The lines were set for {SET_FOR}, not for {run.run}."]
+    notes = [] if run.run == SET_FOR or run.rest else [f"The lines were set for {SET_FOR}, not for {run.run}."]
     notes.append("No report of another model does not prove that the model asked for answered every request.")
     return {
         "schema_version": "stop-signs-v1", "rules": RUNS.RULES, "run": run.run,
@@ -648,16 +872,43 @@ def build(run: SoFar) -> dict[str, Any]:
                        if ended.lost in RUNS.LOOK_UP and ended.add is None and ended.no_entry is None],
         "no_entry": {ended.task_id: ended.no_entry for ended in run.tasks if ended.no_entry is not None},
         "notes": notes,
+        **({"lines_of": REST_RULES,
+            "not_read_yet": [entry["sign"] for entry in read if entry["reading"] == NOT_YET]} if run.rest else {}),
+        **({"lost_tasks_from": run.looked_up} if run.looked_up else {}),
     }
+
+
+def _compared(entry: dict) -> str:
+    """What a sign beside gpt-6-astra compared: the tasks, both averages and the line."""
+    seen = entry["compared"]
+    said = f"- {entry['sign']} compares {seen['what']}, with {seen['with']}" + (
+        f" ({seen['with_the_retry_run']} of them with its retry run, {ASTRA_RETRY})." if seen["with_the_retry_run"]
+        else ".")
+
+    def whole(meter: str, figure: str) -> str:
+        return _whole(Fraction(seen[meter][figure]))
+
+    if entry["sign"] == "Time":
+        return (f"{said}\n    {entry['value']}, beside gpt-6-astra's {seen['gpt-6-astra']:.2f}. The line is "
+                f"{float(TIMES_OFF):g} times that: {seen['high']:.2f}")
+    return said + "".join(
+        f"\n    {meter.replace('_', ' ')}: {whole(meter, 'average')}, beside gpt-6-astra's "
+        f"{whole(meter, 'gpt-6-astra')}. We expect {whole(meter, 'expected')} (x {float(times):g}). The lines are "
+        f"{whole(meter, 'low')} and {whole(meter, 'high')}" for meter, times in EXPECTED.items() if meter in seen)
 
 
 def report(document: dict) -> None:
     print(f"{document['run']}: {len(document['parts'])} part(s), {document['tasks_started']} of "
           f"{document['tasks_listed']} tasks started, {document['attempts']} attempts")
-    P2._print_table(f"Signs of {document['rules']}, section 7", [
+    P2._print_table(f"Signs of {document['rules']}, section 7"
+                    + (f", with the lines of {document['lines_of']}" if "lines_of" in document else ""), [
         {**entry, "stop and ask when": entry["line"]} for entry in document["signs"]],
         ["sign", "reading", "value", "stop and ask when"])
+    if "lost_tasks_from" in document:
+        print(f"The lost tasks are named by {document['lost_tasks_from']}.")
     for entry in document["signs"]:
+        if "compared" in entry:
+            print(_compared(entry))
         if entry["why"]:
             print(f"- {entry['sign']} cannot be read: {entry['why']}")
         if entry["reading"] == MET and entry["cases"]:
@@ -673,16 +924,23 @@ def report(document: dict) -> None:
     if document["to_name"]:
         print(f"\n== To add to {SSR.LOST_TASKS}, if the line is that task's and holds nothing private")
         print(",\n".join(json.dumps(entry, indent=2, ensure_ascii=False) for entry in document["to_name"]))
+        print("Until the list has them, add them to a copy of it and read the signs again with --lost-tasks <copy>.")
     print("\n" + "\n".join(document["notes"]))
-    if document["met"]:
-        print(f"\nSTOP AND ASK THE OWNER: {', '.join(document['met'])}")
+    first = {entry["sign"]: entry["met_by_nameless"] for entry in document["signs"] if "met_by_nameless" in entry}
+    for name, count in first.items():
+        print(f"\nNAME THE LOST TASKS FIRST, then read the signs again: \"{name}\" is met only because lost tasks "
+              f"without a name count as the model's ({count} of them).")
+    if stop := [name for name in document["met"] if name not in first]:
+        print(f"\nSTOP AND ASK THE OWNER: {', '.join(stop)}")
     if document["cannot_be_read"]:
         print(f"\nNOT CLEAR, cannot be read: {', '.join(document['cannot_be_read'])}")
     if document["another_window"]:
         print("\nSTOP AND ASK THE OWNER: Codex reported another context window than the one asked for. No further "
               "attempt starts, so the tasks of a next part would all be lost (section 7).")
     if clear(document):
-        print("\nEvery sign was read and none is met.")
+        later = document.get("not_read_yet")
+        print("\nEvery sign was read and none is met." if not later else
+              f"\nEvery sign that is due was read and none is met. Not read yet: {', '.join(later)}")
 
 
 def clear(document: dict) -> bool:
@@ -698,11 +956,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="a part's sol_batch_controls_condition_a.json; the first part first")
     parser.add_argument("--saved", action="append", default=[], type=Path, metavar="FILE",
                         help="the work a part saved, or the published self_report.json; a later file wins")
+    parser.add_argument("--lost-tasks", type=Path, default=None, metavar="FILE",
+                        help=f"a copy of {SSR.LOST_TASKS} that names this run's time-outs, read in its place")
     parser.add_argument("--json", type=Path, default=None, help="write the figures here")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
     document = build(so_far(args.run, [(part, Path(path)) for part, path in args.log], args.part_record, args.saved,
-                            args.repo_root))
+                            args.repo_root, args.lost_tasks))
     if args.json is not None:
         args.json.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     report(document)

@@ -79,6 +79,11 @@ exp053's bases.
 Six tasks once more on gpt-5.6-sol, :data:`EXP063_SOL_MARKED6`, registered on
 2026-12-27 (docs/astra-preregistration-amendment-17.md), with exp051's bases.
 
+The other 175 of the 220 tasks on gpt-6.2-astra, :data:`EXP061_A62_REST88` and
+:data:`EXP062_A62_REST87`, registered on 2026-12-28
+(docs/astra62-preregistration-amendment-2.md) and approved 2026-12-27, with exp060's
+bases.
+
 For a Sol run the published task list must be the one sol_batch_controls
 registers, in its order, so the grade covers the whole approved scope and is
 never a diagnostic subset; and every committed grade of the pair must name a
@@ -695,6 +700,43 @@ EXP063_SOL_MARKED6 = Approval(
               ' more on gpt-5.6-sol and grade them; USD 140 for the solve and its grade together'),
     booking_basis=BASIS_TENANT_20261126,
 )
+#: The other 175 of the 220 tasks on gpt-6.2-astra
+#: (docs/astra62-preregistration-amendment-2.md): exp052's 88 tasks, twin of
+#: sol_batch_controls.RUNS["exp061_a62_rest88"]. USD 755 (240 grading reserve, 48
+#: attempt reserve, admit while booked solve <= 467), approved 2026-12-27. Bases and
+#: judge as exp060.
+EXP061_A62_REST88 = Approval(
+    experiment_id="exp061_a62_rest88",
+    config_name="exp061_v2_sol_max",
+    ceiling_usd=Decimal("755"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    # Single quotes: the owner's words go in with double ones.
+    approved=('2026-12-27 owner ("보내", 15:12 UTC): the other 175 of the 220 tasks on gpt-6.2-astra with one retry'
+              ' round, USD 1,500 for all of it; solve the first 88 and grade them, USD 755 for the solve and its grade'
+              ' together'),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
+)
+#: exp053's 87 tasks, twin of sol_batch_controls.RUNS["exp062_a62_rest87"]: USD
+#: 745 (230 / 48 / admit <= 467), approved with exp061.
+EXP062_A62_REST87 = Approval(
+    experiment_id="exp062_a62_rest87",
+    config_name="exp062_v2_sol_max",
+    ceiling_usd=Decimal("745"),
+    solve_seed=SOLVE_SEED_SOL_BATCH,
+    exclusive_experiment=True,
+    inference_revision=None,
+    task_ids_sha256=None,
+    # Single quotes: the owner's words go in with double ones.
+    approved=('2026-12-27 owner ("보내", 15:12 UTC): the other 175 of the 220 tasks on gpt-6.2-astra with one retry'
+              ' round, USD 1,500 for all of it; solve the last 87 and grade them, USD 745 for the solve and its grade'
+              ' together'),
+    booking_basis=BASIS_TENANT_20261126,
+    solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -724,7 +766,8 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP048_A63_R2, EXP049_A63_R2, EXP050_ASTRA_EXT25, EXP051_SOL_CTL25,
                                    EXP052_ASTRA_REST88, EXP053_ASTRA_REST87, EXP054_ASTRA_AUDIO4,
                                    EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3,
-                                   EXP060_A62_HEAD45, EXP056_ASTRA_RETRY, EXP063_SOL_MARKED6)
+                                   EXP060_A62_HEAD45, EXP056_ASTRA_RETRY, EXP063_SOL_MARKED6,
+                                   EXP061_A62_REST88, EXP062_A62_REST87)
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id

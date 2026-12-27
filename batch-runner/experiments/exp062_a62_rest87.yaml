@@ -1,0 +1,326 @@
+# Codex against Foundry: gpt-6.2-astra on the last 87 of the other 175 tasks
+# =============================================================================
+#
+# gpt-6.2-astra has solved 45 of the 220 tasks (exp060_a62_head45).
+# exp061_a62_rest88 and exp062_a62_rest87 solve the other 175, so that the model
+# has a score of its own on all 220. This run has the last 87 of them, in the
+# order of the base corpus: the tasks that gpt-6-astra solved in December 2026
+# in exp053_astra_rest87. The same judge marks the answers. The signs that stop
+# the run, the rules for lost tasks and the way the 220 are read are in
+# docs/astra62-preregistration.md, docs/astra62-preregistration-amendment-1.md
+# and docs/astra62-preregistration-amendment-2.md.
+#
+# Step 1 copies the name and the description below into the workspace, which the
+# model's commands can read. So neither of them mentions the answer key.
+#
+# Approved 2026-12-27
+# -------------------
+#
+# The owner answered "보내" (15:12 UTC) to an ask for USD 1,500 for all
+# that is left of the model's 220: the solves and the grades of exp061 and
+# exp062, and one retry round. This run has USD 745 of it.
+# sol_batch_controls.RUNS and sol_batch_grading.APPROVALS carry the approval.
+#
+# What differs from exp060_a62_head45
+# -----------------------------------
+#
+# - The tasks and the money.
+# - The answer key is closed while the model works
+#   (batch-runner/docs/solver_key_lock.md). For exp060 the checklists lay where
+#   the model's commands could read them. What the model is sent is the same.
+# - Nobody has to say yes between two parts. The stop signs decide (see below).
+#
+# The model, its Codex entry, the prompt, the limits, the Azure resource in East
+# US, the booked prices and the judge are exp060's. Nothing keeps the model from
+# putting more pictures into one request than the 50 that Azure takes. If a task
+# ends on that refusal, the loss counts as our setup's, and the retry round may
+# solve it once more.
+#
+# Money (approved 2026-12-27)
+# ---------------------------
+#
+# In booked dollars: list price plus 5% for the solve (astra62_list_20261222),
+# the judge's own basis for the grade (tenant_observed_20261126). The rates are
+# exp060's, from its committed records.
+#
+# Solve: 131.71 booked for 45 tasks = 2.93 per task, x 87 tasks x 1.25 for tasks
+# that need more = 318.31. Plus 144 for three attempts that Azure refuses at the
+# first request, at 48 each. That happened to three of gpt-5.6-sol's tasks
+# within a few minutes in November. Azure should bill nothing for them, but we
+# book the most they can have cost. Plus 48 held back for the attempt that is
+# running = 510.31, so 515.
+#
+# Grading: 114.36 booked for the 2,062 checklist items judged = 0.0555 per item,
+# x 4,046 items + the 2.00 narrative = 226.39, so 230. It has no margin:
+# gpt-6-astra's answers to these 87 tasks cost about 30% less per item to judge
+# than its answers to exp060's 45, and the grade may also use what the solve
+# leaves.
+#
+# USD 745 = 515 solve + 230 grading. Attempts start while booked solve spend <=
+# 467. An attempt that reports no tokens books the whole 48, and so does each
+# sub-agent thread. If Azure refused every request, ten attempts would start and
+# book 480. A higher ceiling does not reach this solve once it has started:
+# every part runs the first part's batch-runner/, the registry included.
+#
+# The parts, and how to send them
+# -------------------------------
+#
+# A part (relay leg) solves for 170 minutes, finishes the task it is on, saves
+# its work and stops. relay_max_runs 0 keeps it from sending the next part. The
+# step "Retrigger relay run" then says "Max relay runs reached (0)" and GitHub
+# shows the job in red. After every part, whoever runs the experiment reads the
+# stop signs with scripts/stop_signs.py. Time-outs are looked up in the job log
+# and named before that, because the script counts one without a name as the
+# model's. If a sign is met, nothing is sent until the owner has decided. If
+# none is met, the next part is sent without asking:
+#
+#   gh workflow run batch-run.yml --ref main \
+#     -f experiment_yaml=exp062_a62_rest87 -f wall_timeout=0 \
+#     -f codex_foundry_confirmed=true -f relay_run=1 \
+#     -f relay_lineage_id=exp062_a62_rest87:<GitHub run id of the first part>:1 \
+#     -f source_sha=<the commit the first part ran on>
+#
+# relay_run is 2 for the part after that, and so on, up to 10. The other two
+# stay the first part's: the run that solved, not one that stopped before it.
+# The step "Checkpoint: Upload to HuggingFace" has to be green, or there is no
+# saved work to go on from. batch-run.yml must not change until the last part
+# has started: a part refuses if it did.
+#
+# The first part is the same command without relay_run, relay_lineage_id and
+# source_sha. It is sent only after exp061's solve has ended, because both use
+# the one deployment of gpt-6.2-astra. It may run beside exp061's grade, which
+# uses another. From exp061's first part to exp062's first part the lock
+# (solver_key_lock.py and what it imports) and the model's Codex entry do not
+# change either, so that the 175 tasks have one setup.
+#
+# Send every part once, and only when no exp062 run is queued or running. The
+# list, `gh run list --workflow batch-run.yml`, does not say which experiment a
+# run is for: that is in its job log. Never repeat a `gh workflow run` that may
+# have worked. Nothing stops a second copy: both copies start from the same
+# saved spend and solve the same tasks, and the later save drops the other
+# copy's spend from every total.
+#
+# Only "Max relay runs reached (0)" means the wait. For any other red job, look
+# first whether the next run is already queued or running. Then:
+#
+# - It stopped at "Refuse a runner outside Azure": the workflow has sent the
+#   same part again by itself, in its job "placement-reroll". Send nothing. If
+#   that job is red as well, it has not, and the same part may be sent again.
+# - It stopped before "Step 2a: Run inference (condition_a)" started, for
+#   example at "Answer key: close everything a solve does not need" or at
+#   "Answer key: refuse to continue if a model command can read any of it": it
+#   spent nothing. The same part may be sent again.
+# - It stopped in step 2a at the lock's own check, which comes before Codex and
+#   before any request. The log says "[key-lock] require stopped" and has no
+#   "[sol-batch]" line: it spent nothing. The same part may be sent again. The
+#   red step is "Check relay status", because step 2a does not end the job.
+# - Anything else: what it spent may be in no total. Nothing is sent until the
+#   owner has decided.
+#
+# If the lock keeps refusing the first part, the fault is mended on main and a
+# new first part is sent. For a later part that does not help. It runs the first
+# part's batch-runner/, the lock included, so a repair on main cannot reach this
+# run, and the run cannot go on. A fresh start solves all 87 tasks from the
+# beginning. It needs the owner's yes, and before it a pull request that puts
+# what the parts have booked into
+# RUNS["exp062_a62_rest87"].prior_lineage_spend_usd, so that the ceiling counts
+# both. exp036_sol_fixed5.yaml, "Relay legs", says how much. Its attempt reserve
+# of 51.00 is 48 here.
+#
+# gpt-6-astra took six parts for these 87 tasks. gpt-6.2-astra took 11.2 minutes
+# per attempt in exp060. At that pace they take six. Eleven parts are the most
+# the workflow accepts, 1,870 minutes, enough for 21 minutes per task. Grading:
+# 4,046 checklist items at exp060's 17.1 s per item are about 19 hours, four
+# chunks of 338 minutes. The later chunks start by themselves.
+
+experiment:
+  id: "exp062_a62_rest87"
+  name: "Codex command-line tool against Foundry: gpt-6.2-astra on the last 87 of the other 175 tasks"
+  description: >-
+    gpt-6.2-astra on the last 87 of the 175 tasks that are not among the 45 of
+    exp060_a62_head45, in the base corpus order, with exp060's setup and judge.
+    With exp060 and exp061_a62_rest88 it covers all 220 tasks.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-28"
+
+control:
+  fixed:
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+    - tasks
+  changed:
+    # Against exp053_astra_rest87, gpt-6-astra on the same tasks.
+    - model
+    # Its Azure resource is in East US, gpt-6-astra's in East US 2.
+    - azure_region
+    # Closed while the model works. That differs from exp060_a62_head45 too.
+    - answer_key_access
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp062_a62_rest87"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # exp053_astra_rest87's 87 tasks in its order: the last 87 of the 175
+    # base-corpus tasks outside exp060's 45, in the base corpus order.
+    # sol_batch_controls.RUNS pins their ordered_task_ids_sha256 d1be17dc...
+    task_ids:
+      - "5a2d70da-0a42-4a6b-a3ca-763e03f070a5"
+      - "74d6e8b0-f334-4e7e-af55-c095d5d4d1a6"
+      - "81db15ff-ceea-4f63-a1cd-06dc88114709"
+      - "61b0946a-5c1c-4bf6-8607-84d7c7e0dfe0"
+      - "61e7b9c6-0051-429f-a341-fda9b6578a84"
+      - "c9bf9801-9640-45fa-8166-1ab01f2d98e4"
+      - "f1be6436-ffff-4fee-9e66-d550291a1735"
+      - "41f6ef59-88c9-4b2c-bcc7-9ceb88422f48"
+      - "a0552909-bc66-4a3a-8970-ee0d17b49718"
+      - "6d2c8e55-fe20-45c6-bdaf-93e676868503"
+      - "4b98ccce-9e42-44e9-9115-6fc3e79de288"
+      - "60221cd0-686e-4a08-985e-d9bb2fa18501"
+      - "ef8719da-18e5-4bfe-b986-399652d77376"
+      - "3baa0009-5a60-4ae8-ae99-4955cb328ff3"
+      - "5d0feb24-e8b6-4ace-b64f-d5cd1a8b563d"
+      - "1a78e076-445e-4c5d-b8ce-387d2fe5e715"
+      - "1b9ec237-bf9c-41f9-8fa9-0e685fcd93c6"
+      - "0112fc9b-c3b2-4084-8993-5a4abb1f54f1"
+      - "772e7524-174e-4c88-957e-6e510b61ea69"
+      - "e6429658-4de1-42dd-a9e0-2d2b9b02fb10"
+      - "f841ddcf-2a28-4f6d-bac3-61b607219d3e"
+      - "47ef842d-8eac-4b90-bda8-dd934c228c96"
+      - "1137e2bb-bdf9-4876-b572-f29b7de5e595"
+      - "c3525d4d-2012-45df-853e-2d2a0e902991"
+      - "9a0d8d36-6233-4c76-9107-0d1f783c7340"
+      - "664a42e5-3240-413a-9a57-ea93c6303269"
+      - "feb5eefc-39f1-4451-9ef9-bffe011b71dd"
+      - "3600de06-3f71-4e48-9480-e4828c579924"
+      - "c657103b-b348-4496-a848-b2b7165d28b2"
+      - "ae0c1093-5ea8-4b84-a81e-53ebf7a4321d"
+      - "57b2cdf2-ad62-4591-aa91-aad489740320"
+      - "84322284-5c2c-4873-b507-b147449d209d"
+      - "6241e678-4ba3-4831-b3c7-78412697febc"
+      - "e14e32ba-d310-4d45-9b8a-6d73d0ece1ae"
+      - "e4f664ea-0e5c-4e4e-a0d3-a87a33da947a"
+      - "a079d38f-c529-436a-beca-3e291f9e62a3"
+      - "02aa1805-c658-4069-8a6a-02dec146063a"
+      - "fd6129bd-f095-429b-873c-dcc3137be2c3"
+      - "58ac1cc5-5754-4580-8c9c-8c67e1a9d619"
+      - "3c19c6d1-672c-467a-8437-6fe21afb8eae"
+      - "a99d85fc-eff8-48d2-a7d4-42a75d62f18d"
+      - "55ddb773-23a4-454c-8704-d432fe1b99d9"
+      - "1e5a1d7f-12c1-48c6-afd9-82257b3f2409"
+      - "0419f1c3-d669-45d0-81cd-f4d5923b06a5"
+      - "ed2bc14c-99ac-4a2a-8467-482a1a5d67f3"
+      - "46bc7238-3501-4839-b989-e2bd47853676"
+      - "2d06bc0a-89c6-4e89-9417-5ffe725c1bc6"
+      - "fd3ad420-6f7d-43b1-a990-c0c5c047d071"
+      - "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+      - "6074bba3-7e3a-4b1c-b8c6-a15bb6695c3b"
+      - "5ad0c554-a7a2-48cd-b41a-ebc1bff4a9de"
+      - "11593a50-734d-4449-b5b4-f8986a133fd8"
+      - "94925f49-36bc-42da-b45b-61078d329300"
+      - "90f37ff3-e4ed-4a0b-94bb-bed0f7def1ef"
+      - "d3d255b2-f5f2-4841-9f62-2083ec9ef3da"
+      - "403b9234-6299-4b5f-a106-70c1bc11ec4c"
+      - "1bff4551-1d54-4e37-b2e0-d5c3f2ea4a45"
+      - "650adcb1-ed19-4f88-8117-77640f7b94b6"
+      - "01d7e53e-0513-4109-a242-8ccaf442cd21"
+      - "116e791e-890c-42b1-ba90-1db02e8bfd45"
+      - "dd724c67-8118-4b99-ab50-4761af705c3b"
+      - "7151c60a-d4cb-4fc4-8169-3d4cb446e6b9"
+      - "91060ff0-3eb5-4ddf-9edb-f6758b95499e"
+      - "8384083a-c31b-4194-80ba-4d335a444918"
+      - "f2986c1f-2bbf-4b83-bc93-624a9d617f45"
+      - "ffed32d8-d192-4e3f-8cd4-eda5a730aec3"
+      - "a69be28f-9a84-47c9-992e-b90446cdca9d"
+      - "788d2bc6-82df-4dc7-8467-a0f31405dc14"
+      - "74ed1dc7-1468-48a8-9071-58775c0d667a"
+      - "69a8ef86-4e69-4fe2-9168-080f1e978e67"
+      - "d7cfae6f-4a82-4289-955e-c799dfe1e0f4"
+      - "7ed932dd-244f-4d61-bf02-1bc3bab1af14"
+      - "105f8ad0-8dd2-422f-9e88-2be5fbd2b215"
+      - "b57efde3-26d6-4742-bbff-2b63c43b4baa"
+      - "15d37511-75c5-4c7f-81f1-16e00c0d95f3"
+      - "fe0d3941-e32c-4bf1-a643-b566d2b4cb3c"
+      - "9efbcd35-186d-49b6-ac24-28ee2bc9a263"
+      - "1d4672c8-b0a7-488f-905f-9ab4e25a19f7"
+      - "4c4dc603-c21c-4284-8fb1-1b827c1fddf4"
+      - "bb499d9c-0263-4684-9238-75e8e86077b1"
+      - "5349dd7b-bf0a-4544-9a17-75b7013767e6"
+      - "552b7dd0-96f4-437c-a749-0691e0e4b381"
+      - "0e386e32-df20-4d1f-b536-7159bc409ad5"
+      - "7de33b48-5163-4f50-b5f3-8deea8185e57"
+      - "854f3814-681c-4950-91ac-55b0db0e3781"
+      - "4122f866-01fa-400b-904d-fa171cdab7c7"
+      - "2c249e0f-4a8c-4f8e-b4f4-6508ba29b34f"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-6.2-astra"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-6.2-astra"
+    # Max, never ultra, and no service tier.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra62-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. It ends a part after 170 minutes.
+  wall_timeout: 170
+  # No part sends the next one: the stop signs are read first. See "The parts,
+  # and how to send them" in the header.
+  relay_max_runs: 0
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false

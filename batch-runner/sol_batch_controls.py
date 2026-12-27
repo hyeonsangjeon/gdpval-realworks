@@ -35,7 +35,9 @@ exp050. The Astra 220's one retry round, exp056_astra_retry, was registered on
 2026-12-24 under the completion's approval: the twelve tasks of exp048, exp050,
 exp052 and exp053 that ended on a fault of Azure's. exp063_sol_marked6, registered
 on 2026-12-27, solves the six tasks of docs/astra-preregistration-amendment-17.md
-once more on gpt-5.6-sol with exp051's setup.
+once more on gpt-5.6-sol with exp051's setup. exp061_a62_rest88 and
+exp062_a62_rest87, registered on 2026-12-28 and approved 2026-12-27, solve the other
+175 tasks of the 220 on gpt-6.2-astra, exp052's list and exp053's.
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -1154,6 +1156,60 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_TENANT_20261126,
         catalog=CATALOG_SOL_SINGLE_SLUG,
+    ),
+    # The other 175 of the 220 tasks on gpt-6.2-astra, set up as exp060
+    # (docs/astra62-preregistration-amendment-2.md): exp052's 88 tasks and
+    # exp053's 87, each in its order. With exp060's 45 they are all 220.
+    # The owner approved USD 1,500 for all that is left on 2026-12-27 ("보내",
+    # 15:12 UTC): these two solves, their two grades and one retry round. What
+    # the two runs leave of the 1,500 goes to the retry round, which gets an
+    # entry of its own.
+    #
+    # The figures, from exp060's committed records. Solve: 131.71314072
+    # booked / 45 x the run's tasks x 1.25, plus 3 x 48 for three attempts that
+    # Azure refuses at the first request (it did that to three tasks of exp040
+    # within a few minutes), plus the 48 attempt reserve, up to the next USD 5.
+    # Grading: 114.35869050 booked / 2,062 judged items x the run's catalogue
+    # rubric items + the 2.00 narrative, up to the next USD 5. It has no margin:
+    # gpt-6-astra's answers to these tasks cost a quarter to 30% less per item to
+    # judge than those to exp060's 45, and the grade is admitted against the whole
+    # ceiling, so it can use what the solve leaves. The experiment files set
+    # relay_max_runs 0, so the stop signs are read before each next leg is sent.
+    #
+    # First 88: 321.97 + 144 + 48 = 513.97, so 515 solve. 4,240 items: 237.15, so
+    # 240 grading. USD 755, and attempts start while booked solve spend <= 467.
+    SolRun(
+        experiment_id="exp061_a62_rest88",
+        grading_config_name="exp061_v2_sol_max",
+        task_count=88,
+        ordered_task_ids_sha256="08d42dd64c2bde9d96dc6c12c2edde23a89bde86186d7ca2ffdb2f8b08fac442",
+        # Single quotes: the owner's words go in with double ones.
+        approval=('owner 2026-12-27 ("보내", 15:12 UTC: the other 175 of the 220 tasks on gpt-6.2-astra with one'
+                  ' retry round, USD 1,500 for all of it; this is the first 88, USD 755 = 515 solve + 240 grading)'),
+        ceiling_usd=Decimal("755"),
+        grading_reserve_usd=Decimal("240"),
+        attempt_reserve_usd=Decimal("48"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA62_LIST_20261222,
+        model=ASTRA62_MODEL,
+    ),
+    # Last 87: 318.31 + 144 + 48 = 510.31, so 515 solve. 4,046 items: 226.39, so
+    # 230 grading. USD 745, and the same line of 467. Its solve starts after
+    # exp061's has ended, because the two share one deployment.
+    SolRun(
+        experiment_id="exp062_a62_rest87",
+        grading_config_name="exp062_v2_sol_max",
+        task_count=87,
+        ordered_task_ids_sha256="d1be17dce4912ce6574775f0c0d00ad957a3d64f3a0de4d93010598a3ac32c31",
+        # Single quotes: the owner's words go in with double ones.
+        approval=('owner 2026-12-27 ("보내", 15:12 UTC: the other 175 of the 220 tasks on gpt-6.2-astra with one'
+                  ' retry round, USD 1,500 for all of it; this is the last 87, USD 745 = 515 solve + 230 grading)'),
+        ceiling_usd=Decimal("745"),
+        grading_reserve_usd=Decimal("230"),
+        attempt_reserve_usd=Decimal("48"),
+        narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA62_LIST_20261222,
+        model=ASTRA62_MODEL,
     ),
 )})
 #: Experiment id plus grading config name: grade, ledger and progress file
