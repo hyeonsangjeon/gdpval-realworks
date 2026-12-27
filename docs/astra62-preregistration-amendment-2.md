@@ -66,7 +66,8 @@ change that.
 
 ## 3. The first 45 tasks
 
-**NOT DECIDED YET.**
+**They count as they are.** The owner decided this on 2026-12-27 at 17:59 UTC, with the word "그대로" ("as they are"). The
+scores of the 45 were known then, and no task of the 175 had been sent.
 
 - **On 23 December we wrote** that the 45 count as the first 45 of the 220 if the setup stays as it is, and that they
   are solved again if it has to change. The lock is a change.
@@ -361,7 +362,7 @@ ask.
 
 | Rule of 23 December | Here |
 |---|---|
-| The 45 are solved again if the setup has to change (section 1) | NOT DECIDED YET |
+| The 45 are solved again if the setup has to change (section 1) | They count as they are, by the owner's decision (section 3) |
 | Every part waits for a person (sections 4 and 9) | Claude Code reads the signs after every part, and sends the next one if none is met |
 | Retry scores stand beside the first ones (section 5) | In the 220 they count |
 | The lines for cost, tokens and time are fixed numbers, and cost is read from the first part on (section 7) | Section 8: tokens and time are compared with gpt-6-astra's on the tasks so far. Cost has one line for each run and is read from the 44th task on |
