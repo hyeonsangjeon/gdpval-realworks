@@ -254,6 +254,19 @@ entries land under a fresh dated heading the day they merge to `main`.
   the same tasks, cost is read from the 44th task on, and the two shares of lost attempts stop at more than 15% and at
   least 3 cases. `--lost-tasks` reads a copy of the list of lost tasks, so that time-outs can be named while a run goes
   on. exp060's lines and results stay as they were.
+- 2026-12-28: `scripts/a62_full220_readout.py` will work out gpt-6.2-astra's 220 tasks and its gaps to gpt-6-astra and
+  gpt-5.6-sol. The other 175 tasks have not been solved yet, so it has no result. It puts exp060, exp061, exp062 and one
+  retry run together and gives the averages with the retry and without it, six figures with a two-sided 95% interval for
+  each gap, every task that is left out with the reason, and the sentence that the rules allow. The gap to gpt-5.6-sol
+  leaves out, for both models, the four tasks whose answers by gpt-5.6-sol hold content of the answer key, and stands
+  once more with that model's new scores for three of them and once more without 0818571f, which nobody has searched.
+  `--marked` gives every average and gap once more without the new answers that hold such content too. It refuses a run
+  that is missing, a loss that nobody has looked up, a retry run of the wrong tasks, a run whose readout and grade name
+  different judges, and a run of the other 175 tasks whose record does not say that the key was closed.
+  - With gpt-6-astra's published runs in the place of gpt-6.2-astra's, its test gets the published gaps to gpt-5.6-sol:
+    -2.04 points over 202 tasks (95% interval -3.67 to -0.59), -3.11 over 213, -1.31 over 198 (-2.67 to -0.09) without
+    the four tasks, and -1.84 over 201 (-3.37 to -0.48) with the new scores. On the first 45 tasks it gets every gap of
+    exp060's report. No published figure changes.
 - 2026-12-27: the six marked tasks once more, registered (`docs/astra-preregistration-amendment-17.md`).
   `exp063_sol_marked6` solves the six tasks whose published answers hold content of the answer key once more on
   gpt-5.6-sol, with exp051's setup and judge. It is the first run registered since the key was put out of the models'
