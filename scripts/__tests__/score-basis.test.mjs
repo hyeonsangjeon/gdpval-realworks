@@ -239,8 +239,8 @@ test('the note on the six marked tasks once more says what its record says', () 
   const [, opened, most] = flat.match(/the model opened (\d+) pictures, and Azure, the cloud that runs it, takes at most (\d+) in one request/)
   assert.ok(text.includes(`One task, f2986c1f, has no answer: the model had opened ${opened} pictures, and Azure takes at most ${most} in one request.`), text)
   // A high score for data that the model probably made up needs a word where the score is shown.
-  const [, score] = flat.match(/\*\*02aa1805: ([\d.]+) does not mean that the wells are real\.\*\* We think that the model made them up/)
-  assert.ok(text.includes(`Added after the grade: the ${score} for task 02aa1805 does not mean that its wells are real. We think that the model made them up, and the checklist mostly asks how the workbook and the e-mail are built.`), text)
+  const [, score, wells] = flat.match(/\*\*02aa1805: ([\d.]+) does not mean that the wells are real\.\*\* We think that the model made them up, and none of the (\d+) is in the official answer/)
+  assert.ok(text.includes(`Added after the grade: task 02aa1805 asks for a list of real water wells in Illinois. The answer got ${score}, but none of its ${wells} wells is in the expert answer, and we think that the model made them up. The rubric mostly asks how the workbook and the e-mail are built.`), text)
   // How far one score moves between two solves is amendment 17's figure, and so is what a larger difference means.
   const rules = readFileSync(join(ROOT, 'docs/astra-preregistration-amendment-17.md'), 'utf8').replace(/\s+/g, ' ')
   const [moves] = rules.match(/on \d+ other tasks this model's score moved by up to [\d.]+ points between two solves/i)

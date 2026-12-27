@@ -39,7 +39,7 @@ REPORT_SHA256 = "a031e3ee710af45e0ee006872d534f3ed45caa75dc33a5eba701499238be2d5
 REPORT = FOLDER / f"stage_reports/{RUN}.report.md"
 #: The output of the search by points below the line.
 POINTS = (FOLDER / "search_by_points.md").read_text("utf-8")
-POINTS_SHA256 = "38ae79a48e3e15bf294ae9f2705c701f7d5d9c839615cf4cfb8cb88e2a6b5f0a"
+POINTS_SHA256 = "256dbc9281118a8f168a548f7206cca834d0971c434d33c955320397e5dd8e9f"
 NUMBERS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 PILLS = "f2986c1f"
 
@@ -350,8 +350,10 @@ def test_section_8_booked_what_the_journal_says():
     lines = [json.loads(line) for line in journal.read_text("utf-8").splitlines()]
     first, last = lines[0], lines[-1]
     assert (first["event"], last["event"], last["step8_exit"]) == ("open", "close", 0)
-    grade, solve = Decimal(last["spent_usd"]), Decimal(first["solve_usd"])
-    assert f"The grade booked USD {grade:.2f}. With the solve that is {grade + solve:.2f} of the 140 that were allowed." in FLAT
+    grade, solve, text = Decimal(last["spent_usd"]), Decimal(first["solve_usd"]), Decimal(first["narrative_allowance_usd"])
+    assert Decimal(last["committed_usd"]) == grade + solve + text and Decimal(first["prior_grading_usd"]) == 0
+    assert (f"The grade booked USD {grade:.2f}. With the solve ({solve:.2f}) and {text:.2f} set aside for a short text about "
+            f"the run, that is {grade + solve + text:.2f} of the 140 that were allowed.") in FLAT
     assert Decimal(first["ceiling_usd"]) == 140 and first["github_run_id"] in journal.name
     assert f"actions/runs/{first['github_run_id']}))" in TEXT and f"run {first['github_run_id']}](" in FLAT
 
@@ -371,26 +373,39 @@ def test_section_8_says_where_the_points_went():
     numbers = {name for name, item in _items(RUN, "6dcae3f5").items() if "minimum number required" in item["criterion"]}
     passed = lambda run: sum(_items(run, "6dcae3f5")[name]["verdict"] == "pass" for name in numbers)  # noqa: E731
     assert (len(numbers), passed(RUN), passed(RUNS["exp039"]), passed(RUNS["exp051"])) == (14, 2, 14, 14)
+    assert passed("exp050_astra_ext25") == passed("exp060_a62_head45") == 12
+    assert "The marked answer has all 14 as the checklist gives them, the new one has two." in FLAT
+    assert "The answer of November that is not marked had all 14 too, and gpt-6-astra and gpt-6.2-astra had 12 each" in FLAT
     cases = _more(RUNS["exp051"], RUN, "6dcae3f5")
     assert min(cases.values()) > 0
     assert (f"That makes {sum(cases[name] for name in numbers if name in cases):.2f} of the {total(cases):.2f} points "
             f"(of {_graded(RUN)['6dcae3f5']['total_max']}) that the marked answer has more.") in FLAT
 
+    veterans = _more(RUNS["exp037"], RUN, "0353ee0c")
+    ahead, fewer = [gap for gap in veterans.values() if gap > 0], [gap for gap in veterans.values() if gap < 0]
+    assert (f"The marked answer has {sum(ahead):.2f} of the {_graded(RUN)['0353ee0c']['total_max']} points more, on "
+            f"{len(ahead)} items and at most {max(ahead):.2f} on any one of them, and {-sum(fewer):.2f} fewer on "
+            f"{NUMBERS[len(fewer)]} others.") in FLAT
+
     indices = _more(RUN, RUNS["exp037"], "1d4672c8")
     more = {name: gap for name, gap in indices.items() if gap > 0}
+    (less,) = [gap for gap in indices.values() if gap < 0]
     assert (f"The new answer has {total(more):.2f} of the {_graded(RUN)['1d4672c8']['total_max']} points more, on "
-            f"{len(more)} items.") in FLAT
+            f"{len(more)} items, and {-less:.2f} fewer on one other.") in FLAT
     asks = re.compile(r"excel|workbook|input (data|series)|correlation matrix|row labels", re.I)
     assert all(asks.search(_items(RUN, "1d4672c8")[name]["criterion"]) for name in more)
     assert [path for path in _graded(RUNS["exp037"])["1d4672c8"]["selected_deliverables"]["support_artifacts"]
             if path.endswith(".xlsx")]
 
-    wells = [item for item in _items(RUN, "02aa1805").values() if re.search(r"Well ID WL\d{5}", item["criterion"])]
-    asked = [item for item in wells if "if it appears" not in item["criterion"]]
-    only_then = [item for item in wells if "if it appears" in item["criterion"]]
-    points = lambda items, key: sum(item[key] for item in items)  # noqa: E731
-    assert (points(asked, "max_score"), points(asked, "awarded_score"), points(only_then, "awarded_score")) == (7, 0, 7)
-    assert "It gives 7 of its 86 points for official wells on the list, and the new answer got none of them." in FLAT
+    def wells(run, only_then, key):
+        items = [item for item in _items(run, "02aa1805").values() if re.search(r"Well ID WL\d{5}", item["criterion"])]
+        return sum(item[key] for item in items if ("if it appears" in item["criterion"]) is only_then)
+
+    assert wells(RUN, False, "max_score") == 7 and wells(RUN, False, "awarded_score") == 0
+    assert wells(RUNS["exp036"], False, "awarded_score") == wells(RUNS["exp037"], False, "awarded_score") == 7
+    assert wells(RUN, True, "awarded_score") == 7
+    assert ("It gives 7 of its 86 points for official wells on the list, and the new answer got none of them. Both marked "
+            "answers got all 7. The new answer also got 7 points on items that only apply if such a well is listed.") in FLAT
     assert f"**02aa1805: {_graded(RUN)['02aa1805']['pct']} does not mean that the wells are real.**" in FLAT
 
 
@@ -399,12 +414,20 @@ def test_section_8_has_the_search_by_points_as_printed():
     assert hashlib.sha256(printed.encode("utf-8")).hexdigest() == POINTS_SHA256
     source = _tables(POINTS, "| Task | Items not in the task: lead | Items in the task: lead | z | Place among the 610 |")
     rows = _tables(TEXT, "| Task | Lead on items that the task does not state | Lead on items that it states | z value | "
-                         "Place among the 610 answers of December | Place of the marked answer |")
+                         "Place among the 610 answers of the search of 25 December | Place of the marked answer |")
     assert [[cell.replace(" items)", ")") for cell in row[:5]] for row in rows] == source
     assert [row[0] for row in rows] == list(ATTEMPTS)
-    places = [int(place) for row in rows for place in re.findall(r"\d+(?= \(exp|$)", row[5].split(",")[0])
-              ] + [int(re.search(r", (\d+) \(", rows[3][5])[1])]
-    assert len(places) == 7 and sorted(places)[:2] == [1, 2] and sorted(places)[2] > 100
+    # The places of the marked answers, from the same program's lines on the earlier ones.
+    ranks = {(run, task): place for run, task, place in
+             re.findall(r"^(exp\d+) ([0-9a-f]{8}) z .+, rank (\d+) of 610$", printed, re.M)}
+    marked = {row[0]: re.findall(r"\((exp\d+)\)", row[1]) for row in
+              _tables(TEXT, "| Task | Marked score | New score | New minus marked | Score of an answer that is not marked |")
+              if row[0] != "02aa1805"}
+    runs = {task[:8]: found for task, found in marked.items()} | {"02aa1805": ["exp036", "exp037"]}
+    assert [row[5] for row in rows] == [
+        ", ".join(ranks[run, row[0]] + (f" ({run})" if len(runs[row[0]]) > 1 else "") for run in runs[row[0]]) for row in rows]
+    places = sorted(int(ranks[run, task]) for task, found in runs.items() for run in found)
+    assert len(places) == 7 and places[:2] == [1, 2] and places[2] > 100
     before = " ".join((RECORDS / "answer_key_on_runner_20261225.md").read_text("utf-8").split())
     assert "f2986c1f and a74ead3b come first and second of 610 answers" in before
     assert "Five of the seven marked answers do not stand out in it." in FLAT
@@ -429,8 +452,23 @@ def test_section_8_has_the_published_figures_with_the_new_scores():
     assert _graded(RUN)[PILLS]["error"] and "these figures count f2986c1f as 0, a loss of our setup by our rule" in FLAT
     at = {row[0].rstrip("*"): row[3] for row in rows if not row[0].startswith("its ")}
     assert at["exp059: gpt-6-astra minus gpt-5.6-sol"] == "-1.84 (201 tasks)" and "by 1.84 points over the 201 tasks" in FLAT
-    assert at["Amendment 8, December: gpt-6-astra minus gpt-5.6-sol"].startswith("+2.68 ") and "the 2.68 points are still too few" in FLAT
+    # A figure that holds the 0 names it in the same sentence (amendment 17), and the 0 is the whole move.
+    zero = Decimal(str(_graded(RUNS["exp041"])[PILLS]["pct"])) / 220
+    for name, sentence in (("exp042, average of all tasks, no score counted as 0",
+                            "from {0} to {1} over all 220 tasks, comes from f2986c1f, which counts 0 there, a loss of our setup"),
+                           ("the same over all tasks, no score counted as 0",
+                            "The {1} over all 220 tasks counts f2986c1f as 0 for gpt-5.6-sol, a loss of our setup by our rule, "
+                            "and this 0 makes the whole move from {0}.")):
+        (row,) = [row for row in rows if row[0] == f"{name}*"]
+        old, new = row[1].split()[0], row[3].split()[0]
+        assert sentence.format(old, new) in FLAT and abs(abs(Decimal(new) - Decimal(old)) - zero) < Decimal("0.02")
+    # No threshold: the December test keeps its no whatever the new figure is.
+    lower = [row[3] for row in rows if row[0] == "its one-sided 95% lower bound"][1]
+    lead = at["Amendment 8, December: gpt-6-astra minus gpt-5.6-sol"].split()[0]
+    assert f"So we do not hold the {lead} and its lower bound of {lower} against those two lines." in FLAT
+    assert "P2b stays NO-GO and H1 stays shown false, whatever comes out." in RULES and "(H1), stays shown false." in FLAT
     changes = " ".join((REPO_ROOT / "CHANGELOG.md").read_text("utf-8").split())
-    for words in ("would be -1.84 points on the 220 tasks, not -2.04, and +2.68 in the December test, not +1.32",
+    for words in ("would be -1.84 points over the 201 tasks that both have a score for, not -2.04 over 202, and +2.68 in the "
+                  "December test, not +1.32",
                   "gpt-6.2-astra minus gpt-5.6-sol would be +1.20, not -0.13"):
         assert words in changes
