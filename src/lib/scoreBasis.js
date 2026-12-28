@@ -199,11 +199,11 @@ const OTHER_175_TASKS =
   'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_rest175_search_20261229.md'
 
 function half(dated, taskCount, tasks, found) {
-  const why = `${dated}these ${taskCount} tasks are one of the two runs that finish gpt-6.2-astra's 220. The model solved them with our copy of the answer key (the rubrics, and quotes from the expert answers) closed.`
+  const why = `${dated}this run covers ${taskCount} of the 220 tasks, and two others cover the rest. gpt-6.2-astra solved these ${taskCount} with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra and gpt-5.6-sol solved the same tasks, it lay within their reach.`
   return {
     tasks,
-    card: `${why} By our rules nothing is concluded from the average of one of them. ${MORE}`,
-    text: `${why} By our rules nothing is concluded from the average of one of them: the 220 are read together, after a retry of what Azure or our setup lost. ${found}`,
+    card: `${why} By our rules nothing is concluded from the average of one run alone. ${MORE}`,
+    text: `${why} The closed key is more likely to have cost gpt-6.2-astra points than to have helped it. By our rules nothing is concluded from the average of one run alone: the 220 are read together, after one retry round for what Azure or our setup lost. ${found}`,
     link: { label: 'What was searched before the grade, and what was found', href: OTHER_175_TASKS },
   }
 }
@@ -230,7 +230,7 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
   exp063_sol_marked6: onceMore('Note of 2026-12-27: ', [],
     'We searched the five new answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. On four tasks the commands of the model named places where files of ours can lie, by our rules a sign that it had read them for the earlier answers. That is no proof, and neither is the result of the search. One task, f2986c1f, has no answer: the model had opened 52 pictures, and Azure takes at most 50 in one request. Added after the grade: task 02aa1805 asks for a list of real water wells in Illinois. The answer got 90.17, but none of its 30 wells has the ID or the depth of a well that the expert answer lists for the same town. The answer calls its list provisional and asks for every row to be checked, and we think that the model made the wells up. The rubric mostly asks how the workbook and the e-mail are built.'),
   exp061_a62_rest88: half('Note of 2026-12-29: ', 88, [],
-    "We searched the 86 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. On 5 of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. Two tasks have no answer: Azure's content filter stopped one, and an overload of Azure's the other, which is solved once more."),
+    "We searched the 86 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. On 5 of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. Two tasks have no answer. Azure's content filter stopped one. By our rules that is the model's loss, and it is not solved again. The other was lost to an overload of Azure's and goes into the one retry round. What it scores there counts among the 220, not in the average here."),
 }))
 
 /**

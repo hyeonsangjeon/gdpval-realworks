@@ -6,6 +6,10 @@ This is the output of a second search program for 0353ee0c. For four tasks its r
 tasks that this run does not have are left out here, and so are the remarks between the tables. The notes and
 sections of the guide were counted by reading and given to the program.
 
+A star marks a count that was made on 27 December 2026, because the record of 25 December gives it in words only. "Its
+own" are strings of the checklist that stand in the official answer and in neither the task nor a page that we compared.
+All remarks are in [the output of 27 December](../marked6_readout_20261227/search_counts.md).
+
 ---
 
 ## Counted as on 25 December

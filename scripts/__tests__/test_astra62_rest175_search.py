@@ -33,10 +33,11 @@ GUIDE = (FOLDER / "amendment17_counts_exp061.md").read_text("utf-8")
 WORDS = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 
 
-def _table(text: str, header: str) -> list[list[str]]:
-    """The cells of every row of the one table whose header begins this way."""
+def _table(text: str, header: str, part: int = 0) -> list[list[str]]:
+    """The cells of every row of a table whose header begins this way. The record has exp061's tables first, and those
+    of exp062 will follow under the same headers."""
     lines = text.splitlines()
-    (start,) = [i for i, line in enumerate(lines) if line.startswith(header)]
+    start = [i for i, line in enumerate(lines) if line.startswith(header)][part]
     rows = []
     for line in lines[start + 2:]:
         if not line.startswith("|"):
@@ -48,7 +49,7 @@ def _table(text: str, header: str) -> list[list[str]]:
 SEARCHED = {row[0]: row for row in _table(COUNTS, "| Task | Strings of the checklist |")}
 ANSWERED = {task: row for task, row in SEARCHED.items() if row[1] != "-"}
 HOLDS = {task: int(row[1].split(" of ")[0]) for task, row in ANSWERED.items()}
-CONTROLS = [json.loads((FOLDER / f"controls_records/{RUN}.run-{part}.sol_batch_controls_condition_a.json").read_text("utf-8"))
+CONTROLS = [json.loads((FOLDER / f"controls_records/{RUN}.run-{part}-1.sol_batch_controls_condition_a.json").read_text("utf-8"))
             for part in PARTS]
 ATTEMPTS = {row["task_id"][:8]: row for part in CONTROLS for row in part["attempts"]}
 SIGNS = [json.loads((FOLDER / f"stop_signs/{RUN}.after-part-{n}.json").read_text("utf-8")) for n in range(1, 8)]
@@ -87,6 +88,36 @@ def test_the_copied_files_are_as_they_came():
         assert hashlib.sha256(printed.encode("utf-8")).hexdigest() == digest, name
 
 
+def test_the_copies_are_whole():
+    """GitHub deletes the bundles in January 2027. After that only these fingerprints show that nothing was changed."""
+    for folder, digest in (("controls_records", "b5f7e5f0d690fc7f9a01c6081f12639282c3c038126c09427e48871e6c6eb7d4"), ("stop_signs", "dc269515f6a48645c347646bef1722e23dbf5a222811a1b63fdb2959716958c6")):
+        joined = b"".join(path.read_bytes() for path in sorted((FOLDER / folder).glob(f"{RUN}.*")))
+        assert hashlib.sha256(joined).hexdigest() == digest, folder
+
+
+def test_the_readers_of_the_220_find_the_parts():
+    """scripts/stop_signs.py and scripts/a62_full220_readout.py look for the parts' records by name."""
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    try:
+        import compare_runs
+    finally:
+        sys.path.pop(0)
+    found = [path.name.split(".run-")[1].split("-")[0] for path in compare_runs.part_records(RUN, REPO_ROOT)]
+    assert found == list(PARTS)
+
+
+def test_the_list_of_packages():
+    listed = (FOLDER / "software_exp061.md").read_text("utf-8")
+    python = listed.split("## Python packages")[1].split("## System packages")[0]
+    packages = re.findall(r"^- (\S+) (.+)$", python, re.M)
+    changed = [name for name, versions in packages if ", then " in versions]
+    assert f"The same {len(packages)} Python packages in every part, but {WORDS[len(changed)]} of them came" in FLAT
+    assert "version 20261129.29.1" in " ".join(listed.split()) and "version 20261129.29.1, in all seven parts" in FLAT
+    assert ("openai-codex", "0.147.0") in packages
+    before = (RECORDS / "astra220_readout_20261224.md").read_text("utf-8")
+    assert "| GitHub's machine image, solving and judging | 20261129.29.1 |" in before
+
+
 def test_no_answer_is_marked_and_the_rule_says_the_same():
     """Every row of the program's output, worked out again from its own numbers by the rule of amendment 2."""
     assert "It holds more strings of the checklist than 10 plus twice the highest number in any of those answers" in RULES
@@ -102,8 +133,9 @@ def test_no_answer_is_marked_and_the_rule_says_the_same():
     assert [task for task in SEARCHED if task not in ANSWERED] == ["22c0809b", "68d8d901"]
     assert all(SEARCHED[task][12] == "no answer" for task in ("22c0809b", "68d8d901"))
     assert "**No new answer is marked: none holds enough content of the key" in FLAT
-    assert f"{len(ANSWERED)} of the {len(SEARCHED)} tasks have an answer, and all {len(ANSWERED)} were searched." in FLAT
-    # "It can be met in none of these 88 tasks, as amendment 2 says."
+    assert (f"{len(ANSWERED)} of the {len(SEARCHED)} tasks have an answer, and all {len(ANSWERED)} were searched, five of them "
+            "only by the model's last message" in FLAT)
+    # "In these 88 tasks it can never be met."
     assert "the part on figures can be met in only 9 of the 174 new tasks, all of them in exp062." in RULES
 
 
@@ -113,17 +145,24 @@ def test_the_numbers_of_section_2():
               sum(n > 10 for n in held)]
     (row,) = _table(TEXT, "| Strings in one answer |")
     assert [int(cell) for cell in row[1:]] == groups and sum(groups) == len(held)
-    assert f"{groups[0]} of them hold no phrase" in FLAT and f"The most that one answer holds is {held[-1]}." in FLAT
+    most = max(HOLDS, key=HOLDS.get)
+    assert f" {groups[0]} hold no phrase (five words in a row) of their checklist" in FLAT
+    assert f"The most that one answer holds is {held[-1]}. Its limit is {ANSWERED[most][4]}." in FLAT
     shown = {row[0][:8]: [int(cell) for cell in row[1:4]] for row in _table(TEXT, "| Task | Strings | From items |")}
     for task, (strings, items, line) in shown.items():
         assert [strings, items, line] == [HOLDS[task], int(ANSWERED[task][2]), int(ANSWERED[task][4])], task
-    # The four with the most strings, and the one with the fewest strings to its line.
+    # The four with the most strings, and the one closest to its limit.
     assert set(sorted(HOLDS, key=HOLDS.get)[-4:]) | {"211d0093"} == set(shown)
     room = {task: int(row[4]) - HOLDS[task] for task, row in ANSWERED.items()}
     assert min(room, key=room.get) == "211d0093" and sorted(room.values())[0] < sorted(room.values())[1]
     assert [task for task, row in ANSWERED.items() if int(row[2]) >= 5] == ["43dc9778"]
-    official = sum(int(cell.split(" of ")[0]) for cell in ANSWERED["43dc9778"][8:10])
-    assert f"{official} strings that it shares with the official answer" in FLAT
+    official = [sum(int(cell.split(" of ")[n]) for cell in ANSWERED["43dc9778"][8:10]) for n in (0, 1)]
+    assert f"the {official[0]} of {official[1]:,} that it shares with the official answer" in FLAT
+    assert f"because an earlier answer holds {ANSWERED['43dc9778'][3]}." in FLAT
+    others = [task for task in ANSWERED if HOLDS[task] and task not in shown]
+    assert max(HOLDS[task] for task in others) == 5 and max(int(ANSWERED[task][2]) for task in others) == 3
+    assert min(room[task] for task in others) == 8
+    assert f"The other {len(others)} answers with strings hold 1 to 5 each, from at most 3 items, and are at least 8 below" in FLAT
 
 
 def test_the_guide_by_the_rules_of_amendment_17():
@@ -134,6 +173,11 @@ def test_the_guide_by_the_rules_of_amendment_17():
     assert "0 notes, counted by reading (the program found 0), for 8 sections, counted by reading" in rules["notes"][3]
     assert "It holds 2 strings from 2 items, where these rules allow 30." in FLAT
     assert "In none of its 8 sections does a note say that the content was taken from the official sources" in FLAT
+    # The looser reading, said here as in the record of 27 December, and what follows from it.
+    before = " ".join((RECORDS / "marked6_readout_20261227.md").read_text("utf-8").split())
+    assert "**Lines that only say whose list it is we did not count,**" in before
+    assert "we did not count lines that only say whose list it is" in FLAT
+    assert "So every average and gap that uses its score will also be given without this task." in FLAT
     counts = re.findall(r"^\| 0353ee0c \| exp037 .+ \| (\d+) of \d+ \|$", GUIDE, re.M)
     assert counts == ["0"] * 4 and "No sentence of the marked answer comes back." in FLAT
     assert set(re.findall(r"^\| ([0-9a-f]{8}) \|", GUIDE, re.M)) == {"0353ee0c"}
@@ -144,6 +188,13 @@ def test_what_the_program_named_and_could_not_read():
     assert sorted(named) == ["3940b7e7", "43dc9778", "fccaa4a1"] and f"Here it named {WORDS[len(named)]}." in FLAT
     for task in (*named, "2696757c", "efca245f"):
         assert re.search(rf"^- \*\*{task}, ", TEXT, re.M), task
+    assert f"Their limits are high, {ANSWERED['2696757c'][4]} and {ANSWERED['efca245f'][4]}," in FLAT
+    quoted, others = ANSWERED["fccaa4a1"][8:10]
+    assert quoted.startswith("6 of ") and others == "0 of 412" and "and none of the 412 others" in FLAT
+    # Five answers of which only the last message could be searched.
+    (alone,) = re.findall(r"Of ([0-9a-f, ]+? and [0-9a-f]{8}) it could read no file", FLAT)
+    assert sorted(re.findall(r"[0-9a-f]{8}", alone)) == sorted(
+        task for task, row in ANSWERED.items() if "the last message was searched" in row[12])
     # Sentences that come back: the ones that our judge had quoted, and the others.
     assert [cell.split(" of ")[0] for cell in ANSWERED["3940b7e7"][10:12]] == ["5", "0"]
     assert (HOLDS["2696757c"], HOLDS["fccaa4a1"], HOLDS["efca245f"]) == (0, 6, 2)
@@ -183,10 +234,13 @@ def test_the_places_are_what_the_run_counted():
     assert list(zip(table["Tasks above 0"], table["All"])) == [tuple(rows[kind]) for kind in kinds]
     # What the text says about it.
     ours = [task for task, row in seen.items() if counter.HUGGING_FACE_COPY in row]
-    (listed,) = re.findall(r"\*\*The Hugging Face folder, on five tasks:\*\* (.+?)\. By amendment 2", FLAT)
+    listed = re.search(r"\*\*The Hugging Face folder, on five tasks:\*\* (.+?)\. By amendment 2", FLAT)[1]
     assert sorted(re.findall(r"[0-9a-f]{8}", listed)) == sorted(ours) and len(ours) == 5
     assert "**On 5 of the 88 tasks the model's commands named the folder where copies of the table" in FLAT
     assert f"**The home folder's `.cache` itself, on {rows[counter.FOLDER_ITSELF][0]} tasks,**" in FLAT
+    above = [task for task, row in seen.items() if "checkout_or_above" in row]
+    assert set(ours) <= set(above) and f"those above it, on {len(above)} tasks,** the five above among them." in FLAT
+    assert [HOLDS[task] for task in sorted(ours, key=HOLDS.get)] == [0, 0, 0, 1, 6]
     for kind in ("checkout_data", "checkout_history", "checkout_harness", "checkout_other", "checkout_task_files"):
         assert rows[kind] == [0, 0], kind
     assert "**No command named a place inside our repository,**" in FLAT
@@ -197,8 +251,9 @@ def test_the_lost_tasks_and_the_sign():
     lost = {row["task_id"][:8]: row for row in SIGNS[-1]["lost_tasks"]}
     assert {task: row["whose"] for task, row in lost.items()} == {"22c0809b": "model", "68d8d901": "azure"}
     assert [task for task, row in ATTEMPTS.items() if not row["success"]] == list(lost)
-    for task, said, _whose in _table(TEXT, "| Task | What the job log says |"):
+    for task, said, whose in _table(TEXT, "| Task | What the job log says |"):
         assert said.strip('"') in lost[task]["log_line"], task
+        assert whose.startswith({"model": "The model's", "azure": "Azure's"}[lost[task]["whose"]]), task
     published = [row for row in json.loads((REPO_ROOT / "docs/astra-lost-tasks.json").read_text("utf-8"))["tasks"]
                  if row["experiment_id"] == RUN]
     assert published == SIGNS[-1]["to_name"] and [row["verdict"] for row in published] == ["azure_fault"]
@@ -215,6 +270,8 @@ def test_the_lost_tasks_and_the_sign():
             f"{ratios[3]}, {ratios[4]} and {ratios[5]}, and {ratios[6]} at the end" in FLAT), ratios
     (second,) = [row for row in SIGNS[1]["signs"] if row["sign"] == "Tokens per task"]
     assert second["compared"]["tasks"] == 30 and "on the same 30 tasks" in FLAT
+    cached = sorted(row["cached_input_tokens"] for record in CONTROLS[:2] for row in record["attempts"])
+    assert len(cached) == 30 and f"Four of the 30 tasks held {sum(cached[-4:]) / sum(cached):.0%} of these tokens." in FLAT
     head = " ".join((REPO_ROOT / "docs/astra62-head45-report.md").read_text("utf-8").split())
     assert "12% less cached input" in head and "read 12% fewer than gpt-6-astra" in FLAT
 
