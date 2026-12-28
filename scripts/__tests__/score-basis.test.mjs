@@ -256,6 +256,28 @@ test('the note on the six marked tasks once more says what its record says', () 
   }
 })
 
+test('the note on a run that is one half of 175 tasks says what its record says', () => {
+  const { card, text, tasks, link } = answerKeyNote('exp061_a62_rest88')
+  const path = link.href.split('/blob/main/')[1]
+  assert.equal(path, 'batch-runner/docs/run_records/astra62_rest175_search_20261229.md')
+  const flat = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ')
+  const start = "Note of 2026-12-29: these 88 tasks are one of the two runs that finish gpt-6.2-astra's 220. The model solved them with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. By our rules nothing is concluded from the average of one of them"
+  assert.equal(card, `${start}. The grade's page says more.`)
+  assert.ok(text.startsWith(`${start}: the 220 are read together`), text)
+  const rules = readFileSync(join(ROOT, 'docs/astra62-preregistration-amendment-2.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(rules.includes('**Each run is about 40% of the tasks, and nothing is concluded from one of them.**'))
+  // What was found, and what points the other way.
+  assert.deepEqual(tasks, [])
+  const [, answers] = flat.match(/(\d+) of the 88 tasks have an answer/)
+  assert.ok(flat.includes('**No new answer is marked: none holds enough content of the key to reach the limits in our rules.**'))
+  assert.ok(text.includes(`We searched the ${answers} answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little`), text)
+  const [, named] = flat.match(/\*\*On (\d+) of the 88 tasks the model's commands named the folder where copies of the table with all checklists lay\.\*\* It was closed\./)
+  assert.ok(text.includes(`On ${named} of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed.`), text)
+  assert.ok(text.includes("Two tasks have no answer: Azure's content filter stopped one, and an overload of Azure's the other, which is solved once more."), text)
+  // Its partner gets a note of its own when its answers have been searched.
+  assert.equal(answerKeyNote('exp062_a62_rest87'), null)
+})
+
 test('the cards, the grade page and the experiment page print the note about the answer key', () => {
   const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
   const card = source('components', 'dashboard', 'GradingAnalysisView.tsx')

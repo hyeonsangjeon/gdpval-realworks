@@ -13,6 +13,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-29: gpt-6.2-astra solved the first 88 of its other 175 tasks with our copy of the answer key closed
+  (`exp061_a62_rest88`), and the 86 answers were searched before they are judged
+  (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`). None is marked: none holds enough content of the
+  key to reach the limits in amendment 2. The search finds copied words and mostly misses a checklist put into other
+  words, so this proves little. On 5 of the 88 tasks the model's commands named the folder where copies of the table
+  with all checklists lay. It was closed. By our rules every text that gives an average of the 220 has to say so.
+  68d8d901 was lost to an overload of Azure's and goes into the one retry round (`docs/astra-lost-tasks.json`), and
+  22c0809b was stopped by the content filter. The dashboard's note on this run says that nothing is concluded from it
+  alone (`src/lib/scoreBasis.js`).
 - 2026-12-28: the count of the places that a model's commands looked in divides the kind `caches`
   (`batch-runner/solver_command_record.py`). It stood for every folder named `.cache`: the copies of the table with all
   checklists, other downloads, and the folder that a command reaches when it goes up three levels from its own.
