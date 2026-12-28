@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -407,6 +408,11 @@ def test_a_grader_still_running_is_stopped_before_the_redaction(tmp_path, real_s
     """What a cancel leaves behind: step 8 alive in the container after its step ended."""
     orphan = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "step8_grade.py"])
     try:
+        # Popen can return a moment before the new process shows its command line in /proc.
+        named = time.monotonic() + 10
+        while b"step8_grade.py" not in Path(f"/proc/{orphan.pid}/cmdline").read_bytes():
+            assert time.monotonic() < named, "the new process never showed its command line"
+            time.sleep(0.01)
         assert wt.stop_graders(Path("/proc"), wait_sec=10) >= 1
         assert orphan.wait(timeout=10) == -9
     finally:
