@@ -256,6 +256,33 @@ test('the note on the six marked tasks once more says what its record says', () 
   }
 })
 
+test('the note on a run that is one half of 175 tasks says what its record says', () => {
+  const { card, text, tasks, link } = answerKeyNote('exp061_a62_rest88')
+  const path = link.href.split('/blob/main/')[1]
+  assert.equal(path, 'batch-runner/docs/run_records/astra62_rest175_search_20261229.md')
+  const flat = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ')
+  const start = 'Note of 2026-12-29: this run covers 88 of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these 88 with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, it lay within their reach.'
+  const alone = 'By our rules nothing is concluded from the average of one run alone'
+  assert.equal(card, `${start} ${alone}. The grade's page says more.`)
+  assert.ok(text.startsWith(`${start} The closed key is more likely to have cost gpt-6.2-astra points than to have helped it. ${alone}: the 220 are read together`), text)
+  const rules = readFileSync(join(ROOT, 'docs/astra62-preregistration-amendment-2.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(rules.includes('**Each run is about 40% of the tasks, and nothing is concluded from one of them.**'))
+  assert.ok(rules.includes('only gpt-6.2-astra worked with the key closed'))
+  assert.ok(rules.includes('more likely to have cost it points than to have helped it'))
+  // What was found, and what points the other way.
+  assert.deepEqual(tasks, [])
+  const [, answers] = flat.match(/(\d+) of the 88 tasks have an answer/)
+  assert.ok(flat.includes('**No new answer is marked: none holds enough content of the key to reach the limits in our rules.**'))
+  assert.ok(text.includes(`We searched the ${answers} answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little`), text)
+  assert.ok(flat.includes('a guide for veterans (0353ee0c), would be marked by a looser reading of one rule**'))
+  assert.ok(text.includes('One of them, the guide for veterans (0353ee0c), would be marked by a looser reading of one rule. The average here counts it.'), text)
+  const [, named] = flat.match(/\*\*On (\d+) of the 88 tasks the model's commands named the folder where copies of the table with all checklists lay\.\*\* It was closed\./)
+  assert.ok(text.includes(`On ${named} of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed.`), text)
+  assert.ok(text.includes("Two tasks have no answer. Azure's content filter stopped one. By our rules that is the model's loss, and it is not solved again. The other was lost to an overload of Azure's and goes into the one retry round."), text)
+  // Its partner gets a note of its own when its answers have been searched.
+  assert.equal(answerKeyNote('exp062_a62_rest87'), null)
+})
+
 test('the cards, the grade page and the experiment page print the note about the answer key', () => {
   const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
   const card = source('components', 'dashboard', 'GradingAnalysisView.tsx')
