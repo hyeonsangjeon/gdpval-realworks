@@ -1,4 +1,4 @@
-# exp061: where the model's commands looked
+# exp061: which places the model's commands named
 
 For every task of this run, in the order in which they were solved: how many different places outside the task's own
 folder the model's commands named or were started in, by kind. The numbers come from the files in `controls_records/`.

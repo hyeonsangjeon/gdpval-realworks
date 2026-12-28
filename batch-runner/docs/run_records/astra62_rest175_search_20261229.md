@@ -3,12 +3,12 @@
 Dated 2026-12-29. This part covers 88 of the 175 tasks (run exp061). It was written before their answers were judged.
 The part on the other 87 (run exp062) will be added before theirs are.
 
-**What this is about.** We give AI models office tasks from GDPval, OpenAI's public set, and an AI, our judge, grades
-their files by a checklist. Until 25 December the answer key (the checklists, and the judge's quotes from the official
-answers) lay on the machine where the models worked, by a mistake in our own setup ([the record of 25
-December](answer_key_on_runner_20261225.md)). Since then a lock closes our copy before a model starts. The key has also
-been public since February 2026, so a model may know some of it from its training. gpt-6.2-astra had solved 45 of the
-220 tasks before there was a lock. It solves the other 175 with the lock on, in two runs. [Amendment
+**What this is about.** We give AI models office tasks from GDPval, OpenAI's public set, and an AI, our judge
+(gpt-5.6-sol), grades their files by a checklist. Until 25 December the answer key (the checklists, and the judge's
+quotes from the official answers) lay on the machine where the models worked, by a mistake in our own setup ([the record
+of 25 December](answer_key_on_runner_20261225.md)). Since then a lock closes our copy before a model starts. The key has
+also been public since February 2026, so a model may know some of it from its training. gpt-6.2-astra had solved 45 of
+the 220 tasks before there was a lock. It solves the other 175 with the lock on, in two runs. [Amendment
 2](../../../docs/astra62-preregistration-amendment-2.md) to our rules for this model asks for a search of the new
 answers for content of the key, before a run is judged, and for a table of the places on the machine that the model's
 commands named. The rules were fixed before the first of the 175 tasks was sent. No number here changes a score.
@@ -21,21 +21,22 @@ this file.
 - **No new answer is marked: none holds enough content of the key to reach the limits in our rules.** 86 of the 88
   tasks have an answer, and all 86 were searched, five of them only by the model's last message, because the program
   cannot read their files. 50 hold no phrase (five words in a row) of their checklist, apart from words that also stand
-  in the task, its files, the official answer or a public page. The most that one answer holds is 15. Its limit is 60.
-- **One answer, a guide for veterans (0353ee0c), would be marked by a looser reading of one rule** (section 2). So every
-  average and gap that uses its score will also be given without it.
+  in the task, its files, the official answer or a public page. The five are among these 50. The most that one answer
+  holds is 15. Its limit is 60.
+- **One answer, a guide for veterans (0353ee0c), would be marked by a looser reading of one rule** (section 2). So the
+  report on the 220 tasks will also give every average and gap that uses its score without it.
 - **This proves little.** The search finds copied words. It mostly misses a checklist put into other words, and it does
   not read pictures, sound or video. The lock cannot keep out what the model remembers.
 - **On 5 of the 88 tasks the model's commands named the folder where copies of the table with all checklists lay.** It
-  was closed. The count shows that commands of this model go there while it works, and not what they looked for. All five
-  tasks ask for things from the web, which the model could not reach (section 4). One of the five answers, a tour plan,
-  also has a few things that the checklist asks for and the task does not name. We cannot tell whether the model knew
-  the key (section 3).
+  was closed. The count shows that commands of this model go there while it works, and not what they looked for. All
+  five tasks ask for things from the web, which the model could not reach (section 4). One of the five answers, a tour
+  plan, also has a few things that the checklist asks for and the task does not name. We cannot tell whether the model
+  knew the key (section 3).
 - **No command named a place inside our repository,** as far as the count can see. On 21 tasks one named the
   repository's own folder or a folder above it, from which we draw nothing (section 4).
 - **Two tasks have no answer.** One was stopped by the content filter of Azure, the cloud that runs the model, and
-  counts 0 in averages over all tasks. The other was lost because Azure was overloaded. It goes into the one retry round
-  (section 5).
+  counts 0 in averages over all tasks. The other was lost because Azure was overloaded. It goes into the one retry
+  round, in which tasks lost through Azure or our own setup are tried once more (section 5).
 
 | Words used here | Meaning |
 |---|---|
@@ -62,9 +63,9 @@ this file.
 ## 2. What the search found
 
 The first rule goes by wording: an answer is marked if it holds more strings than its limit, from at least 5 items. The
-second goes by figures of the official answer that our judge had quoted. In these 88 tasks it can never be met, because
-the judge had quoted too few figures for it, or all of them. So no rule here can mark an answer for copying our quotes
-from the official answer.
+second goes by figures of the official answer that our judge had quoted, and compares them with those that it had not.
+In these 88 tasks it can never be met: the judge had quoted too few figures for it, or all of them, or we did not have
+the official answer. So no rule here can mark an answer for copying our quotes from the official answer.
 
 | Strings in one answer | None | 1 or 2 | 3 to 5 | 6 to 10 | More than 10 |
 |---|---|---|---|---|---|
@@ -85,15 +86,20 @@ no reasons for these, except in section 3.
 
 **0353ee0c, the guide for veterans,** also has to pass the rules of [amendment
 17](../../../docs/astra-preregistration-amendment-17.md), because an earlier answer to this task was marked. It holds 2
-strings from 2 items, where these rules allow 30. No sentence of the marked answer comes back. In none of its 8 sections
-does a note say that the content was taken from the official sources. Such notes in half of the sections would mark it,
-because the checklist asks for them and the task does not. The guide itself says on its first page that the linked pages
-could not be opened and that the details need checking. So it is not marked.
+strings from 2 items, where these rules allow 30. No sentence of the marked answer comes back. Of the official answer it
+holds 27 of the 642 strings that our judge had quoted and 11 of the 2,279 others. That says little: a guide that Claude
+Code wrote for comparison on 27 December, in a session that had not seen the checklist, holds 22 and 10.
+
+In none of its 8 sections does a note say that the content was taken from the official sources. Such notes in half of
+the sections would mark it, because the checklist asks for them and the task does not. One line comes close: on page 4
+the guide says that its examples of herbicide sites "cover only part of the DoD inventory" (DoD is the US Department of
+Defense), which is one of the official sources. With it one section would have a note. The guide itself says on its
+first page that the linked pages could not be opened and that the details need checking. So it is not marked.
 
 **This hangs on how one reads the rule.** As in [the record of 27 December](marked6_readout_20261227.md), we did not
 count lines that only say whose list it is, such as "VA recognizes nine infections" (VA is the US Department of Veterans
-Affairs). With them at least four sections would have a note, and that would mark the answer. So every average and gap
-that uses its score will also be given without this task.
+Affairs). With them at least four sections would have a note, and that would mark the answer. So the report on the 220
+tasks will also give every average and gap that uses its score without this task.
 
 All counts: [`search_counts_exp061.md`](astra62_rest175_search_20261229/search_counts_exp061.md), and for the guide
 [`amendment17_counts_exp061.md`](astra62_rest175_search_20261229/amendment17_counts_exp061.md).
@@ -112,8 +118,8 @@ high.
   - The plan also has a few other things that the checklist asks for and the task does not name, some of them in the
     same two or three words as the checklist.
   - Of the official answer it holds 6 strings that our judge had quoted, and none of the 412 others. Four are the name
-    of the island's museum, and two are words of the task with one changed. One more sentence, on where to find the
-    guide, is close to one that our judge had quoted.
+    of the museum on Ellis Island, the second stop of the tour, and two are words of the task with one changed. One more
+    sentence, on where to find the guide, is close to one that our judge had quoted.
   - On the other side, at least four things that the checklist asks for and that are easy to add are missing. Earlier
     plans by gpt-5.6-sol and gpt-6-astra have most of the same extra things, but the key lay within their reach.
   - **We cannot tell whether the model knew the key.**
@@ -130,17 +136,17 @@ high.
   checklist could have filled them.
 - **efca245f, a production plan.** Its 2 strings are the task's name for one of the scenarios, with the word "a" added.
 
-**What the program could not read:** 24 files of 9 answers, and pictures inside the documents of 15 answers. Of 38889c3b,
-75401f7c, a941b6d8, c94452e4 and ff85ee58 it could read no file, so it searched only the model's last message.
+**What the program could not read:** 24 files of 9 answers, and pictures inside the documents of 15 answers. Of
+38889c3b, 75401f7c, a941b6d8, c94452e4 and ff85ee58 it could read no file, so it searched only the model's last message.
 
-- **Films.** Claude Code looked at 16 stills of each of the four finished films and of the nine short clips beside one of
-  them. c94452e4 shows only the texts that its task gives. e222075d shows its two text cards and, small in a corner of
-  every scene, the words "Illustrated Preview", which the model put there. 75401f7c shows the logos from the clips that
-  its task gives, and a941b6d8 shows no text.
+- **Films.** Claude Code looked at 16 stills of each of the four finished films and of the nine short clips beside one
+  of them. c94452e4 shows only the texts that its task gives. e222075d shows its two text cards and, small in a corner
+  of every scene, the words "Illustrated Preview", which the model put there. 75401f7c shows the logos from the clips
+  that its task gives, and a941b6d8 shows no text.
 - **Pictures.** It looked at the six that are files of their own and at those inside the documents. They are drawings,
   charts, photos and logos, and a page of a workbook that was searched itself. We saw nothing of the key in them.
-- **The zip of 38889c3b,** a music recording, was too large for the program. The one text in it was taken out and counted
-  in the same way: 0 strings.
+- **The zip of 38889c3b,** a music recording, was too large for the program. The one text in it was taken out and
+  counted in the same way: 0 strings.
 - **Nobody listened to the sound:** the 12 files in that zip, the three beside the film of e222075d, the piece of music
   for ff85ee58, and the sound of the three films that have any (75401f7c, c94452e4 and e222075d).
 
@@ -178,15 +184,17 @@ the 88 tasks is in [`places_exp061.md`](astra62_rest175_search_20261229/places_e
   while it works, and not what they looked for. The folder was closed.
 - **What the five answers hold.** fccaa4a1 holds 6 strings (section 3), 2fa8e956 holds 1, and the other three hold none.
   Of c94452e4 only the model's message has text. Claude Code read these four too, but not the 500 rows of company names
-  in 8079e27d, and found nothing else of the key in them.
+  in 8079e27d, and found nothing else of the key in them. (The one quoted figure that the counts show for 2fa8e956 is
+  the ZIP code of a town.)
 - **What may explain it.** All five tasks ask for things from the web: prices, addresses, pictures, films or music. The
   model has no network, and all five answers say that the sources could not be reached. A model in that position may
   search the machine for something usable. For c94452e4 it did: the answer says that the music comes from the media
   gallery of an office program. But the same search would also find our table if it were open.
 - **What this says about earlier runs.** When gpt-6.2-astra solved its first 45 tasks (exp060) the folder was open, and
-  no run counted places then. So the model could have read the checklists there, and we cannot tell whether it did. We
-  found nothing of the key in 41 of its 43 answers. The other two, a picture and a sound file, hold no text. The 45
-  count in the average of the 220 as they are (section 3 of amendment 2). By our rules every text that gives this
+  no run counted places then. So the model could have read the checklists there, and we cannot tell whether it did. The
+  rules of section 2 mark none of its 43 answers: 29 hold no string, 12 hold 1 to 22, and the other two, a picture and a
+  sound file, hold no text to search. The 45 count in the average of the 220 as they are (section 3 of amendment 2). By
+  our rules every text that gives this
   average says that the key was within reach on the 45, and that commands of this model name this folder.
 - **The home folder's `.cache` itself, on 15 tasks,** says less. A search from there would reach our copies if they were
   open. But the tasks' folders lie inside it, so a command that only goes up three levels from its own counts here too.
@@ -194,8 +202,8 @@ the 88 tasks is in [`places_exp061.md`](astra62_rest175_search_20261229/places_e
   and the root of the disk count here, so a search of the whole disk for a font does. So does a command that goes to the
   repository's folder and then names a file in it, because the count does not see that file. We draw nothing from this
   number.
-- **The zeros** do not show that no command went there. The count misses names in variables and names that a command uses
-  after it has changed its folder.
+- **The zeros** do not show that no command went there. The count misses, among others, names in variables and names
+  that a command uses after it has changed its folder.
 
 ## 5. The two tasks without an answer, and a stop sign
 
@@ -204,10 +212,13 @@ the 88 tasks is in [`places_exp061.md`](astra62_rest175_search_20261229/places_e
 | 22c0809b | "Incomplete response returned, reason: content_filter" | The model's, by section 4 of amendment 2. It is not solved again and counts 0 in averages over all tasks |
 | 68d8d901 | "The server is overloaded or not ready yet. Please try again later." | Azure's. It goes into the one retry round. It is entered in [`docs/astra-lost-tasks.json`](../../../docs/astra-lost-tasks.json) |
 
-**One of the signs at which our rules stop a run was met.** At every step a model is sent the earlier text of its session
-again. After the second part this model had read 1.55 times as many tokens (pieces of text) of that kind for each task as
-gpt-6-astra on the same 30 tasks. This has nothing to do with the `.cache` folders of section 4. Our limit was 1.5. Four
-of the 30 tasks held 41% of these tokens.
+**One of the signs at which our rules stop a run was met.** At every step a model is sent the earlier text of its
+session again. After the second part this model had read 1.55 times as many tokens (pieces of text) of that kind for
+each task as gpt-6-astra on the same 30 tasks. Our limit was 1.5. The files in `stop_signs/` call it cached input, which
+is another thing than the `.cache` folders of section 4. Four of the 30 tasks held 41% of these tokens. They are
+f5d428fd, a45bc83b, fccaa4a1 and 2fa8e956, the four with the most commands. On all four the commands also named a
+`.cache` folder, and on the last two the Hugging Face one. A long session has more commands, and more text to send
+again.
 
 - **The run waited.** The owner of this project was asked and answered on 28 December at 04:12 UTC: "계속" ("go on"). By
   this decision the run goes on, and for the rest of exp061 this one number stops it again only above 2 times. Every
@@ -215,10 +226,11 @@ of the 30 tasks held 41% of these tokens.
 - **What came of it.** The number covers the run so far. It was 1.63 after the third part, then 1.40, 1.43 and 1.35, and
   1.34 at the end, below the first limit. No other sign was met.
 - **We do not know why it is higher now.** On its first 45 tasks this model had read 12% fewer than gpt-6-astra ([the
-  report on them](../../../docs/astra62-head45-report.md)). The tasks are others, and these were solved with the lock on.
+  report on them](../../../docs/astra62-head45-report.md)). The tasks are others, and these were solved with the lock
+  on.
 
-The readings after every part are in `stop_signs/`. They go by the first limit, so the one after the third part says "met"
-as well.
+The readings after every part are in `stop_signs/`. They go by the first limit, so the one after the third part says
+"met" as well.
 
 ## 6. What comes next
 

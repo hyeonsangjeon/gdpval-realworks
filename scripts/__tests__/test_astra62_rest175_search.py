@@ -177,7 +177,10 @@ def test_the_guide_by_the_rules_of_amendment_17():
     before = " ".join((RECORDS / "marked6_readout_20261227.md").read_text("utf-8").split())
     assert "**Lines that only say whose list it is we did not count,**" in before
     assert "we did not count lines that only say whose list it is" in FLAT
-    assert "So every average and gap that uses its score will also be given without this task." in FLAT
+    assert "will also give every average and gap that uses its score without this task." in FLAT
+    held = [cell.split(" of ") for cell in ANSWERED["0353ee0c"][8:10]]
+    assert (f"it holds {held[0][0]} of the {held[0][1]} strings that our judge had quoted and {held[1][0]} of the "
+            f"{int(held[1][1]):,} others") in FLAT
     counts = re.findall(r"^\| 0353ee0c \| exp037 .+ \| (\d+) of \d+ \|$", GUIDE, re.M)
     assert counts == ["0"] * 4 and "No sentence of the marked answer comes back." in FLAT
     assert set(re.findall(r"^\| ([0-9a-f]{8}) \|", GUIDE, re.M)) == {"0353ee0c"}
@@ -192,7 +195,8 @@ def test_what_the_program_named_and_could_not_read():
     quoted, others = ANSWERED["fccaa4a1"][8:10]
     assert quoted.startswith("6 of ") and others == "0 of 412" and "and none of the 412 others" in FLAT
     # Five answers of which only the last message could be searched.
-    (alone,) = re.findall(r"Of ([0-9a-f, ]+? and [0-9a-f]{8}) it could read no file", FLAT)
+    alone = re.findall(r"Of ([0-9a-f, ]+? and [0-9a-f]{8}) it could read no file", FLAT)[0]
+    assert {HOLDS[task] for task in re.findall(r"[0-9a-f]{8}", alone)} == {0} and "The five are among these 50." in FLAT
     assert sorted(re.findall(r"[0-9a-f]{8}", alone)) == sorted(
         task for task, row in ANSWERED.items() if "the last message was searched" in row[12])
     # Sentences that come back: the ones that our judge had quoted, and the others.
@@ -272,6 +276,14 @@ def test_the_lost_tasks_and_the_sign():
     assert second["compared"]["tasks"] == 30 and "on the same 30 tasks" in FLAT
     cached = sorted(row["cached_input_tokens"] for record in CONTROLS[:2] for row in record["attempts"])
     assert len(cached) == 30 and f"Four of the 30 tasks held {sum(cached[-4:]) / sum(cached):.0%} of these tokens." in FLAT
+    early = [row for record in CONTROLS[:2] for row in record["attempts"]]
+    longest = sorted(early, key=lambda row: row["cached_input_tokens"])[:-5:-1]
+    busiest = sorted(early, key=lambda row: row["codex_items"]["items"].get("commandExecution", 0))[-4:]
+    named = [row["task_id"][:8] for row in longest]
+    assert f"They are {', '.join(named[:3])} and {named[3]}, the four with the most commands." in FLAT
+    assert {row["task_id"][:8] for row in busiest} == set(named)
+    assert ["hugging_face_copy" in row["codex_items"]["caches_by_kind"] for row in longest] == [False, False, True, True]
+    assert all(row["codex_items"]["caches_by_kind"] for row in longest)
     head = " ".join((REPO_ROOT / "docs/astra62-head45-report.md").read_text("utf-8").split())
     assert "12% less cached input" in head and "read 12% fewer than gpt-6-astra" in FLAT
 
