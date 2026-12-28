@@ -97,7 +97,7 @@ HF_USER = "HyeonSang"
 JUDGE_MODEL = "gpt-5.6-sol"
 JUDGE_EFFORT = "max"
 #: How a model is written in an entry's name; any other model keeps its slug.
-MODEL_NAMES = {"gpt-5.6-sol": "GPT-5.6 Sol", "gpt-6-astra": "GPT-6 Astra"}
+MODEL_NAMES = {"gpt-5.6-sol": "GPT-5.6 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6.2-astra": "GPT-6.2 Astra"}
 NUMBER_WORDS = {3: "three", 4: "four", 5: "five", 6: "six"}
 FILE_RULE = ("first-attempt counts, then each retry part's file-requiring task moves from failed to "
              "succeeded when the retry delivered; recounted from the 220 rows")
@@ -820,16 +820,16 @@ def _served(runs: dict[str, Run], first_attempt: dict, with_retry: dict, repo_ro
     A run without any is named as not checked.
     """
     tool = load_script("astra_p2b_readout")
+    # P2b's reader knows the Codex entries of December's two models; this one takes the held entry from the registry.
+    reader = load_script("compare_runs")
     checked, not_checked = [], []
     for name, run in runs.items():
         paths = controls_records(name, repo_root)
         if not paths:
             not_checked.append(name)
             continue
-        attempts, problems = tool.load_controls(name, [json.loads(path.read_text("utf-8")) for path in paths],
-                                                run.report["meta"]["ordered_task_ids"])
-        if problems:
-            raise SystemExit("; ".join(problems))
+        attempts = reader.read_attempts(name, [json.loads(path.read_text("utf-8")) for path in paths],
+                                        run.report["meta"]["ordered_task_ids"])
         readout = with_retry if run.part.role == "retry" else first_attempt
         tool.controls_cover(name, {task["task_id"]: tool.Row(
             task_id=task["task_id"], judged=False, pct_h=None, cls=tool.SSR.outcome_class(task))
