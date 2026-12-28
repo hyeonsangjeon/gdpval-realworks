@@ -140,12 +140,12 @@ def test_the_real_registry_and_approvals_name_eight_astra_runs_and_approve_them(
         Decimal("610"), Decimal("50"), Decimal("60"), Decimal("2.00"))
     assert (retry.solve_budget_usd, retry.admit_while_at_most_usd) == (Decimal("560"), Decimal("500"))
     assert retry.booking_basis == controls.BASIS_ASTRA_LIST_20261216 and retry.catalog is None
-    # Three runs are gpt-6.2-astra's, every other one Sol's.
+    # Four runs are gpt-6.2-astra's, every other one Sol's.
     assert {name for name, run in controls.RUNS.items() if name not in astra and run.model != controls.SOL_MODEL} == {
-        "exp060_a62_head45", "exp061_a62_rest88", "exp062_a62_rest87"}
-    assert len(sol_batch_grading.APPROVALS) == 29
+        "exp060_a62_head45", "exp061_a62_rest88", "exp062_a62_rest87", "exp064_a62_retry"}
+    assert len(sol_batch_grading.APPROVALS) == 30
     # Besides the second-judge repeats of exp048 and exp049 (graded by gpt-6.3-astra, solving nothing),
-    # "astra" appears only in the eight Astra twins and in gpt-6.2-astra's three, each carrying its run's ceiling.
+    # "astra" appears only in the eight Astra twins and in gpt-6.2-astra's four, each carrying its run's ceiling.
     repeats = [approval for approval in sol_batch_grading.APPROVALS
                if "astra" in repr(approval).lower() and approval.solve_seed == sol_batch_grading.SOLVE_SEED_NONE]
     assert repeats == [sol_batch_grading.EXP048_A63_R2, sol_batch_grading.EXP049_A63_R2]
@@ -154,10 +154,11 @@ def test_the_real_registry_and_approvals_name_eight_astra_runs_and_approve_them(
     assert [approval.experiment_id for approval in named] == [
         "exp047_astra_fixed5", "exp048_astra_head20", "exp050_astra_ext25", "exp052_astra_rest88",
         "exp053_astra_rest87", "exp054_astra_audio4", "exp057_astra_notes3", "exp060_a62_head45",
-        "exp056_astra_retry", "exp061_a62_rest88", "exp062_a62_rest87"]
-    twin, other, extension, *completion, sample, rerun, newer, again, _rest88, _rest87 = named
-    # test_astra62_rest175_registration.py holds these two.
+        "exp056_astra_retry", "exp061_a62_rest88", "exp062_a62_rest87", "exp064_a62_retry"]
+    twin, other, extension, *completion, sample, rerun, newer, again, _rest88, _rest87, _retry = named
+    # test_astra62_rest175_registration.py holds the first two, and test_a62_retry_registration.py the third.
     assert (_rest88, _rest87) == (sol_batch_grading.EXP061_A62_REST88, sol_batch_grading.EXP062_A62_REST87)
+    assert _retry is sol_batch_grading.EXP064_A62_RETRY
     assert again is sol_batch_grading.EXP056_ASTRA_RETRY
     assert again.approved is not None and again.approved.startswith("2026-12-21 owner ")
     assert again.ceiling_usd == retry.ceiling_usd

@@ -38,6 +38,8 @@ on 2026-12-27, solves the six tasks of docs/astra-preregistration-amendment-17.m
 once more on gpt-5.6-sol with exp051's setup. exp061_a62_rest88 and
 exp062_a62_rest87, registered on 2026-12-28 and approved 2026-12-27, solve the other
 175 tasks of the 220 on gpt-6.2-astra, exp052's list and exp053's.
+exp064_a62_retry is the one retry round of these 220
+(docs/astra62-preregistration-amendment-3.md).
 For
 an approved run it swaps the executor's runner for
 :class:`SolBatchCodexRunner`, which adds two controls:
@@ -1208,6 +1210,30 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
         grading_reserve_usd=Decimal("230"),
         attempt_reserve_usd=Decimal("48"),
         narrative_allowance_usd=Decimal("2.00"),
+        booking_basis=BASIS_ASTRA62_LIST_20261222,
+        model=ASTRA62_MODEL,
+    ),
+    # The one retry round of gpt-6.2-astra's 220
+    # (docs/astra62-preregistration-amendment-2.md, section 4, and
+    # docs/astra62-preregistration-amendment-3.md): every task that exp060,
+    # exp061 or exp062 lost through Azure or our own setup, once more with
+    # exp062's setup and judge, in the order of those runs. No second round.
+    #
+    # Registered, NOT approved: exp062 is still being solved, so the list may
+    # grow. The ceiling is what exp061 and exp062 leave of the USD 1,500, down
+    # to the next 5 (amendment 3, section 3). install() refuses the solve while
+    # this entry holds no approval. It does not look at sol_batch_grading. The
+    # grade preflight refuses while either side holds none. An approval needs
+    # every money field. The change that makes the list and the ceiling final
+    # sets them on both sides, and test_sol_batch_runs.py holds the two alike. A
+    # task that joins changes task_count and ordered_task_ids_sha256, and
+    # test_a62_retry_registration.py says to what.
+    SolRun(
+        experiment_id="exp064_a62_retry",
+        grading_config_name="exp064_v2_sol_max",
+        task_count=2,
+        ordered_task_ids_sha256="5a69b7276d0abe83b92b5440f02f590f331ba30071b89a2931f4a403ba3816f0",
+        approval=None,
         booking_basis=BASIS_ASTRA62_LIST_20261222,
         model=ASTRA62_MODEL,
     ),
