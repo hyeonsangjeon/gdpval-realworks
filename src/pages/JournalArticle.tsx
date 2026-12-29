@@ -44,9 +44,9 @@ import {
 } from '../notes/resolve'
 
 const lensStyles: Record<JournalLens, string> = {
-  experiment: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
+  experiment: 'text-dash-good border-dash-good/40',
   engineering: 'text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/20',
-  task: 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/20',
+  task: 'text-dash-warn border-dash-warn/40',
   domain: 'text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/20',
 }
 
@@ -573,7 +573,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         {citationsReady && charts && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
           <div className="mb-14 md:mb-16">
             <div className="flex items-center gap-3 mb-4" aria-hidden="true">
-              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">{text.page.inShort}</span>
+              <span className="font-mono text-[10px] text-dash-good">{text.page.inShort}</span>
               <span className="h-px w-10 bg-emerald-500/40" />
             </div>
             <blockquote className="border-l-2 border-emerald-500 pl-4 md:pl-7 py-1 font-journal-serif text-[19px] md:text-[25px] leading-[1.75] md:leading-[1.65] tracking-normal text-pretty break-keep text-dash-heading">
@@ -599,7 +599,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               <section key={sectionIndex} className={isReflective ? 'scroll-mt-24' : undefined}>
                 <div className={isReflective ? 'mb-8 md:mb-10' : 'mb-6 md:mb-8'}>
                   <div className={isReflective ? 'flex items-center gap-3 mb-4' : 'flex items-center gap-3 mb-3'} aria-hidden="true">
-                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-[10px] text-dash-good">
                       {sectionNumber(sectionIndex)}
                     </span>
                     <span className="h-px w-8 bg-dash-border-active" />
@@ -636,7 +636,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   <ul className="mt-7 border-y border-dash-border divide-y divide-dash-border">
                     {section.points.map((point, pointIndex) => (
                       <li key={pointIndex} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-pretty break-keep text-dash-text-secondary">
-                        <span className="font-mono text-[10px] text-emerald-500 pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
+                        <span className="font-mono text-[10px] text-dash-good pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
                         <span><Prose>{point}</Prose></span>
                       </li>
                     ))}

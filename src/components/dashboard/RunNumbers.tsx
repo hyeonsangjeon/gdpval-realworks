@@ -76,7 +76,7 @@ export default function RunNumbers({ experiments, totalTasks }: { experiments: E
             className="absolute right-0 top-0 bottom-0 w-1 rounded-r-xl"
             style={{ backgroundColor: kpi.accentColor, opacity: 0.6 }}
           />
-          <p className="text-xs font-semibold text-dash-text-muted uppercase tracking-wider mb-1 md:mb-2 flex items-center gap-1">
+          <p className="text-xs font-semibold text-dash-text-muted uppercase tracking-wider mb-1 min-h-8 md:mb-2 md:min-h-0 flex items-center gap-1">
             {kpi.label}
             <InfoTooltip content={kpi.tooltip} position={kpi.tooltipDir} />
           </p>

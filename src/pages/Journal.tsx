@@ -24,9 +24,9 @@ import listCharts from '../notes/charts/list'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
 
 const stateMeta: Record<ExperimentGroup['state'], { icon: typeof CheckCircle2; className: string }> = {
-  finding: { icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
-  open: { icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  caution: { icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
+  finding: { icon: CheckCircle2, className: 'text-dash-good' },
+  open: { icon: CircleAlert, className: 'text-dash-warn' },
+  caution: { icon: CircleAlert, className: 'text-dash-bad' },
 }
 
 const kindMeta: Record<TimelineEvent['kind'], { dot: string; text: string }> = {

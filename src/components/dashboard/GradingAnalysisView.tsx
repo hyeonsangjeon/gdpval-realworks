@@ -79,6 +79,8 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       border: '1px solid hsl(var(--dash-border))',
       borderRadius: 8, fontSize: 12, color: 'hsl(var(--dash-text))',
     },
+    itemStyle: { color: 'hsl(var(--dash-text))' },
+    cursor: { fill: 'hsl(var(--dash-card-hover))' },
   }
   const gridStroke = 'hsl(var(--dash-border-subtle))'
   const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
@@ -232,7 +234,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
             <BarChart data={distributionData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 140, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: 12 }} width={isMobile ? 100 : 130} />
+              <YAxis dataKey="name" type="category" tick={tickStyle} tickFormatter={isMobile ? (name: string) => /^exp\d+/.exec(name)?.[0] ?? name.split(' · ')[0] : undefined} width={isMobile ? 86 : 130} />
               <Tooltip {...chartTooltip} />
               <Bar dataKey="perfect" stackId="a" fill={SCORE_COLORS.perfect} name={NEAR_PERFECT_LABEL} />
               <Bar dataKey="partial" stackId="a" fill={SCORE_COLORS.partial} name="Partial" />
@@ -255,7 +257,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
                 innerRadius={55} outerRadius={90}
                 paddingAngle={3}
                 dataKey="value"
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                 labelLine={false}
               >
                 {aggregatePie.map((d, i) => (
@@ -265,6 +267,10 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
               <Tooltip {...chartTooltip} />
             </PieChart>
           </ResponsiveContainer>
+          {/* A phone has no room for the words around the ring. */}
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dash-text-secondary md:hidden">
+            {aggregatePie.map((part) => <li key={part.name} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: part.color }} />{part.name}: {part.value}</li>)}
+          </ul>
         </div>
 
         {/* ─── 3. Grader Disagreement (multi-judge only; hidden when all zero) ─── */}
