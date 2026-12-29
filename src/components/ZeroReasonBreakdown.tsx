@@ -49,7 +49,7 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
     icon: Ban,
     accent: 'text-orange-400',
     bar: 'bg-orange-400',
-    blurb: 'Nothing was left once the task’s own reference files were subtracted from the output.',
+    blurb: 'The run left no file of its own for these tasks. That can have many causes, such as a time limit or a broken connection to the service. The page of the run has the reasons it recorded.',
   },
   unclassified: {
     icon: HelpCircle,

@@ -18,6 +18,7 @@ import { fmtPct } from '../../lib/format'
 import { gradesForAggregate, isHiddenGrade, isOfficialGrade, isSupersededGrade } from '../../lib/officialFilter'
 import { roleLabel, shortPartId } from '../../lib/composedReport'
 import { answerKeyNote, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
+import { scoreRange } from '../../lib/scoreRange'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -301,7 +302,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
         <div className="rounded-xl bg-dash-card border border-dash-border p-4">
           <div className="flex items-center gap-2 mb-4">
             <AlertTriangle className="w-4 h-4 text-orange-400" />
-            <h3 className="text-sm font-semibold text-dash-text">Grading Errors</h3>
+            <h3 className="text-sm font-semibold text-dash-text">Tasks without a score</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {grades.map((g, i) => {
@@ -312,7 +313,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
                   <div className="flex items-center gap-2 mb-1">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: GRADE_EXP_COLORS[i % GRADE_EXP_COLORS.length] }} />
                     <span className="text-xs font-semibold text-dash-text">{g.label}</span>
-                    <span className="text-[10px] text-red-400 font-mono ml-auto">{errorTasks.length} errors</span>
+                    <span className="text-[10px] text-red-400 font-mono ml-auto">{errorTasks.length} task{errorTasks.length === 1 ? '' : 's'}</span>
                   </div>
                   <div className="max-h-[160px] overflow-y-auto space-y-1.5">
                     {errorTasks.slice(0, 10).map((t) => (
@@ -361,6 +362,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 /* ─── GradeOverviewCard ─── */
 function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: GradeResult; color: string; subsetNote?: string; onNavigate: () => void }) {
   const s = grade.summary
+  const range = scoreRange(s)
   const basisNote = scoreBasisNote(grade)
   // exp036's replaced grade (?debug=1) has no score for the marked answer, so the card's words do not fit it.
   const answerKey = isSupersededGrade(grade) ? null : answerKeyNote(grade.experiment_id)
@@ -486,7 +488,12 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
             <p className="text-2xl font-bold text-dash-heading font-mono">
               {s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
             </p>
-            {s.ci_pct && <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end">± {s.ci_pct}% CI <InfoTooltip content={tooltipTexts.grading.ci} position="left" /></p>}
+            {range && (
+              <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end" data-testid="grade-card-range">
+                {range.text}
+                {range.isRange && <InfoTooltip content={tooltipTexts.grading.ci} position="left" />}
+              </p>
+            )}
           </div>
         </div>
 

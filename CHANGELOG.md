@@ -13,6 +13,24 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the dashboard said several things that its records do not say. This is the first of four steps of a new
+  dashboard, and it only corrects them. **No published score changes.**
+  - Judged runs carried the badge "Awaiting judge grades". It now follows the grades: "Judged by an AI" or "Not judged".
+    The first cards said "Best score" for the score a model gave its own answers. They now say so.
+  - The page of a judged run starts with the judge's average, the tasks it was averaged over, the name of the judge, and
+    a link to the score of every task. It says when the judge is the model that did the tasks. The grade's page links
+    back to the run where the run has a page (`run_short_id`).
+  - Retried tasks are counted over all retry rounds. The Execution Errors tab read only the first, and so said
+    "Recovered 100%" for runs that lost up to 20 tasks in the end.
+  - An average of fewer than 20 tasks shows no "±". The help text now gives the formula. It was not a bootstrap.
+  - exp030 and exp031 never scored themselves. The site shows a dash for them, not a red 0.00 (the published reports
+    keep their 0).
+  - Costs: a task that no judge saw reads "Not judged", not "$0.0000", and a task that did run without a recorded cost
+    reads "Not recorded", not "Not run". A total whose priced part is $0 reads "Unpriced".
+  - exp012 ran 25 tasks, and its record counts 185 that needed a file. The page now says that no rate can be read
+    from this. For exp013, exp014, exp025 and exp026 it no longer says that no task required a file.
+  - The help texts no longer say that all runs use one model, that a finished task passed the model's own check, or that
+    a reader should start one of our workflows.
 - 2026-12-29: gpt-6.2-astra worked on 88 of its last 175 tasks with our copy of the answer key closed
   (`exp061_a62_rest88`). It gave 86 answers. They were searched before they are judged, five of them only by the
   model's last message (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`). None is marked: none holds

@@ -1,8 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Github, Eye, EyeOff, BarChart3, TrendingUp, AlertTriangle, Award, Sun, Moon, HelpCircle, BookOpen } from 'lucide-react'
-import ScopeBadge from '../components/ScopeBadge'
+import { Github, BarChart3, TrendingUp, AlertTriangle, Award, Sun, Moon, HelpCircle, BookOpen } from 'lucide-react'
 import LeaderboardView from '../components/dashboard/LeaderboardView'
 import TrendView from '../components/dashboard/TrendView'
 import ErrorAnalysisView from '../components/dashboard/ErrorAnalysisView'
@@ -45,7 +44,6 @@ export default function Dashboard() {
   const { reports, experiments, sectorMatrix, generated, loading, error } = useReports()
   const { isDark, toggle: toggleTheme } = useTheme()
   const [activeTab, setActiveTab] = useState<TabKey>('leaderboard')
-  const [demoMode, setDemoMode] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
 
   // Auto-open AboutModal on first visit
@@ -67,7 +65,7 @@ export default function Dashboard() {
     const scoped = getDashboardDisplayData(
       experiments,
       reports,
-      { debug, demoMode },
+      { debug },
     )
     scoped.experiments.sort((a, b) => {
       const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime()
@@ -75,7 +73,7 @@ export default function Dashboard() {
       return parseDuration(b.duration) - parseDuration(a.duration)
     })
     return scoped
-  }, [experiments, reports, demoMode, debug])
+  }, [experiments, reports, debug])
   const displayExperiments = displayData.experiments
   const displayReports = displayData.reports
 
@@ -136,7 +134,6 @@ export default function Dashboard() {
         <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-3 md:py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 md:gap-4 min-w-0">
             <h1 className="text-base md:text-2xl font-bold text-dash-heading truncate">GDPVal RealWorks</h1>
-            {displayReports.length > 0 && <ScopeBadge scope={displayReports[0].meta.report_scope} />}
           </div>
           <div className="flex items-center gap-1.5 md:gap-3 flex-shrink-0">
             <button
@@ -163,13 +160,6 @@ export default function Dashboard() {
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            <button
-              onClick={() => setDemoMode(!demoMode)}
-              className="inline-flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-sm text-dash-text-secondary transition-colors"
-            >
-              {demoMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              <span className="text-xs hidden sm:inline">{demoMode ? 'Demo' : 'Full'}</span>
-            </button>
             <a
               href="https://github.com/hyeonsangjeon/gdpval-realworks"
               target="_blank"
@@ -194,7 +184,7 @@ export default function Dashboard() {
         >
           {[
             {
-              label: 'Best Self-QA',
+              label: 'Best own score',
               value: bestQA == null ? '—' : bestQA.toFixed(2),
               unit: 'out of 10',
               tooltip: tooltipTexts.kpi.bestQaScore,
@@ -203,7 +193,7 @@ export default function Dashboard() {
               tooltipDir: 'right' as const,
             },
             {
-              label: 'Best Success Rate',
+              label: 'Most tasks finished',
               value: `${bestRate.toFixed(1)}%`,
               unit: `of ${totalTasks} tasks`,
               tooltip: tooltipTexts.kpi.bestSuccessRate,
@@ -223,7 +213,7 @@ export default function Dashboard() {
             {
               label: 'Tasks Evaluated',
               value: displayExperiments.length > 0 ? totalTasks : 0,
-              unit: 'per experiment',
+              unit: 'in a full run',
               tooltip: tooltipTexts.kpi.tasksEvaluated,
               valueColor: 'text-dash-heading',
               accentColor: '#8b5cf6',

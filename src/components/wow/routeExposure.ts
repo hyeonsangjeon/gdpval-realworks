@@ -111,8 +111,7 @@ export function formatRouteShare(share: number | null | undefined): string {
  *     rests on it.
  *
  * The unrouted remainder is never silently dropped. On the official 220-task
- * grade it is 964 items, every one of them an item the judge failed or errored
- * on, so the routed population it is missing from is missing failures
+ * grade it is 964 items, none of them passed, so the routed population it is missing from is missing failures
  * specifically — a share computed over it reads lower than the truth.
  *
  * Neither is the one thing these counts structurally cannot see: a `mixed` item
@@ -175,13 +174,14 @@ export function readRouteExposure(
       'are shares of the rest.'
     if (unrecordedFailing >= unrecorded && unrecorded > 0) {
       caveat +=
-        ' Every one of them is an item the judge failed or errored on, so what ' +
-        'is missing is not a random sample — it is failures.'
+        ' None of them counts as passed: the judge failed it, could not read ' +
+        'it, or never got it because its task has no score. So what is missing ' +
+        'is not a random sample.'
     } else if (unrecordedFailing > 0) {
       caveat +=
-        ` ${unrecordedFailing} of them are items the judge failed or errored ` +
-        'on, so what is missing leans towards failures rather than being a ' +
-        'random sample.'
+        ` ${unrecordedFailing} of them do not count as passed: the judge failed ` +
+        'them, could not read them, or never got them because their task has no ' +
+        'score. So what is missing is not a random sample.'
     }
   }
 

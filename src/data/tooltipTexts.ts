@@ -7,32 +7,35 @@ import {
 
 export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 
+/** Said wherever the judge and the model that did the tasks have one name. */
+export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
+
 export const tooltipTexts = {
   kpi: {
     bestSuccessRate:
-      "Highest task-completion rate based on the LLM's self-QA check during inference. This is the model judging its own deliverable — NOT the same as the LLM-judge grade (rubric-based, run via grade-run.yml). The two are separate signals.",
+      'The largest share of tasks that one run finished. Finishing says that the run left an answer, not that the answer is good: for that see the judged scores on the Grading Analysis tab.',
     experiments:
-      `Total number of experiment runs. Each experiment tests a different prompt strategy or token configuration against the same ${TASK_TOTAL_PLACEHOLDER} tasks.`,
+      `The runs in this list. Most ran all ${TASK_TOTAL_PLACEHOLDER} tasks, a few only some of them. They differ in model, instructions and tools.`,
     tasksEvaluated:
-      'Number of real-world professional tasks per experiment. Covers 9 industry sectors and 44 occupations from the GDPVal Gold Subset.',
+      'Tasks in a full run: real work from 9 industry sectors and 44 occupations (the public GDPval gold set). A few runs did fewer.',
     bestQaScore:
-      'Highest average Self-QA score (0–10): the LLM rates its own output right after generation. Useful for runtime quality signal but does NOT imply rubric correctness — for that see the LLM-judge grade (Grading Analysis tab).',
+      'The highest average that a model gave its own answers, from 0 to 10. It is not a judge\'s score, and the newest runs did not rate themselves. The judged scores are on the Grading Analysis tab.',
   },
   leaderboard: {
     experiment:
       `Unique experiment identifier (e.g., exp003). Click a row to see all ${TASK_TOTAL_PLACEHOLDER} task results.`,
     model:
-      'The LLM model used. Currently all experiments run on the same model for controlled comparison.',
+      'The model that did the tasks. The list holds runs of several models.',
     strategy:
-      'Prompt strategy used for each experiment. Each experiment tests a different approach to task execution — strategies vary in prompting technique, reasoning steps, and token budget. See each row for the specific strategy applied.',
+      'How the run was set up: instructions, reasoning steps, token limits and tools.',
     progress:
-      `Fraction of tasks completed out of ${TASK_TOTAL_PLACEHOLDER} total. Bar color matches the experiment\u2019s assigned color, not completion status.`,
+      'The share of its tasks that the run finished. No run in this list is still going on.',
     successRate:
-      "Percentage of tasks that passed the LLM's self-QA check. Self-assessed (model judging itself) — separate from the LLM-judge grade. Colors: ≥96% green, ≥90% amber, <90% red.",
+      'The share of tasks that finished with an answer. In exp025 and exp026 a task also had to pass the model\'s own check, so their numbers are lower for the same result. It says nothing about how good the answers are. Colors: 96% and more green, 90% and more amber, below 90% red.',
     deltaBest:
-      "Difference from the best experiment's success rate. 0% means this is the top performer.",
+      'Points below the run that finished the most tasks. It does not compare the quality of the answers.',
     qaScore:
-      'Average self-QA score (0–10), model rates its own output. Separate from the LLM-judge grade (see Grading Analysis tab).',
+      'The average score the model gave its own answers, from 0 to 10. A dash means that the run did not rate itself. The judged scores are on the Grading Analysis tab.',
     tasks: 'Completed tasks / total tasks.',
   },
   errors: {
@@ -41,7 +44,7 @@ export const tooltipTexts = {
     retried:
       'Tasks that were re-attempted after an initial failure. Includes both recovered and still-failed tasks.',
     recovered:
-      'Percentage of retried tasks that succeeded on retry. 100% = all retries eventually succeeded.',
+      'Retried tasks that finished in the end, over all retry rounds.',
   },
   grading: {
     perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
@@ -50,7 +53,7 @@ export const tooltipTexts = {
     graderDisagreement:
       'Cases where multiple judges scored the same task differently. Visible only in multi-judge mode (Phase B). High rates may indicate ambiguous rubric criteria.',
     ci:
-      '95% confidence interval for the overall score, calculated via bootstrap sampling.',
+      'How far the average could move with other tasks of this kind (95%): 1.96 × the standard deviation of the task scores ÷ the square root of their number, in points. It does not cover mistakes of the judge. Below 20 tasks no range is shown.',
     judgeVsInference:
       'The model that marks the outputs against the rubric. On some pages it is the same model that produced them: compare the two names.',
   },
@@ -81,8 +84,10 @@ export const tooltipTexts = {
       'Aligned (|Δ|≤10): well-calibrated. Overconfident (Δ<-10): model overestimates its own work. Underconfident (Δ>10): model underestimates.',
   },
   badge: {
-    selfAssessed:
-      "This experiment has no LLM-judge grade yet. Numbers shown come from the model's own self-QA check during inference (a separate signal). Run grade-run.yml to generate rubric-based grades.",
+    judged:
+      'Another program, itself an AI, marked the files of this run against the checklist of each task. The scores and the name of the judge are on its grade page.',
+    notJudged:
+      'No judge has marked the files of this run. A Self-QA score on this page is the one the model gave itself.',
   },
   wow: {
     rubricCoverage:
@@ -104,13 +109,13 @@ export const tooltipTexts = {
 
 export const sectionHintTexts = {
   leaderboard:
-    `Each row is one experiment — same ${TASK_TOTAL_PLACEHOLDER} real-world tasks, different prompt strategies. Numbers here reflect inference-time self-QA. For rubric-based grades, switch to the Grading Analysis tab.`,
+    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, switch to the Grading Analysis tab.`,
   trend:
     'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
   errors:
-    'Runtime failures during task execution. "Recovered" means the task succeeded after automatic retry. AI Failure Insights are LLM-generated analysis of error patterns.',
+    'Tasks that ended without an answer. "Recovered" counts the tasks that finished after a retry. The texts under AI Failure Insights were written by an AI.',
   grading:
-    `LLM-judge (rubric-based, automated). ${SCORE_BANDS_HINT} Grading runs separately from inference via grade-run.yml.`,
+    `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const
 
 export const aboutContent = {
@@ -122,15 +127,15 @@ export const aboutContent = {
     },
     {
       heading: 'How to read the data',
-      body: `Each "experiment" runs the same ${TASK_TOTAL_PLACEHOLDER} tasks with a different configuration (prompt strategy, token budget, etc.). Compare experiments on the Leaderboard tab, track progress in Trends, and investigate failures in Error Analysis.`,
+      body: `Each "experiment" is one run of a model with one set-up. Most ran all ${TASK_TOTAL_PLACEHOLDER} tasks. The Leaderboard tab lists the runs, Execution Errors says why tasks did not finish, and Grading Analysis has the scores an AI judge gave.`,
     },
     {
       heading: 'Key Metrics',
       bullets: [
-        'Success Rate — Did inference complete with a deliverable that passed self-QA?',
-        "Self-QA Score (0-10) — Model's own rating of its output (runtime signal)",
-        'LLM-Judge Grade — Scoring by a rubric, run via grade-run.yml (Grading Analysis tab). The judge is an AI too, and on some pages it is the same model that did the work.',
-        'Note: Self-QA and LLM-judge grade are separate signals — high self-QA does not guarantee high rubric grade.',
+        'Success rate — the share of tasks that finished with an answer. It does not say whether the answer is good.',
+        'Self-QA score (0-10) — the score the model gave its own answer. Newer runs have none.',
+        'Judged score (0-100%) — an AI judge marks the files against the checklist of the task (Grading Analysis tab). On some pages the judge is the same model that did the work.',
+        'A high Self-QA score does not mean a high judged score.',
       ],
     },
   ],

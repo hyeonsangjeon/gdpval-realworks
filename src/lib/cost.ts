@@ -8,7 +8,7 @@
  *                   so nobody knows what it cost. This is NOT $0.
  * - `Unpriced`      a receipt exists but something went unpriced. Any amount
  *                   shown is a floor (`≥`), never a total.
- * - `Not graded`    the work never happened — the task was never graded, or
+ * - `Not judged`    the work never happened — the task was never graded, or
  *                   never run (`Not run`). There is nothing to price.
  * - `$0.0000`       a real, recorded zero. Priced, complete, and free.
  *
@@ -105,7 +105,7 @@ export type CostCellState =
 
 export interface CostCell {
   state: CostCellState
-  /** What to render: an amount, or a state label (`Not recorded`, `Unpriced`, `Not run`, `Not graded`, …). */
+  /** What to render: an amount, or a state label (`Not recorded`, `Unpriced`, `Not run`, `Not judged`, …). */
   text: string
   /** Long-form explanation for `title=`; always carries the estimate note. */
   title: string
@@ -115,11 +115,11 @@ export interface CostCell {
 
 /**
  * `not_run` reads differently per field: grading that never happened is
- * `Not graded`, generation that never happened is `Not run`. Both are the same state.
+ * `Not judged`, generation that never happened is `Not run`. Both are the same state.
  */
 const NEVER_RAN_LABELS: Record<CostField, string> = {
   problem_solving_cost: 'Not run',
-  grading_cost: 'Not graded',
+  grading_cost: 'Not judged',
 }
 
 /**
@@ -338,18 +338,23 @@ function unpricedTitle(reasons: string[]): string {
  * Turn one receipt into a cell.
  *
  * `graded` exists for the grading-cost column: a task in an experiment that
- * was never graded has no receipt, but that is `Not graded`, not `Not recorded`. Pass
- * `false` to say the work never happened; the default assumes it did.
+ * was never judged has no receipt, but that is `Not judged`, not `Not recorded`. Pass
+ * `false` to say the work never happened, `true` to say it did; without it the
+ * receipt is taken at its word.
+ *
+ * A receipt can contradict that, both ways, and then what happened to the task
+ * wins. exp035, exp042 and exp059 hold a complete receipt of $0 for every task
+ * no judge ever saw, and a `not_run` receipt for most tasks they did finish.
  */
 export function costCell(
   receipt: CostReceipt | null | undefined,
   field: CostField,
-  { ran = true }: { ran?: boolean } = {},
+  { ran }: { ran?: boolean } = {},
 ): CostCell {
   const label = COST_FIELD_LABELS[field]
 
   if (!receipt) {
-    if (!ran) {
+    if (ran === false) {
       return {
         state: 'never_ran',
         text: NEVER_RAN_LABELS[field],
@@ -367,7 +372,9 @@ export function costCell(
     }
   }
 
-  if (receipt.status === 'not_run') {
+  const amount = receiptAmount(receipt)
+
+  if ((ran === false && !amount) || (ran === undefined && receipt.status === 'not_run')) {
     return {
       state: 'never_ran',
       text: NEVER_RAN_LABELS[field],
@@ -376,7 +383,14 @@ export function costCell(
     }
   }
 
-  const amount = receiptAmount(receipt)
+  if (receipt.status === 'not_run') {
+    return {
+      state: 'absent',
+      text: 'Not recorded',
+      title: `${label}: the work was done, but no call was recorded for it. This is not $0; the amount is unknown.`,
+      isAmount: false,
+    }
+  }
 
   if (receipt.status === 'complete' && amount !== null) {
     return {
@@ -406,6 +420,16 @@ export function costCell(
     title: `${label}: unpriced. ${unpricedTitle(receipt.missing_reasons)}`,
     isAmount: false,
   }
+}
+
+/** The receipt, or null where it contradicts what happened to the task (see `costCell`). */
+export function believableReceipt(
+  receipt: CostReceipt | null | undefined,
+  ran: boolean,
+): CostReceipt | null {
+  if (!receipt) return null
+  if (ran ? receipt.status === 'not_run' : !receiptAmount(receipt)) return null
+  return receipt
 }
 
 /**
@@ -463,6 +487,10 @@ export function combinedTaskCost(
     }
   }
 
+  if (total === 0) {
+    return { state: 'unpriced', text: 'Unpriced', title: 'Combined: no item has an amount above $0.', isAmount: false }
+  }
+
   return {
     state: 'floor',
     text: `≥ ${formatCostUsd(total)}`,
@@ -485,6 +513,16 @@ export function summaryStatusLabel(status: CostStatus): string {
 }
 
 /**
+ * True when a summary holds no amount worth printing: it is not complete, and
+ * what was priced adds up to 0. exp059's grading summary "measured" 28 rows, all
+ * of them rows no judge ever saw, and so read `≥ $0.0000` with an average of
+ * `$0.0000` for a judging that was paid for. A floor of $0 is true of every run.
+ */
+export function summaryKnowsNothing(summary: CostSummary): boolean {
+  return summary.estimated_cost_usd === null && !summary.known_cost_usd
+}
+
+/**
  * A run total, honestly labelled. `complete` gives a total; anything else
  * gives the floor of what was recorded, marked `≥`. `unit` is what the summary
  * counts: `task`, or `attempt row` on a composed report, whose receipts include
@@ -500,7 +538,7 @@ export function summaryTotalCell(summary: CostSummary, field: CostField, unit = 
       isAmount: true,
     }
   }
-  if (summary.measured_tasks > 0) {
+  if (summary.measured_tasks > 0 && !summaryKnowsNothing(summary)) {
     return {
       state: 'floor',
       text: `≥ ${formatCostUsd(summary.known_cost_usd)}`,
@@ -630,6 +668,14 @@ export function perDeliverableCell(summary: CostSummary): CostCell {
  */
 export function failedTaskCostCell(summary: CostSummary, unit = 'task'): CostCell {
   const failed = summary.failed_task_count
+  if (failed > 0 && summaryKnowsNothing(summary)) {
+    return {
+      state: 'unpriced',
+      text: 'Unpriced',
+      title: `None of the failed ${unit}s (${failed}) has an amount above $0, and the run is not fully priced. The amount is unknown.`,
+      isAmount: false,
+    }
+  }
   const amount = summary.failed_task_cost_usd
   // Absent on reports published before this count existed. There the amount is
   // trustworthy only when the whole run was priced, since a fully priced run

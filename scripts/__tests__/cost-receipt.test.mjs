@@ -486,7 +486,7 @@ test('a run against a model with no published price stays partial, not not_run',
   // "so far it has cost nothing", which leaves the run with nothing measured.
   //
   // Nothing measured is not nothing done. Deciding the run's state from the
-  // amounts sent this past `partial` to `not_run`, which renders as `Not graded`
+  // amounts sent this past `partial` to `not_run`, which renders as `Not judged`
   // beside 17 graded tasks and 1784 calls.
   const unpriced = projectCostReceipt(unmeasured('partial', {
     model_calls: 114,

@@ -7,7 +7,7 @@
  *   $0.0000    a recorded zero. Priced, complete, and free.
  *   `Not recorded`  no receipt. Nobody knows what it cost. NOT zero.
  *   `Unpriced`      a receipt that could not be priced, or only partly priced.
- *   `Not graded`    the work never happened, so there is nothing to price. The
+ *   `Not judged`    the work never happened, so there is nothing to price. The
  *                  solve side spells the same state `Not run`.
  *
  * The first two are one state in the code and two different claims on the
@@ -116,7 +116,7 @@ const flat = (amount) =>
     components: [component('generation', amount)],
   })
 
-function task(taskId, { sector, occupation, status = 'success', cost = null }) {
+function task(taskId, { sector, occupation, status = 'success', cost = null, latencyMs = 42_000 }) {
   return {
     task_id: taskId,
     sector,
@@ -129,7 +129,7 @@ function task(taskId, { sector, occupation, status = 'success', cost = null }) {
     qa_passed: status === 'success',
     qa_issues: [],
     qa_suggestion: '',
-    latency_ms: 42_000,
+    latency_ms: latencyMs,
     instruction: `${taskId} instruction`,
     deliverable_files: status === 'success' ? [`${taskId}.xlsx`] : [],
     ...(cost === null ? {} : { problem_solving_cost: cost }),
@@ -142,7 +142,7 @@ function task(taskId, { sector, occupation, status = 'success', cost = null }) {
  * Rows carry both receipts side by side so the fixture reads like the thing
  * being tested: what a task cost to solve, and what it cost to grade. A row
  * with `graded: false` is left out of the grade payload entirely — that is the
- * difference between `Not graded` and `Not recorded`, and it only exists in this shape.
+ * difference between `Not judged` and `Not recorded`, and it only exists in this shape.
  */
 function scenario(rows, { experimentId, successfulDeliverables }) {
   const succeeded = (row) => (row.status ?? 'success') === 'success'
@@ -174,6 +174,7 @@ function scenario(rows, { experimentId, successfulDeliverables }) {
         sector: row.sector,
         occupation: row.occupation,
         status: row.status ?? 'success',
+        latencyMs: row.latencyMs,
         cost: row.solve,
       }),
     ),
@@ -270,7 +271,7 @@ async function openTask(page, taskId) {
  * Every solving cost priced: a real zero, a failed task that still cost money.
  *
  * The grading half is deliberately not: `t-zero` was graded and the judge
- * recorded nothing, which is the only way to test `Not recorded` against `Not graded`. So
+ * recorded nothing, which is the only way to test `Not recorded` against `Not judged`. So
  * this scenario also carries the contrast between a field whose every row has
  * a receipt and a field with a hole in it.
  */
@@ -312,7 +313,7 @@ const fullyPricedRows = () => [
   },
   // Graded, but the judge recorded no cost: `Not recorded`, not $0.
   { id: 't-zero', sector: 'Health', occupation: 'Nurse', solve: flat(0) },
-  // Never graded at all: `Not graded`.
+  // Never graded at all: `Not judged`.
   { id: 't-cheap', sector: 'Retail', occupation: 'Buyer', solve: flat(0.05), graded: false },
   // Failed work still costs money and still shows up.
   {
@@ -399,6 +400,8 @@ const ranButUnpricedRows = () => [
     sector: 'Health',
     occupation: 'Nurse',
     status: 'error',
+    // A row with a time did run, and then the page trusts the time, not the receipt.
+    latencyMs: null,
     solve: receipt({ status: 'not_run' }),
   },
 ]
@@ -433,14 +436,14 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   assert.equal(zero.state, 'recorded')
   assert.match(zero.title, literal(ESTIMATE_NOTE))
 
-  // Graded with no receipt → `Not recorded`. Never graded → `Not graded`. Different findings.
+  // Graded with no receipt → `Not recorded`. Never graded → `Not judged`. Different findings.
   const zeroGrade = await readCell(tableCell(page, 't-zero', 'grading_cost'))
   assert.equal(zeroGrade.text, 'Not recorded')
   assert.equal(zeroGrade.state, 'absent')
   assert.match(zeroGrade.title, /not \$0/)
 
   const ungraded = await readCell(tableCell(page, 't-cheap', 'grading_cost'))
-  assert.equal(ungraded.text, 'Not graded')
+  assert.equal(ungraded.text, 'Not judged')
   assert.equal(ungraded.state, 'never_ran')
 
   const failed = await readCell(tableCell(page, 't-failed', 'problem_solving_cost'))
@@ -671,7 +674,7 @@ async function assertRanButUnpriced(page, solveSummary) {
   // Nothing was spent on this one, and that is a different sentence. The two
   // sit in the same column of the same table, so a reader who cannot tell them
   // apart cannot tell an unpriced bill from no bill. This is also the only
-  // place a `not_run` receipt reaches the page: everywhere else `Not graded` comes
+  // place a `not_run` receipt reaches the page: everywhere else `Not judged` comes
   // from a missing receipt, which is a different code path.
   const never = await readCell(tableCell(page, 't-never-started', 'problem_solving_cost'))
   assert.equal(never.text, 'Not run')
@@ -725,7 +728,7 @@ async function assertLegacy(page) {
     assert.equal(solve.text, 'Not recorded')
     assert.equal(solve.state, 'absent')
     const grade = await readCell(tableCell(page, taskId, 'grading_cost'))
-    assert.equal(grade.text, 'Not graded')
+    assert.equal(grade.text, 'Not judged')
     assert.equal(grade.state, 'never_ran')
   }
 

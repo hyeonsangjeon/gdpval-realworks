@@ -56,7 +56,7 @@ import {
 import { readGraderConsistency } from '../components/grades/consistencyReading'
 import InfoTooltip from '../components/common/InfoTooltip'
 import AnswerKeyNote, { AnswerKeyMark } from '../components/AnswerKeyNote'
-import { tooltipTexts } from '../data/tooltipTexts'
+import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
 import {
   NEAR_PERFECT_DEF,
   NEAR_PERFECT_LABEL,
@@ -74,6 +74,7 @@ import {
   routeProvenanceNotice,
 } from '../lib/gradeProvenance.js'
 import { formatTrialScore, trialScoreTitle } from '../lib/trialScore.js'
+import { scoreRange } from '../lib/scoreRange'
 
 type TaskFilter =
   | 'all'
@@ -303,6 +304,7 @@ function GradeDetail() {
   }
 
   const s = grade.summary
+  const range = scoreRange(s)
   // A composed card (several published grade files read as one) and a part of
   // one: each says what it is, and links the other.
   const composite = grade.composite
@@ -427,14 +429,9 @@ function GradeDetail() {
             <h1 className="text-2xl md:text-4xl font-bold text-foreground">
               {grade.label}
             </h1>
-            {/* A/B vs Single test badge */}
-            {grade.experiment_type === 'ab' ? (
+            {grade.experiment_type === 'ab' && (
               <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-violet-500/10 text-violet-500 border border-violet-500/20">
                 A/B Test
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/10 text-sky-500 border border-sky-500/20">
-                Single Test
               </span>
             )}
           </div>
@@ -474,8 +471,20 @@ function GradeDetail() {
               ) : (
                 <span className="font-mono text-xs italic text-muted-foreground">— (legacy)</span>
               )}
+              {grade.judge_model && grade.judge_model === grade.inference_model && (
+                <span className="text-xs text-muted-foreground" data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>
+              )}
               <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
             </div>
+            {grade.run_short_id && (
+              <Link
+                to={`/experiments/${grade.run_short_id}`}
+                className="text-primary hover:underline inline-flex items-center gap-1 w-fit"
+                data-testid="grade-to-run"
+              >
+                How the run was made: {grade.run_short_id}
+              </Link>
+            )}
           </div>
           {owner && (
             <div
@@ -501,9 +510,9 @@ function GradeDetail() {
             <OverviewStat
               icon={Target}
               label="Average Score"
-              tooltip="Mean score across all graded tasks (excluding errors), expressed as a percentage."
+              tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers."
               value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
-              sub={s.ci_pct ? `± ${s.ci_pct}%` : undefined}
+              sub={range?.text}
               color="text-blue-500"
               bg="bg-blue-500/10"
             />
@@ -773,7 +782,7 @@ function GradeDetail() {
                 {s.avg_score_pct == null
                   ? <> No headline score is available.</>
                   : <> The average score was <strong>{s.avg_score_pct}%</strong>
-                    {s.ci_pct && <> (±{s.ci_pct}% at 95% confidence)</>}.</>}
+                    {range && <> ({range.text})</>}.</>}
                 {s.inconsistent_grades > 0 && (
                   <> Graders disagreed on <strong className="text-purple-500">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
                 )}
