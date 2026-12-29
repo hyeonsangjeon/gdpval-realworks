@@ -335,8 +335,8 @@ test('exp042 is one leaderboard row served from this build', async () => {
       retried_count: 0, report_scope: 'self_assessed_pre_grading', date: '2026-11-27',
     },
   );
-  // The Trends and Execution Errors tabs read these to label the date as a
-  // range, the duration as a sum, and the retries as another run's.
+  // The list of runs and the Errors page read these to give the date as a
+  // range, the time as a sum, and the retries as another run's.
   assert.deepEqual(row.composed, {
     parts: 4,
     first_date: '2026-11-10',
@@ -360,8 +360,6 @@ test('where one run\'s date, duration and retries would go, a composed row says 
   const lib = await loadTs('src/lib/composedReport.ts');
   const { index } = await indexEntry();
   const [row] = index.cross_experiment.experiments.filter((e) => e.short_id === 'exp042');
-  assert.equal(lib.composedDateLabel(row.composed, row.date), '2026-11-10 – 2026-11-27');
-  assert.equal(lib.composedDurationLabel(row.composed, row.duration), 'Σ 4 runs 2100m 36s');
   const note = lib.crossRunRetryNote(row.composed);
   for (const piece of ['exp041', '10 first-attempt failures', '10/10', '15 → 5']) assert.ok(note.includes(piece), `${piece} not in: ${note}`);
   const labels = lib.composedRunLabels(committedPayload.meta);

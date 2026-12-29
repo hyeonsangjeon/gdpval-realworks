@@ -462,16 +462,13 @@ async function composedEntry(browser, base) {
       assert.ok(debugShown.includes(card.experiment_id), `${card.experiment_id} is missing under ?debug=1`)
     }
 
-    // 5. The Trends and Errors pages: four runs, not one.
-    await page.goto(`${base}/`)
-    await page.getByRole('link', { name: 'Trends', exact: true }).click()
-    // exp042's own rows: another composed entry may stand beside it.
-    const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
-      .locator('[data-testid="trend-composed-duration"]').innerText()
-    assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
-    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
-    assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
-    await assertNoHangul(page, '/?tab=trends')
+    // 5. The Runs and Errors pages: four runs, not one. The old address of the Trends page leads to Runs.
+    await page.goto(`${base}/?tab=trends`)
+    const listed = page.locator('[data-run="exp042"]')
+    assert.equal(await listed.getByTestId('time-of-parts').innerText(), '4 runs added up')
+    assert.ok((await listed.innerText()).includes('35 h 1 min'), 'the 2100 minutes and 36 seconds of the four runs')
+    assert.equal((await listed.getByTestId('tried-again').innerText()).trim(), 'exp041 tried 10 failed tasks again: 10 of 10 finished.')
+    await assertNoHangul(page, '/?tab=runs')
     await page.getByRole('link', { name: 'Errors', exact: true }).click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)

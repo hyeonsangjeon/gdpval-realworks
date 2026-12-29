@@ -184,7 +184,7 @@ export function composedRunLabels(
   }
 }
 
-/** The slice of a leaderboard row's `composed` block the labels below read. */
+/** The slice of a report row's `composed` block that the note below reads. */
 export interface ComposedRowLike {
   parts: number
   first_date: string | null
@@ -194,18 +194,6 @@ export interface ComposedRowLike {
   retry_recovered: number | null
   first_attempt_error_count: number | null
   error_count: number | null
-}
-
-/** A composed row's date as the range of its parts' dates. */
-export function composedDateLabel(row: ComposedRowLike, fallback: string): string {
-  const { first_date: first, last_date: last } = row
-  if (!first || !last) return fallback
-  return first === last ? first : `${first} – ${last}`
-}
-
-/** A composed row's duration, labelled as a sum over its runs. */
-export function composedDurationLabel(row: ComposedRowLike, duration: string): string {
-  return `Σ ${row.parts} runs ${duration}`
 }
 
 /**

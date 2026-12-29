@@ -116,7 +116,7 @@ async function main() {
     await drawing.getByRole('status').filter({ hasText: /^\d+ tasks?\. .+ points higher$/ }).waitFor({ state: 'attached' })
 
     // 4. Every page has an address, and the browser's way back works.
-    for (const [name, search, seen] of [['Runs', '?tab=runs', 'Each row is one run'], ['Errors', '?tab=errors', 'Tasks that ended without an answer'], ['Trends', '?tab=trends', 'Track how'], ['Grading', '?tab=grading', 'An AI judge marks']]) {
+    for (const [name, search, seen] of [['Runs', '?tab=runs', 'Each row is one run'], ['Errors', '?tab=errors', 'Tasks that ended without an answer'], ['Grading', '?tab=grading', 'An AI judge marks']]) {
       const link = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name, exact: true })
       await link.click()
       await page.getByText(seen).first().waitFor()
@@ -124,9 +124,9 @@ async function main() {
       assert.equal(await link.getAttribute('aria-current'), 'page')
     }
     await page.goBack()
-    await page.getByText('Track how').first().waitFor()
+    await page.getByText('Tasks that ended without an answer').first().waitFor()
     const hidden = await open({}, '/?tab=runs&debug=1')
-    for (const id of ['', 'runs', 'trends', 'errors', 'grading']) await hidden.locator(`nav a[href$="?${id && `tab=${id}&`}debug=1"]`).waitFor()
+    for (const id of ['', 'runs', 'errors', 'grading']) await hidden.locator(`nav a[href$="?${id && `tab=${id}&`}debug=1"]`).waitFor()
     await hidden.context().close()
     await page.getByRole('link', { name: 'Results', exact: true }).click()
     await ready(page)

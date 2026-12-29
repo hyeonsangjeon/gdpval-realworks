@@ -11,33 +11,6 @@ export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 
 export const tooltipTexts = {
-  kpi: {
-    bestSuccessRate:
-      'The largest share of tasks that one run finished. Finishing says that the run left an answer, not that the answer is good: for that see the judged scores on the Results and Grading pages.',
-    experiments:
-      `The runs in this list. Most ran all ${TASK_TOTAL_PLACEHOLDER} tasks, a few only some of them. They differ in model, instructions and tools.`,
-    tasksEvaluated:
-      'Tasks in a full run: real work from 9 industry sectors and 44 occupations (the public GDPval gold set). A few runs did fewer.',
-    bestQaScore:
-      'The highest average that a model gave its own answers, from 0 to 10. It is not a judge\'s score, and the newest runs did not rate themselves. The judged scores are on the Results and Grading pages.',
-  },
-  leaderboard: {
-    experiment:
-      'The name of the run, such as exp003. Click a row to see the result of every task.',
-    model:
-      'The model that did the tasks. The list holds runs of several models.',
-    strategy:
-      'How the run was set up: instructions, reasoning steps, token limits and tools.',
-    progress:
-      'The success rate as a bar. No run in this list is still going on.',
-    successRate:
-      'The share of tasks that finished with an answer. In exp025 and exp026 an answer counts only if it also passed the model\'s own check. By the rule of the other runs their share would be higher. It says nothing about how good the answers are. Colors: 96% and more green, 90% and more amber, below 90% red.',
-    deltaBest:
-      'Points below the run that finished the most tasks. It does not compare the quality of the answers.',
-    qaScore:
-      'The average score the model gave its own answers, from 0 to 10. A dash means that the run did not rate itself. The judged scores are on the Results and Grading pages.',
-    tasks: 'Completed tasks / total tasks.',
-  },
   errors: {
     errors:
       'Tasks that ended without an answer: the code failed, time ran out, the service broke off or refused, or a content filter stopped the model.',
@@ -104,10 +77,6 @@ export const tooltipTexts = {
 } as const
 
 export const sectionHintTexts = {
-  leaderboard:
-    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. A few rows put several runs of one model together, and their pages say so. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, go to Results or Grading.`,
-  trend:
-    'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
   errors:
     'This tab shows the tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
   grading:
@@ -125,8 +94,8 @@ export const aboutContent = {
       heading: 'The pages',
       bullets: [
         'Results: the runs over all tasks that an AI judge has scored, side by side.',
-        'Runs: the runs over all tasks and a few small ones, and how many tasks each finished. A few rows put several runs together.',
-        'Trends and Errors: how the runs went over time, and why tasks did not finish.',
+        'Runs: every run in one list, the full ones and the small tests, with what was different about each. Above the list: how many tasks they finished and how they were scored, by date.',
+        'Errors: why tasks did not finish.',
         'Grading: the judged scores, also of small runs.',
         'Notes: what we learned, written to be read.',
       ],

@@ -110,7 +110,7 @@ test('both themes name the same colours, and paper always gets the light ones', 
   assert.match(css, /@media screen \{\s+\.dark \{/)
 })
 
-const MODELS = ['gpt-5-2-chat', 'gpt-5-4', 'gpt-5-6-sol', 'gpt-6-astra', 'gpt-6-2-astra']
+const MODELS = ['gpt-5-2-chat', 'gpt-5-4', 'gpt-5-4-mini', 'gpt-5-6-sol', 'gpt-6-astra', 'gpt-6-2-astra']
 
 test('every model has a colour of its own, seen on every page colour and told apart by every reader', () => {
   for (const [name, colours] of Object.entries(THEMES)) for (const [index, one] of MODELS.entries()) {

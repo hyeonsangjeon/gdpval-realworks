@@ -55,6 +55,7 @@
      */
     --model-gpt-5-2-chat: #8e7f67;
     --model-gpt-5-4: #8e2c72;
+    --model-gpt-5-4-mini: #8952da;
     --model-gpt-5-6-sol: #de5d00;
     --model-gpt-6-astra: #1f52a3;
     --model-gpt-6-2-astra: #258dbe;
@@ -177,6 +178,7 @@
        */
       --model-gpt-5-2-chat: #dec295;
       --model-gpt-5-4: #cb77ad;
+      --model-gpt-5-4-mini: #964de0;
       --model-gpt-5-6-sol: #d87024;
       --model-gpt-6-astra: #6694e5;
       --model-gpt-6-2-astra: #83caee;

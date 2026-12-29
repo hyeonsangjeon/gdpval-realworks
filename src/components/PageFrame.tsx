@@ -7,13 +7,12 @@ import { OFFICIAL_TASK_COUNT } from '../lib/officialFilter'
 import { resolveBuildProvenance } from '../lib/buildProvenance'
 import { fmtUtcTimestamp } from '../lib/format'
 
-export type TabKey = 'results' | 'runs' | 'trends' | 'errors' | 'grading'
+export type TabKey = 'results' | 'runs' | 'errors' | 'grading'
 
 /** Every tab has an address: `/` is the results, `/?tab=runs` the list of runs. */
 export const TABS: { id: TabKey; label: string }[] = [
   { id: 'results', label: 'Results' },
   { id: 'runs', label: 'Runs' },
-  { id: 'trends', label: 'Trends' },
   { id: 'errors', label: 'Errors' },
   { id: 'grading', label: 'Grading' },
 ]
