@@ -63,14 +63,14 @@ export function readHighMagnitudeRate(
     // Not `0.0%`. Nothing was counted, so there is nothing for the rate to be
     // a rate of, and a zero here is the same glyph a total failure would print.
     return {
-      value: 'not recorded',
-      denominator: `No item in this run scored |max| ≥ ${HIGH_MAGNITUDE_MIN_ABS_SCORE}.`,
+      value: 'no share',
+      denominator: `The judge marked no line worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more.`,
     }
   }
   if (!hasRate) {
     return {
       value: 'not recorded',
-      denominator: 'This run did not publish the rate.',
+      denominator: 'This run did not publish the share.',
     }
   }
 
@@ -79,19 +79,18 @@ export function readHighMagnitudeRate(
     return {
       value: pct,
       denominator:
-        'Denominator not recorded by this run, so this cannot be told apart ' +
-        'from a rate counted over a handful of items.',
+        'The number of lines is not recorded by this run, so this may be the share of ' +
+        'only a few lines.',
     }
   }
   const reading: HighMagnitudeReading = {
     value: pct,
-    denominator: `Over ${counted} item(s) scoring |max| ≥ ${HIGH_MAGNITUDE_MIN_ABS_SCORE}.`,
+    denominator: `Of ${counted.toLocaleString('en-US')} ${counted === 1 ? 'line' : 'lines'} worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more.`,
   }
   if (counted < MIN_READABLE_HIGH_MAGNITUDE_ITEMS) {
     reading.caveat =
-      `${counted} item(s) is under the ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} ` +
-      'this rate needs before it reads as one — a single item moves it ' +
-      'further than the whole distance from 0.95 to a clean sweep.'
+      `Fewer than ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} lines are too few for a share: ` +
+      'one line more or less moves it by more than 5 percentage points.'
   }
   return reading
 }

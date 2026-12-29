@@ -52,14 +52,14 @@ export default function TwoModels({ results: { runs, tasks, pair } }: { results:
       title="The same task, two models"
       lead={`One dot for each of the ${pair.tasks} tasks with a score for both.`}
       note={<>{crosses.length > 0 && `Crosses: ${plural(crosses.length, 'answer')} of ${across} that ${crosses.length === 1 ? 'holds' : 'hold'} content of the answer key, so do not compare them. `}{both.some(({ unknown }) => unknown) && 'Dashed ring: a task whose answers we do not open, so we never searched them for the key.'}</>}
-      table={{ head: ['Task', across, up, 'Difference'], rows: both.map(({ task, x, y }) => [`${task.job} (${task.id})`, x.toFixed(1), y.toFixed(1), points(y - x)]) }}
+      table={{ head: ['Task', across, up, 'Difference'], rows: both.map(({ task, x, y, marked, unknown }) => [`${task.job} (${task.id})${marked ? `. ${across}'s answer holds content of the answer key` : unknown ? '. Never searched for the answer key' : ''}`, x.toFixed(1), y.toFixed(1), marked ? 'do not compare' : points(y - x)]) }}
     >
       <ul className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-dash-text-secondary">
         <li className="flex items-center gap-1.5"><Chip colour={modelColour(up)} />{up} more than 5 points higher: {count('other')}</li>
         <li className="flex items-center gap-1.5"><Chip colour={modelColour(across)} />{across} more than 5 points higher: {count('one')}</li>
         <li className="flex items-center gap-1.5"><Chip colour="hsl(var(--dash-text-muted))" />within 5 points: {count('same')}</li>
       </ul>
-      <Plot layout={layout} alt={`The scores of ${listed([across, up])} on the same ${pair.tasks} tasks. ${up} is higher on ${pair.higher}, ${across} on ${pair.lower}. Most dots lie close to the line where both are the same.`} keys={`${up} against ${across}. Use the arrow keys to go from task to task.`} />
+      <Plot layout={layout} alt={`The scores of ${listed([across, up])} on the same ${pair.tasks} tasks. ${up} is more than 5 points higher on ${count('other')}, ${across} on ${count('one')}, and ${count('same')} lie within 5 points.${crosses.length ? ` The ${plural(crosses.length, 'crossed answer')} ${crosses.length === 1 ? 'is' : 'are'} not counted.` : ''}`} keys={`${up} against ${across}. Use the arrow keys to go from task to task.`} />
     </ResultCard>
   )
 }

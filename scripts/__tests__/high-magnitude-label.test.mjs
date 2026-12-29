@@ -242,9 +242,9 @@ test('a run that counted nothing is not reported as a 0% pass rate', async () =>
   // 364 rows inside the `_shards/` payloads, which are published nowhere and
   // record no denominator at all, so none of them is in *this* state.)
   const reading = readHighMagnitudeRate(0.0, 0);
-  assert.equal(reading.value, 'not recorded');
+  assert.equal(reading.value, 'no share');
   assert.ok(!reading.value.includes('%'), 'a percentage was printed for an empty denominator');
-  assert.match(reading.denominator, /No item in this run scored/);
+  assert.match(reading.denominator, /marked no line worth/);
 });
 
 test('a run that published no rate at all says so', async () => {
@@ -273,7 +273,7 @@ test('a denominator too thin to read carries the warning, and a full one does no
 
   const thin = readHighMagnitudeRate(0.5714, 35 - (35 - 1)); // 1 item
   assert.equal(thin.value, '57.1%');
-  assert.match(thin.denominator, /Over 1 item\(s\)/);
+  assert.match(thin.denominator, /Of 1 line worth/);
   assert.ok(thin.caveat, 'a single-item rate was published with no warning');
 
   const edge = readHighMagnitudeRate(0.95, MIN_READABLE_HIGH_MAGNITUDE_ITEMS - 1);
@@ -282,7 +282,7 @@ test('a denominator too thin to read carries the warning, and a full one does no
   // Stage 1's real denominator: 35 items, above the floor.
   const readable = readHighMagnitudeRate(0.5714, 35);
   assert.equal(readable.value, '57.1%');
-  assert.match(readable.denominator, /Over 35 item\(s\)/);
+  assert.match(readable.denominator, /Of 35 lines worth/);
   assert.equal(readable.caveat, undefined, '35 items was warned about anyway');
 });
 

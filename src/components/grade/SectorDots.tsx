@@ -5,7 +5,8 @@ import ResultCard from '../results/ResultCard'
 import { plural } from '../results/readResults'
 import { chanceGap, sectorsOf, type Row } from './readGrade'
 
-const ROW = 27
+/** The first row stands below the head of the last column. */
+const [HEAD, ROW] = [24, 27]
 
 /** The average of the run in each kind of work, with the other run on the same tasks beside it. */
 export default function SectorDots({ rows, model, colour, beside }: { rows: readonly Row[]; model: string; colour: string; beside: { model: string; colour: string } | null }) {
@@ -15,8 +16,8 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
     const [left, right] = [names + 6, width - 74]
     const from = Math.min(60, Math.floor((Math.min(...sectors.flatMap(({ own, other }) => [own, other ?? 100])) - 2) / 10) * 10)
     const x = (value: number) => left + ((value - from) / (100 - from)) * (right - left)
-    const y = (index: number) => 10 + index * ROW + ROW / 2
-    const floor = 10 + sectors.length * ROW
+    const y = (index: number) => HEAD + index * ROW + ROW / 2
+    const floor = HEAD + sectors.length * ROW
     return {
       height: floor + 22,
       marks: sectors.flatMap(({ name, own, other, tasks }, row) => [
@@ -25,9 +26,10 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
       ]),
       draw: () => (
         <>
+          <text x={width - 4} y={14} textAnchor="end" className="fill-dash-text-muted text-[12px]">tasks</text>
           {Array.from({ length: (100 - from) / 10 + 1 }, (_, index) => from + index * 10).map((tick) => (
             <g key={tick}>
-              <line x1={x(tick)} x2={x(tick)} y1={6} y2={floor} className="stroke-dash-border-subtle" />
+              <line x1={x(tick)} x2={x(tick)} y1={HEAD - 4} y2={floor} className="stroke-dash-border-subtle" />
               {(right - left > 230 || (tick - from) % 20 === 0) && <text x={x(tick)} y={floor + 16} textAnchor="middle" className="fill-dash-text-muted text-[12px]">{tick}</text>}
             </g>
           ))}
@@ -52,8 +54,8 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
   return (
     <ResultCard
       title="In which kinds of work?"
-      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${all > tasks + 10 ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
-      note={`The last number is the tasks: ${Math.min(...counts)} to ${Math.max(...counts)} in a sector.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two sectors can lie'} about ${Math.round(gap)} points apart${beside ? ' in a sector' : ''} by chance alone.`}`}
+      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${all > tasks ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
+      note={`A sector has ${Math.min(...counts)} to ${Math.max(...counts)} tasks here.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two sectors can lie'} about ${Math.round(gap)} points apart${beside ? ' in a sector' : ''} by chance alone.`}`}
       table={{ head: ['Sector', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
     >
       {beside && (

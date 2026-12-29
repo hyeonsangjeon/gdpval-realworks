@@ -135,12 +135,11 @@ export function readRouteExposure(
       value: 'not recorded',
       denominator:
         unrecorded > 0
-          ? `None of this run's ${unrecorded} rubric item(s) recorded which ` +
-            'sub-judge decided it, so which routes it used cannot be told from ' +
-            'the payload. That is not the same as having used none.'
-          : 'This run did not record which sub-judge decided each rubric item, ' +
-            'so which routes it used cannot be told from the payload. That is ' +
-            'not the same as having used none.',
+          ? `This run has ${unrecorded.toLocaleString('en-US')} ${unrecorded === 1 ? 'line' : 'lines'} and recorded for none ` +
+            'of them how it was read. That is not the same as having used no ' +
+            'listening model.'
+          : 'This run did not record how its lines were read. That is not the ' +
+            'same as having used no listening model.',
       rows: [],
     }
   }
@@ -193,9 +192,9 @@ export function readRouteExposure(
     : 0
   if (audioInMixed > 0) {
     const sentence =
-      `${audioInMixed} item(s) routed \`mixed\` were part-decided by an audio ` +
-      'child, which the audio row does not count — so the audio share reads ' +
-      'lower here than the work it actually did.'
+      `${audioInMixed} ${audioInMixed === 1 ? 'line was' : 'lines were'} decided in part by the listening model and stand under ` +
+      'the lines read in several ways, so its real share is larger than the ' +
+      'one shown.'
     caveat = caveat ? `${caveat} ${sentence}` : sentence
   }
 
@@ -208,9 +207,9 @@ export function readRouteExposure(
       value: audioInMixed > 0 ? 'none directly' : 'none',
       denominator:
         unrecorded > 0
-          ? 'No rubric item whose route was recorded went to the audio ' +
-            'sub-judge. Items that recorded no route are not covered by that.'
-          : 'No rubric item in this run went to the audio sub-judge.',
+          ? 'No line with a record went to the listening model. The lines ' +
+            'without a record are not covered by that.'
+          : 'No line in this run went to the listening model.',
       ...(caveat ? { caveat } : {}),
       rows,
     }
@@ -219,13 +218,11 @@ export function readRouteExposure(
   const audioScored = count(scoredItems, AUDIO_ROUTE)
   const audioTasks = count(tasks, AUDIO_ROUTE)
   const value = maxTotal > 0 ? sharePct(count(scoredMax, AUDIO_ROUTE), maxTotal) : 'no share'
+  const byEar = `${audioScored} ${audioScored === 1 ? 'line' : 'lines'} on ${audioTasks} ${audioTasks === 1 ? 'task' : 'tasks'}`
   const denominator =
     maxTotal > 0
-      ? `of this run's scored rubric weight was decided by the audio ` +
-        `sub-judge — ${audioScored} scored item(s) across ${audioTasks} task(s).`
-      : `${audioScored} scored item(s) across ${audioTasks} task(s) went to the ` +
-        'audio sub-judge, but this run carries no positive rubric weight to ' +
-        'take a share of.'
+      ? `of the points of all scored lines were decided by the listening model: ${byEar}.`
+      : `${byEar} went to the listening model, but this run has no points to take a share of.`
 
   return {
     state: 'measured',

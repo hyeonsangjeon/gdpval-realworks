@@ -98,7 +98,7 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
               alert={err.alert}
               tooltip={
                 err.caveat
-                  ? `${tooltipTexts.health.judgeErrorRate} — ${err.caveat}`
+                  ? `${tooltipTexts.health.judgeErrorRate} ${err.caveat}`
                   : tooltipTexts.health.judgeErrorRate
               }
             />
@@ -107,19 +107,19 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
               value={judge.fraction === null ? '—' : fmtPct(judge.fraction)}
               tooltip={
                 judge.caveat
-                  ? `${tooltipTexts.health.judgePassRate} — ${judge.caveat}`
+                  ? `${tooltipTexts.health.judgePassRate} ${judge.caveat}`
                   : tooltipTexts.health.judgePassRate
               }
             />
-            <NeutralPill
+            {precheck.fraction !== null && <NeutralPill
               label="by a fixed check"
-              value={precheck.fraction === null ? '—' : fmtPct(precheck.fraction)}
+              value={fmtPct(precheck.fraction)}
               tooltip={
                 precheck.caveat
-                  ? `${tooltipTexts.health.precheckPassRate} — ${precheck.caveat}`
+                  ? `${tooltipTexts.health.precheckPassRate} ${precheck.caveat}`
                   : tooltipTexts.health.precheckPassRate
               }
-            />
+            />}
             <NeutralPill
               label="Calls to the judge"
               value={cost?.total_judge_calls != null ? cost.total_judge_calls.toLocaleString('en-US') : '—'}

@@ -155,12 +155,13 @@ export const gapOf = (row: Row) => (row.other === null ? null : (row.score as nu
 export interface Choice { sort: Sort; down: boolean; sector: string; band: Band; words: string }
 
 /** The rows a reader asked for, in the order they asked for. A row without the value that it is sorted by always comes last. */
-export function arrange<T extends Row>(rows: readonly T[], { sort, down, sector, band, words }: Choice): T[] {
-  const asked = words.trim().toLowerCase().split(/\s+/).filter(Boolean)
+export function arrange<T extends Row & { task?: { part?: string } }>(rows: readonly T[], { sort, down, sector, band, words }: Choice): T[] {
+  // A row holds the first 8 characters of its id: a whole id that somebody pastes is cut to them.
+  const asked = words.trim().toLowerCase().split(/\s+/).filter(Boolean).map((word) => (/^[0-9a-f]{8}-/.test(word) ? word.slice(0, 8) : word))
   const value = (row: T) => (sort === 'gap' ? gapOf(row) : row[sort])
   return rows
     .filter((row) => (!sector || row.sector === sector) && (band === 'all' || bandOf(row) === band))
-    .filter((row) => { const text = `${row.job ?? ''} ${row.sector ?? ''} ${row.id} ${row.why ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
+    .filter((row) => { const text = `${row.job ?? ''} ${row.sector ?? ''} ${row.id} ${row.why ?? ''} ${row.task?.part ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
     .sort((a, b) => {
       const [one, two] = [value(a), value(b)]
       if (one === null || two === null) return one === two ? a.id.localeCompare(b.id, 'en') : one === null ? 1 : -1

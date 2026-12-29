@@ -10,7 +10,7 @@ const [TOP, FLOOR, HEIGHT] = [20, 316, 356]
 /** What the record of a comparison says about its gap, by the two runs. A new pair says only what its numbers say. */
 const RECORDS: Record<string, { said: string; href: string }> = {
   'exp042 exp059': {
-    said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web, and an earlier test on 42 tasks went the other way. We had set no threshold beforehand, so this decides nothing.',
+    said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web. As far as our records show, neither model could reach it, so web access is very likely not the difference. An earlier test on 42 tasks went the other way. We had set no threshold beforehand, so this decides nothing.',
     href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra220_readout_20261224.md',
   },
 }

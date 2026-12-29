@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ComposedReading from '../ComposedReading'
@@ -12,7 +12,7 @@ import {
   StructureVsReasoning,
 } from '../wow'
 import LineWorth from './LineWorth'
-import { overJudged } from '../wow/overJudged'
+import { overJudged, routesOverJudged } from '../wow/overJudged'
 import type { CompositeGrade, GradeResult } from '../../hooks/useGrades'
 import { useReports } from '../../hooks/useReports'
 import { REPO_BLOB_MAIN, roleLabel, shortPartId } from '../../lib/composedReport'
@@ -22,23 +22,25 @@ import type { GradeSummaryV1 } from '../../types/grade'
 export default function HowJudged({ grade }: { grade: GradeResult }) {
   const consistency = useMemo(() => readGraderConsistency(grade.tasks), [grade])
   const lift = grade.summary.score_exclusion_lift
+  const [opened, setOpened] = useState(false)
   const items = useMemo(() => {
     const summary = grade.schema_version != null && grade.summary_v1 ? grade.summary_v1 : null
-    return summary?.wow ? { ...summary, wow: overJudged(summary.wow, grade.tasks_v1 ?? []) } : summary
+    const tasks = grade.tasks_v1 ?? []
+    return summary?.wow ? { ...summary, wow: overJudged(summary.wow, tasks), route_composition: routesOverJudged(summary.route_composition, tasks) } : summary
   }, [grade])
   return (
     <div className="space-y-5">
-      {lift && <Fold title="What the judge could not read" more={`${lift.excluded_items} ${lift.excluded_items === 1 ? 'line' : 'lines'} of the checklists, ${Math.abs(lift.lift_pct).toFixed(2)} points`}><Unread grade={grade} /></Fold>}
+      {lift && <Fold title="Lines that the judge could not mark" more={`${lift.excluded_items} ${lift.excluded_items === 1 ? 'line' : 'lines'} of the checklists, ${Math.abs(lift.lift_pct).toFixed(2)} points`}><Unread grade={grade} /></Fold>}
       {grade.composite && (
-        <Fold title="How this result was put together" more={`${grade.composite.parts.length} gradings`} open="grade-composition">
-          <CompositeGradePanel composite={grade.composite} experimentId={grade.experiment_id} />
+        <Fold title="How this result was put together" more={`${grade.composite.parts.length} gradings`} open="grade-composition" onOpen={() => setOpened(true)}>
+          <CompositeGradePanel composite={grade.composite} experimentId={grade.experiment_id} opened={opened} />
         </Fold>
       )}
       {items && (
-        <Fold title="How the judge worked" more="calls, kinds of checklist lines, tools">
+        <Fold title="How the judge worked" more="calls, lines met by sector and by points, how the lines were read">
           <div className="space-y-6">
             <HealthStrip summaryV1={items} />
-            <WowSection summary={items} />
+            <WowSection summary={items} read={items.wow !== grade.summary_v1?.wow} />
           </div>
         </Fold>
       )}
@@ -54,9 +56,9 @@ export default function HowJudged({ grade }: { grade: GradeResult }) {
   )
 }
 
-function Fold({ title, more, open, children }: { title: string; more: string; open?: string; children: ReactNode }) {
+function Fold({ title, more, open, onOpen, children }: { title: string; more: string; open?: string; onOpen?: () => void; children: ReactNode }) {
   return (
-    <details data-fold={open} className="rounded-md border border-dash-border bg-dash-card px-4 py-3 md:px-6">
+    <details data-fold={open} onToggle={(event) => { if (event.currentTarget.open) onOpen?.() }} className="rounded-md border border-dash-border bg-dash-card px-4 py-3 md:px-6">
       <summary className="cursor-pointer rounded-sm"><h2 className="inline font-serif text-[19px]/[1.3] font-semibold text-dash-heading">{title}</h2> <span className="ml-1 text-sm text-dash-text-muted">{more}</span></summary>
       <div className="mt-4 pb-2">{children}</div>
     </details>
@@ -82,9 +84,9 @@ function Unread({ grade }: { grade: GradeResult }) {
   const most = lift.avg_score_pct_from_rows + grade.tasks.reduce((sum, { score_exclusion: gone }) => sum + (gone ? Math.min(100, gone.pct_full_denominator + (100 * gone.excluded_max) / (gone.read_max + gone.excluded_max)) - gone.pct_published : 0), 0) / lift.tasks_counted
   return (
     <p className="max-w-[880px] text-sm leading-relaxed text-dash-text">
-      <strong className="text-dash-heading">The average leaves out the lines that the judge could not read.</strong>{' '}
-      {one ? 'This is 1 line' : `These are ${lift.excluded_items} lines`} on {lift.tasks_affected} of the {lift.tasks_counted} scored tasks, worth {lift.excluded_max} {lift.excluded_max === 1 ? 'point' : 'points'}.
-      Without {one ? 'it' : 'them'} the average of the tasks is {lift.avg_score_pct_from_rows.toFixed(2)}. If {one ? 'the line had not been met' : 'none of these lines had been met'}, it would be {lift.avg_score_pct_full_denominator.toFixed(2)}. If {one ? 'it' : 'all'} had been met, it would be {most.toFixed(2)}.
+      <strong className="text-dash-heading">The average leaves out the lines that the judge could not mark.</strong>{' '}
+      {one ? '1 such line changes' : `${lift.excluded_items} such lines change`} the score of {lift.tasks_affected} of the {lift.tasks_counted} scored tasks. {one ? 'It' : 'They'} could have earned {lift.excluded_max} {lift.excluded_max === 1 ? 'point' : 'points'}.
+      Without {one ? 'it' : 'them'} the average of the tasks is {lift.avg_score_pct_from_rows.toFixed(2)}. If {one ? 'it' : 'they'} had earned nothing, the average would be {lift.avg_score_pct_full_denominator.toFixed(2)}, and with all {one ? 'its' : 'their'} points {most.toFixed(2)}.
       {headline !== null && ` None of the three is the average at the top: this grading published an average ${Math.abs(headline).toFixed(2)} points ${headline < 0 ? 'below' : 'above'} the average of its own tasks. That is a separate problem, so the two gaps must not be added.`}
     </p>
   )
@@ -95,10 +97,10 @@ function Unread({ grade }: { grade: GradeResult }) {
  * files, not a new grading: every figure is recomputed in the aggregator from
  * the parts' rows, and the item-level diagnostics stay on each part's card.
  */
-function CompositeGradePanel({ composite, experimentId }: { composite: CompositeGrade; experimentId: string }) {
-  // The reading notes are the composed report's. Asked for here, so no other grade fetches the reports index and
-  // nothing but this panel renders again when it arrives.
-  const { reports } = useReports()
+function CompositeGradePanel({ composite, experimentId, opened }: { composite: CompositeGrade; experimentId: string; opened: boolean }) {
+  // The reading notes are the composed report's. Asked for here, and only once the fold is opened, so no other grade
+  // fetches the reports index and nothing but this panel renders again when it arrives.
+  const { reports } = useReports(opened)
   const report = reports.find((r) => r.meta.experiment_id === experimentId)
   const fa = composite.first_attempt
   const wr = composite.with_retry
@@ -116,6 +118,9 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
           />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[13px] text-dash-text-secondary">{['Grading', 'Attempt', 'Average', 'Results used here', 'Its answers'].map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border-active py-1.5 pr-3 font-semibold ${index === 1 || index === 3 ? 'hidden sm:table-cell' : ''}`}>{name}</th>)}</tr>
+              </thead>
               <tbody>
                 {composite.parts.map((p) => (
                   <tr key={p.grade_id} className="border-b border-dash-border-subtle last:border-0">
@@ -124,11 +129,11 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
                         {p.experiment_id}
                       </Link>
                     </td>
-                    <td className="py-1.5 pr-3 text-dash-text-secondary">{roleLabel(p.role)}</td>
-                    <td className="py-1.5 pr-3 font-mono text-xs">
-                      {p.avg_score_pct == null ? '—' : `${p.avg_score_pct}%`} ({p.graded_tasks}/{p.total_tasks})
+                    <td className="hidden py-1.5 pr-3 text-dash-text-secondary sm:table-cell">{roleLabel(p.role)}</td>
+                    <td className="py-1.5 pr-3 tabular-nums text-dash-text">
+                      {p.avg_score_pct == null ? '—' : p.avg_score_pct.toFixed(2)} over {p.graded_tasks} of {p.total_tasks} tasks
                     </td>
-                    <td className="py-1.5 pr-3 text-dash-text-secondary">
+                    <td className="hidden py-1.5 pr-3 text-dash-text-secondary sm:table-cell">
                       {p.rows_used} used, {p.rows_superseded} replaced
                     </td>
                     <td className="py-1.5 text-xs">
@@ -179,7 +184,7 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
                   className="text-dash-accent underline underline-offset-4"
                   data-testid="grade-composition-readout"
                 >
-                  Readout
+                  The full report
                 </a>
               </>
             )}
@@ -188,22 +193,20 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
   )
 }
 
-function WowSection({ summary }: { summary: GradeSummaryV1 }) {
+function WowSection({ summary, read }: { summary: GradeSummaryV1; read: boolean }) {
   const wow = summary.wow
   // Where no line was marked by a fixed check, the split would only say the share of all lines once more.
   const fixed = (wow.item_counts?.precheck_items ?? 1) > 0
   return (
     <section>
       <h3 className="font-semibold text-dash-heading">The lines of the checklists</h3>
-      <p className="mb-3 mt-1 text-[13px] text-dash-text-secondary">Only the tasks that the judge read are counted here.{!fixed && ' The judge marked every line.'}</p>
-      <div className={`mb-4 grid grid-cols-1 gap-4 ${fixed ? 'md:grid-cols-2' : ''}`}>
-        <RubricCoverageCard wow={wow} />
-        {fixed && <StructureVsReasoning wow={wow} />}
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SectorHeatmap wow={wow} />
-        <LineWorth wow={wow} />
-      </div>
+      <p className="mb-3 mt-1 text-[13px] text-dash-text-secondary">{read ? 'Only the tasks that the judge read are counted here, and of them only the lines that got a mark.' : 'Every task is counted here: a line that the judge did not read counts as not met.'}{!fixed && ` The judge marked ${wow.item_counts?.rubric_items?.toLocaleString('en-US')} lines.`} A line that was met only in part counts as not met, although it earned some of its points.</p>
+      {fixed && (
+        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <RubricCoverageCard wow={wow} />
+          <StructureVsReasoning wow={wow} />
+        </div>
+      )}
       {/*
         Below the headline cards, not among them. This rate reads "did the model
         meet the must-have requirements" and measures no such thing — the
@@ -212,8 +215,12 @@ function WowSection({ summary }: { summary: GradeSummaryV1 }) {
         and out of every verdict; see
         `data/grades/_validation/REQUIRED_ITEM_DEFINITION.md`.
       */}
-      <div className="mt-4">
-        <HighMagnitudeItemCard wow={wow} />
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <SectorHeatmap wow={wow} />
+        <div className="space-y-4">
+          <LineWorth wow={wow} />
+          <HighMagnitudeItemCard wow={wow} />
+        </div>
       </div>
       {/*
         Beside it, and for the same reason: it says what was graded, not how
