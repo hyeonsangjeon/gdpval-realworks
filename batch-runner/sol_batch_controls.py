@@ -1219,8 +1219,8 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # exp061 or exp062 lost through Azure or our own setup, once more with
     # exp062's setup and judge, in the order of those runs. No second round.
     #
-    # Registered, NOT approved: exp062 is still being solved, so the list may
-    # grow. The ceiling is what exp061 and exp062 leave of the USD 1,500, down
+    # Registered, NOT approved: exp062 is still being judged, so the ceiling
+    # is not known. It is what exp061 and exp062 leave of the USD 1,500, down
     # to the next 5 (amendment 3, section 3). install() refuses the solve while
     # this entry holds no approval. It does not look at sol_batch_grading. The
     # grade preflight refuses while either side holds none. An approval needs
@@ -1231,8 +1231,8 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     SolRun(
         experiment_id="exp064_a62_retry",
         grading_config_name="exp064_v2_sol_max",
-        task_count=2,
-        ordered_task_ids_sha256="5a69b7276d0abe83b92b5440f02f590f331ba30071b89a2931f4a403ba3816f0",
+        task_count=3,
+        ordered_task_ids_sha256="956457a933a0ebf50c93772938c387ba15024ee66698c2c99acd3fc6de5833cf",
         approval=None,
         booking_basis=BASIS_ASTRA62_LIST_20261222,
         model=ASTRA62_MODEL,

@@ -3,7 +3,7 @@
 It solves every task once more that exp060, exp061 or exp062 lost through Azure or our own setup
 (docs/astra62-preregistration-amendment-2.md, section 4). docs/astra62-preregistration-amendment-3.md names them.
 
-While exp062 is being solved, the list may grow. A task that joins stands in four places, and this file holds them
+All three runs are solved, so the list is whole. Each task of it stands in four places, and this file holds them
 together: the proof that it was lost (its entry in docs/astra-lost-tasks.json, or the record of the part), the run file,
 the entry in sol_batch_controls.RUNS, and the note. If one is behind, the test says what has to stand there.
 
@@ -63,8 +63,9 @@ RUNS = (EXP060, EXP061, EXP062)
 NOTE = REPO_ROOT / "docs/astra62-preregistration-amendment-3.md"
 RULES = REPO_ROOT / "docs/astra62-preregistration-amendment-2.md"
 LOST_TASKS = REPO_ROOT / "docs/astra-lost-tasks.json"
-#: The first two tasks of the list, from exp060 and exp061. The list may be longer by now.
-FIRST_TWO = ("be830ca0-b352-4658-a5bd-57139d6780ba", "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96")
+#: The whole list: one task of each run, in the order of the runs.
+LIST = ("be830ca0-b352-4658-a5bd-57139d6780ba", "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+        "94925f49-36bc-42da-b45b-61078d329300")
 #: What the owner approved on 27 December 2026 for both solves, both judgings and this round.
 TOTAL = D("1500")
 #: What one attempt can have cost at the most, and how many refused attempts the note plans for.
@@ -232,12 +233,13 @@ def test_a_task_that_joins_in_one_place_only_is_noticed(ahead):
     assert len(_behind(now, now[::-1], len(now), controls.ordered_task_ids_sha256(now[::-1]), now[::-1])) == 3
 
 
-def test_what_was_lost_so_far():
-    """Read from the records of exp060 and exp061. A later task joins the first list, and these two stay in front."""
-    assert tuple(loss.task for loss in _due())[:2] == FIRST_TWO
-    assert [(loss.run, loss.task[:8], loss.whose) for run in (EXP060, EXP061) for loss in _losses(run)] == [
+def test_what_was_lost():
+    """Read from the records of the three runs."""
+    assert tuple(loss.task for loss in _due()) == LIST
+    assert [(loss.run, loss.task[:8], loss.whose) for run in RUNS for loss in _losses(run)] == [
         (EXP060, "be830ca0", "azure"), (EXP060, "4c18ebae", "model"),
-        (EXP061, "22c0809b", "model"), (EXP061, "68d8d901", "azure")]
+        (EXP061, "22c0809b", "model"), (EXP061, "68d8d901", "azure"),
+        (EXP062, "e4f664ea", "model"), (EXP062, "94925f49", "azure"), (EXP062, "1bff4551", "model")]
 
 
 def test_the_note_gives_each_task_with_its_run_and_its_line_in_the_job_log():

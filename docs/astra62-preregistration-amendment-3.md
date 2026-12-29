@@ -39,23 +39,27 @@ log. The words after the cross say how the attempt ended.
   [sol-batch] 68d8d901 attempt 1: booked 9.52310772 (settled_partial); app-server window 1000000; last request input tokens 34381; tier short at 34381; solve spend 220.30032654 ✗ the Codex turn failed: stream disconnected before completion: The server is overloaded or not ready yet. Please try again later., mem=214MB
   ```
 
-[OPEN: exp062 is still being solved. Every task that it loses through Azure or our own setup gets an entry like these
-two. If it loses none, say so here.]
+- `94925f49-36bc-42da-b45b-61078d329300`, lost in exp062, GitHub run
+  [52445192416](https://github.com/hyeonsangjeon/gdpval-realworks/actions/runs/52445192416), 2026-12-29T04:18:45 UTC.
+  The connection to Azure broke while the answer was coming in.
 
-[OPEN: the tasks that never started, each with what the owner decided about it, or that every task started. One that
-joins gets an entry in this list.]
+  ```
+  [sol-batch] 94925f49 attempt 1: booked 8.82011676 (settled_partial); app-server window 1000000; last request input tokens 27422; tier short at 27422; solve spend 152.79241992 ✗ the Codex turn failed: stream disconnected before completion: Transport error: network error: error decoding response body, mem=211MB
+  ```
+
+All 220 tasks started, so none joins this list for the reason that it never did.
 
 **Not solved again:** 4c18ebae of exp060 and 22c0809b of exp061. Azure's content filter stopped both answers, and by our
-rules that is the model's loss. [OPEN: the tasks of exp062 without an answer that count as the model's loss, or that
-there are none.] [OPEN: the answers of exp061 and exp062 that our grader gave no score, or that there are none. They
-are not solved again either.]
+rules that is the model's loss. The same holds for e4f664ea and 1bff4551 of exp062. [OPEN: the answers of exp061 and
+exp062 that our grader gave no score, or that there are none. They are not solved again either.]
 
 **Where the lines are kept.** The line of 68d8d901 is in [the list of lost tasks](astra-lost-tasks.json). exp060's own
 record gives the cause for be830ca0 and 4c18ebae, and their lines are in section 5 of [the notes on that
 run](../batch-runner/docs/run_records/astra62_head45_readout_20261224/commands.md). The line of 22c0809b is in [the
 readings of exp061's stop
-signs](../batch-runner/docs/run_records/astra62_rest175_search_20261229/stop_signs/exp061_a62_rest88.after-part-7.json).
-[OPEN: where the lines of exp062's lost tasks are, or that it lost none.]
+signs](../batch-runner/docs/run_records/astra62_rest175_search_20261229/stop_signs/exp061_a62_rest88.after-part-7.json),
+and those of 94925f49, e4f664ea and 1bff4551 are in [the readings of
+exp062's](../batch-runner/docs/run_records/astra62_rest175_search_20261229/stop_signs/exp062_a62_rest87.after-part-6.json).
 
 ## 2. When it is sent
 
@@ -85,18 +89,18 @@ solve, short text and judging of exp061] and exp062 [OPEN: solve, short text and
 **The round needs at least the sum in this table.** It follows from the number of tasks and the items of their
 checklists. If less than that is left, the owner is asked before the round is sent.
 
-| | For any list | For the 2 tasks above, with 116 items |
+| | For any list | For the 3 tasks above, with 172 items |
 |---|---|---|
-| Solving: exp061's 275.15 booked for 88 tasks, x the tasks x 1.25 | 3.91 per task | 7.82 |
+| Solving: exp061's 275.15 booked for 88 tasks, x the tasks x 1.25 | 3.91 per task | 11.73 |
 | + four attempts that Azure refuses at the first request, at 48 each | 192.00 | 192.00 |
 | + 48 held back for one attempt | 48.00 | 48.00 |
-| Together, up to the next 5 | | **250** |
-| Judging: exp060's 114.36 booked for 2,062 items, x the items, + 2.00 for a short text about the run | 0.0555 per item + 2.00 | 8.43 |
-| Up to the next 5 | | **10** |
-| The least that the round needs | | **260** |
+| Together, up to the next 5 | | **255** |
+| Judging: exp060's 114.36 booked for 2,062 items, x the items, + 2.00 for a short text about the run | 0.0555 per item + 2.00 | 11.54 |
+| Up to the next 5 | | **15** |
+| The least that the round needs | | **270** |
 
-- **Most of this sum is a reserve and not a forecast.** At the rates in the table the 2 tasks above book about 15: 6.25
-  for solving and 8.43 for judging. These are averages, and long tasks book more.
+- **Most of this sum is a reserve and not a forecast.** At the rates in the table the 3 tasks above book about 21: 9.38
+  for solving and 11.54 for judging. These are averages, and long tasks book more.
 - **Why four refused attempts,** and not three as for exp061 and exp062. Azure can refuse one task four times, and that
   books 192. If no money were left for another task, that one would never start, and the 220 would stay incomplete
   (section 4 of amendment 2). With this sum every task starts, even if Azure refuses one of them four times and each of
@@ -121,7 +125,7 @@ decided. That section leaves it to this note to say when the retry round stops. 
 | Every other sign of amendment 2 | As it is there |
 
 - **Why a sign for tasks lost again.** The signs for our 30-minute limit and for the model's losses need at least 3
-  cases, and a round of two tasks never has 3. If half of the tasks are lost again, that may point to a fault in our
+  cases, and here that is every task. If two of the three are lost again, that may point to a fault in our
   setup, a bad hour at Azure or something in these tasks. We look for it before the judging is paid for.
 - **Why the averages stop nothing.** Tokens are the pieces of text that a model reads and writes. Their averages move
   too much over so few tasks. We drew five tasks at random, many times, from those of exp061 that gpt-6-astra has

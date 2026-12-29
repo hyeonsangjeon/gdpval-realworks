@@ -108,6 +108,7 @@ data:
     task_ids:
       - "be830ca0-b352-4658-a5bd-57139d6780ba"
       - "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96"
+      - "94925f49-36bc-42da-b45b-61078d329300"
 condition_a:
   name: "Codex command-line tool, Foundry deployment"
   model:
