@@ -4,7 +4,7 @@ import { modelColour } from '../../lib/modelColour'
 
 /** The average of every model in every sector, only over the tasks that the judge read for all of them. */
 export default function SectorMap({ results: { runs, sectors, shared, pair } }: { results: Results }) {
-  const head = ['Sector', 'Tasks', ...runs.map(({ model }) => model)]
+  const head = ['Sector (tasks)', ...runs.map(({ model }) => model)]
   const counts = shared.sectors.map((row) => row.tasks)
   const all = `all ${inWords(runs.length).toLowerCase()}`
   // The two newest runs can change places here, because the tasks that every model got through are not the rest.
@@ -16,7 +16,7 @@ export default function SectorMap({ results: { runs, sectors, shared, pair } }: 
       title="The average in each sector"
       lead={`Average score on the ${shared.tasks} tasks that the judge read for ${all}. The more a cell stands out, the higher its score.`}
       note={`Only ${Math.min(...counts)} to ${Math.max(...counts)} tasks in a sector, so a gap of about 10 points, between two sectors or between two models, can be chance.${turns ? ` Over these ${shared.tasks} tasks ${runs[other].model} is ${way(here)} than ${runs[one].model}. Over the ${pair.without.tasks} tasks on which only these two are compared it is ${way(pair.without.mean)}.` : ''}`}
-      table={{ head, rows: [...shared.sectors.map((row) => [sectors[row.sector], row.tasks, ...row.averages.map((average) => average?.toFixed(2) ?? '–')]), ['All nine', shared.tasks, ...shared.averages.map((average) => average.toFixed(2))]] }}
+      table={{ head, rows: [...shared.sectors.map((row) => [`${sectors[row.sector]} (${row.tasks})`, ...row.averages.map((average) => average?.toFixed(2) ?? '–')]), [`All nine (${shared.tasks})`, ...shared.averages.map((average) => average.toFixed(2))]] }}
     >
       <table className="w-full table-fixed border-separate border-spacing-[2px] text-sm">
         <colgroup><col className="w-[34%] md:w-[38%]" />{runs.map(({ run }) => <col key={run} />)}</colgroup>

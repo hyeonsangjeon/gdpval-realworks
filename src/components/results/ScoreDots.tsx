@@ -32,8 +32,16 @@ export default function ScoreDots({ results }: { results: Results }) {
       <Numbers
         of="The full runs that were judged"
         table={{
-          head: ['Model', 'Published average', 'Over tasks', 'Missing scores as 0', 'Read by the judge', 'Not read, counts as 0', 'No score'],
-          rows: runs.map((run) => [`${run.model} (${run.run})`, run.average.toFixed(2), run.counted, run.all.toFixed(2), run.judged, run.zero, run.none]),
+          head: ['Figure', ...runs.map(({ model }) => model)],
+          rows: [
+            ['Run', ...runs.map(({ run }) => run)],
+            ['Published average', ...runs.map((run) => run.average.toFixed(2))],
+            ['Over tasks', ...runs.map((run) => run.counted)],
+            ['Missing scores as 0', ...runs.map((run) => run.all.toFixed(2))],
+            ['Read by the judge', ...runs.map((run) => run.judged)],
+            ['Not read, counts as 0', ...runs.map((run) => run.zero)],
+            ['No score', ...runs.map((run) => run.none)],
+          ],
         }}
       />
     </section>

@@ -21,17 +21,17 @@ export function Numbers({ table, of }: { table: Table; of: string }) {
   return (
     <details className="group mt-3 border-t border-dash-border-subtle pt-2 text-sm">
       <summary className="w-fit cursor-pointer rounded-sm py-1 text-dash-text-secondary underline-offset-4 hover:text-dash-heading hover:underline">Show the numbers<span className="sr-only">: {of}</span></summary>
-      <div className="mt-2 max-h-[420px] overflow-auto" tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
-        <table className="w-full border-collapse text-left tabular-nums">
+      <div data-numbers className="mt-2 max-h-[420px] overflow-auto" tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
+        <table className="w-full border-collapse text-left text-[13px] tabular-nums sm:text-sm">
           <thead className="sticky top-0 bg-dash-card">
-            <tr>{table.head.map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border py-1.5 pr-4 font-semibold text-dash-text-secondary ${index ? 'text-right' : ''}`}>{name}</th>)}</tr>
+            <tr>{table.head.map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border py-1.5 pr-2 sm:pr-4 font-semibold text-dash-text-secondary ${index ? 'text-right' : ''}`}>{name}</th>)}</tr>
           </thead>
           <tbody>
             {table.rows.map((row, line) => (
               <tr key={line} className="border-b border-dash-border-subtle last:border-0">
                 {row.map((cell, index) => (index === 0
-                  ? <th key={index} scope="row" className="py-1.5 pr-4 font-normal text-dash-text">{cell}</th>
-                  : <td key={index} className="py-1.5 pr-4 text-right text-dash-text">{cell}</td>))}
+                  ? <th key={index} scope="row" className="py-1.5 pr-2 sm:pr-4 font-normal text-dash-text">{cell}</th>
+                  : <td key={index} className="py-1.5 pr-2 sm:pr-4 text-right text-dash-text">{cell}</td>))}
               </tr>
             ))}
           </tbody>
