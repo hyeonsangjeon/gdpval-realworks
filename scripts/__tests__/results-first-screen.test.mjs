@@ -78,14 +78,13 @@ test('every task of every run is counted once, and every one without a score has
   }
 });
 
-test('what the page says below the reasons holds: the last two count as 0, and for most of the last our grader is to blame', () => {
-  assert.deepEqual(results.reasons.slice(-2).map(({ id }) => id), ['run', 'format']);
-  for (const one of results.runs) {
-    const counts = one.reasons.filter(({ id }) => id === 'run' || id === 'format').reduce((sum, { tasks }) => sum + tasks, 0);
-    assert.equal(one.zero, counts, one.run);
-  }
-  assert.deepEqual(results.setAside, { tasks: 16, fitted: 10 });
-  assert.equal(results.setAside.tasks, results.runs.reduce((sum, one) => sum + (one.reasons.find(({ id }) => id === 'format')?.tasks ?? 0), 0));
+test('what the page says below the reasons holds: the last three count as 0, and one of them is the mistake of our grader', () => {
+  const last = results.reasons.slice(-3).map(({ id }) => id);
+  assert.deepEqual(last, ['run', 'type', 'format']);
+  const tasksOf = (one, id) => one.reasons.find((reason) => reason.id === id)?.tasks ?? 0;
+  for (const one of results.runs) assert.equal(one.zero, last.reduce((sum, id) => sum + tasksOf(one, id), 0), one.run);
+  // Of the 16 answers that our grader set aside for their type, only six of the oldest model lacked the type that the task asks for.
+  assert.deepEqual(results.runs.map((one) => [tasksOf(one, 'type'), tasksOf(one, 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0]]);
 });
 
 test('models stand side by side only on tasks that the judge read for all of them', () => {

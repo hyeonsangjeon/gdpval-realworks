@@ -63,7 +63,7 @@ async function main() {
 
     // 2. It says what a reader has to know before comparing.
     const words = await page.locator('main').innerText()
-    for (const said of [/This is not a ranking\./, /marked its own work too/, /so do not compare them/, /this decides nothing/, /our grader looked for the wrong type/]) assert.match(words, said)
+    for (const said of [/This is not a ranking\./, /marked its own work too/, /so do not compare them/, /this decides nothing/, /a mistake of our own grader: the files fitted the task/]) assert.match(words, said)
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/)
     await page.getByText('What differs').click()
     const differs = await page.locator('main').innerText()

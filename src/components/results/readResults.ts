@@ -20,7 +20,6 @@ export interface ResultsFile {
   sectors: string[]
   reasons: { id: string; name: string }[]
   runs: Run[]
-  setAside: { tasks: number; fitted: number }
   shared: { tasks: number; averages: number[]; sectors: { sector: number; tasks: number; averages: (number | null)[] }[] }
   pair: Side & { runs: [number, number]; higher: number; lower: number; without: Side; spread: { from: number; to: number; tasks: number }[]; marked: string[]; neverSearched: string[] }
   causes: string[]

@@ -9,14 +9,14 @@ function details({ name, runs }: { name: string; runs: (Reason | undefined)[] })
 }
 
 /** Why the judge gave no score: a row for each reason, a square for each task, in the colour of the model. */
-export default function NoScore({ results: { runs, reasons, setAside } }: { results: Results }) {
+export default function NoScore({ results: { runs, reasons } }: { results: Results }) {
   const of = (run: Results['runs'][number], id: string) => run.reasons.find((reason) => reason.id === id)
   const rows = reasons.map((reason) => ({ ...reason, runs: runs.map((run) => of(run, reason.id)) })).filter((row) => row.runs.some(Boolean))
   return (
     <ResultCard
       title="Why do some tasks have no judged score?"
       lead="One square for each task, sorted by our own rules from the records of the runs."
-      note={`The last two rows count as 0 in both averages. In ${setAside.fitted} of the ${setAside.tasks} tasks of the last row the files fit the task: our grader looked for the wrong type.`}
+      note="The last three rows count as 0 in both averages, although one of them is a mistake of our own grader: the files fitted the task, and it looked for another type."
       table={{ head: ['Reason', ...runs.map(({ model }) => model)], rows: [...rows.flatMap((row) => details(row)), ['All', ...runs.map((run) => run.zero + run.none)]] }}
     >
       <table className="w-full table-fixed border-collapse text-sm">
