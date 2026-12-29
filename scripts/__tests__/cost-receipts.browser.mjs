@@ -736,8 +736,12 @@ async function assertLegacy(page) {
     const absent = summaryColumn(page, field).locator('[data-cost-state="absent"]')
     assert.equal(await absent.count(), 1, `missing Not recorded column: ${field}`)
     const text = await absent.innerText()
-    assert.match(text, /^Not recorded/)
-    assert.match(text, /not \$0/)
+    // Nobody judged this run, so the second column says that and not that a cost is missing.
+    if (field === 'grading_cost') assert.equal(text.trim(), 'This run was not judged, so there is no grading cost.')
+    else {
+      assert.match(text, /^Not recorded/)
+      assert.match(text, /not \$0/)
+    }
   }
 
   // Nothing in the card may render as an amount.
