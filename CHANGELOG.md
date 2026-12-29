@@ -13,6 +13,29 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the page of a run is new, the dashboard is made for phones too, and its pages open faster. This belongs to
+  the last of four steps of the new dashboard. **No published score changes.**
+  - The page of a run (`/experiments/exp059`) starts with the judged score, the number of tasks behind it and the way to
+    the grading, or says that no judge read it. Then come the finished tasks, the second tries, the time and the cost.
+    Every task is a square, and the reasons for tasks without an answer, the times, the model's own scores and time
+    against score have a chart each, where there is data. The two charts that never had data are gone.
+  - All tasks stand in one list by job and kind of work, with the judge's score as a bar. It can be sorted, narrowed
+    down and searched, and a number under a reason leads to its tasks. A task opens in a window with its files, the
+    recorded reason, its cost and both scores, and has an address (`?task=…`). Notes, the parts of a run, the settings,
+    the instructions and the texts that an AI wrote are folded below.
+  - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
+    shown the template of the runs whose code ran in a process of ours, also the runs with the Codex tool, the code
+    interpreter and the sandbox.
+  - On a phone the pages stand in a bar at the bottom of the screen. The way back leads to the place in the list that a
+    reader left. An address that leads nowhere has a page that says so, and a run that was only judged leads to its
+    scores.
+  - The first page needs 276 kB instead of 457, the page of exp059 563 kB instead of 1,296. Each run has a small file of
+    its own (`scripts/aggregate-run-files.mjs`), the code of a page comes when the page is opened, and only the Notes
+    ask Google for their Korean fonts. A file that did not change since the last visit is not sent again.
+  - No text of the Notes is smaller than 12 pixels. No word of them changed.
+  - Three new tests hold this: `scripts/__tests__/reading-a-run.test.mjs` for the rules and the facts,
+    `scripts/__tests__/run-page.browser.mjs` for the page of a run, and `scripts/__tests__/every-page.browser.mjs` for
+    what all pages share.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the

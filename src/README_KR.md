@@ -39,20 +39,20 @@
   <img src="../docs/images/dashboard-leaderboard.png" alt="실험 목록 — 숫자 네 개와 최신순 실험 표" width="640" />
 </p>
 
-### 실험 상세
+### 실험 한 건의 페이지
 
 <p align="center">
-  <img src="../docs/images/dashboard-experiment-top.png" alt="실험 상세 — KPI 카드, 실행 요약" width="640" />
+  <img src="../docs/images/dashboard-experiment-top.png" alt="실험 페이지 — 기준이 적힌 채점 점수, 그다음 실험이 한 일" width="640" />
 </p>
 
 <p align="center">
-  <img src="../docs/images/dashboard-experiment-sectors.png" alt="섹터 분석 테이블과 품질 분석" width="640" />
+  <img src="../docs/images/dashboard-experiment-sectors.png" alt="실험 페이지 — 문제마다 네모 하나, 이유, 걸린 시간, 점수" width="640" />
 </p>
 
-### 프롬프트 아키텍처 뷰어
+### 모델이 받은 지시문
 
 <p align="center">
-  <img src="../docs/images/dashboard-prompt-architecture.png" alt="프롬프트 아키텍처 — 시스템 메시지, 유저 프롬프트, QA, 설정" width="640" />
+  <img src="../docs/images/dashboard-prompt-architecture.png" alt="모델이 받은 지시문 — 글자 그대로" width="640" />
 </p>
 
 | 기능 | 탭 / 페이지 | 설명 |
@@ -64,8 +64,9 @@
 | **트렌드 차트** | Trends (`/?tab=trends`) | 실험 간 성공률 / QA 점수 / 지연시간 추이 |
 | **실행 에러** | Errors (`/?tab=errors`) | 예외 유형 분포 차트, 모든 라운드의 재시도 태스크, AI 기반 실패 인사이트 내러티브 |
 | **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
-| **실험 상세** | /experiments/:id | 채점한 실험은 채점 평균이 맨 위, 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
-| **프롬프트 아키텍처** | /experiments/:id | System → User Prompt → QA → Config 아코디언 뷰어 |
+| **실험 한 건의 페이지** | `/experiments/:id` | 채점한 실험은 채점 점수가 맨 위에 기준·채점 페이지 링크와 함께 나온다. 이어서 끝낸 태스크, 다시 시도한 태스크, 시간과 비용, 태스크마다 네모 하나, 기록된 이유, 걸린 시간, 시간과 점수, 그리고 정렬·필터·검색이 되는 전체 태스크 목록. 태스크를 열면 파일, 이유, 비용, 두 가지 점수가 나온다(`?task=…`). 메모, 설정, AI가 쓴 글은 접혀 있다 |
+| **모델이 받은 지시문** | `/experiments/:id`, 접힘 | 실험의 지시문을 글자 그대로: 시스템 메시지, 과제를 감싼 글, 자기 답을 점검하는 질문, 설정 |
+| **휴대폰에서** | 모든 페이지 | 화면 아래쪽 막대에서 페이지를 고른다 |
 | **RealWorks Field Notes** | /notes | 반응형 SVG/비디오 히어로, 근거·주의가 포함된 차트, 질문 트랙, 타임라인, 작업 해부. 한국어(`?lang=ko`)와 영어(`?lang=en`) |
 | **다크/라이트 테마** | 전역 | 헤더에서 토글 |
 
@@ -89,24 +90,26 @@ React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · 
 src/
 ├── pages/
 │   ├── Dashboard.tsx              # 메인 대시보드 (탭마다 주소가 있음)
-│   ├── ExperimentDetail.tsx       # 실험 상세 페이지
+│   ├── ExperimentDetail.tsx       # 실험 한 건의 페이지
 │   └── GradeDetail.tsx            # 외부 채점 상세
 ├── components/
 │   ├── results/                   # 첫 화면: 전체 실험의 채점 점수
 │   ├── charts/                    # 차트 도구 (노트와 함께 사용)
+│   ├── run/                       # 실험 한 건의 페이지: 숫자, 차트, 태스크 목록, 태스크 창, 기록. 규칙은 readRun.ts
+│   ├── PageFrame.tsx              # 모든 페이지의 틀: 머리글, 휴대폰 아래쪽 막대, 뒤로 가는 길
+│   ├── NotFound.tsx               # 없는 주소
 │   ├── dashboard/
 │   │   ├── LeaderboardView.tsx    # 실험 표 + 섹터 히트맵
 │   │   ├── TrendView.tsx          # 트렌드 차트
 │   │   ├── ErrorAnalysisView.tsx  # 에러 분석
-│   │   ├── GradingAnalysisView.tsx# 채점 결과
-│   │   └── PromptArchitectureView.tsx # 프롬프트 구조 뷰어
+│   │   └── GradingAnalysisView.tsx# 채점 결과
 │   ├── ExperimentCard.tsx         # 실험 요약 카드
-│   ├── ScopeBadge.tsx             # 자가평가 / 채점됨 배지
-│   ├── Header.tsx                 # 글로벌 헤더
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
 │   ├── useReports.ts              # reports-index.json 패치
+│   ├── useRun.ts                  # 실험 한 건의 작은 파일 패치 (generated/runs/<id>.json)
+│   ├── useKeptPlace.ts            # 뒤로 가면 목록의 보던 자리로
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # prompt-architecture.json 패치
