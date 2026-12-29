@@ -420,7 +420,7 @@ test('a figure that stands on nothing is not comparable to one that does', async
 
 test('no file under src/ computes a file-generation rate of its own', async () => {
   // The guard that fails on the code this replaces. Both surfaces carried the
-  // same expression: the detail page at `src/pages/ExperimentDetail.tsx` and
+  // same expression: the page of a run, `src/pages/ExperimentDetail.tsx`, and
   // the cross-run card at `src/components/dashboard/ErrorAnalysisView.tsx`.
   const offenders = [];
   const readers = [];

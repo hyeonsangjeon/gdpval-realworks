@@ -164,7 +164,7 @@ test('the comparison gives both ways of counting, and the tasks judged for both 
   assert.deepEqual(view.rows.map((row) => [row.label, row.mine, row.other, row.difference]), [
     ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
     // Two averages over different tasks have no difference to give.
-    ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
+    ['Judged tasks only', '81.44 (209)', '86.46 (213)', '–'],
     // The builder's difference, taken before rounding: not 75.33 - 83.71.
     ['All tasks, unjudged ones as 0 (not even-handed, see above)', '75.33', '83.71', '-8.37'],
   ]);

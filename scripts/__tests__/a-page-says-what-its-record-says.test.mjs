@@ -240,9 +240,12 @@ test('the help texts do not repeat what was wrong', async () => {
   ]) assert.ok(!all.includes(wrong), wrong);
 });
 
-test('the badge follows the grades, not a wish for them', async () => {
-  const badge = await readFile(join(ROOT, 'src', 'components', 'ScopeBadge.tsx'), 'utf8');
-  assert.ok(!/Awaiting/i.test(badge));
-  const dashboard = await readFile(join(ROOT, 'src', 'pages', 'Dashboard.tsx'), 'utf8');
-  assert.ok(!/Awaiting|ScopeBadge|demoMode|Best Self-QA|Best Success Rate/.test(dashboard));
+test('whether a run was judged follows its grading, not a wish for one', async () => {
+  // `report_scope` is written when the tasks are solved and never changes: it says "before grading" on judged runs too.
+  const page = await readFile(join(ROOT, 'src', 'components', 'run', 'Run.tsx'), 'utf8');
+  assert.match(page, /\{grade \? <RunScore grade=\{grade\} \/> : <p data-testid="run-not-judged"/);
+  for (const place of [['components', 'run', 'Run.tsx'], ['components', 'run', 'RunHead.tsx'], ['components', 'run', 'RunScore.tsx'], ['pages', 'Dashboard.tsx']]) {
+    const code = await readFile(join(ROOT, 'src', ...place), 'utf8');
+    assert.ok(!/report_scope|Awaiting|ScopeBadge|demoMode|Best Self-QA|Best Success Rate/i.test(code), place.join('/'));
+  }
 });

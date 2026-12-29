@@ -33,6 +33,7 @@ import {
   projectCostReceipt,
   summarizeCostReceipts,
 } from '../cost-receipt.mjs'
+import { openTask, runDrawn, serveRuns } from './serve-run.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
@@ -40,8 +41,6 @@ const reportsPath = new URL('../../public/generated/reports-index.json', import.
 /** Must match COST_ESTIMATE_NOTE in src/lib/cost.ts. */
 const ESTIMATE_NOTE = 'Estimated from usage, not an Azure bill'
 const SHORT_ID = 'exp027'
-const GRADES_GLOB = '**/generated/grades-index.json*'
-const REPORTS_INDEX_GLOB = '**/generated/reports-index.json*'
 const REPORT_GLOB = '**/resolve/main/self_report.json*'
 const PRICE_TABLE_SHA = '9f'.repeat(32)
 const LEDGER_SHA = 'ab'.repeat(32)
@@ -212,8 +211,8 @@ function scenario(rows, { experimentId, successfulDeliverables }) {
     tasks: gradedRows.map((row) => ({
       task_id: row.id,
       num_grades: 1,
-      scores: [7],
-      avg_score: 7,
+      scores: [0.7],
+      avg_score: 0.7,
       error: false,
       error_messages: [],
       ...(row.grade ? { grading_cost: row.grade } : {}),
@@ -239,15 +238,16 @@ async function readCell(locator) {
   }
 }
 
-/** The task table is the only one carrying cost cells; the page has four. */
-const taskRow = (page, taskId) =>
-  page
-    .locator('tbody tr')
-    .filter({ has: page.locator('td[data-cost-field]') })
-    .filter({ hasText: taskId })
+/** The page names a task by the first eight characters of its id. */
+const taskRow = (page, taskId) => page.locator(`[data-task="${taskId.slice(0, 8)}"]`)
 
 const tableCell = (page, taskId, field) =>
   taskRow(page, taskId).locator(`td[data-cost-field="${field}"]`)
+
+/** The cost in the window of a task, for a column that the table leaves out because no task has an amount in it. */
+const windowCell = async (page, taskId, field) => (await openTask(page, taskId)).locator(`dd[data-cost-field="${field}"]`)
+
+const hasColumn = async (page, field) => (await page.locator(`td[data-cost-field="${field}"]`).count()) > 0
 
 const summaryColumn = (page, field) => page.locator(`[data-cost-summary-field="${field}"]`)
 
@@ -257,13 +257,6 @@ const summaryStat = (page, field, label) =>
 /** Component rows are addressed per field: one slug can appear under both. */
 const modalComponent = (modal, field, slug) =>
   modal.locator(`[data-cost-components="${field}"] [data-cost-component="${slug}"]`)
-
-async function openTask(page, taskId) {
-  await taskRow(page, taskId).click()
-  const modal = page.locator('[data-testid="task-cost"]')
-  await modal.waitFor()
-  return modal
-}
 
 // ── Scenarios ───────────────────────────────────────────────────────────────
 
@@ -414,16 +407,18 @@ const legacyRows = () => [
 
 // ── Assertions ──────────────────────────────────────────────────────────────
 
-async function assertColumnsAndNote(page) {
-  for (const label of ['Solving cost', 'Grading cost']) {
+async function assertColumnsAndNote(page, labels = ['Solving cost', 'Grading cost']) {
+  for (const label of labels) {
     const header = page.locator('thead th').filter({ hasText: label })
     assert.equal(await header.count(), 1, `missing column header: ${label}`)
     assert.equal(await header.getAttribute('title'), ESTIMATE_NOTE)
   }
+  // A column without one amount would say "not recorded" on every row: the window of a task says it.
+  assert.equal(await page.locator('thead th[title]').filter({ hasText: /cost/ }).count(), labels.length)
   // Goal 9: no amount may read as a billed figure, anywhere it is shown.
   assert.equal(
     (await page.locator('[data-testid="cost-estimate-note"]').innerText()).trim(),
-    ESTIMATE_NOTE,
+    `${ESTIMATE_NOTE}.`,
   )
 }
 
@@ -500,13 +495,13 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   const failedCost = await readCell(
     summaryStat(page, 'problem_solving_cost', 'failed'),
   )
-  assert.equal(failedCost.text, '1 task · $0.0400')
+  assert.equal(failedCost.text, '1 task, $0.0400')
   assert.equal(failedCost.state, 'recorded')
 
   // The audit sidecar is named on screen with a truncated digest.
   assert.match(
     await summaryColumn(page, 'problem_solving_cost').innerText(),
-    literal(`cost_ledger.jsonl · sha256 ${LEDGER_SHA.slice(0, 12)}`),
+    literal(`cost_ledger.jsonl, sha256 ${LEDGER_SHA.slice(0, 12)}`),
   )
 
   // Goal 5: generation / Self-QA / retry / grading / perception, the sandbox
@@ -514,14 +509,14 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   // are complete.
   const modal = await openTask(page, 't-complete')
   assert.equal(
-    (await modal.locator('[data-cost-field="problem_solving_cost"]').innerText()).trim(),
+    (await modal.locator('dd[data-cost-field="problem_solving_cost"]').innerText()).trim(),
     '$0.2500',
   )
   for (const [slug, label, amount, field] of [
-    ['generation', 'Generation', '$0.2000', 'problem_solving_cost'],
-    ['self_qa', 'Self-QA', '$0.0300', 'problem_solving_cost'],
-    ['retry', 'Retry', '$0.0100', 'problem_solving_cost'],
-    ['grading', 'Main grading', '$0.1000', 'grading_cost'],
+    ['generation', 'Working on the answer', '$0.2000', 'problem_solving_cost'],
+    ['self_qa', 'A look at its own answer', '$0.0300', 'problem_solving_cost'],
+    ['retry', 'Once more', '$0.0100', 'problem_solving_cost'],
+    ['grading', 'Judging against the checklist', '$0.1000', 'grading_cost'],
   ]) {
     const row = modalComponent(modal, field, slug)
     assert.equal(await row.count(), 1, `missing component row: ${field}/${slug}`)
@@ -551,14 +546,14 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
     readers.map((reader) => reader.amount),
     ['$0.0150', '$0.0050'],
   )
-  // Both read `Perception` on the row itself; the hover is what says which reader.
+  // Both read the same on the row itself; the hover is what says which reader.
   assert.deepEqual(
     readers.map((reader) => reader.text),
-    ['· Perception', '· Perception'],
+    ['Looking and listening', 'Looking and listening'],
   )
   assert.deepEqual(
     readers.map((reader) => reader.title),
-    ['Perception · sees-things', 'Perception · hears-things'],
+    ['Looking and listening · sees-things', 'Looking and listening · hears-things'],
   )
   // And two distinct React keys, which is what the merged label cost them.
   assert.equal(
@@ -567,15 +562,15 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
     `both readers share one key: ${readers.map((reader) => reader.key)}`,
   )
 
-  // A retry keeps the stage it belonged to. The row reads `Retry`; the hover is
-  // what says which `Retry`, and without it two stages that each had to repeat
+  // A retry keeps the stage it belonged to. The row reads `Once more`; the hover is
+  // what says which one, and without it two stages that each had to repeat
   // work would be two identical-looking lines.
   assert.equal(
     await modalComponent(modal, 'problem_solving_cost', 'retry')
       .locator('span')
       .first()
       .getAttribute('title'),
-    'Generation · Quality retry',
+    'Working on the answer · once more, for a better reply',
   )
 
   // The sandbox fee is not a model call and gets no component line. It is
@@ -586,7 +581,7 @@ async function assertFullyPriced(page, solveSummary, gradeSummary) {
   assert.match(await runtime.innerText(), literal('$0.0100'))
   // The grading half never opened a sandbox. The producer still writes 0 there,
   // so a line gated on presence rather than on money would appear here reading
-  // `Runtime $0.0000` — on this task and on every other one in the dashboard.
+  // `The workspace $0.0000` — on this task and on every other one in the dashboard.
   assert.equal(await modal.locator('[data-cost-runtime="grading_cost"]').count(), 0)
 
   const combined = await readCell(modal.locator('[data-cost-field="combined"]'))
@@ -632,7 +627,7 @@ async function assertMixed(page, solveSummary) {
   const column = await summaryColumn(page, 'problem_solving_cost').innerText()
   // Order follows the summariser, which sorts the slugs before they are
   // translated — so the reading order is the slug order, not the order of the labels.
-  assert.match(column, /Why unpriced: model not in the price table, no runtime price/)
+  assert.match(column, /Why there is no price: model not in the price table, no runtime price/)
   assert.match(column, /Partly recorded/)
 
   const modal = await openTask(page, 't-partial')
@@ -647,7 +642,7 @@ async function assertMixed(page, solveSummary) {
   }
 
   // The solve half ran a sandbox it could not price, so nothing was charged
-  // and there is no line. `Runtime $0.0000` here would say the sandbox was
+  // and there is no line. `The workspace $0.0000` here would say the sandbox was
   // free, which is the opposite of what the ≥ and the reason code report.
   assert.equal(await modal.locator('[data-cost-runtime="problem_solving_cost"]').count(), 0)
   // The grading half did open one, and its $0.0050 is what makes the lines add
@@ -663,20 +658,19 @@ async function assertMixed(page, solveSummary) {
 }
 
 async function assertRanButUnpriced(page, solveSummary) {
-  await assertColumnsAndNote(page)
+  await assertColumnsAndNote(page, [])
 
   // Money was spent on this row and the amount is unknown.
-  const unpriced = await readCell(tableCell(page, 't-paid-unpriced', 'problem_solving_cost'))
+  const unpriced = await readCell(await windowCell(page, 't-paid-unpriced', 'problem_solving_cost'))
   assert.equal(unpriced.text, 'Unpriced')
   assert.equal(unpriced.state, 'unpriced')
   assert.match(unpriced.title, /model not in the price table/)
 
-  // Nothing was spent on this one, and that is a different sentence. The two
-  // sit in the same column of the same table, so a reader who cannot tell them
-  // apart cannot tell an unpriced bill from no bill. This is also the only
+  // Nothing was spent on this one, and that is a different sentence. A reader
+  // who cannot tell them apart cannot tell an unpriced bill from no bill. This is also the only
   // place a `not_run` receipt reaches the page: everywhere else `Not judged` comes
   // from a missing receipt, which is a different code path.
-  const never = await readCell(tableCell(page, 't-never-started', 'problem_solving_cost'))
+  const never = await readCell(await windowCell(page, 't-never-started', 'problem_solving_cost'))
   assert.equal(never.text, 'Not run')
   assert.equal(never.state, 'never_ran')
 
@@ -693,7 +687,7 @@ async function assertRanButUnpriced(page, solveSummary) {
   const column = await summaryColumn(page, 'problem_solving_cost').innerText()
   assert.match(column, /Partly recorded/)
   assert.doesNotMatch(column, /Not run/)
-  assert.match(column, /Why unpriced: model not in the price table/)
+  assert.match(column, /Why there is no price: model not in the price table/)
 
   // Nothing was priced, so the headline is not a floor either. `≥ $0.0000`
   // would be a number, and there is no number to show.
@@ -712,7 +706,7 @@ async function assertRanButUnpriced(page, solveSummary) {
   const failedCost = await readCell(
     summaryStat(page, 'problem_solving_cost', 'failed'),
   )
-  assert.equal(failedCost.text, '1 task · Unpriced')
+  assert.equal(failedCost.text, '1 task, Unpriced')
   assert.equal(failedCost.state, 'unpriced')
   assert.doesNotMatch(failedCost.text, /\$0\.0000/)
 }
@@ -721,13 +715,13 @@ async function assertLegacy(page) {
   // Goal 8: a run from before instrumentation still shows a cost card. Hiding
   // it and zeroing it are equally easy to misread as "this was free".
   assert.equal(await page.locator('[data-testid="cost-summary"]').count(), 1)
-  await assertColumnsAndNote(page)
+  await assertColumnsAndNote(page, [])
 
   for (const taskId of ['t-complete', 't-zero']) {
-    const solve = await readCell(tableCell(page, taskId, 'problem_solving_cost'))
+    const solve = await readCell(await windowCell(page, taskId, 'problem_solving_cost'))
     assert.equal(solve.text, 'Not recorded')
     assert.equal(solve.state, 'absent')
-    const grade = await readCell(tableCell(page, taskId, 'grading_cost'))
+    const grade = await readCell(await windowCell(page, taskId, 'grading_cost'))
     assert.equal(grade.text, 'Not judged')
     assert.equal(grade.state, 'never_ran')
   }
@@ -740,7 +734,7 @@ async function assertLegacy(page) {
     if (field === 'grading_cost') assert.equal(text.trim(), 'This run was not judged, so there is no grading cost.')
     else {
       assert.match(text, /^Not recorded/)
-      assert.match(text, /not \$0/)
+      assert.match(text, /It was not free\./)
     }
   }
 
@@ -813,7 +807,7 @@ const MALFORMED = [
     name: 'the amount arrives as a string',
     cost: unchecked({ estimated_cost_usd: '0.04', known_cost_usd: '0.04' }),
     cell: { text: 'Unpriced', state: 'unpriced' },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
   },
   {
     name: 'both amount fields are absent',
@@ -824,13 +818,13 @@ const MALFORMED = [
       return value
     })(),
     cell: { text: 'Unpriced', state: 'unpriced' },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
   },
   {
     name: 'the estimate is broken and the fallback is not stepped onto',
     cost: unchecked({ estimated_cost_usd: '0.04' }),
     cell: { text: 'Unpriced', state: 'unpriced' },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
   },
   {
     name: 'components is null',
@@ -848,8 +842,8 @@ const MALFORMED = [
     name: 'the runtime fee is a string',
     cost: unchecked({ runtime_cost_usd: '0.5' }),
     cell: { text: '$0.0400', state: 'recorded' },
-    breakdown: /Generation.*\$0\.0400/s,
-    // No line rather than `Runtime $0.5000`: the fee is unreadable, and a
+    breakdown: /Working on the answer.*\$0\.0400/s,
+    // No line rather than `The workspace $0.5000`: the fee is unreadable, and a
     // number taken off an unreadable field is the thing being prevented.
     runtimeLines: 0,
   },
@@ -857,7 +851,7 @@ const MALFORMED = [
     name: 'a component amount is a string',
     cost: unchecked({ components: [uncheckedLine({ known_cost_usd: '0.04' })] }),
     cell: { text: '$0.0400', state: 'recorded' },
-    breakdown: /Generation.*Unpriced/s,
+    breakdown: /Working on the answer.*Unpriced/s,
   },
   {
     name: 'a component name is not a name',
@@ -876,19 +870,19 @@ const MALFORMED = [
       missing_reasons: null,
     }),
     cell: { text: 'Unpriced', state: 'unpriced', title: /No price could be calculated/ },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
   },
   {
     name: 'the status is a word nobody publishes',
     cost: unchecked({ status: 'weird' }),
     cell: { text: 'Unpriced', state: 'unpriced' },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
   },
   {
     name: 'control: a well-formed receipt',
     cost: unchecked({ runtime_cost_usd: 0.005, known_cost_usd: 0.045, estimated_cost_usd: 0.045 }),
     cell: { text: '$0.0450', state: 'recorded' },
-    breakdown: /Generation.*\$0\.0400/s,
+    breakdown: /Working on the answer.*\$0\.0400/s,
     runtimeLines: 1,
   },
 ]
@@ -916,14 +910,17 @@ async function assertMalformed(page, load, consoleErrors) {
     )
     assert.equal(await taskRow(page, 't-unchecked').count(), 1, `${testCase.name}: no task row`)
 
-    const cell = await readCell(tableCell(page, 't-unchecked', 'problem_solving_cost'))
+    const modal = await openTask(page, 't-unchecked')
+    const cell = await readCell(modal.locator('dd[data-cost-field="problem_solving_cost"]'))
+    // The table has the column when there is an amount to show in it, and then it says the same.
+    assert.equal(await hasColumn(page, 'problem_solving_cost'), testCase.cell.state === 'recorded', testCase.name)
+    if (testCase.cell.state === 'recorded') assert.deepEqual(await readCell(tableCell(page, 't-unchecked', 'problem_solving_cost')), cell, testCase.name)
     assert.equal(cell.text, testCase.cell.text, testCase.name)
     assert.equal(cell.state, testCase.cell.state, testCase.name)
     if (testCase.cell.title) assert.match(cell.title, testCase.cell.title, testCase.name)
     // Whatever the cell says, it never says the run was free.
     if (cell.state !== 'recorded') assert.doesNotMatch(cell.text, /\$/, testCase.name)
 
-    const modal = await openTask(page, 't-unchecked')
     const breakdown = modal.locator('[data-cost-components="problem_solving_cost"]')
     if (testCase.breakdown === null) {
       assert.equal(await breakdown.count(), 0, `${testCase.name}: drew an unreadable breakdown`)
@@ -1045,32 +1042,28 @@ async function main() {
       body: JSON.stringify(served.report),
     }),
   )
-  await page.route(GRADES_GLOB, (route) =>
-    route.fulfill({ json: served.graded ? [served.grade] : [] }),
-  )
-
   // The run-level solving summary is served on the *index entry*, not only on
   // the fetched report, because that is where it lives in production: all 26
   // published reports are fetched from HuggingFace at build time by the same
   // URL the page uses at read time, `aggregate-reports.mjs` runs the summary
   // through `projectCostSummaries`, and the checked copy is written to
-  // `reports-index.json`. Serving it only on the fetch — which is what this
+  // `reports-index.json`, whose row the page of a run gets. Serving it only on the fetch — which is what this
   // harness used to do — describes a report whose HuggingFace copy is richer
   // than the built index, and no published report is in that state.
   //
   // The fetched report still carries its own copy, so the merge precedence is
   // exercised rather than assumed: both halves are present and the validated
   // one has to be the one that reaches the screen.
-  await page.route(REPORTS_INDEX_GLOB, (route) => {
-    const index = JSON.parse(JSON.stringify(reportsIndex))
-    const target = index.reports.find((report) => report.short_id === SHORT_ID)
+  await serveRuns(page, () => {
+    const { reports } = structuredClone(reportsIndex)
+    const target = reports.find((report) => report.short_id === SHORT_ID)
     delete target.cost_summary
     delete target.cost_ledger
     if (served.validated) {
       if (served.report?.cost_summary) target.cost_summary = served.report.cost_summary
       if (served.report?.cost_ledger) target.cost_ledger = served.report.cost_ledger
     }
-    route.fulfill({ json: index })
+    return { reports, grades: served.graded ? [served.grade] : [] }
   })
 
   // `validated: false` is the one case production can still reach: an index
@@ -1080,21 +1073,7 @@ async function main() {
     Object.assign(served, { report, grade, graded, validated })
     await page.goto(`${base}/experiments/${SHORT_ID}`)
 
-    // Whichever arrives first. Waiting only for the cost card reports a page
-    // destroyed by one bad field as a 30-second timeout on the element that is
-    // missing, which names the symptom; the boundary is the reason, and it is
-    // already on screen. `catch` on both because the loser of the race keeps
-    // waiting and would reject into nothing.
-    const boundary = page.locator('[data-testid="error-boundary"]')
-    const quiet = (promise) => promise.catch(() => {})
-    await Promise.race([
-      quiet(page.locator('[data-testid="cost-summary"]').waitFor()),
-      quiet(boundary.waitFor()),
-    ])
-    if (await boundary.count()) {
-      throw new Error(`the error boundary replaced the page: ${await boundary.innerText()}`)
-    }
-    await page.locator('[data-testid="cost-summary"]').waitFor()
+    await runDrawn(page)
   }
 
   try {

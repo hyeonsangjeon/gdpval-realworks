@@ -191,6 +191,10 @@ jobs:
         timeout-minutes: 8
         run: npm run test:run-pages-browser:dist
 
+      - name: Verify the page of a run, and what all pages share, in browser
+        timeout-minutes: 8
+        run: npm run test:one-run-browser:dist
+
       - name: Verify per-task cost receipts in browser
         timeout-minutes: 8
         run: npm run test:cost-browser:dist

@@ -5,7 +5,7 @@
  * never opens one. This opens them, with the build's own data: whether a run was
  * judged and its average, zeros that no judge gave, scores that were never
  * there, retries over all rounds, a grading cost where nobody judged, and a page
- * whose grades did not load.
+ * whose file did not load.
  *
  * Reports that live on Hugging Face are stood in for by the run's own row of the
  * index with one line for each graded task. Everything else outside the local
@@ -17,6 +17,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { openTask, runDrawn } from './serve-run.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const generated = async (name) => JSON.parse(await readFile(new URL(`../../public/generated/${name}`, import.meta.url), 'utf8'))
@@ -46,8 +47,8 @@ async function main() {
   const base = `${origin}/gdpval-realworks`
   const browser = await chromium.launch({ headless: true })
 
-  /** Open a page, look at it, close it. `gradesDown`: the file with the grades answers 503. */
-  async function look(path, check, { gradesDown = false } = {}) {
+  /** Open a page, look at it, close it. `runDown`: the file of the run answers 503. */
+  async function look(path, check, { runDown = false } = {}) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
     await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
     await context.route((url) => url.origin !== origin, (route) => {
@@ -56,7 +57,7 @@ async function main() {
         ? route.fulfill({ json: standIn(report, gradeOf(report.short_id)), headers: { 'access-control-allow-origin': '*' } })
         : route.abort()
     })
-    if (gradesDown) await context.route('**/grades-index.json*', (route) => route.fulfill({ status: 503, body: '' }))
+    if (runDown) await context.route('**/generated/runs/*.json*', (route) => route.fulfill({ status: 503, body: '' }))
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
@@ -65,7 +66,7 @@ async function main() {
       await check(page)
       assert.deepEqual(errors, [])
     } catch (error) {
-      error.message = `${path}${gradesDown ? ' without its grades' : ''}: ${error.message}`
+      error.message = `${path}${runDown ? ' without its file' : ''}: ${error.message}`
       throw error
     } finally {
       await context.close()
@@ -77,52 +78,70 @@ async function main() {
     const looks = await Promise.allSettled([
       // A judged run starts with the judge's average, and the two pages lead to each other.
       look('/experiments/exp003', async (page) => {
-        await page.getByTestId('run-judged').waitFor()
+        await runDrawn(page)
         const card = await words(page.getByTestId('run-judged-score'))
         const { avg_score_pct: average } = gradeOf('exp003').summary
-        assert.ok(card.includes(`${average.toFixed(2)}%`), card)
+        assert.ok(card.includes(`${average.toFixed(1)} average of all 220 tasks`), card)
         assert.match(card, /Average over all 220 tasks\. No judge saw an answer to 23 of the 220: they count as 0\./)
         // Round 1 ran every failed task again, also those that went on to round 2.
         const rounds = run('exp003').recovery_stats.resume_rounds.per_round
         const [first, second] = Object.values(rounds)
-        const table = await words(page.locator('table', { hasText: 'Still Failed' }))
+        const table = await words(page.getByTestId('retry-rounds'))
         assert.ok(table.includes(`1 ${first.attempted + second.attempted} ${first.recovered} ${second.attempted}`), table)
+        const tried = await words(page.getByTestId('run-tried-again'))
+        assert.ok(tried.startsWith(`Tried again ${first.attempted + second.attempted} `), tried)
         // A 0 that no judge gave says so, in the table and in the window of the task.
         const unseen = gradeOf('exp003').tasks.filter((task) => task.reached_judge === false && !task.error)
         assert.equal(unseen.length, 23)
-        const cell = page.locator(`[data-task-grade="${unseen[0].task_id}"]`)
-        assert.match(await cell.locator('span').first().getAttribute('title'), /No judge saw this task/)
-        await cell.click()
+        await page.getByRole('button', { name: 'Show all 220 tasks' }).click()
+        const zeros = page.locator('[data-task-grade][title="Counted as 0. No judge saw this task."]')
+        assert.deepEqual(await zeros.evaluateAll((cells) => cells.map((cell) => cell.dataset.taskGrade).sort()), unseen.map((task) => task.task_id).sort())
+        await page.locator(`[data-task-grade="${unseen[0].task_id}"]`).click()
         const shown = await words(page.getByTestId('external-grade'))
-        assert.match(shown, /No judge saw this task/)
-        assert.doesNotMatch(shown, /judge's score/i)
+        assert.match(shown, /^Score 0 Counted as 0\. No judge saw this task\.$/)
         await page.keyboard.press('Escape')
       }),
       look('/experiments/exp035', async (page) => {
-        assert.match(await words(page.getByTestId('run-judged-score')), /Average over 142 of the 220 tasks\. The other 78 have no score and are left out\. With a 0 for each of them the average is 52\.32%\./)
-        const cells = await page.locator('[data-task-grade]').allInnerTexts()
-        assert.equal(cells.filter((text) => text.trim() === 'Not judged').length, 78)
-        const cost = page.locator('td[data-cost-field="grading_cost"]')
-        assert.equal((await cost.allInnerTexts()).filter((text) => text.trim() === 'Not judged').length, 78)
+        await runDrawn(page)
+        assert.match(await words(page.getByTestId('run-judged-score')), /81\.1 published average of 142 of 220 tasks .*52\.3 with 0 for every task that has no score.* The other 78 have no score and are left out\./)
+        await page.getByRole('button', { name: 'Show all 220 tasks' }).click()
+        // Each of the 78 without a score has its reason in the place of the bar, and no cost of a judge.
+        const cells = await page.locator('[data-task-grade]').evaluateAll((nodes) => nodes.map((node) => node.innerText.trim().split('\n')))
+        const without = cells.filter((said) => said.at(-1) === 'no score')
+        assert.equal(without.length, 78)
+        assert.ok(without.every(([reason]) => /^[A-Z]/.test(reason) && reason !== 'Not judged'), JSON.stringify(without))
+        // No judge's cost was recorded for this run, so the table has no such column. A task without a score says that nobody judged it.
+        assert.equal(await page.locator('td[data-cost-field="grading_cost"]').count(), 0)
+        const { task_id: lost } = gradeOf('exp035').tasks.find((task) => task.error)
+        const costs = await openTask(page, lost)
+        assert.equal(await costs.locator('[data-cost-field="grading_cost"]').first().innerText(), 'Not judged')
+        await page.keyboard.press('Escape')
+        const chart = page.getByTestId('failure-breakdown')
+        assert.equal(await chart.getAttribute('data-failed'), String(run('exp035').summary.error_count))
       }),
       // A run that nobody judged, and that never scored itself.
       look('/experiments/exp031', async (page) => {
+        await runDrawn(page)
         await page.getByTestId('run-not-judged').waitFor()
         assert.equal(await page.getByTestId('run-judged-score').count(), 0)
-        const text = await words(page.locator('main, body').first())
-        assert.match(text, /This run was not judged, so there is no grading cost\./)
+        await page.getByText('did not read the settings of exp031').waitFor()
+        const text = await words(page.locator('main'))
         assert.match(text, /This run never scored itself/)
+        assert.match(text, /This run was not judged, so there is no grading cost\./)
+        assert.equal(await page.getByTestId('run-own-score').count(), 0)
+        assert.equal(await page.getByRole('columnheader', { name: 'Own score' }).count(), 0)
         assert.doesNotMatch(text, /\b0\.00\b/)
       }),
       look('/experiments/exp012', async (page) => {
+        await runDrawn(page)
         await page.getByTestId('run-not-judged').waitFor()
-        assert.match(await words(page.locator('body')), /counts 185 tasks that needed a file, but the run had only 25 tasks/)
+        assert.match(await words(page.getByTestId('file-generation')), /counts 185 tasks that needed a file, but the run had only 25 tasks/)
       }),
-      // Grades that did not load say nothing about the run.
+      // A file that did not load says nothing about the run.
       look('/experiments/exp003', async (page) => {
-        await page.getByTestId('grades-not-loaded').waitFor()
-        assert.doesNotMatch(await words(page.locator('body')), /Not judged|This run was not judged/)
-      }, { gradesDown: true }),
+        await page.getByTestId('run-load-error').waitFor()
+        assert.doesNotMatch(await words(page.locator('body')), /not judged|No judge|not found/i)
+      }, { runDown: true }),
       look(`/grades/${gradeOf('exp003').id}`, async (page) => {
         await page.getByTestId('grade-to-run').first().click()
         await page.getByTestId('run-judged-score').waitFor()
