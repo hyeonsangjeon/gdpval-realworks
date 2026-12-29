@@ -29,7 +29,7 @@ export default function WhatBecame({ rows, colour, note }: { rows: readonly RunR
     const top = (line: number) => line * row + (phone ? 20 : (row - size) / 2)
     const marks = sectors.flatMap(({ name, rows: some }, line) => some.map((task, at) => ({
       x: from + at * step, y: top(line), w: size, h: size, row: line, outcome: task.outcome, id: task.id,
-      value: `${NAMES[task.outcome]}${task.reason ? `: ${task.reason.name.toLowerCase()}` : ''}`,
+      value: `${NAMES[task.outcome]}${task.reason ? `: ${task.reason.name.toLowerCase()}` : ''}${task.unchecked ? ", but it did not pass the model's own check" : ''}`,
       name: `${task.job}, ${name} (task ${task.id})`,
     })))
     return {
@@ -52,6 +52,7 @@ export default function WhatBecame({ rows, colour, note }: { rows: readonly RunR
   return (
     <ResultCard
       title={`What became of the ${rows.length} tasks?`}
+      close
       lead="One square for each task, a row for each kind of work."
       note={note}
       table={{

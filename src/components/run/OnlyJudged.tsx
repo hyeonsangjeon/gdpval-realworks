@@ -17,7 +17,7 @@ export default function OnlyJudged({ file: { run, about, scores, part_of: whole 
         <p>This site has no report of this run, so it cannot show how the run went. Its answers were judged: {scores.judged === scores.tasks ? (scores.tasks === 1 ? 'the task has a score' : `all ${scores.tasks} tasks have a score`) : `${scores.judged} of ${scores.tasks} tasks have a score`}.</p>
         <p><Link to={`/grades/${encodeURIComponent(scores.grade)}`} data-testid="run-to-grade" className={LINK}>See the scores <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link></p>
         {whole && <p>Its answers are also a part of <Link to={`/experiments/${whole}`} data-testid="part-of" className="text-dash-accent underline underline-offset-4">{whole}</Link>, which reads several runs as one.</p>}
-        {!scores.listed && <p className="text-sm text-dash-text-secondary">It was a trial, so the list of gradings leaves it out.</p>}
+        {!scores.listed && <p className="text-sm text-dash-text-secondary">{whole ? `The list of gradings shows ${whole} as a whole, so this part has no line of its own there.` : 'The list of gradings leaves this run out.'}</p>}
         {about && <p className="text-sm text-dash-text-secondary">From its settings file: {about}</p>}
       </div>
     </PageFrame>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AnswerKeyNote from '../AnswerKeyNote'
 import Fold from '../common/Fold'
@@ -19,11 +19,12 @@ import TaskWindow from './TaskWindow'
 import TimeAndScore from './TimeAndScore'
 import WhatBecame from './WhatBecame'
 import WhyNotFinished from './WhyNotFinished'
-import WrittenByAI, { hasText } from './WrittenByAI'
+import WrittenByAI, { AI_TEXT, hasText } from './WrittenByAI'
 import { becauseOf, rowsOfRun, thirds, type Choice } from './readRun'
 import { getJournalLinksForExperiment } from '../../data/journalLinks'
 import { relatedNoteLensLabels, relatedNoteTitle } from '../../data/relatedNoteLabels'
 import type { GradeIndexRow } from '../../hooks/useGrades'
+import { cameBack } from '../../hooks/useKeptPlace'
 import { useReport } from '../../hooks/useReports'
 import { useResults } from '../../hooks/useResults'
 import { costCell, receiptAmount } from '../../lib/cost'
@@ -73,11 +74,23 @@ export default function Run({ id, report, grade, about }: { id: string; report: 
   // The open task is a step in the history, so that the way back of a phone closes it. The page behind it stays where it is.
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const opened = (useLocation().state as { stays?: boolean } | null)?.stays === true
+  const { state, hash } = useLocation()
+  const opened = (state as { stays?: boolean } | null)?.stays === true
   const open = rows?.find(({ id: task }) => task === params.get('task')) ?? null
   const address = (task: string | null) => { const next = new URLSearchParams(params); if (task) next.set('task', task); else next.delete('task'); return { search: next.toString() } }
 
   const openTask = ({ id: task }: { id: string }) => navigate(address(task), { state: { stays: true } })
+
+  // A link to the texts of the AI waits for the tasks: they stand above the texts and would push them away.
+  const drawn = rows !== null || Boolean(error)
+  useEffect(() => {
+    const texts = hash === `#${AI_TEXT}` && drawn ? document.getElementById(AI_TEXT)?.closest('details') : null
+    if (!texts) return
+    texts.open = true
+    if (cameBack()) return
+    texts.scrollIntoView({ behavior: 'instant' })
+    texts.querySelector('summary')?.focus({ preventScroll: true })
+  }, [hash, drawn])
 
   const composed = isComposedReport(meta)
   const colour = modelColour(meta.model)
@@ -87,7 +100,7 @@ export default function Run({ id, report, grade, about }: { id: string; report: 
     <>
     <div className="space-y-5">
       <RunHead id={id} meta={meta} tasks={summary.total_tasks} all={summary.total_tasks === OFFICIAL_TASK_COUNT} />
-      {grade ? <RunScore grade={grade} /> : <p data-testid="run-not-judged" className="rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm text-dash-text md:px-6">No judge has read the answers of this run. So nobody knows how good they are: a task that finished can still be wrong.</p>}
+      {grade ? <RunScore grade={grade} /> : <p data-testid="run-not-judged" className="rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm text-dash-text md:px-6">This site shows no judged score for this run. So it cannot say how good the answers are: a task that finished can still be wrong.</p>}
       <AnswerKeyNote experimentId={meta.experiment_id} className="" />
       <RunFigures report={report} full={full} />
 
@@ -105,7 +118,7 @@ export default function Run({ id, report, grade, about }: { id: string; report: 
       {composed && <Fold title="How this entry was put together" more={`${meta.parts?.length} runs, ${plural(meta.composition?.superseded_attempt_rows ?? 0, 'second try', 'second tries')}`} open="composition"><Composition meta={meta} summary={summary} composite={grade?.composite ?? null} /></Fold>}
       <Fold title="How the run was made" more="what the model was told, and its limits" open="made" onOpen={() => setAsked(true)}>
         <div className="space-y-5 text-sm text-dash-text">
-          <p className="max-w-[820px]">Its name on file is {meta.experiment_id}: {meta.experiment_name}.{about && ` ${about}`}</p>
+          <p className="max-w-[820px] break-words">Its name on file is {meta.experiment_id}: {meta.experiment_name}.{about && ` ${about}`}</p>
           {asked && <Prompts id={id} parts={(meta.parts ?? []).map(({ experiment_id: part }) => shortPartId(part))} />}
         </div>
       </Fold>
@@ -129,8 +142,12 @@ interface ChartsProps { rows: readonly TaskRow[]; model: string; colour: string;
 function Charts({ rows, model, colour, untold, sorted, onShow, onOpen }: ChartsProps) {
   const timed = rows.filter(({ ms }) => ms !== null).length >= ENOUGH
   const scored = thirds(rows) !== null
+  const again = rows.filter(({ outcome }) => outcome === 'again')
+  const refused = again.filter(({ unchecked }) => unchecked).length
+  const note = untold ? 'Some tasks were tried again after a fault of the service. The report does not say which, so they stand here with those that finished at once.'
+    : refused > 0 ? `${refused} of the ${again.length} tasks that finished after another try still did not pass the model's own check.` : undefined
   const charts = [
-    <WhatBecame key="became" rows={rows} colour={colour} note={untold ? 'Some tasks were tried again after a fault of the service. The report does not say which, so they stand here with those that finished at once.' : undefined} />,
+    <WhatBecame key="became" rows={rows} colour={colour} note={note} />,
     rows.some(({ outcome }) => outcome === 'lost') && <WhyNotFinished key="why" rows={rows} sorted={sorted} onShow={onShow} onOpen={onOpen} />,
     timed && scored && <TaskTimes key="times" rows={rows} colour={colour} />,
     rows.filter(({ own }) => own !== null).length >= ENOUGH && <OwnOpinion key="own" rows={rows} model={model} colour={colour} />,

@@ -21,6 +21,8 @@ export interface RunRow {
   job: string
   sector: string
   outcome: Outcome
+  /** The model's own check refused the answer in the end, so the run did not count it as a success. */
+  unchecked: boolean
   /** Why it did not finish. */
   reason: Reason | null
   files: number
@@ -40,6 +42,8 @@ const EXCEPTION = /(?:^|\n)\s*(?:[\w.]+\.)?(\w*(?:Error|Exception|Interrupt|Exit
 /** What a program says last before it stops: the name of the exception. */
 const lastException = (error: string) => { let name: string | null = null; for (const found of error.matchAll(EXCEPTION)) name = found[1]; return name }
 
+const PROGRAM = 'The program raised an error'
+/** The words of batch-runner/core that say one thing for certain. A run may write another one at any time. */
 const CATEGORIES: Record<string, string> = {
   content_filtered: 'Stopped by the content filter',
   rate_limited: 'Too many requests',
@@ -47,8 +51,11 @@ const CATEGORIES: Record<string, string> = {
   timeout: 'A time limit',
   out_of_memory: 'The memory ran out',
   turn_failed: 'The turn of the model ended with an error',
+  no_code: 'The reply held no program',
+  ...Object.fromEntries(['execution_error', 'syntax_error', 'binary_decode_error', 'schema_error', 'api_compatibility', 'import_error', 'permission_error', 'file_not_found', 'type_error', 'value_error'].map((word) => [word, PROGRAM])),
 }
-const PROGRAM = 'The program raised an error'
+/** For a word that is new. It stands below this name as the run wrote it. */
+export const OTHER = 'Another reason'
 /** The type that stands on every task that did not finish. It says nothing more. */
 const NO_TYPE = 'TaskExecutionError'
 export const NO_REASON = 'No reason was recorded'
@@ -56,7 +63,7 @@ export const NO_REASON = 'No reason was recorded'
 /** Why a task did not finish, in plain words, and the word that the run itself wrote down. */
 export function reasonOf({ observability, error = '', error_type: type }: Pick<ReportedTask, 'observability' | 'error' | 'error_type'>): Reason {
   const category = typeof observability?.error_category === 'string' ? observability.error_category.trim() : ''
-  if (category) return { name: CATEGORIES[category] ?? PROGRAM, recorded: category }
+  if (category) return { name: CATEGORIES[category] ?? OTHER, recorded: category }
   if (/no deliverable files produced/.test(error)) return { name: 'No file was left', recorded: null }
   if (/No Python code found/.test(error)) return { name: 'The reply held no program', recorded: null }
   const exception = lastException(error)
@@ -84,6 +91,7 @@ export function rowsOfRun(tasks: readonly ReportedTask[], judged: readonly Judge
     return {
       id, job: task.occupation, sector: inShort(task.sector), reason,
       outcome: lost ? 'lost' : task.retried || elsewhere.has(task.task_id) ? 'again' : 'once',
+      unchecked: task.status === 'qa_failed',
       files: task.files_count, ms: task.latency_ms || null, own: task.qa_score ?? null,
       score: read?.score ?? null, state: read?.state ?? null,
       why: read?.state === 'judged' ? null : reason?.name ?? read?.why ?? null,
@@ -91,6 +99,9 @@ export function rowsOfRun(tasks: readonly ReportedTask[], judged: readonly Judge
     }
   })
 }
+
+/** How many answers a run did not count as a success because they did not pass the model's own check. Only a few runs had that rule. */
+export const refusedByCheck = (summary: { total_tasks: number; success_count: number; error_count: number }) => summary.total_tasks - summary.error_count - summary.success_count
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const known = (values: readonly (number | null)[]) => values.filter((value): value is number => value !== null)
@@ -155,6 +166,12 @@ export function thirds(rows: readonly RunRow[]): [Third, Third] | null {
   const size = Math.floor(some.length / 3)
   const third = (part: readonly RunRow[]): Third => ({ tasks: part.length, from: part[0].ms as number, to: part[part.length - 1].ms as number, average: mean(part.map(({ score }) => score as number)) as number })
   return [third(some.slice(0, size)), third(some.slice(-size))]
+}
+
+/** Where the scale of time ends: at the longest time that is not more than three times as long as 98 of 100. A longer one would press all others together, so it stands beside the scale. `times` go from short to long. */
+export function endOfScale(times: readonly number[]): number {
+  const near = times[Math.floor(0.98 * (times.length - 1))]
+  return times.reduce((end, time) => (time <= 3 * near ? time : end))
 }
 
 /** How many tasks the model gave each score from 0 to 10. */
@@ -224,6 +241,7 @@ const BANDS = [
   { id: 'low', name: 'Below 50', test: (score: number) => score < 50 },
 ]
 const LOW_OWN = 5
+export const REFUSED = "Did not pass the model's own check"
 
 export interface View { id: string; name: string; tasks: number; test: (row: RunRow) => boolean }
 export const becauseOf = (reason: string) => `why:${reason}`
@@ -234,7 +252,7 @@ export function viewsOf(rows: readonly RunRow[]): { group: string; views: View[]
   const judged = rows.some(({ state }) => state === 'judged')
   return [
     { group: '', views: [some('all', 'All tasks', () => true)] },
-    { group: 'What became of it', views: [some('once', 'Finished at once', ({ outcome }) => outcome === 'once'), some('again', 'Finished after another try', ({ outcome }) => outcome === 'again'), some('lost', 'Not finished', ({ outcome }) => outcome === 'lost')] },
+    { group: 'What became of it', views: [some('once', 'Finished at once', ({ outcome }) => outcome === 'once'), some('again', 'Finished after another try', ({ outcome }) => outcome === 'again'), some('lost', 'Not finished', ({ outcome }) => outcome === 'lost'), some('unchecked', REFUSED, ({ unchecked }) => unchecked)] },
     { group: 'Not finished, why', views: reasonsOfRun(rows).map(({ name }) => some(becauseOf(name), name, ({ reason }) => reason?.name === name)) },
     { group: "Judge's score", views: judged ? [...BANDS.map(({ id, name, test }) => some(id, name, ({ state, score }) => state === 'judged' && test(score as number))), some('none', 'No judged score', ({ state }) => state !== 'judged')] : [] },
     { group: 'Own score', views: [some('own', `${LOW_OWN} of 10 or less`, ({ own }) => own !== null && own <= LOW_OWN)] },
@@ -242,13 +260,13 @@ export function viewsOf(rows: readonly RunRow[]): { group: string; views: View[]
 }
 
 /** The rows a reader asked for, in the order they asked for. A row without the value that it is sorted by comes last. */
-export function arrange<Row extends RunRow & { solving?: number | null; grading?: number | null }>(rows: readonly Row[], { sort, down, sector, view, words }: Choice): Row[] {
+export function arrange<Row extends RunRow & { solving?: number | null; grading?: number | null; task?: { task_id: string; sector: string } }>(rows: readonly Row[], { sort, down, sector, view, words }: Choice): Row[] {
   const asked = words.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const test = viewsOf(rows).flatMap(({ views }) => views).find(({ id }) => id === view)?.test ?? (() => true)
   const value = (row: Row) => (sort === 'outcome' ? ORDER[row.outcome] : row[sort] ?? null)
   return rows
     .filter((row) => (!sector || row.sector === sector) && test(row))
-    .filter((row) => { const text = `${row.job} ${row.sector} ${row.id} ${row.why ?? ''} ${row.reason?.recorded ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
+    .filter((row) => { const text = `${row.job} ${row.sector} ${row.task?.sector ?? ''} ${row.task?.task_id ?? row.id} ${row.why ?? ''} ${row.reason?.recorded ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
     .sort((a, b) => {
       const [one, two] = [value(a), value(b)]
       if (one === null || two === null) return one === two ? a.id.localeCompare(b.id, 'en') : one === null ? 1 : -1

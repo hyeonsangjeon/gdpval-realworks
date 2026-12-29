@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { inWords, plural, type Run } from '../results/readResults'
 import { readRetries } from '../dashboard/retryReading'
-import { clock, inTime } from './readRun'
+import { clock, inTime, refusedByCheck } from './readRun'
 import { isComposedReport, readoutUrl, shortPartId } from '../../lib/composedReport'
 import { modelColour } from '../../lib/modelColour'
 import type { ReportIndexEntry } from '../../types/report'
@@ -15,7 +15,7 @@ export default function RunFigures({ report, full }: { report: ReportIndexEntry;
   const lost = s.error_count
   const finished = s.total_tasks - lost
   // Two runs called an answer a success only if the model's own check passed. Here it counts as finished, as in every other run.
-  const failedCheck = finished - s.success_count
+  const failedCheck = refusedByCheck(s)
   const composed = isComposedReport(meta)
   const total = clock(meta.duration)
   const tried = triedAgain(report, full)
@@ -27,9 +27,9 @@ export default function RunFigures({ report, full }: { report: ReportIndexEntry;
         <Figure name="Finished" value={<>{finished} <span className="text-[0.62em] font-normal text-dash-text-secondary">of {s.total_tasks}</span></>} testid="run-finished">
           <span aria-hidden="true" className="mb-2 flex h-2 overflow-hidden rounded-[2px] bg-dash-border-subtle"><span style={{ width: `${(finished / s.total_tasks) * 100}%`, backgroundColor: modelColour(meta.model) }} /></span>
           {lost ? `${plural(lost, 'task')} ended without an answer.` : 'Every task ended with an answer.'}
-          {failedCheck > 0 && ` ${failedCheck} of the ${finished} answers did not pass the model's own check, and this run did not count them as a success.`}
+          {failedCheck > 0 && (finished === 1 ? " The answer did not pass the model's own check, and this run did not count it as a success." : ` ${failedCheck} of the ${finished} answers did not pass the model's own check, and this run did not count them as a success.`)}
         </Figure>
-        <Figure name="From start to end" value={total === null ? '–' : inTime(total)} testid="run-time">
+        <Figure name={composed ? 'Running time' : 'From start to end'} value={total === null ? '–' : inTime(total)} testid="run-time">
           {composed && `Added up over ${inWords(meta.parts?.length ?? 0).toLowerCase()} runs. `}{s.avg_latency_ms == null ? 'The tasks were not timed.' : `A task took ${inTime(s.avg_latency_ms)} on average.`}
         </Figure>
         <Figure name="Tried again" value={tried.tasks ?? '–'} testid="run-tried-again">{tried.words}</Figure>
@@ -64,16 +64,24 @@ function triedAgain({ meta, summary, recovery_stats: recovery }: ReportIndexEntr
     return { tasks: composition.retry_replaces.length, words: `Once more in ${shortPartId(retry?.experiment_id)}, after a fault of the service. ${saved === composition.retry_replaces.length ? `All ${saved}` : saved} of them finished then.` }
   }
   if (full?.again) return { tasks: full.again, words: `${full.why[0].toUpperCase()}${full.why.slice(1)}.${gotBack(summary, recovery)}` }
-  if (summary.retried_count) return { tasks: summary.retried_count, words: `In a later round, because they had failed.${gotBack(summary, recovery)}` }
+  if (summary.retried_count) return { tasks: summary.retried_count, words: `In a later round, because ${whatHadFailed(summary)}.${gotBack(summary, recovery)}` }
   // The Codex runs repeat a call inside a task. Their report has no field for it, so its 0 says nothing.
   if (meta.execution_mode === 'codex_foundry') return { tasks: null, words: 'Its report does not count the tries inside a task.' }
   return { tasks: 0, words: 'No task was tried a second time.' }
 }
 
+/** A run with a check of its own gave the model a task once more in both cases. */
+const whatHadFailed = (summary: ReportIndexEntry['summary']) => {
+  const [had, their] = summary.retried_count === 1 ? ['it had', 'its answer'] : ['they had', 'their answer']
+  return `${had} failed${refusedByCheck(summary) > 0 ? ` or ${their} had not passed the model's own check` : ''}`
+}
+
 function gotBack(summary: ReportIndexEntry['summary'], recovery: ReportIndexEntry['recovery_stats']): string {
   const read = readRetries(recovery?.resume_rounds?.per_round)
   if (!read) return ''
-  return ` ${read.recovered} of them ${summary.total_tasks > summary.success_count + summary.error_count ? "then passed the model's own check" : 'finished then'}.`
+  const checked = refusedByCheck(summary) > 0
+  if (read.retried === 1) return read.recovered ? ` It ${checked ? 'passed' : 'finished'} then.` : ` It did not ${checked ? 'pass' : 'finish'} then either.`
+  return ` ${read.recovered} of them ${checked ? "then passed the model's own check" : 'finished then'}.`
 }
 
 function costOf({ meta, cost_summary: costs, derived_cost: derived }: ReportIndexEntry): { value: string; words: ReactNode } {

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { countsBeyondRun, readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from '../dashboard/fileGenerationReading'
 import { readRetryRounds } from '../dashboard/retryReading'
 import { inWords, plural } from '../results/readResults'
-import { inTime } from './readRun'
+import { inTime, refusedByCheck } from './readRun'
 import { shortPartId } from '../../lib/composedReport'
 import type { ReportIndexEntry } from '../../types/report'
 
@@ -28,7 +28,7 @@ export default function Records({ report }: { report: ReportIndexEntry }) {
             <thead><tr>{['Round', 'Tried again', 'Got back', 'Still not'].map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border-active py-1.5 pr-3 text-[13px] font-semibold text-dash-text-secondary ${index ? 'text-right' : ''}`}>{name}</th>)}</tr></thead>
             <tbody>{rounds.map(({ round, attempted, recovered, stillFailed }) => <tr key={round} data-round={round} className="border-b border-dash-border-subtle last:border-0"><th scope="row" className="py-1.5 pr-3 font-normal">{round}</th><td className="py-1.5 pr-3 text-right">{attempted}</td><td className="py-1.5 pr-3 text-right">{recovered}</td><td className="py-1.5 pr-3 text-right">{stillFailed}</td></tr>)}</tbody>
           </table>
-          <p className={NOTE}>After the first round the run gave the tasks that had failed to the model once more.</p>
+          <p className={NOTE}>After the first round the run gave the model once more the tasks that had failed{refusedByCheck(summary) > 0 && " and those whose answer had not passed the model's own check"}.</p>
         </Part>
       )}
       {work && (

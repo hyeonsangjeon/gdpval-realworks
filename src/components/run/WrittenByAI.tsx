@@ -2,6 +2,8 @@ import { plainText } from './readRun'
 import type { Narrative } from '../../types/report'
 
 const PARTS = [['overview', 'What happened'], ['quality_analysis', 'About the quality'], ['failure_patterns', 'About the failures'], ['recommendations', 'What it recommends']] as const
+/** Another page can link to the texts: /experiments/exp025#ai-text opens them. */
+export const AI_TEXT = 'ai-text'
 export const hasText = (narrative: Partial<Narrative> | undefined) => PARTS.some(([field]) => narrative?.[field])
 
 /** The texts of the report. An AI wrote them, so what it got wrong about the scores is said before them. */
@@ -11,7 +13,7 @@ export default function WrittenByAI({ narrative, score }: { narrative: Partial<N
   const misread = score === null && texts.some(({ text }) => /(^|[^\d.])0(\.0)?\/10/.test(text))
   const named = score !== null && texts.some(({ text }) => /LLM-evaluated|Self-QA/i.test(text))
   return (
-    <div className="max-w-[820px] space-y-5 text-sm leading-relaxed">
+    <div id={AI_TEXT} className="max-w-[820px] space-y-5 text-sm leading-relaxed">
       <p className="text-dash-text-secondary" data-testid="about-the-text" data-misread={misread || undefined}>
         An AI wrote these texts from the figures of the run. Read its reasons and its advice as its opinion.
         {misread && ' This run never scored itself: where a text gives a Self-QA score of 0, there was no score.'}

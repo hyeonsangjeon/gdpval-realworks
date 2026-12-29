@@ -23,6 +23,7 @@ export default function WhyNotFinished({ rows, sorted, onShow, onOpen }: Props) 
   const words = groups.some(({ recorded }) => recorded.length > 0)
   return (
     <ResultCard
+      close
       title="Why did tasks not finish?"
       lead={lost === 1 ? 'One square for the one task that ended without an answer.' : `One square for each of the ${lost} tasks that ended without an answer.`}
       note={`${words ? 'The small words are what the run itself wrote down. ' : ''}${sorted ? 'We sorted the tasks by its messages.' : 'A reason says how a task ended, not whose fault it was.'}`}

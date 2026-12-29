@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import TaskCost from './TaskCost'
 import { NO_REASON, inTime, plainText, withoutFolders, type RunRow } from './readRun'
@@ -17,8 +17,8 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
   const window = useRef<HTMLDialogElement>(null)
   const title = useId()
   const { task } = row
-  // The browser's own window keeps the keyboard inside, closes with Escape and gives the focus back.
-  useEffect(() => {
+  // The browser's own window keeps the keyboard inside, closes with Escape and gives the focus back, if it closes before React takes it off the page.
+  useLayoutEffect(() => {
     const dialog = window.current
     dialog?.showModal()
     return () => dialog?.close()
@@ -52,6 +52,8 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
         </dl>
 
         {row.outcome === 'lost' && <Failure task={task} name={row.reason?.name ?? null} recorded={row.reason?.recorded ?? null} />}
+
+        {row.unchecked && <p data-testid="failed-own-check" className="rounded-md border border-dash-border border-l-[3px] border-l-dash-warn px-4 py-3">The answer did not pass the model's own check, so this run did not count it as a success.</p>}
 
         {task.deliverable_summary && <Part title="What the model wrote about its answer"><p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{plainText(task.deliverable_summary)}</p></Part>}
 
@@ -97,7 +99,7 @@ function Judged({ row, judged }: { row: RunRow; judged: boolean }) {
   return (
     <Fact name={row.state === 'zero' ? 'Score' : "The judge's score"}>
       {row.state === 'zero' ? '0' : '–'}
-      <span className="mt-0.5 block font-sans text-[13px]/[1.4] font-normal text-dash-text-secondary">{row.state === 'zero' ? 'Counted as 0. No judge saw this task.' : judged ? 'It got no score.' : 'No judge read this run.'}</span>
+      <span className="mt-0.5 block font-sans text-[13px]/[1.4] font-normal text-dash-text-secondary">{row.state === 'zero' ? 'Counted as 0. No judge saw this task.' : judged ? 'It got no score.' : 'This site shows no judged score for this run.'}</span>
     </Fact>
   )
 }

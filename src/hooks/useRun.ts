@@ -9,7 +9,7 @@ export interface RunFile {
   about: string | null
   /** Null for a run that left no report and was only judged. */
   report: ReportIndexEntry | null
-  /** Its grading, or null if no judge read it. */
+  /** The grading that this site shows for it, or null. */
   grade: GradeIndexRow | null
   /** Where the scores of a run without a report are. */
   scores?: { grade: string; model: string | null; tasks: number; judged: number; listed: boolean }

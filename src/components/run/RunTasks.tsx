@@ -2,7 +2,7 @@ import { Fragment, forwardRef, useMemo, useState, type ReactNode } from 'react'
 import { AnswerKeyMark } from '../AnswerKeyNote'
 import { whole } from '../grade/readGrade'
 import { Ended } from './WhatBecame'
-import { arrange, inTime, viewsOf, type Choice, type RunRow, type Sort } from './readRun'
+import { REFUSED, arrange, inTime, viewsOf, type Choice, type RunRow, type Sort } from './readRun'
 import { shortPartId } from '../../lib/composedReport'
 import { COST_ESTIMATE_NOTE, COST_FIELD_LABELS, costCellClass, type CostCell } from '../../lib/cost'
 import type { CostField } from '../../types/cost'
@@ -39,7 +39,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
         </div>
         {rows.length > 12 && (
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <input type="search" aria-label="Search by job or task id" placeholder="Search a job" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
+            <input type="search" aria-label="Search by job or task id" placeholder="Search a job or an id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
             {sectors.length > 1 && (
               <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
                 <option value="">All kinds of work</option>
@@ -62,24 +62,27 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
               <Head {...head} by="job">Job</Head>
               <Head {...head} by="sector" className="hidden md:table-cell">Kind of work</Head>
               {judged ? <Head {...head} by="score" className="w-[60px] text-right sm:w-[30%] sm:text-left md:w-[24%]"><span className="sm:hidden">Score</span><span className="hidden sm:inline">Judge's score</span></Head> : <Head {...head} by="outcome" className="hidden sm:table-cell">Finished</Head>}
-              {own && <Head {...head} by="own" right>Own score</Head>}
+              {own && <Head {...head} by="own" right className={judged ? 'hidden sm:table-cell' : ''}>Own score</Head>}
               <Head {...head} by="files" right className="hidden md:table-cell">Files</Head>
               <Head {...head} by="ms" right className="hidden md:table-cell">Time</Head>
               {costs.map(({ by, field }) => <Head key={field} {...head} by={by} right title={COST_ESTIMATE_NOTE} className="hidden md:table-cell">{COST_FIELD_LABELS[field]}</Head>)}
-              <Head {...head} by="id" className="hidden md:table-cell">Task</Head>
+              <Head {...head} by="id" className="hidden lg:table-cell">Task</Head>
             </tr>
           </thead>
           <tbody>
+            {/* A click anywhere on a row, its button included, leaves the focus on the button, and the window of the task gives it back there. */}
             {(open ? shown : shown.slice(0, FIRST)).map((row) => (
-              <tr key={row.id} data-task={row.id} data-task-part={row.part ?? undefined} onClick={() => onOpen(row)} className="cursor-pointer border-b border-dash-border-subtle last:border-0 hover:bg-dash-card-hover">
-                <th scope="row" className="py-2.5 pr-4 font-normal">
+              <tr key={row.id} data-task={row.id} data-task-part={row.part ?? undefined} onClick={(event) => { event.currentTarget.querySelector('button')?.focus({ preventScroll: true }); onOpen(row) }} className="cursor-pointer border-b border-dash-border-subtle last:border-0 hover:bg-dash-card-hover">
+                <th scope="row" className="py-2.5 pr-4 align-top font-normal">
                   <span className="flex gap-2.5">
                     <svg role="img" aria-label={row.outcome === 'lost' ? 'Not finished' : row.outcome === 'again' ? 'Finished after another try' : 'Finished'} width="12" height="12" className="mt-1 shrink-0"><Ended outcome={row.outcome} x={0} y={0} size={12} colour={colour} /></svg>
                     <span className="min-w-0">
-                      <button type="button" onClick={(event) => { event.stopPropagation(); onOpen(row) }} className="text-left font-semibold text-dash-heading underline decoration-transparent underline-offset-4 hover:decoration-dash-accent">{row.job}</button>
+                      <button type="button" className="text-left font-semibold text-dash-heading underline decoration-transparent underline-offset-4 hover:decoration-dash-accent">{row.job}</button>
                       <AnswerKeyMark experimentId={experimentId} taskId={row.id} />
                       {row.why && <span className="mt-0.5 block text-[13px]/[1.4] text-dash-text sm:hidden">{row.why}</span>}
-                      <span className="mt-0.5 block text-[13px]/[1.4] text-dash-text-muted md:hidden">{[row.sector, row.files === 1 ? '1 file' : `${row.files} files`, row.ms !== null && inTime(row.ms)].filter(Boolean).map((part) => <Fragment key={part as string}><span className="whitespace-nowrap">{part},</span> </Fragment>)}<span className="whitespace-nowrap font-mono text-xs">{row.id}</span></span>
+                      {row.unchecked && <span data-refused className={`mt-0.5 block text-[13px]/[1.4] text-dash-text ${judged ? '' : 'sm:hidden'}`}>{REFUSED}</span>}
+                      <span className="mt-0.5 block text-[13px]/[1.4] text-dash-text-muted md:hidden">{[row.sector, row.files === 1 ? '1 file' : `${row.files} files`, row.ms !== null && inTime(row.ms), judged && row.own !== null && `own score ${row.own} of 10`].filter(Boolean).map((part) => <Fragment key={part as string}><span className="whitespace-nowrap">{part},</span> </Fragment>)}<span className="whitespace-nowrap font-mono text-xs">{row.id}</span></span>
+                      <span className="mt-0.5 hidden text-xs text-dash-text-muted md:block lg:hidden"><span className="font-mono">{row.id}</span>{row.part && `, ${shortPartId(row.part)}`}</span>
                     </span>
                   </span>
                 </th>
@@ -87,13 +90,13 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
                 {judged ? (
                   <td data-task-grade={row.task.task_id} title={row.state === 'zero' ? UNSEEN_ZERO : undefined} className="py-2.5 align-top sm:pr-4"><Score row={row} colour={colour} /></td>
                 ) : (
-                  <td data-task-finished={row.outcome} className="hidden py-2.5 pr-4 align-top text-dash-text sm:table-cell">{row.outcome === 'lost' ? `No: ${row.why?.[0].toLowerCase()}${row.why?.slice(1)}` : row.outcome === 'again' ? 'After another try' : 'Yes'}</td>
+                  <td data-task-finished={row.outcome} className="hidden py-2.5 pr-4 align-top text-dash-text sm:table-cell">{row.outcome === 'lost' ? `No: ${row.why?.[0].toLowerCase()}${row.why?.slice(1)}` : `${row.outcome === 'again' ? 'After another try' : 'Yes'}${row.unchecked ? `, but it ${REFUSED[0].toLowerCase()}${REFUSED.slice(1)}` : ''}`}</td>
                 )}
-                {own && <td className="whitespace-nowrap py-2.5 pr-4 text-right align-top tabular-nums text-dash-text">{row.own === null ? '–' : `${row.own} of 10`}</td>}
+                {own && <td className={`${judged ? 'hidden sm:table-cell' : ''} whitespace-nowrap py-2.5 text-right sm:pr-4 align-top tabular-nums text-dash-text`}>{row.own === null ? '–' : `${row.own} of 10`}</td>}
                 <td className="hidden py-2.5 pr-4 text-right align-top tabular-nums text-dash-text md:table-cell">{row.files}</td>
                 <td className="hidden whitespace-nowrap py-2.5 pr-4 text-right align-top tabular-nums text-dash-text md:table-cell">{row.ms === null ? '–' : inTime(row.ms)}</td>
                 {costs.map(({ field }) => <td key={field} title={row.cells[field].title} data-cost-field={field} data-cost-state={row.cells[field].state} className={`hidden whitespace-nowrap py-2.5 pr-4 text-right align-top tabular-nums md:table-cell ${costCellClass(row.cells[field])}`}>{row.cells[field].text}</td>)}
-                <td className="hidden whitespace-nowrap py-2.5 align-top font-mono text-xs/[1.67] text-dash-text-secondary md:table-cell" title={row.task.task_id}>{row.id}{row.part && <span className="block font-sans text-dash-text-muted lg:ml-2 lg:inline">{shortPartId(row.part)}</span>}</td>
+                <td className="hidden whitespace-nowrap py-2.5 align-top font-mono text-xs/[1.67] text-dash-text-secondary lg:table-cell" title={row.task.task_id}>{row.id}{row.part && <span className="ml-2 font-sans text-dash-text-muted">{shortPartId(row.part)}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -109,7 +112,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
 function Head({ by, choice, set, right = false, title, className = '', children }: { by: Sort; choice: Choice; set: (change: Partial<Choice>) => void; right?: boolean; title?: string; className?: string; children: ReactNode }) {
   const on = choice.sort === by
   return (
-    <th scope="col" title={title} aria-sort={on ? (choice.down ? 'descending' : 'ascending') : 'none'} className={`border-b border-dash-border-active ${by === 'score' ? 'sm:pr-4' : 'pr-4'} ${right ? 'text-right' : ''} ${className}`}>
+    <th scope="col" title={title} aria-sort={on ? (choice.down ? 'descending' : 'ascending') : 'none'} className={`border-b border-dash-border-active ${by === 'score' || by === 'own' ? 'sm:pr-4' : 'pr-4'} ${right ? 'text-right' : ''} ${className}`}>
       <button type="button" onClick={() => set({ sort: by, down: on ? !choice.down : false })} className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap font-semibold hover:text-dash-heading ${right ? 'flex-row-reverse' : by === 'score' ? 'flex-row-reverse sm:flex-row' : ''} ${on ? 'text-dash-heading' : ''}`}>
         {children}<span aria-hidden="true" className={`w-3 text-dash-accent ${on ? '' : 'opacity-0'}`}>{on && choice.down ? '↓' : '↑'}</span>
       </button>

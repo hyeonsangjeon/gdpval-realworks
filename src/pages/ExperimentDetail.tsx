@@ -10,7 +10,7 @@ import { useRun } from '../hooks/useRun'
 export default function ExperimentDetail() {
   const { id = '' } = useParams()
   const { status, file } = useRun(id)
-  if (status === 'missing') return <NotFound under="runs" what={`There is no run with the name ${id}.`} />
+  if (status === 'missing') return <NotFound under="runs" what={`This site has no page for a run with the name ${id}.`} />
   if (!file) {
     return (
       <PageFrame under="runs" title={id}>
