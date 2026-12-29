@@ -15,6 +15,13 @@ function LegacyJournalRedirect() {
   return <Navigate to={{ pathname: slug ? `/notes/${slug}` : '/notes', search, hash }} replace />
 }
 
+/** The old address of the list of runs. */
+function RunsRedirect() {
+  const search = new URLSearchParams(useLocation().search)
+  if (!search.has('tab')) search.set('tab', 'runs')
+  return <Navigate to={{ pathname: '/', search: `?${search}` }} replace />
+}
+
 class ErrorBoundary extends Component<
   { children: ReactNode },
   { hasError: boolean; error: Error | null }
@@ -50,7 +57,7 @@ class ErrorBoundary extends Component<
 function App() {
   return (
     <ThemeProvider>
-      <Router basename="/gdpval-realworks">
+      <Router basename="/gdpval-realworks/">
         <ErrorBoundary>
           <Suspense fallback={
             <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
@@ -60,7 +67,7 @@ function App() {
           }>
             <Routes>
               <Route path="/" element={<Dashboard />} />
-              <Route path="/experiments" element={<Dashboard />} />
+              <Route path="/experiments" element={<RunsRedirect />} />
               <Route path="/experiments/:id" element={<ExperimentDetail />} />
               <Route path="/grades/:gradeId" element={<GradeDetail />} />
               <Route path="/notes" element={<Journal />} />

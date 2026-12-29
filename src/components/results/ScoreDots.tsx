@@ -67,7 +67,7 @@ function Row({ run, every, scores, names, read, last }: { run: Run; every: numbe
     }
   }, [scores, every, names, read, run.average, colour, last])
   return (
-    <li data-testid="full-run" className="grid grid-cols-2 items-start gap-x-6 gap-y-1 py-3 lg:items-center lg:grid-cols-[160px_minmax(0,1fr)_104px_104px_150px] lg:py-1 lg:last:pb-6">
+    <li data-testid="full-run" className="grid break-inside-avoid grid-cols-2 items-start gap-x-6 gap-y-1 py-3 lg:items-center lg:grid-cols-[160px_minmax(0,1fr)_104px_104px_150px] lg:py-1 lg:last:pb-6">
       <div className="col-span-2 flex gap-2.5 lg:col-span-1">
         <span className="pt-1.5"><Chip colour={colour} /></span>
         <span className="flex flex-wrap items-baseline gap-x-2 lg:block">

@@ -1064,7 +1064,7 @@ function ExperimentDetail() {
           {/* Sector Bar Chart */}
           <div className="rounded-xl bg-dash-card border border-dash-border p-3 md:p-4">
             <h3 className="text-sm font-semibold text-dash-text mb-3">Success Rate by Sector</h3>
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={40 + sectorChartData.length * (isMobile ? 46 : 34)}>
               <BarChart data={sectorChartData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 150, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                 <XAxis type="number" tick={tickStyle} />
@@ -2423,7 +2423,7 @@ function TaskDetailModal({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between text-xs text-dash-accent hover:text-dash-accent bg-dash-card-hover rounded px-2 py-1.5 transition"
+                    className="flex items-center justify-between text-xs text-dash-accent hover:text-dash-heading bg-dash-card-hover rounded px-2 py-1.5 transition"
                   >
                     <span className="truncate">{decodeURIComponent(url.split('/').pop() || '')}</span>
                     <span className="text-xs ml-2 shrink-0">↗ Open</span>

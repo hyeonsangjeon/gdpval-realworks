@@ -32,7 +32,8 @@ export interface Results extends Omit<ResultsFile, 'tasks'> { tasks: Task[] }
 const STATES: Record<string, State> = { j: 'judged', z: 'zero', n: 'none' }
 
 export function readResults(file: ResultsFile): Results {
-  if (file.schema !== 'results-v1') throw new Error('the results have a form that this page does not know')
+  if (file?.schema !== 'results-v1') throw new Error('the results have a form that this page does not know')
+  if (![file.runs, file.tasks, file.sectors, file.reasons].every((list) => list?.length) || !file.shared || !file.pair) throw new Error('a part of the results is missing')
   return { ...file, tasks: file.tasks.map(([id, sector, job, scores, states, causes]) => ({ id, sector: file.sectors[sector], job, scores, states: [...states].map((state) => STATES[state]), why: [...causes].map((cause) => (cause === '-' ? null : file.causes[parseInt(cause, 36)])) })) }
 }
 

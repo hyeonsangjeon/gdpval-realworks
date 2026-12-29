@@ -131,7 +131,7 @@ test('a score in a field can be read, and a higher score is always further from 
 })
 
 test('text of every strength can be read on the page and on a card', () => {
-  for (const [name, colours] of Object.entries(THEMES)) for (const ink of ['heading', 'text', 'text-secondary', 'text-muted', 'accent']) for (const page of PAGES) {
+  for (const [name, colours] of Object.entries(THEMES)) for (const ink of ['heading', 'text', 'text-secondary', 'text-muted', 'text-faint', 'accent', 'good', 'warn', 'bad']) for (const page of PAGES) {
     assert.ok(contrast(colours[ink], colours[page]) >= 4.5, `${name}: ${ink} on ${page} is ${contrast(colours[ink], colours[page]).toFixed(2)}`)
   }
 })

@@ -8,7 +8,6 @@ import type {
   SectorWowMetric,
 } from '../../types/grade'
 import { tooltipTexts } from '../../data/tooltipTexts'
-import { shade } from '../results/readResults'
 import {
   HIGH_MAGNITUDE_MIN_ABS_SCORE,
   MIN_READABLE_HIGH_MAGNITUDE_ITEMS,
@@ -18,6 +17,7 @@ import {
   PRECHECK_ITEMS_DESCRIBED,
   readWowRate,
 } from './rateReading'
+import { shade } from '../results/readResults'
 
 interface Props {
   wow: WowSummary

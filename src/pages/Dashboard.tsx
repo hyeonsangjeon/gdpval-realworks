@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import PageFrame, { TABS } from '../components/PageFrame'
 import LeaderboardView from '../components/dashboard/LeaderboardView'
 import RunNumbers from '../components/dashboard/RunNumbers'
@@ -27,7 +27,19 @@ export default function Dashboard() {
   // Display toggle only (not access control) — these reports are not sensitive.
   const debug = searchParams.get('debug') === '1'
   const tab = TABS.find(({ id }) => id === searchParams.get('tab'))?.id ?? 'results'
-  const { reports, experiments, sectorMatrix, generated, loading, error } = useReports()
+  // The tabs stand in a header that never scrolls away: another tab starts at its top, and only the way back keeps the place.
+  const moved = useNavigationType()
+  useLayoutEffect(() => { if (moved !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }) }, [tab, moved])
+  // Every tab has an address, so it has a name of its own in the history, in the bookmarks and for a screen reader.
+  useEffect(() => {
+    const name = 'GDPVal RealWorks Dashboard'
+    if (tab !== 'results') document.title = `${TABS.find(({ id }) => id === tab)?.label} | ${name}`
+    return () => { document.title = name }
+  }, [tab])
+  // The first screen draws nothing from the reports. The other tabs load them once and keep them.
+  const [wanted, setWanted] = useState(tab !== 'results')
+  if (!wanted && tab !== 'results') setWanted(true)
+  const { reports, experiments, sectorMatrix, generated, loading, error } = useReports(wanted)
 
   // Scope experiments and report narratives/errors together, then sort.
   const { experiments: displayExperiments, reports: displayReports } = useMemo(() => {
@@ -53,7 +65,7 @@ export default function Dashboard() {
           <p className="font-semibold text-dash-heading">Error loading reports</p>
           <p className="mt-2 text-sm text-dash-text-secondary">{error}</p>
         </div>
-      ) : loading ? (
+      ) : loading || !generated ? (
         <div role="status" className="py-20 text-center">
           <div aria-hidden="true" className="mb-4 inline-block h-8 w-8 animate-spin rounded-full border-2 border-dash-text-faint border-t-dash-heading" />
           <p className="text-dash-text-secondary">Loading experiments...</p>
