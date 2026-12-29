@@ -191,7 +191,7 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
       <div className={`flex flex-wrap items-baseline justify-between gap-x-4 ${scene ? '' : 'invisible'}`}>
         <Legend items={flat.legend} />
         {/* Where the rows have no names, a line says which way they run. */}
-        <span className="text-[11px] text-dash-text-secondary">{width > 0 && width < NAMED_FROM ? `${flat.rowsFromBack} ` : ''}{labels.turn}</span>
+        <span className="text-[12px] text-dash-text-secondary">{width > 0 && width < NAMED_FROM ? `${flat.rowsFromBack} ` : ''}{labels.turn}</span>
       </div>
       <div
         ref={holder}
@@ -208,7 +208,7 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
         onKeyDown={keys}
       >
         <span className="sr-only" role="img" aria-label={alt} />
-        <div ref={names} aria-hidden="true" className="pointer-events-none absolute inset-0 text-[11px] text-dash-text-secondary">
+        <div ref={names} aria-hidden="true" className="pointer-events-none absolute inset-0 text-[12px] text-dash-text-secondary">
           {width >= NAMED_FROM && flat.rows.map((name) => <span key={name} data-row className="absolute left-0 top-0 whitespace-nowrap">{name}</span>)}
           {width > 0 && ends.map((name) => <span key={name} data-end className="absolute left-0 top-0 whitespace-nowrap">{name}</span>)}
         </div>

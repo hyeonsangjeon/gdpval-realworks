@@ -136,7 +136,7 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
       const drawn = heights.map((strip, s) => {
         if (s > 0) y += 18
         const top = y
-        y += strip.headTall + strip.tickLines * 14 + (strip.tickLines ? 5 : 0)
+        y += strip.headTall + strip.tickLines * 15 + (strip.tickLines ? 5 : 0)
         const cellsFrom = y
         const placed = groups.map((group, g) => {
           const end = group.end && !alone ? group.end : ''
@@ -221,7 +221,7 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
               const own = states[state]
               const full = strengthOf(own) === 1 && !own.quiet
               return text && box.w >= textWidth(text, TICK) && box.h >= 13 && (
-                <text key={`${row} ${column}`} data-inside x={px(box.x + box.w / 2)} y={px(box.y + box.h / 2 + 4)} textAnchor="middle" {...('amount' in own ? { className: `text-[11px] font-semibold chart-amount-${own.amount}` } : full && own.role !== 'none' ? { fill: inkOn(own.role), className: 'text-[11px] font-semibold' } : { className: STRONG_TICK })}>{text}</text>
+                <text key={`${row} ${column}`} data-inside x={px(box.x + box.w / 2)} y={px(box.y + box.h / 2 + 4)} textAnchor="middle" {...('amount' in own ? { className: `text-[12px] font-semibold chart-amount-${own.amount}` } : full && own.role !== 'none' ? { fill: inkOn(own.role), className: 'text-[12px] font-semibold' } : { className: STRONG_TICK })}>{text}</text>
               )
             })}
             {drawn.map((strip, s) => (
@@ -239,7 +239,7 @@ export function stateMap({ states, rows, columns, blocks = [{ name: '', columns:
                     </g>
                   )
                 })}
-                {strip.shown.map(({ at, name, strong, line }) => <text key={at} {...held(strip.x(at) + (strip.cellPitch - 2) / 2, textWidth(name, STRONG_TICK), width)} y={strip.cellsFrom - 9 - line * 14} className={strong ? STRONG_TICK : TICK}>{name}</text>)}
+                {strip.shown.map(({ at, name, strong, line }) => <text key={at} {...held(strip.x(at) + (strip.cellPitch - 2) / 2, textWidth(name, STRONG_TICK), width)} y={strip.cellsFrom - 9 - line * 15} className={strong ? STRONG_TICK : TICK}>{name}</text>)}
                 {/* From a name on the upper line down to its column, if there is a way between those on the lower one. */}
                 {ticks.length > 0 && <path d={strip.shown.filter((tick) => tick.line === 1 && strip.shown.every((other) => other.line === 1 || Math.abs(strip.x(other.at) - strip.x(tick.at)) > textWidth(other.name, TICK) * 0.55 + 2)).map((tick) => `M${px(strip.x(tick.at) + (strip.cellPitch - 2) / 2)} ${strip.cellsFrom - 20}v14`).join('')} fill="none" className="stroke-dash-border-active" />}
                 {strip.groups.map(({ group, g, rule, heading, headingAt, end, tops }) => (

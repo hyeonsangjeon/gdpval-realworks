@@ -63,6 +63,8 @@ export function histogram({ bins, binNotes, series, down = false, apart = [], li
       const airs = bins.map((_, bin) => (bin > 0 && (apart.includes(bin) || apart.includes(bin - 1)) ? air : 0))
       const step = (width - sum(airs)) / bins.length
       const middle = (bin: number) => (bin + 0.5) * step + sum(airs.slice(0, bin + 1))
+      // Every other name stands a line lower where they would touch.
+      const lower = !binNotes && bins.some((name) => textWidth(name, TICK) + 3 > step) ? 15 : 0
       const lineAt = line ? middle(line.at) - step / 2 - airs[line.at] / 2 : 0
       // Down: the height of a column.
       const most = max(series.flatMap((one) => one.tasks), (own) => own.length) ?? 1
@@ -124,17 +126,17 @@ export function histogram({ bins, binNotes, series, down = false, apart = [], li
         bottom = base + 14
         if (last || (down && row === series.length - 2)) {
           bins.forEach((name, bin) => {
-            texts.push({ x: middle(bin), y: base + 16, text: name, className: binNotes ? STRONG_TICK : TICK, anchor: 'middle' })
+            texts.push({ x: middle(bin), y: base + 16 + (bin % 2) * lower, text: name, className: binNotes ? STRONG_TICK : TICK, anchor: 'middle' })
             if (binNotes) texts.push({ x: middle(bin), y: base + 31, text: binNotes[bin], className: TICK, anchor: 'middle' })
           })
-          bottom = base + (binNotes ? 38 : 24)
+          bottom = base + (binNotes ? 38 : 24) + lower
         }
         return base
       })
       if (axis) {
         const own = wrap(axis, width, TICK)
-        own.forEach((text, index) => texts.push({ x: width, y: bottom + 10 + index * 14, text, className: TICK, anchor: 'end' }))
-        bottom += own.length * 14 + 2
+        own.forEach((text, index) => texts.push({ x: width, y: bottom + 11 + index * 15, text, className: TICK, anchor: 'end' }))
+        bottom += own.length * 15 + 2
       }
 
       const upOf = (row: number) => (down && row > 0 && row === series.length - 1 ? 1 : -1)

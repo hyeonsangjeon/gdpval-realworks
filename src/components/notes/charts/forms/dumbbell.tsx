@@ -70,7 +70,7 @@ export function dumbbell({ rows, from, to, third, groups, between, domain, unit,
       const nameTall = over ? (max(names, (one) => one.length) ?? 1) * 15 + 1 : 0
       const pitch = over ? nameTall + 28 : rows.length > 12 ? 22 : 30
       const differenceHead = typeof difference === 'string' ? wrap(difference, Math.max(right + 40, 80), TICK, true) : []
-      const top = differenceHead.length * 13 + (differenceHead.length ? 6 : 2)
+      const top = differenceHead.length * 15 + (differenceHead.length ? 6 : 2)
       const x = scaleLinear().domain([...domain]).range([left + air, width - right - air - pad])
       // A heading takes 20 px over its rows, and 8 more part it from the group before.
       const starts = (groups ?? []).map((_, g) => (groups ?? []).slice(0, g).reduce((all, group) => all + group.rows, 0))
@@ -92,7 +92,7 @@ export function dumbbell({ rows, from, to, third, groups, between, domain, unit,
               {axis?.ticks.map((tick) => <line key={tick} x1={px(x(tick))} x2={px(x(tick))} y1={top} y2={px(foot)} className="stroke-dash-border" />)}
             </g>
             {groups?.map((group, g) => <text key={g} x={pad} y={px(top + pushed(starts[g]) + starts[g] * pitch - 8)} className={STRONG}>{group.name}</text>)}
-            {differenceHead.length > 0 && <Words x={width - pad} y={11} anchor="end" words={differenceHead} pitch={13} className={TICK} />}
+            {differenceHead.length > 0 && <Words x={width - pad} y={11} anchor="end" words={differenceHead} className={TICK} />}
             {rows.map((row, index) => {
               const ends = [{ value: row.from, part: from }, { value: row.to, part: to }]
               const [low, high] = [...ends].sort((a, b) => a.value - b.value)

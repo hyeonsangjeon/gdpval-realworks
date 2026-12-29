@@ -145,7 +145,7 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
           texts.push({ x: anchor === 'start' ? 0 : anchor === 'end' ? width : place, y: at, text: name, className: TICK, anchor })
         }
       }
-      if (rows.length > 5) { axisAt(y + 10); y += 18 }
+      if (rows.length > 5) { axisAt(y + 11); y += 19 }
       const plots = rows.map((row, index) => {
         const dots = packed(row.values.filter(([, value]) => within(value)).map(([task, value, state]) => ({ task, value, state, x: x(value), r: chosen.some((one) => one.task === task) ? r + 1 : r })), around)
         const empty = (row.lane ?? []).map((task, place) => {
@@ -218,9 +218,9 @@ export function dotStrip({ rows, domain, unit = '', print = (value) => `${writte
         const own = wrap(axis, width, TICK)
         own.forEach((text, index) => {
           const half = textWidth(text, TICK) / 2
-          texts.push({ x: beside ? Math.max(half, Math.min(width - half, (x(domain[0]) + x(domain[1])) / 2)) : width, y: y + 11 + index * 14, text, className: TICK, anchor: beside ? 'middle' : 'end' })
+          texts.push({ x: beside ? Math.max(half, Math.min(width - half, (x(domain[0]) + x(domain[1])) / 2)) : width, y: y + 11 + index * 15, text, className: TICK, anchor: beside ? 'middle' : 'end' })
         })
-        y += own.length * 14 + 2
+        y += own.length * 15 + 2
       }
 
       const marks: Mark[] = plots.flatMap(({ row, dots, empty, base }, index) => [

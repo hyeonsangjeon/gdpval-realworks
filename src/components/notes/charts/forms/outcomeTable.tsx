@@ -63,8 +63,8 @@ export function outcomeTable({ columns, states, groups, mark, tableHead }: {
 
       const texts: TextLine[] = []
       const heads = columns.map((column) => wrap(column.name, cell + 2, STRONG_TICK, true))
-      const headTall = (max(heads, (lines) => lines.length) ?? 1) * 14
-      heads.forEach((lines, column) => lines.forEach((text, line) => texts.push({ x: x(column) + cell / 2, y: headTall - (lines.length - 1 - line) * 14 - 3, text, className: STRONG_TICK, anchor: 'middle' })))
+      const headTall = (max(heads, (lines) => lines.length) ?? 1) * 15
+      heads.forEach((lines, column) => lines.forEach((text, line) => texts.push({ x: x(column) + cell / 2, y: headTall - (lines.length - 1 - line) * 15 - 3, text, className: STRONG_TICK, anchor: 'middle' })))
       const bar = headTall + 2
       let y = bar + (phone ? 12 : 16)
 
@@ -83,8 +83,8 @@ export function outcomeTable({ columns, states, groups, mark, tableHead }: {
           if (!beside && group.end && group.ended && line === group.rows.length - group.ended) {
             if (line > 0) y += 5
             const end = wrap(group.end, left - 8, STRONG_TICK, true)
-            end.forEach((text, index) => texts.push({ x: 0, y: y + 11 + index * 14, text, className: STRONG_TICK }))
-            y += end.length * 14 + 4
+            end.forEach((text, index) => texts.push({ x: 0, y: y + 11 + index * 15, text, className: STRONG_TICK }))
+            y += end.length * 15 + 4
           }
           const words = wrap(row.name, nameRoom, TEXT, true)
           const own = Math.max(tall, words.length * 14 + 1)
