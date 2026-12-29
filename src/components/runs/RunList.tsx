@@ -89,7 +89,7 @@ function orderIn({ sort, down }: Choice) {
 
 function Only({ on, change, children }: { on: boolean; change: (on: boolean) => void; children: ReactNode }) {
   return (
-    <label className={`inline-flex h-10 w-[calc(50%-4px)] cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border px-2.5 text-sm sm:w-auto ${on ? 'border-dash-accent font-semibold text-dash-heading' : 'border-dash-border-active text-dash-text'}`}>
+    <label className={`inline-flex h-10 w-[calc(50%-4px)] max-[389px]:w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border px-2.5 text-sm sm:w-auto ${on ? 'border-dash-accent text-dash-heading sm:font-semibold' : 'border-dash-border-active text-dash-text'}`}>
       <input type="checkbox" checked={on} onChange={(event) => change(event.target.checked)} className="h-4 w-4 accent-[hsl(var(--dash-accent))]" />{children}
     </label>
   )

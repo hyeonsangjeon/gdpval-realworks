@@ -180,7 +180,7 @@ async function main() {
     await old.context().close()
 
     // 7. It fits, folded and open, and a phone sorts by a list.
-    await Promise.all([[360, 'light'], [390, 'dark'], [768, 'light'], [1024, 'dark'], [1440, 'light'], [1440, 'dark']].map(async ([width, theme]) => {
+    await Promise.all([[360, 'light'], [390, 'dark'], [768, 'light'], [1024, 'dark'], [1280, 'light'], [1440, 'light'], [1440, 'dark']].map(async ([width, theme]) => {
       const sized = await visit('/?tab=runs', { width, theme })
       await sized.waitForLoadState('networkidle')
       await sized.evaluate(() => { for (const one of document.querySelectorAll('main details')) one.open = true; return document.fonts.ready })
@@ -196,6 +196,14 @@ async function main() {
         await sized.getByLabel('Order').selectOption({ label: 'Judged: high first' })
         await sized.waitForURL((url) => url.searchParams.get('sort') === '-score')
       }
+      for (const name of ['Judged runs only', 'All 220 tasks only']) await sized.getByLabel(name).check()
+      const crossed = await sized.locator('main [role=columnheader], main label').evaluateAll((some) => some.filter((one) => {
+        const words = document.createRange()
+        words.selectNodeContents(one)
+        const [text, box] = [words.getBoundingClientRect(), one.getBoundingClientRect()]
+        return box.width > 0 && (text.left < box.left - 0.5 || text.right > box.right + 0.5)
+      }).map((one) => one.textContent))
+      assert.deepEqual(crossed, [], `${at}: words run out of their heading or their box`)
       await sized.context().close()
     }))
 

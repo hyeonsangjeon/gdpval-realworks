@@ -50,7 +50,7 @@ export default function SectorsByRun({ runs, sectors, all }: { runs: readonly Ru
               <div role="rowgroup">
                 <div role="row" className={`${ROW} items-end pb-1.5`}>
                   <span role="columnheader" className="hidden text-[13px] font-semibold text-dash-text-secondary lg:block">Run</span>
-                  {sectors.map((name) => <span key={name} role="columnheader" className="flex items-center justify-center text-[13px]/[1.2] font-semibold text-dash-text-secondary [writing-mode:vertical-rl] rotate-180 md:rotate-0 md:text-center md:[writing-mode:horizontal-tb]">{name}</span>)}
+                  {sectors.map((name) => <span key={name} role="columnheader" className="flex items-center justify-center text-[13px]/[1.2] font-semibold text-dash-text-secondary [writing-mode:vertical-rl] rotate-180 xl:rotate-0 xl:text-center xl:[writing-mode:horizontal-tb]">{name}</span>)}
                 </div>
               </div>
               {groups.map((some, group) => some.length > 0 && (
