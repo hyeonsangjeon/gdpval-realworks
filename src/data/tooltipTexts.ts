@@ -131,7 +131,7 @@ export const aboutContent = {
         'Results: the runs over all tasks that an AI judge has scored, side by side.',
         'Runs: the runs over all tasks and a few small ones, and how many tasks each finished. A few rows put several runs together.',
         'Trends and Errors: how the runs went over time, and why tasks did not finish.',
-        'Grading: the current judged scores of each run, also of small runs.',
+        'Grading: the judged scores, also of small runs.',
         'Notes: what we learned, written to be read.',
       ],
     },
@@ -144,5 +144,5 @@ export const aboutContent = {
       ],
     },
   ],
-  footer: 'Where you see an (i), it explains the word beside it. Point at a mark in a chart to read its number. On the Results page and in the Notes the arrow keys do the same.',
+  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. On the Results page and in the Notes the keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
 } as const

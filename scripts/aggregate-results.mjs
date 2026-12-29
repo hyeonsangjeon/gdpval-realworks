@@ -57,7 +57,8 @@ export const REASONS = [
   { id: 'grader', name: 'Our grader gave up', causes: { grader_refusal: 'it could not choose the file', not_selected: 'it could not choose the file', grader_other: 'every line of the checklist was left out' } },
   { id: 'model', name: 'The model left no usable file', causes: { model_other: 'no file', no_deliverable: 'no file', invalid_content: 'invalid content' } },
   { id: 'run', name: "The model's program broke off", causes: { inference_failed: 'it stopped with an error' } },
-  { id: 'format', name: 'Our grader looked for another file type', causes: { format_unmet: 'so the judge never saw the files' } },
+  { id: 'type', name: 'Our grader looked for the wrong file type', causes: { files_fitted: 'the files fitted the task' } },
+  { id: 'format', name: 'The file type asked for is missing', causes: { format_unmet: 'other files were handed in' } },
 ]
 const REASON_OF = new Map(REASONS.flatMap(({ id, causes }) => Object.keys(causes).map((cause) => [cause, id])))
 
@@ -158,7 +159,7 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
       causes: rows.map((run, index) => {
         const row = run.get(id)
         if (stateOf(row) === 'judged') return null
-        const cause = ['format_unmet', 'inference_failed', 'not_selected'].includes(row.outcome) ? row.outcome : causes[runs[index].run_short_id]?.get(id) ?? row.outcome
+        const cause = row.outcome === 'format_unmet' && FILES_FITTED.includes(id.slice(0, 8)) ? 'files_fitted' : ['format_unmet', 'inference_failed', 'not_selected'].includes(row.outcome) ? row.outcome : causes[runs[index].run_short_id]?.get(id) ?? row.outcome
         must(REASON_OF.has(cause), `${runs[index].run_short_id}, ${id.slice(0, 8)}: no words for the cause "${cause}"`)
         return cause
       }),
@@ -200,14 +201,12 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
   const shared = tasks.filter((task) => task.states.every((state) => state === 'judged'))
   const averages = (some) => runs.map((_, index) => (some.length ? round(mean(some.map((task) => task.scores[index])), 4) : null))
   const [one, other] = [runs.length - 2, runs.length - 1]
-  const setAside = tasks.flatMap((task) => task.causes.filter((cause) => cause === 'format_unmet').map(() => task.id))
-  for (const id of FILES_FITTED) must(setAside.includes(id), `our grader did not set aside an answer to ${id}`)
+  for (const id of FILES_FITTED) must(tasks.some((task) => task.id === id && task.causes.includes('files_fitted')), `our grader did not set aside an answer to ${id}`)
   return {
     schema: 'results-v1',
     sectors,
     reasons: REASONS.map(({ id, name }) => ({ id, name })),
     runs: out,
-    setAside: { tasks: setAside.length, fitted: setAside.filter((id) => FILES_FITTED.includes(id)).length },
     shared: {
       tasks: shared.length,
       averages: averages(shared),

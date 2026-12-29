@@ -15,7 +15,7 @@ export default function SectorMap({ results: { runs, sectors, shared, pair } }: 
     <ResultCard
       title="The average in each sector"
       lead={`Average score on the ${shared.tasks} tasks that the judge read for ${all}. The more a cell stands out, the higher its score.`}
-      note={`Only ${Math.min(...counts)} to ${Math.max(...counts)} tasks in a sector: between two sectors of one model a gap of 10 points can be chance, and between two models in one sector a gap of 5.${turns ? ` Over these ${shared.tasks} tasks ${runs[other].model} is ${way(here)} than ${runs[one].model}. Over the ${pair.without.tasks} tasks on which only these two are compared it is ${way(pair.without.mean)}.` : ''}`}
+      note={`Only ${Math.min(...counts)} to ${Math.max(...counts)} tasks in a sector, so a gap of about 10 points, between two sectors or between two models, can be chance.${turns ? ` Over these ${shared.tasks} tasks ${runs[other].model} is ${way(here)} than ${runs[one].model}. Over the ${pair.without.tasks} tasks on which only these two are compared it is ${way(pair.without.mean)}.` : ''}`}
       table={{ head, rows: [...shared.sectors.map((row) => [sectors[row.sector], row.tasks, ...row.averages.map((average) => average?.toFixed(2) ?? '–')]), ['All nine', shared.tasks, ...shared.averages.map((average) => average.toFixed(2))]] }}
     >
       <table className="w-full table-fixed border-separate border-spacing-[2px] text-sm">
