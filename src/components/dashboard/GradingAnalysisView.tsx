@@ -47,6 +47,15 @@ const GRADE_EXP_COLORS = [
 ]
 
 /* ─── component ─── */
+/** Why a task has no score, from the outcome its grade records. */
+const NO_SCORE_REASONS: Record<string, string> = {
+  no_deliverable: 'The run left no file to judge.',
+  not_selected: 'Our grader could not tell which file was the answer.',
+  grading_error: 'Our grader stopped with an error.',
+}
+const noScoreReason = (task: { outcome?: string | null; error_messages: string[] }) =>
+  NO_SCORE_REASONS[task.outcome ?? ''] ?? task.error_messages[0] ?? 'No reason is recorded.'
+
 export default function GradingAnalysisView({ debug = false }: { debug?: boolean }) {
   const navigate = useNavigate()
   const { isDark } = useTheme()
@@ -318,9 +327,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
                     {errorTasks.slice(0, 10).map((t) => (
                       <div key={t.task_id} className="text-[11px] rounded-lg bg-red-500/[0.06] border border-red-500/10 px-2.5 py-1.5">
                         <span className="font-mono text-dash-text-secondary">{t.task_id}</span>
-                        {t.error_messages.length > 0 && (
-                          <p className="text-red-400/80 text-[10px] mt-0.5 truncate">{t.error_messages[0]}</p>
-                        )}
+                        <p className="text-red-400/80 text-[10px] mt-0.5">{noScoreReason(t)}</p>
                       </div>
                     ))}
                     {errorTasks.length > 10 && (
@@ -485,7 +492,7 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
           </div>
           <div className="text-right">
             <p className="text-2xl font-bold text-dash-heading font-mono">
-              {s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
+              {s.avg_score_pct == null ? '—' : `${s.avg_score_pct.toFixed(2)}%`}
             </p>
             {range && (
               <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end" data-testid="grade-card-range">

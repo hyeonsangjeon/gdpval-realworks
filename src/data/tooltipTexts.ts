@@ -31,7 +31,7 @@ export const tooltipTexts = {
     progress:
       'The success rate as a bar. No run in this list is still going on.',
     successRate:
-      'The share of tasks that finished with an answer. In exp025 and exp026 a task also had to pass the model\'s own check, so their numbers are lower for the same result. It says nothing about how good the answers are. Colors: 96% and more green, 90% and more amber, below 90% red.',
+      'The share of tasks that finished with an answer. In exp025 and exp026 an answer counts only if it also passed the model\'s own check. By the rule of the other runs their share would be higher. It says nothing about how good the answers are. Colors: 96% and more green, 90% and more amber, below 90% red.',
     deltaBest:
       'Points below the run that finished the most tasks. It does not compare the quality of the answers.',
     qaScore:
@@ -53,7 +53,7 @@ export const tooltipTexts = {
     graderDisagreement:
       'Cases where multiple judges scored the same task differently. Visible only in multi-judge mode (Phase B). High rates may indicate ambiguous rubric criteria.',
     ci:
-      'How far the average could move with other tasks of this kind (95%): 1.96 × the standard deviation of the task scores ÷ the square root of their number, in points. It does not cover mistakes of the judge. Below 20 tasks no range is shown.',
+      'These tasks are only a sample. With other tasks of this kind the average would probably (95%) stay within this many points. It is 1.96 × the standard deviation of the task scores ÷ the square root of their number. Mistakes of the judge are not in it. Below 20 tasks no ± is shown.',
     judgeVsInference:
       'The model that marks the outputs against the rubric. On some pages it is the same model that produced them: compare the two names.',
   },
@@ -85,7 +85,7 @@ export const tooltipTexts = {
   },
   badge: {
     judged:
-      'An AI judge marked the files of this run against the checklists of the tasks. The scores and the name of the judge are on its grade page.',
+      'An AI model, called the judge, marked the files of this run against a checklist for each task (some pages call it the rubric). The first box on this page names the judge and gives the average.',
     notJudged:
       'This site has no judged score for this run. A Self-QA score on this page is the one the model gave itself.',
   },
@@ -113,7 +113,7 @@ export const sectionHintTexts = {
   trend:
     'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
   errors:
-    'Tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
+    'This tab shows the tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
   grading:
     `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const

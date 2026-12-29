@@ -511,8 +511,8 @@ function GradeDetail() {
               icon={Target}
               label="Average Score"
               tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers. A ± says how far the average could move with other tasks of this kind (95%), in points. It does not cover mistakes of the judge."
-              value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
-              sub={range?.text}
+              value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct.toFixed(2)}%`}
+              sub={[range?.isRange && range.text, `${s.graded_tasks} of ${s.total_tasks} tasks`].filter(Boolean).join(' · ')}
               color="text-blue-500"
               bg="bg-blue-500/10"
             />
@@ -781,8 +781,8 @@ function GradeDetail() {
                 )}
                 {s.avg_score_pct == null
                   ? <> No headline score is available.</>
-                  : <> The average score was <strong>{s.avg_score_pct}%</strong>
-                    {range && <> ({range.isRange ? `${range.text} points, a 95% range` : range.text})</>}.</>}
+                  : <> The average score was <strong>{s.avg_score_pct.toFixed(2)}%</strong>
+                    {range?.isRange && <> ({range.text} points, a 95% range)</>}.</>}
                 {s.inconsistent_grades > 0 && (
                   <> Graders disagreed on <strong className="text-purple-500">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
                 )}

@@ -25,7 +25,7 @@ export function scoreRange(summary: {
   if (summary.avg_score_pct == null) return null
   const n = summary.graded_tasks
   if (n < MIN_TASKS_FOR_RANGE) {
-    return { text: `${n} task${n === 1 ? '' : 's'}, too few for a range`, isRange: false }
+    return { text: `Only ${n} task${n === 1 ? '' : 's'}: too few for a ±`, isRange: false }
   }
   if (!summary.ci_pct) return null
   return { text: `± ${summary.ci_pct}`, isRange: true }

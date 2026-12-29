@@ -141,21 +141,25 @@ function qaColor(score: number | null) {
 
 const UNSEEN_ZERO = 'Counted as 0. No judge saw this task.'
 
-/** The judge's score for one task, "no score" when its grade holds none, or null while the run has no grade for it. */
+/** The judge's score for one task, "Not judged" or "no score" when its grade holds none, or null while the run has no grade for it. */
 function taskGradeText(grade: TaskGrade | undefined): string | null {
-  return grade ? formatTaskScorePct(grade) ?? 'no score' : null
+  return grade ? formatTaskScorePct(grade) ?? (grade.reached_judge === false ? 'Not judged' : 'no score') : null
 }
 
 /** A 0 that no judge gave: the task counts as 0 because no judge ever saw a file of it. */
 const unseenZero = (grade: TaskGrade | undefined) => grade != null && grade.reached_judge === false && !grade.error
 
-/** exp030 and exp031 never scored themselves, and an AI wrote about the empty fields as if every score were 0. */
-function NoOwnScoreNote({ text, score }: { text: string; score: number | null | undefined }) {
-  if (score != null || !/(^|[^\d.])0(\.0)?\/10/.test(text)) return null
+/** An AI wrote these texts. It calls the model's own score "LLM-evaluated quality", which reads as the judge's, and it read a missing score as 0 (exp030, exp031). */
+function AboutTheText({ text, score, again = false }: { text: string; score: number | null | undefined; again?: boolean }) {
+  const misread = score == null && /(^|[^\d.])0(\.0)?\/10/.test(text)
+  const ownScore = score != null && /LLM-evaluated|Self-QA/i.test(text)
+  // Said once above the first text, and again only where the second one is wrong too.
+  if (again && !misread) return null
   return (
-    <p className="mb-2 text-xs font-medium text-dash-text" data-testid="no-own-score">
-      An AI wrote this text from the figures of the run. This run never scored itself: where the text gives a Self-QA
-      score of 0, there was no score.
+    <p className="mb-2 text-xs text-dash-text-muted" data-testid="about-the-text" data-misread={misread || undefined}>
+      An AI wrote this text from the figures of the run.
+      {misread && ' This run never scored itself: where the text gives a Self-QA score of 0, there was no score.'}
+      {ownScore && ' "LLM-evaluated quality" and "Self-QA" mean the score that the model gave its own answers.'}
     </p>
   )
 }
@@ -500,7 +504,8 @@ function ExperimentDetail() {
             },
             {
               label: 'Own score',
-              value: summary?.avg_qa_score == null ? '—' : summary.avg_qa_score.toFixed(1),
+              value: summary?.avg_qa_score == null ? '—' : `${summary.avg_qa_score.toFixed(1)}/10`,
+              title: summary?.avg_qa_score == null ? 'This run did not rate its own answers.' : 'The average score the model gave its own answers, from 0 to 10.',
               color: '#6366f1',
             },
             {
@@ -554,7 +559,7 @@ function ExperimentDetail() {
             <div className="flex items-center gap-2 mb-3">
               <h3 className="text-sm font-semibold text-dash-heading">Execution Summary</h3>
             </div>
-            <NoOwnScoreNote text={report.narrative.overview} score={summary?.avg_qa_score} />
+            <AboutTheText text={report.narrative.overview} score={summary?.avg_qa_score} />
             <p className="text-xs text-dash-text-secondary leading-relaxed whitespace-pre-line">
               {report.narrative.overview}
             </p>
@@ -747,6 +752,7 @@ function ExperimentDetail() {
         <CostSummaryCard
           problemSolving={problemSolvingSummary}
           grading={gradingSummary}
+          judged={gradeRow != null}
           gradeLedger={gradeRow?.cost_ledger ?? null}
           reportLedger={report.cost_ledger ?? null}
           derived={report.derived_cost ?? null}
@@ -1129,7 +1135,7 @@ function ExperimentDetail() {
             {report.narrative.quality_analysis && (
               <div className="bg-dash-card border border-dash-border rounded-xl p-4">
                 <h3 className="text-sm font-semibold text-dash-heading mb-2">Quality Analysis</h3>
-                <NoOwnScoreNote text={report.narrative.quality_analysis} score={summary?.avg_qa_score} />
+                <AboutTheText again text={report.narrative.quality_analysis} score={summary?.avg_qa_score} />
                 <p className="text-xs text-dash-text-secondary leading-relaxed whitespace-pre-line">
                   {report.narrative.quality_analysis}
                 </p>
@@ -1592,13 +1598,13 @@ function ComposedEntryPanel({
           {cfa && cwr && (
             <>
               <p className="text-dash-text">
-                Judged-only average: first attempt {fixed(cfa.avg_score_pct)} ({cfa.graded_tasks} judged) → with retry{' '}
-                {fixed(cwr.avg_score_pct)} ({cwr.graded_tasks} judged)
+                Average over the tasks with a score: first attempts {fixed(cfa.avg_score_pct)}% ({cfa.graded_tasks} tasks) → with the retry{' '}
+                {fixed(cwr.avg_score_pct)}% ({cwr.graded_tasks} tasks)
               </p>
               <p className="text-[11px] text-dash-text-muted">
-                {cwr.total_tasks}-task fixed average (unjudged tasks counted as 0):{' '}
-                {fixed(cfa.avg_score_pct_fixed_denominator)} → {fixed(cwr.avg_score_pct_fixed_denominator)} — do not compare it
-                directly with dashboard scores.
+                Average over all {cwr.total_tasks} tasks, with a 0 for each task without a score:{' '}
+                {fixed(cfa.avg_score_pct_fixed_denominator)}% → {fixed(cwr.avg_score_pct_fixed_denominator)}%. Most averages on this
+                site leave such tasks out, so do not set this one beside them.
               </p>
             </>
           )}
@@ -1783,6 +1789,7 @@ const receiptsWithCall = (summary: CostSummary) => summary.receipt_tasks - (summ
 function CostSummaryCard({
   problemSolving,
   grading,
+  judged,
   gradeLedger,
   reportLedger,
   derived,
@@ -1790,6 +1797,8 @@ function CostSummaryCard({
 }: {
   problemSolving: CostSummary | null
   grading: CostSummary | null
+  /** False for a run that no judge marked: it has no grading cost, known or unknown. */
+  judged: boolean
   gradeLedger: { path: string; sha256: string } | null
   reportLedger: { path: string; sha256: string } | null
   derived: DerivedCost | null
@@ -1854,8 +1863,9 @@ function CostSummaryCard({
                   className="text-xs text-dash-text-faint leading-relaxed"
                   data-cost-state="absent"
                 >
-                  Not recorded — this run has no cost record. This is not $0; the amount is
-                  unknown.
+                  {field === 'grading_cost' && !judged
+                    ? 'This run was not judged, so there is no grading cost.'
+                    : 'Not recorded — this run has no cost record. This is not $0; the amount is unknown.'}
                 </p>
                 {/* A run can leave no receipt and still leave a ledger of
                     tokens. Withholding the reconstruction here would say
@@ -1933,7 +1943,7 @@ function CostSummaryCard({
                   )
                 })()}
                 <div className="flex justify-between gap-2 py-1 text-[11px]">
-                  <span className="text-dash-text-muted">Receipts that hold a call</span>
+                  <span className="text-dash-text-muted">{field === 'grading_cost' ? 'Tasks with a receipt' : 'Receipts that hold a call'}</span>
                   <span className="font-mono text-dash-text-secondary">
                     {receiptsWithCall(summary)} / {summary.total_tasks} {unit}{summary.total_tasks === 1 ? '' : 's'}{summary.total_tasks > 0 && ` (${((receiptsWithCall(summary) / summary.total_tasks) * 100).toFixed(1)}%)`}
                   </span>
