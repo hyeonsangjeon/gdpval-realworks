@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { SECTORS as NAMES } from '../aggregate-results.mjs';
+import { countsEveryTask, scoreBasisNote } from '../../src/lib/scoreBasis.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -18,8 +20,10 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 const { arrange, bandOf, chanceGap, exactScore, gapOf, heardBy, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whole, whyNoScore } = await load('src/components/grade/readGrade.ts');
-const { overJudged } = await load('src/components/wow/overJudged.ts');
+const { overJudged, routesOverJudged } = await load('src/components/wow/overJudged.ts');
 const { readResults } = await load('src/components/results/readResults.ts');
+const { modelColour } = await load('src/lib/modelColour.ts');
+const { SECTORS } = await load('src/lib/sectorName.ts');
 
 const task = (id, avg_score, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, avg_score, error: false, reached_judge: true, scores: [avg_score], ...more });
 const known = (id, sector, job, scores, states, why = scores.map(() => null)) => ({ id, sector, job, scores, states, why });
@@ -56,19 +60,21 @@ test('a task is compared only where the judge read both answers and neither hold
   assert.equal(alone[4].why, whyNoScore('no_deliverable'));
   // A task that the first page does not know keeps its row.
   assert.deepEqual(rowsOf([task('ffffffff', 0.4)], about, -1, null, new Set()).map(({ job, sector, score }) => [job, sector, score]), [[null, null, 40]]);
+  // An old row that does not say what became of it is not a 0 without the judge, and an own score of 0 is a score.
+  assert.deepEqual(rowsOf([task('gggggggg', 0, { reached_judge: false, outcome: 'unclassified', qa_score: 0 })], [], -1, null, new Set()).map(({ state, own }) => [state, own]), [['judged', 0]]);
 });
 
 const row = (id, score, more = {}) => ({ id, job: 'Editors', sector: 'Information', score, state: score === null ? 'none' : 'judged', why: score === null ? 'No file was left' : null, other: null, marked: false, own: null, ...more });
 
 test('the steps, the middle and the reasons count every task once', () => {
-  const rows = [row('a', 0), row('b', 9.99), row('c', 10), row('d', 100), row('e', 90), row('f', null), row('g', 0, { state: 'zero', why: "The model's program broke off" }), row('h', null)];
-  assert.deepEqual(steps(rows), [2, 1, 0, 0, 0, 0, 0, 0, 0, 2]);
-  assert.equal(median(rows), 10);
+  const rows = [row('a', 0), row('b', 9.99), row('c', 10), row('d', 100), row('e', 90), row('f', null), row('g', 0, { state: 'zero', why: "The model's program broke off" }), row('h', null), row('i', 0, { state: 'zero', why: 'No file was left' }), row('j', 50), row('k', null, { why: 'No score was recorded' })];
+  assert.deepEqual(steps(rows), [2, 1, 0, 0, 0, 1, 0, 0, 0, 2]);
+  assert.equal(median(rows), 30);
   assert.equal(median([row('a', 10), row('b', 20)]), 15);
   assert.equal(median([row('a', null)]), null);
-  assert.deepEqual(lost(rows).map(({ why, zero, rows: some }) => [why, zero, some.length]), [['No file was left', false, 2], ["The model's program broke off", true, 1]]);
+  assert.deepEqual(lost(rows).map(({ why, zero, rows: some }) => [why, zero, some.length]), [['No file was left', false, 2], ['No score was recorded', false, 1], ['No file was left', true, 1], ["The model's program broke off", true, 1]]);
   assert.deepEqual(lowest(rows, 2).map(({ id }) => id), ['a', 'b']);
-  assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none']);
+  assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none', 'none', 'middle', 'none']);
   assert.deepEqual(ownScores([row('a', 40, { own: 9 }), row('b', 80, { own: 9 }), row('c', 20, { own: 3 }), row('d', null, { own: 5 })]), [{ own: 9, judged: [40, 80], average: 60 }, { own: 3, judged: [20], average: 20 }]);
 });
 
@@ -96,6 +102,10 @@ test('the shares of the lines count only what the judge read', () => {
   assert.deepEqual(now.item_counts, { rubric_items: 3, critical_items: 1, precheck_items: 0, judge_items: 3 });
   assert.deepEqual([now.by_sector.Retail.n_tasks, now.by_sector.Retail.judge_pass_rate], [2, 2 / 3]);
   assert.deepEqual(now.rubric_severity_curve, [{ weight: -2, n_items: 1, pass_rate: 1 }, { weight: 1, n_items: 1, pass_rate: 1 }, { weight: 5, n_items: 1, pass_rate: 0 }]);
+  // Worth 4 points or more: 4 itself, and lines that take points away.
+  const edge = overJudged(wow, [{ ...read, items: [line(10, true), line(4, true), line(-4, true), line(3, true)] }]);
+  assert.equal(edge.item_counts.critical_items, 3);
+  assert.deepEqual(edge.rubric_severity_curve.map(({ weight }) => weight), [-4, 3, 4, 10]);
   // An old grading without a word on whether the line was met keeps its published figures.
   assert.equal(overJudged(wow, [{ ...read, items: [line(1, undefined)] }]), wow);
 });
@@ -112,10 +122,12 @@ test('the table sorts both ways, keeps rows without a value last, and searches e
   assert.equal(ids({ words: ' BUYERS retail ' }), 'b');
   assert.equal(ids({ words: 'file left' }), 'c');
   assert.equal(ids({ words: 'nobody' }), '');
+  assert.equal(ids({ words: 'c' }), 'c', 'the id of a task is searched too');
+  assert.equal(arrange([row('0a1b2c3d', 50)], { ...all, words: '0A1B2C3D-1111-2222-3333-444455556666' }).length, 1, 'a whole id finds its task');
 });
 
 test('labels on a line never touch and never leave it', () => {
-  const labels = [{ x: 98, width: 40 }, { x: 90, width: 40 }, { x: 5, width: 30 }, { x: 95, width: 40 }];
+  const labels = [{ x: 98, width: 40 }, { x: 90, width: 40 }, { x: 5, width: 30 }, { x: 95, width: 40 }, { x: 40, width: 30 }];
   const places = settle(labels, 100);
   places.forEach(({ left }, index) => assert.ok(left >= 0 && left + labels[index].width <= 100));
   for (const [index, one] of places.entries()) {
@@ -132,6 +144,49 @@ test('a task counts as heard only where its bill names the model that listens', 
     const grade = JSON.parse(await text(`public/generated/grades/${id}.json`));
     assert.equal(heardBy(grade.tasks, grade.judge.perception.audio.model), tasks, id);
   }
+});
+
+test('the sectors have the names of the first page', () => {
+  for (const [long, short] of Object.entries(NAMES)) assert.equal(SECTORS[long] ?? long, short);
+  for (const long of Object.keys(SECTORS)) assert.ok(long in NAMES, long);
+});
+
+test('how the lines were read is counted over the judged tasks, and adds up to the marked lines', async () => {
+  const grades = JSON.parse(await text('public/generated/grades-index.json'));
+  let seen = 0;
+  for (const { id } of grades) {
+    const grade = JSON.parse(await text(`public/generated/grades/${id}.json`));
+    const published = grade.summary_v1?.route_composition;
+    if (grade.summary_v1?.wow == null || published?.recorded !== true || !grade.tasks_v1?.length) continue;
+    const now = routesOverJudged(published, grade.tasks_v1);
+    const read = grade.tasks_v1.filter((task) => !task.error && task.reached_judge !== false);
+    const marked = read.flatMap(({ items }) => items).filter((item) => !item.score_excluded && item.verdict !== 'judge_error');
+    const sum = (counts) => Object.values(counts).reduce((all, some) => all + some, 0);
+    assert.equal(sum(now.items) + now.unrecorded_items, now.total_items, id);
+    assert.equal(sum(now.scored_items), marked.filter((item) => item.routing_modality).length, id);
+    assert.ok(Object.values(now.tasks).every((tasks) => tasks <= read.length), id);
+    seen += 1;
+  }
+  assert.ok(seen > 20, `${seen} gradings`);
+});
+
+test('four old gradings count a missing score as 0 in the published average, and say so', async () => {
+  const grades = JSON.parse(await text('public/generated/grades-index.json'));
+  const old = [];
+  for (const { id } of grades) {
+    const grade = JSON.parse(await text(`public/generated/grades/${id}.json`));
+    if (!countsEveryTask(grade)) continue;
+    old.push(grade.experiment_id);
+    assert.match(scoreBasisNote(grade), /^Average over all 220 tasks\. The (one without a score counts|\d+ without a score count) as 0\./, id);
+  }
+  assert.equal(old.length, 4);
+  assert.ok(old.every((name) => name.startsWith('exp003_')), old.join());
+});
+
+test('every graded model has a colour that a browser can read', async () => {
+  const names = new Set(JSON.parse(await text('public/generated/grades-index.json')).map((grade) => grade.inference_model ?? ''));
+  // One wrong letter in the name of the variable, and a bar has no colour at all.
+  for (const name of names) assert.match(modelColour(name), /^var\(--model-[\w-]*, hsl\(var\(--dash-text-muted\)\)\)$/, name);
 });
 
 test('every full run is read to the figures that its grade states', async () => {

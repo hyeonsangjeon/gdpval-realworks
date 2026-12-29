@@ -13,7 +13,7 @@ export default function TaskSquares({ results }: { results: Results }) {
   return (
     <ResultCard
       title={`All ${tasks.length} tasks, one square each`}
-      lead={`The ${inWords(sectors.length).toLowerCase()} rows are the sectors, in the order of the sector table, each with its best scores first. The fuller the colour, the higher the score. Hollow squares have no judged score.`}
+      lead={`The ${inWords(sectors.length).toLowerCase()} rows are the sectors, in the order of the sector table, each with its best scores first. The fuller the colour, the higher the score. Hollow squares have no judged score. Those with a stroke count as 0 in both averages.`}
       table={{ head: ['Score', ...runs.map(({ model }) => model)], rows: [['90 to 100', 90, 101], ['80 to 90', 80, 90], ['70 to 80', 70, 80], ['50 to 70', 50, 70], ['below 50', 0, 50]].map(([name, from, to]) => [name, ...runs.map((_, index) => over(index, Number(from), Number(to)))]).concat([['No judged score', ...runs.map((run) => run.zero + run.none)]]) }}
     >
       <div className="grid gap-x-7 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">

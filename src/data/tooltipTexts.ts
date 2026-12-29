@@ -47,7 +47,7 @@ export const tooltipTexts = {
     ci:
       'These tasks are only a sample. With other tasks of this kind the average would probably (95%) stay within this many points. It is 1.96 × the standard deviation of the task scores ÷ the square root of their number. Mistakes of the judge are not in it. Below 20 tasks no ± is shown.',
     judgeVsInference:
-      'The model that marks the outputs against the rubric. On some pages it is the same model that produced them: compare the two names.',
+      'The AI model that marked the files. It goes through the checklist of a task line by line and gives the points of each line that is met. The score of the task is the share of the points that the files got.',
   },
   health: {
     row:
@@ -81,13 +81,13 @@ export const tooltipTexts = {
   },
   wow: {
     rubricCoverage:
-      "The judge marks every line of a task's checklist. This is the share of all these lines that were met, over all tasks that it read. For a line with a minus, met means that no points were taken.",
+      "The judge goes through the checklist of a task line by line. This is the share of the lines with a mark that were met, over all tasks that it read. A line met only in part counts as not met here, although it earned some of its points. For a line with a minus, met means that no points were taken.",
     highMagnitudeItems:
-      "Pass rate over rubric items whose |max score| reaches 4 — the highest-scoring items, NOT the required ones. The rubric's own `required` field is null on all 10,453 items, so score magnitude stands in for necessity. Diagnostic only: it is not a pass gate and not part of the score. Shown with its denominator, because a rate over 3 items and a rate over 300 read the same otherwise.",
+      "The share of the checklist lines worth 4 points or more that were met. The checklists have a field named `required`, but it is null on all 10,453 lines, so these are the lines worth the most points and not the required ones. For information only: it is not a pass gate and not part of the score.",
     structureVsReasoning:
       "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others. The bar shows how many of those lines were met.",
     sectorHeatmap:
-      "The share of the checklist lines that were met in each sector. The darker, the higher.",
+      "The share of the checklist lines that were met in each sector. The more a cell stands out, the higher its share.",
     rubricSeverity:
       "OpenAI gave every line of a checklist a number of points. Lines with a minus take points away: there, met means that none were taken.",
     routeExposure:
@@ -130,5 +130,5 @@ export const aboutContent = {
       ],
     },
   ],
-  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. On the Results page and in the Notes the keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
+  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. On the Results page, on the page of a grading and in the Notes the keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
 } as const
