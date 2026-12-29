@@ -137,11 +137,13 @@ async function main() {
       look('/', async (page) => {
         assert.doesNotMatch(await words(page.locator('body')), /Awaiting LLM-Judge Grade/i)
         await page.getByRole('button', { name: /Errors/ }).or(page.getByRole('link', { name: /Errors/ })).first().click()
-        const box = await words(page.getByText('Retried tasks', { exact: true }).locator('xpath=..').filter({ hasText: /exp004/i }))
+        const row = page.locator('[data-again="exp004"]')
+        await row.waitFor()
         const stats = run('exp004').recovery_stats.resume_rounds.per_round
         const retried = Object.values(stats).reduce((sum, round) => sum + round.attempted, 0)
         const lost = Object.values(stats).at(-1).still_failed
-        assert.ok(box.includes(`all rounds ${retried}`) && box.includes(`Did not succeed ${lost} (`), box)
+        assert.ok((await row.textContent()).endsWith(`${retried - lost} of ${retried}`), await row.textContent())
+        assert.ok((await row.getAttribute('data-parts')).endsWith(`after ${retried - lost}, lost ${lost}`), await row.getAttribute('data-parts'))
       }),
     ])
     const wrong = looks.filter((look) => look.status === 'rejected').map((look) => look.reason.message)

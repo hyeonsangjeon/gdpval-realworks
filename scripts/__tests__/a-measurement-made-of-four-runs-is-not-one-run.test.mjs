@@ -335,8 +335,8 @@ test('exp042 is one leaderboard row served from this build', async () => {
       retried_count: 0, report_scope: 'self_assessed_pre_grading', date: '2026-11-27',
     },
   );
-  // The Trends and Execution Errors tabs read these to label the date as a
-  // range, the duration as a sum, and the retries as another run's.
+  // The Trends and Errors pages read these to label the date as a range, the
+  // duration as a sum, and the retries as another run's.
   assert.deepEqual(row.composed, {
     parts: 4,
     first_date: '2026-11-10',

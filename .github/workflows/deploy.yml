@@ -179,6 +179,10 @@ jobs:
         timeout-minutes: 8
         run: npm run test:grade-page-browser:dist
 
+      - name: Verify the page of the errors in browser
+        timeout-minutes: 8
+        run: npm run test:errors-page-browser:dist
+
       - name: Verify Field Notes in browser
         timeout-minutes: 8
         run: npm run test:notes-browser:dist

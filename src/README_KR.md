@@ -62,7 +62,7 @@
 | **실험 표** | Runs | 최신순 실험 — 전략, 모델, 진행률, 성공률, Δ best, QA 점수 |
 | **섹터 히트맵** | Runs | 9개 섹터 × N개 실험, 끝낸 태스크 비율을 초록색 농도로 표시 |
 | **트렌드 차트** | Trends (`/?tab=trends`) | 실험 간 성공률 / QA 점수 / 지연시간 추이 |
-| **실행 에러** | Errors (`/?tab=errors`) | 예외 유형 분포 차트, 모든 라운드의 재시도 태스크, AI 기반 실패 인사이트 내러티브 |
+| **답 없이 끝난 태스크** | Errors (`/?tab=errors`) | 끝내지 못한 이유 (태스크마다 사각형 하나, 기록된 이유별 색), 다시 시도한 결과, 섹터별 비율, 거듭 실패하는 태스크, 실험마다 한 줄인 표 |
 | **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
 | **실험 상세** | /experiments/:id | 채점한 실험은 채점 평균이 맨 위, 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
 | **프롬프트 아키텍처** | /experiments/:id | System → User Prompt → QA → Config 아코디언 뷰어 |
@@ -93,11 +93,11 @@ src/
 │   └── GradeDetail.tsx            # 외부 채점 상세
 ├── components/
 │   ├── results/                   # 첫 화면: 전체 실험의 채점 점수
+│   ├── errors/                    # 답 없이 끝난 태스크 화면
 │   ├── charts/                    # 차트 도구 (노트와 함께 사용)
 │   ├── dashboard/
 │   │   ├── LeaderboardView.tsx    # 실험 표 + 섹터 히트맵
 │   │   ├── TrendView.tsx          # 트렌드 차트
-│   │   ├── ErrorAnalysisView.tsx  # 에러 분석
 │   │   ├── GradingAnalysisView.tsx# 채점 결과
 │   │   └── PromptArchitectureView.tsx # 프롬프트 구조 뷰어
 │   ├── ExperimentCard.tsx         # 실험 요약 카드
@@ -106,6 +106,7 @@ src/
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
+│   ├── useGenerated.ts            # errors.json처럼 화면 하나가 쓰는 작은 파일 패치
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)

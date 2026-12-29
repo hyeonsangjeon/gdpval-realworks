@@ -34,6 +34,8 @@
     "test:results-browser": "npm run build && npm run test:results-browser:dist",
     "test:grade-page-browser:dist": "node scripts/__tests__/grade-page.browser.mjs",
     "test:grade-page-browser": "npm run build && npm run test:grade-page-browser:dist",
+    "test:errors-page-browser:dist": "node scripts/__tests__/errors-page.browser.mjs",
+    "test:errors-page-browser": "npm run build && npm run test:errors-page-browser:dist",
     "test:run-pages-browser:dist": "node scripts/__tests__/a-page-says-what-its-record-says.browser.mjs",
     "test:run-pages-browser": "npm run build && npm run test:run-pages-browser:dist",
     "test:cost-browser:dist": "node scripts/__tests__/cost-receipts.browser.mjs",

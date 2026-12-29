@@ -62,7 +62,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **Table of runs** | Runs | Experiments, newest first — strategy, model, progress, success rate, Δ best, QA |
 | **Sector Heatmap** | Runs | 9 sectors × N experiments, the share of finished tasks in one shade of green |
 | **Trend Charts** | Trends (`/?tab=trends`) | Success Rate / QA Score / Latency trends across experiments |
-| **Execution Errors** | Errors (`/?tab=errors`) | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
+| **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, by recorded reason), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
 | **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
 | **Prompt Architecture** | /experiments/:id | System → User Prompt → QA → Config accordion viewer |
@@ -93,11 +93,11 @@ src/
 │   └── GradeDetail.tsx            # External grading detail
 ├── components/
 │   ├── results/                   # The first page: judged scores of the full runs
+│   ├── errors/                    # The page of the tasks that ended without an answer
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
 │   │   ├── LeaderboardView.tsx    # Table of runs + sector heatmap
 │   │   ├── TrendView.tsx          # Trend charts
-│   │   ├── ErrorAnalysisView.tsx  # Error analysis
 │   │   ├── GradingAnalysisView.tsx# Grading results
 │   │   └── PromptArchitectureView.tsx # Prompt structure viewer
 │   ├── ExperimentCard.tsx         # Experiment summary card
@@ -106,6 +106,7 @@ src/
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
+│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)

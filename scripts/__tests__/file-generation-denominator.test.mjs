@@ -421,7 +421,7 @@ test('a figure that stands on nothing is not comparable to one that does', async
 test('no file under src/ computes a file-generation rate of its own', async () => {
   // The guard that fails on the code this replaces. Both surfaces carried the
   // same expression: the detail page at `src/pages/ExperimentDetail.tsx` and
-  // the cross-run card at `src/components/dashboard/ErrorAnalysisView.tsx`.
+  // a card of the Errors tab that has gone since.
   const offenders = [];
   const readers = [];
   for (const file of await sourceFiles()) {
@@ -444,9 +444,9 @@ test('no file under src/ computes a file-generation rate of its own', async () =
 
   assert.deepEqual(offenders, [], 'these surfaces read the denominator themselves');
   // Teeth again: if every reader were deleted or renamed, the loop above would
-  // find nothing and pass.
+  // find nothing and pass. The page of a run is the only one left.
   assert.ok(
-    readers.length >= 2,
+    readers.length >= 1,
     `only ${readers.length} surface(s) read file_generation; the scan found nothing to check`,
   );
 });

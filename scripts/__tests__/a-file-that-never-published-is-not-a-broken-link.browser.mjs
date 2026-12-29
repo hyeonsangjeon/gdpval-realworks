@@ -473,8 +473,9 @@ async function composedEntry(browser, base) {
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
     await assertNoHangul(page, '/?tab=trends')
     await page.getByRole('link', { name: 'Errors', exact: true }).click()
-    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
-    for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
+    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"] li', { hasText: 'exp041' }).innerText()
+    assert.equal(errorsRetry, 'exp042: all 10 finished in another run, exp041. Not finished: 5 tasks instead of 15.')
+    assert.ok((await page.locator('[data-again="exp042"]').textContent()).endsWith('10 of 10'))
     await assertNoHangul(page, '/?tab=errors')
 
     assert.deepEqual(hfRequests, [], 'the composed entry made requests to HuggingFace')

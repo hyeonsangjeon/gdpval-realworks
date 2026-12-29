@@ -13,6 +13,21 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the Errors page is new. This is a part of the fourth and last step of the new dashboard. **No published
+  score changes.**
+  - It was 28,500 pixels long on a desktop and its first chart came after 23,000. It is now about 2,900 pixels long and
+    starts with its charts.
+  - "Why did tasks not finish?" has a line for each run and a square for each task without an answer, in the colour of
+    the reason that the run recorded. The names of Python errors are sorted into three plain groups, and the table gives
+    the names. The other charts show what became of the tasks that were tried again, the share in each kind of work for
+    all runs or those of one model, and the 14 tasks that ended without an answer in six or more of the 24 full runs.
+  - `scripts/aggregate-errors.mjs` makes its data, `errors.json`. For the four judged full runs it takes the causes of
+    the Results page, so that both pages say the same. The build stops when the counts of a run do not add up. The index
+    of the reports now also keeps the reason that a run recorded for a failed task.
+  - The long texts that an AI wrote about a run, the text of each error and the numbers about missing files are no longer
+    on this page. They are on the page of each run, and the table leads there.
+  - Two new tests hold this: `scripts/__tests__/why-tasks-did-not-finish.test.mjs` and
+    `scripts/__tests__/errors-page.browser.mjs`.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
