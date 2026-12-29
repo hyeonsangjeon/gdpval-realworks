@@ -200,19 +200,3 @@ export function filterDashboardExperiments(experiments, options = {}) {
   }
   return filtered
 }
-
-/** Keep report narratives/errors aligned with the displayed experiments. */
-export function filterDashboardReports(reports, visibleExperimentIds) {
-  const visibleIds = new Set(visibleExperimentIds)
-  return reports.filter((report) => visibleIds.has(report.short_id))
-}
-
-/** Build the aligned experiment/report scope consumed by Dashboard. */
-export function getDashboardDisplayData(experiments, reports, options = {}) {
-  const visibleExperiments = filterDashboardExperiments(experiments, options)
-  const visibleReports = filterDashboardReports(
-    reports,
-    visibleExperiments.map((experiment) => experiment.short_id),
-  )
-  return { experiments: visibleExperiments, reports: visibleReports }
-}

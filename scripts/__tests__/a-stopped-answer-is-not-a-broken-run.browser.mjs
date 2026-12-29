@@ -181,9 +181,9 @@ async function assertBreakdown(page) {
     ])),
     [
       ['Too many requests', 2, 2, ['rate_limited', 2]],
-      ['A time limit', 1, 1, ['timeout', 1]],
+      ['Hit a limit of time, length or memory', 1, 1, ['timeout', 1]],
       ['Stopped by the content filter', 1, 1, ['content_filtered', 1]],
-      ['No reason was recorded', 1, 1],
+      ['No reason recorded', 1, 1],
     ],
     'the reasons, a square for each task, the number and the recorded words',
   )

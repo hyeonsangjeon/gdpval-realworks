@@ -5,12 +5,16 @@ import type { GradeIndexRow } from './useGrades'
 /** What `scripts/aggregate-run-files.mjs` writes for one run. */
 export interface RunFile {
   run: string
+  /** What was different about this run, in one line of our own. Null for a run that is new. */
+  different: string | null
   /** The description in its settings file. */
   about: string | null
   /** Null for a run that left no report and was only judged. */
   report: ReportIndexEntry | null
   /** The grading that this site shows for it, or null. */
   grade: GradeIndexRow | null
+  /** Why its tasks did not finish, by the first eight characters of the task, where we read that out of the record ourselves. */
+  why?: Record<string, { name: string; said: string }>
   /** Where the scores of a run without a report are. */
   scores?: { grade: string; model: string | null; tasks: number; judged: number; listed: boolean }
   /** The entry that this run is a part of. */

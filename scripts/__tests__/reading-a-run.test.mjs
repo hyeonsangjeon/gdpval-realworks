@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { REASONS, placeOf, reasonFor, recordedWord } from '../../src/lib/whyNotFinished.js';
 import { TEMPLATES } from '../aggregate-experiments.mjs';
 import { SECTORS } from '../aggregate-results.mjs';
 
@@ -20,48 +21,69 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { NO_REASON, OTHER, REFUSED, arrange, becauseOf, clock, endOfScale, inTime, middle, onDays, ownScoresOf, plainText, reasonOf, reasonsOfRun, refusedByCheck, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
+const { NO_REASON, REFUSED, arrange, becauseOf, clock, closer, endOfScale, inSentence, inTime, middle, onDays, ownScoresOf, plainText, reasonAlone, reasonsOfRun, refusedByCheck, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
 const { rowsOf } = await load('src/components/grade/readGrade.ts');
 const { sectorOf } = await load('src/lib/sectorName.ts');
 
 const { reports } = await data('reports-index.json');
 const results = await data('results.json');
+const errors = await data('errors.json');
+/** The reason as the page finds it: ours where the small file of the run has one, else by the shared table. */
+const reasonOf = ({ error, observability, error_category: category = observability?.error_category, error_type: type }) => { const left = { error, error_category: category, error_type: type }; return { ...reasonFor(left), recorded: recordedWord(left) }; };
 /** The runs whose report lies in this repository. The others are on Hugging Face, and here only their failed tasks are known. */
 const LOCAL = reports.filter((report) => report.served_locally).map(({ short_id: id }) => id);
 const locals = new Map(await Promise.all(LOCAL.map(async (id) => [id, { whole: await data('reports', `${id}.json`), ...(await data('runs', `${id}.json`)) }])));
 /** The rows as the page builds them. */
-function rowsOfPage({ whole, report, grade }) {
+function rowsOfPage({ whole, report, grade, why }) {
   const place = grade ? results.runs.findIndex((run) => run.grade === grade.id) : -1;
   const judged = grade ? rowsOf(grade.tasks, results.tasks, place, null, new Set()) : null;
   const elsewhere = new Set(report.meta.composition?.retry_replaces.map(({ task_id: task }) => task));
   const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]));
-  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorOf);
+  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, (task) => ({ ...reasonOf(task), ...why?.[task.task_id.slice(0, 8)] }), sectorOf);
 }
 
 const task = (id, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, sector: 'Retail Trade', occupation: 'Pharmacists', status: 'success', files_count: 1, latency_ms: 60_000, ...more });
 const all = { sort: 'job', down: false, sector: '', view: 'all', words: '' };
 
-test('a reason is the word that the run wrote down, in plain words, and never a guess', () => {
-  assert.deepEqual(reasonOf({ observability: { error_category: 'content_filtered' } }), { name: 'Stopped by the content filter', recorded: 'content_filtered' });
-  assert.deepEqual(reasonOf({ error: 'Traceback (most recent call last):\n  File "/tmp/a.py", line 1\nKeyError: \'x\'\n\nDuring handling\n\npandas.errors.ParserError: no' }), { name: 'The program raised an error', recorded: 'ParserError' });
-  assert.deepEqual(reasonOf({ error: 'no deliverable files produced' }), { name: 'No file was left', recorded: null });
-  assert.deepEqual(reasonOf({ error: 'MemoryError' }), { name: 'The memory ran out', recorded: 'MemoryError' });
-  assert.deepEqual(reasonOf({ error: 'Execution timed out after 600 s' }), { name: 'A time limit', recorded: null });
-  assert.deepEqual(reasonOf({ error_type: 'ValueError' }), { name: 'The program raised an error', recorded: 'ValueError' });
+test('a reason is named as on the page of the errors, with the word that the run wrote down beside it', () => {
+  assert.deepEqual(reasonOf({ observability: { error_category: 'content_filtered' } }), { name: 'Stopped by the content filter', said: 'the content filter', recorded: 'content_filtered' });
+  assert.deepEqual(reasonOf({ error: 'Traceback (most recent call last):\n  File "/tmp/a.py", line 1\nKeyError: \'x\'\n\nDuring handling\n\npandas.errors.ParserError: no' }), { name: 'The program stopped with an error', said: 'ParserError', recorded: 'ParserError' });
+  assert.deepEqual(reasonOf({ error: 'memory_error: killed' }), { name: 'Hit a limit of time, length or memory', said: 'not enough memory', recorded: 'memory_error' });
+  assert.deepEqual(reasonOf({ error: 'TimeoutError: turn exceeded 900s', observability: { error_category: 'timeout' } }), { name: 'Hit a limit of time, length or memory', said: 'a time limit', recorded: 'timeout' });
+  assert.deepEqual(reasonOf({ error_type: 'ValueError' }), { name: 'The program stopped with an error', said: 'ValueError', recorded: 'ValueError' });
+  assert.deepEqual(reasonOf({ observability: { error_category: 'a_word_of_tomorrow' } }), { name: 'Something else', said: 'a word of tomorrow', recorded: 'a_word_of_tomorrow' });
   // The Codex runs put this type on every task that did not finish. It says nothing.
-  assert.deepEqual(reasonOf({ error_type: 'TaskExecutionError' }), { name: NO_REASON, recorded: null });
-  assert.deepEqual(reasonOf({}), { name: NO_REASON, recorded: null });
+  assert.deepEqual(reasonOf({ error_type: 'TaskExecutionError' }), { name: NO_REASON, said: 'no reason recorded', recorded: null });
+  assert.deepEqual(reasonOf({ error: null }), { name: NO_REASON, said: 'no reason recorded', recorded: null });
+  assert.equal(NO_REASON, REASONS.at(-1).name);
 });
 
-test('a recorded word that the page does not know is shown as it is, and not called an error of the program', async () => {
-  for (const word of ['session_start_failed', 'runtime_unavailable', 'model_mismatch', 'workspace_error', 'a_word_of_tomorrow']) assert.deepEqual(reasonOf({ observability: { error_category: word } }), { name: OTHER, recorded: word });
-  assert.deepEqual(reasonOf({ observability: { error_category: 'no_code' } }), { name: 'The reply held no program', recorded: 'no_code' });
-  // A Python error that a runner folds into one of its words is still an error of the program, unless the word says more.
-  const [, table] = /_EXCEPTION_CATEGORY = \{([^}]*)\}/.exec(await text('batch-runner', 'core', 'execution_errors.py'));
-  const words = new Set([...table.matchAll(/: "(\w+)"/g)].map(([, word]) => word));
-  const more = { out_of_memory: 'The memory ran out', rate_limited: 'Too many requests', timeout: 'A time limit' };
-  assert.ok(words.size >= 10);
-  for (const word of words) assert.equal(reasonOf({ observability: { error_category: word } }).name, more[word] ?? 'The program raised an error', word);
+test('a reason reads well where it stands alone and in a sentence', () => {
+  const say = (word, recorded = word) => { const { reason, said } = placeOf(word); return { name: REASONS[reason].name, said, recorded }; };
+  assert.deepEqual([say('no_file'), say('rate_limited'), say('KeyError')].map(reasonAlone), ['No usable file', 'Too many requests', 'The program stopped with an error']);
+  assert.deepEqual([say('no_file'), say('syntax_error')].map((reason) => inSentence(reasonAlone(reason))), ['no usable file', 'Python could not read the program']);
+  // The closer word stands there only where it says more than the name and than the word of the run.
+  assert.deepEqual([say('rate_limited'), say('content_filtered'), say('KeyError'), say('turn_timeout', 'timeout'), say('server_503', null)].map(closer), [null, null, null, 'more than our 30 minutes', 'the server was busy'].map((word, index) => (index === 4 ? null : word)));
+  const rows = [['connection', null], ['connection', null], ['server_503', null], ['content_filtered', 'content_filtered'], ['turn_timeout', 'timeout']].map(([word, recorded], index) => ({ id: String(index), reason: say(word, recorded) }));
+  assert.deepEqual(reasonsOfRun(rows).map(({ name, said, recorded }) => [name, said.map(({ word, tasks }) => `${word} ${tasks}`), recorded.map(({ word }) => word)]), [
+    ['The connection broke or the server was busy', ['the connection broke 2', 'the server was busy 1'], []],
+    ['Hit a limit of time, length or memory', ['more than our 30 minutes 1'], ['timeout']],
+    ['Stopped by the content filter', [], ['content_filtered']],
+  ]);
+});
+
+test('the page of a run and the page of the errors give the same reason for every task', async () => {
+  let read = 0;
+  for (const { run, failed, read: ours } of errors.runs) {
+    const file = await data('runs', `${run}.json`);
+    assert.equal(file.why !== undefined, ours === true, run);
+    const listed = new Map(failed.map(([task, word]) => [errors.tasks[task][0], { name: errors.reasons[errors.words[word][1]].name, said: errors.words[word][0] }]));
+    if (ours) assert.deepEqual(new Map(Object.entries(file.why)), listed, run);
+    const rows = locals.has(run) ? rowsOfPage(locals.get(run)).filter(({ outcome }) => outcome === 'lost') : file.report.error_tasks.map((task) => ({ id: task.task_id.slice(0, 8), reason: { ...reasonOf(task), ...file.why?.[task.task_id.slice(0, 8)] } }));
+    assert.equal(rows.length, listed.size, run);
+    for (const { id, reason } of rows) { assert.deepEqual({ name: reason.name, said: reason.said }, listed.get(id), `${run}, ${id}`); read += 1; }
+  }
+  assert.ok(read > 300, `only ${read} tasks read`);
 });
 
 test("an answer that the model's own check refused says so in its row, its choice and the sentence about the tries", async () => {
@@ -77,8 +99,8 @@ test("an answer that the model's own check refused says so in its row, its choic
     runs += 1;
   }
   assert.ok(runs >= 4);
-  const rows = rowsOfRun([task('aaaaaaaa', { status: 'qa_failed', retried: true }), task('bbbbbbbb', { retried: true }), task('cccccccc', { status: 'error', error: 'KeyError: 1' })], null, new Set(), false);
-  assert.deepEqual(rows.map(({ outcome, unchecked, reason }) => [outcome, unchecked, reason?.name ?? null]), [['again', true, null], ['again', false, null], ['lost', false, 'The program raised an error']]);
+  const rows = rowsOfRun([task('aaaaaaaa', { status: 'qa_failed', retried: true }), task('bbbbbbbb', { retried: true }), task('cccccccc', { status: 'error', error: 'KeyError: 1' })], null, new Set(), reasonOf);
+  assert.deepEqual(rows.map(({ outcome, unchecked, reason }) => [outcome, unchecked, reason?.name ?? null]), [['again', true, null], ['again', false, null], ['lost', false, 'The program stopped with an error']]);
   const [, { views }] = viewsOf(rows);
   assert.deepEqual(views.map(({ name, tasks }) => [name, tasks]), [['Finished after another try', 2], ['Not finished', 1], [REFUSED, 1]]);
   assert.deepEqual(arrange(rows, { ...all, view: 'unchecked' }).map(({ id }) => id), ['aaaaaaaa']);
@@ -91,7 +113,7 @@ test('every task that did not finish in every published run has a reason or says
     for (const one of lost) {
       const { name, recorded } = reasonOf(one);
       assert.ok(name, id);
-      if (name === NO_REASON) assert.ok(!one.error?.trim() && !one.observability?.error_category && (!one.error_type || one.error_type === 'TaskExecutionError'), `${id}, ${one.task_id}`);
+      if (name === NO_REASON) assert.ok(!one.error?.trim() && !one.error_category && (!one.error_type || one.error_type === 'TaskExecutionError'), `${id}, ${one.task_id}`);
       if (recorded) assert.ok(JSON.stringify(one).includes(recorded), `${id}: "${recorded}" is not in the record`);
       read += 1;
     }
@@ -136,7 +158,7 @@ test('the rows, the groups and the views of a page count the same tasks as the r
   }
 });
 
-test('a full judged run says why each task has no score, in the words of the first page', () => {
+test('a full judged run says why each task has no score', () => {
   for (const [id, run] of locals) {
     const place = run.grade ? results.runs.findIndex(({ grade }) => grade === run.grade.id) : -1;
     if (place < 0) continue;
@@ -153,7 +175,7 @@ test('a full judged run says why each task has no score, in the words of the fir
 test('the quickest and the slowest third hold only tasks that the judge read', () => {
   const id = (index) => `aaaaaa${String(index).padStart(2, '0')}`;
   const all = Array.from({ length: 22 }, (_, index) => index);
-  const rows = rowsOfRun(all.map((index) => task(id(index), { latency_ms: (index + 1) * 1000 })), all.map((index) => ({ id: id(index), score: index * 4, state: index === 21 ? 'zero' : 'judged', why: null })), new Set(), false);
+  const rows = rowsOfRun(all.map((index) => task(id(index), { latency_ms: (index + 1) * 1000 })), all.map((index) => ({ id: id(index), score: index * 4, state: index === 21 ? 'zero' : 'judged', why: null })), new Set(), reasonOf);
   assert.deepEqual(thirds(rows), [{ tasks: 7, from: 1000, to: 7000, average: 12 }, { tasks: 7, from: 15_000, to: 21_000, average: 68 }]);
   assert.equal(thirds(rows.slice(0, 19)), null, 'a few tasks make no comparison');
 });
@@ -174,7 +196,7 @@ test('one time far longer than all others stands beside the scale, and the avera
 test('the table: a row without the value comes last both ways, and the search reads job, id and reason', () => {
   const rows = rowsOfRun([
     task('aaaaaaaa', { occupation: 'Lawyers', latency_ms: null }), task('bbbbbbbb', { retried: true, latency_ms: 5000 }), task('cccccccc', { occupation: 'Editors', sector: 'Information', status: 'error', error: 'ValueError: no', files_count: 0, latency_ms: 9000 }),
-  ], null, new Set(), false, sectorOf);
+  ], null, new Set(), reasonOf, sectorOf);
   const ids = (choice) => arrange(rows, { ...all, ...choice }).map(({ id }) => id[0]).join('');
   assert.deepEqual(rows.map(({ outcome }) => outcome), ['once', 'again', 'lost']);
   assert.equal(rows[0].sector, 'Retail');
@@ -189,7 +211,7 @@ test('the table: a row without the value comes last both ways, and the search re
   assert.deepEqual(arrange(whole, { ...all, words: 'bbbbbbbb-1111-2222-3333-444444444444' }).map(({ id }) => id), ['bbbbbbbb']);
   assert.deepEqual(arrange(whole, { ...all, words: 'retail trade' }).map(({ id }) => id), ['aaaaaaaa', 'bbbbbbbb']);
   assert.equal(ids({ sector: 'Retail' }), 'ab');
-  assert.equal(ids({ view: becauseOf('The program raised an error') }), 'c');
+  assert.equal(ids({ view: becauseOf('The program stopped with an error') }), 'c');
   // Nothing to choose that would leave an empty table, and nothing about a judge where none read the run.
   assert.deepEqual(viewsOf(rows).map(({ group }) => group), ['', 'What became of it', 'Not finished, why']);
 });

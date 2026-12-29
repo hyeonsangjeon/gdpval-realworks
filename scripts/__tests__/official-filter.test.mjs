@@ -8,8 +8,6 @@ import {
   COMPOSED_PART_GRADE_IDS,
   composedEntryOfGradeId,
   filterDashboardExperiments,
-  filterDashboardReports,
-  getDashboardDisplayData,
   gradesForAggregate,
   HIDDEN_DIAGNOSTIC_EXPERIMENT_IDS,
   isHiddenDiagnosticExperimentId,
@@ -88,35 +86,6 @@ test('debug mode restores subsets and smoke reports', () => {
   )
 })
 
-test('reports use the exact visible experiment ID set', () => {
-  const reports = [
-    { short_id: 'exp026', narrative: 'official' },
-    { short_id: 'exp027', narrative: 'diagnostic' },
-  ]
-
-  assert.deepEqual(filterDashboardReports(reports, ['exp026']), [reports[0]])
-  assert.deepEqual(filterDashboardReports(reports, ['exp026', 'exp027']), reports)
-})
-
-test('Dashboard display data keeps default and debug reports aligned', () => {
-  const experiments = [
-    { short_id: 'exp026', experiment_name: 'Official', total_tasks: 220, report_scope: 'self_assessed_pre_grading' },
-    { short_id: 'exp027', experiment_name: 'Bridge 50', total_tasks: 50, report_scope: 'self_assessed_pre_grading' },
-  ]
-  const reports = [
-    { short_id: 'exp026', narrative: 'official errors' },
-    { short_id: 'exp027', narrative: 'diagnostic errors' },
-  ]
-
-  assert.deepEqual(getDashboardDisplayData(experiments, reports), {
-    experiments: [experiments[0]],
-    reports: [reports[0]],
-  })
-  assert.deepEqual(getDashboardDisplayData(experiments, reports, { debug: true }), {
-    experiments,
-    reports,
-  })
-})
 // ── Phase 3: partial-corpus grades ────────────────────────────────────────
 // The dashboard used to hide preflight grades by name (`_tight`), which only
 // worked for the one that happened to be named that way. Coverage is measured

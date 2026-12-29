@@ -9,14 +9,16 @@ const NAMED = 12
 
 interface Props {
   rows: readonly RunRow[]
-  /** The reasons were sorted by our own rules, which read more than the word that the run wrote down. */
-  sorted: boolean
+  /** We read the reasons out of the record of the run ourselves. */
+  read: boolean
   onShow: (reason: string) => void
   onOpen: (row: RunRow) => void
 }
 
+const listed = (words: readonly { word: string; tasks: number }[]) => words.map(({ word, tasks }) => (words.length > 1 ? `${word} (${tasks})` : word)).join(', ') || '–'
+
 /** Every task that did not finish as one square, by reason. The number leads to the tasks in the list. */
-export default function WhyNotFinished({ rows, sorted, onShow, onOpen }: Props) {
+export default function WhyNotFinished({ rows, read, onShow, onOpen }: Props) {
   const groups = reasonsOfRun(rows)
   const lost = groups.reduce((sum, group) => sum + group.rows.length, 0)
   if (!lost) return null
@@ -26,17 +28,18 @@ export default function WhyNotFinished({ rows, sorted, onShow, onOpen }: Props) 
       close
       title="Why did tasks not finish?"
       lead={lost === 1 ? 'One square for the one task that ended without an answer.' : `One square for each of the ${lost} tasks that ended without an answer.`}
-      note={`${words ? 'The small words are what the run itself wrote down. ' : ''}${sorted ? 'We sorted the tasks by its messages.' : 'A reason says how a task ended, not whose fault it was.'}`}
-      table={{ head: ['Reason', 'Tasks', 'As recorded'], rows: groups.map(({ name, rows: some, recorded }) => [name, some.length, recorded.map(({ word, tasks }) => (recorded.length > 1 ? `${word} (${tasks})` : word)).join(', ') || '–']) }}
+      note={`${read ? 'We read the reasons out of the record of the run ourselves. ' : ''}${words ? 'Words in typewriter letters are what the run itself wrote down. ' : ''}A reason says how a task ended, not whose fault it was.`}
+      table={{ head: ['Reason', 'Tasks', 'In more detail', 'As recorded'], words: [2, 3], rows: groups.map(({ name, rows: some, said, recorded }) => [name, some.length, listed(said), listed(recorded)]) }}
     >
       <ul data-testid="failure-breakdown" data-failed={lost} className="divide-y divide-dash-border-subtle text-sm">
-        {groups.map(({ name, rows: some, recorded }) => (
+        {groups.map(({ name, rows: some, said, recorded }) => (
           <li key={name} data-why={name} data-failure-uncategorised={name === NO_REASON ? some.length : undefined} className="py-2.5">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_140px_auto]">
               <span className="text-dash-text">
                 {name}
                 <span className="block text-xs/[1.5] text-dash-text-muted">
-                  {recorded.map(({ word, tasks }, index) => <span key={word}>{index > 0 && ', '}<span className="font-mono" data-failure-category={word} data-failure-count={tasks} title={isBenchmarkOutcome(word) ? CONTENT_FILTERED_NOTE : REASON_IS_VERBATIM_NOTE}>{word}</span>{recorded.length > 1 && ` ${tasks}`}</span>)}
+                  {said.map(({ word, tasks }, index) => <span key={word}>{index > 0 && ', '}<span data-closer={word}>{word}</span>{said.length + recorded.length > 1 && some.length > 1 && ` ${tasks}`}</span>)}
+                  {recorded.map(({ word, tasks }, index) => <span key={word}>{index + said.length > 0 && ', '}<span className="font-mono" data-failure-category={word} data-failure-count={tasks} title={isBenchmarkOutcome(word) ? CONTENT_FILTERED_NOTE : REASON_IS_VERBATIM_NOTE}>{word}</span>{recorded.length > 1 && ` ${tasks}`}</span>)}
                   {name === NO_REASON && NO_REASON_RECORDED}
                 </span>
               </span>
@@ -50,7 +53,7 @@ export default function WhyNotFinished({ rows, sorted, onShow, onOpen }: Props) 
                 {some.map((row) => (
                   <li key={row.id} className="flex justify-between gap-x-4">
                     <button type="button" onClick={() => onOpen(row)} title={`Task ${row.id}`} className="min-w-0 text-left underline decoration-dash-border-active underline-offset-4 hover:text-dash-heading hover:decoration-dash-accent">{row.job}</button>
-                    {recorded.length > 1 ? <span className="font-mono text-xs/[1.6] text-dash-text-muted">{row.reason?.recorded}</span> : <span className="hidden shrink-0 text-dash-text-muted sm:inline">{row.sector}</span>}
+                    {recorded.length > 1 ? <span className="font-mono text-xs/[1.6] text-dash-text-muted">{row.reason?.recorded}</span> : said.length > 1 ? <span className="text-xs/[1.6] text-dash-text-muted">{row.reason?.said}</span> : <span className="hidden shrink-0 text-dash-text-muted sm:inline">{row.sector}</span>}
                   </li>
                 ))}
               </ul>

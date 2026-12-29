@@ -12,63 +12,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isHiddenOfficialExperiment, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
+import { REASONS, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
 import { composedEntrySummary, withRecordedReasons } from './aggregate-reports.mjs'
 import { EXP035_OUTCOMES, SECTORS, readSources } from './aggregate-results.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GENERATED = join(ROOT, 'public', 'generated')
 
-const NO_FILE = 'no usable file'
-const NO_START = 'the Codex tool did not start'
-const SETUP = 'stopped by a check of the setup'
-/**
- * The reasons as the page draws them, with every word that a record may hold and
- * how the page says it. All errors of the program are one reason: the name of a
- * Python error does not say what went wrong (a missing column can be a KeyError or
- * a ValueError), so the page shows that name and draws no conclusion from it.
- */
-export const REASONS = [
-  { id: 'requests', name: 'Too many requests', words: { rate_limit: 'too many requests', rate_limited: 'too many requests' } },
-  { id: 'connection', name: 'The connection broke or the server was busy', words: { connection: 'the connection broke', transport_error: 'the connection broke', server_503: 'the server was busy', infrastructure: 'a fault of the service', azure_timeout: 'the service was too slow' } },
-  { id: 'filter', name: 'Stopped by the content filter', words: { content_filter: 'the content filter', content_filtered: 'the content filter' } },
-  { id: 'limit', name: 'Hit a limit of time, length or memory', words: { turn_timeout: 'more than our 30 minutes', timeout: 'a time limit', task_deadline_exhausted: 'a time limit', time_budget_observation_deadline_exhausted: 'a time limit', output_limit: "the model's own limit of length", out_of_memory: 'not enough memory', _ArrayMemoryError: 'not enough memory', MemoryError: 'not enough memory' } },
-  { id: 'unreadable', name: 'Python could not read the program', words: { SyntaxError: 'SyntaxError', IndentationError: 'IndentationError', syntax_error: 'SyntaxError' } },
-  { id: 'program', name: 'The program stopped with an error', words: { schema_error: 'KeyError', api_compatibility: 'AttributeError', file_not_found: 'FileNotFoundError', import_error: 'ImportError', type_error: 'TypeError', value_error: 'ValueError', binary_decode_error: 'UnicodeDecodeError', permission_error: 'PermissionError', StopIteration: 'StopIteration', execution_error: 'an error without a name' } },
-  { id: 'other', name: 'Something else', words: {
-    no_file: NO_FILE, model_other: NO_FILE, no_deliverable: NO_FILE, deliverable_contract: NO_FILE, output_verification: NO_FILE, output_validation: NO_FILE, artifact_verification_failed: NO_FILE, artifact_finalization_failed: NO_FILE,
-    no_program: 'no program in the reply', no_code: 'no program in the reply', invalid_content: 'invalid content',
-    turn_failed: 'the Codex tool stopped with an error', runtime_unavailable: NO_START, runtime_start_failed: NO_START, session_start_failed: NO_START, turn_start_failed: NO_START,
-    backend_unavailable: 'the program could not be started', workspace_error: 'the work folder could not be made', reference_error: "the task's files could not be copied", task_attempt_budget_exhausted: 'no more tries were allowed',
-    model_mismatch: SETUP, task_deadline_state_refused: SETUP, time_budget_observation_admission_refused: SETUP, time_budget_observation_cleanup_unconfirmed: SETUP, execution_environment_refused: SETUP, execution_environment_changed: SETUP,
-  } },
-  { id: 'none', name: 'No reason recorded', words: { none: 'no reason recorded' } },
-]
-const PLACE = new Map(REASONS.flatMap(({ words }, reason) => Object.entries(words).map(([word, said]) => [word, { reason, said }])))
-
 const must = (condition, message) => { if (!condition) throw new Error(`errors: ${message}`) }
-
-/** The name of the error in a line of a Python traceback. The library stays in front of a name that is only "error". */
-const nameIn = (line) => line.match(/^(?:[a-z_]\w*\.)*([A-Za-z_]\w*(?:Error|Exception)|StopIteration)(?::|$)/)?.[1] ?? line.match(/^([a-z_]\w*\.error)(?::|$)/)?.[1]
-
-/** The word for how a task ended, out of what the run left: the name in the text of the error, a category, or only the type. */
-export function wordOf({ error = '', error_category: category, error_type: type }) {
-  if (error.startsWith('memory_error:')) return 'out_of_memory'
-  if (error.startsWith('needs_files=True but no deliverable')) return 'no_file'
-  if (error.startsWith('No Python code found')) return 'no_program'
-  if (error.startsWith("Execution error: 'utf-8' codec can't decode")) return 'UnicodeDecodeError'
-  const last = error.split('\n').reverse().map((line) => nameIn(line.trim())).find(Boolean)
-  if (last) return last
-  if (category) return category
-  return error.trim() ? 'execution_error' : (type && type !== 'TaskExecutionError' ? type : 'none')
-}
-
-/** Where a word belongs and how the page says it. The runs may write a word that is new: it is shown as it is. */
-export function placeOf(word) {
-  const known = PLACE.get(word)
-  if (known) return known
-  if (/(Error|Exception|\.error)$/.test(word)) return { reason: REASONS.findIndex(({ id }) => id === 'program'), said: word }
-  return { reason: REASONS.findIndex(({ id }) => id === 'other'), said: word.replace(/_/g, ' ') }
-}
 
 /**
  * How many tasks a run tried again and how many of those then finished, over all

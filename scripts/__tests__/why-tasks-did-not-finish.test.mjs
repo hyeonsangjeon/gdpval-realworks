@@ -9,7 +9,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { REASONS, buildErrors, placeOf, triedAgain, triesIn, wordOf } from '../aggregate-errors.mjs';
+import { buildErrors, triedAgain, triesIn } from '../aggregate-errors.mjs';
+import { REASONS, placeOf, wordOf } from '../../src/lib/whyNotFinished.js';
 import { withRecordedReasons } from '../aggregate-reports.mjs';
 import { REASONS as CAUSES } from '../aggregate-results.mjs';
 

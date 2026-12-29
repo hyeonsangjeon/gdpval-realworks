@@ -29,10 +29,6 @@ interface DashboardExperimentScope {
 	report_scope: string
 }
 
-interface DashboardReportScope {
-	short_id: string
-}
-
 export function isHiddenOfficialExperiment(
 	experiment: Pick<DashboardExperimentScope, 'short_id' | 'experiment_name' | 'total_tasks'>,
 ): boolean
@@ -40,15 +36,3 @@ export function filterDashboardExperiments<T extends DashboardExperimentScope>(
 	experiments: T[],
 	options?: { debug?: boolean },
 ): T[]
-export function filterDashboardReports<T extends DashboardReportScope>(
-	reports: T[],
-	visibleExperimentIds: string[],
-): T[]
-export function getDashboardDisplayData<
-	E extends DashboardExperimentScope,
-	R extends DashboardReportScope,
->(
-	experiments: E[],
-	reports: R[],
-	options?: { debug?: boolean },
-): { experiments: E[]; reports: R[] }

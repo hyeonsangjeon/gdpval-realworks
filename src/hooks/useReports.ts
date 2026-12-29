@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
-import { ReportData, ReportIndexEntry, ReportsIndex, ExperimentEntry, SectorMatrix } from '../types/report'
+import { ReportData, ReportIndexEntry, ReportsIndex } from '../types/report'
 import { applyReportIndexSnapshot } from '../lib/reportIndexSnapshot'
 
 export const HF_BASE = 'https://huggingface.co/datasets/HyeonSang'
 
 /** Kept until the page is loaded again, so that the way back to a list finds it as tall as it was. */
 let kept: ReportsIndex | null = null
-const EMPTY = { reports: [] as ReportIndexEntry[], experiments: [] as ExperimentEntry[], sectorMatrix: {} as SectorMatrix }
+const NONE: ReportIndexEntry[] = []
 
 /**
  * Fetch all reports (lightweight index, no task_results) from the aggregated index.
@@ -40,9 +40,7 @@ export function useReports(enabled = true) {
 
   const shown = enabled ? index : null
   return {
-    reports: shown?.reports ?? EMPTY.reports,
-    experiments: shown?.cross_experiment.experiments ?? EMPTY.experiments,
-    sectorMatrix: shown?.cross_experiment.sector_matrix ?? EMPTY.sectorMatrix,
+    reports: shown?.reports ?? NONE,
     generated: shown?._generated ?? '',
     loading: enabled && !shown && error === null,
     error: enabled ? error : null,

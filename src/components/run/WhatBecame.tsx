@@ -4,7 +4,7 @@ import { PHONE, type Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { Lost } from '../results/ScoreDots'
 import { plural } from '../results/readResults'
-import { inTime, sectorsOfRun, type Outcome, type RunRow } from './readRun'
+import { inSentence, inTime, reasonAlone, sectorsOfRun, type Outcome, type RunRow } from './readRun'
 
 const NAMES: Record<Outcome, string> = { once: 'Finished at once', again: 'Finished after another try', lost: 'Not finished' }
 
@@ -29,7 +29,7 @@ export default function WhatBecame({ rows, colour, note }: { rows: readonly RunR
     const top = (line: number) => line * row + (phone ? 20 : (row - size) / 2)
     const marks = sectors.flatMap(({ name, rows: some }, line) => some.map((task, at) => ({
       x: from + at * step, y: top(line), w: size, h: size, row: line, outcome: task.outcome, id: task.id,
-      value: `${NAMES[task.outcome]}${task.reason ? `: ${task.reason.name.toLowerCase()}` : ''}${task.unchecked ? ", but it did not pass the model's own check" : ''}`,
+      value: `${NAMES[task.outcome]}${task.reason ? `: ${inSentence(reasonAlone(task.reason))}` : ''}${task.unchecked ? ", but it did not pass the model's own check" : ''}`,
       name: `${task.job}, ${name} (task ${task.id})`,
     })))
     return {

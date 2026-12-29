@@ -138,7 +138,7 @@ test('text of every strength can be read on the page and on a card', () => {
 
 test('every reason why a task did not finish has a colour that is seen on the card, told apart by every reader, and taken for no model', async () => {
   const sheet = await readFile(new URL('../../src/components/errors/reasons.css', import.meta.url), 'utf8')
-  const { REASONS } = await import('../aggregate-errors.mjs')
+  const { REASONS } = await import('../../src/lib/whyNotFinished.js')
   const why = [...sheet.matchAll(/--why-([a-z]+): #([0-9a-f]{6});/g)].map(([, id, hex]) => [id, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)])
   const half = why.length / 2
   // "No reason recorded" is drawn hollow, in the colour of the text.

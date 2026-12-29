@@ -10,7 +10,7 @@
  * not end nowhere.
  *
  * It reads what the scripts before it wrote: reports-index.json,
- * grades-index.json and prompt-architecture.json.
+ * grades-index.json, prompt-architecture.json and errors.json.
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -29,12 +29,20 @@ export async function loadOfficialFilter() {
 /** `exp060_a62_head45` as `exp060`. */
 const shortId = (experimentId) => /^exp\d+[a-z]*/.exec(experimentId)?.[0] ?? null
 
+/** Why the tasks of a run did not finish, where we read that out of its record ourselves. For the other runs the page finds it by the same table. */
+function readByUs({ runs, tasks, words, reasons }) {
+  return new Map(runs.filter(({ read }) => read).map(({ run, failed }) => [run, Object.fromEntries(failed.map(([task, word]) => [tasks[task][0], { name: reasons[words[word][1]].name, said: words[word][0] }]))]))
+}
+
 /** The files by the short id of their run. */
-export function runFiles({ reports, grades, prompts, experimentGradeFor, isHiddenGrade, composedEntryOfGradeId }) {
+export function runFiles({ reports, grades, prompts, errors = null, differences = {}, experimentGradeFor, isHiddenGrade, composedEntryOfGradeId }) {
   const about = new Map(prompts.map((entry) => [entry.exp_id, entry.description?.trim() || null]))
+  const read = errors ? readByUs(errors) : new Map()
+  const different = (run) => differences[run]?.different ?? null
   const files = new Map()
   for (const report of reports) {
-    files.set(report.short_id, { run: report.short_id, about: about.get(report.meta.experiment_id) ?? null, report, grade: experimentGradeFor(grades, report.meta.experiment_id) ?? null })
+    const run = report.short_id
+    files.set(run, { run, different: different(run), about: about.get(report.meta.experiment_id) ?? null, report, grade: experimentGradeFor(grades, report.meta.experiment_id) ?? null, ...(read.has(run) ? { why: read.get(run) } : {}) })
   }
   for (const { experiment_id: experimentId, is_dummy: demo } of grades) {
     const run = shortId(experimentId)
@@ -44,6 +52,7 @@ export function runFiles({ reports, grades, prompts, experimentGradeFor, isHidde
     const whole = grades.find(({ id }) => id === composedEntryOfGradeId(grade.id))
     files.set(run, {
       run,
+      different: different(run),
       about: about.get(experimentId) ?? null,
       report: null,
       grade: null,
@@ -56,10 +65,11 @@ export function runFiles({ reports, grades, prompts, experimentGradeFor, isHidde
 
 async function main() {
   const read = async (name) => JSON.parse(await readFile(join(GENERATED, name), 'utf8'))
-  const [{ reports }, grades, { experiments: prompts }, { experimentGradeFor, isHiddenGrade }, { composedEntryOfGradeId }] = await Promise.all([
-    read('reports-index.json'), read('grades-index.json'), read('prompt-architecture.json'), loadOfficialFilter(), import('../src/lib/officialExperimentScope.js'),
+  const [{ reports }, grades, { experiments: prompts }, errors, differences, { experimentGradeFor, isHiddenGrade }, { composedEntryOfGradeId }] = await Promise.all([
+    read('reports-index.json'), read('grades-index.json'), read('prompt-architecture.json'), read('errors.json'),
+    readFile(join(ROOT, 'src', 'data', 'runDifferences.json'), 'utf8').then(JSON.parse), loadOfficialFilter(), import('../src/lib/officialExperimentScope.js'),
   ])
-  const files = runFiles({ reports, grades, prompts, experimentGradeFor, isHiddenGrade, composedEntryOfGradeId })
+  const files = runFiles({ reports, grades, prompts, errors, differences, experimentGradeFor, isHiddenGrade, composedEntryOfGradeId })
   const folder = join(GENERATED, 'runs')
   await rm(folder, { recursive: true, force: true })
   await mkdir(folder, { recursive: true })

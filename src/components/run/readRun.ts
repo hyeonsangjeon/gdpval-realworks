@@ -8,13 +8,13 @@ export type Outcome = 'once' | 'again' | 'lost'
 
 interface ReportedTask {
   task_id: string; sector: string; occupation: string; status: string; retried?: boolean
-  files_count: number; qa_score?: number | null; latency_ms?: number | null; error?: string; error_type?: string; part?: string
-  observability?: { error_category?: unknown; [key: string]: unknown }
+  files_count: number; qa_score?: number | null; latency_ms?: number | null; part?: string
 }
 /** A task as the page of a grading reads it. */
 interface JudgedTask { id: string; score: number | null; state: 'judged' | 'zero' | 'none'; why: string | null }
 
-export interface Reason { name: string; recorded: string | null }
+/** Why a task did not finish: the reason as the page of the errors names it, a closer word, and the word that the run itself wrote down. */
+export interface Reason { name: string; said: string; recorded: string | null }
 
 export interface RunRow {
   id: string
@@ -38,63 +38,38 @@ export interface RunRow {
   part: string | null
 }
 
-const EXCEPTION = /(?:^|\n)\s*(?:[\w.]+\.)?(\w*(?:Error|Exception|Interrupt|Exit))\b(?=[:\s]|$)/g
-/** What a program says last before it stops: the name of the exception. */
-const lastException = (error: string) => { let name: string | null = null; for (const found of error.matchAll(EXCEPTION)) name = found[1]; return name }
+/** The name of the group for a task without any reason, as src/lib/whyNotFinished.js has it. */
+export const NO_REASON = 'No reason recorded'
+const OTHER = 'Something else'
 
-const PROGRAM = 'The program raised an error'
-/** The words of batch-runner/core that say one thing for certain. A run may write another one at any time. */
-const CATEGORIES: Record<string, string> = {
-  content_filtered: 'Stopped by the content filter',
-  rate_limited: 'Too many requests',
-  transport_error: 'The connection broke',
-  timeout: 'A time limit',
-  out_of_memory: 'The memory ran out',
-  turn_failed: 'The turn of the model ended with an error',
-  no_code: 'The reply held no program',
-  ...Object.fromEntries(['execution_error', 'syntax_error', 'binary_decode_error', 'schema_error', 'api_compatibility', 'import_error', 'permission_error', 'file_not_found', 'type_error', 'value_error'].map((word) => [word, PROGRAM])),
-}
-/** For a word that is new. It stands below this name as the run wrote it. */
-export const OTHER = 'Another reason'
-/** The type that stands on every task that did not finish. It says nothing more. */
-const NO_TYPE = 'TaskExecutionError'
-export const NO_REASON = 'No reason was recorded'
-
-/** Why a task did not finish, in plain words, and the word that the run itself wrote down. */
-export function reasonOf({ observability, error = '', error_type: type }: Pick<ReportedTask, 'observability' | 'error' | 'error_type'>): Reason {
-  const category = typeof observability?.error_category === 'string' ? observability.error_category.trim() : ''
-  if (category) return { name: CATEGORIES[category] ?? OTHER, recorded: category }
-  if (/no deliverable files produced/.test(error)) return { name: 'No file was left', recorded: null }
-  if (/No Python code found/.test(error)) return { name: 'The reply held no program', recorded: null }
-  const exception = lastException(error)
-  if (/memory_error/.test(error) || exception === 'MemoryError') return { name: 'The memory ran out', recorded: exception ?? 'memory_error' }
-  if (/timed? ?out/i.test(error) && !exception) return { name: 'A time limit', recorded: null }
-  if (error.trim()) return { name: PROGRAM, recorded: exception }
-  if (type && type !== NO_TYPE) return { name: PROGRAM, recorded: type }
-  return { name: NO_REASON, recorded: null }
-}
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
+/** A reason that stands alone: "Something else" would say nothing there, so the closer word takes its place. */
+export const reasonAlone = ({ name, said }: Reason) => (name === OTHER ? capital(said) : name)
+/** A reason in the middle of a sentence. */
+export const inSentence = (reason: string) => (reason.startsWith('Python') ? reason : reason[0].toLowerCase() + reason.slice(1))
+/** What the closer word adds to the name of the reason and to the word of the run, or null. */
+export const closer = ({ name, said, recorded }: Reason) => (said === recorded || name.toLowerCase().includes(said.toLowerCase()) ? null : said)
 
 /**
  * The rows of the page. `judged` are the rows of the run's grading, or null for
  * a run that no judge read. `elsewhere` are the tasks that another run of a
- * composed entry solved again. `ours` says that `why` in the grading was sorted
- * by our own rules, which know more than the word that the run wrote down.
+ * composed entry solved again, and `why` finds the reason of a task that did
+ * not finish.
  */
-export function rowsOfRun(tasks: readonly ReportedTask[], judged: readonly JudgedTask[] | null, elsewhere: ReadonlySet<string>, ours: boolean, inShort: (sector: string) => string = (sector) => sector): RunRow[] {
+export function rowsOfRun<Task extends ReportedTask>(tasks: readonly Task[], judged: readonly JudgedTask[] | null, elsewhere: ReadonlySet<string>, why: (task: Task) => Reason, inShort: (sector: string) => string = (sector) => sector): RunRow[] {
   const of = new Map((judged ?? []).map((row) => [row.id, row]))
   return tasks.map((task) => {
     const id = task.task_id.slice(0, 8)
     const read = of.get(id)
     const lost = task.status === 'error'
-    const recorded = lost ? reasonOf(task) : null
-    const reason = recorded && ours && read?.why ? { ...recorded, name: read.why } : recorded
+    const reason = lost ? why(task) : null
     return {
       id, job: task.occupation, sector: inShort(task.sector), reason,
       outcome: lost ? 'lost' : task.retried || elsewhere.has(task.task_id) ? 'again' : 'once',
       unchecked: task.status === 'qa_failed',
       files: task.files_count, ms: task.latency_ms || null, own: task.qa_score ?? null,
       score: read?.score ?? null, state: read?.state ?? null,
-      why: read?.state === 'judged' ? null : reason?.name ?? read?.why ?? null,
+      why: read?.state === 'judged' ? null : (reason && reasonAlone(reason)) ?? read?.why ?? null,
       part: task.part ?? null,
     }
   })
@@ -120,14 +95,22 @@ export function sectorsOfRun(rows: readonly RunRow[]): SectorRow[] {
   })
 }
 
+interface Counted { word: string; tasks: number }
+/** How often each word stands there, the most frequent first. */
+function counted(words: readonly (string | null)[]): Counted[] {
+  const found = new Map<string, number>()
+  for (const word of words) if (word !== null) found.set(word, (found.get(word) ?? 0) + 1)
+  return [...found].map(([word, tasks]) => ({ word, tasks })).sort((a, b) => b.tasks - a.tasks || a.word.localeCompare(b.word, 'en'))
+}
+
 /** The tasks that did not finish by reason, the largest group first and "no reason" last. */
-export function reasonsOfRun(rows: readonly RunRow[]): { name: string; rows: RunRow[]; recorded: { word: string; tasks: number }[] }[] {
+export function reasonsOfRun(rows: readonly RunRow[]): { name: string; rows: RunRow[]; said: Counted[]; recorded: Counted[] }[] {
   const groups = new Map<string, RunRow[]>()
   for (const row of rows) if (row.reason) groups.set(row.reason.name, [...(groups.get(row.reason.name) ?? []), row])
   return [...groups].map(([name, some]) => {
-    const words = new Map<string, number>()
-    for (const { reason } of some) if (reason?.recorded) words.set(reason.recorded, (words.get(reason.recorded) ?? 0) + 1)
-    return { name, rows: some, recorded: [...words].map(([word, tasks]) => ({ word, tasks })).sort((a, b) => b.tasks - a.tasks || a.word.localeCompare(b.word, 'en')) }
+    const said = counted(some.map(({ reason }) => (reason!.said === reason!.recorded ? null : reason!.said)))
+    // One word for the whole group is worth its place only where the name does not hold it already.
+    return { name, rows: some, said: said.length === 1 && !some.some(({ reason }) => closer(reason!)) ? [] : said, recorded: counted(some.map(({ reason }) => reason!.recorded)) }
   }).sort((a, b) => Number(a.name === NO_REASON) - Number(b.name === NO_REASON) || b.rows.length - a.rows.length || a.name.localeCompare(b.name, 'en'))
 }
 
@@ -266,7 +249,7 @@ export function arrange<Row extends RunRow & { solving?: number | null; grading?
   const value = (row: Row) => (sort === 'outcome' ? ORDER[row.outcome] : row[sort] ?? null)
   return rows
     .filter((row) => (!sector || row.sector === sector) && test(row))
-    .filter((row) => { const text = `${row.job} ${row.sector} ${row.task?.sector ?? ''} ${row.task?.task_id ?? row.id} ${row.why ?? ''} ${row.reason?.recorded ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
+    .filter((row) => { const text = `${row.job} ${row.sector} ${row.task?.sector ?? ''} ${row.task?.task_id ?? row.id} ${row.why ?? ''} ${row.reason?.said ?? ''} ${row.reason?.recorded ?? ''}`.toLowerCase(); return asked.every((word) => text.includes(word)) })
     .sort((a, b) => {
       const [one, two] = [value(a), value(b)]
       if (one === null || two === null) return one === two ? a.id.localeCompare(b.id, 'en') : one === null ? 1 : -1

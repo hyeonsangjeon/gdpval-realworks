@@ -2,7 +2,7 @@ import { Fragment, forwardRef, useMemo, useState, type ReactNode } from 'react'
 import { AnswerKeyMark } from '../AnswerKeyNote'
 import { whole } from '../grade/readGrade'
 import { Ended } from './WhatBecame'
-import { REFUSED, arrange, inTime, viewsOf, type Choice, type RunRow, type Sort } from './readRun'
+import { NO_REASON, REFUSED, arrange, inSentence, inTime, viewsOf, type Choice, type RunRow, type Sort } from './readRun'
 import { shortPartId } from '../../lib/composedReport'
 import { COST_ESTIMATE_NOTE, COST_FIELD_LABELS, costCellClass, type CostCell } from '../../lib/cost'
 import type { CostField } from '../../types/cost'
@@ -90,7 +90,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
                 {judged ? (
                   <td data-task-grade={row.task.task_id} title={row.state === 'zero' ? UNSEEN_ZERO : undefined} className="py-2.5 align-top sm:pr-4"><Score row={row} colour={colour} /></td>
                 ) : (
-                  <td data-task-finished={row.outcome} className="hidden py-2.5 pr-4 align-top text-dash-text sm:table-cell">{row.outcome === 'lost' ? `No: ${row.why?.[0].toLowerCase()}${row.why?.slice(1)}` : `${row.outcome === 'again' ? 'After another try' : 'Yes'}${row.unchecked ? `, but it ${REFUSED[0].toLowerCase()}${REFUSED.slice(1)}` : ''}`}</td>
+                  <td data-task-finished={row.outcome} className="hidden py-2.5 pr-4 align-top text-dash-text sm:table-cell">{row.outcome === 'lost' ? `No: ${inSentence(row.why ?? NO_REASON)}` : `${row.outcome === 'again' ? 'After another try' : 'Yes'}${row.unchecked ? `, but it ${REFUSED[0].toLowerCase()}${REFUSED.slice(1)}` : ''}`}</td>
                 )}
                 {own && <td className={`${judged ? 'hidden sm:table-cell' : ''} whitespace-nowrap py-2.5 text-right sm:pr-4 align-top tabular-nums text-dash-text`}>{row.own === null ? '–' : `${row.own} of 10`}</td>}
                 <td className="hidden py-2.5 pr-4 text-right align-top tabular-nums text-dash-text md:table-cell">{row.files}</td>

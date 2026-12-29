@@ -25,7 +25,7 @@ export function Title({ children, id }: { children: string; id: string }) {
 }
 
 /** The model, the tasks, when and with which tool, and where the answers are. */
-export default function RunHead({ id, meta, tasks, all }: { id: string; meta: ReportMeta; tasks: number; all: boolean }) {
+export default function RunHead({ id, meta, different, tasks, all }: { id: string; meta: ReportMeta; different: string | null; tasks: number; all: boolean }) {
   const composed = composedRunLabels(meta)
   const parts = meta.parts ?? []
   const [first, last] = composed ? [...parts.map(({ date }) => date)].sort().filter((_, index, dates) => index === 0 || index === dates.length - 1) : [meta.date]
@@ -35,12 +35,13 @@ export default function RunHead({ id, meta, tasks, all }: { id: string; meta: Re
     <header>
       <Way here={id} />
       <Title id={id}>{`${meta.model} on ${all ? 'all ' : ''}${tasks} ${tasks === 1 ? 'task' : 'tasks'}`}</Title>
+      {different && <p data-testid="run-different" className="mt-3 max-w-[760px] text-base text-dash-text">{different}</p>}
       <p className="mt-2 max-w-[880px] text-base text-dash-text-secondary">
         <span data-testid="run-dates" title={composed?.title}>
           {composed ? `${inWords(parts.length)} runs read as one, started ${onDays(first, last)}. ` : `Started ${onDays(first)}. `}
         </span>
         <span title={meta.execution_mode}>{howItWorked(meta.execution_mode)}.</span>
-        {!composed && <> The setup on record: {meta.condition_name}.</>}
+        {!composed && !different && <> The setup on record: {meta.condition_name}.</>}
       </p>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dash-text-secondary">
         {composed ? (

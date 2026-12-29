@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import TaskCost from './TaskCost'
-import { NO_REASON, inTime, plainText, withoutFolders, type RunRow } from './readRun'
+import { NO_REASON, closer, inSentence, inTime, plainText, reasonAlone, withoutFolders, type Reason, type RunRow } from './readRun'
 import type { TaskRow } from './RunTasks'
 import { HF_BASE } from '../../hooks/useReports'
 import { deliverableBase, partFor, roleLabel } from '../../lib/composedReport'
@@ -51,7 +51,7 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
           <Fact name="Time">{row.ms === null ? '–' : inTime(row.ms)}</Fact>
         </dl>
 
-        {row.outcome === 'lost' && <Failure task={task} name={row.reason?.name ?? null} recorded={row.reason?.recorded ?? null} />}
+        {row.outcome === 'lost' && row.reason && <Failure task={task} reason={row.reason} />}
 
         {row.unchecked && <p data-testid="failed-own-check" className="rounded-md border border-dash-border border-l-[3px] border-l-dash-warn px-4 py-3">The answer did not pass the model's own check, so this run did not count it as a success.</p>}
 
@@ -105,14 +105,17 @@ function Judged({ row, judged }: { row: RunRow; judged: boolean }) {
 }
 
 /** Why it did not finish: in plain words, and the word that the run wrote down. */
-function Failure({ task, name, recorded }: { task: TaskResult; name: string | null; recorded: string | null }) {
+function Failure({ task, reason }: { task: TaskResult; reason: Reason }) {
+  const { name, recorded } = reason
+  const alone = reasonAlone(reason)
+  const more = alone === name ? closer(reason) : null
   const category = readFailureCategory(task)
   // The message below the heading names the error itself.
   const written = category ?? (task.error ? null : recorded)
   const kind = category === RATE_LIMITED ? readRateLimitKind(task) : null
   return (
     <section data-testid="failure-reason" data-failure-category={category ?? ''} className="rounded-md border border-dash-border border-l-[3px] border-l-dash-bad px-4 py-3">
-      <h3 className="font-semibold text-dash-heading">It did not finish{name && name !== NO_REASON && `: ${name[0].toLowerCase()}${name.slice(1)}`}</h3>
+      <h3 className="font-semibold text-dash-heading">It did not finish{name !== NO_REASON && `: ${inSentence(alone)}${more ? ` (${more})` : ''}`}</h3>
       {written
         ? <p className="mt-1 text-dash-text-secondary"><span title={REASON_IS_VERBATIM_NOTE}>The run wrote down: <span className="font-mono text-[13px] text-dash-text">{written}</span>.</span>{isBenchmarkOutcome(category) && <span data-testid="failure-is-benchmark-outcome"> {CONTENT_FILTERED_NOTE}</span>}</p>
         : !task.error && <p className="mt-1 text-dash-text-secondary" data-testid="failure-reason-unrecorded">{NO_REASON_RECORDED}.</p>}
