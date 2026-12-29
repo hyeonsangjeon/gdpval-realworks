@@ -39,7 +39,7 @@ export default function WowCard({
               </span>
               {tooltip && <InfoTooltip content={tooltip} position="top" />}
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-fuchsia-500/15 to-violet-500/15 border border-fuchsia-400/30 text-[10px] font-bold uppercase tracking-wider text-fuchsia-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
               <Sparkles className="w-2.5 h-2.5" />
               WOW
             </span>
@@ -77,7 +77,7 @@ export function WowEmptyState({ title, tooltip }: { title: string; tooltip?: str
           <p className="text-sm text-muted-foreground italic">
             Data not available
           </p>
-          <p className="text-[11px] text-muted-foreground/70 mt-1">
+          <p className="text-xs text-muted-foreground/70 mt-1">
             Populates after a full-scale grading run.
           </p>
         </CardContent>

@@ -162,13 +162,13 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <Grid3x3 className="w-4 h-4 text-teal-400" />
+              <Grid3x3 className="w-4 h-4 text-dash-good" />
               <span className="text-xs font-semibold tracking-wide text-foreground">
                 Sector × Rubric Heatmap
               </span>
               <InfoTooltip content={tooltipTexts.wow.sectorHeatmap} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-fuchsia-500/15 to-violet-500/15 border border-fuchsia-400/30 text-[10px] font-bold uppercase tracking-wider text-fuchsia-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
               <Sparkles className="w-2.5 h-2.5" />
               WOW
             </span>
@@ -179,7 +179,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               <p className="text-sm text-muted-foreground italic">
                 Data not available
               </p>
-              <p className="text-[11px] text-muted-foreground/70 mt-1">
+              <p className="text-xs text-muted-foreground/70 mt-1">
                 Per-sector breakdown populates after a full-scale grading run.
               </p>
             </div>
@@ -207,8 +207,8 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                           <div
                             className={
                               v.unreadable
-                                ? 'rounded text-center font-mono text-[11px] font-semibold text-muted-foreground py-1 border border-dashed border-border'
-                                : 'rounded text-center font-mono text-[11px] font-semibold text-white py-1'
+                                ? 'rounded text-center font-mono text-xs font-semibold text-muted-foreground py-1 border border-dashed border-border'
+                                : 'rounded text-center font-mono text-xs font-semibold text-white py-1'
                             }
                             style={{
                               backgroundColor: v.unreadable
@@ -235,7 +235,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                 </tbody>
               </table>
               {hasUnreadable && (
-                <p className="text-[11px] text-muted-foreground/80 mt-3 leading-relaxed">
+                <p className="text-xs text-muted-foreground/80 mt-3 leading-relaxed">
                   * Greyed cells are not verdicts. A cell is greyed when the run
                   recorded no denominator for it, when it rated no items at all
                   (shown <span className="font-mono">—</span>, never 0%), or —

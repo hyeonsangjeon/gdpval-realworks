@@ -37,13 +37,13 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <TrendingDown className="w-4 h-4 text-rose-400" />
+              <TrendingDown className="w-4 h-4 text-dash-bad" />
               <span className="text-xs font-semibold tracking-wide text-foreground">
                 Rubric Severity Curve
               </span>
               <InfoTooltip content={tooltipTexts.wow.rubricSeverity} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-fuchsia-500/15 to-violet-500/15 border border-fuchsia-400/30 text-[10px] font-bold uppercase tracking-wider text-fuchsia-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
               <Sparkles className="w-2.5 h-2.5" />
               WOW
             </span>
@@ -52,7 +52,7 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
           {!hasData ? (
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground italic">Data not available</p>
-              <p className="text-[11px] text-muted-foreground/70 mt-1">
+              <p className="text-xs text-muted-foreground/70 mt-1">
                 Severity curve populates after a full-scale grading run.
               </p>
             </div>
@@ -63,14 +63,14 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
                 <XAxis
                   dataKey="weight"
                   stroke="hsl(var(--muted-foreground))"
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  label={{ value: 'Item weight', position: 'insideBottom', offset: -2, fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                  label={{ value: 'Item weight', position: 'insideBottom', offset: -2, fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 />
                 <YAxis
                   stroke="hsl(var(--muted-foreground))"
                   domain={[0, 100]}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
-                  label={{ value: 'Pass %', angle: -90, position: 'insideLeft', fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                  label={{ value: 'Pass %', angle: -90, position: 'insideLeft', fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 />
                 <Tooltip
                   contentStyle={{

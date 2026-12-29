@@ -49,7 +49,7 @@ function ComparisonView({ conditionA, conditionB, delta }: ComparisonViewProps) 
                 </div>
                 <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
                   <motion.div
-                    className="h-full bg-gradient-to-r from-blue-500 to-blue-600"
+                    className="h-full bg-gradient-to-r"
                     initial={{ width: 0 }}
                     animate={{ width: `${conditionA.win_rate}%` }}
                     transition={{ duration: 1, delay: 0.2, ease: 'easeOut' }}
@@ -114,7 +114,7 @@ function ComparisonView({ conditionA, conditionB, delta }: ComparisonViewProps) 
                     </p>
                     <span
                       className={`text-sm font-semibold ${
-                        isPositive ? 'text-green-500' : 'text-red-500'
+                        isPositive ? 'text-dash-good' : 'text-dash-bad'
                       }`}
                     >
                       ({isPositive ? '+' : ''}{delta}%p)
@@ -125,8 +125,8 @@ function ComparisonView({ conditionA, conditionB, delta }: ComparisonViewProps) 
                   <motion.div
                     className={`h-full ${
                       isPositive
-                        ? 'bg-gradient-to-r from-green-500 to-green-600'
-                        : 'bg-gradient-to-r from-red-500 to-red-600'
+                        ? 'bg-gradient-to-r'
+                        : 'bg-gradient-to-r'
                     }`}
                     initial={{ width: 0 }}
                     animate={{ width: `${conditionB.win_rate}%` }}

@@ -4,15 +4,15 @@ import { ArrowRight, TrendingUp, TrendingDown, AlertTriangle } from 'lucide-reac
 import { useNavigate } from 'react-router-dom'
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
-  'Finance and Insurance': { bg: 'bg-blue-500/10', text: 'text-blue-500' },
-  'Government': { bg: 'bg-purple-500/10', text: 'text-purple-500' },
-  'Health Care and Social Assistance': { bg: 'bg-emerald-500/10', text: 'text-emerald-500' },
-  'Information': { bg: 'bg-orange-500/10', text: 'text-orange-500' },
-  'Manufacturing': { bg: 'bg-yellow-500/10', text: 'text-yellow-500' },
-  'Professional, Scientific, and Technical Services': { bg: 'bg-cyan-500/10', text: 'text-cyan-500' },
+  'Finance and Insurance': { bg: 'bg-dash-accent/10', text: 'text-dash-accent' },
+  'Government': { bg: 'bg-dash-accent/10', text: 'text-dash-accent' },
+  'Health Care and Social Assistance': { bg: 'bg-dash-good/10', text: 'text-dash-good' },
+  'Information': { bg: 'bg-dash-warn/10', text: 'text-dash-warn' },
+  'Manufacturing': { bg: 'bg-dash-warn/10', text: 'text-dash-warn' },
+  'Professional, Scientific, and Technical Services': { bg: 'bg-dash-accent/10', text: 'text-dash-accent' },
   'Real Estate and Rental and Leasing': { bg: 'bg-pink-500/10', text: 'text-pink-500' },
-  'Retail Trade': { bg: 'bg-indigo-500/10', text: 'text-indigo-500' },
-  'Wholesale Trade': { bg: 'bg-teal-500/10', text: 'text-teal-500' },
+  'Retail Trade': { bg: 'bg-dash-accent/10', text: 'text-dash-accent' },
+  'Wholesale Trade': { bg: 'bg-dash-good/10', text: 'text-dash-good' },
 }
 
 interface Experiment {
@@ -65,7 +65,7 @@ function ExperimentCard({ experiment, index, highlightCategory }: ExperimentCard
     >
       <Card className="bg-card/50 backdrop-blur border-border hover:border-primary/50 transition-all duration-300 relative overflow-hidden">
         {experiment.is_dummy && (
-          <div className="flex items-center gap-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-medium px-3 py-1.5 border-b border-amber-500/20">
+          <div className="flex items-center gap-1.5 bg-dash-warn/10 text-dash-warn text-xs font-medium px-3 py-1.5 border-b border-dash-warn/30">
             <AlertTriangle className="h-3 w-3 flex-shrink-0" />
             ⏳ We're still waiting for experiment & grading results. This takes a while.
           </div>
@@ -88,13 +88,13 @@ function ExperimentCard({ experiment, index, highlightCategory }: ExperimentCard
               {categories.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-3">
                   {categories.map((cat) => {
-                    const color = CATEGORY_COLORS[cat] || { bg: 'bg-gray-500/10', text: 'text-gray-500' }
+                    const color = CATEGORY_COLORS[cat] || { bg: 'bg-dash-text-muted/10', text: 'text-dash-text-muted' }
                     const delta = experiment.industry_breakdown[cat]
                     const isHighlighted = highlightCategory === cat
                     return (
                       <span
                         key={cat}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium transition-all duration-200 ${
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium transition-all duration-200 ${
                           isHighlighted
                             ? `${color.text} ring-2 ring-current ${color.bg} scale-105`
                             : highlightCategory
@@ -127,8 +127,8 @@ function ExperimentCard({ experiment, index, highlightCategory }: ExperimentCard
                 <div
                   className={`flex items-center gap-1 px-2 py-1 rounded-md font-mono text-xs md:text-sm font-semibold w-fit ${
                     isPositive
-                      ? 'bg-green-500/10 text-green-500'
-                      : 'bg-red-500/10 text-red-500'
+                      ? 'bg-dash-good/10 text-dash-good'
+                      : 'bg-dash-bad/10 text-dash-bad'
                   }`}
                 >
                   {isPositive ? (

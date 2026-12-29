@@ -122,8 +122,8 @@ function gapStyle(delta: number | null): { className: string; severe: boolean } 
   if (delta == null) return { className: 'text-muted-foreground', severe: false }
   const abs = Math.abs(delta)
   if (abs <= 10) return { className: 'text-muted-foreground bg-muted/30', severe: false }
-  if (abs <= 30) return { className: 'text-amber-500 bg-amber-500/10', severe: false }
-  return { className: 'text-red-500 bg-red-500/10', severe: true }
+  if (abs <= 30) return { className: 'text-dash-warn bg-dash-warn/10', severe: false }
+  return { className: 'text-dash-bad bg-dash-bad/10', severe: true }
 }
 
 function calibStatus(delta: number | null): {
@@ -133,8 +133,8 @@ function calibStatus(delta: number | null): {
 } {
   if (delta == null) return { icon: null, label: '—', className: 'text-muted-foreground' }
   if (Math.abs(delta) <= 10) return { icon: Target, label: 'Aligned', className: 'text-muted-foreground' }
-  if (delta < -10) return { icon: TrendingDown, label: 'Over', className: 'text-red-500' }
-  return { icon: TrendingUp, label: 'Under', className: 'text-amber-500' }
+  if (delta < -10) return { icon: TrendingDown, label: 'Over', className: 'text-dash-bad' }
+  return { icon: TrendingUp, label: 'Under', className: 'text-dash-warn' }
 }
 
 function TermTooltip({ term, definition, className }: { term: string; definition?: string; className?: string }) {
@@ -202,10 +202,10 @@ function GradeDetail() {
     if (!grade) return []
     const s = grade.summary
     return [
-      { name: NEAR_PERFECT_SHORT, value: s.perfect_score, fill: '#22c55e' },
-      { name: 'Partial', value: s.partial_score, fill: '#f59e0b' },
-      { name: NEAR_ZERO_SHORT, value: s.zero_score, fill: '#ef4444' },
-      { name: 'Error', value: s.error_tasks, fill: '#f97316' },
+      { name: NEAR_PERFECT_SHORT, value: s.perfect_score, fill: 'hsl(var(--dash-good))' },
+      { name: 'Partial', value: s.partial_score, fill: 'hsl(var(--dash-warn))' },
+      { name: NEAR_ZERO_SHORT, value: s.zero_score, fill: 'hsl(var(--dash-bad))' },
+      { name: 'Error', value: s.error_tasks, fill: 'hsl(var(--dash-text-muted))' },
     ].filter((d) => d.value > 0)
   }, [grade])
 
@@ -362,20 +362,20 @@ function GradeDetail() {
           className="mb-6 md:mb-8"
         >
           {grade.grade_status === 'legacy_dummy' && (
-            <div className="mb-3 inline-flex items-center gap-2 bg-zinc-500/10 text-zinc-300 border border-zinc-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
+            <div className="mb-3 inline-flex items-center gap-2 bg-dash-text-muted/10 text-dash-text-muted border border-dash-text-muted/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <BookOpen className="h-4 w-4" />
               Legacy demo grades — this card shows demonstration data, not a real LLM-judge run.
             </div>
           )}
           {hiddenReason && hiddenReason !== 'demo' && hiddenReason !== 'composed_part' && (
             <div
-              className="mb-3 flex items-start gap-2 bg-zinc-500/10 text-zinc-700 dark:text-zinc-200 border border-zinc-500/30 px-3 py-1.5 rounded-md text-sm"
+              className="mb-3 flex items-start gap-2 bg-dash-text-muted/10 text-dash-text-muted border border-dash-text-muted/30 px-3 py-1.5 rounded-md text-sm"
               data-testid="grade-hidden-reason"
               data-reason={hiddenReason}
             >
               <EyeOff className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <span>
-                <span className="font-semibold">Not on the Grading Analysis tab.</span>{' '}
+                <span className="font-semibold">Not on the Grading page.</span>{' '}
                 {hiddenReason === 'superseded' && (successor ? (
                   <>
                     A later grade of the same run, with the same judge and rubric, replaced this one:{' '}
@@ -410,7 +410,7 @@ function GradeDetail() {
             </div>
           )}
           {provenanceNotice?.kind === 'ghcp-route' && (
-            <div className="mb-3 flex items-start gap-2 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
+            <div className="mb-3 flex items-start gap-2 bg-dash-accent/10 text-dash-accent border border-dash-accent/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <span>
                 <span className="font-bold">{GHCP_ROUTE_PROVENANCE_HEADLINE}</span>{' '}
@@ -419,7 +419,7 @@ function GradeDetail() {
             </div>
           )}
           {provenanceNotice?.kind === 'unverified' && (
-            <div className="mb-3 flex items-start gap-2 bg-amber-500/10 text-amber-700 dark:text-amber-200 border border-amber-500/30 px-3 py-1.5 rounded-md text-sm font-medium">
+            <div className="mb-3 flex items-start gap-2 bg-dash-warn/10 text-dash-warn border border-dash-warn/30 px-3 py-1.5 rounded-md text-sm font-medium">
               <ShieldAlert className="h-4 w-4 mt-0.5 flex-shrink-0" />
               <span>{provenanceNotice.description}</span>
             </div>
@@ -430,7 +430,7 @@ function GradeDetail() {
               {grade.label}
             </h1>
             {grade.experiment_type === 'ab' && (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-violet-500/10 text-violet-500 border border-violet-500/20">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-dash-accent/10 text-dash-accent border border-dash-accent/30">
                 A/B Test
               </span>
             )}
@@ -438,7 +438,7 @@ function GradeDetail() {
           <p className="text-base text-muted-foreground mb-2">Grading Results</p>
           <div className="flex flex-col gap-1 text-sm mt-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs uppercase tracking-wider text-muted-foreground">
                 Inference
               </span>
               {grade.inference_model ? (
@@ -446,7 +446,7 @@ function GradeDetail() {
                   {grade.inference_model}
                 </span>
               ) : (
-                <span className="font-mono text-xs italic text-amber-500/80">unknown</span>
+                <span className="font-mono text-xs italic text-dash-warn">unknown</span>
               )}
               <span className="text-muted-foreground">· {s.total_tasks} tasks</span>
               {grade.dataset_url && (
@@ -461,11 +461,11 @@ function GradeDetail() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs uppercase tracking-wider text-muted-foreground">
                 Graded by
               </span>
               {grade.judge_model ? (
-                <span className="px-2 py-0.5 rounded bg-fuchsia-500/10 border border-fuchsia-400/20 font-mono text-xs text-fuchsia-300">
+                <span className="px-2 py-0.5 rounded bg-dash-accent/10 border border-dash-accent/30 font-mono text-xs text-dash-accent">
                   {grade.judge_model}
                 </span>
               ) : (
@@ -488,7 +488,7 @@ function GradeDetail() {
           </div>
           {owner && (
             <div
-              className="mt-3 inline-flex flex-wrap items-center gap-1 bg-sky-500/10 text-sky-700 dark:text-sky-200 border border-sky-500/30 px-3 py-1.5 rounded-md text-sm"
+              className="mt-3 inline-flex flex-wrap items-center gap-1 bg-dash-accent/10 text-dash-accent border border-dash-accent/30 px-3 py-1.5 rounded-md text-sm"
               data-testid="grade-part-of"
             >
               This grading is one part of <Link to={`/grades/${owner}`} className="underline font-mono">{owner}</Link> —
@@ -513,8 +513,8 @@ function GradeDetail() {
               tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers."
               value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
               sub={range?.text}
-              color="text-blue-500"
-              bg="bg-blue-500/10"
+              color="text-dash-accent"
+              bg="bg-dash-accent/10"
             />
             <OverviewStat
               icon={Award}
@@ -522,8 +522,8 @@ function GradeDetail() {
               tooltip={TERM_DEFINITIONS.perfect}
               value={String(s.perfect_score)}
               sub={`${((s.perfect_score / s.total_tasks) * 100).toFixed(1)}%`}
-              color="text-emerald-500"
-              bg="bg-emerald-500/10"
+              color="text-dash-good"
+              bg="bg-dash-good/10"
             />
             <OverviewStat
               icon={XCircle}
@@ -531,8 +531,8 @@ function GradeDetail() {
               tooltip={TERM_DEFINITIONS.zero}
               value={String(s.zero_score)}
               sub={`${((s.zero_score / s.total_tasks) * 100).toFixed(1)}%`}
-              color="text-red-500"
-              bg="bg-red-500/10"
+              color="text-dash-bad"
+              bg="bg-dash-bad/10"
             />
             <OverviewStat
               icon={AlertCircle}
@@ -544,8 +544,8 @@ function GradeDetail() {
                   ? `${((s.inconsistent_grades / s.total_tasks) * 100).toFixed(1)}%`
                   : 'not recorded'
               }
-              color="text-purple-500"
-              bg="bg-purple-500/10"
+              color="text-dash-accent"
+              bg="bg-dash-accent/10"
             />
           </div>
         </motion.div>
@@ -626,7 +626,7 @@ function GradeDetail() {
                       {/* Agree side */}
                       <div className="text-center flex-1">
                         <motion.p
-                          className="text-4xl font-bold text-emerald-500"
+                          className="text-4xl font-bold text-dash-good"
                           initial={{ opacity: 0, scale: 0.5 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ duration: 0.5, delay: 0.3 }}
@@ -650,7 +650,7 @@ function GradeDetail() {
                       {/* Disagree side */}
                       <div className="text-center flex-1">
                         <motion.p
-                          className="text-4xl font-bold text-amber-500"
+                          className="text-4xl font-bold text-dash-warn"
                           initial={{ opacity: 0, scale: 0.5 }}
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ duration: 0.5, delay: 0.4 }}
@@ -669,13 +669,13 @@ function GradeDetail() {
                           initial={{ width: 0 }}
                           animate={{ width: `${consistency.agreeFraction * 100}%` }}
                           transition={{ duration: 0.8, ease: 'easeOut', delay: 0.3 }}
-                          className="bg-emerald-500 h-full"
+                          className="bg-dash-good h-full"
                         />
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${consistency.disagreeFraction * 100}%` }}
                           transition={{ duration: 0.8, ease: 'easeOut', delay: 0.4 }}
-                          className="bg-amber-500 h-full"
+                          className="bg-dash-warn h-full"
                         />
                       </div>
                       <p className="text-xs text-muted-foreground mt-2 text-center">
@@ -755,11 +755,11 @@ function GradeDetail() {
             <CardContent>
               <p className="text-foreground leading-relaxed">
                 Out of <strong>{s.graded_tasks}</strong> evaluated tasks,{' '}
-                <strong className="text-emerald-500">{s.perfect_score}</strong> scored {NEAR_PERFECT_MIN_PCT}% or above,{' '}
-                <strong className="text-amber-500">{s.partial_score}</strong> received partial credit,
-                and <strong className="text-red-500">{s.zero_score}</strong> scored {NEAR_ZERO_MAX_PCT}% or below.
+                <strong className="text-dash-good">{s.perfect_score}</strong> scored {NEAR_PERFECT_MIN_PCT}% or above,{' '}
+                <strong className="text-dash-warn">{s.partial_score}</strong> received partial credit,
+                and <strong className="text-dash-bad">{s.zero_score}</strong> scored {NEAR_ZERO_MAX_PCT}% or below.
                 {s.error_tasks > 0 && (
-                  <> <strong className="text-orange-500">{s.error_tasks}</strong> task{s.error_tasks > 1 ? 's' : ''} could not be evaluated
+                  <> <strong className="text-dash-warn">{s.error_tasks}</strong> task{s.error_tasks > 1 ? 's' : ''} could not be evaluated
                     {/* "could not be evaluated" reads as a model failure unless
                         the cause is named. When the selector recorded one, say it --
                         but only for the tasks it is the cause of. Put on every error
@@ -784,7 +784,7 @@ function GradeDetail() {
                   : <> The average score was <strong>{s.avg_score_pct}%</strong>
                     {range && <> ({range.text})</>}.</>}
                 {s.inconsistent_grades > 0 && (
-                  <> Graders disagreed on <strong className="text-purple-500">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
+                  <> Graders disagreed on <strong className="text-dash-accent">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
                 )}
               </p>
               {/*
@@ -827,7 +827,7 @@ function GradeDetail() {
                     published gives <strong>{lift.avg_score_pct_from_rows}%</strong>;
                     scoring the same tasks out of their whole rubrics gives{' '}
                     <strong>{lift.avg_score_pct_full_denominator}%</strong>. The
-                    difference — <strong className="text-amber-500">{lift.lift_pct.toFixed(2)} points</strong>{' '}
+                    difference — <strong className="text-dash-warn">{lift.lift_pct.toFixed(2)} points</strong>{' '}
                     — is what unread rubric adds to this run&apos;s average, and the
                     truth is between the two.
                     {headlineDelta !== null && (
@@ -1012,16 +1012,16 @@ function OverviewStat({
 // The badge now names the reason, and the full sentence rides along as the
 // title so the table stays narrow.
 const OUTCOME_BADGES: Partial<Record<SelectionOutcome, { text: string; className: string }>> = {
-  content_zero: { text: 'Zero', className: 'bg-red-500/10 text-red-500' },
-  format_unmet: { text: 'Format unmet', className: 'bg-amber-500/10 text-amber-500' },
-  inference_failed: { text: 'No output', className: 'bg-orange-500/10 text-orange-500' },
-  no_deliverable: { text: 'No deliverable', className: 'bg-orange-400/10 text-orange-400' },
-  not_selected: { text: 'Not scored', className: 'bg-violet-400/10 text-violet-400' },
-  grading_error: { text: 'Error', className: 'bg-orange-500/10 text-orange-500' },
+  content_zero: { text: 'Zero', className: 'bg-dash-bad/10 text-dash-bad' },
+  format_unmet: { text: 'Format unmet', className: 'bg-dash-warn/10 text-dash-warn' },
+  inference_failed: { text: 'No output', className: 'bg-dash-warn/10 text-dash-warn' },
+  no_deliverable: { text: 'No deliverable', className: 'bg-dash-warn/10 text-dash-warn' },
+  not_selected: { text: 'Not scored', className: 'bg-dash-accent/10 text-dash-accent' },
+  grading_error: { text: 'Error', className: 'bg-dash-warn/10 text-dash-warn' },
   // Without an entry here the row falls past every branch of getStatusBadge --
   // not an error, not a 1, not a 0 -- and lands on the "Partial" default,
   // which is the one thing a row with no score definitely is not.
-  score_not_recorded: { text: 'No score recorded', className: 'bg-slate-400/10 text-slate-400' },
+  score_not_recorded: { text: 'No score recorded', className: 'bg-dash-text-muted/10 text-dash-text-muted' },
 }
 
 /**
@@ -1247,15 +1247,15 @@ function TaskRow({ task, index, showPart = false, experimentId }: { task: TaskGr
       )
     }
     if (task.error) {
-      return <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/10 text-orange-500">Error</span>
+      return <span className="px-2 py-0.5 rounded-full text-xs bg-dash-warn/10 text-dash-warn">Error</span>
     }
     if (task.avg_score === 1) {
-      return <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-500/10 text-emerald-500">{NEAR_PERFECT_SHORT}</span>
+      return <span className="px-2 py-0.5 rounded-full text-xs bg-dash-good/10 text-dash-good">{NEAR_PERFECT_SHORT}</span>
     }
     if (task.avg_score === 0) {
-      return <span className="px-2 py-0.5 rounded-full text-xs bg-red-500/10 text-red-500">{NEAR_ZERO_SHORT}</span>
+      return <span className="px-2 py-0.5 rounded-full text-xs bg-dash-bad/10 text-dash-bad">{NEAR_ZERO_SHORT}</span>
     }
-    return <span className="px-2 py-0.5 rounded-full text-xs bg-amber-500/10 text-amber-500">Partial</span>
+    return <span className="px-2 py-0.5 rounded-full text-xs bg-dash-warn/10 text-dash-warn">Partial</span>
   }
 
   const isInconsistent = !task.error && task.scores.length > 1 && new Set(task.scores).size > 1
@@ -1281,17 +1281,17 @@ function TaskRow({ task, index, showPart = false, experimentId }: { task: TaskGr
               title={trialScoreTitle(score, task.scores.length === 1 ? task.pct_exact : undefined)}
               className={`inline-block min-w-6 h-6 px-1 rounded text-xs font-medium flex items-center justify-center ${
                 score === 1
-                  ? 'bg-emerald-500/10 text-emerald-500'
+                  ? 'bg-dash-good/10 text-dash-good'
                   : score === 0
-                  ? 'bg-red-500/10 text-red-500'
-                  : 'bg-amber-500/10 text-amber-500'
+                  ? 'bg-dash-bad/10 text-dash-bad'
+                  : 'bg-dash-warn/10 text-dash-warn'
               }`}
             >
               {formatTrialScore(score)}
             </span>
           ))}
           {isInconsistent && (
-            <AlertCircle className="h-3.5 w-3.5 text-purple-500 ml-1" />
+            <AlertCircle className="h-3.5 w-3.5 text-dash-accent ml-1" />
           )}
         </div>
       </td>

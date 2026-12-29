@@ -60,13 +60,13 @@ export default function ScoreDensityHistogram({ wow, fallbackPcts, delay = 0 }: 
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-violet-400" />
+              <BarChart3 className="w-4 h-4 text-dash-accent" />
               <span className="text-xs font-semibold tracking-wide text-foreground">
                 Score Density (10 buckets)
               </span>
               <InfoTooltip content={tooltipTexts.wow.scoreDensity} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-fuchsia-500/15 to-violet-500/15 border border-fuchsia-400/30 text-[10px] font-bold uppercase tracking-wider text-fuchsia-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
               <Sparkles className="w-2.5 h-2.5" />
               WOW
             </span>
@@ -75,7 +75,7 @@ export default function ScoreDensityHistogram({ wow, fallbackPcts, delay = 0 }: 
           {!hasData ? (
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground italic">Data not available</p>
-              <p className="text-[11px] text-muted-foreground/70 mt-1">
+              <p className="text-xs text-muted-foreground/70 mt-1">
                 Histogram populates once tasks are graded.
               </p>
             </div>
@@ -86,11 +86,11 @@ export default function ScoreDensityHistogram({ wow, fallbackPcts, delay = 0 }: 
                 <XAxis
                   dataKey="bucket"
                   stroke="hsl(var(--muted-foreground))"
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                 />
                 <YAxis
                   stroke="hsl(var(--muted-foreground))"
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                   allowDecimals={false}
                 />
                 <Tooltip

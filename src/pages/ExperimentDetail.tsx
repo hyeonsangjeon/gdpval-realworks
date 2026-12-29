@@ -126,16 +126,16 @@ function deliverablesAreOnHub(meta: ReportMeta | undefined) {
 
 // ── Color helpers ──
 function rateColor(rate: number) {
-  if (rate >= 96) return '#10b981'
-  if (rate >= 90) return '#f59e0b'
-  return '#ef4444'
+  if (rate >= 96) return 'hsl(var(--dash-good))'
+  if (rate >= 90) return 'hsl(var(--dash-warn))'
+  return 'hsl(var(--dash-bad))'
 }
 
 function qaColor(score: number | null) {
-  if (score === null) return '#6b7280'
-  if (score >= 7) return '#10b981'
-  if (score >= 5) return '#f59e0b'
-  return '#ef4444'
+  if (score === null) return 'hsl(var(--dash-text-muted))'
+  if (score >= 7) return 'hsl(var(--dash-good))'
+  if (score >= 5) return 'hsl(var(--dash-warn))'
+  return 'hsl(var(--dash-bad))'
 }
 
 /** The judge's score for one task, "not judged" when its grade holds none, or null while the run has no grade for it. */
@@ -208,14 +208,14 @@ function ExperimentDetail() {
   const isMobile = useIsMobile()
 
   const chartTooltipStyle = {
-    background: isDark ? '#1a1a2e' : '#ffffff',
-    border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e5e7eb',
+    background: 'hsl(var(--dash-card))',
+    border: '1px solid hsl(var(--dash-border))',
     borderRadius: 8,
     fontSize: 12,
-    color: isDark ? '#e5e7eb' : '#374151',
+    color: 'hsl(var(--dash-text))',
   }
-  const gridStroke = isDark ? 'rgba(255,255,255,0.06)' : '#e5e7eb'
-  const tickStyle = { fill: isDark ? '#666' : '#9ca3af', fontSize: 11 }
+  const gridStroke = 'hsl(var(--dash-border-subtle))'
+  const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
 
   // ── State ──
   const [selectedTask, setSelectedTask] = useState<TaskResult | null>(null)
@@ -354,9 +354,9 @@ function ExperimentDetail() {
   if (error || !report) {
     return (
       <div className="min-h-screen bg-dash-page flex items-center justify-center">
-        <div className="text-center text-red-400">
+        <div className="text-center text-dash-bad">
           <p className="font-semibold mb-2">Error loading experiment</p>
-          <p className="text-sm text-red-300">{error}</p>
+          <p className="text-sm text-dash-bad">{error}</p>
         </div>
       </div>
     )
@@ -391,7 +391,7 @@ function ExperimentDetail() {
               <span className="text-xs font-mono bg-dash-card-hover px-2 py-0.5 rounded text-dash-text">
                 {meta?.model}
               </span>
-              <span className="text-[10px] bg-dash-card-hover px-2 py-0.5 rounded text-dash-text-secondary" title={meta?.execution_mode}>
+              <span className="text-xs bg-dash-card-hover px-2 py-0.5 rounded text-dash-text-secondary" title={meta?.execution_mode}>
                 {meta?.execution_mode === 'code_interpreter' ? '☁️ CI' :
                  meta?.execution_mode === 'subprocess' ? '🖥️ Sub' :
                  meta?.execution_mode === 'agentic_sandbox' ? 'Agent' :
@@ -405,7 +405,7 @@ function ExperimentDetail() {
               {meta?.experiment_name}
             </p>
             {expDescription && (
-              <p className="text-[11px] text-dash-text-faint mt-0.5 max-w-[600px] leading-relaxed hidden md:block">{expDescription}</p>
+              <p className="text-xs text-dash-text-faint mt-0.5 max-w-[600px] leading-relaxed hidden md:block">{expDescription}</p>
             )}
           </div>
           {composed ? partDatasetLinks(HF_BASE, meta).map((link) => (
@@ -416,7 +416,7 @@ function ExperimentDetail() {
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden lg:inline-flex"
+              className="inline-flex items-center gap-1.5 text-xs text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden lg:inline-flex"
               title={link.title}
             >
               {link.label}
@@ -426,7 +426,7 @@ function ExperimentDetail() {
               href={`${HF_BASE}/${meta.experiment_id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-[10px] text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden md:inline-flex"
+              className="inline-flex items-center gap-1.5 text-xs text-dash-text-muted hover:text-dash-heading bg-dash-card-hover border border-dash-border rounded-lg px-2.5 py-1.5 transition-all hover:border-dash-text-muted hidden md:inline-flex"
               title="View experiment dataset on HuggingFace"
             >
               🤗 HF Dataset
@@ -474,17 +474,17 @@ function ExperimentDetail() {
               value: `${summary?.success_rate_pct.toFixed(1)}%`,
               color: rateColor(summary?.success_rate_pct ?? 0),
             },
-            { label: 'Errors', value: summary?.error_count, color: '#ef4444' },
+            { label: 'Errors', value: summary?.error_count, color: 'hsl(var(--dash-bad))' },
             {
               label: 'Retried',
               value: summary?.retried_count,
-              color: '#f59e0b',
+              color: 'hsl(var(--dash-warn))',
               title: composed ? RETRIED_COMPOSED_TITLE : undefined,
             },
             {
               label: 'Own score',
               value: summary?.avg_qa_score == null ? '—' : summary.avg_qa_score.toFixed(1),
-              color: '#6366f1',
+              color: 'hsl(var(--dash-accent))',
             },
             {
               label: 'Avg Latency',
@@ -493,7 +493,7 @@ function ExperimentDetail() {
               value: summary?.avg_latency_ms == null
                 ? '—'
                 : `${(summary.avg_latency_ms / 1000).toFixed(1)}s`,
-              color: '#8b5cf6',
+              color: 'hsl(var(--dash-accent))',
             },
             {
               label: 'Exec Mode',
@@ -502,7 +502,7 @@ function ExperimentDetail() {
                 : meta?.execution_mode === 'agentic_sandbox' ? 'Agent'
                 : meta?.execution_mode === 'json_renderer' ? '📄 JSON'
                 : meta?.execution_mode ?? '—',
-              color: '#6b7280',
+              color: 'hsl(var(--dash-text-muted))',
             },
           ].map((s: { label: string; value: ReactNode; color: string; title?: string }, i) => (
             <motion.div
@@ -513,7 +513,7 @@ function ExperimentDetail() {
               className="bg-dash-card border border-dash-border rounded-lg p-3 text-center"
               title={s.title}
             >
-              <div className="text-[10px] text-dash-text-muted mb-1 uppercase tracking-wider">{s.label}</div>
+              <div className="text-xs text-dash-text-muted mb-1 uppercase tracking-wider">{s.label}</div>
               <div className="text-xl font-semibold font-mono" style={{ color: s.color }}>
                 {s.value}
               </div>
@@ -552,10 +552,10 @@ function ExperimentDetail() {
           >
             <div className="px-4 py-3 border-b border-dash-border flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-emerald-500" />
+                <BookOpen className="w-4 h-4 text-dash-good" />
                 <h3 className="text-sm font-semibold text-dash-heading">Related Notes</h3>
               </div>
-              <Link to="/notes" className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted hover:text-emerald-500 transition-colors">
+              <Link to="/notes" className="inline-flex items-center gap-1 text-xs text-dash-text-muted hover:text-dash-good transition-colors">
                 All notes <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -566,9 +566,9 @@ function ExperimentDetail() {
                   to={`/notes/${article.slug}`}
                   className={`group px-4 py-4 hover:bg-dash-card-hover transition-colors ${index % 2 === 0 ? 'md:border-r md:border-dash-border' : ''} ${index >= 2 ? 'border-t border-dash-border' : index === 1 ? 'border-t md:border-t-0 border-dash-border' : ''}`}
                 >
-                  <div className="text-[10px] text-dash-text-muted mb-1.5">{relatedNoteLensLabels[article.lens]}</div>
+                  <div className="text-xs text-dash-text-muted mb-1.5">{relatedNoteLensLabels[article.lens]}</div>
                   <div className="flex items-start justify-between gap-3">
-                    <h4 className="text-xs font-medium text-dash-heading leading-relaxed group-hover:text-emerald-500 transition-colors">{relatedNoteTitle(article.slug)}</h4>
+                    <h4 className="text-xs font-medium text-dash-heading leading-relaxed group-hover:text-dash-good transition-colors">{relatedNoteTitle(article.slug)}</h4>
                     <ArrowRight className="w-3 h-3 text-dash-text-faint flex-shrink-0 mt-0.5" />
                   </div>
                 </Link>
@@ -603,7 +603,7 @@ function ExperimentDetail() {
                   { label: 'Total LLM Time', value: secondsOrDash(summary.total_latency_ms, 0) },
                 ].map((m: { label: string; value: ReactNode; title?: string }, i) => (
                   <div key={i} title={m.title}>
-                    <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">{m.label}</div>
+                    <div className="text-xs text-dash-text-muted uppercase mb-0.5">{m.label}</div>
                     <div className="text-dash-text font-mono font-semibold">{m.value}</div>
                   </div>
                 ))}
@@ -621,10 +621,10 @@ function ExperimentDetail() {
           >
             <div className="px-4 py-3 border-b border-dash-border flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-dash-heading flex items-center gap-2">
-                <Timer className="h-4 w-4 text-emerald-500" />
+                <Timer className="h-4 w-4 text-dash-good" />
                 Job Performance
               </h3>
-              <span className="text-[10px] text-dash-text-muted font-mono">
+              <span className="text-xs text-dash-text-muted font-mono">
                 {report.execution_metrics.measured_tasks}/{report.execution_metrics.total_tasks} measured
               </span>
             </div>
@@ -639,7 +639,7 @@ function ExperimentDetail() {
                   { label: 'Failed Job Avg', value: formatDuration(report.execution_metrics.avg_failed_task_wall_time_ms) },
                 ].map((metric) => (
                   <div key={metric.label}>
-                    <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">{metric.label}</div>
+                    <div className="text-xs text-dash-text-muted uppercase mb-0.5">{metric.label}</div>
                     <div className="text-dash-text font-mono font-semibold">{metric.value}</div>
                   </div>
                 ))}
@@ -677,10 +677,10 @@ function ExperimentDetail() {
           >
             <div className="px-4 py-3 border-b border-dash-border flex items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-dash-heading flex items-center gap-2">
-                <Code2 className="h-4 w-4 text-emerald-500" />
+                <Code2 className="h-4 w-4 text-dash-good" />
                 Agentic Tool Loop
               </h3>
-              <span className="text-[10px] text-dash-text-muted font-mono">
+              <span className="text-xs text-dash-text-muted font-mono">
                 {report.agentic_metrics.measured_tasks}/{report.agentic_metrics.total_tasks} measured
               </span>
             </div>
@@ -701,7 +701,7 @@ function ExperimentDetail() {
                   { label: 'Conservative Cost', value: `$${report.agentic_metrics.conservative_cost_usd.toFixed(4)}` },
                 ].map((metric) => (
                   <div key={metric.label}>
-                    <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">{metric.label}</div>
+                    <div className="text-xs text-dash-text-muted uppercase mb-0.5">{metric.label}</div>
                     <div className="text-dash-text font-mono font-semibold">{metric.value}</div>
                   </div>
                 ))}
@@ -790,7 +790,7 @@ function ExperimentDetail() {
                 ))}
               </div>
               {note && (
-                <p className="mt-2 text-[10px] leading-snug text-sky-400/90">
+                <p className="mt-2 text-xs leading-snug text-dash-accent">
                   {note}
                 </p>
               )}
@@ -799,7 +799,7 @@ function ExperimentDetail() {
                 // block above was recounted from the rows by the builder.
                 const c = report.file_generation.composition
                 return (
-                  <p className="mt-2 text-[10px] leading-snug text-dash-text-muted" data-testid="file-generation-composed-note">
+                  <p className="mt-2 text-xs leading-snug text-dash-text-muted" data-testid="file-generation-composed-note">
                     Composition: first attempt {readFileGenerationCount(c.first_attempt.files_succeeded)} succeeded ({readFileGenerationCount(c.first_attempt.needs_files_total)}{' '}
                     required), and the {shortPartId(c.retry.part)} retry added {readFileGenerationCount(c.retry.files_succeeded)}. A recount
                     over the 220 rows gives the same.
@@ -807,12 +807,12 @@ function ExperimentDetail() {
                 )
               })()}
               {genReading.caveat && (
-                <p className="mt-2 text-[10px] leading-snug text-dash-text-muted">
+                <p className="mt-2 text-xs leading-snug text-dash-text-muted">
                   {genReading.caveat}
                 </p>
               )}
               {genReading.standing === 'measured' && absent > 0 && (
-                <p className="mt-2 text-[10px] leading-snug text-amber-400/90">
+                <p className="mt-2 text-xs leading-snug text-dash-warn">
                   {absent} of these tasks have no row in the
                   submission, so nothing was read for them. The percentage above is out of a
                   denominator that includes them.
@@ -832,7 +832,7 @@ function ExperimentDetail() {
               <h3 className="text-sm font-semibold text-dash-heading mb-3">Resume Rounds</h3>
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+                  <tr className="text-xs text-dash-text-muted uppercase border-b border-dash-border">
                     <th className="py-1.5 text-left">Round</th>
                     <th className="py-1.5 text-right">Attempted</th>
                     <th className="py-1.5 text-right">Recovered</th>
@@ -844,8 +844,8 @@ function ExperimentDetail() {
                     <tr key={round} className="border-b border-dash-border-subtle last:border-0">
                       <td className="py-1.5 text-dash-text font-mono">{round}</td>
                       <td className="py-1.5 text-right text-dash-text-secondary font-mono">{data.attempted}</td>
-                      <td className="py-1.5 text-right font-mono text-emerald-400">{data.recovered}</td>
-                      <td className="py-1.5 text-right font-mono text-red-400">{data.still_failed}</td>
+                      <td className="py-1.5 text-right font-mono text-dash-good">{data.recovered}</td>
+                      <td className="py-1.5 text-right font-mono text-dash-bad">{data.still_failed}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -869,10 +869,10 @@ function ExperimentDetail() {
                   <h3 className="text-sm font-semibold text-dash-heading">Policy Comparison</h3>
                   {summary.active_policy && (
                     <span
-                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-dash-card-hover text-dash-text-secondary"
+                      className="text-xs font-mono px-2 py-0.5 rounded bg-dash-card-hover text-dash-text-secondary"
                       title="Currently active policy"
                     >
-                      active: <span className="text-emerald-400">{summary.active_policy}</span>
+                      active: <span className="text-dash-good">{summary.active_policy}</span>
                     </span>
                   )}
                 </div>
@@ -886,14 +886,14 @@ function ExperimentDetail() {
                     margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-                    <XAxis dataKey="policy" tick={{ ...tickStyle, fontSize: 10 }} />
+                    <XAxis dataKey="policy" tick={{ ...tickStyle, fontSize: 12 }} />
                     <YAxis tick={tickStyle} allowDecimals={false} />
                     <Tooltip contentStyle={chartTooltipStyle} />
                     <Bar dataKey="count" name="needs_files">
                       {Object.entries(summary.policy_counts).map(([policy], i) => (
                         <Cell
                           key={i}
-                          fill={policy === summary.active_policy ? '#10b981' : '#6366f1'}
+                          fill={policy === summary.active_policy ? 'hsl(var(--dash-good))' : 'hsl(var(--dash-accent))'}
                         />
                       ))}
                     </Bar>
@@ -901,7 +901,7 @@ function ExperimentDetail() {
                 </ResponsiveContainer>
                 <table className="w-full text-xs mt-2">
                   <thead>
-                    <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+                    <tr className="text-xs text-dash-text-muted uppercase border-b border-dash-border">
                       <th className="py-1.5 text-left">Policy</th>
                       <th className="py-1.5 text-right">needs_files</th>
                       <th className="py-1.5 text-right">Δ vs active</th>
@@ -918,7 +918,7 @@ function ExperimentDetail() {
                           <td className="py-1.5 text-dash-text font-mono">
                             {policy}
                             {isActive && (
-                              <span className="ml-1.5 text-[9px] text-emerald-400">●</span>
+                              <span className="ml-1.5 text-xs text-dash-good">●</span>
                             )}
                           </td>
                           <td className="py-1.5 text-right text-dash-text-secondary font-mono">{count ?? 0}</td>
@@ -944,10 +944,10 @@ function ExperimentDetail() {
                 <h3 className="text-sm font-semibold text-dash-heading mb-3">Confidence Distribution</h3>
                 {(() => {
                   const CONFIDENCE_COLORS: Record<string, string> = {
-                    explicit: '#10b981',
-                    inferred: '#6366f1',
-                    ambiguous: '#f59e0b',
-                    text_only: '#6b7280',
+                    explicit: 'hsl(var(--dash-good))',
+                    inferred: 'hsl(var(--dash-accent))',
+                    ambiguous: 'hsl(var(--dash-warn))',
+                    text_only: 'hsl(var(--dash-text-muted))',
                   }
                   const entries = Object.entries(summary.confidence_distribution!).map(([k, v]) => ({
                     name: k,
@@ -970,14 +970,14 @@ function ExperimentDetail() {
                             label={(entry: { value?: number }) => (entry.value ? String(entry.value) : '')}
                           >
                             {entries.map((entry, i) => (
-                              <Cell key={i} fill={CONFIDENCE_COLORS[entry.name] ?? '#9ca3af'} />
+                              <Cell key={i} fill={CONFIDENCE_COLORS[entry.name] ?? 'hsl(var(--dash-text-muted))'} />
                             ))}
                           </Pie>
                           <Tooltip contentStyle={chartTooltipStyle} />
                           <Legend
                             verticalAlign="bottom"
                             iconSize={8}
-                            wrapperStyle={{ fontSize: 10, color: isDark ? '#e5e7eb' : '#374151' }}
+                            wrapperStyle={{ fontSize: 12, color: 'hsl(var(--dash-text))' }}
                           />
                         </PieChart>
                       </ResponsiveContainer>
@@ -989,7 +989,7 @@ function ExperimentDetail() {
                               <span className="flex items-center gap-1.5 text-dash-text-secondary">
                                 <span
                                   className="inline-block w-2 h-2 rounded-full"
-                                  style={{ background: CONFIDENCE_COLORS[e.name] ?? '#9ca3af' }}
+                                  style={{ background: CONFIDENCE_COLORS[e.name] ?? 'hsl(var(--dash-text-muted))' }}
                                 />
                                 <span className="font-mono">{e.name}</span>
                               </span>
@@ -1024,7 +1024,7 @@ function ExperimentDetail() {
                 <XAxis type="number" tick={tickStyle} />
                 <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 100 : 140} />
                 <Tooltip contentStyle={chartTooltipStyle} />
-                <Bar dataKey="success_rate" fill="#10b981" />
+                <Bar dataKey="success_rate" fill="hsl(var(--dash-good))" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -1035,10 +1035,10 @@ function ExperimentDetail() {
             <h3 className="text-sm font-semibold text-dash-text mb-3">Own score (Self-QA) by sector</h3>
             <ResponsiveContainer width="100%" height={250}>
               <RadarChart data={sectorChartData} margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
-                <PolarGrid stroke={isDark ? 'rgba(255,255,255,0.1)' : '#e5e7eb'} />
-                <PolarAngleAxis dataKey="name" tick={{ fill: isDark ? '#999' : '#6b7280', fontSize: 10 }} />
+                <PolarGrid stroke={'hsl(var(--dash-border-subtle))'} />
+                <PolarAngleAxis dataKey="name" tick={{ fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }} />
                 <PolarRadiusAxis tick={tickStyle} />
-                <Radar dataKey="qa_score" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.3} />
+                <Radar dataKey="qa_score" stroke="hsl(var(--dash-warn))" fill="hsl(var(--dash-warn))" fillOpacity={0.3} />
                 <Tooltip contentStyle={chartTooltipStyle} />
               </RadarChart>
             </ResponsiveContainer>
@@ -1060,7 +1060,7 @@ function ExperimentDetail() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+                  <tr className="text-xs text-dash-text-muted uppercase border-b border-dash-border">
                     <th className="px-4 py-2 text-left">Sector</th>
                     <th className="px-3 py-2 text-right">Tasks</th>
                     <th className="px-3 py-2 text-right">Success</th>
@@ -1137,20 +1137,20 @@ function ExperimentDetail() {
           <button
             onClick={() => setShowPromptArch(!showPromptArch)}
             className="w-full flex items-center gap-3 px-5 py-4 text-sm font-bold rounded-xl border transition-all duration-200 mb-4 cursor-pointer group
-              bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-transparent
-              dark:border-blue-500/25 dark:hover:border-blue-400/40 border-blue-300 hover:border-blue-400
-              dark:text-blue-200 dark:hover:text-blue-100 text-blue-700 hover:text-blue-800
+              bg-gradient-to-r to-transparent
+              border-dash-accent hover:border-dash-accent
+              text-dash-accent hover:text-dash-accent
               dark:shadow-[0_0_15px_rgba(59,130,246,0.08)] dark:hover:shadow-[0_0_20px_rgba(59,130,246,0.15)]
               shadow-sm hover:shadow-md"
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg dark:bg-blue-500/15 dark:group-hover:bg-blue-500/25 bg-blue-100 group-hover:bg-blue-200 transition">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-dash-accent group-hover:bg-dash-accent transition">
               <Code2 className="w-4 h-4" />
             </div>
             <div className="flex-1 text-left">
               <span>{showPromptArch ? 'Hide' : 'View'} Prompt Architecture</span>
-              <span className="block text-[11px] font-normal dark:text-blue-400/50 text-blue-500/70">System · User Prompt · QA · Execution Config</span>
+              <span className="block text-xs font-normal text-dash-accent">System · User Prompt · QA · Execution Config</span>
             </div>
-            {showPromptArch ? <ChevronDown className="w-5 h-5 dark:text-blue-400/60 text-blue-500" /> : <ChevronRight className="w-5 h-5 dark:text-blue-400/60 text-blue-500" />}
+            {showPromptArch ? <ChevronDown className="w-5 h-5 text-dash-accent" /> : <ChevronRight className="w-5 h-5 text-dash-accent" />}
           </button>
           <AnimatePresence>
             {showPromptArch && (
@@ -1185,7 +1185,7 @@ function ExperimentDetail() {
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm font-semibold text-dash-text">
                 Task Results{' '}
-                <span className="text-[10px] text-dash-text-muted bg-dash-card-hover px-2 py-0.5 rounded-full ml-2">
+                <span className="text-xs text-dash-text-muted bg-dash-card-hover px-2 py-0.5 rounded-full ml-2">
                   {filteredTasks.length} tasks
                 </span>
               </span>
@@ -1250,7 +1250,7 @@ function ExperimentDetail() {
           */}
           {failureBreakdown && failureBreakdown.failed > 0 && (
             <div
-              className="mt-3 pt-2.5 border-t border-dash-border-subtle flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]"
+              className="mt-3 pt-2.5 border-t border-dash-border-subtle flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
               data-testid="failure-breakdown"
             >
               <span className="text-dash-text-muted">
@@ -1261,7 +1261,7 @@ function ExperimentDetail() {
                   key={category}
                   className={`font-mono px-1.5 py-0.5 rounded ${
                     isBenchmarkOutcome(category)
-                      ? 'text-amber-300/90 bg-amber-400/10 border border-amber-400/20'
+                      ? 'text-dash-warn bg-dash-warn/10 border border-dash-warn/30'
                       : 'text-dash-text-secondary bg-dash-card-hover'
                   }`}
                   data-failure-category={category}
@@ -1289,7 +1289,7 @@ function ExperimentDetail() {
           <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-dash-sticky z-10">
-                <tr className="text-[10px] text-dash-text-muted uppercase tracking-wider border-b border-dash-border">
+                <tr className="text-xs text-dash-text-muted uppercase tracking-wider border-b border-dash-border">
                   <th className="px-4 py-2 text-left w-8">#</th>
                   <th className="px-3 py-2 text-left cursor-pointer" onClick={() => handleSort('status')}>
                     Status
@@ -1352,24 +1352,24 @@ function ExperimentDetail() {
                     <td className="px-4 py-2 text-dash-text-faint font-mono">{i + 1}</td>
                     <td className="px-3 py-2">
                       {task.status === 'success' ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-dash-good" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 text-red-400" />
+                        <XCircle className="h-3.5 w-3.5 text-dash-bad" />
                       )}
                     </td>
-                    <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]">
+                    <td className="px-3 py-2 font-mono text-dash-text-secondary text-xs">
                       {task.task_id}
                       <AnswerKeyMark experimentId={meta?.experiment_id} taskId={task.task_id} />
                     </td>
                     {composed && (
-                      <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]" data-task-part={task.part} title={task.part}>
+                      <td className="px-3 py-2 font-mono text-dash-text-secondary text-xs" data-task-part={task.part} title={task.part}>
                         {shortPartId(task.part)}
                       </td>
                     )}
                     <td className="px-3 py-2 text-dash-text-secondary max-w-[180px] truncate">{task.sector}</td>
                     <td className="px-3 py-2 text-dash-text max-w-[180px] truncate">{task.occupation}</td>
                     <td className="px-3 py-2 text-center">
-                      {task.retried && <RefreshCw className="h-3 w-3 text-amber-400 mx-auto" />}
+                      {task.retried && <RefreshCw className="h-3 w-3 text-dash-warn mx-auto" />}
                     </td>
                     <td className="px-3 py-2 text-center text-dash-text-secondary font-mono">{task.files_count}</td>
                     <td className="px-3 py-2 text-right font-mono">
@@ -1383,7 +1383,7 @@ function ExperimentDetail() {
                       {gradeText ? (
                         <span className="font-mono text-dash-text">{gradeText}</span>
                       ) : (
-                        <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
+                        <span className="text-xs text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
                           Not judged
                         </span>
                       )}
@@ -1496,7 +1496,7 @@ function ComposedEntryPanel({
         <h3 className="text-sm font-semibold text-dash-heading">
           Composition — a {summary.total_tasks}-task measurement filled from {parts.length} runs
         </h3>
-        <p className="text-[11px] text-dash-text-muted mt-0.5">
+        <p className="text-xs text-dash-text-muted mt-0.5">
           This is not a single run. A run that re-solved the Azure-side errors was overlaid on the first-attempt stages.
         </p>
       </div>
@@ -1504,12 +1504,12 @@ function ComposedEntryPanel({
         <ComposedReading
           meta={meta}
           className="text-dash-text"
-          linkClassName="text-emerald-500 hover:text-emerald-400 underline"
+          linkClassName="text-dash-good hover:text-dash-good underline"
         />
         <div className="overflow-x-auto">
           <table className="w-full text-xs whitespace-nowrap" data-testid="composition-parts">
             <thead>
-              <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+              <tr className="text-xs text-dash-text-muted uppercase border-b border-dash-border">
                 <th className="py-1.5 pr-3 text-left">Run</th>
                 <th className="py-1.5 pr-3 text-left">Role</th>
                 <th className="py-1.5 pr-3 text-right">Tasks</th>
@@ -1536,7 +1536,7 @@ function ComposedEntryPanel({
                       href={`${HF_BASE}/${p.experiment_id}/tree/${p.revision}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-emerald-500 hover:text-emerald-400"
+                      className="text-dash-good hover:text-dash-good"
                       title={`${p.repo_id} @ ${p.revision}`}
                     >
                       {p.revision.slice(0, 8)}
@@ -1546,7 +1546,7 @@ function ComposedEntryPanel({
                     <Link
                       to={`/grades/${p.grade_id}`}
                       data-testid="composition-grade-link"
-                      className="text-emerald-500 hover:text-emerald-400"
+                      className="text-dash-good hover:text-dash-good"
                     >
                       Grade card
                     </Link>
@@ -1567,14 +1567,14 @@ function ComposedEntryPanel({
                 Judged-only average: first attempt {fixed(cfa.avg_score_pct)} ({cfa.graded_tasks} judged) → with retry{' '}
                 {fixed(cwr.avg_score_pct)} ({cwr.graded_tasks} judged)
               </p>
-              <p className="text-[11px] text-dash-text-muted">
+              <p className="text-xs text-dash-text-muted">
                 {cwr.total_tasks}-task fixed average (unjudged tasks counted as 0):{' '}
                 {fixed(cfa.avg_score_pct_fixed_denominator)} → {fixed(cwr.avg_score_pct_fixed_denominator)} — do not compare it
                 directly with dashboard scores.
               </p>
             </>
           )}
-          <p className="text-[11px] text-dash-text-secondary">The with-retry figures are this entry's headline.</p>
+          <p className="text-xs text-dash-text-secondary">The with-retry figures are this entry's headline.</p>
         </div>
         <ComposedComparisonTable meta={meta} />
         <div data-testid="composition-superseded" className="text-dash-text-secondary leading-relaxed">
@@ -1585,7 +1585,7 @@ function ComposedEntryPanel({
             {composition.superseded_attempt_rows} row{composition.superseded_attempt_rows === 1 ? '' : 's'}.
           </p>
           {meanings.length > 0 && (
-            <p className="mt-1 text-[11px] text-dash-text-muted" data-testid="composition-cause-meanings">
+            <p className="mt-1 text-xs text-dash-text-muted" data-testid="composition-cause-meanings">
               {meanings.map(({ code, meaning }, i) => (
                 <span key={code}>
                   {i > 0 && '; '}
@@ -1596,8 +1596,8 @@ function ComposedEntryPanel({
             </p>
           )}
           <details className="mt-1">
-            <summary className="cursor-pointer text-[11px] text-dash-text-muted">{composition.retry_replaces.length} superseded task{composition.retry_replaces.length === 1 ? '' : 's'}</summary>
-            <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-dash-text-muted">
+            <summary className="cursor-pointer text-xs text-dash-text-muted">{composition.retry_replaces.length} superseded task{composition.retry_replaces.length === 1 ? '' : 's'}</summary>
+            <ul className="mt-1 space-y-0.5 font-mono text-xs text-dash-text-muted">
               {composition.retry_replaces.map((r) => (
                 <li key={r.task_id}>
                   {r.task_id.slice(0, 8)} · {shortPartId(r.replaced_part)} · {r.replaced_cause}
@@ -1625,7 +1625,7 @@ function ComposedEntryPanel({
               href={readout}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-500 hover:text-emerald-400 underline"
+              className="text-dash-good hover:text-dash-good underline"
             >
               readout
             </a>
@@ -1638,7 +1638,7 @@ function ComposedEntryPanel({
             {parts.map((p) => `${shortPartId(p.experiment_id)} ${p.runner_image ?? '—'}`).join(' · ')}
           </p>
           {environmentNotes.map((p) => (
-            <p key={p.experiment_id} className="text-amber-500/90">
+            <p key={p.experiment_id} className="text-dash-warn">
               The retry run ({shortPartId(p.experiment_id)}) ran on a different runner image from its parent runs. Whether the
               difference changed the score was not measured (see the readout's section on environment differences).
             </p>
@@ -1671,7 +1671,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
     <div className="space-y-1.5" data-testid="composition-comparison">
       <p className="text-dash-text">
         Beside{' '}
-        <Link to={`/experiments/${view.otherShortId}`} className="text-emerald-500 hover:text-emerald-400 underline">
+        <Link to={`/experiments/${view.otherShortId}`} className="text-dash-good hover:text-dash-good underline">
           {view.otherShortId}
         </Link>
         , {view.otherModel} on the same tasks. Each entry's retry is counted, and differences are taken before rounding.
@@ -1679,7 +1679,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
       <div className="overflow-x-auto">
         <table className="text-xs">
           <thead>
-            <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
+            <tr className="text-xs text-dash-text-muted uppercase border-b border-dash-border">
               <th className="py-1.5 pr-6 text-left">Average score over</th>
               <th className="py-1.5 pr-6 text-right normal-case">{meta.model}</th>
               <th className="py-1.5 pr-6 text-right normal-case">{other}</th>
@@ -1709,7 +1709,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
           href={view.ruleHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-emerald-500 hover:text-emerald-400 underline"
+          className="text-dash-good hover:text-dash-good underline"
         >
           How it is computed
         </a>
@@ -1720,14 +1720,14 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
               href={view.recordHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-500 hover:text-emerald-400 underline"
+              className="text-dash-good hover:text-dash-good underline"
             >
               What was not the same between the two
             </a>
           </>
         )}
       </p>
-      <p className="text-[11px] text-dash-text-muted leading-relaxed">{view.firstAttempts} {view.caveats}</p>
+      <p className="text-xs text-dash-text-muted leading-relaxed">{view.firstAttempts} {view.caveats}</p>
     </div>
   )
 }
@@ -1788,15 +1788,15 @@ function CostSummaryCard({
     >
       <div className="px-4 py-3 border-b border-dash-border flex items-center justify-between gap-3 flex-wrap">
         <h3 className="text-sm font-semibold text-dash-heading flex items-center gap-2">
-          <Receipt className="h-4 w-4 text-sky-500" />
+          <Receipt className="h-4 w-4 text-dash-accent" />
           Cost
         </h3>
-        <span className="text-[10px] text-dash-text-muted" data-testid="cost-estimate-note">
+        <span className="text-xs text-dash-text-muted" data-testid="cost-estimate-note">
           {COST_ESTIMATE_NOTE}
         </span>
       </div>
       {composedNote && (
-        <p className="px-4 pt-3 text-[10px] leading-snug text-dash-text-muted" data-testid="cost-composed-note">
+        <p className="px-4 pt-3 text-xs leading-snug text-dash-text-muted" data-testid="cost-composed-note">
           Both columns are receipts for {composedNote.attemptRows} attempt rows: {composedNote.totalTasks} task rows +{' '}
           {composedNote.supersededRows} superseded first attempt{composedNote.supersededRows === 1 ? '' : 's'}. Failed attempts'
           costs are not subtracted from the totals (failed solve attempts {composedNote.failedAttempts ?? '—'} = tasks still
@@ -1812,7 +1812,7 @@ function CostSummaryCard({
             <div className="flex items-baseline justify-between gap-2 mb-2">
               <h4 className="text-xs font-semibold text-dash-heading">{COST_FIELD_LABELS[field]}</h4>
               {summary && (
-                <span className="text-[10px] text-dash-text-muted">
+                <span className="text-xs text-dash-text-muted">
                   {summaryStatusLabel(summary.status)}
                 </span>
               )}
@@ -1891,7 +1891,7 @@ function CostSummaryCard({
                     <div className="flex justify-between gap-2 py-1">
                       <span className="text-dash-text-muted">Failed-task cost</span>
                       <span
-                        className="font-mono text-amber-400"
+                        className="font-mono text-dash-warn"
                         title={`${COST_FIELD_LABELS[field]}: failed tasks cost money too. That cost is not subtracted from the total. · ${failedCell.title}`}
                         data-cost-stat="failed"
                         data-cost-state={failedCell.state}
@@ -1901,7 +1901,7 @@ function CostSummaryCard({
                     </div>
                   )
                 })()}
-                <div className="flex justify-between gap-2 py-1 text-[11px]">
+                <div className="flex justify-between gap-2 py-1 text-xs">
                   <span className="text-dash-text-muted">Receipt coverage</span>
                   <span className="font-mono text-dash-text-secondary">
                     {summary.receipt_tasks} / {summary.total_tasks} {unit}{summary.total_tasks === 1 ? '' : 's'} ({summary.coverage_pct}%)
@@ -1914,11 +1914,11 @@ function CostSummaryCard({
                   const reasons = missingReasonText(summary.missing_reasons)
                   if (!reasons) return null
                   return (
-                    <p className="text-[11px] text-amber-400/80 pt-1">Why unpriced: {reasons}</p>
+                    <p className="text-xs text-dash-warn pt-1">Why unpriced: {reasons}</p>
                   )
                 })()}
                 {ledger && (
-                  <p className="text-[10px] text-dash-text-faint font-mono pt-1 break-all">
+                  <p className="text-xs text-dash-text-faint font-mono pt-1 break-all">
                     🧾 {ledger.path} · sha256 {ledger.sha256.slice(0, 12)}…
                   </p>
                 )}
@@ -1980,9 +1980,9 @@ function TaskDetailModal({
         <div className="sticky top-0 bg-dash-modal border-b border-dash-border px-5 py-3 flex items-center justify-between z-10">
           <div className="flex items-center gap-2">
             {task.status === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 text-dash-good" />
             ) : (
-              <XCircle className="h-4 w-4 text-red-400" />
+              <XCircle className="h-4 w-4 text-dash-bad" />
             )}
             <span className="text-sm font-semibold text-dash-heading font-mono break-all">{task.task_id}</span>
           </div>
@@ -2001,31 +2001,31 @@ function TaskDetailModal({
           {/* Meta grid: Sector, Occupation, Files, Latency */}
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">Sector</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-0.5">Sector</div>
               <div className="text-dash-text">{task.sector}</div>
             </div>
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">Occupation</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-0.5">Occupation</div>
               <div className="text-dash-text">{task.occupation}</div>
             </div>
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">Files Created</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-0.5">Files Created</div>
               <div className="text-dash-text font-mono">{task.files_count}</div>
             </div>
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">Latency</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-0.5">Latency</div>
               <div className="text-dash-text font-mono">{task.latency_ms ? `${(task.latency_ms / 1000).toFixed(1)}s` : '—'}</div>
             </div>
           </div>
           {part && (
-            <div className="text-[10px] text-dash-text-muted font-mono break-all" data-testid="task-part">
+            <div className="text-xs text-dash-text-muted font-mono break-all" data-testid="task-part">
               Part: {part.experiment_id} ({roleLabel(part.role)}) · dataset revision {part.revision.slice(0, 8)}
             </div>
           )}
 
           {executionMetrics && (
             <div className="border border-dash-border rounded-lg p-3">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
+              <div className="text-xs text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
                 <Timer className="h-3 w-3" /> Job Performance
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
@@ -2051,7 +2051,7 @@ function TaskDetailModal({
 
           {agenticMetrics && (
             <div className="border border-dash-border rounded-lg p-3">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
+              <div className="text-xs text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
                 <Code2 className="h-3 w-3" /> Agentic Tool Loop
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
@@ -2080,7 +2080,7 @@ function TaskDetailModal({
 
           {/* ── What this one task cost: to solve, and to grade ── */}
           <div className="border border-dash-border rounded-lg p-3" data-testid="task-cost">
-            <div className="text-[10px] text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
+            <div className="text-xs text-dash-text-muted uppercase mb-2 flex items-center gap-1.5">
               <Receipt className="h-3 w-3" /> Cost
             </div>
             <div className="space-y-2 text-xs">
@@ -2128,7 +2128,7 @@ function TaskDetailModal({
                               // both labelled `Retry`. The stage and retry kind
                               // are what tell them apart, so they are the key.
                               key={componentKey(component)}
-                              className="flex justify-between gap-2 text-[11px]"
+                              className="flex justify-between gap-2 text-xs"
                               data-cost-component={component.name}
                               data-cost-component-key={componentKey(component)}
                             >
@@ -2152,7 +2152,7 @@ function TaskDetailModal({
                           // lines above. It is shown once here so the lines and
                           // the total agree without being added twice.
                           <div
-                            className="flex justify-between gap-2 text-[11px]"
+                            className="flex justify-between gap-2 text-xs"
                             data-cost-runtime={field}
                           >
                             <span className="text-dash-text-muted">· Runtime</span>
@@ -2183,7 +2183,7 @@ function TaskDetailModal({
                 </div>
               )}
             </div>
-            <p className="text-[10px] text-dash-text-faint mt-2">{COST_ESTIMATE_NOTE}</p>
+            <p className="text-xs text-dash-text-faint mt-2">{COST_ESTIMATE_NOTE}</p>
           </div>
 
           {/*
@@ -2210,15 +2210,15 @@ function TaskDetailModal({
               <div
                 className={`rounded-lg p-3 border ${
                   benchmarkOutcome
-                    ? 'bg-amber-400/[0.06] border-amber-400/25'
-                    : 'bg-red-500/[0.08] border-red-500/20'
+                    ? 'bg-dash-warn/[0.06] border-dash-warn/30'
+                    : 'bg-dash-bad/[0.08] border-dash-bad/30'
                 }`}
                 data-testid="failure-reason"
                 data-failure-category={category ?? ''}
               >
                 <div
-                  className={`text-[10px] uppercase font-semibold mb-1.5 flex items-center gap-1.5 ${
-                    benchmarkOutcome ? 'text-amber-300' : 'text-red-400'
+                  className={`text-xs uppercase font-semibold mb-1.5 flex items-center gap-1.5 ${
+                    benchmarkOutcome ? 'text-dash-warn' : 'text-dash-bad'
                   }`}
                 >
                   <XCircle className="h-3 w-3" /> Failure reason
@@ -2235,14 +2235,14 @@ function TaskDetailModal({
                 )}
                 {benchmarkOutcome ? (
                   <p
-                    className="text-[10px] text-amber-300/80 mt-1.5 leading-relaxed"
+                    className="text-xs text-dash-warn mt-1.5 leading-relaxed"
                     data-testid="failure-is-benchmark-outcome"
                   >
                     {CONTENT_FILTERED_NOTE}
                   </p>
                 ) : (
                   category && (
-                    <p className="text-[10px] text-dash-text-faint mt-1.5">
+                    <p className="text-xs text-dash-text-faint mt-1.5">
                       {REASON_IS_VERBATIM_NOTE}
                     </p>
                   )
@@ -2261,7 +2261,7 @@ function TaskDetailModal({
                 */}
                 {category === RATE_LIMITED && rateLimitKind && (
                   <p
-                    className="text-[10px] text-dash-text-secondary mt-1.5 leading-relaxed"
+                    className="text-xs text-dash-text-secondary mt-1.5 leading-relaxed"
                     data-testid="rate-limit-kind"
                     data-rate-limit-kind={rateLimitKind}
                   >
@@ -2271,7 +2271,7 @@ function TaskDetailModal({
                   </p>
                 )}
                 {task.error && (
-                  <pre className="text-[11px] text-red-300/90 dark:text-red-300/90 text-red-700 font-mono whitespace-pre-wrap break-all leading-relaxed max-h-[200px] overflow-y-auto mt-2">{task.error}</pre>
+                  <pre className="text-xs text-dash-bad font-mono whitespace-pre-wrap break-all leading-relaxed max-h-[200px] overflow-y-auto mt-2">{task.error}</pre>
                 )}
               </div>
             )
@@ -2281,19 +2281,19 @@ function TaskDetailModal({
           <div className="grid grid-cols-2 gap-3">
             {/* Self-QA */}
             <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1">Own score (Self-QA)</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-1">Own score (Self-QA)</div>
               <div className="text-2xl font-bold font-mono" style={{ color: qaColor(task.qa_score) }}>
                 {task.qa_score != null ? `${task.qa_score}/10` : '—'}
               </div>
             </div>
             <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center" data-testid="external-grade">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1">Judge's score</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-1">Judge's score</div>
               {gradeText ? (
                 <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
               ) : (
                 <>
                   <div className="text-2xl font-bold text-dash-text-faint">—</div>
-                  <div className="text-[11px] text-dash-text-muted mt-0.5">Not judged</div>
+                  <div className="text-xs text-dash-text-muted mt-0.5">Not judged</div>
                 </>
               )}
             </div>
@@ -2302,11 +2302,11 @@ function TaskDetailModal({
           {/* QA Issues List */}
           {task.qa_issues && task.qa_issues.length > 0 && (
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-2">QA Issues Found</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-2">QA Issues Found</div>
               <ul className="space-y-1.5">
                 {task.qa_issues.map((issue, i) => (
                   <li key={i} className="text-xs text-dash-text-secondary flex items-start gap-2">
-                    <span className="text-red-400/60 mt-0.5">•</span>
+                    <span className="text-dash-bad mt-0.5">•</span>
                     <span>{issue}</span>
                   </li>
                 ))}
@@ -2316,16 +2316,16 @@ function TaskDetailModal({
 
           {/* QA Suggestion */}
           {task.qa_suggestion && (
-            <div className="bg-blue-500/[0.06] border border-blue-500/10 rounded-lg p-3">
-              <div className="text-[10px] text-blue-400/60 uppercase mb-1">💡 Suggestion</div>
-              <p className="text-xs text-blue-300/70 dark:text-blue-300/70 text-blue-700">{task.qa_suggestion}</p>
+            <div className="bg-dash-accent/[0.06] border border-dash-accent/30 rounded-lg p-3">
+              <div className="text-xs text-dash-accent uppercase mb-1">💡 Suggestion</div>
+              <p className="text-xs text-dash-accent">{task.qa_suggestion}</p>
             </div>
           )}
 
           {/* Deliverable Summary */}
           {task.deliverable_summary && (
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1">Deliverable Summary</div>
+              <div className="text-xs text-dash-text-muted uppercase mb-1">Deliverable Summary</div>
               <p className="text-xs text-dash-text-secondary">{task.deliverable_summary}</p>
             </div>
           )}
@@ -2335,7 +2335,7 @@ function TaskDetailModal({
             <div>
               <button
                 onClick={() => setShowPrompt(!showPrompt)}
-                className="text-[10px] text-dash-text-muted uppercase flex items-center gap-1 hover:text-dash-text-secondary transition"
+                className="text-xs text-dash-text-muted uppercase flex items-center gap-1 hover:text-dash-text-secondary transition"
               >
                 {showPrompt ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                 Task Prompt
@@ -2353,7 +2353,7 @@ function TaskDetailModal({
           {/* Reference Files */}
           {task.reference_file_urls && task.reference_file_urls.length > 0 && (
             <div>
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1.5">
+              <div className="text-xs text-dash-text-muted uppercase mb-1.5">
                 📎 Reference Files ({task.reference_file_urls.length})
               </div>
               <div className="space-y-1">
@@ -2363,10 +2363,10 @@ function TaskDetailModal({
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between text-xs text-blue-400 hover:text-blue-300 bg-dash-card-hover rounded px-2 py-1.5 transition"
+                    className="flex items-center justify-between text-xs text-dash-accent hover:text-dash-accent bg-dash-card-hover rounded px-2 py-1.5 transition"
                   >
                     <span className="truncate">{decodeURIComponent(url.split('/').pop() || '')}</span>
-                    <span className="text-[10px] ml-2 shrink-0">↗ Open</span>
+                    <span className="text-xs ml-2 shrink-0">↗ Open</span>
                   </a>
                 ))}
               </div>
@@ -2376,12 +2376,12 @@ function TaskDetailModal({
           {/* Deliverable Files */}
           {task.deliverable_files && task.deliverable_files.length > 0 && (
             <div data-testid="deliverable-files">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1.5">
+              <div className="text-xs text-dash-text-muted uppercase mb-1.5">
                 📦 Deliverable Files ({task.deliverable_files.length})
               </div>
               {!deliverablesOnHub && (
                 <div
-                  className="text-[10px] text-amber-400/90 bg-amber-400/5 border border-amber-400/20 rounded px-2 py-1.5 mb-1.5"
+                  className="text-xs text-dash-warn bg-dash-warn/10 border border-dash-warn/30 rounded px-2 py-1.5 mb-1.5"
                   data-testid="deliverables-not-published"
                 >
                   {DELIVERABLES_NOT_PUBLISHED_NOTE}
@@ -2407,7 +2407,7 @@ function TaskDetailModal({
                         data-deliverable-unlinked={filename}
                       >
                         <span className="truncate">{filename}</span>
-                        <span className="text-[10px] ml-2 shrink-0">Recorded</span>
+                        <span className="text-xs ml-2 shrink-0">Recorded</span>
                       </div>
                     )
                   }
@@ -2421,10 +2421,10 @@ function TaskDetailModal({
                       href={hfUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between text-xs text-emerald-400 hover:text-emerald-300 bg-dash-card-hover rounded px-2 py-1.5 transition"
+                      className="flex items-center justify-between text-xs text-dash-good hover:text-dash-good bg-dash-card-hover rounded px-2 py-1.5 transition"
                     >
                       <span className="truncate">{filename}</span>
-                      <span className="text-[10px] ml-2 shrink-0">↓ Open</span>
+                      <span className="text-xs ml-2 shrink-0">↓ Open</span>
                     </a>
                   )
                 })}

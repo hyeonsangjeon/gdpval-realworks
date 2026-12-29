@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import type { ExperimentEntry, ReportIndexEntry } from '../../types/report'
-import { useTheme } from '../../contexts/ThemeContext'
+import { modelColour } from '../../lib/modelColour'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { parseTraceback } from '../../utils/tracebackParser'
 import InfoTooltip from '../common/InfoTooltip'
@@ -21,30 +21,23 @@ interface ErrorAnalysisViewProps {
   reports: ReportIndexEntry[]
 }
 
-/* ─── constants ─── */
-const EXP_COLORS: Record<string, string> = {
-  exp003: '#3b82f6', exp004: '#f59e0b', exp005: '#ef4444',
-  exp006: '#10b981', exp007: '#8b5cf6', exp008: '#ec4899',
-  exp009: '#14b8a6', exp010: '#f97316',
-}
-
-function expColor(id: string) { return EXP_COLORS[id] || '#999' }
-
 /* ─── COMPONENT ─── */
 export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysisViewProps) {
-  const { isDark } = useTheme()
+  const models = useMemo(() => new Map(experiments.map((e) => [e.short_id, e.model])), [experiments])
+  /** A run has the colour of its model, as on every other page. */
+  const expColor = (id: string) => modelColour(models.get(id) ?? '')
   const isMobile = useIsMobile()
   const [expandedError, setExpandedError] = useState<string | null>(null)
 
   const chartTooltip = {
     contentStyle: {
-      background: isDark ? '#1a1a2e' : '#ffffff',
-      border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e5e7eb',
-      borderRadius: 8, fontSize: 12, color: isDark ? '#e5e7eb' : '#374151',
+      background: 'hsl(var(--dash-card))',
+      border: '1px solid hsl(var(--dash-border))',
+      borderRadius: 8, fontSize: 12, color: 'hsl(var(--dash-text))',
     },
   }
-  const gridStroke = isDark ? 'rgba(255,255,255,0.06)' : '#e5e7eb'
-  const tickStyle = { fill: isDark ? '#666' : '#9ca3af', fontSize: 11 }
+  const gridStroke = 'hsl(var(--dash-border-subtle))'
+  const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
 
   const sortedExps = useMemo(
     () => [...experiments].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
@@ -134,27 +127,27 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
             >
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: expColor(exp.short_id) }} />
-                <span className="text-[11px] font-semibold text-dash-text">{exp.short_id}</span>
-                <span className="text-[9px] text-dash-text-faint font-mono ml-auto">{exp.model}</span>
+                <span className="text-xs font-semibold text-dash-text">{exp.short_id}</span>
+                <span className="text-xs text-dash-text-faint font-mono ml-auto">{exp.model}</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div>
-                  <div className="text-lg font-bold font-mono text-red-400">{errCount}</div>
-                  <div className="text-[9px] text-dash-text-muted flex items-center justify-center gap-0.5">Errors <InfoTooltip content={tooltipTexts.errors.errors} position="bottom" /></div>
+              <div className="grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-2 sm:text-center">
+                <div className="flex flex-row-reverse items-baseline justify-between sm:block">
+                  <div className="text-base font-bold font-mono sm:text-lg text-dash-bad">{errCount}</div>
+                  <div className="text-xs text-dash-text-muted flex items-center gap-0.5 sm:justify-center">Errors <InfoTooltip content={tooltipTexts.errors.errors} position="bottom" /></div>
                 </div>
-                <div>
-                  <div className="text-lg font-bold font-mono text-amber-400">{retriedCount}</div>
-                  <div className="text-[9px] text-dash-text-muted flex items-center justify-center gap-0.5">Retried <InfoTooltip content={tooltipTexts.errors.retried} position="bottom" /></div>
+                <div className="flex flex-row-reverse items-baseline justify-between sm:block">
+                  <div className="text-base font-bold font-mono sm:text-lg text-dash-warn">{retriedCount}</div>
+                  <div className="text-xs text-dash-text-muted flex items-center gap-0.5 sm:justify-center">Retried <InfoTooltip content={tooltipTexts.errors.retried} position="bottom" /></div>
                 </div>
-                <div>
-                  <div className="text-lg font-bold font-mono text-emerald-400">
+                <div className="flex flex-row-reverse items-baseline justify-between sm:block">
+                  <div className="text-base font-bold font-mono sm:text-lg text-dash-good">
                     {retries ? retries.recovered : '—'}
                   </div>
-                  <div className="text-[9px] text-dash-text-muted flex items-center justify-center gap-0.5">Recovered <InfoTooltip content={tooltipTexts.errors.recovered} position="bottom" /></div>
+                  <div className="text-xs text-dash-text-muted flex items-center gap-0.5 sm:justify-center">Recovered <InfoTooltip content={tooltipTexts.errors.recovered} position="bottom" /></div>
                 </div>
               </div>
               {crossRunNote && (
-                <p className="mt-2 text-[9px] leading-snug text-dash-text-muted" data-testid="errors-cross-run-retry">
+                <p className="mt-2 text-xs leading-snug text-dash-text-muted" data-testid="errors-cross-run-retry">
                   {crossRunNote}
                 </p>
               )}
@@ -167,7 +160,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       {hasNarrative && (
         <div className="rounded-xl bg-dash-card border border-dash-border p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Brain className="w-4 h-4 text-indigo-400" />
+            <Brain className="w-4 h-4 text-dash-accent" />
             <h3 className="text-sm font-semibold text-dash-text">AI Failure Insights</h3>
           </div>
           <div className="space-y-4">
@@ -185,13 +178,13 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                   </div>
                   {n.failure_patterns && (
                     <div className="pl-4">
-                      <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">Failure Patterns</div>
+                      <div className="text-xs text-dash-text-muted uppercase mb-0.5">Failure Patterns</div>
                       <p className="text-dash-text-secondary leading-relaxed">{n.failure_patterns}</p>
                     </div>
                   )}
                   {n.recommendations && (
                     <div className="pl-4">
-                      <div className="text-[10px] text-dash-text-muted uppercase mb-0.5">💡 Recommendations</div>
+                      <div className="text-xs text-dash-text-muted uppercase mb-0.5">💡 Recommendations</div>
                       <p className="text-dash-text-secondary leading-relaxed whitespace-pre-line">{n.recommendations}</p>
                     </div>
                   )}
@@ -250,7 +243,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
               >
                 <ExpBadge id={exp.short_id} />
                 <h4 className="text-xs font-semibold text-dash-text mb-3">Retried tasks</h4>
-                <p className="text-[11px] text-dash-text-muted italic">This run retried nothing</p>
+                <p className="text-xs text-dash-text-muted italic">This run retried nothing</p>
               </motion.div>
             )
           }
@@ -264,16 +257,16 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
               <ExpBadge id={exp.short_id} />
               <h4 className="text-xs font-semibold text-dash-text mb-3">Retried tasks</h4>
               <div className="space-y-2.5 text-xs">
-                <FunnelRow label="Retried, all rounds" value={retried} color="text-amber-400" />
+                <FunnelRow label="Retried, all rounds" value={retried} color="text-dash-warn" />
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
                   <div className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${recoveredPct}%`, backgroundColor: expColor(exp.short_id) }} />
                 </div>
-                <FunnelRow label="Recovered" value={`${recovered} (${recoveredPct}%)`} color="text-emerald-400" />
+                <FunnelRow label="Recovered" value={`${recovered} (${recoveredPct}%)`} color="text-dash-good" />
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
-                  <div className="h-full rounded-full bg-red-500/50 transition-all duration-500" style={{ width: `${failedPct}%` }} />
+                  <div className="h-full rounded-full bg-dash-bad/10 transition-all duration-500" style={{ width: `${failedPct}%` }} />
                 </div>
-                <FunnelRow label="Still failed" value={`${stillFailed} (${failedPct}%)`} color="text-red-400" />
+                <FunnelRow label="Still failed" value={`${stillFailed} (${failedPct}%)`} color="text-dash-bad" />
               </div>
             </motion.div>
           )
@@ -284,7 +277,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       {reports.some((r) => r.file_generation || r.file_generation_recovered) && (
         <div className="rounded-xl bg-dash-card border border-dash-border p-4">
           <div className="flex items-center gap-2 mb-4">
-            <FileWarning className="w-4 h-4 text-amber-400" />
+            <FileWarning className="w-4 h-4 text-dash-warn" />
             <h3 className="text-sm font-semibold text-dash-text">File Generation Risk</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -310,40 +303,40 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 <div key={exp.short_id} className="space-y-2">
                   <ExpBadge id={exp.short_id} />
                   {resolved.recovered && (
-                    <span className="ml-2 text-[10px] text-sky-400/90" title={recoveredNote(resolved)}>
+                    <span className="ml-2 text-xs text-dash-accent" title={recoveredNote(resolved)}>
                       rebuilt after the run
                     </span>
                   )}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
-                      <div className="text-[10px] text-dash-text-muted">Needed</div>
+                      <div className="text-xs text-dash-text-muted">Needed</div>
                       <div className="font-mono font-semibold text-dash-text">{beyondRun ? '—' : readFileGenerationCount(fg.needs_files_total)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-dash-text-muted">Succeeded</div>
-                      <div className="font-mono font-semibold text-emerald-400">{readFileGenerationCount(fg.files_succeeded)}</div>
+                      <div className="text-xs text-dash-text-muted">Succeeded</div>
+                      <div className="font-mono font-semibold text-dash-good">{readFileGenerationCount(fg.files_succeeded)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-dash-text-muted">Failed</div>
-                      <div className="font-mono font-semibold text-red-400">{beyondRun ? '—' : readFileGenerationCount(fg.files_failed)}</div>
+                      <div className="text-xs text-dash-text-muted">Failed</div>
+                      <div className="font-mono font-semibold text-dash-bad">{beyondRun ? '—' : readFileGenerationCount(fg.files_failed)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-dash-text-muted">Dummy Created</div>
-                      <div className="font-mono font-semibold text-amber-400">{beyondRun ? '—' : readFileGenerationCount(fg.dummy_files_created)}</div>
+                      <div className="text-xs text-dash-text-muted">Dummy Created</div>
+                      <div className="font-mono font-semibold text-dash-warn">{beyondRun ? '—' : readFileGenerationCount(fg.dummy_files_created)}</div>
                     </div>
                     {absent > 0 && (
                       <div className="col-span-2">
-                        <div className="text-[10px] text-dash-text-muted">Never checked (no row in submission)</div>
-                        <div className="font-mono font-semibold text-amber-400">{absent}</div>
+                        <div className="text-xs text-dash-text-muted">Never checked (no row in submission)</div>
+                        <div className="font-mono font-semibold text-dash-warn">{absent}</div>
                       </div>
                     )}
                   </div>
                   <div>
-                    <div className="flex justify-between text-[10px] mb-0.5">
+                    <div className="flex justify-between text-xs mb-0.5">
                       <span className="text-dash-text-muted">Failure Rate</span>
                       <span
                         className={`font-mono font-semibold ${
-                          failReading.standing === 'measured' ? 'text-red-400' : 'text-dash-text-muted'
+                          failReading.standing === 'measured' ? 'text-dash-bad' : 'text-dash-text-muted'
                         }`}
                       >
                         {failReading.value}
@@ -355,18 +348,18 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                           thing an unmeasured run does not support. */}
                       {failReading.fraction !== null && (
                         <div
-                          className="h-full rounded-full bg-red-500/60 transition-all duration-500"
+                          className="h-full rounded-full bg-dash-bad/10 transition-all duration-500"
                           style={{ width: `${(failReading.fraction * 100).toFixed(1)}%` }}
                         />
                       )}
                     </div>
                     {failReading.caveat && (
-                      <div className="mt-1 text-[10px] leading-snug text-dash-text-muted">
+                      <div className="mt-1 text-xs leading-snug text-dash-text-muted">
                         {failReading.caveat}
                       </div>
                     )}
                     {failReading.standing === 'measured' && absent > 0 && (
-                      <div className="mt-1 text-[10px] leading-snug text-amber-400/90">
+                      <div className="mt-1 text-xs leading-snug text-dash-warn">
                         {absent} of these tasks were never checked, so this rate is out of a
                         denominator that includes them.
                       </div>
@@ -385,7 +378,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
           <div className="p-4 border-b border-dash-border">
             <h3 className="text-sm font-semibold text-dash-text">
               Error Tasks Detail
-              <span className="text-[10px] text-dash-text-muted bg-dash-card-hover px-2 py-0.5 rounded-full ml-2">
+              <span className="text-xs text-dash-text-muted bg-dash-card-hover px-2 py-0.5 rounded-full ml-2">
                 {allErrorTasks.length} tasks
               </span>
             </h3>
@@ -393,7 +386,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
           <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-dash-sticky z-10">
-                <tr className="text-[10px] text-dash-text-muted uppercase tracking-wider border-b border-dash-border">
+                <tr className="text-xs text-dash-text-muted uppercase tracking-wider border-b border-dash-border">
                   <th className="px-4 py-2 text-left">Exp</th>
                   <th className="px-3 py-2 text-left">Task ID</th>
                   <th className="px-3 py-2 text-left">Sector</th>
@@ -412,13 +405,13 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                         onClick={() => setExpandedError(isExpanded ? null : `${t.expId}-${t.taskId}`)}
                       >
                         <td className="px-4 py-2">
-                          <span className="font-semibold" style={{ color: expColor(t.expId) }}>{t.expId}</span>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-dash-text"><span className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: expColor(t.expId) }} />{t.expId}</span>
                         </td>
-                        <td className="px-3 py-2 font-mono text-dash-text-secondary text-[10px]">{t.taskId}</td>
+                        <td className="px-3 py-2 font-mono text-dash-text-secondary text-xs">{t.taskId}</td>
                         <td className="px-3 py-2 text-dash-text-secondary max-w-[140px] truncate">{t.sector}</td>
                         <td className="px-3 py-2 text-dash-text max-w-[140px] truncate">{t.occupation}</td>
                         <td className="px-3 py-2">
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-500/15 text-red-400">
+                          <span className="inline-block px-1.5 py-0.5 rounded text-xs font-mono bg-dash-bad/10 text-dash-bad">
                             {t.exceptionType}
                           </span>
                         </td>
@@ -428,11 +421,11 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                       </tr>
                       {isExpanded && (
                         <tr key={`detail-${t.expId}-${t.taskId}`}>
-                          <td colSpan={6} className="bg-red-500/[0.04] px-5 py-3">
-                            <div className="text-[10px] text-red-400 uppercase font-semibold mb-1.5 flex items-center gap-1.5">
+                          <td colSpan={6} className="bg-dash-bad/[0.04] px-5 py-3">
+                            <div className="text-xs text-dash-bad uppercase font-semibold mb-1.5 flex items-center gap-1.5">
                               <AlertCircle className="w-3 h-3" /> Traceback
                             </div>
-                            <pre className="text-[11px] text-dash-text-secondary font-mono whitespace-pre-wrap break-all leading-relaxed max-h-[200px] overflow-y-auto">
+                            <pre className="text-xs text-dash-text-secondary font-mono whitespace-pre-wrap break-all leading-relaxed max-h-[200px] overflow-y-auto">
                               {t.error}
                             </pre>
                           </td>
@@ -462,9 +455,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
 function ExpBadge({ id }: { id: string }) {
   return (
     <div className="mb-3">
-      <div className="inline-block px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider"
-        style={{ backgroundColor: expColor(id) + '20', color: expColor(id) }}
-      >
+      <div className="inline-block rounded border border-dash-border bg-dash-surface px-2 py-0.5 text-xs font-semibold text-dash-heading">
         {id}
       </div>
     </div>

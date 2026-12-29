@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ExperimentEntry, SectorMatrix } from '../../types/report'
+import { modelColour } from '../../lib/modelColour'
 import { useTheme } from '../../contexts/ThemeContext'
 import InfoTooltip from '../common/InfoTooltip'
 import SectionHint from '../common/SectionHint'
@@ -15,17 +16,6 @@ interface LeaderboardViewProps {
   totalTasks?: number
 }
 
-const EXPERIMENT_COLORS: Record<string, string> = {
-  exp003: '#3b82f6',
-  exp004: '#f59e0b',
-  exp005: '#ef4444',
-  exp006: '#10b981',
-  exp007: '#8b5cf6',
-  exp008: '#ec4899',
-  exp009: '#14b8a6',
-  exp010: '#f97316',
-}
-
 const MODE_BADGES: Record<string, { label: string; icon: string }> = {
   code_interpreter: { label: 'CI', icon: '☁️' },
   subprocess: { label: 'Sub', icon: '🖥️' },
@@ -35,22 +25,18 @@ const MODE_BADGES: Record<string, { label: string; icon: string }> = {
 const ITEMS_PER_PAGE = 10
 
 function getRateColor(rate: number): string {
-  if (rate >= 96) return 'text-emerald-400'
-  if (rate >= 90) return 'text-amber-400'
-  return 'text-red-400'
+  if (rate >= 96) return 'text-dash-good'
+  if (rate >= 90) return 'text-dash-warn'
+  return 'text-dash-bad'
 }
 
 function getQAColor(score: number | null): string {
   // A run that scored nothing gets the neutral grey the dash sits in, not the
   // red that means "scored badly".
   if (score == null) return 'text-dash-text-muted'
-  if (score >= 7) return 'text-emerald-400'
-  if (score >= 5) return 'text-amber-400'
-  return 'text-red-400'
-}
-
-function getExpColor(shortId: string): string {
-  return EXPERIMENT_COLORS[shortId] || '#999'
+  if (score >= 7) return 'text-dash-good'
+  if (score >= 5) return 'text-dash-warn'
+  return 'text-dash-bad'
 }
 
 function getModeBadge(mode: string) {
@@ -67,64 +53,16 @@ function getModeBadge(mode: string) {
 function getAbsentCellColor(isDark: boolean): { bg: string; text: string } {
   return {
     bg: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
-    text: isDark ? '#6b7280' : '#9ca3af',
+    text: 'hsl(var(--dash-text-muted))',
   }
 }
 
-/** Continuous heatmap color: red → amber → emerald  (70 → 100%) */
-function getHeatmapColor(rate: number, isDark: boolean): { bg: string; text: string } {
-  const clamped = Math.max(70, Math.min(100, rate))
-  const t = (clamped - 70) / 30 // 0..1
-
-  // Color stops: red(0) → amber(0.5) → emerald(1)
-  let r: number, g: number, b: number
-  if (t < 0.5) {
-    const p = t / 0.5
-    // red → amber
-    r = Math.round(220 + (245 - 220) * p)
-    g = Math.round(38 + (158 - 38) * p)
-    b = Math.round(38 + (11 - 38) * p)
-  } else {
-    const p = (t - 0.5) / 0.5
-    // amber → emerald
-    r = Math.round(245 + (16 - 245) * p)
-    g = Math.round(158 + (185 - 158) * p)
-    b = Math.round(11 + (129 - 11) * p)
-  }
-
-  const alpha = isDark ? 0.35 : 0.25
-  const bg = `rgba(${r},${g},${b},${alpha})`
-  const text = isDark
-    ? `rgb(${Math.min(r + 60, 255)},${Math.min(g + 60, 255)},${Math.min(b + 60, 255)})`
-    : `rgb(${Math.max(r - 80, 0)},${Math.max(g - 80, 0)},${Math.max(b - 40, 0)})`
-  return { bg, text }
-}
-
-/** Continuous heatmap color for QA score: red → amber → emerald (0 → 10) */
-function getQAHeatmapColor(score: number, isDark: boolean): { bg: string; text: string } {
-  const clamped = Math.max(0, Math.min(10, score))
-  const t = clamped / 10 // 0..1
-
-  let r: number, g: number, b: number
-  if (t < 0.5) {
-    const p = t / 0.5
-    r = Math.round(220 + (245 - 220) * p)
-    g = Math.round(38 + (158 - 38) * p)
-    b = Math.round(38 + (11 - 38) * p)
-  } else {
-    const p = (t - 0.5) / 0.5
-    r = Math.round(245 + (16 - 245) * p)
-    g = Math.round(158 + (185 - 158) * p)
-    b = Math.round(11 + (129 - 11) * p)
-  }
-
-  const alpha = isDark ? 0.35 : 0.25
-  const bg = `rgba(${r},${g},${b},${alpha})`
-  const text = isDark
-    ? `rgb(${Math.min(r + 60, 255)},${Math.min(g + 60, 255)},${Math.min(b + 60, 255)})`
-    : `rgb(${Math.max(r - 80, 0)},${Math.max(g - 80, 0)},${Math.max(b - 40, 0)})`
-  return { bg, text }
-}
+/** One green, darker for more. The step of the shade runs from 0 to 5. */
+const shadeOf = (step: number) => { const at = Math.max(0, Math.min(5, Math.floor(step))); return { bg: `var(--score-${at})`, text: `var(--on-score-${at})` } }
+/** A share of finished tasks: everything up to 75% is the palest. */
+const getHeatmapColor = (rate: number) => shadeOf((rate - 70) / 5)
+/** A model's own score from 0 to 10. */
+const getQAHeatmapColor = (score: number) => shadeOf((score / 10) * 6)
 
 export default function LeaderboardView({
   experiments,
@@ -220,7 +158,7 @@ export default function LeaderboardView({
           ))}
         </select>
 
-        <span className="text-[10px] text-dash-text-muted ml-auto">
+        <span className="text-xs text-dash-text-muted ml-auto">
           {filtered.length} experiment{filtered.length !== 1 ? 's' : ''}, newest first
           {(modelFilter !== 'all' || modeFilter !== 'all') && (
             <button
@@ -288,8 +226,8 @@ export default function LeaderboardView({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: getExpColor(exp.short_id) }}
+                          className="h-2.5 w-2.5 rounded-[2px]"
+                          style={{ backgroundColor: modelColour(exp.model) }}
                         />
                         <span className="text-dash-text font-medium" title={exp.experiment_name || exp.short_id}>{exp.short_id}</span>
                       </div>
@@ -299,7 +237,7 @@ export default function LeaderboardView({
                         {exp.model}
                       </span>
                       <span
-                        className="ml-1.5 inline-block text-[9px] px-1.5 py-0.5 rounded bg-dash-card-hover text-dash-text-muted"
+                        className="ml-1.5 inline-block text-xs px-1.5 py-0.5 rounded bg-dash-card-hover text-dash-text-muted"
                         title={exp.execution_mode}
                       >
                         {badge.icon} {badge.label}
@@ -314,7 +252,7 @@ export default function LeaderboardView({
                           className="h-full rounded-full transition-all"
                           style={{
                             width: `${exp.success_rate_pct}%`,
-                            backgroundColor: getExpColor(exp.short_id),
+                            backgroundColor: modelColour(exp.model),
                             opacity: 0.75,
                           }}
                         />
@@ -388,7 +326,7 @@ export default function LeaderboardView({
               onClick={() => setHeatmapMode('qa')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                 heatmapMode === 'qa'
-                  ? 'bg-amber-500/15 text-amber-300 shadow-sm'
+                  ? 'bg-dash-warn/10 text-dash-warn shadow-sm'
                   : 'text-dash-text-muted hover:text-dash-text-secondary'
               }`}
             >
@@ -398,7 +336,7 @@ export default function LeaderboardView({
               onClick={() => setHeatmapMode('rate')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                 heatmapMode === 'rate'
-                  ? 'bg-emerald-500/15 text-emerald-300 shadow-sm'
+                  ? 'bg-dash-good/10 text-dash-good shadow-sm'
                   : 'text-dash-text-muted hover:text-dash-text-secondary'
               }`}
             >
@@ -406,7 +344,7 @@ export default function LeaderboardView({
             </button>
           </div>
           {/* Legend */}
-          <div className="flex items-center gap-2 text-[10px] text-dash-text-muted">
+          <div className="flex items-center gap-2 text-xs text-dash-text-muted">
             <span>Low</span>
             <div
               className="h-2.5 w-24 rounded-full overflow-hidden"
@@ -441,16 +379,14 @@ export default function LeaderboardView({
                       className="text-center px-3 py-2.5 min-w-[110px]"
                       title={e.experiment_name || e.short_id}
                     >
-                      <div
-                        style={{ color: getExpColor(e.short_id) }}
-                        className="font-semibold text-[11px]"
-                      >
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-dash-heading">
+                        <span className="h-2 w-2 rounded-[2px]" style={{ backgroundColor: modelColour(e.model) }} />
                         {e.short_id}
                       </div>
-                      <div className="text-[9px] text-dash-text-faint font-mono mt-0.5">
+                      <div className="text-xs text-dash-text-faint font-mono mt-0.5">
                         {e.model}
                       </div>
-                      <div className="text-[8px] text-dash-text-faint">
+                      <div className="text-xs text-dash-text-faint">
                         {badge.icon} {badge.label}
                       </div>
                     </th>
@@ -462,7 +398,7 @@ export default function LeaderboardView({
               {sectors.map((sector, sIdx) => (
                 <tr key={sector}>
                   <td
-                    className={`text-dash-text-secondary px-4 py-2.5 text-[11px] font-medium sticky left-0 bg-dash-sticky z-10 ${
+                    className={`text-dash-text-secondary px-4 py-2.5 text-xs font-medium sticky left-0 bg-dash-sticky z-10 ${
                       sIdx === sectors.length - 1 ? 'rounded-bl-lg' : ''
                     }`}
                   >
@@ -476,8 +412,8 @@ export default function LeaderboardView({
                     const { bg, text } = value == null
                       ? getAbsentCellColor(isDark)
                       : heatmapMode === 'qa'
-                        ? getQAHeatmapColor(value, isDark)
-                        : getHeatmapColor(value, isDark)
+                        ? getQAHeatmapColor(value)
+                        : getHeatmapColor(value)
                     const displayValue = value == null
                       ? '—'
                       : heatmapMode === 'qa'
@@ -488,7 +424,7 @@ export default function LeaderboardView({
                     return (
                       <td
                         key={exp.short_id}
-                        className="text-center px-3 py-3 font-mono text-[11px] font-semibold rounded-md transition-all duration-150 cursor-default"
+                        className="text-center px-3 py-3 font-mono text-xs font-semibold rounded-md transition-all duration-150 cursor-default"
                         style={{
                           backgroundColor: bg,
                           color: text,

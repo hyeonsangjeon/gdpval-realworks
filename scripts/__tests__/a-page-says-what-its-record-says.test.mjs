@@ -204,7 +204,7 @@ test('the help texts do not repeat what was wrong', async () => {
     'all experiments run on the same model', // five models
     'bootstrap', // it is 1.96 x standard deviation / square root
     'passed self-QA', // true of two runs only
-    'Error Analysis', // the tab is called Execution Errors
+    'Error Analysis', // the page is called Errors
   ]) assert.ok(!all.includes(wrong), wrong);
 });
 

@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+
+// aggregate-results.mjs
+// The first screen of the dashboard: every full run that was judged, task by task.
+//
+// Reads what the steps before it built from the published grades and reports, and
+// the run records that say why a task has no score. Writes one small file,
+// public/generated/results.json, so the page does not load every grade to draw
+// itself. Nothing here is typed in by hand: averages, gaps and reasons are worked
+// out again from the rows, and the build stops when they do not give the published
+// averages.
+
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { OFFICIAL_GRADE_IDS, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
+import { answerKeyNote } from '../src/lib/scoreBasis.js'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const GENERATED = join(ROOT, 'public', 'generated')
+
+/** The nine sectors of the benchmark, by the names the page has room for. */
+export const SECTORS = {
+  'Finance and Insurance': 'Finance',
+  Government: 'Government',
+  'Health Care and Social Assistance': 'Health care',
+  Information: 'Information',
+  Manufacturing: 'Manufacturing',
+  'Professional, Scientific, and Technical Services': 'Professional services',
+  'Real Estate and Rental and Leasing': 'Real estate',
+  'Retail Trade': 'Retail',
+  'Wholesale Trade': 'Wholesale',
+}
+
+/** An answer to this task holds names of people, so nobody opens the answers to it, and it was never searched for the answer key. */
+const NEVER_SEARCHED = '0818571f'
+
+/** exp035 was solved in one run after several tries. This record of the last one names the reason for each task. */
+const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779030_partial/outcomes.json'
+
+/**
+ * Why a task has no judged score, in the words of the page. `cause` is the word of
+ * the record. A cause that is not listed here stops the build: a new one needs a
+ * sentence, not a guess.
+ */
+export const REASONS = [
+  { id: 'service', name: 'Lost on the service side', causes: { rate_limit: 'too many requests', connection: 'the connection broke', server_503: 'the server was busy', infrastructure: 'a fault of the service', azure_timeout: 'the service was too slow' } },
+  { id: 'filter', name: 'Stopped by the content filter', causes: { content_filter: 'by Azure' } },
+  { id: 'limit', name: 'Hit a limit that we set', causes: { turn_timeout: 'more than 30 minutes', output_limit: 'the output was too long' } },
+  { id: 'grader', name: 'Our grader gave up', causes: { grader_refusal: 'it could not choose the file', not_selected: 'it could not choose the file', grader_other: 'every line of the checklist was left out' } },
+  { id: 'model', name: 'The model left no usable file', causes: { model_other: 'no file', no_deliverable: 'no file', invalid_content: 'invalid content' } },
+  { id: 'run', name: 'The solving run failed', causes: { inference_failed: 'the run failed' } },
+  { id: 'format', name: 'The file type asked for is missing', causes: { format_unmet: 'counts as 0' } },
+]
+const REASON_OF = new Map(REASONS.flatMap(({ id, causes }) => Object.keys(causes).map((cause) => [cause, id])))
+
+const round = (value, digits = 2) => Number(value.toFixed(digits))
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
+const must = (condition, message) => { if (!condition) throw new Error(`results: ${message}`) }
+
+/** The exact score of a row in percent, or null. `avg_score` is snapped near 0 and 100, and `pct_exact` stands beside it there. */
+export const scoreOf = (task) => (task.avg_score === null || task.avg_score === undefined || task.error ? null : task.pct_exact ?? task.avg_score * 100)
+
+/** What became of a task: read by the judge, 0 without the judge, or no score at all. */
+export const stateOf = (task) => (scoreOf(task) === null ? 'none' : task.reached_judge ? 'judged' : 'zero')
+
+/** The word of the exp035 record for how a task ended. */
+export function causeInOutcomes({ reason, message }) {
+  const text = (message ?? '').toLowerCase()
+  if (reason === 'rate_limit' || reason === 'content_filter') return reason
+  if (reason === 'transport_error' || text.includes('transport') || text.includes('error sending request')) return 'connection'
+  if (text.includes('503')) return 'server_503'
+  if (text.includes('max_output_tokens')) return 'output_limit'
+  if (text.includes('invalid content')) return 'invalid_content'
+  return `unknown:${reason}`
+}
+
+/** A small random generator with a fixed start, so that every build gives the same range. */
+function generator(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Where the average would lie in 95 of 100 other draws of as many tasks from these. */
+export function range95(values, { seed = 20261230, draws = 200000 } = {}) {
+  const random = generator(seed)
+  const means = new Float64Array(draws)
+  for (let draw = 0; draw < draws; draw += 1) {
+    let sum = 0
+    for (let n = 0; n < values.length; n += 1) sum += values[Math.floor(random() * values.length)]
+    means[draw] = sum / values.length
+  }
+  means.sort()
+  return [round(means[Math.floor(draws * 0.025)]), round(means[Math.floor(draws * 0.975)])]
+}
+
+/** Two runs on the tasks that have a score in both: how many are higher, the average gap, and how the gaps are spread. */
+export function gap(tasks, one, other, marked) {
+  const both = tasks.filter((task) => task.scores[one] !== null && task.scores[other] !== null)
+  const by = (task) => task.scores[other] - task.scores[one]
+  const clean = both.filter((task) => !marked.has(task.id))
+  const bins = new Map()
+  for (const task of both) {
+    // Steps of ten points around 0. The middle one is "within 5 points", 5 itself included.
+    const size = Math.max(0, Math.ceil((Math.abs(by(task)) - 5) / 10 - 1e-9))
+    const step = by(task) < 0 && size > 0 ? -size : size
+    bins.set(step, (bins.get(step) ?? 0) + 1)
+  }
+  const steps = [...bins.keys()]
+  const spread = []
+  for (let step = Math.min(...steps); step <= Math.max(...steps); step += 1) spread.push({ from: step * 10 - 5, to: step * 10 + 5, tasks: bins.get(step) ?? 0 })
+  return {
+    tasks: both.length,
+    higher: both.filter((task) => by(task) > 1e-9).length,
+    lower: both.filter((task) => by(task) < -1e-9).length,
+    mean: round(mean(both.map(by))),
+    range: range95(both.map(by)),
+    without: { tasks: clean.length, mean: round(mean(clean.map(by))), range: range95(clean.map(by)) },
+    spread,
+  }
+}
+
+/** The file of the page, from the grades of the full runs, the report rows that name sector and job, and the recorded causes. */
+export function buildResults({ grades, jobs, dates, causes, solving }) {
+  const runs = [...grades].sort((a, b) => dates[a.run_short_id].localeCompare(dates[b.run_short_id]))
+  must(runs.length >= 2, 'fewer than two full runs')
+  const rows = runs.map((grade) => new Map(grade.tasks.map((task) => [task.task_id, task])))
+  const ids = [...rows[0].keys()]
+  must(ids.length === OFFICIAL_TASK_COUNT && rows.every((run) => run.size === ids.length && ids.every((id) => run.has(id))), 'the full runs do not hold the same 220 tasks')
+
+  const sectors = Object.values(SECTORS)
+  const tasks = ids.map((id) => {
+    const job = jobs.get(id)
+    must(job && SECTORS[job.sector], `no sector for ${id.slice(0, 8)}`)
+    return {
+      id: id.slice(0, 8),
+      sector: sectors.indexOf(SECTORS[job.sector]),
+      job: job.occupation,
+      scores: rows.map((run) => scoreOf(run.get(id))),
+      states: rows.map((run) => stateOf(run.get(id))),
+      causes: rows.map((run, index) => {
+        const row = run.get(id)
+        if (stateOf(row) === 'judged') return null
+        const cause = ['format_unmet', 'inference_failed', 'not_selected'].includes(row.outcome) ? row.outcome : causes[runs[index].run_short_id]?.get(id) ?? row.outcome
+        must(REASON_OF.has(cause), `${runs[index].run_short_id}, ${id.slice(0, 8)}: no words for the cause "${cause}"`)
+        return cause
+      }),
+    }
+  }).sort((a, b) => a.sector - b.sector || a.job.localeCompare(b.job, 'en') || a.id.localeCompare(b.id, 'en'))
+  must(new Set(tasks.map((task) => task.id)).size === tasks.length, 'two tasks share their first eight characters')
+
+  const marked = runs.map((grade) => new Set(answerKeyNote(grade.experiment_id)?.tasks ?? []))
+  const out = runs.map((grade, index) => {
+    const scores = tasks.map((task) => task.scores[index]).filter((score) => score !== null)
+    const states = tasks.map((task) => task.states[index])
+    const average = round(mean(scores))
+    must(average === grade.summary.avg_score_pct, `${grade.run_short_id}: the rows give ${average}, the grade says ${grade.summary.avg_score_pct}`)
+    const count = (state) => states.filter((one) => one === state).length
+    const reasons = REASONS.map(({ id, causes: words }) => {
+      const found = tasks.map((task) => task.causes[index]).filter((cause) => cause && REASON_OF.get(cause) === id)
+      return { id, tasks: found.length, what: [...new Set(found)].map((cause) => ({ name: words[cause], tasks: found.filter((one) => one === cause).length })).sort((a, b) => b.tasks - a.tasks) }
+    }).filter((reason) => reason.tasks > 0)
+    return {
+      run: grade.run_short_id,
+      grade: grade.id,
+      model: grade.inference_model,
+      judge: grade.judge_model,
+      date: dates[grade.run_short_id],
+      average,
+      counted: scores.length,
+      range: grade.summary.ci_pct,
+      all: round(scores.reduce((sum, score) => sum + score, 0) / tasks.length),
+      judged: count('judged'),
+      zero: count('zero'),
+      none: count('none'),
+      marked: [...marked[index]],
+      ...solving[grade.run_short_id],
+      reasons,
+    }
+  })
+
+  // Side by side only on the tasks that the judge read for every one of the runs.
+  const shared = tasks.filter((task) => task.states.every((state) => state === 'judged'))
+  const averages = (some) => runs.map((_, index) => (some.length ? round(mean(some.map((task) => task.scores[index]))) : null))
+  const [one, other] = [runs.length - 2, runs.length - 1]
+  return {
+    schema: 'results-v1',
+    sectors,
+    reasons: REASONS.map(({ id, name }) => ({ id, name })),
+    runs: out,
+    shared: {
+      tasks: shared.length,
+      averages: averages(shared),
+      sectors: sectors.map((_, sector) => { const some = shared.filter((task) => task.sector === sector); return { sector, tasks: some.length, averages: averages(some) } }),
+    },
+    pair: { runs: [one, other], ...gap(tasks, one, other, new Set([...marked[one], ...marked[other]])), marked: [...marked[one], ...marked[other]], neverSearched: [NEVER_SEARCHED] },
+    // One line for each task: id, sector, job, then a score and a state for each run.
+    tasks: tasks.map((task) => [task.id, task.sector, task.job, task.scores.map((score) => (score === null ? null : round(score))), task.states.map((state) => state[0]).join('')]),
+  }
+}
+
+const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
+
+export async function readSources(root = ROOT) {
+  const generated = join(root, 'public', 'generated')
+  const [index, reports] = await Promise.all([json(join(generated, 'grades-index.json')), json(join(generated, 'reports-index.json'))])
+  const grades = [...OFFICIAL_GRADE_IDS].map((id) => { const row = index.find((grade) => grade.id === id); must(row, `no grade ${id.slice(0, 40)}`); return row })
+  const metas = Object.fromEntries(grades.map(({ run_short_id: run }) => { const meta = reports.reports.find((report) => report.short_id === run)?.meta; must(meta?.date, `no date for ${run}`); return [run, meta] }))
+  const dates = Object.fromEntries(Object.entries(metas).map(([run, { date }]) => [run, date]))
+  // How it was solved: with which tool, and how many tasks were solved a second time after a fault that was not the model's.
+  const solving = Object.fromEntries(Object.entries(metas).map(([run, meta]) => [run, { mode: meta.execution_mode, again: meta.composition?.retry_replaces?.length ?? 0 }]))
+  const outcomes = await json(join(root, EXP035_OUTCOMES))
+  const jobs = new Map(outcomes.map((row) => [row.task_id, { sector: row.sector, occupation: row.occupation }]))
+  const causes = { exp035: new Map(outcomes.map((row) => [row.task_id, causeInOutcomes(row)])) }
+  // A composed run has a record of its own that names the cause of every task without a score.
+  for (const { run_short_id: run, composite } of grades) {
+    if (!composite) continue
+    const { tasks } = await json(join(root, composite.readout.replace(/\.md$/, ''), 'with_retry.json'))
+    causes[run] = new Map(tasks.map((task) => [task.task_id, task.cause]))
+  }
+  return { grades, jobs, dates, causes, solving }
+}
+
+async function main() {
+  const results = buildResults(await readSources())
+  const path = join(GENERATED, 'results.json')
+  await mkdir(dirname(path), { recursive: true })
+  const text = `${JSON.stringify(results)}\n`
+  await writeFile(path, text)
+  console.log(`✅ results.json: ${results.runs.map(({ run, average, counted }) => `${run} ${average} over ${counted}`).join(', ')} (${Math.round(text.length / 1024)} KB)`)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

@@ -1,0 +1,56 @@
+import { useCallback } from 'react'
+import Plot from '../charts/Plot'
+import type { Drawing } from '../charts/view'
+import ResultCard, { Chip } from './ResultCard'
+import { Lost } from './ScoreDots'
+import { plural, type Results, type Run } from './readResults'
+import { modelColour } from '../../lib/modelColour'
+
+/** All 220 tasks of every full run: a row for each sector, the best scores first. */
+export default function TaskSquares({ results }: { results: Results }) {
+  const { runs, sectors, tasks } = results
+  const over = (index: number, from: number, to: number) => tasks.filter(({ scores, states }) => { const score = scores[index]; return states[index] === 'judged' && score !== null && score >= from && score < to }).length
+  return (
+    <ResultCard
+      title={`All ${tasks.length} tasks, one square each`}
+      lead="One row for each sector, the best scores first. The fuller the colour, the higher the score. Hollow squares have no judged score."
+      table={{ head: ['Score', ...runs.map(({ model }) => model)], rows: [['90 to 100', 90, 101], ['80 to 90', 80, 90], ['70 to 80', 70, 80], ['50 to 70', 50, 70], ['below 50', 0, 50]].map(([name, from, to]) => [name, ...runs.map((_, index) => over(index, Number(from), Number(to)))]).concat([['No judged score', ...runs.map((run) => run.zero + run.none)]]) }}
+    >
+      <div className="grid gap-x-7 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
+        {runs.map((run, index) => <Grid key={run.run} run={run} index={index} sectors={sectors} tasks={tasks} />)}
+      </div>
+    </ResultCard>
+  )
+}
+
+function Grid({ run, index, sectors, tasks }: { run: Run; index: number; sectors: string[]; tasks: Results['tasks'] }) {
+  const layout = useCallback((width: number): Drawing => {
+    const rows = sectors.map((sector) => tasks.filter((task) => task.sector === sector).sort((a, b) => rank(b, index) - rank(a, index)))
+    const step = Math.min(14, width / Math.max(...rows.map((row) => row.length)))
+    const size = step - Math.max(1.2, step * 0.14)
+    const marks = rows.flatMap((row, line) => row.map((task, at) => {
+      const [score, state] = [task.scores[index], task.states[index]]
+      return {
+        x: at * step, y: line * step, w: size, h: size, row: line, state, score,
+        value: state === 'judged' ? (score as number).toFixed(1) : state === 'zero' ? 'Not read, counts as 0' : 'No score',
+        name: `${task.job}, ${task.sector} (${task.id})`, id: task.id,
+      }
+    }))
+    return {
+      height: rows.length * step,
+      marks,
+      draw: () => marks.map(({ id, x, y, state, score }) => (state === 'judged'
+        ? <rect key={id} data-square="judged" x={x} y={y} width={size} height={size} rx={1} fill={modelColour(run.model)} fillOpacity={0.14 + 0.86 * ((score as number) / 100) ** 2.2} />
+        : <g key={id} data-square={state}><Lost x={x} y={y} size={size} zero={state === 'zero'} /></g>)),
+    }
+  }, [run.model, index, sectors, tasks])
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-dash-heading"><Chip colour={modelColour(run.model)} />{run.model}</p>
+      <Plot layout={layout} alt={`${run.model}: ${plural(run.judged, 'task')} with a judged score and ${run.zero + run.none} without, in ${sectors.length} sectors.`} keys={`The tasks of ${run.model}. Left and right go from task to task, up and down from sector to sector.`} />
+    </div>
+  )
+}
+
+/** Judged tasks by score, then those that count as 0, then those without any score. */
+const rank = (task: Results['tasks'][number], index: number) => (task.states[index] === 'judged' ? 2 + (task.scores[index] as number) : task.states[index] === 'zero' ? 1 : 0)

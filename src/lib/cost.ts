@@ -718,14 +718,14 @@ export function costCellClass(cell: CostCell): string {
     case 'recorded':
       return 'text-dash-text'
     case 'floor':
-      return 'text-amber-400'
+      return 'text-dash-warn'
     case 'unpriced':
-      return 'text-amber-400/70'
+      return 'text-dash-warn'
     // Deliberately not the plain text colour `recorded` gets. The figure is
     // real arithmetic but nobody's settlement, and it reads next to amounts
     // that are.
     case 'derived':
-      return 'text-sky-400'
+      return 'text-dash-accent'
     default:
       return 'text-dash-text-faint'
   }

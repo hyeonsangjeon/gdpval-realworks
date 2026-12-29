@@ -95,7 +95,7 @@ npm run dev
 
 <p align="center">
   <a href="https://hyeonsangjeon.github.io/gdpval-realworks/">
-    <img src="docs/images/dashboard-leaderboard.png" alt="실험 순위, KPI 카드, 섹터 히트맵이 표시된 GDPVal RealWorks 대시보드" width="840" />
+    <img src="docs/images/dashboard-results.png" alt="GDPVal RealWorks 대시보드 첫 화면: 같은 220문제를 푼 모델 네 개의 문제별 채점 점수를 점으로 그린 차트" width="840" />
   </a>
 </p>
 <p align="center"><em>실험 비교, 실패 분석, 외부 채점, Field Notes를 연결한 실행 근거.</em></p>

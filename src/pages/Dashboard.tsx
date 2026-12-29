@@ -1,18 +1,15 @@
-import { useState, useMemo, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Github, BarChart3, TrendingUp, AlertTriangle, Award, Sun, Moon, HelpCircle, BookOpen } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Moon, Sun } from 'lucide-react'
 import LeaderboardView from '../components/dashboard/LeaderboardView'
+import RunNumbers from '../components/dashboard/RunNumbers'
 import TrendView from '../components/dashboard/TrendView'
 import ErrorAnalysisView from '../components/dashboard/ErrorAnalysisView'
 import GradingAnalysisView from '../components/dashboard/GradingAnalysisView'
-import InfoTooltip from '../components/common/InfoTooltip'
+import ResultsView from '../components/results/ResultsView'
 import AboutModal from '../components/common/AboutModal'
 import { useReports } from '../hooks/useReports'
 import { useTheme } from '../contexts/ThemeContext'
-import { tooltipTexts } from '../data/tooltipTexts'
-import { onboarding } from '../utils/onboarding'
-import { substituteTaskTotal } from '../lib/textFormat'
 import { OFFICIAL_TASK_COUNT } from '../lib/officialFilter'
 import { resolveBuildProvenance } from '../lib/buildProvenance'
 import { fmtUtcTimestamp } from '../lib/format'
@@ -20,13 +17,15 @@ import {
   getDashboardDisplayData,
 } from '../lib/officialExperimentScope.js'
 
-type TabKey = 'leaderboard' | 'trend' | 'errors' | 'grading'
+type TabKey = 'results' | 'runs' | 'trends' | 'errors' | 'grading'
 
-const TABS: { id: TabKey; label: string; icon: React.ReactNode; color: string }[] = [
-  { id: 'leaderboard', label: 'Leaderboard', icon: <BarChart3 className="w-4 h-4" />, color: '#10b981' },
-  { id: 'trend', label: 'Trends', icon: <TrendingUp className="w-4 h-4" />, color: '#3b82f6' },
-  { id: 'errors', label: 'Execution Errors', icon: <AlertTriangle className="w-4 h-4" />, color: '#ef4444' },
-  { id: 'grading', label: 'Grading Analysis', icon: <Award className="w-4 h-4" />, color: '#f59e0b' },
+/** Every tab has an address: `/` is the results, `/?tab=runs` the list of runs. */
+const TABS: { id: TabKey; label: string }[] = [
+  { id: 'results', label: 'Results' },
+  { id: 'runs', label: 'Runs' },
+  { id: 'trends', label: 'Trends' },
+  { id: 'errors', label: 'Errors' },
+  { id: 'grading', label: 'Grading' },
 ]
 
 const BUILD_PROVENANCE = resolveBuildProvenance({
@@ -35,33 +34,26 @@ const BUILD_PROVENANCE = resolveBuildProvenance({
   repository: import.meta.env.VITE_BUILD_REPOSITORY,
 })
 
+// Parse "138m 37s" → seconds for sorting
+const parseDuration = (d: string) => {
+  const m = d.match(/(\d+)m/)
+  const s = d.match(/(\d+)s/)
+  return (m ? parseInt(m[1]) * 60 : 0) + (s ? parseInt(s[1]) : 0)
+}
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   // `?debug=1` reveals demo/smoke/subset entries hidden in the default view.
   // Display toggle only (not access control) — these reports are not sensitive.
   const debug = searchParams.get('debug') === '1'
+  const tab = TABS.find(({ id }) => id === searchParams.get('tab'))?.id ?? 'results'
   const { reports, experiments, sectorMatrix, generated, loading, error } = useReports()
   const { isDark, toggle: toggleTheme } = useTheme()
-  const [activeTab, setActiveTab] = useState<TabKey>('leaderboard')
   const [aboutOpen, setAboutOpen] = useState(false)
 
-  // Auto-open AboutModal on first visit
-  useEffect(() => {
-    if (!onboarding.isAboutSeen()) {
-      setAboutOpen(true)
-    }
-  }, [])
-
-  // Parse "138m 37s" → seconds for sorting
-  const parseDuration = (d: string) => {
-    const m = d.match(/(\d+)m/)
-    const s = d.match(/(\d+)s/)
-    return (m ? parseInt(m[1]) * 60 : 0) + (s ? parseInt(s[1]) : 0)
-  }
-
   // Scope experiments and report narratives/errors together, then sort.
-  const displayData = useMemo(() => {
+  const { experiments: displayExperiments, reports: displayReports } = useMemo(() => {
     const scoped = getDashboardDisplayData(
       experiments,
       reports,
@@ -74,254 +66,65 @@ export default function Dashboard() {
     })
     return scoped
   }, [experiments, reports, debug])
-  const displayExperiments = displayData.experiments
-  const displayReports = displayData.reports
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-dash-page flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin mb-4" />
-          <p className="text-dash-text-secondary">Loading experiments...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen bg-dash-page flex items-center justify-center">
-        <div className="text-center text-red-400">
-          <p className="font-semibold mb-2">Error loading reports</p>
-          <p className="text-sm text-red-300">{error}</p>
-        </div>
-      </div>
-    )
-  }
-
-  // Calculate KPIs
-  const bestRate = displayExperiments.length > 0 ? Math.max(...displayExperiments.map((e) => e.success_rate_pct)) : 0
-  // "Best" over the runs that measured a score. A run whose tasks all errored
-  // carries null, and `Math.max` reads a null as 0 — harmless for the maximum
-  // itself, but it means a board with nothing but unmeasured runs would announce
-  // a best score of 0.00 rather than admitting it has none. When at least one
-  // run measured something this is the same maximum it always was.
-  const measuredQaScores = displayExperiments
-    .map((e) => e.avg_qa_score)
-    .filter((v): v is number => v != null)
-  const bestQA = measuredQaScores.length > 0 ? Math.max(...measuredQaScores) : null
   // Keep global benchmark copy stable even when debug mode reveals subsets.
   const totalTasks = OFFICIAL_TASK_COUNT
 
-  const handleSelectExperiment = (shortId: string) => {
-    navigate(`/experiments/${shortId}`)
+  const address = (id: TabKey) => {
+    const search = new URLSearchParams()
+    if (id !== 'results') search.set('tab', id)
+    if (debug) search.set('debug', '1')
+    const text = search.toString()
+    return { pathname: '/', search: text && `?${text}` }
   }
 
   return (
-    <motion.div
-      className="min-h-screen bg-dash-page"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-    >
-      {/* Header */}
-      <motion.header
-        className="border-b border-dash-border bg-dash-card/80 backdrop-blur-sm sticky top-0 z-40"
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.3 }}
-      >
-        <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-3 md:py-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 md:gap-4 min-w-0">
-            <h1 className="text-base md:text-2xl font-bold text-dash-heading truncate">GDPVal RealWorks</h1>
-          </div>
-          <div className="flex items-center gap-1.5 md:gap-3 flex-shrink-0">
-            <button
-              onClick={() => navigate('/notes')}
-              className="inline-flex items-center justify-center md:justify-start gap-1.5 w-8 h-8 md:w-auto md:h-9 md:px-3 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-              title="RealWorks Field Notes"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span className="text-xs hidden lg:inline">Notes</span>
+    <div className="flex min-h-screen flex-col bg-dash-page">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
+      <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-7 px-4 md:flex-nowrap md:px-6">
+          <h1 className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">GDPVal RealWorks</h1>
+          <nav aria-label="Pages" className="scrollbar-hide order-last -mx-4 flex w-[calc(100%+2rem)] gap-x-5 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:gap-x-6 md:px-0">
+            {TABS.map(({ id, label }) => <TabLink key={id} to={address(id)} current={id === tab}>{label}</TabLink>)}
+            <TabLink to={{ pathname: '/notes' }}>Notes</TabLink>
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-dash-text-secondary">
+            <button type="button" onClick={() => setAboutOpen(true)} className="rounded-md px-2 py-2 underline-offset-4 hover:text-dash-heading hover:underline"><span className="hidden sm:inline">How to read this</span><span className="sm:hidden">Help</span></button>
+            <a href="https://github.com/hyeonsangjeon/gdpval-realworks" target="_blank" rel="noopener noreferrer" className="rounded-md px-2 py-2 underline-offset-4 hover:text-dash-heading hover:underline">GitHub</a>
+            <button type="button" onClick={toggleTheme} aria-label={isDark ? 'Use the light theme' : 'Use the dark theme'} title={isDark ? 'Light theme' : 'Dark theme'} className="rounded-md p-2 hover:bg-dash-surface hover:text-dash-heading">
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            {/* About / Help */}
-            <button
-              onClick={() => setAboutOpen(true)}
-              className="inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-all hover:scale-105"
-              title="About this dashboard"
-            >
-              <HelpCircle className="w-4 h-4" />
-            </button>
-            {/* Theme Toggle */}
-            <button
-              onClick={toggleTheme}
-              className="inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-all hover:scale-105"
-              title={isDark ? 'Light mode' : 'Dark mode'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <a
-              href="https://github.com/hyeonsangjeon/gdpval-realworks"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 md:gap-2 px-2 md:px-3 py-1.5 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-colors"
-            >
-              <Github className="w-4 h-4" />
-              <span className="text-xs hidden sm:inline">GitHub</span>
-            </a>
           </div>
         </div>
-      </motion.header>
+      </header>
 
-      {/* Main Content */}
-      <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 md:py-8">
-        {/* Hero KPIs */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 mb-6 md:mb-8"
-        >
-          {[
-            {
-              label: 'Best own score',
-              value: bestQA == null ? '—' : bestQA.toFixed(2),
-              unit: 'out of 10',
-              tooltip: tooltipTexts.kpi.bestQaScore,
-              valueColor: 'text-amber-400',
-              accentColor: '#f59e0b',
-              tooltipDir: 'right' as const,
-            },
-            {
-              label: 'Most tasks finished',
-              value: `${bestRate.toFixed(1)}%`,
-              unit: `of ${totalTasks} tasks`,
-              tooltip: tooltipTexts.kpi.bestSuccessRate,
-              valueColor: 'text-emerald-400',
-              accentColor: '#10b981',
-              tooltipDir: 'right' as const,
-            },
-            {
-              label: 'Experiments',
-              value: displayExperiments.length,
-              unit: 'total',
-              tooltip: substituteTaskTotal(tooltipTexts.kpi.experiments, totalTasks),
-              valueColor: 'text-dash-heading',
-              accentColor: '#3b82f6',
-              tooltipDir: 'right' as const,
-            },
-            {
-              label: 'Tasks Evaluated',
-              value: displayExperiments.length > 0 ? totalTasks : 0,
-              unit: 'in a full run',
-              tooltip: tooltipTexts.kpi.tasksEvaluated,
-              valueColor: 'text-dash-heading',
-              accentColor: '#8b5cf6',
-              tooltipDir: 'left' as const,
-            },
-          ].map((kpi, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -2 }}
-              transition={{ delay: idx * 0.05, type: 'spring', stiffness: 400, damping: 25 }}
-              className="relative rounded-xl bg-dash-card border border-dash-border p-3 md:p-5 transition-shadow duration-200"
-              style={{
-                boxShadow: isDark
-                  ? '0 1px 3px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.04)'
-                  : '0 1px 3px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04)',
-              }}
-            >
-              {/* Accent bar */}
-              <div
-                className="absolute right-0 top-0 bottom-0 w-1 rounded-r-xl"
-                style={{ backgroundColor: kpi.accentColor, opacity: 0.6 }}
-              />
-              <p className="text-[10px] md:text-xs font-semibold text-dash-text-muted uppercase tracking-wider mb-1 md:mb-2 flex items-center gap-1">
-                {kpi.label}
-                <InfoTooltip content={kpi.tooltip} position={kpi.tooltipDir} />
-              </p>
-              <p className={`text-lg md:text-2xl font-semibold font-mono mb-1 ${kpi.valueColor}`}>
-                {typeof kpi.value === 'number' ? kpi.value : kpi.value}
-              </p>
-              <p className="text-xs text-dash-text-faint">{kpi.unit}</p>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Tabs */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.2 }}
-          className="mb-6"
-        >
-          <div className="flex gap-1.5 md:gap-2 border-b border-dash-border pb-0 overflow-x-auto scrollbar-hide -mx-3 px-3 md:mx-0 md:px-0">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative inline-flex items-center gap-1.5 md:gap-2 px-2.5 md:px-4 py-2 md:py-2.5 rounded-t-lg transition-all whitespace-nowrap flex-shrink-0 ${
-                  activeTab === tab.id
-                    ? 'text-dash-heading bg-dash-card/50'
-                    : 'text-dash-text-muted hover:text-dash-text hover:bg-dash-card/20'
-                }`}
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                  style={{
-                    backgroundColor: tab.color,
-                    opacity: activeTab === tab.id ? 1 : 0.4,
-                  }}
-                />
-                {tab.icon}
-                <span className="text-xs md:text-sm font-medium">{tab.label}</span>
-                {activeTab === tab.id && (
-                  <motion.div
-                    layoutId="tab-accent"
-                    className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full"
-                    style={{ backgroundColor: tab.color }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
-              </button>
-            ))}
+      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
+        {tab === 'results' ? <ResultsView /> : error ? (
+          <div role="alert" className="py-20 text-center">
+            <p className="font-semibold text-dash-heading">Error loading reports</p>
+            <p className="mt-2 text-sm text-dash-text-secondary">{error}</p>
           </div>
-        </motion.div>
+        ) : loading ? (
+          <div role="status" className="py-20 text-center">
+            <div aria-hidden="true" className="mb-4 inline-block h-8 w-8 animate-spin rounded-full border-2 border-dash-text-faint border-t-dash-heading" />
+            <p className="text-dash-text-secondary">Loading experiments...</p>
+          </div>
+        ) : tab === 'runs' ? (
+          <>
+            <RunNumbers experiments={displayExperiments} totalTasks={totalTasks} />
+            <LeaderboardView
+              experiments={displayExperiments}
+              sectorMatrix={sectorMatrix}
+              onSelectExperiment={(shortId) => navigate(`/experiments/${shortId}`)}
+              totalTasks={totalTasks}
+            />
+          </>
+        ) : tab === 'trends' ? <TrendView experiments={displayExperiments} />
+          : tab === 'errors' ? <ErrorAnalysisView experiments={displayExperiments} reports={displayReports} />
+            : <GradingAnalysisView debug={debug} />}
+      </main>
 
-        {/* Tab Content — sunken wrapper for depth */}
-        <div
-          className="rounded-xl p-3 md:p-4 -mt-1"
-          style={{
-            background: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.02)',
-            boxShadow: isDark
-              ? 'inset 0 2px 6px rgba(0,0,0,0.25)'
-              : 'inset 0 1px 4px rgba(0,0,0,0.06)',
-          }}
-        >
-          {activeTab === 'leaderboard' && (
-              <LeaderboardView
-                experiments={displayExperiments}
-                sectorMatrix={sectorMatrix}
-                onSelectExperiment={handleSelectExperiment}
-                totalTasks={totalTasks}
-              />
-            )}
-            {activeTab === 'trend' && <TrendView experiments={displayExperiments} />}
-            {activeTab === 'errors' && <ErrorAnalysisView experiments={displayExperiments} reports={displayReports} />}
-            {activeTab === 'grading' && <GradingAnalysisView debug={debug} />}
-        </div>
-      </div>
-
-      {/* Footer */}
-      <motion.footer
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="border-t border-dash-border bg-dash-card/50 mt-16"
-      >
-        <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 md:py-6 flex flex-col md:flex-row items-center justify-between gap-1 text-xs text-dash-text-faint">
+      <footer className="mt-10 border-t border-dash-border bg-dash-card">
+        <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-1 px-4 py-5 text-xs text-dash-text-muted md:flex-row md:px-6">
           {generated ? (
             <p aria-label="Dashboard data generation time">
               Data generated {fmtUtcTimestamp(generated)}
@@ -333,7 +136,7 @@ export default function Dashboard() {
               aria-label={BUILD_PROVENANCE.accessibleLabel}
               title={BUILD_PROVENANCE.accessibleLabel}
               data-build-provenance="published"
-              className="max-w-full rounded-sm text-center font-mono text-[11px] text-dash-text-secondary hover:text-dash-heading transition-colors"
+              className="max-w-full rounded-sm text-center font-mono text-xs text-dash-text-secondary hover:text-dash-heading transition-colors"
             >
               {BUILD_PROVENANCE.displayLabel}
             </a>
@@ -341,16 +144,27 @@ export default function Dashboard() {
             <span
               aria-label={BUILD_PROVENANCE.accessibleLabel}
               data-build-provenance="local"
-              className="max-w-full text-center font-mono text-[11px] text-dash-text-secondary"
+              className="max-w-full text-center font-mono text-xs text-dash-text-secondary"
             >
               {BUILD_PROVENANCE.displayLabel}
             </span>
           )}
         </div>
-      </motion.footer>
+      </footer>
 
-      {/* About Modal */}
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} totalTasks={totalTasks} />
-    </motion.div>
+    </div>
+  )
+}
+
+function TabLink({ to, current = false, children }: { to: { pathname: string; search?: string }; current?: boolean; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      aria-current={current ? 'page' : undefined}
+      className={`whitespace-nowrap border-b-[3px] pb-2 pt-1 text-[15px] md:pb-[15px] md:pt-[18px] ${current ? 'border-dash-accent font-semibold text-dash-accent' : 'border-transparent text-dash-text-secondary hover:text-dash-heading'}`}
+    >
+      {children}
+    </Link>
   )
 }

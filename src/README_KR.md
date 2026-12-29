@@ -27,10 +27,16 @@
 
 ## 기능 목록
 
-### 리더보드 + 섹터 히트맵
+### 결과
 
 <p align="center">
-  <img src="../docs/images/dashboard-leaderboard.png" alt="리더보드 — KPI 카드, 실험 랭킹 테이블, 섹터 히트맵" width="640" />
+  <img src="../docs/images/dashboard-results.png" alt="결과 — 220문제를 모두 푼 실험별 카드와, 채점한 문제를 하나씩 점으로 그린 차트" width="640" />
+</p>
+
+### 실험 목록
+
+<p align="center">
+  <img src="../docs/images/dashboard-leaderboard.png" alt="실험 목록 — 숫자 네 개와 최신순 실험 표" width="640" />
 </p>
 
 ### 실험 상세
@@ -51,13 +57,14 @@
 
 | 기능 | 탭 / 페이지 | 설명 |
 |------|-----------|------|
-| **KPI 카드** | 메인 | 최고 성공률, 실험 수, 태스크 수, 최고 QA 점수 |
-| **리더보드** | Leaderboard | 실험 랭킹 — 전략, 모델, 진행률, 성공률, Δ best, QA 점수 |
-| **섹터 히트맵** | Leaderboard | 9개 섹터 × N개 실험 성공률 매트릭스 (색상 코딩) |
-| **트렌드 차트** | Trends | 실험 간 성공률 / QA 점수 / 지연시간 추이 |
-| **실행 에러** | Execution Errors | 예외 유형 분포 차트, 복구 퍼널, AI 기반 실패 인사이트 내러티브 |
-| **채점 분석** | Grading Analysis | 외부 평가 점수 (OpenAI Evals 연동) |
-| **실험 상세** | /experiment/:id | 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
+| **결과** | `/` | 220문제 전체를 푼 실험의 채점 점수: 날짜순 모델 카드, 문제마다 점 하나, 같은 문제로 비교한 두 모델, 섹터 지도, 220문제 격자, 차이가 큰 문제, 점수가 없는 문제 |
+| **숫자 네 개** | Runs (`/?tab=runs`) | 가장 많이 끝낸 태스크 비율, 실험 수, 전체 실험의 태스크 수, 모델이 스스로 매긴 최고 점수 |
+| **실험 표** | Runs | 최신순 실험 — 전략, 모델, 진행률, 성공률, Δ best, QA 점수 |
+| **섹터 히트맵** | Runs | 9개 섹터 × N개 실험, 끝낸 태스크 비율을 초록색 농도로 표시 |
+| **트렌드 차트** | Trends (`/?tab=trends`) | 실험 간 성공률 / QA 점수 / 지연시간 추이 |
+| **실행 에러** | Errors (`/?tab=errors`) | 예외 유형 분포 차트, 모든 라운드의 재시도 태스크, AI 기반 실패 인사이트 내러티브 |
+| **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
+| **실험 상세** | /experiments/:id | 채점한 실험은 채점 평균이 맨 위, 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
 | **프롬프트 아키텍처** | /experiment/:id | System → User Prompt → QA → Config 아코디언 뷰어 |
 | **RealWorks Field Notes** | /notes | 반응형 SVG/비디오 히어로, 근거·주의가 포함된 차트, 질문 트랙, 타임라인, 작업 해부. 한국어(`?lang=ko`)와 영어(`?lang=en`) |
 | **다크/라이트 테마** | 전역 | 헤더에서 토글 |
@@ -81,12 +88,14 @@ React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · 
 ```
 src/
 ├── pages/
-│   ├── Dashboard.tsx              # 메인 대시보드 (탭 라우팅)
+│   ├── Dashboard.tsx              # 메인 대시보드 (탭마다 주소가 있음)
 │   ├── ExperimentDetail.tsx       # 실험 상세 페이지
 │   └── GradeDetail.tsx            # 외부 채점 상세
 ├── components/
+│   ├── results/                   # 첫 화면: 전체 실험의 채점 점수
+│   ├── charts/                    # 차트 도구 (노트와 함께 사용)
 │   ├── dashboard/
-│   │   ├── LeaderboardView.tsx    # 리더보드 + 섹터 히트맵
+│   │   ├── LeaderboardView.tsx    # 실험 표 + 섹터 히트맵
 │   │   ├── TrendView.tsx          # 트렌드 차트
 │   │   ├── ErrorAnalysisView.tsx  # 에러 분석
 │   │   ├── GradingAnalysisView.tsx# 채점 결과
@@ -96,6 +105,7 @@ src/
 │   ├── Header.tsx                 # 글로벌 헤더
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
+│   ├── useResults.ts              # results.json 패치
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)

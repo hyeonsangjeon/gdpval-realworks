@@ -29,26 +29,26 @@ interface ReasonStyle {
 const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
   content_zero: {
     icon: Gavel,
-    accent: 'text-red-500',
-    bar: 'bg-red-500',
+    accent: 'text-dash-bad',
+    bar: 'bg-dash-bad',
     blurb: 'A judge read the deliverable and awarded no credit. This one is a verdict on the work.',
   },
   format_unmet: {
     icon: FileWarning,
-    accent: 'text-amber-500',
-    bar: 'bg-amber-500',
+    accent: 'text-dash-warn',
+    bar: 'bg-dash-warn',
     blurb: 'Real files were produced, but none in the format our grader took from the task or its checklist, so there was no primary deliverable to grade.',
   },
   inference_failed: {
     icon: PackageX,
-    accent: 'text-orange-500',
-    bar: 'bg-orange-500',
+    accent: 'text-dash-warn',
+    bar: 'bg-dash-warn',
     blurb: 'Inference never produced a file. Only the failed_to_generate placeholder reached grading.',
   },
   no_deliverable: {
     icon: Ban,
-    accent: 'text-orange-400',
-    bar: 'bg-orange-400',
+    accent: 'text-dash-warn',
+    bar: 'bg-dash-warn',
     blurb: 'The run left no file of its own for these tasks. That can have many causes, such as a time limit or a broken connection to the service. The page of the run has the reasons it recorded.',
   },
   unclassified: {
@@ -59,14 +59,14 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
   },
   not_selected: {
     icon: ShieldQuestion,
-    accent: 'text-violet-400',
-    bar: 'bg-violet-400',
+    accent: 'text-dash-accent',
+    bar: 'bg-dash-accent',
     blurb: 'Valid candidates existed, but the selector would not pick a primary one without guessing, so it declined rather than grade an arbitrary file.',
   },
   grading_error: {
     icon: HelpCircle,
-    accent: 'text-orange-500',
-    bar: 'bg-orange-500',
+    accent: 'text-dash-warn',
+    bar: 'bg-dash-warn',
     blurb: 'Grading raised an error before a verdict was reached.',
   },
   // Never reaches this breakdown -- an absent score is not a zero, so it is not
@@ -75,8 +75,8 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
   // that does render it says something true.
   score_not_recorded: {
     icon: HelpCircle,
-    accent: 'text-slate-400',
-    bar: 'bg-slate-400',
+    accent: 'text-dash-text-muted',
+    bar: 'bg-dash-text-muted',
     blurb: 'This task carries no score at all, so nothing here says whether it was graded.',
   },
   scored: { icon: Gavel, accent: '', bar: '', blurb: '' },

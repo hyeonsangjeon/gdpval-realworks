@@ -30,7 +30,7 @@ function Pill({ label, value, alert, tooltip }: PillProps) {
       className={
         'inline-flex items-center gap-1.5 px-2 py-1 rounded-md border ' +
         (alert
-          ? 'border-red-500/50 bg-red-500/10 text-red-400'
+          ? 'border-dash-bad/30 bg-dash-bad/10 text-dash-bad'
           : 'border-border/50 bg-background/30 text-foreground')
       }
       title={tooltip}
@@ -85,8 +85,8 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
       <Card className="bg-card/30 backdrop-blur border-border">
         <CardContent className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2">
-            {err.alert && <AlertTriangle className="h-3.5 w-3.5 text-red-400" />}
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {err.alert && <AlertTriangle className="h-3.5 w-3.5 text-dash-bad" />}
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Run Health
             </span>
             <InfoTooltip content={tooltipTexts.health.row} />

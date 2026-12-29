@@ -85,11 +85,11 @@ function IndustryBreakdown({ breakdown }: IndustryBreakdownProps) {
           {/* Legend */}
           <div className="mt-4 flex items-center justify-center gap-6 text-sm">
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-sm bg-green-500" />
+              <div className="w-3 h-3 rounded-sm bg-dash-good" />
               <span className="text-muted-foreground">Positive Δ</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-sm bg-red-500" />
+              <div className="w-3 h-3 rounded-sm bg-dash-bad" />
               <span className="text-muted-foreground">Negative Δ</span>
             </div>
           </div>

@@ -18,6 +18,9 @@ export default {
     },
     extend: {
       fontFamily: {
+        sans: ['"IBM Plex Sans Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        serif: ['"Source Serif 4 Variable"', 'Georgia', 'serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'Menlo', 'monospace'],
         'journal-sans': ['"Noto Sans KR"', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'],
         'journal-serif': ['"Gowun Batang"', '"AppleMyungjo"', '"Nanum Myeongjo"', 'Batang', 'serif'],
       },
@@ -71,6 +74,10 @@ export default {
           "text-secondary": "hsl(var(--dash-text-secondary))",
           "text-muted": "hsl(var(--dash-text-muted))",
           "text-faint": "hsl(var(--dash-text-faint))",
+          accent: "hsl(var(--dash-accent))",
+          good: "hsl(var(--dash-good))",
+          warn: "hsl(var(--dash-warn))",
+          bad: "hsl(var(--dash-bad))",
         },
       },
       borderRadius: {

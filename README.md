@@ -126,7 +126,7 @@ establish a C-over-B benefit. No further paid execution is authorized.
 
 <p align="center">
   <a href="https://hyeonsangjeon.github.io/gdpval-realworks/">
-    <img src="docs/images/dashboard-leaderboard.png" alt="GDPVal RealWorks dashboard with experiment rankings, KPI cards, and a sector heatmap" width="840" />
+    <img src="docs/images/dashboard-results.png" alt="First page of the GDPVal RealWorks dashboard: the judged score of every task as a dot, for four models on the same 220 tasks" width="840" />
   </a>
 </p>
 <p align="center"><em>Live evidence: experiment comparisons, failure analysis, external grades, and field notes.</em></p>
@@ -258,10 +258,10 @@ static React application backed by generated repository data.
 
 | View | What you can inspect |
 |---|---|
-| Leaderboard and trends | Experiment-level completion, latency, and external grade comparisons |
-| Sector heatmap | Performance variation across 9 sectors |
+| Results (first page) | The judged scores of the runs over all 220 tasks: every task as a dot, two models on the same tasks, 9 sectors, and the tasks without a score |
+| Runs and trends | How many tasks each run finished, by sector and over time |
 | Experiment detail | All 220 task states, files, prompts, retries, and errors |
-| Grading analysis | Evidence-linked rubric results and judge metadata |
+| Grading | Evidence-linked rubric results and judge metadata |
 | [RealWorks Field Notes](https://hyeonsangjeon.github.io/gdpval-realworks/notes) | Chronological engineering decisions with explicit evidence caveats |
 
 Dashboard implementation details are in [`src/README.md`](src/README.md).

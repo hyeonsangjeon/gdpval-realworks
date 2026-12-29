@@ -431,12 +431,12 @@ async function composedEntry(browser, base) {
     grades.list = [composite, ...partCards, ...exp036Cards]
     const titles = async (url) => {
       await page.goto(url)
-      await page.getByRole('button', { name: /Grading Analysis/ }).first().click()
+      await page.getByRole('link', { name: 'Grading', exact: true }).click()
       await page.locator('h4', { hasText: composite.label }).first().waitFor()
       return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
     }
     const shown = await titles(`${base}/`)
-    await assertNoHangul(page, '/ Grading Analysis tab')
+    await assertNoHangul(page, '/?tab=grading')
     assert.ok(shown.includes(composite.label), 'the composed card is not on the grading tab')
     assert.ok(shown.includes('exp036_sol_fixed5'), 'the exp036 pilot card left the grading tab')
     for (const card of partCards) {
@@ -453,20 +453,20 @@ async function composedEntry(browser, base) {
       assert.ok(debugShown.includes(card.experiment_id), `${card.experiment_id} is missing under ?debug=1`)
     }
 
-    // 5. The Trends and Execution Errors tabs: four runs, not one.
+    // 5. The Trends and Errors pages: four runs, not one.
     await page.goto(`${base}/`)
-    await page.getByRole('button', { name: /Trends/ }).first().click()
+    await page.getByRole('link', { name: 'Trends', exact: true }).click()
     // exp042's own rows: another composed entry may stand beside it.
     const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
       .locator('[data-testid="trend-composed-duration"]').innerText()
     assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
     const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
-    await assertNoHangul(page, '/ Trends tab')
-    await page.getByRole('button', { name: /Execution Errors/ }).first().click()
+    await assertNoHangul(page, '/?tab=trends')
+    await page.getByRole('link', { name: 'Errors', exact: true }).click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
-    await assertNoHangul(page, '/ Execution Errors tab')
+    await assertNoHangul(page, '/?tab=errors')
 
     assert.deepEqual(hfRequests, [], 'the composed entry made requests to HuggingFace')
     assert.deepEqual(consoleErrors, [], 'the composed entry logged errors')

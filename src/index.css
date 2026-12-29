@@ -4,49 +4,77 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --background: 100 13.0% 95.5%;
+    --foreground: 155 23.1% 10.2%;
+    --card: 0 0.0% 100.0%;
+    --card-foreground: 155 23.1% 10.2%;
+    --popover: 0 0.0% 100.0%;
+    --popover-foreground: 155 23.1% 10.2%;
+    --primary: 156 45.3% 20.8%;
+    --primary-foreground: 0 0.0% 100.0%;
+    --secondary: 108 13.5% 92.7%;
+    --secondary-foreground: 155 23.1% 10.2%;
+    --muted: 108 13.5% 92.7%;
+    --muted-foreground: 148 6.5% 39.0%;
+    --accent: 108 13.5% 92.7%;
+    --accent-foreground: 155 23.1% 10.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --border: 120 8.7% 82.0%;
+    --input: 120 8.7% 82.0%;
+    --ring: 156 45.3% 20.8%;
     --radius: 0.5rem;
 
     /* Dashboard theme tokens – light */
-    --dash-page: 220 20% 97%;
-    --dash-surface: 220 18% 96%;
-    --dash-card: 0 0% 100%;
-    --dash-card-hover: 220 14% 95%;
-    --dash-card-active: 220 14% 92%;
-    --dash-border: 220 13% 90%;
-    --dash-border-subtle: 220 13% 94%;
-    --dash-border-active: 220 13% 85%;
-    --dash-sticky: 220 20% 97%;
-    --dash-modal: 0 0% 100%;
-    --dash-heading: 220 13% 10%;
-    --dash-text: 220 13% 25%;
-    --dash-text-secondary: 220 9% 42%;
-    --dash-text-muted: 220 9% 54%;
-    --dash-text-faint: 220 9% 68%;
-    --dash-chart-grid: 220 13% 90%;
-    --dash-chart-tick: 220 9% 54%;
+    --dash-page: 100 13.0% 95.5%;
+    --dash-surface: 108 13.5% 92.7%;
+    --dash-card: 0 0.0% 100.0%;
+    --dash-card-hover: 108 17.2% 94.3%;
+    --dash-card-active: 111 13.7% 90.0%;
+    --dash-border: 120 8.7% 82.0%;
+    --dash-border-subtle: 111 11.9% 88.4%;
+    --dash-border-active: 125 7.7% 72.0%;
+    --dash-sticky: 0 0.0% 100.0%;
+    --dash-modal: 0 0.0% 100.0%;
+    --dash-heading: 155 23.1% 10.2%;
+    --dash-text: 154 13.7% 20.0%;
+    --dash-text-secondary: 150 8.6% 31.8%;
+    --dash-text-muted: 148 6.5% 39.0%;
+    --dash-text-faint: 148 6.3% 40.2%;
+    --dash-chart-grid: 111 11.9% 88.4%;
+    --dash-chart-tick: 148 6.5% 39.0%;
+
+    /* The one colour for links, the page you are on and the thing in hand. */
+    --dash-accent: 156 45.3% 20.8%;
+    --dash-good: 160 100.0% 23.5%;
+    --dash-warn: 38 98.6% 28.0%;
+    --dash-bad: 349 81.7% 38.6%;
+    /*
+     * One colour for each model, on every page and in every chart, whatever its place
+     * in a list. chart-colours.test.mjs measures them on the three page colours.
+     */
+    --model-gpt-5-2-chat: #8e7f67;
+    --model-gpt-5-4: #8e2c72;
+    --model-gpt-5-6-sol: #de5d00;
+    --model-gpt-6-astra: #1f52a3;
+    --model-gpt-6-2-astra: #258dbe;
+    /* A score from 0 to 100 as the shade of a field, and the text that can be read on it. */
+    --score-0: #edf3ef;
+    --score-1: #cfe1d7;
+    --score-2: #a5c8b6;
+    --score-3: #70a78d;
+    --score-4: #3d8264;
+    --score-5: #1d5a41;
+    --on-score-0: #0d1512;
+    --on-score-1: #0d1512;
+    --on-score-2: #0d1512;
+    --on-score-3: #0d1512;
+    --on-score-4: #ffffff;
+    --on-score-5: #ffffff;
 
     /*
      * Chart colours – light. One meaning each, in every note, as
-     * src/components/notes/charts/view.ts says, and checked on the page colour
+     * src/components/charts/view.ts says, and checked on the page colour
      * by scripts/__tests__/chart-colours.test.mjs: any two of the first six can
      * stand side by side, also for a colour-blind reader.
      */
@@ -55,7 +83,7 @@
     --chart-soft-success: 0.3;
     --chart-failed: #c27803;
     --chart-error: #a11238;
-    --chart-a: #4d8cf0;
+    --chart-a: #4382e8;
     --chart-b: #6d28d9;
     --chart-c: #025884;
     --chart-none: #8a919e;
@@ -85,7 +113,7 @@
     /* Less and more than before. */
     --chart-less-3: #9c4700;
     --chart-less-2: #d06b26;
-    --chart-less-1: #f09b6b;
+    --chart-less-1: #ec9059;
     --chart-same: #e3e5ea;
     --chart-less: var(--chart-less-3);
     --chart-more: var(--chart-more-3);
@@ -99,52 +127,80 @@
   /* On paper the light colours hold, whatever the theme: in the dark ones the palest step means the most. */
   @media screen {
     .dark {
-      --background: 240 44% 7%;
-      --foreground: 0 0% 98%;
-      --card: 240 35% 9%;
-      --card-foreground: 0 0% 98%;
-      --popover: 240 35% 9%;
-      --popover-foreground: 0 0% 98%;
-      --primary: 221.2 83.2% 53.3%;
-      --primary-foreground: 210 40% 98%;
-      --secondary: 217.2 32.6% 17.5%;
-      --secondary-foreground: 210 40% 98%;
-      --muted: 217.2 32.6% 17.5%;
-      --muted-foreground: 215 20.2% 65.1%;
-      --accent: 217.2 32.6% 17.5%;
-      --accent-foreground: 210 40% 98%;
+      --background: 150 15.0% 7.8%;
+      --foreground: 120 14.3% 95.9%;
+      --card: 150 13.2% 14.9%;
+      --card-foreground: 120 14.3% 95.9%;
+      --popover: 147 11.6% 18.6%;
+      --popover-foreground: 120 14.3% 95.9%;
+      --primary: 155 48.4% 75.7%;
+      --primary-foreground: 155 23.1% 10.2%;
+      --secondary: 150 13.3% 11.8%;
+      --secondary-foreground: 120 14.3% 95.9%;
+      --muted: 150 13.3% 11.8%;
+      --muted-foreground: 145 6.3% 62.7%;
+      --accent: 150 13.3% 11.8%;
+      --accent-foreground: 120 14.3% 95.9%;
       --destructive: 0 62.8% 30.6%;
       --destructive-foreground: 210 40% 98%;
-      --border: 217.2 32.6% 17.5%;
-      --input: 217.2 32.6% 17.5%;
-      --ring: 224.3 76.3% 48%;
+      --border: 148 8.8% 28.8%;
+      --input: 148 8.8% 28.8%;
+      --ring: 155 48.4% 75.7%;
 
       /* Dashboard theme tokens – dark */
-      --dash-page: 240 44% 7%;
-      --dash-surface: 240 38% 8%;
-      --dash-card: 240 35% 9%;
-      --dash-card-hover: 240 28% 12%;
-      --dash-card-active: 240 28% 15%;
-      --dash-border: 240 23% 14%;
-      --dash-border-subtle: 240 23% 10%;
-      --dash-border-active: 240 23% 18%;
-      --dash-sticky: 240 36% 8%;
-      --dash-modal: 240 25% 10%;
-      --dash-heading: 0 0% 100%;
-      --dash-text: 0 0% 83%;
-      --dash-text-secondary: 0 0% 65%;
-      --dash-text-muted: 0 0% 50%;
-      --dash-text-faint: 0 0% 38%;
-      --dash-chart-grid: 0 0% 100% / 0.06;
-      --dash-chart-tick: 0 0% 40%;
+      --dash-page: 150 15.0% 7.8%;
+      --dash-surface: 150 13.3% 11.8%;
+      --dash-card: 150 13.2% 14.9%;
+      --dash-card-hover: 150 12.2% 19.2%;
+      --dash-card-active: 148 11.1% 22.9%;
+      --dash-border: 148 8.8% 28.8%;
+      --dash-border-subtle: 147 9.7% 22.2%;
+      --dash-border-active: 148 7.8% 37.8%;
+      --dash-sticky: 150 13.3% 11.8%;
+      --dash-modal: 147 11.6% 18.6%;
+      --dash-heading: 120 14.3% 95.9%;
+      --dash-text: 137 9.1% 84.9%;
+      --dash-text-secondary: 142 7.8% 72.4%;
+      --dash-text-muted: 145 6.3% 62.7%;
+      --dash-text-faint: 145 5.7% 58.4%;
+      --dash-chart-grid: 147 9.7% 22.2%;
+      --dash-chart-tick: 145 6.3% 62.7%;
+
+      /* The one colour for links, the page you are on and the thing in hand. */
+      --dash-accent: 155 48.4% 75.7%;
+      --dash-good: 157 46.0% 49.4%;
+      --dash-warn: 43 85.6% 46.3%;
+      --dash-bad: 0 96.9% 74.3%;
+      /*
+       * One colour for each model, on every page and in every chart, whatever its place
+       * in a list. chart-colours.test.mjs measures them on the three page colours.
+       */
+      --model-gpt-5-2-chat: #dec295;
+      --model-gpt-5-4: #cb77ad;
+      --model-gpt-5-6-sol: #d87024;
+      --model-gpt-6-astra: #6694e5;
+      --model-gpt-6-2-astra: #83caee;
+      /* A score from 0 to 100 as the shade of a field, and the text that can be read on it. */
+      --score-0: #31463b;
+      --score-1: #3b5a4b;
+      --score-2: #477059;
+      --score-3: #5a8f76;
+      --score-4: #7fb39b;
+      --score-5: #b3dcc9;
+      --on-score-0: #ffffff;
+      --on-score-1: #ffffff;
+      --on-score-2: #ffffff;
+      --on-score-3: #0d1512;
+      --on-score-4: #0d1512;
+      --on-score-5: #0d1512;
 
       /* Chart colours – dark. The same meanings, chosen again for the dark page. */
       --chart-success: #188468;
       /* As strong as it can be and still not be taken for an error by a reader who sees no red. */
-      --chart-soft-success: 0.36;
+      --chart-soft-success: 0.325;
       --chart-failed: #d38a1c;
-      --chart-error: #dc2438;
-      --chart-a: #2e6bd8;
+      --chart-error: #e22d38;
+      --chart-a: #3270dc;
       --chart-b: #b57ef0;
       --chart-c: #2fafba;
       --chart-none: #6d6d85;
@@ -172,11 +228,11 @@
       --chart-seq-6: #a0c6ff;
       --chart-less-3: #e07937;
       --chart-less-2: #a55115;
-      --chart-less-1: #6f3815;
+      --chart-less-1: #7a3e18;
       --chart-same: #262638;
       --chart-less: var(--chart-less-3);
       --chart-more: var(--chart-more-3);
-      --chart-more-1: #194788;
+      --chart-more-1: #1c4d93;
       --chart-more-2: #2769c6;
       --chart-more-3: #5a98f3;
     }
@@ -194,7 +250,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'IBM Plex Sans Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
   /* Custom scrollbar */

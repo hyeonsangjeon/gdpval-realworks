@@ -13,13 +13,13 @@ export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 export const tooltipTexts = {
   kpi: {
     bestSuccessRate:
-      'The largest share of tasks that one run finished. Finishing says that the run left an answer, not that the answer is good: for that see the judged scores on the Grading Analysis tab.',
+      'The largest share of tasks that one run finished. Finishing says that the run left an answer, not that the answer is good: for that see the judged scores on the Results and Grading pages.',
     experiments:
       `The runs in this list. Most ran all ${TASK_TOTAL_PLACEHOLDER} tasks, a few only some of them. They differ in model, instructions and tools.`,
     tasksEvaluated:
       'Tasks in a full run: real work from 9 industry sectors and 44 occupations (the public GDPval gold set). A few runs did fewer.',
     bestQaScore:
-      'The highest average that a model gave its own answers, from 0 to 10. It is not a judge\'s score, and the newest runs did not rate themselves. The judged scores are on the Grading Analysis tab.',
+      'The highest average that a model gave its own answers, from 0 to 10. It is not a judge\'s score, and the newest runs did not rate themselves. The judged scores are on the Results and Grading pages.',
   },
   leaderboard: {
     experiment:
@@ -35,7 +35,7 @@ export const tooltipTexts = {
     deltaBest:
       'Points below the run that finished the most tasks. It does not compare the quality of the answers.',
     qaScore:
-      'The average score the model gave its own answers, from 0 to 10. A dash means that the run did not rate itself. The judged scores are on the Grading Analysis tab.',
+      'The average score the model gave its own answers, from 0 to 10. A dash means that the run did not rate itself. The judged scores are on the Results and Grading pages.',
     tasks: 'Completed tasks / total tasks.',
   },
   errors: {
@@ -109,7 +109,7 @@ export const tooltipTexts = {
 
 export const sectionHintTexts = {
   leaderboard:
-    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, switch to the Grading Analysis tab.`,
+    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, go to Results or Grading.`,
   trend:
     'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
   errors:
@@ -119,25 +119,30 @@ export const sectionHintTexts = {
 } as const
 
 export const aboutContent = {
-  title: 'About GDPVal RealWorks Dashboard',
+  title: 'How to read this dashboard',
   sections: [
     {
-      heading: 'What is this?',
-      body: `This dashboard visualizes results from GDPVal RealWorks — a benchmark that tests LLMs on ${TASK_TOTAL_PLACEHOLDER} real-world professional tasks across 9 industry sectors and 44 occupations.`,
+      heading: 'What was tested',
+      body: `GDPval is a set of ${TASK_TOTAL_PLACEHOLDER} tasks from real office work: 44 jobs in 9 sectors. AI models did these tasks here and handed in files, such as a report, a table or a drawing.`,
     },
     {
-      heading: 'How to read the data',
-      body: `Each "experiment" is one run of a model with one set-up. Most ran all ${TASK_TOTAL_PLACEHOLDER} tasks. The Leaderboard tab lists the runs, Execution Errors says why tasks did not finish, and Grading Analysis has the scores an AI judge gave.`,
-    },
-    {
-      heading: 'Key Metrics',
+      heading: 'The pages',
       bullets: [
-        'Success rate — the share of tasks that finished with an answer. It does not say whether the answer is good.',
-        'Self-QA score (0-10) — the score the model gave its own answer. Newer runs have none.',
-        'Judged score (0-100%) — an AI judge marks the files against the checklist of the task (Grading Analysis tab). On some pages the judge is the same model that did the work.',
-        'A high Self-QA score does not mean a high judged score.',
+        'Results: the models that did all tasks, side by side, with the scores of an AI judge.',
+        'Runs: every run of a model with one set-up, and how many tasks it finished.',
+        'Trends and Errors: how the runs went over time, and why tasks did not finish.',
+        'Grading: every set of judged scores, also of small runs.',
+        'Notes: what we learned, written to be read.',
+      ],
+    },
+    {
+      heading: 'Three numbers that are easy to mix up',
+      bullets: [
+        'Judged score (0 to 100): an AI judge marks the files against the checklist of the task. In some runs the judge is the same model that did the work.',
+        'Own score (0 to 10), also called QA score: what the model thought of its own answer. A high one does not mean a high judged score.',
+        'Success rate: the share of tasks that finished with an answer. It does not say whether the answer is good.',
       ],
     },
   ],
-  footer: 'Hover ⓘ icons on any label for detailed explanations.',
+  footer: 'An (i) beside a word explains it. In a chart, point at a mark, or use the arrow keys, to read its number.',
 } as const

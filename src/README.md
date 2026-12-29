@@ -27,10 +27,16 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 
 ## Features
 
-### Leaderboard + Sector Heatmap
+### Results
 
 <p align="center">
-  <img src="../docs/images/dashboard-leaderboard.png" alt="Leaderboard — KPI cards, experiment rankings table, sector heatmap" width="640" />
+  <img src="../docs/images/dashboard-results.png" alt="Results — one card for each run over 220 tasks, then every judged task as a dot" width="640" />
+</p>
+
+### Runs
+
+<p align="center">
+  <img src="../docs/images/dashboard-leaderboard.png" alt="Runs — four numbers and the table of runs, newest first" width="640" />
 </p>
 
 ### Experiment Detail
@@ -51,12 +57,13 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 
 | Feature | Tab / Page | What you see |
 |---------|-----------|-------------|
-| **KPI Cards** | main | Most tasks finished, number of runs, tasks in a full run, best own score (the model's own rating, not a judge's) |
-| **Leaderboard** | Leaderboard | Ranked experiments — strategy, model, progress, success rate, Δ best, QA |
-| **Sector Heatmap** | Leaderboard | 9 sectors × N experiments, color-coded success rate matrix |
-| **Trend Charts** | Trends | Success Rate / QA Score / Latency trends across experiments |
-| **Execution Errors** | Execution Errors | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
-| **Grading Analysis** | Grading Analysis | The scores that an AI judge gave the files of a run |
+| **Results** | `/` | The runs over all 220 tasks and their judged scores: one card for each model in the order of their dates, every task as a dot, two models on the same tasks, a sector map, all 220 tasks as squares, the largest differences, and the tasks without a score |
+| **Four numbers** | Runs (`/?tab=runs`) | Most tasks finished, number of runs, tasks in a full run, best own score (the model's own rating, not a judge's) |
+| **Table of runs** | Runs | Experiments, newest first — strategy, model, progress, success rate, Δ best, QA |
+| **Sector Heatmap** | Runs | 9 sectors × N experiments, the share of finished tasks in one shade of green |
+| **Trend Charts** | Trends (`/?tab=trends`) | Success Rate / QA Score / Latency trends across experiments |
+| **Execution Errors** | Errors (`/?tab=errors`) | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
+| **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
 | **Prompt Architecture** | /experiment/:id | System → User Prompt → QA → Config accordion viewer |
 | **RealWorks Field Notes** | /notes | Responsive SVG/video heroes, evidence-caveated charts, question tracks, timeline events, and task reviews, in Korean (`?lang=ko`) or English (`?lang=en`) |
@@ -81,12 +88,14 @@ React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · 
 ```
 src/
 ├── pages/
-│   ├── Dashboard.tsx              # Main dashboard (tab routing)
+│   ├── Dashboard.tsx              # Main dashboard (every tab has an address)
 │   ├── ExperimentDetail.tsx       # Per-experiment deep-dive
 │   └── GradeDetail.tsx            # External grading detail
 ├── components/
+│   ├── results/                   # The first page: judged scores of the full runs
+│   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
-│   │   ├── LeaderboardView.tsx    # Leaderboard + sector heatmap
+│   │   ├── LeaderboardView.tsx    # Table of runs + sector heatmap
 │   │   ├── TrendView.tsx          # Trend charts
 │   │   ├── ErrorAnalysisView.tsx  # Error analysis
 │   │   ├── GradingAnalysisView.tsx# Grading results
@@ -96,6 +105,7 @@ src/
 │   ├── Header.tsx                 # Global header
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
+│   ├── useResults.ts              # Fetch results.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)

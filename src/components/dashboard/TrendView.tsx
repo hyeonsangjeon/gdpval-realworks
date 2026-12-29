@@ -13,7 +13,6 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { ExperimentEntry } from '../../types/report'
-import { useTheme } from '../../contexts/ThemeContext'
 import SectionHint from '../common/SectionHint'
 import { sectionHintTexts } from '../../data/tooltipTexts'
 import { composedDateLabel, composedDurationLabel, crossRunRetryNote } from '../../lib/composedReport'
@@ -24,7 +23,7 @@ interface TrendViewProps {
 
 /* ─── Custom X-axis tick: clickable + tooltip ─── */
 function ClickableAxisTick(props: any) {
-  const { x, y, payload, expMap, navigate, isDark } = props
+  const { x, y, payload, expMap, navigate } = props
   const exp = expMap?.[payload.value] as ExperimentEntry | undefined
   const [hovered, setHovered] = useState(false)
 
@@ -33,8 +32,8 @@ function ClickableAxisTick(props: any) {
       <text
         x={0} y={0} dy={14}
         textAnchor="middle"
-        fill={isDark ? '#93a3bf' : '#6b7280'}
-        fontSize={11}
+        fill="hsl(var(--dash-text-muted))"
+        fontSize={12}
         style={{ cursor: 'pointer', textDecoration: hovered ? 'underline' : 'none' }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -46,12 +45,12 @@ function ClickableAxisTick(props: any) {
         <foreignObject x={-100} y={20} width={200} height={60} style={{ overflow: 'visible', pointerEvents: 'none' }}>
           <div
             style={{
-              background: isDark ? '#1e1e2e' : '#ffffff',
-              border: isDark ? '1px solid rgba(255,255,255,0.15)' : '1px solid #d1d5db',
+              background: 'hsl(var(--dash-card))',
+              border: '1px solid hsl(var(--dash-border))',
               borderRadius: 6,
               padding: '4px 8px',
-              fontSize: 10,
-              color: isDark ? '#e5e7eb' : '#374151',
+              fontSize: 12,
+              color: 'hsl(var(--dash-text))',
               textAlign: 'center',
               whiteSpace: 'nowrap',
               boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
@@ -66,20 +65,19 @@ function ClickableAxisTick(props: any) {
 }
 
 export default function TrendView({ experiments }: TrendViewProps) {
-  const { isDark } = useTheme()
   const navigate = useNavigate()
 
   const chartTooltipStyle = {
     contentStyle: {
-      background: isDark ? '#1a1a2e' : '#ffffff',
-      border: isDark ? '1px solid rgba(255,255,255,0.1)' : '1px solid #e5e7eb',
+      background: 'hsl(var(--dash-card))',
+      border: '1px solid hsl(var(--dash-border))',
       borderRadius: 8,
       fontSize: 12,
-      color: isDark ? '#e5e7eb' : '#374151',
+      color: 'hsl(var(--dash-text))',
     },
   }
-  const gridStroke = isDark ? 'rgba(255,255,255,0.06)' : '#e5e7eb'
-  const tickStyle = { fill: isDark ? '#666' : '#9ca3af', fontSize: 11 }
+  const gridStroke = 'hsl(var(--dash-border-subtle))'
+  const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
   // Sort by date chronologically
   const sortedExps = [...experiments].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
@@ -136,14 +134,14 @@ export default function TrendView({ experiments }: TrendViewProps) {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} isDark={isDark} />} />
+              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} />} />
               <YAxis tick={tickStyle} domain={successRateDomain} />
               <Tooltip {...chartTooltipStyle} />
               <Line
                 type="monotone"
                 dataKey="successRate"
-                stroke="#10b981"
-                dot={{ fill: '#10b981', r: 4 }}
+                stroke="hsl(var(--dash-good))"
+                dot={{ fill: 'hsl(var(--dash-good))', r: 4 }}
                 strokeWidth={2}
               />
             </LineChart>
@@ -156,14 +154,14 @@ export default function TrendView({ experiments }: TrendViewProps) {
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} isDark={isDark} />} />
+              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} />} />
               <YAxis tick={tickStyle} domain={qaScoreDomain} />
               <Tooltip {...chartTooltipStyle} />
               <Line
                 type="monotone"
                 dataKey="qaScore"
-                stroke="#f59e0b"
-                dot={{ fill: '#f59e0b', r: 4 }}
+                stroke="hsl(var(--dash-warn))"
+                dot={{ fill: 'hsl(var(--dash-warn))', r: 4 }}
                 strokeWidth={2}
               />
             </LineChart>
@@ -176,10 +174,10 @@ export default function TrendView({ experiments }: TrendViewProps) {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} isDark={isDark} />} />
+              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} />} />
               <YAxis tick={tickStyle} />
               <Tooltip {...chartTooltipStyle} />
-              <Bar dataKey="errors" fill="#ef4444" />
+              <Bar dataKey="errors" fill="hsl(var(--dash-bad))" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -190,10 +188,10 @@ export default function TrendView({ experiments }: TrendViewProps) {
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
-              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} isDark={isDark} />} />
+              <XAxis dataKey="name" tick={<ClickableAxisTick expMap={expMap} navigate={navigate} />} />
               <YAxis tick={tickStyle} />
               <Tooltip {...chartTooltipStyle} />
-              <Bar dataKey="retries" fill="#8b5cf6" />
+              <Bar dataKey="retries" fill="hsl(var(--dash-accent))" />
             </BarChart>
           </ResponsiveContainer>
           {/* A composed entry's retries were another run, which this in-run
@@ -201,7 +199,7 @@ export default function TrendView({ experiments }: TrendViewProps) {
           {sortedExps.map((exp) => {
             const note = exp.composed ? crossRunRetryNote(exp.composed) : null
             return note ? (
-              <p key={exp.short_id} className="mt-2 text-[10px] text-dash-text-muted" data-testid="trend-cross-run-retry">
+              <p key={exp.short_id} className="mt-2 text-xs text-dash-text-muted" data-testid="trend-cross-run-retry">
                 <span className="font-semibold">{exp.short_id}</span>: {note}
               </p>
             ) : null
@@ -237,7 +235,7 @@ export default function TrendView({ experiments }: TrendViewProps) {
                       onClick={() => navigate(`/experiments/${exp.short_id}`)}
                     >
                       {exp.short_id}
-                      <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 whitespace-nowrap rounded-md bg-dash-card border border-dash-border text-[10px] text-dash-text-secondary px-2.5 py-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                      <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 whitespace-nowrap rounded-md bg-dash-card border border-dash-border text-xs text-dash-text-secondary px-2.5 py-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
                         {exp.experiment_name}
                       </span>
                     </span>

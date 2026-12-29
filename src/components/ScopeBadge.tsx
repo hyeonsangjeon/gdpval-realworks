@@ -15,7 +15,7 @@ interface ScopeBadgeProps {
 export default function ScopeBadge({ scope }: ScopeBadgeProps) {
   if (scope === 'legacy_demo') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-dash-border text-[11px] text-dash-text-muted">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-dash-border text-xs text-dash-text-muted">
         <BookOpen className="w-3.5 h-3.5" aria-hidden />
         Old demo data
       </span>
@@ -25,7 +25,7 @@ export default function ScopeBadge({ scope }: ScopeBadgeProps) {
   if (scope === 'graded_v1' || scope === 'graded') {
     return (
       <span
-        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-emerald-600/40 text-[11px] text-emerald-700 dark:text-emerald-300"
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-dash-good/30 text-xs text-dash-good"
         data-testid="run-judged"
       >
         <CheckCircle className="w-3.5 h-3.5" aria-hidden />
@@ -37,7 +37,7 @@ export default function ScopeBadge({ scope }: ScopeBadgeProps) {
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-dash-border text-[11px] text-dash-text-muted"
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-dash-border text-xs text-dash-text-muted"
       data-testid="run-not-judged"
     >
       <CircleDashed className="w-3.5 h-3.5" aria-hidden />

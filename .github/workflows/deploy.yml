@@ -167,6 +167,10 @@ jobs:
         timeout-minutes: 10
         run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
 
+      - name: Verify the first screen in browser
+        timeout-minutes: 8
+        run: npm run test:results-browser:dist
+
       - name: Verify Field Notes in browser
         timeout-minutes: 8
         run: npm run test:notes-browser:dist

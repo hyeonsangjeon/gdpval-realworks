@@ -36,7 +36,7 @@ export default function RubricCoverageCard({ wow, totalItems, delay = 0 }: Props
       value={reading.value}
       sub={sub}
       tooltip={tooltipTexts.wow.rubricCoverage}
-      icon={<Layers className="w-4 h-4 text-fuchsia-400" />}
+      icon={<Layers className="w-4 h-4 text-dash-accent" />}
       delay={delay}
     />
   )

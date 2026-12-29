@@ -52,7 +52,7 @@ export function isPartialCorpusGrade(grade) {
  * attempted all 220 benchmark tasks, and nothing else. A 5-task comparison, a
  * partial cohort or a retired grade is never official. Official is not a
  * ranking: each card says how its score was counted (src/lib/scoreBasis.js),
- * and the three below count different sets of tasks. Add an id here when a
+ * and the four below count different sets of tasks. Add an id here when a
  * new full-220 run is graded; the index test checks each one is a visible
  * 220-task grade.
  */
@@ -72,6 +72,9 @@ export const OFFICIAL_GRADE_IDS = new Set([
   // COMPOSED_PART_GRADE_IDS below). 213 of 220 scored. Official since
   // 2026-12-15.
   'exp042_sol_full220',
+  // the composed GPT-6 Astra card: exp048 + exp050 + exp052 + exp053, with
+  // exp056's retry of 12 tasks. 205 of 220 scored. Official since 2026-12-30.
+  'exp059_astra_full220',
 ])
 
 /**

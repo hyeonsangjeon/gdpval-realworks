@@ -18,7 +18,7 @@ export function PromptArchitectureNotice({ reading }: { reading: PromptArchitect
       <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-dash-text-muted" />
       <div className="space-y-1">
         <p className="text-xs font-semibold text-dash-heading">{reading.title}</p>
-        <p className="text-[11px] text-dash-text-secondary leading-relaxed max-w-[620px]">{reading.detail}</p>
+        <p className="text-xs text-dash-text-secondary leading-relaxed max-w-[620px]">{reading.detail}</p>
       </div>
     </div>
   )
@@ -30,7 +30,7 @@ function Hl({ text }: { text: string }) {
     <span>
       {text.split(/(\{[a-z_]+\})/gi).map((p, i) =>
         /^\{[a-z_]+\}$/i.test(p) ? (
-          <span key={i} className="text-amber-400 font-semibold bg-amber-400/10 px-0.5 rounded">{p}</span>
+          <span key={i} className="text-dash-warn font-semibold bg-dash-warn/10 px-0.5 rounded">{p}</span>
         ) : (
           <span key={i}>{p}</span>
         )
@@ -56,9 +56,9 @@ function Block({ icon, title, source, content, badge, muted, defaultOpen }: {
         <span className="text-dash-text-muted">{icon}</span>
         <span className="text-xs font-semibold text-dash-heading flex-1">{title}</span>
         {badge}
-        {source && <span className="text-[10px] text-dash-text-faint font-mono hidden md:inline">{source}</span>}
+        {source && <span className="text-xs text-dash-text-faint font-mono hidden md:inline">{source}</span>}
         {empty ? (
-          <span className="text-[10px] text-dash-text-faint italic">(none)</span>
+          <span className="text-xs text-dash-text-faint italic">(none)</span>
         ) : open ? (
           <ChevronDown className="w-3.5 h-3.5 text-dash-text-muted" />
         ) : (
@@ -75,7 +75,7 @@ function Block({ icon, title, source, content, badge, muted, defaultOpen }: {
             className="overflow-hidden"
           >
             <div className="px-3 pb-3 border-t border-dash-border">
-              <pre className="text-[11px] text-dash-text-secondary font-mono whitespace-pre-wrap break-words leading-relaxed mt-2 max-h-[400px] overflow-y-auto">
+              <pre className="text-xs text-dash-text-secondary font-mono whitespace-pre-wrap break-words leading-relaxed mt-2 max-h-[400px] overflow-y-auto">
                 <Hl text={content} />
               </pre>
             </div>
@@ -99,7 +99,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
         <div className="px-3 py-2.5 flex items-center gap-2">
           <Code2 className="w-3.5 h-3.5 text-dash-text-muted" />
           <span className="text-xs font-semibold text-dash-heading">User Prompt Assembly</span>
-          <span className="text-[10px] text-dash-text-faint ml-auto">prefix → body → codegen → suffix</span>
+          <span className="text-xs text-dash-text-faint ml-auto">prefix → body → codegen → suffix</span>
         </div>
         <div className="px-3 pb-3 space-y-2">
           {/* ① prefix / ② body */}
@@ -108,7 +108,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
               <span className="text-dash-text-faint font-mono w-5 text-right">{i === 0 ? '①' : '②'}</span>
               <span className="text-dash-text-secondary">{key}</span>
               {user_prompt[key] ? (
-                <span className="text-dash-text font-mono text-[11px] truncate flex-1">{user_prompt[key]!.slice(0, 80)}…</span>
+                <span className="text-dash-text font-mono text-xs truncate flex-1">{user_prompt[key]!.slice(0, 80)}…</span>
               ) : (
                 <span className="text-dash-text-faint italic">(none)</span>
               )}
@@ -116,7 +116,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
           ))}
           {/* ③ codegen core */}
           <Block
-            icon={<span className="text-dash-text-faint font-mono text-[10px]">③</span>}
+            icon={<span className="text-dash-text-faint font-mono text-xs">③</span>}
             title="codegen core"
             source={user_prompt.codegen_core.source}
             content={user_prompt.codegen_core.content}
@@ -124,14 +124,14 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
           />
           {/* ④ suffix */}
           <Block
-            icon={<span className="text-dash-text-faint font-mono text-[10px]">④</span>}
+            icon={<span className="text-dash-text-faint font-mono text-xs">④</span>}
             title="suffix"
             source={user_prompt.suffix?.source}
             content={user_prompt.suffix?.content ?? null}
             defaultOpen={true}
             badge={
               user_prompt.suffix ? (
-                <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded font-mono">
+                <span className="text-xs bg-dash-good/10 text-dash-good px-1.5 py-0.5 rounded font-mono">
                   {user_prompt.suffix.content.split('\n').length} lines
                 </span>
               ) : undefined
@@ -149,7 +149,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
         defaultOpen={true}
         badge={
           qa_prompt.enabled ? (
-            <span className="text-[10px] bg-blue-500/10 text-blue-400 px-1.5 py-0.5 rounded font-mono">
+            <span className="text-xs bg-dash-accent/10 text-dash-accent px-1.5 py-0.5 rounded font-mono">
               min:{qa_prompt.min_score ?? '—'} retries:{qa_prompt.max_retries ?? '—'}
             </span>
           ) : undefined
@@ -181,7 +181,7 @@ export default function PromptArchitectureView({ prompt, shortId: _shortId }: { 
       </div>
 
       {/* Warning note */}
-      <div className="flex items-start gap-2 text-[10px] text-dash-text-faint px-1">
+      <div className="flex items-start gap-2 text-xs text-dash-text-faint px-1">
         <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
         <span>
           Codegen template shows <strong>current version</strong>. CONFIDENCE added 2026-03-03 (exp007+).

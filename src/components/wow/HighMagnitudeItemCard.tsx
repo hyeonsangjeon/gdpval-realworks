@@ -52,11 +52,11 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
               {HIGH_MAGNITUDE_MIN_ABS_SCORE})
             </span>
             <InfoTooltip content={tooltipTexts.wow.highMagnitudeItems} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Diagnostic
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground/80 mb-3">
+          <p className="text-xs text-muted-foreground/80 mb-3">
             Measured, but it decides nothing — not a pass gate, and not part of
             the score.
           </p>
@@ -67,11 +67,11 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
             {reading.denominator}
           </p>
           {reading.caveat && (
-            <p className="text-xs text-amber-400/90 mt-1 leading-relaxed">
+            <p className="text-xs text-dash-warn mt-1 leading-relaxed">
               {reading.caveat}
             </p>
           )}
-          <p className="text-[11px] text-muted-foreground/70 mt-3 leading-relaxed">
+          <p className="text-xs text-muted-foreground/70 mt-3 leading-relaxed">
             The rubric carries a <code>required</code> field and it is null on
             every item, so score magnitude stands in for necessity. These are
             the highest-scoring rubric items, not the required ones.

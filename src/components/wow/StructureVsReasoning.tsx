@@ -40,21 +40,21 @@ export default function StructureVsReasoning({ wow, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <GitCompare className="w-4 h-4 text-sky-400" />
+              <GitCompare className="w-4 h-4 text-dash-accent" />
               <span className="text-xs font-semibold tracking-wide text-foreground">
                 Structure vs Reasoning
               </span>
               <InfoTooltip content={tooltipTexts.wow.structureVsReasoning} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-fuchsia-500/15 to-violet-500/15 border border-fuchsia-400/30 text-[10px] font-bold uppercase tracking-wider text-fuchsia-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
               <Sparkles className="w-2.5 h-2.5" />
               WOW
             </span>
           </div>
 
           <div className="space-y-3 mt-3">
-            <BarRow label="Precheck (deterministic)" reading={precheck} color="bg-emerald-500" />
-            <BarRow label="LLM Judge (reasoning)" reading={judge} color="bg-sky-500" />
+            <BarRow label="Precheck (deterministic)" reading={precheck} color="bg-dash-good" />
+            <BarRow label="LLM Judge (reasoning)" reading={judge} color="bg-dash-accent" />
           </div>
 
           <p className="text-xs text-muted-foreground mt-4 italic">
@@ -107,7 +107,7 @@ function BarRow({
         )}
       </div>
       {reading.caveat && (
-        <p className="text-[10px] text-muted-foreground/80 mt-1 leading-relaxed">
+        <p className="text-xs text-muted-foreground/80 mt-1 leading-relaxed">
           {reading.caveat}
         </p>
       )}

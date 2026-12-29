@@ -38,14 +38,14 @@ export default function SectionHint({ tabId, children, totalTasks }: SectionHint
           transition={{ duration: 0.25 }}
           className="overflow-hidden"
         >
-          <div className="rounded-lg bg-amber-500/[0.06] border border-amber-500/20 border-l-2 border-l-amber-500/40 px-4 py-3 flex items-start gap-3">
-            <Lightbulb className="w-3.5 h-3.5 text-amber-500/70 flex-shrink-0 mt-0.5" />
+          <div className="rounded-lg bg-dash-warn/[0.06] border border-dash-warn/30 border-l-2 border-l-amber-500/40 px-4 py-3 flex items-start gap-3">
+            <Lightbulb className="w-3.5 h-3.5 text-dash-warn flex-shrink-0 mt-0.5" />
             <p className="text-xs text-dash-text-secondary leading-relaxed flex-1">
               {resolvedChildren}
             </p>
             <button
               onClick={handleDismiss}
-              className="flex-shrink-0 text-dash-text-faint hover:text-amber-400 transition-colors p-0.5 rounded hover:bg-amber-500/10"
+              className="flex-shrink-0 text-dash-text-faint hover:text-dash-warn transition-colors p-0.5 rounded hover:bg-dash-warn/10"
               aria-label="Dismiss hint"
             >
               <X className="w-3.5 h-3.5" />

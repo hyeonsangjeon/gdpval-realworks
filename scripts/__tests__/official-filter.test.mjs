@@ -192,8 +192,8 @@ test('the former A/B comparator is retired, not deleted', () => {
 const EXP035_FULL220 =
   'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2'
 
-test('OFFICIAL is the three full-220 runs, and no 5-task comparison', () => {
-  assert.deepEqual([...OFFICIAL_GRADE_IDS], [SOL_220_R1, EXP035_FULL220, 'exp042_sol_full220'])
+test('OFFICIAL is the four full-220 runs, and no 5-task comparison', () => {
+  assert.deepEqual([...OFFICIAL_GRADE_IDS], [SOL_220_R1, EXP035_FULL220, 'exp042_sol_full220', 'exp059_astra_full220'])
   for (const id of OFFICIAL_GRADE_IDS) {
     assert.doesNotMatch(id, /fixed5|_net5|_off5/, `${id} is a 5-task comparison`)
   }

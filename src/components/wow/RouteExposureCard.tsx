@@ -45,11 +45,11 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               Weight decided by the audio sub-judge
             </span>
             <InfoTooltip content={tooltipTexts.wow.routeExposure} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Diagnostic
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground/80 mb-3">
+          <p className="text-xs text-muted-foreground/80 mb-3">
             Measured against clips whose answers were known, it scored a
             discrimination of 0.00 — a coin, and more confident when wrong.
           </p>
@@ -60,25 +60,25 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
             {reading.denominator}
           </p>
           {reading.caveat && (
-            <p className="text-xs text-amber-400/90 mt-1 leading-relaxed">
+            <p className="text-xs text-dash-warn mt-1 leading-relaxed">
               {reading.caveat}
             </p>
           )}
           {reading.rows.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] text-muted-foreground/70 mb-1.5">
+              <p className="text-xs text-muted-foreground/70 mb-1.5">
                 Every route, by share of scored rubric weight:
               </p>
               <div className="space-y-1">
                 {reading.rows.map((row) => (
                   <div
                     key={row.route}
-                    className="flex items-baseline justify-between gap-3 text-[11px]"
+                    className="flex items-baseline justify-between gap-3 text-xs"
                   >
                     <span
                       className={
                         row.route === AUDIO_ROUTE
-                          ? 'font-semibold text-amber-400/90'
+                          ? 'font-semibold text-dash-warn'
                           : 'text-muted-foreground'
                       }
                     >
@@ -93,7 +93,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               </div>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground/70 mt-3 leading-relaxed">
+          <p className="text-xs text-muted-foreground/70 mt-3 leading-relaxed">
             Recomputed from each item's recorded route, not from a summary
             field. It changes no score and decides nothing — how the audio-graded
             items should ultimately be treated is still an open decision.

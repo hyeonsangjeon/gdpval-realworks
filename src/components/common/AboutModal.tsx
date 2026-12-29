@@ -84,8 +84,8 @@ export default function AboutModal({ open, onClose, totalTasks }: AboutModalProp
             {/* Header */}
             <div className="sticky top-0 bg-dash-card border-b border-dash-border px-5 py-4 flex items-center justify-between z-10">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                  <Info className="w-4 h-4 text-blue-400" />
+                <div className="w-8 h-8 rounded-lg bg-dash-accent/10 flex items-center justify-center">
+                  <Info className="w-4 h-4 text-dash-accent" />
                 </div>
                 <h2 className="text-base font-semibold text-dash-heading">
                   {aboutContent.title}
@@ -124,7 +124,7 @@ export default function AboutModal({ open, onClose, totalTasks }: AboutModalProp
               ))}
 
               {/* Footer hint */}
-              <div className="rounded-lg bg-blue-500/5 border border-blue-500/10 px-4 py-3">
+              <div className="rounded-lg bg-dash-accent/10 border border-dash-accent/30 px-4 py-3">
                 <p className="text-xs text-dash-text-muted leading-relaxed">
                   ℹ️ {aboutContent.footer}
                 </p>
@@ -135,7 +135,7 @@ export default function AboutModal({ open, onClose, totalTasks }: AboutModalProp
             <div className="sticky bottom-0 bg-dash-card border-t border-dash-border px-5 py-4">
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors"
+                className="w-full py-2.5 rounded-lg bg-dash-accent hover:bg-dash-accent text-white text-sm font-medium transition-colors"
               >
                 Got it
               </button>
