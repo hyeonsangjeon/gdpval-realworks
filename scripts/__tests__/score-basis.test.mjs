@@ -290,8 +290,25 @@ test('the note on a run that is one half of 175 tasks says what its record says'
   const [, named] = flat.match(/\*\*On (\d+) of the 88 tasks the model's commands named the folder where copies of the table with all checklists lay\.\*\* It was closed\./)
   assert.ok(text.includes(`On ${named} of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed.`), text)
   assert.ok(text.includes("Two tasks have no answer. Azure's content filter stopped one. By our rules that is the model's loss, and it is not solved again. The other was lost to an overload of Azure's and goes into the one retry round."), text)
-  // Its partner gets a note of its own when its answers have been searched.
-  assert.equal(answerKeyNote('exp062_a62_rest87'), null)
+})
+
+test('the note on the other half says what its part of the record says', () => {
+  const { card, text, tasks, link } = answerKeyNote('exp062_a62_rest87')
+  const first = answerKeyNote('exp061_a62_rest88')
+  assert.deepEqual(link, first.link)
+  // The same words for both halves, but for the number of tasks and what was found.
+  assert.equal(card, first.card.replace('this run covers 88 of', 'this run covers 87 of').replace('worked on these 88 with', 'worked on these 87 with'))
+  assert.ok(text.startsWith(card.split(' By our rules')[0]), text)
+  assert.deepEqual(tasks, [])
+  const flat = readFileSync(join(ROOT, link.href.split('/blob/main/')[1]), 'utf8').replace(/\s+/g, ' ')
+  const [, answers, searched] = flat.match(/(\d+) of the 87 tasks have an answer, and (\d+) of them were searched\. The one to 0818571f was left out/)
+  assert.ok(text.includes(`We searched ${searched} of the ${answers} answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. The one to task 0818571f was not searched: by a rule of ours neither a person nor Claude Code opens the answers to it. Its score counts all the same. One answer, the list`), text)
+  assert.ok(flat.includes('a list of pills from a photo (f2986c1f), would be marked by a looser reading of one rule**'))
+  assert.ok(text.includes('One answer, the list of pills (f2986c1f), would be marked by a looser reading of one rule. The average here counts it too.'), text)
+  const [, named] = flat.match(/\*\*On (\d+) of the 87 tasks the model's commands named the folder where copies of the table with all checklists lay\.\*\* It was closed\./)
+  assert.ok(text.includes(`On ${named} of the 87 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. Three tasks`), text)
+  assert.ok(flat.includes("**Three tasks have no answer.** Two were stopped by Azure's content filter"))
+  assert.ok(text.includes("Three tasks have no answer. Azure's content filter stopped two. By our rules that is the model's loss, and they are not solved again. The third was lost when the connection to Azure broke and goes into the one retry round. What it scores there counts among the 220, not in the average here."), text)
 })
 
 test('the cards, the grade page and the experiment page print the note about the answer key', () => {

@@ -270,7 +270,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 </div>
                 <FunnelRow label="Did not succeed" value={`${stillFailed} (${failedPct}%)`} color="text-dash-bad" />
                 {r?.summary && r.summary.error_count !== stillFailed && (
-                  <p className="text-[11px] text-dash-text-muted">
+                  <p className="text-xs text-dash-text-muted">
                     {r.summary.error_count} of them ended with an error. The other {stillFailed - r.summary.error_count} gave an answer that did not pass the model's own check.
                   </p>
                 )}
