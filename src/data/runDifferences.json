@@ -24,7 +24,7 @@
   "exp026c": { "different": "A test of the cost records with the set-up of exp026." },
   "exp027": { "different": "50 tasks on our own server, to set beside exp026." },
   "exp030": { "different": "Five tasks to try out where a program can run: here directly on our server." },
-  "exp031": { "different": "Five tasks to try out where a program can run: here in a container on our server." },
+  "exp031": { "different": "Five tasks to try out running the programs in a container on our server." },
   "exp034": { "different": "A trial of the Codex command-line tool on 30 tasks: the model works in a folder with tools of its own." },
   "exp035": { "different": "The Codex command-line tool: the model works in a folder with tools of its own, for up to 30 minutes at a time." },
   "exp036": { "different": "The five tasks of exp031 with the Codex command-line tool, and told to think as much as it can. The first try of this model." },
