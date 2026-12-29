@@ -6,7 +6,7 @@ import { inWords, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import DateAxis from './DateAxis'
 import { Models } from './FinishedByDate'
-import { besideDot, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Box, type Run } from './readRuns'
+import { besideDots, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 268 }
 type Judged = Run & { score: number; counted: number }
@@ -28,13 +28,12 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
     const y = (value: number) => bottom - ((value - floor) / (100 - floor)) * INSET.height
     const dots = sideBySide(judged.map((run) => ({ x: placeOf(run.date, axis), y: y(run.score), r: radius(run.counted / all, phone) })), axis)
     const ticks = Array.from({ length: (100 - floor) / 10 + 1 }, (_, index) => floor + index * 10)
-    const words: (Box & { run: Judged })[] = []
-    judged.forEach((run, index) => {
-      if (run.tasks !== all) return
+    const words = judged.flatMap((run, index) => {
+      if (run.tasks !== all) return []
       const panel = axis.find(({ to }) => dayNumber(run.date) <= to) ?? axis[axis.length - 1]
-      const frame = { left: panel.x + 1, top: INSET.top, width: panel.width - 2, height: INSET.height - 2 }
-      words.push({ run, ...besideDot(dots[index], { width: 56, height: 30 }, dots, words, frame) })
+      return [{ run, dot: dots[index], width: Math.min(56, panel.width - 2), height: 30, frame: { left: panel.x + 1, top: INSET.top, width: panel.width - 2, height: INSET.height - 2 } }]
     })
+    const places = besideDots(words, dots)
     return {
       height: bottom + 24,
       marks: judged.map((run, index) => ({ ...dots[index], value: `${run.score.toFixed(1)}, average of ${plural(run.counted, 'task')}`, name: `${run.model}, ${run.run}, ${days(run)}${run.counted < run.tasks ? `. ${run.tasks - run.counted} of its ${run.tasks} tasks have no score` : ''}` })),
@@ -48,12 +47,15 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
               ? <circle key={run.run} data-dot="full" data-of={run.run} {...place} fill={colour} />
               : <circle key={run.run} data-dot="small" data-of={run.run} {...place} r={place.r - 1} strokeWidth={2} stroke={colour} className="fill-dash-card" />
           })}
-          {words.map(({ run, left, top, width: wide }) => (
-            <g key={run.run} textAnchor="middle">
-              <text x={left + wide / 2} y={top + 12} className="fill-dash-heading text-[13px] font-semibold">{run.score.toFixed(1)}</text>
-              <text x={left + wide / 2} y={top + 27} className="fill-dash-text-muted text-[12px]">{run.counted} tasks</text>
-            </g>
-          ))}
+          {words.map(({ run, width: wide }, at) => {
+            const place = places[at]
+            return place && (
+              <g key={run.run} textAnchor="middle">
+                <text x={place.left + wide / 2} y={place.top + 12} className="fill-dash-heading text-[13px] font-semibold">{run.score.toFixed(1)}</text>
+                <text x={place.left + wide / 2} y={place.top + 27} className="fill-dash-text-muted text-[12px]">{run.counted} tasks</text>
+              </g>
+            )
+          })}
         </>
       ),
     }

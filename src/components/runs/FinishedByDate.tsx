@@ -5,7 +5,7 @@ import ResultCard, { Chip } from '../results/ResultCard'
 import { inWords, listed, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import DateAxis from './DateAxis'
-import { byDate, dayOf, days, ends, lastDay, later, modelsOf, monthEnd, panels, placeOf, sideBySide, type Run } from './readRuns'
+import { besideDots, byDate, dayOf, days, ends, lastDay, later, modelsOf, monthEnd, panels, placeOf, sideBySide, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 240 }
 /** Nineteen of the full runs lie within the six weeks up to this day, so these weeks have a scale of their own. */
@@ -33,12 +33,13 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
     const dots = sideBySide(full.map((run) => ({ x: placeOf(run.date, axis), y: y(run.finished), r: R })), axis)
     const ticks = Array.from({ length: (all - floor) / 20 + 1 }, (_, index) => floor + index * 20)
     const [low, high] = ends(early, (run) => run.finished) ?? []
-    const labels = full.flatMap((run, index) => {
-      const below = run === low || run === late[late.length - 1]
+    const words = full.flatMap((run, index) => {
       if (!late.includes(run) && run !== low && run !== high) return []
       const panel = axis[late.includes(run) ? 1 : 0]
-      return [{ run, x: Math.max(panel.x + 15, Math.min(dots[index].x, panel.x + panel.width - 15)), y: y(run.finished) + (below ? 19 : -10), text: run === fewest ? `${run.run}: ${run.finished}` : String(run.finished) }]
+      const text = run === fewest ? `${run.run}: ${run.finished}` : String(run.finished)
+      return [{ run, text, dot: dots[index], width: text.length * 8 + 4, height: 13, above: run !== low, frame: { left: panel.x + 1, top: INSET.top, width: panel.width - 2, height: INSET.height - 2 } }]
     })
+    const places = besideDots(words, dots)
     const change = placeOf(TOOL, axis)
     return {
       height: bottom + 52,
@@ -47,7 +48,10 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
         <>
           <DateAxis axis={axis} names={[`${early.length} runs in six weeks`, `Since ${dayOf(quiet)}`]} ticks={ticks} y={y} top={INSET.top} bottom={bottom} />
           {full.map((run, index) => <circle key={run.run} data-dot data-of={run.run} cx={dots[index].x} cy={dots[index].y} r={dots[index].r} fill={modelColour(run.model)} className="stroke-dash-card" strokeWidth={1} />)}
-          {labels.map(({ run, x, y: at, text }) => <text key={run.run} x={x} y={at} textAnchor="middle" className="fill-dash-heading text-[13px] font-semibold">{text}</text>)}
+          {words.map(({ run, text, width: wide }, at) => {
+            const place = places[at]
+            return place && <text key={run.run} x={place.left + wide / 2} y={place.top + 11} textAnchor="middle" className="fill-dash-heading text-[13px] font-semibold">{text}</text>
+          })}
           <line x1={axis[0].x} x2={change - 4} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-border-active" />
           <line x1={change + 1} x2={axis[1].x + axis[1].width} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-heading" />
           <text x={axis[0].x} y={bottom + 48} className="fill-dash-text-secondary text-[13px]">Wrote programs</text>

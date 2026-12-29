@@ -229,6 +229,23 @@ async function main() {
     assert.doesNotMatch(await drawn.locator('main').innerText(), /NaN|null|undefined|Infinity/)
     await later.close()
 
+    // Full runs of the weeks to come stand close together. No number may lie on another one, and the newest run has its two.
+    const after = (days) => new Date(Date.parse(byDay(open).at(-1).date) + days * 86_400_000).toISOString().slice(0, 10)
+    const last = full.find(({ score }) => score !== null)
+    const more = structuredClone(file)
+    more.runs.unshift(...[['exp905', after(24), 86.7, 217], ['exp904', after(12), 84.2, 216], ['exp903', after(7), 87.2, 213]].map(([run, date, score, finished]) => ({ ...last, run, from: date, date, score, finished, again: null })))
+    await Promise.all([360, 768, 1024, 1280].map(async (width) => {
+      const crowd = await browser.newContext({ viewport: { width, height: 900 } })
+      const crowded = await crowd.newPage()
+      await crowded.route('**/generated/runs.json', (route) => route.fulfill({ json: more }))
+      await crowded.goto(`${base}/?tab=runs`)
+      await crowded.locator('[data-run="exp905"]').waitFor()
+      await crowded.evaluate(() => document.fonts.ready)
+      assert.deepEqual((await crowded.evaluate(lookAtPage)).over, [], `${width}: words on other words`)
+      for (const [name, number] of [['How many tasks did each run finish?', '217'], ['What did the judged runs score?', '86.7']]) assert.ok((await card(crowded, name).locator('[data-plot] svg text').allTextContents()).includes(number), `${width}: the newest run stands without its number under "${name}"`)
+      await crowd.close()
+    }))
+
     // 9. Without its data the page says so.
     const context = await browser.newContext()
     const lost = await context.newPage()

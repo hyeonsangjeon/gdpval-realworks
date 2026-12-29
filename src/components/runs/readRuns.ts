@@ -207,24 +207,46 @@ export function sideBySide(dots: readonly Dot[], axis: readonly Panel[]): Dot[] 
 
 export interface Box { left: number; top: number; width: number; height: number }
 
-/**
- * Where the words of a dot go: below it, above it, right or left of it, whichever is
- * first free of other dots and other words. `frame` is the box that they stay in.
- */
-export function besideDot(dot: Dot, { width, height }: { width: number; height: number }, dots: readonly Dot[], words: readonly Box[], frame: Box): Box {
+/** The words of a dot: how much room they take, the box that they stay in, and whether they stand rather above the dot than below it. */
+export interface Words { dot: Dot; width: number; height: number; frame: Box; above?: boolean }
+
+/** The first free place for the words of a dot, below it, above it, right or left of it, or null where all of them are taken by other words. */
+function besideDot({ dot, width, height, frame, above }: Words, dots: readonly Dot[], taken: readonly Box[]): Box | null {
   const away = dot.r + 3
   const middle = between(frame.left, dot.x - width / 2, frame.left + frame.width - width)
+  const upright = [{ left: middle, top: dot.y + away }, { left: middle, top: dot.y - away - height }]
   const places = [
-    { left: middle, top: dot.y + away },
-    { left: middle, top: dot.y - away - height },
+    ...(above ? upright.reverse() : upright),
     { left: dot.x + away, top: dot.y - height / 2 },
     { left: dot.x - away - width, top: dot.y - height / 2 },
   ].map((place) => ({ ...place, width, height }))
-  const meets = (one: Box, two: Box) => one.left < two.left + two.width && two.left < one.left + one.width && one.top < two.top + two.height && two.top < one.top + one.height
-  const boxes = [...words, ...dots.filter((other) => other !== dot).map(({ x, y, r }) => ({ left: x - r, top: y - r, width: 2 * r, height: 2 * r }))]
-  const outside = ({ left, top }: Box) => left < frame.left || top < frame.top || left + width > frame.left + frame.width || top + height > frame.top + frame.height
-  const cost = (place: Box) => boxes.filter((box) => meets(place, box)).length + (outside(place) ? 100 : 0)
-  return places.reduce((best, place) => (cost(place) < cost(best) ? place : best))
+  const meets = (one: Box, two: Box, gap = 0) => one.left < two.left + two.width + gap && two.left < one.left + one.width + gap && one.top < two.top + two.height + gap && two.top < one.top + one.height + gap
+  const inside = ({ left, top }: Box) => left >= frame.left && top >= frame.top && left + width <= frame.left + frame.width && top + height <= frame.top + frame.height
+  const others = dots.filter((other) => other !== dot).map(({ x, y, r }) => ({ left: x - r, top: y - r, width: 2 * r, height: 2 * r }))
+  const covers = (place: Box) => others.filter((other) => meets(place, other)).length
+  return places
+    .filter((place) => inside(place) && !taken.some((other) => meets(place, other, 3)))
+    .reduce<Box | null>((best, place) => (best && covers(best) <= covers(place) ? best : place), null)
+}
+
+/**
+ * Where the words of some dots go, from the first run to the latest. They stay in
+ * their frames and never lie on each other, and on another dot only where nothing
+ * else is free. Where many runs stand close together, some get no words (null).
+ * Then the latest one chooses first, so that it is an older run that goes without.
+ */
+export function besideDots(some: readonly Words[], dots: readonly Dot[]): (Box | null)[] {
+  const choose = (order: readonly Words[]) => {
+    const taken: Box[] = []
+    const places = new Map(order.map((words) => {
+      const place = besideDot(words, dots, taken)
+      if (place) taken.push(place)
+      return [words, place]
+    }))
+    return some.map((words) => places.get(words) ?? null)
+  }
+  const places = choose(some)
+  return places.includes(null) ? choose([...some].reverse()) : places
 }
 
 /** The smallest and the largest of some runs by a value, the older one where two are equal. None of no runs. */

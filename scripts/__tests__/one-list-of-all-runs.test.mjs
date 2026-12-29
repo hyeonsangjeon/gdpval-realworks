@@ -21,7 +21,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { START, addressOf, apart, arrange, averages, bases, besideDot, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
+const { START, addressOf, apart, arrange, averages, bases, besideDots, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
 
 const run = (id, more = {}) => ({ run: id, model: 'model-a', from: '2026-03-01', date: '2026-03-01', seconds: 60, runs: null, again: null, tasks: 220, finished: 200, own: 6, sectors: [], page: true, hidden: false, grade: null, judge: null, score: null, counted: null, read: null, different: 'Plain instructions.', ...more });
 const ids = (runs) => runs.map(({ run: id }) => id);
@@ -92,7 +92,7 @@ test('inside a stretch of the axis every day is as wide as the next one', () => 
   assert.deepEqual(monthsIn({ from: dayNumber('2026-11-15'), to: dayNumber('2027-01-03') }), ['2026-12-01', '2027-01-01']);
 });
 
-test('dots do not cover each other and keep their value, and words keep off dots and other words', () => {
+test('dots do not cover each other and keep their value', () => {
   const clear = (moved) => { for (const [at, one] of moved.entries()) for (const two of moved.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) >= one.r + two.r); };
   const row = [{ x: 10, y: 50, r: 5 }, { x: 11, y: 50, r: 5 }, { x: 12, y: 52, r: 9 }, { x: 80, y: 50, r: 5 }];
   const upright = apart(row);
@@ -108,13 +108,35 @@ test('dots do not cover each other and keep their value, and words keep off dots
   const crowd = Array.from({ length: 12 }, (_, at) => ({ x: 40 + at * 2, y: 40 + (at * 7) % 13, r: 4 + (at % 3) }));
   const order = places(crowd);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'no run stands left of an earlier one');
+});
+
+test('the words of a dot keep off other dots and other words, and the latest run always has its words', () => {
+  const size = { width: 40, height: 20 };
   const frame = { left: 0, top: 0, width: 200, height: 100 };
   const dot = { x: 100, y: 50, r: 5 };
-  const size = { width: 40, height: 20 };
-  assert.deepEqual(besideDot(dot, size, [dot], [], frame), { left: 80, top: 58, ...size });
-  assert.equal(besideDot(dot, size, [dot, { x: 100, y: 66, r: 5 }], [], frame).top, 22, 'above, where another dot lies below');
-  assert.equal(besideDot(dot, size, [dot, { x: 100, y: 66, r: 5 }], [{ left: 70, top: 20, width: 60, height: 20 }], frame).left, 108, 'right of it, where words stand above');
-  assert.equal(besideDot({ ...dot, x: 5 }, size, [], [], frame).left, 0, 'inside the frame');
+  const words = (one, more = {}) => ({ dot: one, ...size, frame, ...more });
+  assert.deepEqual(besideDots([words(dot)], [dot]), [{ left: 80, top: 58, ...size }]);
+  assert.equal(besideDots([words(dot, { above: true })], [dot])[0].top, 22);
+  assert.equal(besideDots([words(dot)], [dot, { x: 100, y: 66, r: 5 }])[0].top, 22, 'above, where another dot lies below');
+  assert.equal(besideDots([words({ ...dot, x: 5 })], [])[0].left, 0, 'inside the frame');
+  const twin = { x: 111, y: 50, r: 5 };
+  assert.deepEqual(besideDots([words(dot), words(twin)], [dot, twin]).map(({ left, top }) => [left, top]), [[80, 58], [91, 22]], 'above, where the words of an earlier dot stand below');
+  // Later lists put more and more runs close together. The browser test wants no words on other words, so a list must not be able to bring them there.
+  let seed = 3;
+  const next = (below) => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 2147483648) * below; };
+  let without = 0;
+  for (let list = 0; list < 400; list += 1) {
+    const dots = Array.from({ length: 2 + Math.floor(next(9)) }, () => ({ x: 8 + next(184), y: 8 + next(84), r: 3 + next(6) })).sort((a, b) => a.x - b.x);
+    const places = besideDots(dots.map((one, at) => words(one, { above: at % 3 === 0 })), dots);
+    assert.ok(places.at(-1), 'the latest run has its words');
+    without += places.filter((place) => !place).length;
+    const drawn = places.filter(Boolean);
+    for (const [at, one] of drawn.entries()) {
+      assert.ok(one.left >= 0 && one.top >= 0 && one.left + one.width <= 200 && one.top + one.height <= 100);
+      for (const two of drawn.slice(at + 1)) assert.ok(one.left + one.width <= two.left || two.left + two.width <= one.left || one.top + one.height <= two.top || two.top + two.height <= one.top, `list ${list}: words on other words`);
+    }
+  }
+  assert.ok(without > 0, 'some of these lists have no room for all words');
 });
 
 test('averages leave out a missing score, and a shade stands for the number that is printed', () => {
