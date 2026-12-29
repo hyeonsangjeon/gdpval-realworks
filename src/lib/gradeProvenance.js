@@ -35,8 +35,8 @@ export const UNVERIFIED_PROVENANCE_LABEL = 'UNVERIFIED PROVENANCE'
 
 /** Shared copy for the badge tooltip and the detail-page banner. */
 export const UNVERIFIED_PROVENANCE_DESCRIPTION =
-  'The scores are complete, but the provenance of the answers cannot be checked: ' +
-  'the run is older than our record of which Azure AI deployment gave each answer.'
+  'The scores are complete, but where the answers came from (their provenance) cannot be checked: ' +
+  'the run is older than our record of which copy of the model gave each answer.'
 
 /** True when the graded source has no verifiable Azure AI route provenance. */
 export function hasUnverifiedRouteProvenance(status) {

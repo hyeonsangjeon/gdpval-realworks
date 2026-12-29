@@ -30,7 +30,7 @@ import { costCell, receiptAmount } from '../../lib/cost'
 import { isComposedReport, shortPartId } from '../../lib/composedReport'
 import { modelColour } from '../../lib/modelColour'
 import { OFFICIAL_TASK_COUNT } from '../../lib/officialExperimentScope.js'
-import { sectorInShort } from '../../lib/sectorName'
+import { sectorOf } from '../../lib/sectorName'
 import type { CostReceipt } from '../../types/cost'
 import type { ReportIndexEntry } from '../../types/report'
 
@@ -54,7 +54,7 @@ export default function Run({ id, report, grade, about }: { id: string; report: 
     const asked = new Set((grade?.tasks ?? []).filter(({ reached_judge: reached }) => reached !== false).map(({ task_id: task }) => task))
     const elsewhere = new Set(meta.composition?.retry_replaces.map(({ task_id: task }) => task))
     const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]))
-    const read = rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorInShort)
+    const read = rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorOf)
     return whole.task_results.map((task, index) => {
       const receipt = receipts.get(task.task_id) ?? null
       const cells = {

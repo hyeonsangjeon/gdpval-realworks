@@ -49,6 +49,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   - gpt-5.2-chat gave its own work a score after each task. Its page sets those scores beside the judge's.
   - How the result was put together, what the judge could not read and how the judge worked are folded at the end. Two
     charts of the old page are gone: the reasons for a zero and the density of the scores are now in the new charts.
+  - The shares of checklist lines (met by sector, by points, judged by ear) are counted over the tasks that the judge
+    read. Before, tasks that it never saw were counted too, so some of these shares moved a little.
+  - Four gradings of exp003 count a missing score as 0 in their published average. Their pages now say so.
   - Two new tests hold this: `scripts/__tests__/reading-a-grade.test.mjs` for the rules, and
     `scripts/__tests__/grade-page.browser.mjs` for the page at four sizes in both themes.
 - 2026-12-30: the dashboard has a new first page and a new look. This is the second of four steps. **No published score

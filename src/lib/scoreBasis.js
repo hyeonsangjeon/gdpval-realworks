@@ -30,13 +30,16 @@ export function scoreBasisNote(grade) {
   const counted = s.graded_tasks
   if (!Number.isInteger(total) || !Number.isInteger(counted) || total <= 0) return null
   const left = total - counted
+  const every = countsEveryTask(grade)
   const base = left === 0
     ? `Average over all ${total} tasks.`
+    : every
+    ? `Average over all ${total} tasks. The ${left === 1 ? 'one without a score counts' : `${left} without a score count`} as 0.`
     : `Average over ${counted} of the ${total} tasks. The other ${left === 1 ? 'one has' : `${left} have`} no score and ${left === 1 ? 'is' : 'are'} left out.`
   const tasks = Array.isArray(grade.tasks) ? grade.tasks : []
   const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false && t.outcome !== 'unclassified').length
   if (zeroUnjudged === 0) return base
-  return `${base} No judge saw an answer to ${zeroUnjudged} of the ${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
+  return `${base} No judge saw an answer to ${zeroUnjudged} of the ${every ? 'other ' : ''}${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
 }
 
 /**
@@ -55,6 +58,17 @@ export function averageOverAll(grade) {
   // Without the rows of all scored tasks there is nothing to add up.
   if (scored.length !== s.graded_tasks) return null
   return scored.reduce((sum, t) => sum + (t.pct_exact ?? (t.avg_score ?? 0) * 100), 0) / s.total_tasks
+}
+
+/**
+ * Whether the published average counts every task without a score as 0, as four old
+ * grades of exp003 do. It then stands on all tasks, and there is no second average.
+ *
+ * @param {Parameters<typeof averageOverAll>[0]} grade
+ */
+export function countsEveryTask(grade) {
+  const all = averageOverAll(grade)
+  return all !== null && Math.abs(all - grade.summary.avg_score_pct) < 0.01
 }
 
 /**

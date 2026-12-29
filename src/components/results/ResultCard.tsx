@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from 'react'
+import { plural } from './readResults'
 
-export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[] }
+/** `words` names the columns that hold words. They stand to the left, and all others after the first are numbers. */
+export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[]; words?: readonly number[] }
 
 /** One chart with its question above it, what to keep in mind below it, and its numbers one click away. A card that already spells out all of its numbers has no table. */
 export default function ResultCard({ title, lead, note, table, children }: { title: string; lead: ReactNode; note?: ReactNode; table?: Table; children: ReactNode }) {
@@ -9,9 +11,9 @@ export default function ResultCard({ title, lead, note, table, children }: { tit
     <section aria-labelledby={id} data-card className="flex min-w-0 flex-col rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
       <h3 id={id} className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading text-balance">{title}</h3>
       <p className="mt-1 text-sm text-dash-text-secondary">{lead}</p>
-      <div className="mt-4 min-w-0 flex-1">{children}</div>
+      <div className="mt-4 min-w-0">{children}</div>
       {note && <p className="mt-3 text-sm text-dash-text-muted">{note}</p>}
-      {table && <Numbers table={table} of={title} />}
+      {table && <div className="mt-auto"><Numbers table={table} of={title} /></div>}
     </section>
   )
 }
@@ -20,18 +22,18 @@ export default function ResultCard({ title, lead, note, table, children }: { tit
 export function Numbers({ table, of }: { table: Table; of: string }) {
   return (
     <details className="group mt-3 border-t border-dash-border-subtle pt-2 text-sm">
-      <summary className="w-fit cursor-pointer rounded-sm py-1 text-dash-text-secondary underline-offset-4 hover:text-dash-heading hover:underline">Show the numbers<span className="sr-only">: {of}</span></summary>
-      <div className="mt-2 max-h-[420px] overflow-auto" tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
-        <table className="w-full border-collapse text-left tabular-nums">
+      <summary className="w-fit cursor-pointer rounded-sm py-1 text-dash-text-secondary underline-offset-4 hover:text-dash-heading hover:underline">Show the numbers <span className="text-dash-text-muted">({plural(table.rows.length, 'row')})</span><span className="sr-only">: {of}</span></summary>
+      <div data-numbers className="mt-2 max-h-[440px] overflow-auto" tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
+        <table className="w-full border-collapse text-left text-[13px] tabular-nums sm:text-sm">
           <thead className="sticky top-0 bg-dash-card">
-            <tr>{table.head.map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border py-1.5 pr-4 font-semibold text-dash-text-secondary ${index ? 'text-right' : ''}`}>{name}</th>)}</tr>
+            <tr>{table.head.map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border py-1.5 pr-2 sm:pr-4 font-semibold text-dash-text-secondary ${index && !table.words?.includes(index) ? 'text-right' : ''}`}>{name}</th>)}</tr>
           </thead>
           <tbody>
             {table.rows.map((row, line) => (
               <tr key={line} className="border-b border-dash-border-subtle last:border-0">
                 {row.map((cell, index) => (index === 0
-                  ? <th key={index} scope="row" className="py-1.5 pr-4 font-normal text-dash-text">{cell}</th>
-                  : <td key={index} className="py-1.5 pr-4 text-right text-dash-text">{cell}</td>))}
+                  ? <th key={index} scope="row" className="py-1.5 pr-2 sm:pr-4 font-normal text-dash-text">{cell}</th>
+                  : <td key={index} className={`py-1.5 pr-2 sm:pr-4 text-dash-text ${table.words?.includes(index) ? '' : 'text-right'}`}>{cell}</td>))}
               </tr>
             ))}
           </tbody>

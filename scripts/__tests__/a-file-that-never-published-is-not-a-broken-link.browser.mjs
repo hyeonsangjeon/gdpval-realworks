@@ -414,7 +414,7 @@ async function composedEntry(browser, base) {
     await page.goto(`${base}/grades/${exp036Cards[0].id}`)
     await page.locator('[data-testid="grade-score"]').waitFor()
     await openFolds(page)
-    await page.getByText(`The share of the ${marked.toLocaleString('en-US')} lines that the judge marked.`).first().waitFor()
+    await page.getByText(`The judge marked ${marked.toLocaleString('en-US')} lines.`).first().waitFor()
     await assertNoHangul(page, '/grades/<exp036>')
     // Only the index says a grade exists: an id it does not list is not found,
     // even before any grade file is asked for.

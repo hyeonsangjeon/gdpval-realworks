@@ -17,7 +17,7 @@ export default function NoScore({ results: { runs, reasons } }: { results: Resul
     <ResultCard
       title="Why do some tasks have no judged score?"
       lead="One square for each task, sorted by our own rules from the records of the runs."
-      note="The last three rows count as 0 in both averages, although one of them is a mistake of our own grader: the files fitted the task, and it looked for another type."
+      note="The last three reasons count as 0 in both averages, although one of them is a mistake of our own grader: the files fitted the task, and it looked for another type."
       table={{ head: ['Reason', ...runs.map(({ model }) => model)], rows: [...rows.flatMap((row) => details(row)), ['All', ...runs.map((run) => run.zero + run.none)]] }}
     >
       <table className="w-full table-fixed border-collapse text-sm">

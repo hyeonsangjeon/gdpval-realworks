@@ -21,6 +21,8 @@ export type GradeDetailState =
 
 const IDLE: GradeDetailState = { status: 'idle', grade: null }
 const LOADING: GradeDetailState = { status: 'loading', grade: null }
+/** The last two gradings that were read, so that the way back finds the page as tall as it was. */
+let kept: GradeResult[] = []
 
 export function useGradeDetail(gradeId: string | undefined): GradeDetailState {
   // Each answer remembers the id it answers. Following a link from one grade
@@ -33,7 +35,7 @@ export function useGradeDetail(gradeId: string | undefined): GradeDetailState {
   })
 
   useEffect(() => {
-    if (!gradeId) return
+    if (!gradeId || kept.some(({ id }) => id === gradeId)) return
     const controller = new AbortController()
     const settle = (state: GradeDetailState) => {
       if (!controller.signal.aborted) setAnswer({ id: gradeId, state })
@@ -48,6 +50,7 @@ export function useGradeDetail(gradeId: string | undefined): GradeDetailState {
         if (!type.includes('json')) return settle({ status: 'not_found', grade: null })
         const data = (await res.json()) as GradeResult
         if (!data || data.id !== gradeId) return settle({ status: 'not_found', grade: null })
+        kept = [data, ...kept].slice(0, 2)
         settle({ status: 'ready', grade: data })
       })
       .catch(() => settle({ status: 'error', grade: null }))
@@ -55,5 +58,7 @@ export function useGradeDetail(gradeId: string | undefined): GradeDetailState {
   }, [gradeId])
 
   if (!gradeId) return IDLE
+  const found = kept.find(({ id }) => id === gradeId)
+  if (found) return { status: 'ready', grade: found }
   return answer.id === gradeId ? answer.state : LOADING
 }

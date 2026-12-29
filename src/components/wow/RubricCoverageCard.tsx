@@ -18,7 +18,7 @@ export default function RubricCoverageCard({ wow, delay = 0 }: Props) {
     RUBRIC_ITEMS_DESCRIBED,
   )
   const lines = wow.item_counts?.rubric_items
-  const sub = reading.caveat ?? `The share of the ${lines?.toLocaleString('en-US')} lines that the judge marked.`
+  const sub = reading.caveat ?? `The share of the ${lines?.toLocaleString('en-US')} lines that ${wow.item_counts?.precheck_items ? 'were' : 'the judge'} marked.`
   return (
     <WowCard
       title="Lines of the checklists that were met"

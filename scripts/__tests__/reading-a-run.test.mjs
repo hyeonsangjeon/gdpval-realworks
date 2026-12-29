@@ -22,7 +22,7 @@ async function load(path) {
 }
 const { NO_REASON, arrange, becauseOf, clock, inTime, middle, onDays, ownScoresOf, plainText, reasonOf, reasonsOfRun, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
 const { rowsOf } = await load('src/components/grade/readGrade.ts');
-const { sectorInShort } = await load('src/lib/sectorName.ts');
+const { sectorOf } = await load('src/lib/sectorName.ts');
 
 const { reports } = await data('reports-index.json');
 const results = await data('results.json');
@@ -35,7 +35,7 @@ function rowsOfPage({ whole, report, grade }) {
   const judged = grade ? rowsOf(grade.tasks, results.tasks, place, null, new Set()) : null;
   const elsewhere = new Set(report.meta.composition?.retry_replaces.map(({ task_id: task }) => task));
   const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]));
-  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorInShort);
+  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorOf);
 }
 
 const task = (id, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, sector: 'Retail Trade', occupation: 'Pharmacists', status: 'success', files_count: 1, latency_ms: 60_000, ...more });
@@ -130,7 +130,7 @@ test('the quickest and the slowest third hold only tasks that the judge read', (
 test('the table: a row without the value comes last both ways, and the search reads job, id and reason', () => {
   const rows = rowsOfRun([
     task('aaaaaaaa', { occupation: 'Lawyers', latency_ms: null }), task('bbbbbbbb', { retried: true, latency_ms: 5000 }), task('cccccccc', { occupation: 'Editors', sector: 'Information', status: 'error', error: 'ValueError: no', files_count: 0, latency_ms: 9000 }),
-  ], null, new Set(), false, sectorInShort);
+  ], null, new Set(), false, sectorOf);
   const ids = (choice) => arrange(rows, { ...all, ...choice }).map(({ id }) => id[0]).join('');
   assert.deepEqual(rows.map(({ outcome }) => outcome), ['once', 'again', 'lost']);
   assert.equal(rows[0].sector, 'Retail');
@@ -157,7 +157,7 @@ test('a time and a date read as a person says them', () => {
 });
 
 test('a sector has one short name on every page', () => {
-  for (const [name, short] of Object.entries(SECTORS)) assert.equal(sectorInShort(name), short);
+  for (const [name, short] of Object.entries(SECTORS)) assert.equal(sectorOf(name), short);
 });
 
 test('every run has one small file, and one without a report leads to its scores', async () => {
