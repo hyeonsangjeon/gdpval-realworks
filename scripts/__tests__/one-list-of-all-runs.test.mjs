@@ -72,6 +72,9 @@ test('dates are said once, and a file of another form is refused', () => {
   assert.throws(() => readRuns({ schema: 'runs-v1', all: 220, sectors: ['a'], runs: [] }), /missing/);
   assert.equal(secondsOf('2100m 36s'), 126036);
   assert.deepEqual([secondsOf('N/A'), secondsOf(null)], [null, null], 'a run without a time has none');
+  const report = '| Date | 2026-01-01 |\n| Duration | 2m 5s |\n| Total Tasks | 3 |\n| Errors | 1 |\n| 1 | `0353ee0c…` | Information | A job | ❌ error | - | 0 | - | 5ms |\n| 2 | `02aa1805…` | Information | A job | ✅ success | - | 1 | - | 9ms |';
+  assert.deepEqual(readStageReport(report), { date: '2026-01-01', seconds: 125, tasks: 3, failed: ['0353ee0c'] });
+  assert.equal(readStageReport(report.replace('Errors | 1', 'Errors | 2')).failed, null, 'its listing does not fit its count');
   assert.equal(readStageReport('| Date | 2026-01-01 |'), null);
 });
 
@@ -176,6 +179,8 @@ test('a new run with gaps in its records does not stop the build, and two source
   const judged = (change = {}) => ({ ...structuredClone(pattern), id, experiment_id: id, ...change });
   const build = (change) => { warned.length = 0; return buildRuns({ ...real, ...change }).runs.find((one) => one.run === 'exp9001'); };
   const withGrade = (grade, more) => build({ grades: [...real.grades, grade], ...more });
+  const record = real.records[pattern.experiment_id];
+  const withRecord = (change, grade = judged()) => withGrade(grade, { records: { ...real.records, [id]: { ...record, ...change } }, lines: { ...real.lines, exp9001: { different: 'A line.' } } });
 
   // Judged on the day it was published, with no record of its own and no line.
   const bare = withGrade(judged({ graded_at: '2027-01-05T10:00:00Z' }), { setups: { exp9001: 'Command-line tool \u2014 a new trial' } });
@@ -183,8 +188,13 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.equal(bare.different, 'Recorded set-up: Command-line tool, a new trial.');
   assert.ok(said('exp9001: no record says when it ran') && said('exp9001 has no line'));
   assert.equal(withGrade(judged()).different, '6 tasks with gpt-5.6-sol.');
-  const stated = withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], seconds: null } }, lines: { ...real.lines, exp9001: { different: 'A line.' } } });
+  const stated = withRecord({ seconds: null });
   assert.deepEqual([stated.date, 'dayOfJudging' in stated, stated.seconds, stated.different], [find('exp063').date, false, null, 'A line.']);
+  // A finished task can leave its answer without a file. The record says which tasks failed, and only without its listing the files do.
+  const bareAnswers = judged({ tasks: pattern.tasks.map((task) => ({ ...task, outcome: 'no_deliverable', reached_judge: false })) });
+  assert.equal(withRecord({}, bareAnswers).finished, 6 - record.failed.length);
+  assert.equal(withRecord({ failed: null }, bareAnswers).finished, 0);
+  assert.ok(said('exp9001: its record does not list as many errors as it counts'));
   // Judged without any score.
   const empty = withGrade(judged({ tasks: pattern.tasks.map((task) => ({ ...task, avg_score: null, pct_exact: null })), summary: { ...pattern.summary, avg_score_pct: null, graded_tasks: 0 } }));
   assert.deepEqual([empty.score, empty.counted, empty.read, empty.grade], [null, null, null, id]);
@@ -196,7 +206,8 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.equal(buildRuns({ ...real, index: { ...real.index, reports } }).runs.find((one) => one.run === 'exp035').seconds, null);
 
   assert.throws(() => withGrade(judged({ summary: { ...pattern.summary, avg_score_pct: 12 } })), /the rows give .* the grade says 12/);
-  assert.throws(() => withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], finished: 1 } } }), /its record says 1 of 6/);
+  assert.throws(() => withRecord({ tasks: 7 }), /6 tasks in its grade, and its record says 7/);
+  assert.throws(() => withRecord({ failed: pattern.tasks.map(({ task_id: task }) => task.slice(0, 8)) }), /with an error, and the judge read an answer to it/);
   assert.throws(() => buildRuns({ ...real, index: { ...real.index, reports: real.index.reports.map((report) => ({ ...report, summary: { ...report.summary, error_count: 219 } })) } }), /the report says 219/);
 });
 
@@ -236,9 +247,11 @@ test('the counts in the sentences are those of the runs', () => {
   assert.ok(checked >= 12, `${checked} sentences checked`);
   for (const { short_id: id, meta } of index.reports.filter((report) => report.meta.publication_plan === 'composed_from_parts')) {
     const counts = meta.parts.filter(({ role }) => role === 'first_attempt').map(({ task_count: count }) => count);
-    assert.ok(lines[id].different.includes(`${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} tasks`), id);
+    if (lines[id]) assert.ok(lines[id].different.includes(`${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} tasks`), id);
     const again = meta.parts.filter(({ role }) => role === 'retry').map((part) => [shortId(part.experiment_id), part.task_count, part.success_count]);
-    assert.deepEqual([find(id).again], again, id);
+    // The list has room for one such run, and names none where there are more.
+    assert.deepEqual(find(id).again, again.length === 1 ? again[0] : null, id);
+    if (again.length > 1) continue;
     const failed = meta.parts.filter(({ role }) => role === 'first_attempt').reduce((sum, part) => sum + part.task_count - part.success_count, 0);
     assert.equal(failedAtFirst(find(id)), failed, `${id}: how many tasks had failed at first`);
   }

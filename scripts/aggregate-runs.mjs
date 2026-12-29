@@ -27,6 +27,7 @@ const warn = (message) => console.warn(`⚠️  runs: ${message}`)
 const round = (value, digits = 2) => Number(value.toFixed(digits))
 const shortId = (id) => /^exp\d+[a-z]*/.exec(id)?.[0] ?? id
 const runOf = (grade) => shortId(grade.experiment_id)
+const idOf = (task) => task.task_id.slice(0, 8)
 
 /** `138m 37s` in seconds. A run that did not record its time says `N/A`, and has none here. */
 export function secondsOf(text) {
@@ -34,12 +35,16 @@ export function secondsOf(text) {
   return minutes === undefined ? null : Number(minutes) * 60 + Number(seconds)
 }
 
-/** The numbers that the report of a run states at its top, or null where it has no date or no counts. */
+/**
+ * What the report of a run states at its top, or null where it has no date or no counts. `failed` are
+ * the tasks that it lists with an error, or null where they are not as many as it counts.
+ */
 export function readStageReport(text) {
   const cell = (name) => new RegExp(`^\\| (?:\\*\\*)?${name}(?:\\*\\*)? \\| ([^|]+?) \\|$`, 'm').exec(text)?.[1]
-  const [date, duration, tasks, finished] = ['Date', 'Duration', 'Total Tasks', 'Success'].map(cell)
-  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '') || !tasks || !finished) return null
-  return { date, seconds: secondsOf(duration), tasks: Number(tasks), finished: Number.parseInt(finished, 10) }
+  const [date, duration, tasks, errors] = ['Date', 'Duration', 'Total Tasks', 'Errors'].map(cell)
+  if (!/^\d{4}-\d\d-\d\d$/.test(date ?? '') || !tasks || !errors) return null
+  const failed = [...text.matchAll(/^\| \d+ \| `([0-9a-f]{8})…` \|.*\| ❌ error \|/gm)].map(([, id]) => id)
+  return { date, seconds: secondsOf(duration), tasks: Number(tasks), failed: failed.length === Number(errors) ? failed : null }
 }
 
 /** What the list says of a run without a line of its own: the set-up that its records name, or how many tasks it had. */
@@ -84,19 +89,26 @@ function fromReport(report) {
   }
 }
 
-/** A run that was judged and has no page: its counts come from the rows of its grade, its days and its time from its own record or its line. */
+/**
+ * A run that was judged and has no page: its days, its time and its failed tasks come from its own record.
+ * Without one, its line can give the days, and a task that left no file counts as failed. That is not quite
+ * the same, because a finished task can leave its answer without a file.
+ */
 function fromGrade(grade, record, line, sectorOf) {
   const run = runOf(grade)
   const { tasks } = grade
-  const left = (task) => !['no_deliverable', 'inference_failed'].includes(task.outcome)
-  const finished = tasks.filter(left).length
-  if (record) must(record.tasks === tasks.length && record.finished === finished, `${run}: ${finished} of ${tasks.length} tasks left a file, and its record says ${record.finished} of ${record.tasks}`)
+  if (record) must(record.tasks === tasks.length, `${run}: ${tasks.length} tasks in its grade, and its record says ${record.tasks}`)
+  if (record && !record.failed) warn(`${run}: its record does not list as many errors as it counts, so the list takes the tasks without a file for the failed ones`)
+  const failed = new Set(record?.failed ?? tasks.filter(({ outcome }) => ['no_deliverable', 'inference_failed'].includes(outcome)).map(idOf))
+  const read = tasks.filter((task) => failed.has(idOf(task)) && stateOf(task) === 'judged').map(idOf)
+  must(!read.length, `${run}: its record lists ${read.join(' and ')} with an error, and the judge read an answer to it`)
+  const finished = tasks.length - failed.size
   const known = record || (line?.from && line.to)
   const judged = grade.graded_at?.slice(0, 10)
   must(known || judged, `${run}: no record says when it ran or when it was judged`)
   if (!known) warn(`${run}: no record says when it ran, so the list has the day of its judging. Its line in src/data/runDifferences.json can say "from" and "to"`)
   if (record && record.seconds === null) warn(`${run}: its record has no time, so the list has a dash`)
-  const here = (sector) => tasks.filter((task) => sectorOf.get(task.task_id.slice(0, 8)) === SECTORS[sector])
+  const here = (sector) => tasks.filter((task) => sectorOf.get(idOf(task)) === SECTORS[sector])
   return {
     run,
     model: grade.inference_model,
@@ -109,7 +121,7 @@ function fromGrade(grade, record, line, sectorOf) {
     tasks: tasks.length,
     finished,
     own: null,
-    sectors: bySector((sector) => [here(sector).length, here(sector).filter(left).length]),
+    sectors: bySector((sector) => [here(sector).length, here(sector).filter((task) => !failed.has(idOf(task))).length]),
   }
 }
 
@@ -131,7 +143,7 @@ function sameTasks(grades, tasksOf) {
   const groups = new Map()
   for (const grade of grades) {
     if (grade.tasks.length === OFFICIAL_TASK_COUNT) continue
-    const key = grade.tasks.map(({ task_id }) => task_id.slice(0, 8)).sort().join(' ')
+    const key = grade.tasks.map(idOf).sort().join(' ')
     groups.set(key, [...(groups.get(key) ?? []), grade])
   }
   const [key, some] = [...groups].sort((a, b) => b[1].length - a[1].length)[0] ?? ['', []]

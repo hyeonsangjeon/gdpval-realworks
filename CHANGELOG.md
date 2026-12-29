@@ -29,8 +29,8 @@ entries land under a fresh dated heading the day they merge to `main`.
     exp059 were put together from several runs, and how the second try of their failed tasks went, stands in the list.
   - `scripts/aggregate-runs.mjs` makes the data. What was different about a run is written in
     `src/data/runDifferences.json`, one line per run. A new run without a line does not stop the build: the list names
-    the set-up that its records name, and the build and the test say which line is missing. The build stops only where
-    two sources contradict each other.
+    the set-up that its records name, and the build and the test say which line is missing. The build stops where two
+    sources contradict each other, or where none of them says when a run ran or was judged.
   - Two new tests hold this: `scripts/__tests__/one-list-of-all-runs.test.mjs` for the rules and the facts, and
     `scripts/__tests__/runs-page.browser.mjs` for the page.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
