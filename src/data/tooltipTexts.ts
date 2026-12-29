@@ -91,7 +91,7 @@ export const tooltipTexts = {
     rubricCoverage:
       "The judge marks every line of a task's checklist. This is the share of all these lines that were met, over all tasks that it read. For a line with a minus, met means that no points were taken.",
     highMagnitudeItems:
-      "Pass rate over rubric items whose |max score| reaches 4 — the highest-scoring items, NOT the required ones. The rubric's own `required` field is null on all 10,453 items, so score magnitude stands in for necessity. Diagnostic only: it is not a pass gate and not part of the score. Shown with its denominator, because a rate over 3 items and a rate over 300 read the same otherwise.",
+      "The share of the checklist lines worth 4 points or more that were met. The checklists have a field named `required`, but it is null on all 10,453 lines, so these are the lines worth the most points and not the required ones. For information only: it is not a pass gate and not part of the score.",
     structureVsReasoning:
       "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others. The bar shows how many of those lines were met.",
     sectorHeatmap:

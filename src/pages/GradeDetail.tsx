@@ -99,6 +99,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const known = rows.some(({ sector }) => sector)
   const title = grade.grade_status === 'legacy_dummy' || !grade.inference_model ? grade.label : `${grade.inference_model} on ${place >= 0 ? 'all ' : ''}${s.total_tasks} ${s.total_tasks === 1 ? 'task' : 'tasks'}`
 
+  const aboutJudge = <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
   return (
     <div className="space-y-5">
       <header>
@@ -108,8 +109,8 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
           {place >= 0 && `Solved until ${monthOf(runs[place].date)}. `}
           {grade.judge_model ? `Judged by ${grade.judge_model}${grade.tasks.some(({ scores }) => scores.length > 1) ? '' : ', each answer once'}.` : 'The judge was not recorded.'}
           {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>}
-          {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} {listener} listened to the sound for it.</span>}
-          <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
+          {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} {listener} listened to the sound <span className="whitespace-nowrap">for it.{aboutJudge}</span></span>}
+          {heard === 0 && aboutJudge}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {grade.run_short_id && <Link to={`/experiments/${grade.run_short_id}`} data-testid="grade-to-run" className="text-dash-accent underline underline-offset-4">How the run was made: {grade.run_short_id}</Link>}

@@ -48,17 +48,16 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <ShieldAlert className="w-4 h-4 text-muted-foreground" />
             <span className="text-sm font-semibold text-foreground">
-              High-magnitude item pass rate (|max score| ≥{' '}
-              {HIGH_MAGNITUDE_MIN_ABS_SCORE})
+              Lines worth {HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more that were met
             </span>
             <InfoTooltip content={tooltipTexts.wow.highMagnitudeItems} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Diagnostic
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs text-muted-foreground">
+              For information
             </span>
           </div>
           <p className="text-xs text-muted-foreground mb-3">
-            Measured, but it decides nothing — not a pass gate, and not part of
-            the score.
+            This share decides nothing and is not a part of the score. The lines
+            themselves are.
           </p>
           <p className="text-2xl font-bold text-foreground leading-none">
             {reading.value}
@@ -72,9 +71,9 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
             </p>
           )}
           <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-            The rubric carries a <code>required</code> field and it is null on
-            every item, so score magnitude stands in for necessity. These are
-            the highest-scoring rubric items, not the required ones.
+            OpenAI's checklists have a field for lines that are required, but it
+            is empty on every line. So these are the lines worth the most
+            points, not the required ones.
           </p>
         </CardContent>
       </Card>

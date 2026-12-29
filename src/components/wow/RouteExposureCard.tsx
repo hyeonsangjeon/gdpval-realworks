@@ -20,6 +20,9 @@ interface Props {
   delay?: number
 }
 
+/** The recorded word for each way of reading, in words of the page. */
+const HOW_READ: Record<string, string> = { text: 'as text', visual: 'as pictures', formatting: 'by the layout', [AUDIO_ROUTE]: 'by ear', mixed: 'in several ways' }
+
 /**
  * How much of the score rests on the model that listens for the judge.
  *
@@ -46,8 +49,8 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               What was judged by ear
             </span>
             <InfoTooltip content={tooltipTexts.wow.routeExposure} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Diagnostic
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs text-muted-foreground">
+              For information
             </span>
           </div>
           {reading.rows.some(({ route }) => route === AUDIO_ROUTE) && (
@@ -86,7 +89,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
                           : 'text-muted-foreground'
                       }
                     >
-                      {row.route}
+                      {HOW_READ[row.route] ?? row.route}
                     </span>
                     <span className="text-muted-foreground tabular-nums">
                       {formatRouteShare(row.scoredMaxShare)} · {row.items.toLocaleString('en-US')} {row.items === 1 ? 'line' : 'lines'} ·{' '}

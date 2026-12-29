@@ -81,13 +81,13 @@ function buildRubricCategoryRows(
 function highMagnitudeCaveat(m: SectorWowMetric): string | undefined {
   const counted = m.item_counts?.critical_items
   if (typeof counted !== 'number' || !Number.isFinite(counted)) {
-    return 'Denominator not recorded by this run, so this rate cannot be read as a pass or a failure.'
+    return 'The number of lines is not recorded by this run.'
   }
   if (counted === 0) {
-    return `Not recorded: no item in this sector scored |max| ≥ ${HIGH_MAGNITUDE_MIN_ABS_SCORE}, so this is not a 0% pass rate.`
+    return `No line in this sector was worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more, so this does not mean 0%.`
   }
   if (counted < MIN_READABLE_HIGH_MAGNITUDE_ITEMS) {
-    return `Over ${counted} item(s) only — under the ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} this rate needs before it reads as one.`
+    return `Only ${counted} ${counted === 1 ? 'line' : 'lines'}: fewer than ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} are too few for a share.`
   }
   return undefined
 }
@@ -112,21 +112,21 @@ function buildSectorFallbackRows(
         {
           key: 'precheck',
           rate: m.precheck_pass_rate,
-          label: 'Precheck',
+          label: 'By a fixed check',
           unreadable: precheck.caveat,
           notCounted: precheck.standing === 'none-counted',
         },
         {
           key: 'judge',
           rate: m.judge_pass_rate,
-          label: 'Judge',
+          label: 'By the judge',
           unreadable: judge.caveat,
           notCounted: judge.standing === 'none-counted',
         },
         {
           key: 'critical',
           rate: m.critical_item_pass_rate,
-          label: `High-magnitude (|max| ≥ ${HIGH_MAGNITUDE_MIN_ABS_SCORE}, diagnostic)`,
+          label: `Worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more`,
           unreadable: highMagnitudeCaveat(m),
           notCounted: m.item_counts?.critical_items === 0,
         },
@@ -176,7 +176,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                 Data not available
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                Per-sector breakdown populates after a full-scale grading run.
+                This grading did not record the shares by sector.
               </p>
             </div>
           ) : (
@@ -213,7 +213,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                                     v.notCounted
                                       ? 'not recorded'
                                       : `${(v.rate * 100).toFixed(1)}%`
-                                  } — ${v.unreadable}`
+                                  }. ${v.unreadable}`
                                 : `${v.label ?? v.key}: ${(v.rate * 100).toFixed(1)}%`
                             }
                           >
@@ -228,15 +228,10 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               </table>
               {hasUnreadable && (
                 <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                  * Cells with a dashed frame are not verdicts. A cell has one when the run
-                  recorded no denominator for it, when it rated no items at all
-                  (shown <span className="font-mono">—</span>, never 0%), or —
-                  for the high-magnitude column — when it counted fewer than{' '}
-                  {MIN_READABLE_HIGH_MAGNITUDE_ITEMS} items. That column is a
-                  diagnostic over items scoring |max| ≥{' '}
-                  {HIGH_MAGNITUDE_MIN_ABS_SCORE} — not over items the rubric
-                  marks required, since its <code>required</code> field is null
-                  everywhere. Hover for the reason.
+                  * A dashed frame means: do not read this share as a result. There were
+                  no such lines in the sector (shown as a dash), fewer than{' '}
+                  {MIN_READABLE_HIGH_MAGNITUDE_ITEMS} of them, or their number is not
+                  recorded.
                 </p>
               )}
             </div>

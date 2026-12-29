@@ -200,7 +200,7 @@ function WowSection({ summary }: { summary: GradeSummaryV1 }) {
         <RubricCoverageCard wow={wow} />
         {fixed && <StructureVsReasoning wow={wow} />}
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <SectorHeatmap wow={wow} />
         <LineWorth wow={wow} />
       </div>
