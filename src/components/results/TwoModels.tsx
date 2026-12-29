@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard, { Chip } from './ResultCard'
-import { better, listed, plural, type Results } from './readResults'
+import { better, listed, plural, points, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
 const INSET = { left: 34, right: 8, top: 28, bottom: 40 }
@@ -21,7 +21,7 @@ export default function TwoModels({ results: { runs, tasks, pair } }: { results:
     const y = (score: number) => INSET.top + (1 - score / 100) * side * 0.72
     return {
       height: INSET.top + side * 0.72 + INSET.bottom,
-      marks: both.map(({ task, x: a, y: b, marked, unknown }) => ({ x: x(a), y: y(b), r: 4, value: `${up} ${b.toFixed(1)}, ${across} ${a.toFixed(1)}`, name: `${task.job}, ${task.sector} (${task.id})${marked ? `. ${across}'s answer holds content of the answer key` : unknown ? '. Never searched for the answer key' : ''}` })),
+      marks: both.map(({ task, x: a, y: b, marked, unknown }) => ({ x: x(a), y: y(b), r: 4, value: `${up} ${b.toFixed(1)}, ${across} ${a.toFixed(1)}`, name: `${task.job}, ${task.sector} (task ${task.id})${marked ? `. ${across}'s answer holds content of the answer key` : unknown ? '. Never searched for the answer key' : ''}` })),
       draw: () => (
         <>
           <path d={`M${x(0)} ${y(5)}L${x(95)} ${y(100)}H${x(100)}V${y(95)}L${x(5)} ${y(0)}H${x(0)}Z`} className="fill-dash-text-muted" fillOpacity={0.14} />
@@ -33,32 +33,31 @@ export default function TwoModels({ results: { runs, tasks, pair } }: { results:
               <text x={x(0) - 7} y={y(tick) + 4} textAnchor="end">{tick}</text>
             </g>
           ))}
-          {both.map(({ task, x: a, y: b, side: who, marked, unknown }) => (marked
+          {[...both].sort((a, b) => Number(a.marked) - Number(b.marked)).map(({ task, x: a, y: b, side: who, marked, unknown }) => (marked
             ? <path key={task.id} data-dot="marked" d={`M${x(a) - 4.5} ${y(b) - 4.5}l9 9m0-9l-9 9`} strokeWidth={2.2} className="stroke-dash-heading" />
             : <g key={task.id} data-dot={who}>
                 <circle cx={x(a)} cy={y(b)} r={3.6} fill={who === 'same' ? 'hsl(var(--dash-text-muted))' : modelColour(who === 'other' ? up : across)} className="stroke-dash-card" strokeWidth={0.8} />
-                {unknown && <circle cx={x(a)} cy={y(b)} r={7} fill="none" strokeWidth={1.6} className="stroke-dash-heading" />}
+                {unknown && <circle cx={x(a)} cy={y(b)} r={7} fill="none" strokeWidth={1.6} strokeDasharray="2.5 2.2" className="stroke-dash-heading" />}
               </g>))}
-          <text x={x(3)} y={y(94)} className="fill-dash-text text-[13px]">{up} higher: {pair.higher}</text>
-          <text x={x(98)} y={y(4)} textAnchor="end" className="fill-dash-text text-[13px]">{across} higher: {pair.lower}</text>
           <text x={0} y={12} className="fill-dash-text-secondary text-[13px]">Score of {up}</text>
           <text x={x(50)} y={y(0) + 34} textAnchor="middle" className="fill-dash-text-secondary text-[13px]">Score of {across}</text>
         </>
       ),
     }
-  }, [both, across, up, pair.higher, pair.lower])
+  }, [both, across, up])
   const crosses = both.filter(({ marked }) => marked)
+  const count = (who: string) => both.filter(({ side, marked }) => side === who && !marked).length
   return (
     <ResultCard
       title="The same task, two models"
       lead={`One dot for each of the ${pair.tasks} tasks with a score for both.`}
-      note={<>{crosses.length > 0 && `Crosses: ${plural(crosses.length, 'answer')} of ${across} that ${crosses.length === 1 ? 'holds' : 'hold'} content of the answer key, so do not compare them. `}{both.some(({ unknown }) => unknown) && 'Ring: a task whose answers nobody may open, so they were never searched for it.'}</>}
-      table={{ head: ['Task', across, up, 'Difference'], rows: both.map(({ task, x, y }) => [`${task.job} (${task.id})`, x.toFixed(1), y.toFixed(1), (y - x).toFixed(1).replace('-', '−')]) }}
+      note={<>{crosses.length > 0 && `Crosses: ${plural(crosses.length, 'answer')} of ${across} that ${crosses.length === 1 ? 'holds' : 'hold'} content of the answer key, so do not compare them. `}{both.some(({ unknown }) => unknown) && 'Dashed ring: a task whose answers we do not open, so we never searched them for the key.'}</>}
+      table={{ head: ['Task', across, up, 'Difference'], rows: both.map(({ task, x, y }) => [`${task.job} (${task.id})`, x.toFixed(1), y.toFixed(1), points(y - x)]) }}
     >
       <ul className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-dash-text-secondary">
-        <li className="flex items-center gap-1.5"><Chip colour={modelColour(up)} />{up} more than 5 points higher</li>
-        <li className="flex items-center gap-1.5"><Chip colour={modelColour(across)} />{across} more than 5 points higher</li>
-        <li className="flex items-center gap-1.5"><Chip colour="hsl(var(--dash-text-muted))" />within 5 points</li>
+        <li className="flex items-center gap-1.5"><Chip colour={modelColour(up)} />{up} more than 5 points higher: {count('other')}</li>
+        <li className="flex items-center gap-1.5"><Chip colour={modelColour(across)} />{across} more than 5 points higher: {count('one')}</li>
+        <li className="flex items-center gap-1.5"><Chip colour="hsl(var(--dash-text-muted))" />within 5 points: {count('same')}</li>
       </ul>
       <Plot layout={layout} alt={`The scores of ${listed([across, up])} on the same ${pair.tasks} tasks. ${up} is higher on ${pair.higher}, ${across} on ${pair.lower}. Most dots lie close to the line where both are the same.`} keys={`${up} against ${across}. Use the arrow keys to go from task to task.`} />
     </ResultCard>

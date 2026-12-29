@@ -2,10 +2,18 @@ import { useCallback } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from './ResultCard'
-import { plural, points, type Results } from './readResults'
+import { plural, points, span, way, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
 const [TOP, FLOOR, HEIGHT] = [20, 316, 356]
+
+/** What the record of a comparison says about its gap, by the two runs. A new pair says only what its numbers say. */
+const RECORDS: Record<string, { said: string; href: string }> = {
+  'exp042 exp059': {
+    said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web, and an earlier test on 42 tasks went the other way. We had set no threshold beforehand, so this decides nothing.',
+    href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra220_readout_20261224.md',
+  },
+}
 
 /** How far the two newest full runs lie apart, task by task. */
 export default function GapBars({ results: { runs, pair } }: { results: Results }) {
@@ -39,16 +47,16 @@ export default function GapBars({ results: { runs, pair } }: { results: Results 
       ),
     }
   }, [pair, across, up])
-  const said = pair.mean < 0 ? 'lower' : 'higher'
-  const clear = pair.range[0] > 0 || pair.range[1] < 0
+  const { without, marked } = pair
+  const record = RECORDS[pair.runs.map((index) => runs[index].run).join(' ')]
   const middle = pair.spread.find(({ from }) => from === -5)?.tasks ?? 0
   return (
     <ResultCard
-      title="Is the gap between the two newest models real?"
-      lead={`On average ${up} is ${points(Math.abs(pair.mean))} points ${said}. On ${middle} of the ${pair.tasks} tasks the two lie within 5 points.`}
+      title="How far apart are the two newest models?"
+      lead={`On average ${up} is ${way(without.mean)} over ${without.tasks} tasks${marked.length > 0 ? `, without the ${plural(marked.length, 'crossed answer')}` : ''}. On ${middle} of them the two lie within 5 points.`}
       note={<>
-        {clear ? 'Chance in the choice of the tasks alone does not explain it' : 'It can be chance in the choice of the tasks'}: the 95% range is {points(pair.range[0])} to {points(pair.range[1])}.
-        {pair.marked.length > 0 && ` Without the ${pair.marked.length} crossed answers above the gap is ${points(pair.without.mean)} (${points(pair.without.range[0])} to ${points(pair.without.range[1])}).`} Each model solved each task only once.
+        The 95% range is {span(without.range)}. It covers only chance in the choice of the tasks.{marked.length > 0 && ` With the crossed answers it is ${way(pair.mean)}.`}
+        {record && <> {record.said} <a className="text-dash-accent underline underline-offset-4" href={record.href} target="_blank" rel="noopener noreferrer">The record</a></>}
       </>}
       table={{ head: [`${up} minus ${across}`, 'Tasks'], rows: pair.spread.map(({ from, to, tasks }) => [from === -5 ? 'within 5 points' : `${points(from, 0)} to ${points(to, 0)}`, tasks]) }}
     >

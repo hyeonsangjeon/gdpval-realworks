@@ -406,3 +406,8 @@
   .dark .chart-amount-0, .dark .chart-amount-1, .dark .chart-amount-2, .dark .chart-amount-3 { fill: var(--chart-ink-light); }
   .dark .chart-amount-4, .dark .chart-amount-5, .dark .chart-amount-6 { fill: var(--chart-ink-dark); }
 }
+
+/* The words around a ring chart are text, not a slice: a slice's own colour is too pale to read. */
+.recharts-pie-label-text {
+  fill: hsl(var(--dash-text));
+}

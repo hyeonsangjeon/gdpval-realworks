@@ -274,9 +274,9 @@ function GradeDetail() {
       >
         <Header />
         <div className="container mx-auto px-4 py-8">
-          <Link to="/" className="text-primary hover:underline inline-flex items-center gap-2">
+          <Link to="/?tab=grading" className="text-primary hover:underline inline-flex items-center gap-2">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            All gradings
           </Link>
           <p className="mt-8 text-muted-foreground" data-testid="grade-load-error">
             Could not load this grade&apos;s data. Reload the page to try again.
@@ -296,9 +296,9 @@ function GradeDetail() {
       >
         <Header />
         <div className="container mx-auto px-4 py-8">
-          <Link to="/" className="text-primary hover:underline inline-flex items-center gap-2">
+          <Link to="/?tab=grading" className="text-primary hover:underline inline-flex items-center gap-2">
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            All gradings
           </Link>
           <p className="mt-8 text-muted-foreground">Grade result not found</p>
         </div>
@@ -349,11 +349,11 @@ function GradeDetail() {
           transition={{ duration: 0.3 }}
         >
           <Link
-            to="/"
+            to="/?tab=grading"
             className="text-primary hover:underline inline-flex items-center gap-2 mb-6"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            All gradings
           </Link>
         </motion.div>
 

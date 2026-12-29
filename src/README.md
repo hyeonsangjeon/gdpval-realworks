@@ -30,7 +30,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 ### Results
 
 <p align="center">
-  <img src="../docs/images/dashboard-results.png" alt="Results — one card for each run over 220 tasks, then every judged task as a dot" width="640" />
+  <img src="../docs/images/dashboard-results.png" alt="Results — one row for each judged run over the 220 tasks, every judged task as a dot" width="640" />
 </p>
 
 ### Runs
@@ -57,7 +57,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 
 | Feature | Tab / Page | What you see |
 |---------|-----------|-------------|
-| **Results** | `/` | The runs over all 220 tasks and their judged scores: one card for each model in the order of their dates, every task as a dot, two models on the same tasks, a sector map, all 220 tasks as squares, the largest differences, and the tasks without a score |
+| **Results** | `/` | The runs over all 220 tasks and their judged scores: one row for each model in the order of their dates, every task as a dot, the average in each sector, the reasons for tasks without a score, all 220 tasks as squares, and how far the two newest models lie apart |
 | **Four numbers** | Runs (`/?tab=runs`) | Most tasks finished, number of runs, tasks in a full run, best own score (the model's own rating, not a judge's) |
 | **Table of runs** | Runs | Experiments, newest first — strategy, model, progress, success rate, Δ best, QA |
 | **Sector Heatmap** | Runs | 9 sectors × N experiments, the share of finished tasks in one shade of green |

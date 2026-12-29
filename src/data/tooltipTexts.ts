@@ -128,10 +128,10 @@ export const aboutContent = {
     {
       heading: 'The pages',
       bullets: [
-        'Results: the models that did all tasks, side by side, with the scores of an AI judge.',
-        'Runs: every run of a model with one set-up, and how many tasks it finished. A few rows put several runs together.',
+        'Results: the runs over all tasks that an AI judge has scored, side by side.',
+        'Runs: the runs over all tasks and a few small ones, and how many tasks each finished. A few rows put several runs together.',
         'Trends and Errors: how the runs went over time, and why tasks did not finish.',
-        'Grading: every set of judged scores, also of small runs.',
+        'Grading: the current judged scores of each run, also of small runs.',
         'Notes: what we learned, written to be read.',
       ],
     },
@@ -144,5 +144,5 @@ export const aboutContent = {
       ],
     },
   ],
-  footer: 'An (i) beside a word explains it. In a chart, point at a mark, or use the arrow keys, to read its number.',
+  footer: 'Where you see an (i), it explains the word beside it. Point at a mark in a chart to read its number. On the Results page and in the Notes the arrow keys do the same.',
 } as const

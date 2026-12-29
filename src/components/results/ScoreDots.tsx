@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
@@ -11,17 +11,18 @@ const HEIGHT = 84
 /** Every judged task of every full run as one dot, with both averages and the tasks that have no judged score. */
 export default function ScoreDots({ results }: { results: Results }) {
   const { runs, tasks } = results
+  const judged = useMemo(() => runs.map((_, index) => tasks.flatMap(({ scores, states }) => (states[index] === 'judged' ? [scores[index] as number] : []))), [runs, tasks])
   return (
-    <section aria-label="Every task of every full run" className="rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
+    <section aria-label="Every task of the full runs that were judged" className="rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
       <div className="hidden grid-cols-[160px_minmax(0,1fr)_104px_104px_150px] items-end gap-x-6 text-[13px]/[1.25] font-semibold text-dash-text-secondary lg:grid">
-        <span className="col-start-2">Score of each task, 0 to 100. The line is the average.</span>
+        <span className="col-start-2">One dot for each task that the judge read, 0 to 100. The line is the published average.</span>
         <span>Published average</span>
-        <span>No score counts as 0</span>
+        <span>Missing scores as 0</span>
         <span>Tasks without a judged score</span>
       </div>
-      <p className="text-[13px] font-semibold text-dash-text-secondary lg:hidden">Score of each task, 0 to 100. The line is the average.</p>
+      <p className="text-[13px] font-semibold text-dash-text-secondary lg:hidden">One dot for each task that the judge read, 0 to 100. The line is the published average.</p>
       <ul className="divide-y divide-dash-border-subtle">
-        {runs.map((run, index) => <Row key={run.run} run={run} scores={tasks.map((task) => task.scores[index])} names={tasks} read={tasks.map((task) => task.states[index] === 'judged')} last={index === runs.length - 1} />)}
+        {runs.map((run, index) => <Row key={run.run} run={run} every={judged} scores={tasks.map((task) => task.scores[index])} names={tasks} read={tasks.map((task) => task.states[index] === 'judged')} last={index === runs.length - 1} />)}
       </ul>
       <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-[13px] text-dash-text-muted">
         <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="10" height="10"><circle cx="5" cy="5" r="3" fill="currentColor" /></svg>one task that the judge read</li>
@@ -29,9 +30,9 @@ export default function ScoreDots({ results }: { results: Results }) {
         <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="10" height="10"><Lost x={0} y={0} size={10} /></svg>no score, left out of the published average</li>
       </ul>
       <Numbers
-        of="Every full run"
+        of="The full runs that were judged"
         table={{
-          head: ['Model', 'Published average', 'Over tasks', 'No score counts as 0', 'Read by the judge', '0 without the judge', 'No score'],
+          head: ['Model', 'Published average', 'Over tasks', 'Missing scores as 0', 'Read by the judge', 'Not read, counts as 0', 'No score'],
           rows: runs.map((run) => [`${run.model} (${run.run})`, run.average.toFixed(2), run.counted, run.all.toFixed(2), run.judged, run.zero, run.none]),
         }}
       />
@@ -39,30 +40,34 @@ export default function ScoreDots({ results }: { results: Results }) {
   )
 }
 
-function Row({ run, scores, names, read, last }: { run: Run; scores: (number | null)[]; names: Results['tasks']; read: boolean[]; last: boolean }) {
+function Row({ run, every, scores, names, read, last }: { run: Run; every: number[][]; scores: (number | null)[]; names: Results['tasks']; read: boolean[]; last: boolean }) {
   const colour = modelColour(run.model)
   const layout = useCallback((width: number): Drawing => {
     const places = scores.flatMap((score, index) => (score !== null && read[index] ? [index] : []))
-    const { radius, dots } = swarm(places.map((index) => scores[index] as number), width, HEIGHT - 6)
+    // One dot is one task in every row, so all rows take the size of the row that needs the smallest dots.
+    const smallest = Math.min(...every.map((one) => swarm(one, width, HEIGHT - 6).radius))
+    const { radius, dots } = swarm(places.map((index) => scores[index] as number), width, HEIGHT - 6, smallest)
+    const ticks = [0, 25, 50, 75, 100].map((tick) => ({ tick, x: radius + (tick / 100) * (width - 2 * radius) }))
     const at = radius + (run.average / 100) * (width - 2 * radius)
     return {
-      height: HEIGHT + (last ? 18 : 0),
+      height: HEIGHT + 18,
       marks: dots.map(({ index, x, y }) => {
         const task = names[places[index]]
-        return { x, y: y + 3, r: radius, value: (scores[places[index]] as number).toFixed(1), name: `${task.job}, ${task.sector} (${task.id})` }
+        return { x, y: y + 3, r: radius, value: `Score ${(scores[places[index]] as number).toFixed(1)}`, name: `${task.job}, ${task.sector} (task ${task.id})` }
       }),
       draw: () => (
         <>
+          {ticks.map(({ tick, x }) => <line key={tick} x1={x} x2={x} y1={0} y2={HEIGHT} className="stroke-dash-border-subtle" />)}
           <line x1={0} x2={width} y1={HEIGHT / 2} y2={HEIGHT / 2} className="stroke-dash-border" />
           {dots.map(({ index, x, y }) => <circle key={index} data-dot cx={x} cy={y + 3} r={radius} fill={colour} />)}
           <line x1={at} x2={at} y1={0} y2={HEIGHT} strokeWidth={2} className="stroke-dash-heading" />
-          {last && [0, 25, 50, 75, 100].map((tick) => <text key={tick} x={radius + (tick / 100) * (width - 2 * radius)} y={HEIGHT + 14} textAnchor={tick === 0 ? 'start' : tick === 100 ? 'end' : 'middle'} className="fill-dash-text-muted text-[12px]">{tick}</text>)}
+          {ticks.map(({ tick, x }) => <text key={tick} x={x} y={HEIGHT + 14} textAnchor={tick === 0 ? 'start' : tick === 100 ? 'end' : 'middle'} className={`fill-dash-text-muted text-[12px]${last ? '' : ' lg:hidden'}`}>{tick}</text>)}
         </>
       ),
     }
-  }, [scores, names, read, run.average, colour, last])
+  }, [scores, every, names, read, run.average, colour, last])
   return (
-    <li data-testid="full-run" className="grid grid-cols-2 items-start gap-x-6 gap-y-1 py-3 lg:items-center lg:grid-cols-[160px_minmax(0,1fr)_104px_104px_150px] lg:py-1">
+    <li data-testid="full-run" className="grid grid-cols-2 items-start gap-x-6 gap-y-1 py-3 lg:items-center lg:grid-cols-[160px_minmax(0,1fr)_104px_104px_150px] lg:py-1 lg:last:pb-6">
       <div className="col-span-2 flex gap-2.5 lg:col-span-1">
         <span className="pt-1.5"><Chip colour={colour} /></span>
         <span className="flex flex-wrap items-baseline gap-x-2 lg:block">
@@ -70,15 +75,15 @@ function Row({ run, scores, names, read, last }: { run: Run; scores: (number | n
           <span className="block text-[13px] text-dash-text-muted">{monthOf(run.date)}, {run.run}</span>
         </span>
       </div>
-      <div className="col-span-2 min-w-0 lg:col-span-1">
+      <div className="col-span-2 min-w-0 lg:col-span-1 lg:-mb-[18px]">
         <Plot
           layout={layout}
-          alt={`${run.model}: the scores of ${plural(run.judged, 'task')} on a line from 0 to 100. Their average is ${points(run.average)}.`}
+          alt={`${run.model}: one dot for each of the ${plural(run.judged, 'task')} that the judge read, on a line from 0 to 100. The upright line is the published average, ${points(run.average)} over ${plural(run.counted, 'task')}${run.zero ? `, ${run.zero} of them unread and counted as 0` : ''}.`}
           keys={`Scores of ${run.model}. Use the arrow keys to go from task to task.`}
         />
       </div>
-      <Figure value={run.average} below={`of ${plural(run.counted, 'task')}`} more={run.zero > 1 ? `${run.zero} unread as 0` : undefined} label="Published average" />
-      <Figure value={run.all} below={`of all ${names.length}`} label="No score counts as 0" />
+      <Figure value={run.average} below={`of ${plural(run.counted, 'task')}`} more={run.zero > 0 ? `${run.zero} of them as 0` : undefined} label="Published average" />
+      <Figure value={run.all} below={`of all ${names.length}`} more={`${run.zero + run.none} of them as 0`} label="Missing scores as 0" />
       <div className="col-span-2 mt-1 flex items-center gap-3 lg:col-span-1 lg:mt-0 lg:block">
         <LostTasks run={run} />
         <p className="text-[13px] text-dash-text-muted lg:mt-1">{run.zero + run.none}<span className="lg:sr-only"> tasks without a judged score</span></p>
@@ -92,7 +97,7 @@ function Figure({ value, below, more, label }: { value: number; below: string; m
     <div>
       <p className="text-[13px] text-dash-text-secondary lg:sr-only">{label}</p>
       <p className="font-serif text-[30px]/[1.1] font-semibold tabular-nums text-dash-heading">{value.toFixed(1)}</p>
-      <p className="text-[13px]/[1.3] text-dash-text-muted">{below}{more && <><span className="lg:hidden">, </span><span className="lg:block">{more}</span></>}</p>
+      <p className="text-[13px]/[1.3] text-dash-text-muted">{below}<span className={more ? 'block' : 'hidden lg:block'}>{more ?? '\u00a0'}</span></p>
     </div>
   )
 }

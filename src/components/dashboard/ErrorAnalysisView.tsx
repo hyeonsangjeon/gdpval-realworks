@@ -203,7 +203,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
             <BarChart data={exceptionChartData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 120, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 80 : 110} />
+              <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: 12 }} width={isMobile ? 100 : 110} />
               <Tooltip {...chartTooltip} />
               {sortedExps.map((exp) => (
                 <Bar key={exp.short_id} dataKey={exp.short_id} stackId="a" fill={expColor(exp.short_id)} />
@@ -221,7 +221,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
             <BarChart data={sectorErrors} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 160, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="sector" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 100 : 150} />
+              <YAxis dataKey="sector" type="category" tick={{ ...tickStyle, fontSize: 12 }} width={isMobile ? 116 : 150} />
               <Tooltip {...chartTooltip} />
               {sortedExps.map((exp) => (
                 <Bar key={exp.short_id} dataKey={exp.short_id} stackId="a" fill={expColor(exp.short_id)} />

@@ -226,10 +226,10 @@ threshold 아래에서 재시도합니다. inference-time reflection gate입니�
 
 | 화면 | 확인할 수 있는 것 |
 |---|---|
-| Leaderboard와 trends | 실험별 완료율, latency, 외부 채점 비교 |
-| Sector heatmap | 9개 산업의 성능 차이 |
+| Results (첫 화면) | 220문제 전체를 돌려 채점한 실험의 점수: 채점한 문제마다 점 하나, 섹터별 평균, 점수가 없는 이유, 최신 두 모델의 비교 |
+| Runs와 Trends | 실험별로 끝낸 태스크 수, 섹터별과 시간순 |
 | Experiment detail | 220개 태스크 상태, 파일, prompt, retry, error |
-| Grading analysis | 근거가 연결된 rubric 결과와 judge metadata |
+| Grading | 근거가 연결된 rubric 결과와 judge metadata |
 | [RealWorks Field Notes](https://hyeonsangjeon.github.io/gdpval-realworks/notes) | 근거의 한계를 명시한 시간순 엔지니어링 의사결정 |
 
 구현 상세는 [`src/README_KR.md`](src/README_KR.md)에 있습니다.

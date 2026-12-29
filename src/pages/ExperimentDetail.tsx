@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft, CheckCircle2, XCircle, RefreshCw,
@@ -228,6 +228,7 @@ function costSortValue(receipt: CostReceipt | null | undefined): number {
 function ExperimentDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const cameFromHere = useLocation().key !== 'default'
   const { report, loading, error } = useReport(id)
   const { isDark, toggle: toggleTheme } = useTheme()
   const isMobile = useIsMobile()
@@ -406,7 +407,8 @@ function ExperimentDetail() {
       <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-3 flex items-center gap-2 md:gap-4">
           <button
-            onClick={() => navigate('/')}
+            aria-label="Back"
+            onClick={() => (cameFromHere ? navigate(-1) : navigate('/?tab=runs'))}
             className="text-dash-text-muted hover:text-dash-heading transition p-1 rounded hover:bg-dash-card-hover"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -1187,7 +1189,7 @@ function ExperimentDetail() {
               dark:shadow-[0_0_15px_rgba(59,130,246,0.08)] dark:hover:shadow-[0_0_20px_rgba(59,130,246,0.15)]
               shadow-sm hover:shadow-md"
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-dash-accent group-hover:bg-dash-accent transition">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-dash-accent/10 group-hover:bg-dash-accent/20 transition">
               <Code2 className="w-4 h-4" />
             </div>
             <div className="flex-1 text-left">

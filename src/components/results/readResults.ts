@@ -12,7 +12,7 @@ export interface Run {
   run: string; grade: string; model: string; judge: string; date: string
   average: number; counted: number; range: number | null; all: number
   judged: number; zero: number; none: number
-  marked: string[]; mode: string; again: number; reasons: Reason[]
+  marked: string[]; mode: string; thinking: string | null; again: number; why: string; reasons: Reason[]
 }
 export interface Side { tasks: number; mean: number; range: [number, number] }
 export interface ResultsFile {
@@ -20,6 +20,7 @@ export interface ResultsFile {
   sectors: string[]
   reasons: { id: string; name: string }[]
   runs: Run[]
+  setAside: { tasks: number; fitted: number }
   shared: { tasks: number; averages: number[]; sectors: { sector: number; tasks: number; averages: (number | null)[] }[] }
   pair: Side & { runs: [number, number]; higher: number; lower: number; without: Side; spread: { from: number; to: number; tasks: number }[]; marked: string[]; neverSearched: string[] }
   tasks: [string, number, string, (number | null)[], string][]
@@ -51,6 +52,14 @@ export function points(value: number, digits = 1, signed = false) {
 
 /** `a`, `a and b`, `a, b and c`. */
 export const listed = (names: readonly string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
+
+/** A gap in words: `1.3 points lower`. */
+export const way = (gap: number) => `${points(Math.abs(gap))} points ${gap < 0 ? 'lower' : 'higher'}`
+
+/** A range of gaps in words: `0.1 to 2.7 points lower`, or `between 1.0 points lower and 0.4 points higher`. */
+export const span = ([from, to]: readonly [number, number]) => (from * to > 0
+  ? `${points(Math.min(Math.abs(from), Math.abs(to)))} to ${way(Math.abs(from) > Math.abs(to) ? from : to)}`
+  : `between ${way(from)} and ${way(to)}`)
 
 export interface Place { index: number; x: number; y: number }
 

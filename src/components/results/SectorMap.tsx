@@ -1,17 +1,21 @@
 import ResultCard, { Chip } from './ResultCard'
-import { inWords, shade, type Results } from './readResults'
+import { inWords, shade, way, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
 /** The average of every model in every sector, only over the tasks that the judge read for all of them. */
-export default function SectorMap({ results: { runs, sectors, shared } }: { results: Results }) {
+export default function SectorMap({ results: { runs, sectors, shared, pair } }: { results: Results }) {
   const head = ['Sector', 'Tasks', ...runs.map(({ model }) => model)]
   const counts = shared.sectors.map((row) => row.tasks)
   const all = `all ${inWords(runs.length).toLowerCase()}`
+  // The two newest runs can change places here, because the tasks that every model got through are not the rest.
+  const [one, other] = pair.runs
+  const here = shared.averages[other] - shared.averages[one]
+  const turns = here * pair.without.mean < 0
   return (
     <ResultCard
-      title="Where is each model strong?"
-      lead={`Average score on the ${shared.tasks} tasks that the judge read for ${all}.`}
-      note={`Only ${Math.min(...counts)} to ${Math.max(...counts)} tasks in a sector, so a gap of a few points can be chance.`}
+      title="The average in each sector"
+      lead={`Average score on the ${shared.tasks} tasks that the judge read for ${all}. The more a cell stands out, the higher its score.`}
+      note={`Only ${Math.min(...counts)} to ${Math.max(...counts)} tasks in a sector: between two sectors of one model a gap of 10 points can be chance, and between two models in one sector a gap of 5.${turns ? ` Over these ${shared.tasks} tasks ${runs[other].model} is ${way(here)} than ${runs[one].model}. Over the ${pair.without.tasks} tasks on which only these two are compared it is ${way(pair.without.mean)}.` : ''}`}
       table={{ head, rows: [...shared.sectors.map((row) => [sectors[row.sector], row.tasks, ...row.averages.map((average) => average?.toFixed(2) ?? '–')]), ['All nine', shared.tasks, ...shared.averages.map((average) => average.toFixed(2))]] }}
     >
       <table className="w-full table-fixed border-separate border-spacing-[2px] text-sm">

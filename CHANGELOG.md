@@ -15,19 +15,22 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 - 2026-12-30: the dashboard has a new first page and a new look. This is the second of four steps. **No published score
   changes.**
-  - **Results** is the first page. It shows the runs over all 220 tasks in the order of their dates, and it is not a
-    ranking: every judged task as a dot, two models on the same tasks, a sector map, all 220 tasks as squares, the
-    largest differences, and the tasks without a score with the recorded reason. Every chart has its numbers in a table.
+  - **Results** is the first page. It shows the four judged runs over all 220 tasks in the order of their dates, and it
+    is not a ranking: every judged task as a dot, the average in each sector, the reasons for tasks without a score, all
+    220 tasks as squares, and how far the two newest models lie apart. Every chart has its numbers in a table.
     The published average and the average with every missing score as 0 stand side by side, each with its base.
     `scripts/aggregate-results.mjs` makes its data from the published grades.
+  - It says what else differs between the four runs: the tool, how long the model was told to think, how many tasks were
+    tried again, and the answer key. It also says that 10 of the 16 tasks for which our grader found "no file of the
+    right type" had files that fit the task. Our grader had looked for the wrong type.
   - The other tabs are now Runs, Trends, Errors and Grading. Each has an address (`/?tab=runs`), so it can be linked and
     the back button works. The four number cards moved to Runs. The first visit no longer opens a pop-up; "How to read
     this" stands at the top.
   - The composed run of gpt-6-astra (`exp059_astra_full220`) now carries the OFFICIAL mark, as the three earlier full
     runs do.
   - Colours: a model has one colour on every page, and good, warn and bad have one colour each. Text on the light page
-    was often too pale to read (amber at 1.4 to 1). Every text on the main pages now has at least 4.5 to 1, or 3 to 1
-    where it is large, and none is smaller than 12 pixels.
+    was often too pale to read (amber at 1.4 to 1). Every text on the Results page now has at least 4.5 to 1, or 3
+    to 1 where it is large, and no text on the tabs is smaller than 12 pixels.
   - Fonts: IBM Plex Sans and Source Serif, served with the site.
 - 2026-12-30: the dashboard said several things that its records do not say. This is the first of four steps of a new
   dashboard, and it only corrects them. **No published score changes.**
