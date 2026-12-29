@@ -2,28 +2,27 @@
  * One colour for each reason why a task ended without an answer, in every chart of
  * the page "Errors". Reasons of one family are shades of one colour: the service,
  * and the program. None is a green, an amber or a red, which mean good, warning and
- * bad on this site. chart-colours.test.mjs measures all of it on the card.
+ * bad on this site, and none comes near the colour of a model. chart-colours.test.mjs
+ * measures all of it on the card. There is little room left: change one, and run it.
  */
 :root {
-  --why-requests: #630d57;
-  --why-connection: #bb1aa5;
-  --why-filter: #005c71;
-  --why-limit: #1c212b;
-  --why-unreadable: #092b89;
-  --why-missing: #3663cb;
-  --why-program: #7194db;
-  --why-other: #747b75;
+  --why-requests: #4c0033;
+  --why-connection: #d66f99;
+  --why-filter: #2d6f87;
+  --why-limit: #07080a;
+  --why-unreadable: #523189;
+  --why-program: #868ada;
+  --why-other: #3a413b;
 }
 
 @media screen {
   .dark {
-    --why-requests: #c724c4;
-    --why-connection: #dd7acf;
-    --why-filter: #05d9ed;
-    --why-limit: #ececf2;
-    --why-unreadable: #77a5ff;
-    --why-missing: #2d73e3;
-    --why-program: #778699;
-    --why-other: #b7b1a4;
+    --why-requests: #8b6a7f;
+    --why-connection: #ffb1e1;
+    --why-filter: #0a9ab3;
+    --why-limit: #eff3fc;
+    --why-unreadable: #b792ff;
+    --why-program: #865cdb;
+    --why-other: #a9aeaa;
   }
 }

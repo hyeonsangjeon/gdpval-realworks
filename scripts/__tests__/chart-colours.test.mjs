@@ -136,7 +136,7 @@ test('text of every strength can be read on the page and on a card', () => {
   }
 })
 
-test('every reason why a task did not finish has a colour that is seen on the card and told apart by every reader', async () => {
+test('every reason why a task did not finish has a colour that is seen on the card, told apart by every reader, and taken for no model', async () => {
   const sheet = await readFile(new URL('../../src/components/errors/reasons.css', import.meta.url), 'utf8')
   const { REASONS } = await import('../aggregate-errors.mjs')
   const why = [...sheet.matchAll(/--why-([a-z]+): #([0-9a-f]{6});/g)].map(([, id, hex]) => [id, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)])
@@ -148,6 +148,7 @@ test('every reason why a task did not finish has a colour that is seen on the ca
     for (const [index, [one, colour]] of own.entries()) {
       assert.ok(contrast(colour, THEMES[name].card) >= 3, `${name}: ${one} on the card is ${contrast(colour, THEMES[name].card).toFixed(2)}`)
       for (const said of ['success', 'failed', 'error']) assert.ok(apart(colour, THEMES[name][`chart-${said}`], 'all') >= 10, `${name}: ${one} could be taken for ${said}`)
+      for (const model of MODELS) assert.ok(apart(colour, THEMES[name][`model-${model}`], 'all') >= 10, `${name}: ${one} could be taken for ${model}, they are ${apart(colour, THEMES[name][`model-${model}`], 'all').toFixed(1)} apart`)
       for (const [other, beside] of own.slice(index + 1)) for (const [eye, least] of [['all', 15], ['no red', 8], ['no green', 8]]) assert.ok(apart(colour, beside, eye) >= least, `${name}, ${eye}: ${one} and ${other} are ${apart(colour, beside, eye).toFixed(1)} apart`)
     }
   }

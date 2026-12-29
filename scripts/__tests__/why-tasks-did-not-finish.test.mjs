@@ -9,8 +9,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { REASONS, buildErrors, placeOf, triedAgain, wordOf } from '../aggregate-errors.mjs';
+import { REASONS, buildErrors, placeOf, triedAgain, triesIn, wordOf } from '../aggregate-errors.mjs';
 import { withRecordedReasons } from '../aggregate-reports.mjs';
+import { REASONS as CAUSES } from '../aggregate-results.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -20,14 +21,14 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { bySector, day, modelsOf, mostFrequent, outcomeOf, percent, readErrors, reasonsOf, repeated, runsOf, squares, usesCommands, wordsOf } = await load('src/components/errors/readErrors.ts');
+const { bySector, day, lostInFullRuns, modelsOf, mostFrequent, outcomeOf, percent, readErrors, reasonsOf, repeated, runsOf, sideBySide, squares, triedElsewhere, usesCommands, wordsOf } = await load('src/components/errors/readErrors.ts');
 
 const idOf = (word) => REASONS[placeOf(word).reason].id;
 const plain = (value) => value?.replaceAll('\u00a0', ' ');
 
 // ── Sorting a record ──────────────────────────────────────────────────────
 
-test('the word comes from the text of the error, then from the category, then from the type', () => {
+test('the word comes from a name in the text of the error, then from the category, then from the type', () => {
   const last = (line) => `Traceback (most recent call last):\n  File "main.py", line 3, in <module>\n    ValueError: only quoted\n${line}\n`;
   assert.equal(wordOf({ error: last("KeyError: 'Total'") }), 'KeyError');
   assert.equal(wordOf({ error: last("openpyxl.utils.exceptions.InvalidFileException: no") }), 'InvalidFileException');
@@ -37,6 +38,8 @@ test('the word comes from the text of the error, then from the category, then fr
   assert.equal(wordOf({ error: 'needs_files=True but no deliverable files' }), 'no_file');
   assert.equal(wordOf({ error: 'No Python code found in the reply' }), 'no_program');
   assert.equal(wordOf({ error: "Execution error: 'utf-8' codec can't decode byte 0x80" }), 'UnicodeDecodeError');
+  assert.equal(wordOf({ error: last("KeyError: 'Total'"), error_category: 'schema_error' }), 'KeyError');
+  assert.equal(wordOf({ error: 'the turn failed: it stopped', error_category: 'turn_failed' }), 'turn_failed');
   assert.equal(wordOf({ error: 'it stopped' }), 'execution_error');
   assert.equal(wordOf({ error_category: 'rate_limit', error_type: 'TaskExecutionError' }), 'rate_limit');
   assert.equal(wordOf({ error_type: 'TimeoutError' }), 'TimeoutError');
@@ -46,9 +49,33 @@ test('the word comes from the text of the error, then from the category, then fr
 test('every word has one place, and a new word is shown as it is', () => {
   const words = REASONS.flatMap(({ words: own }) => Object.keys(own));
   assert.equal(new Set(words).size, words.length);
-  assert.deepEqual(['rate_limit', 'server_503', 'content_filter', 'turn_timeout', 'IndentationError', 'KeyError', 'TypeError', 'no_file', 'none'].map(idOf), REASONS.map(({ id }) => id));
+  assert.deepEqual(['rate_limit', 'server_503', 'content_filter', 'turn_timeout', 'IndentationError', 'KeyError', 'no_file', 'none'].map(idOf), REASONS.map(({ id }) => id));
+  // The name of a Python error does not say what went wrong, so all of them are one reason, with the name beside it.
+  for (const name of ['TypeError', 'ValueError', 'IndexError', 'AttributeError', 'FileNotFoundError', 'StopIteration', 'struct.error']) assert.deepEqual([idOf(name), placeOf(name).said], ['program', name]);
   assert.deepEqual(placeOf('SomethingNewError'), { reason: REASONS.findIndex(({ id }) => id === 'program'), said: 'SomethingNewError' });
   assert.deepEqual(placeOf('a_new_word'), { reason: REASONS.findIndex(({ id }) => id === 'other'), said: 'a new word' });
+});
+
+test('every word that our own runners write for a failure has a place and a plain name', async () => {
+  const core = async (name) => text(`batch-runner/core/${name}.py`);
+  const runners = (await Promise.all(['codex_runner', 'sandbox_runner', 'subprocess_runner', 'hardened_sandbox_runner'].map(core))).join('\n');
+  const errorsOfPrograms = await core('execution_errors');
+  const stops = (await Promise.all(['codex_task_deadline', 'time_budget_observation_deadline', 'runner_environment'].map(core))).join('\n');
+  const all = (source, pattern) => [...source.matchAll(pattern)].map(([, word]) => word);
+  const words = new Set([
+    ...all(runners, /category"?\]?\s*[=:]\s*\(?\s*"([a-z_]+)"/g),
+    ...all(runners.match(/def _turn_failure_category\([\s\S]+?\n\n\n/)[0], /return "([a-z_]+)"/g),
+    ...all(errorsOfPrograms, /^ +"[a-z]+": "([a-z_]+)",$/gm),
+    ...all(errorsOfPrograms, /return "([a-z_]+)"/g),
+    ...all(errorsOfPrograms, /\(\s*"([a-z_]+)",\s*\(/g),
+    ...all(stops, /^(?:EXHAUSTED|ATTEMPTS_EXHAUSTED|STATE_REFUSED|TIMEOUT|CLEANUP_UNCONFIRMED|REFUSED|CHANGED) = "([a-z_]+)"$/gm),
+  ]);
+  for (const word of ['turn_failed', 'turn_start_failed', 'rate_limited', 'content_filtered', 'transport_error', 'no_code', 'schema_error', 'timeout', 'execution_environment_refused', 'task_attempt_budget_exhausted']) assert.ok(words.has(word), `"${word}" was not found: does the runner still write its words in this form?`);
+  const known = new Map(REASONS.flatMap(({ id, words: own }) => Object.entries(own).map(([word, said]) => [word, { id, said }])));
+  assert.deepEqual([...words].filter((word) => !known.has(word)), [], 'these words need a place and a plain name in aggregate-errors.mjs');
+  assert.deepEqual(known.get('turn_failed'), { id: 'other', said: 'the Codex tool stopped with an error' });
+  // The causes that the first page knows for a run. The other three are about our grading, and "the program broke off" is sorted by the name of its error.
+  for (const { id, causes } of CAUSES) if (!['type', 'format', 'grader', 'run'].includes(id)) for (const cause of Object.keys(causes)) assert.ok(known.has(cause), `"${cause}" of the first page has no place on this one`);
 });
 
 test('the index keeps the word that a run recorded for a failed task', () => {
@@ -80,6 +107,7 @@ test('all rounds are counted, a run that counted none says so, and a sum that do
   assert.deepEqual(triedAgain(twice), { tasks: 3, finished: 2 });
   assert.equal(triedAgain(report('exp902', '2026-02-01', null, [])), null);
   assert.deepEqual(triedAgain(report('exp903', '2026-02-01', null, []), [{ attempts: 1, status: 'success' }, { attempts: 3, status: 'success' }, { attempts: 2, status: 'error' }]), { tasks: 2, finished: 1 });
+  assert.deepEqual(triesIn({ task_results: [{ status: 'error', problem_solving_cost: { model_calls: 4 } }] }), [{ status: 'error', attempts: 4 }]);
   assert.throws(() => triedAgain({ ...twice, summary: { ...twice.summary, retried_count: 2 } }), /the rounds count 3 tasks, the summary 2/);
   assert.throws(() => built([{ ...twice, error_tasks: [] }]), /exp901: 0 rows for 1 tasks/);
   assert.throws(() => built([{ ...twice, error_tasks: [{ task_id: ID('z'), error: 'KeyError: 1' }] }]), /no sector for zzzzzzzz/);
@@ -104,9 +132,11 @@ test('the counts of the page on a made-up file', () => {
     { atOnce: 2, after: 1, own: 0, lost: 1 },
   ]);
   assert.deepEqual(all[0].failed, [{ id: 'dddddddd', sector: 'Information', job: 'Job d', reason: 'limit', word: 'more than our 30 minutes' }]);
-  assert.deepEqual(reasonsOf(all.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['limit', 1], ['unreadable', 1], ['missing', 2]]);
+  assert.deepEqual(reasonsOf(all.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['limit', 1], ['unreadable', 1], ['program', 2]]);
+  assert.deepEqual(all.map(({ read }) => read), [true, false, false], 'only the causes that were handed in were read by us');
   assert.equal(plain(mostFrequent(all[0].failed, errors.reasons)), 'Hit a limit of time, length or memory, 1 of 1');
-  assert.equal(plain(mostFrequent(all[1].failed, errors.reasons)), 'Python could not read the program and the program looked for something that was not there, 1 each');
+  assert.equal(plain(mostFrequent(all[1].failed, errors.reasons)), 'Python could not read the program and the program stopped with an error, 1 each');
+  assert.equal(plain(mostFrequent(all.flatMap(({ failed }) => failed), errors.reasons)), 'The program stopped with an error, 2 of 4');
   assert.equal(mostFrequent([], errors.reasons), null);
   assert.equal(plain(wordsOf(all[1].failed)), 'KeyError 1, SyntaxError 1');
   assert.deepEqual(repeated([...all].reverse()).map(({ id, times, runs }) => [id, times, runs.map((one) => one?.word ?? null)]), [
@@ -126,6 +156,29 @@ test('a small share keeps a decimal, and squares fill the lines from the left', 
   assert.deepEqual([[1, 220], [21, 220], [70, 220], [0, 1], [22, 220]].map(([tasks, of]) => percent(tasks, of)), ['0.5%', '9.5%', '32%', '0%', '10%']);
   assert.deepEqual(squares(5, 25, 10), { lines: 3, cells: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }, { x: 10, y: 10 }, { x: 0, y: 20 }] });
   assert.equal(squares(0, 25, 10).lines, 1);
+});
+
+test('the sentences hold for one full run, for none, and for a task or two', () => {
+  assert.equal(lostInFullRuns([]), '', 'without a full run there is nothing to say');
+  assert.equal(lostInFullRuns([7]), 'In the one full run, 7 of them ended without an answer. ');
+  assert.equal(lostInFullRuns([8, 70, 1]), 'In each of the 3 full runs, 1 to 70 of them ended without an answer. ');
+  const of = (tasks, finished, before) => triedElsewhere({ run: 'exp901', again: { tasks, finished, before, where: ['exp902'] }, failed: Array(before - finished) });
+  assert.equal(of(12, 12, 20), 'exp901: 20 tasks did not finish at first. 12 of them were tried again in another run, exp902, and all 12 finished. The other 8 were not tried again.');
+  assert.equal(of(12, 9, 13), 'exp901: 13 tasks did not finish at first. 12 of them were tried again in another run, exp902, and 9 finished. The other one was not tried again.');
+  assert.equal(of(12, 9, 12), 'exp901: 12 tasks did not finish at first. 12 of them were tried again in another run, exp902, and 9 finished.');
+  assert.equal(triedElsewhere({ run: 'exp901', again: { tasks: 3, finished: 1 }, failed: [] }), null);
+});
+
+test('one task in a bar can be seen, and the bar still ends where it should', () => {
+  const long = (parts) => parts.map(({ from, to }) => Number((to - from).toFixed(2)));
+  assert.deepEqual(long(sideBySide([110, 0, 55, 55], 220, 4)), [110, 0, 55, 55]);
+  assert.deepEqual(long(sideBySide([199, 20, 0, 1], 220, 4)), [196, 20, 0, 4]);
+  for (const counts of [[199, 20, 0, 1], [1, 1, 1, 217], [220, 0, 0, 0]]) {
+    const parts = sideBySide(counts, 300, 4);
+    assert.equal(parts[0].from, 0);
+    assert.ok(Math.abs(parts.at(-1).to - 300) < 1e-9);
+    parts.forEach(({ from, to }, index) => { if (index) assert.equal(from, parts[index - 1].to); assert.equal(to > from, counts[index] > 0); });
+  }
 });
 
 // ── The published runs ────────────────────────────────────────────────────
@@ -153,15 +206,19 @@ test('every report is there with the tasks that its summary counts', () => {
   assert.ok(all.every(({ tasks }) => tasks === 220) && tests.every(({ tasks }) => tasks < 220));
 });
 
-test('the page counts tries as the records do, over all rounds', () => {
+test('the page counts tries as the records do, over all rounds', async () => {
   const again = Object.fromEntries(all.map((one) => [one.run, one.again && `${one.again.finished} of ${one.again.tasks}`]));
   for (const [id, said] of Object.entries({ exp003: '28 of 37', exp004: '52 of 72', exp025: '27 of 66', exp026: '85 of 105', exp035: '37 of 93', exp042: '10 of 10', exp059: '12 of 12' })) assert.equal(again[id], said, id);
   assert.ok(Object.values(again).every(Boolean), 'a full run without a count of its tries');
-  assert.equal(run('exp034').again, null, 'exp034 repeated tries inside a task and did not count them');
+  // exp034 repeated tries inside a task: exp035's settings name the 14 and the 7 at their top, and the report holds the calls.
+  assert.deepEqual(run('exp034').again, { tasks: 14, finished: 7 });
+  assert.match(await text('batch-runner/experiments/exp035_codex_foundry_full220.yaml'), /Fourteen of the thirty were retried at least once, and seven of those\n# fourteen went on to succeed/);
   // The two runs whose own check could refuse an answer.
   assert.deepEqual(TODAY.filter(({ own }) => own > 0).map((one) => [one.run, one.own]), [['exp026', 14], ['exp025', 22]]);
+  assert.deepEqual(TODAY.filter(({ read }) => read).map((one) => one.run), ['exp059', 'exp042', 'exp035'], 'the runs whose causes we read out of the record');
   // exp042 and exp059 were tried again in another run.
   assert.deepEqual(TODAY.flatMap(({ run: id, again: tries, failed }) => (tries?.where ? [[id, tries.where, tries.before, failed.length]] : [])), [['exp059', ['exp056'], 20, 8], ['exp042', ['exp041'], 15, 5]]);
+  assert.deepEqual(TODAY.flatMap((one) => triedElsewhere(one) ?? []).map((said) => said.match(/The other \d+ were not tried again\.$/)?.[0]), ['The other 8 were not tried again.', 'The other 5 were not tried again.']);
 });
 
 test('the full runs that were judged give the same reasons here as on the first page', () => {
@@ -196,7 +253,7 @@ test('no published failure is without a reason, and none has a word that the pag
 test('the sentences and the drawings say what the runs hold', () => {
   const lost = TODAY.map(({ failed }) => failed.length);
   assert.deepEqual([Math.min(...lost), Math.max(...lost), lost.reduce((sum, count) => sum + count, 0)], [1, 70, 325]);
-  assert.deepEqual(reasonsOf(TODAY.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['requests', 41], ['connection', 16], ['filter', 16], ['limit', 12], ['unreadable', 38], ['missing', 115], ['program', 83], ['other', 4]]);
+  assert.deepEqual(reasonsOf(TODAY.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['requests', 41], ['connection', 16], ['filter', 16], ['limit', 12], ['unreadable', 38], ['program', 198], ['other', 4]]);
   assert.deepEqual(TODAY.filter(usesCommands).map((one) => one.run), ['exp059', 'exp042', 'exp035']);
 
   const tasks = repeated([...TODAY].reverse());
@@ -222,7 +279,7 @@ test('the runs that the site leaves out are there with ?debug=1, and only then',
 
 test('the file holds names and counts, and no text of an error or of a checklist', () => {
   assert.deepEqual(Object.keys(file).sort(), ['full', 'reasons', 'runs', 'schema', 'sectors', 'tasks', 'words']);
-  assert.deepEqual([...new Set(file.runs.flatMap(Object.keys))].sort(), ['again', 'analysis', 'date', 'failed', 'hidden', 'mode', 'model', 'own', 'run', 'tasks']);
+  assert.deepEqual([...new Set(file.runs.flatMap(Object.keys))].sort(), ['again', 'analysis', 'date', 'failed', 'hidden', 'mode', 'model', 'own', 'read', 'run', 'tasks']);
   assert.ok(file.words.every(([said]) => said.length <= 40), 'a word is a name, not a message');
   assert.ok(JSON.stringify(file).length < 40_000);
 });

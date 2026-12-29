@@ -13,13 +13,13 @@ export interface ErrorsFile {
   reasons: { id: string; name: string }[]
   words: [said: string, reason: number][]
   tasks: [id: string, sector: number, job: string][]
-  runs: { run: string; model: string; date: string; tasks: number; mode: string; hidden?: boolean; own: number; again: Again | null; analysis: boolean; failed: [task: number, word: number][] }[]
+  runs: { run: string; model: string; date: string; tasks: number; mode: string; hidden?: boolean; own: number; again: Again | null; analysis: boolean; read?: boolean; failed: [task: number, word: number][] }[]
 }
 export interface Reason { id: string; name: string }
-/** A task that ended without an answer in one run. `word` is what the record says, `reason` is where the page puts it. */
+/** A task that ended without an answer in one run. `reason` is the colour it gets, and `word` says it in more detail. */
 export interface Failure { id: string; sector: string; job: string; reason: string; word: string }
-/** `own` counts the answers that the model's own check refused in the end, where a run stored that. `again` is null where the tries were not counted. */
-export interface Run { run: string; model: string; date: string; tasks: number; mode: string; hidden: boolean; own: number; again: Again | null; analysis: boolean; failed: Failure[] }
+/** `own` counts the answers that the model's own check refused in the end, where a run stored that. `again` is null where the tries were not counted. `read` says that we read the causes out of the record of the run ourselves. */
+export interface Run { run: string; model: string; date: string; tasks: number; mode: string; hidden: boolean; own: number; again: Again | null; analysis: boolean; read: boolean; failed: Failure[] }
 export interface Errors { full: number; sectors: { name: string; tasks: number }[]; reasons: Reason[]; runs: Run[] }
 
 export function readErrors(file: ErrorsFile): Errors {
@@ -33,6 +33,7 @@ export function readErrors(file: ErrorsFile): Errors {
     runs: file.runs.map((run) => ({
       ...run,
       hidden: run.hidden === true,
+      read: run.read === true,
       failed: run.failed.map(([task, word]) => {
         const [id, sector, job] = file.tasks[task]
         const [said, reason] = file.words[word]
@@ -64,7 +65,7 @@ export const reasonsOf = (failed: readonly Failure[], reasons: readonly Reason[]
 /** Keeps a short text on one line in a narrow column: no break at a space or after a hyphen. */
 export const together = (text: string) => text.replace(/ /g, '\u00a0').replace(/-/g, '-\u2060')
 
-/** The words of the records, the most frequent first: `KeyError 6, SyntaxError 2, TypeError 1`. */
+/** The reasons in more detail, the most frequent first: `KeyError 6, SyntaxError 2, TypeError 1`. */
 export const wordsOf = (failed: readonly Failure[]) => counted(failed.map(({ word }) => word)).sort((a, b) => b.tasks - a.tasks || a.value.localeCompare(b.value, 'en')).map(({ value, tasks }) => together(`${value} ${tasks}`)).join(', ')
 
 /** The most frequent reason of a run in words, or all of them where several are equally frequent. Null where every task finished. */
@@ -85,6 +86,34 @@ export interface Outcome { atOnce: number; after: number; own: number; lost: num
 export function outcomeOf({ tasks, again, own, failed }: Run): Outcome {
   const after = again?.finished ?? 0
   return { atOnce: tasks - after - own - failed.length, after, own, lost: failed.length }
+}
+
+/** How many tasks the full runs lost, as the page starts with it. Nothing where there is no full run. */
+export function lostInFullRuns(lost: readonly number[]): string {
+  if (!lost.length) return ''
+  if (lost.length === 1) return `In the one full run, ${lost[0]} of them ended without an answer. `
+  return `In each of the ${lost.length} full runs, ${Math.min(...lost)} to ${Math.max(...lost)} of them ended without an answer. `
+}
+
+/** What another run did with the tasks that a run had lost at first, and how many of them it left alone. Null where no other run tried any. */
+export function triedElsewhere({ run, again, failed }: Run): string | null {
+  if (!again?.where?.length) return null
+  const { tasks, finished, where, before = failed.length + finished } = again
+  const others = before - tasks
+  return [
+    `${run}: ${before} tasks did not finish at first.`,
+    `${tasks} of them ${tasks === 1 ? 'was' : 'were'} tried again in another run, ${where.join(' and ')}, and ${finished < tasks || tasks === 1 ? finished : `all ${finished}`} finished.`,
+    ...(others > 0 ? [others === 1 ? 'The other one was not tried again.' : `The other ${others} were not tried again.`] : []),
+  ].join(' ')
+}
+
+/** Where the parts of a bar stand, side by side from 0 to `width`. A part that would be thinner than `least` gets that much, and the widest part gives it. */
+export function sideBySide(counts: readonly number[], width: number, least: number): { from: number; to: number }[] {
+  const all = counts.reduce((sum, count) => sum + count, 0)
+  const wide = counts.map((count) => (count ? Math.max(least, (count / all) * width) : 0))
+  wide[wide.indexOf(Math.max(...wide))] -= wide.reduce((sum, one) => sum + one, 0) - width
+  let to = 0
+  return wide.map((one) => { const from = to; to += one; return { from, to } })
 }
 
 export interface Repeated { id: string; job: string; sector: string; times: number; runs: (Failure | null)[] }
