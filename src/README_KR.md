@@ -61,7 +61,7 @@
 | **전체 실험 목록** | Runs (`/?tab=runs`) | 공개한 모든 실험. 220문제를 다 돌린 실험과 작은 실험을 나눠서 보여 줌: 모델, 무엇이 달랐는지, 날짜, 끝낸 태스크 수, 채점 점수와 그 기준 문제 수, 모델이 스스로 매긴 점수, 시간. 정렬·필터·검색은 주소에 남음 (`&model=…&judged=1&full=1&sort=-score&q=…`) |
 | **날짜별 차트** | Runs | 전체 실험이 끝낸 태스크 수, 채점한 실험의 점수, 다섯 문제짜리 실험의 평균이 실험마다 얼마나 흔들리는지 |
 | **업무 분야별** | Runs (접혀 있음) | 목록에 보이는 실험 × 9개 섹터: 끝낸 태스크 수 또는 모델이 스스로 매긴 점수 |
-| **실행 에러** | Errors (`/?tab=errors`) | 예외 유형 분포 차트, 모든 라운드의 재시도 태스크, AI 기반 실패 인사이트 내러티브 |
+| **답 없이 끝난 태스크** | Errors (`/?tab=errors`) | 끝내지 못한 이유 (태스크마다 사각형 하나, 일곱 가지 이유마다 색 하나), 다시 시도한 결과, 섹터별 비율, 거듭 실패하는 태스크, 실험마다 한 줄인 표 |
 | **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
 | **실험 상세** | /experiments/:id | 채점한 실험은 채점 평균이 맨 위, 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
 | **프롬프트 아키텍처** | /experiments/:id | System → User Prompt → QA → Config 아코디언 뷰어 |
@@ -93,9 +93,9 @@ src/
 ├── components/
 │   ├── results/                   # 첫 화면: 전체 실험의 채점 점수
 │   ├── runs/                      # 전체 실험 목록과 차트
+│   ├── errors/                    # 답 없이 끝난 태스크 화면
 │   ├── charts/                    # 차트 도구 (노트와 함께 사용)
 │   ├── dashboard/
-│   │   ├── ErrorAnalysisView.tsx  # 에러 분석
 │   │   ├── GradingAnalysisView.tsx# 채점 결과
 │   │   └── PromptArchitectureView.tsx # 프롬프트 구조 뷰어
 │   ├── ExperimentCard.tsx         # 실험 요약 카드
@@ -105,6 +105,7 @@ src/
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
 │   ├── useRuns.ts                 # runs.json 패치
+│   ├── useGenerated.ts            # errors.json처럼 화면 하나가 쓰는 작은 파일 패치
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)

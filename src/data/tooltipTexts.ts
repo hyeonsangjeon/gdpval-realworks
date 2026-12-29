@@ -11,14 +11,6 @@ export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 
 export const tooltipTexts = {
-  errors: {
-    errors:
-      'Tasks that ended without an answer: the code failed, time ran out, the service broke off or refused, or a content filter stopped the model.',
-    retried:
-      'Tasks that ran again in a later round because they had failed. Tries repeated inside a task are not counted: exp034 and exp035 had such tries.',
-    recovered:
-      'Retried tasks that succeeded in the end, over all retry rounds. In exp025 and exp026 a task also had to pass the model\'s own check.',
-  },
   grading: {
     perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
     partial: `${PARTIAL_DEF}`,
@@ -77,8 +69,6 @@ export const tooltipTexts = {
 } as const
 
 export const sectionHintTexts = {
-  errors:
-    'This tab shows the tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
   grading:
     `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const

@@ -61,7 +61,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **All runs** | Runs (`/?tab=runs`) | Every public run, the full ones apart from the smaller ones: the model, what was different, date, finished tasks, judged score with its base, the model's own score, time. Sort, filters and search stand in the address (`&model=…&judged=1&full=1&sort=-score&q=…`) |
 | **Charts by date** | Runs | How many tasks each full run finished, what the judged runs scored, and how far a test of five tasks moves from run to run |
 | **By kind of work** | Runs, folded | The runs of the list down, 9 sectors across: finished tasks, or the score the model gave itself |
-| **Execution Errors** | Errors (`/?tab=errors`) | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
+| **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, one colour for each of seven reasons), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
 | **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
 | **Prompt Architecture** | /experiments/:id | System → User Prompt → QA → Config accordion viewer |
@@ -93,9 +93,9 @@ src/
 ├── components/
 │   ├── results/                   # The first page: judged scores of the full runs
 │   ├── runs/                      # The list of all runs and its charts
+│   ├── errors/                    # The page of the tasks that ended without an answer
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
-│   │   ├── ErrorAnalysisView.tsx  # Error analysis
 │   │   ├── GradingAnalysisView.tsx# Grading results
 │   │   └── PromptArchitectureView.tsx # Prompt structure viewer
 │   ├── ExperimentCard.tsx         # Experiment summary card
@@ -105,6 +105,7 @@ src/
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
 │   ├── useRuns.ts                 # Fetch runs.json
+│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)

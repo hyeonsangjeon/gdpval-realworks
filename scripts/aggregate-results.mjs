@@ -36,7 +36,7 @@ export const SECTORS = {
 const NEVER_SEARCHED = '0818571f'
 
 /** exp035 was solved in one run after several tries. This record of the last one names the reason for each task. */
-const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779030_partial/outcomes.json'
+export const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779030_partial/outcomes.json'
 
 /**
  * Tasks whose answers our grader set aside although their files fit the task. It
