@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import { Gavel, FileWarning, Ban, PackageX, HelpCircle, ShieldQuestion } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import InfoTooltip from './common/InfoTooltip'
@@ -49,7 +50,7 @@ const REASON_STYLES: Record<SelectionOutcome, ReasonStyle> = {
     icon: Ban,
     accent: 'text-dash-warn',
     bar: 'bg-dash-warn',
-    blurb: 'The run left no file of its own for these tasks. That can have many causes, such as a time limit or a broken connection to the service. The page of the run has the reasons it recorded.',
+    blurb: 'The run left no file of its own for these tasks. That can have many causes, such as a time limit or a broken connection to the service.',
   },
   unclassified: {
     icon: HelpCircle,
@@ -154,7 +155,7 @@ function splitByRows(rows: BreakdownRow[]) {
   }
 }
 
-function ReasonRow({ reason, denominator }: { reason: ZeroReason; denominator: number }) {
+function ReasonRow({ reason, denominator, runShortId }: { reason: ZeroReason; denominator: number; runShortId?: string }) {
   const style = REASON_STYLES[reason.outcome] ?? REASON_STYLES.unclassified
   const Icon = style.icon
   const share = denominator > 0 ? Math.min(100, (reason.count / denominator) * 100) : 0
@@ -169,7 +170,12 @@ function ReasonRow({ reason, denominator }: { reason: ZeroReason; denominator: n
         <div className="h-1.5 rounded-full bg-muted/40 mt-1.5 mb-1.5 overflow-hidden">
           <div className={`h-full rounded-full ${style.bar}`} style={{ width: `${share}%` }} />
         </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">{style.blurb}</p>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          {style.blurb}
+          {reason.outcome === 'no_deliverable' && runShortId && (
+            <> <Link to={`/experiments/${runShortId}`} className="underline underline-offset-2">The page of the run</Link> has the reasons it recorded.</>
+          )}
+        </p>
       </div>
     </div>
   )
@@ -178,11 +184,14 @@ function ReasonRow({ reason, denominator }: { reason: ZeroReason; denominator: n
 export default function ZeroReasonBreakdown({
   selection,
   tasks,
+  runShortId,
   delay = 0,
 }: {
   selection?: SelectionSummary
   /** The grade's task rows. When they carry outcomes, each row's error flag decides its block. */
   tasks?: BreakdownRow[]
+  /** The run on this site that the grade belongs to, when it has a page. */
+  runShortId?: string
   delay?: number
 }) {
   // Grades written before the selector recorded its reasoning carry no
@@ -256,7 +265,7 @@ export default function ZeroReasonBreakdown({
               </h4>
               <div className="space-y-3" data-testid="zero-reasons-counted">
                 {zeroRows.map((reason) => (
-                  <ReasonRow key={reason.outcome} reason={reason} denominator={barDenominator} />
+                  <ReasonRow runShortId={runShortId} key={reason.outcome} reason={reason} denominator={barDenominator} />
                 ))}
               </div>
             </>
@@ -269,7 +278,7 @@ export default function ZeroReasonBreakdown({
               </h4>
               <div className="space-y-3" data-testid="zero-reasons-excluded">
                 {excludedRows.map((reason) => (
-                  <ReasonRow key={reason.outcome} reason={reason} denominator={barDenominator} />
+                  <ReasonRow runShortId={runShortId} key={reason.outcome} reason={reason} denominator={barDenominator} />
                 ))}
               </div>
             </>

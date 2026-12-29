@@ -65,7 +65,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **Execution Errors** | Errors (`/?tab=errors`) | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
 | **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
-| **Prompt Architecture** | /experiment/:id | System → User Prompt → QA → Config accordion viewer |
+| **Prompt Architecture** | /experiments/:id | System → User Prompt → QA → Config accordion viewer |
 | **RealWorks Field Notes** | /notes | Responsive SVG/video heroes, evidence-caveated charts, question tracks, timeline events, and task reviews, in Korean (`?lang=ko`) or English (`?lang=en`) |
 | **Dark / Light Theme** | global | Toggle in header |
 

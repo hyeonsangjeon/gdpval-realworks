@@ -161,7 +161,7 @@ async function main() {
           buttons: [...document.querySelectorAll('[data-note-chart] button')].filter((button) => button.getBoundingClientRect().height > 0).length,
           empty: [...document.querySelectorAll('[data-note-chart]')].filter((chart) => ![...chart.querySelectorAll('[data-plot] svg')].some((svg) => svg.getBoundingClientRect().height > 40 && getComputedStyle(svg).visibility === 'visible')).map((chart) => chart.dataset.noteChart),
         }))
-        assert.deepEqual(paper, { page: '220 20% 97%', least: '#ddebfe', buttons: 0, empty: [] }, path)
+        assert.deepEqual(paper, { page: '100 13% 95.5%', least: '#ddebfe', buttons: 0, empty: [] }, path)
         await page.emulateMedia({ media: 'screen', colorScheme: 'dark' })
       }
       await page.context().close()

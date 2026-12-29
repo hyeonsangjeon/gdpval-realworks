@@ -387,7 +387,7 @@ export function costCell(
     return {
       state: 'absent',
       text: 'Not recorded',
-      title: `${label}: the work was done, but no call was recorded for it. This is not $0; the amount is unknown.`,
+      title: `${label}: the task did run, but its receipt holds no call. This is not $0; the receipt does not say what it cost.`,
       isAmount: false,
     }
   }
@@ -666,8 +666,17 @@ export function perDeliverableCell(summary: CostSummary): CostCell {
  * how many failures could be priced, never by the amount. `unit` is what the
  * summary counts, as for `summaryTotalCell`.
  */
-export function failedTaskCostCell(summary: CostSummary, unit = 'task'): CostCell {
+export function failedTaskCostCell(summary: CostSummary, unit = 'task', field?: CostField): CostCell {
   const failed = summary.failed_task_count
+  // Judging: every failed task has a receipt, and none holds an amount. No judge saw them.
+  if (field === 'grading_cost' && failed > 0 && summary.failed_measured_tasks === failed && !summary.failed_task_cost_usd) {
+    return {
+      state: 'never_ran',
+      text: NEVER_RAN_LABELS[field],
+      title: `No judge saw these ${unit}s, so nothing was spent on judging them.`,
+      isAmount: false,
+    }
+  }
   if (failed > 0 && summaryKnowsNothing(summary)) {
     return {
       state: 'unpriced',

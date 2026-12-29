@@ -102,7 +102,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       { name: NEAR_PERFECT_LABEL, value: agg.perfect, color: SCORE_COLORS.perfect },
       { name: 'Partial', value: agg.partial, color: SCORE_COLORS.partial },
       { name: NEAR_ZERO_LABEL, value: agg.zero, color: SCORE_COLORS.zero },
-      { name: 'Errors', value: agg.error, color: SCORE_COLORS.error },
+      { name: 'No score', value: agg.error, color: SCORE_COLORS.error },
     ].filter((d) => d.value > 0)
   }, [grades])
 
@@ -159,8 +159,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
         <Award className="w-10 h-10 text-dash-text-faint mx-auto mb-4" />
         <h3 className="text-base font-semibold text-dash-text mb-2">No Grading Data Yet</h3>
         <p className="text-sm text-dash-text-muted max-w-md mx-auto">
-          Grading results will appear here after running the LLM-judge via <code className="text-dash-text-secondary">grade-run.yml</code>.
-          This is separate from the self-assessed QA scores shown in other tabs.
+          No run has been judged yet. The scores that models gave their own answers are on the other tabs.
         </p>
       </div>
     )
@@ -183,7 +182,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
             <div>
               <h3 className="text-sm font-semibold text-dash-text-muted mb-1">Legacy demo grades</h3>
               <p className="text-xs text-dash-text-muted">
-                Showing legacy demo grades. Run <code className="text-dash-text-muted">grade-run.yml</code> to get real LLM-judge scores.
+                These are old demo grades, not results.
               </p>
             </div>
           </div>
@@ -229,7 +228,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
               <Bar dataKey="perfect" stackId="a" fill={SCORE_COLORS.perfect} name={NEAR_PERFECT_LABEL} />
               <Bar dataKey="partial" stackId="a" fill={SCORE_COLORS.partial} name="Partial" />
               <Bar dataKey="zero" stackId="a" fill={SCORE_COLORS.zero} name={NEAR_ZERO_LABEL} />
-              <Bar dataKey="error" stackId="a" fill={SCORE_COLORS.error} name="Error" />
+              <Bar dataKey="error" stackId="a" fill={SCORE_COLORS.error} name="No score" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -397,7 +396,7 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
     ...(s.inconsistent_grades > 0
       ? [{ icon: AlertCircle, label: 'Disagree', value: s.inconsistent_grades as number | string, color: 'text-dash-accent bg-dash-accent/10' }]
       : []),
-    { icon: AlertTriangle, label: 'Error', value: s.error_tasks, color: 'text-dash-warn bg-dash-warn/10' },
+    { icon: AlertTriangle, label: 'No score', value: s.error_tasks, color: 'text-dash-warn bg-dash-warn/10' },
   ]
 
   return (

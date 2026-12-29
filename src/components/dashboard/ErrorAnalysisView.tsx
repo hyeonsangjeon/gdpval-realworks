@@ -243,7 +243,9 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
               >
                 <ExpBadge id={exp.short_id} />
                 <h4 className="text-xs font-semibold text-dash-text mb-3">Retried tasks</h4>
-                <p className="text-xs text-dash-text-muted italic">This run retried nothing</p>
+                <p className="text-xs text-dash-text-muted">
+                  {(exp.composed && crossRunRetryNote(exp.composed)) || 'This run had no second round for failed tasks. Some runs repeat a try inside a task. That is not counted here.'}
+                </p>
               </motion.div>
             )
           }
@@ -266,7 +268,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
                   <div className="h-full rounded-full bg-dash-bad/10 transition-all duration-500" style={{ width: `${failedPct}%` }} />
                 </div>
-                <FunnelRow label="Still failed" value={`${stillFailed} (${failedPct}%)`} color="text-dash-bad" />
+                <FunnelRow label="Did not succeed" value={`${stillFailed} (${failedPct}%)`} color="text-dash-bad" />
               </div>
             </motion.div>
           )
@@ -295,6 +297,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
               // rule keeps "nothing was asked for" apart from "nothing failed".
               const beyondRun = countsBeyondRun(fg, exp.total_tasks)
               const failReading = readFileGenerationRate(fg, 'failed', exp.total_tasks)
+              const noCount = beyondRun || failReading.standing === 'none-required'
               // Tasks with no row in the submission at all. They are in the
               // denominator above but were never looked at, so a failure rate
               // computed without saying so reads as a clean result.
@@ -310,19 +313,19 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <div className="text-xs text-dash-text-muted">Needed</div>
-                      <div className="font-mono font-semibold text-dash-text">{beyondRun ? '—' : readFileGenerationCount(fg.needs_files_total)}</div>
+                      <div className="font-mono font-semibold text-dash-text">{noCount ? '—' : readFileGenerationCount(fg.needs_files_total)}</div>
                     </div>
                     <div>
                       <div className="text-xs text-dash-text-muted">Succeeded</div>
-                      <div className="font-mono font-semibold text-dash-good">{readFileGenerationCount(fg.files_succeeded)}</div>
+                      <div className="font-mono font-semibold text-dash-good">{noCount ? '—' : readFileGenerationCount(fg.files_succeeded)}</div>
                     </div>
                     <div>
                       <div className="text-xs text-dash-text-muted">Failed</div>
-                      <div className="font-mono font-semibold text-dash-bad">{beyondRun ? '—' : readFileGenerationCount(fg.files_failed)}</div>
+                      <div className="font-mono font-semibold text-dash-bad">{noCount ? '—' : readFileGenerationCount(fg.files_failed)}</div>
                     </div>
                     <div>
-                      <div className="text-xs text-dash-text-muted">Dummy Created</div>
-                      <div className="font-mono font-semibold text-dash-warn">{beyondRun ? '—' : readFileGenerationCount(fg.dummy_files_created)}</div>
+                      <div className="text-xs text-dash-text-muted">Stand-in files</div>
+                      <div className="font-mono font-semibold text-dash-warn">{noCount ? '—' : readFileGenerationCount(fg.dummy_files_created)}</div>
                     </div>
                     {absent > 0 && (
                       <div className="col-span-2">

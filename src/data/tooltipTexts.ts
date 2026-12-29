@@ -23,13 +23,13 @@ export const tooltipTexts = {
   },
   leaderboard: {
     experiment:
-      `Unique experiment identifier (e.g., exp003). Click a row to see all ${TASK_TOTAL_PLACEHOLDER} task results.`,
+      'The name of the run, such as exp003. Click a row to see the result of every task.',
     model:
       'The model that did the tasks. The list holds runs of several models.',
     strategy:
       'How the run was set up: instructions, reasoning steps, token limits and tools.',
     progress:
-      'The share of its tasks that the run finished. No run in this list is still going on.',
+      'The success rate as a bar. No run in this list is still going on.',
     successRate:
       'The share of tasks that finished with an answer. In exp025 and exp026 a task also had to pass the model\'s own check, so their numbers are lower for the same result. It says nothing about how good the answers are. Colors: 96% and more green, 90% and more amber, below 90% red.',
     deltaBest:
@@ -40,11 +40,11 @@ export const tooltipTexts = {
   },
   errors: {
     errors:
-      'Tasks that encountered runtime exceptions (timeouts, code errors, etc.) during execution.',
+      'Tasks that ended without an answer: the code failed, time ran out, the service broke off or refused, or a content filter stopped the model.',
     retried:
-      'Tasks that were re-attempted after an initial failure. Includes both recovered and still-failed tasks.',
+      'Tasks that ran again in a later round because they had failed. Tries repeated inside a task are not counted: exp034 and exp035 had such tries.',
     recovered:
-      'Retried tasks that finished in the end, over all retry rounds.',
+      'Retried tasks that succeeded in the end, over all retry rounds. In exp025 and exp026 a task also had to pass the model\'s own check.',
   },
   grading: {
     perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
@@ -85,9 +85,9 @@ export const tooltipTexts = {
   },
   badge: {
     judged:
-      'Another program, itself an AI, marked the files of this run against the checklist of each task. The scores and the name of the judge are on its grade page.',
+      'An AI judge marked the files of this run against the checklists of the tasks. The scores and the name of the judge are on its grade page.',
     notJudged:
-      'No judge has marked the files of this run. A Self-QA score on this page is the one the model gave itself.',
+      'This site has no judged score for this run. A Self-QA score on this page is the one the model gave itself.',
   },
   wow: {
     rubricCoverage:
@@ -109,11 +109,11 @@ export const tooltipTexts = {
 
 export const sectionHintTexts = {
   leaderboard:
-    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, go to Results or Grading.`,
+    `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. A few rows put several runs of one model together, and their pages say so. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, go to Results or Grading.`,
   trend:
     'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
   errors:
-    'Tasks that ended without an answer. "Recovered" counts the tasks that finished after a retry. The texts under AI Failure Insights were written by an AI.',
+    'Tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
   grading:
     `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const
@@ -129,7 +129,7 @@ export const aboutContent = {
       heading: 'The pages',
       bullets: [
         'Results: the models that did all tasks, side by side, with the scores of an AI judge.',
-        'Runs: every run of a model with one set-up, and how many tasks it finished.',
+        'Runs: every run of a model with one set-up, and how many tasks it finished. A few rows put several runs together.',
         'Trends and Errors: how the runs went over time, and why tasks did not finish.',
         'Grading: every set of judged scores, also of small runs.',
         'Notes: what we learned, written to be read.',
