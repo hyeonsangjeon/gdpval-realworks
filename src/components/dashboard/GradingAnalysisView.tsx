@@ -38,7 +38,7 @@ const SCORE_COLORS = {
   perfect: 'var(--score-5)',
   partial: 'var(--score-3)',
   zero: 'var(--chart-error)',
-  error: 'hsl(var(--dash-border-active))',
+  error: 'hsl(var(--dash-border))',
   inconsistent: 'hsl(var(--dash-accent))',
 }
 
@@ -430,7 +430,7 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
             <div className="mb-1 flex min-w-0 items-baseline gap-2">
               <div className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: color }} />
               {/* A long name breaks behind an underscore, not inside a word. */}
-              <h4 className="min-w-0 text-sm font-semibold text-dash-text [overflow-wrap:anywhere]">{grade.label.split(/(?<=_)/).map((part, at) => <Fragment key={at}>{at > 0 && <wbr />}{part}</Fragment>)}</h4>
+              <h4 className="min-w-0 text-sm font-semibold text-dash-text [overflow-wrap:anywhere]">{grade.label.split('_').map((part, at) => <Fragment key={at}>{at > 0 && <>_<wbr /></>}{part}</Fragment>)}</h4>
             </div>
             <div className="mb-1 flex flex-wrap items-center gap-2">
               {isOfficial && (

@@ -4,7 +4,7 @@
  * figures that the run records state in words.
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -158,4 +158,10 @@ test('numbers, months and lists are written the same everywhere', () => {
   assert.equal(inWords(results.runs.length), 'Four');
   assert.deepEqual([0, 49.9, 50, 57.5, 87.4, 87.5, 100].map(shade), [0, 0, 0, 1, 4, 5, 5]);
   assert.throws(() => readResults({ schema: 'results-v2' }), /does not know/);
+});
+
+test('no search pattern looks behind itself: Safari before 16.4 would not open the page', async () => {
+  const files = (await readdir(join(ROOT, 'src'), { recursive: true })).filter((path) => /\.(tsx?|js)$/.test(path));
+  assert.ok(files.length > 100);
+  for (const path of files) assert.doesNotMatch(await text(join('src', path)), /\(\?<[=!]/, path);
 });

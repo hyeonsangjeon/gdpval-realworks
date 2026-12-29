@@ -2,9 +2,10 @@ import ResultCard, { Chip } from './ResultCard'
 import { listed, plural, type Reason, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
-/** A line for each thing that the records name under one reason, for the table of numbers. */
+/** A line for each cause that the records name under one reason, for the table of numbers. One cause alone needs no name. */
 function details({ name, runs }: { name: string; runs: (Reason | undefined)[] }) {
   const named = [...new Set(runs.flatMap((reason) => reason?.what.map((one) => one.name) ?? []))]
+  if (named.length < 2) return [[name, ...runs.map((reason) => reason?.tasks ?? 0)]]
   return named.map((what) => [`${name}: ${what}`, ...runs.map((reason) => reason?.what.find((one) => one.name === what)?.tasks ?? 0)])
 }
 
@@ -35,7 +36,7 @@ export default function NoScore({ results: { runs, reasons } }: { results: Resul
                 <td key={runs[index].run} className="px-1 py-2 align-top" title={reason && `${plural(reason.tasks, 'task')}: ${listed(reason.what.map(({ name, tasks }) => (reason.what.length > 1 ? `${name} (${tasks})` : name)))}`}>
                   {reason
                     ? <span className="flex flex-col gap-1 sm:flex-row sm:gap-1.5">
-                        <span className="min-w-[1.2em] text-[13px]/[20px] font-semibold tabular-nums text-dash-heading">{reason.tasks}</span>
+                        <span className="min-w-[1.2em] font-semibold tabular-nums text-dash-heading">{reason.tasks}</span>
                         <span aria-hidden="true" className="flex max-w-[61px] flex-wrap content-start gap-[2px] sm:pt-[6px]">{Array.from({ length: reason.tasks }, (_, at) => <span key={at} data-lost className="h-[7px] w-[7px] rounded-[1px]" style={{ backgroundColor: modelColour(runs[index].model) }} />)}</span>
                       </span>
                     : <span className="text-dash-text-muted" aria-label="none">–</span>}
