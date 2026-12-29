@@ -4,8 +4,8 @@ import PageFrame, { TABS } from '../components/PageFrame'
 import LeaderboardView from '../components/dashboard/LeaderboardView'
 import RunNumbers from '../components/dashboard/RunNumbers'
 import TrendView from '../components/dashboard/TrendView'
-import ErrorAnalysisView from '../components/dashboard/ErrorAnalysisView'
 import GradingAnalysisView from '../components/dashboard/GradingAnalysisView'
+import ErrorsView from '../components/errors/ErrorsView'
 import ResultsView from '../components/results/ResultsView'
 import { useReports } from '../hooks/useReports'
 import { OFFICIAL_TASK_COUNT } from '../lib/officialFilter'
@@ -42,7 +42,7 @@ export default function Dashboard() {
   const { reports, experiments, sectorMatrix, generated, loading, error } = useReports(wanted)
 
   // Scope experiments and report narratives/errors together, then sort.
-  const { experiments: displayExperiments, reports: displayReports } = useMemo(() => {
+  const { experiments: displayExperiments } = useMemo(() => {
     const scoped = getDashboardDisplayData(
       experiments,
       reports,
@@ -60,7 +60,7 @@ export default function Dashboard() {
 
   return (
     <PageFrame tab={tab} generated={generated}>
-      {tab === 'results' ? <ResultsView /> : error ? (
+      {tab === 'results' ? <ResultsView /> : tab === 'errors' ? <ErrorsView debug={debug} /> : error ? (
         <div role="alert" className="py-20 text-center">
           <p className="font-semibold text-dash-heading">Error loading reports</p>
           <p className="mt-2 text-sm text-dash-text-secondary">{error}</p>
@@ -81,7 +81,6 @@ export default function Dashboard() {
           />
         </>
       ) : tab === 'trends' ? <TrendView experiments={displayExperiments} />
-        : tab === 'errors' ? <ErrorAnalysisView experiments={displayExperiments} reports={displayReports} />
           : <GradingAnalysisView debug={debug} />}
     </PageFrame>
   )

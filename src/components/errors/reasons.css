@@ -1,0 +1,29 @@
+/*
+ * One colour for each reason why a task ended without an answer, in every chart of
+ * the page "Errors". Reasons of one family are shades of one colour: the service,
+ * and the program. None is a green, an amber or a red, which mean good, warning and
+ * bad on this site. chart-colours.test.mjs measures all of it on the card.
+ */
+:root {
+  --why-requests: #630d57;
+  --why-connection: #bb1aa5;
+  --why-filter: #005c71;
+  --why-limit: #1c212b;
+  --why-unreadable: #092b89;
+  --why-missing: #3663cb;
+  --why-program: #7194db;
+  --why-other: #747b75;
+}
+
+@media screen {
+  .dark {
+    --why-requests: #c724c4;
+    --why-connection: #dd7acf;
+    --why-filter: #05d9ed;
+    --why-limit: #ececf2;
+    --why-unreadable: #77a5ff;
+    --why-missing: #2d73e3;
+    --why-program: #778699;
+    --why-other: #b7b1a4;
+  }
+}

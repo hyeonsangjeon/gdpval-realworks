@@ -38,14 +38,6 @@ export const tooltipTexts = {
       'The average score the model gave its own answers, from 0 to 10. A dash means that the run did not rate itself. The judged scores are on the Results and Grading pages.',
     tasks: 'Completed tasks / total tasks.',
   },
-  errors: {
-    errors:
-      'Tasks that ended without an answer: the code failed, time ran out, the service broke off or refused, or a content filter stopped the model.',
-    retried:
-      'Tasks that ran again in a later round because they had failed. Tries repeated inside a task are not counted: exp034 and exp035 had such tries.',
-    recovered:
-      'Retried tasks that succeeded in the end, over all retry rounds. In exp025 and exp026 a task also had to pass the model\'s own check.',
-  },
   grading: {
     perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
     partial: `${PARTIAL_DEF}`,
@@ -108,8 +100,6 @@ export const sectionHintTexts = {
     `Each row is one run: a model, a set-up and up to ${TASK_TOTAL_PLACEHOLDER} tasks. A few rows put several runs of one model together, and their pages say so. The numbers say how many tasks finished and how the model rated its own answers. For judged scores, go to Results or Grading.`,
   trend:
     'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
-  errors:
-    'This tab shows the tasks that ended without an answer. "Recovered" counts the tasks that succeeded after a retry. In exp025 and exp026 a task also had to pass the model\'s own check. The texts under AI Failure Insights were written by an AI.',
   grading:
     `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const
