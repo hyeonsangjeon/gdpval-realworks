@@ -30,12 +30,26 @@ entries land under a fresh dated heading the day they merge to `main`.
   - Costs: a task that no judge saw reads "Not judged", not "$0.0000", and a task that did run without a recorded cost
     reads "Not recorded", not "Not run". A total whose priced part is $0 reads "Unpriced". The line about the receipts
     counts only those that hold a call: 34 of 220 for exp035, not 100%.
-  - A score of 0 that stands for a task no judge saw says so (25 tasks of three runs).
-  - The AI-written texts of exp030 and exp031 read the missing own scores as 0. The pages now say so above the texts.
+  - A score of 0 that stands for a task no judge saw says so (25 tasks on the pages of three runs).
+  - The line under an average says how many tasks it covers, how many are left out and what it is with a 0 for each of
+    those: 81.07% over 142 tasks and 52.32% over all 220 for exp035, which printed only the first.
+  - The Grading Analysis tab gives the reason in words for a task without a score. It printed codes.
+  - The texts that an AI wrote about a run now say so, and what "LLM-evaluated quality" means in them: the score the
+    model gave its own answers. Those of exp030 and exp031 read the missing own scores as 0, and that is said as well.
   - exp012 ran 25 tasks, and its record counts 185 that needed a file. The page now says that no rate can be read
     from this. For exp013, exp014, exp025 and exp026, whose records count no such task, it shows a dash and says why.
   - The help texts no longer say that all runs use one model, that a finished task passed the model's own check, or that
     a reader should start one of our workflows.
+- 2026-12-29: gpt-6.2-astra worked on the other 87 of its last 175 tasks with our copy of the answer key closed
+  (`exp062_a62_rest87`). It gave 84 answers. 83 were searched before they are judged; by a standing rule neither a
+  person nor Claude Code opens the one to 0818571f, which is judged like the others. None is marked. One, the list of
+  pills (f2986c1f), would be marked by a looser reading of one rule, so the report on the 220 tasks will give every
+  average and gap that uses its score or that of the guide for veterans (0353ee0c) three times: as it is, without the
+  guide alone, and without both. On 4 of the 87 tasks the model's commands named the closed folder where copies of the
+  table with all checklists lay, which makes 9 of the 175. Three tasks have no answer: Azure's content filter stopped
+  e4f664ea and 1bff4551, and 94925f49 was lost when the connection to Azure broke and goes into the one retry round.
+  The record of exp061 now has both parts (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`), and
+  the dashboard has a note on this run as well (`src/lib/scoreBasis.js`).
 - 2026-12-29: gpt-6.2-astra worked on 88 of its last 175 tasks with our copy of the answer key closed
   (`exp061_a62_rest88`). It gave 86 answers. They were searched before they are judged, five of them only by the
   model's last message (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`). None is marked: none holds
