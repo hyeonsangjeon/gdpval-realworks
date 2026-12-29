@@ -83,7 +83,6 @@ export interface ComposedMetaLike {
 export interface PartDatasetLink {
   partId: string
   role: string
-  label: string
   href: string
   title: string
 }
@@ -147,7 +146,6 @@ export function partDatasetLinks(
   return (meta?.parts ?? []).map((part) => ({
     partId: part.experiment_id,
     role: part.role,
-    label: `🤗 ${shortPartId(part.experiment_id)}${part.role === 'retry' ? ' retry' : ''}`,
     href: `${hfBase}/${part.experiment_id}/tree/${part.revision}`,
     title: `${part.repo_id} @ ${part.revision.slice(0, 12)}`,
   }))
@@ -427,7 +425,7 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
     }, {
       id: 'judged-only', label: 'Judged tasks only',
       mine: `${points(only.this)} (${only.this_tasks})`, other: `${points(only.other)} (${only.other_tasks})`,
-      difference: '—',
+      difference: '–',
     }, {
       id: 'unjudged-as-zero', label: `All tasks, unjudged ones as 0${uneven ? ' (not even-handed, see above)' : ''}`,
       mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),

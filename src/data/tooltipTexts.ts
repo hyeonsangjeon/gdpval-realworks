@@ -81,12 +81,6 @@ export const tooltipTexts = {
     status:
       'Aligned (|Δ|≤10): well-calibrated. Overconfident (Δ<-10): model overestimates its own work. Underconfident (Δ>10): model underestimates.',
   },
-  badge: {
-    judged:
-      'An AI model, called the judge, marked the files of this run against a checklist for each task (some pages call it the rubric). The first box on this page names the judge and gives the average.',
-    notJudged:
-      'This site has no judged score for this run. A Self-QA score on this page is the one the model gave itself.',
-  },
   wow: {
     rubricCoverage:
       "The judge marks every line of a task's checklist. This is the share of all these lines that were met, over all tasks that it read. For a line with a minus, met means that no points were taken.",

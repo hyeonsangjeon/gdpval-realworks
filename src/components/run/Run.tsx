@@ -1,0 +1,141 @@
+import { useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import AnswerKeyNote from '../AnswerKeyNote'
+import Fold from '../common/Fold'
+import { rowsOf } from '../grade/readGrade'
+import { plural } from '../results/readResults'
+import Composition from './Composition'
+import CostDetail from './CostDetail'
+import OwnOpinion from './OwnOpinion'
+import Prompts from './Prompts'
+import Records from './Records'
+import RunFigures from './RunFigures'
+import RunHead from './RunHead'
+import RunScore from './RunScore'
+import RunTasks, { START, type TaskRow } from './RunTasks'
+import { taskRan } from './TaskCost'
+import TaskTimes from './TaskTimes'
+import TaskWindow from './TaskWindow'
+import TimeAndScore from './TimeAndScore'
+import WhatBecame from './WhatBecame'
+import WhyNotFinished from './WhyNotFinished'
+import WrittenByAI, { hasText } from './WrittenByAI'
+import { becauseOf, rowsOfRun, thirds, type Choice } from './readRun'
+import { getJournalLinksForExperiment } from '../../data/journalLinks'
+import { relatedNoteLensLabels, relatedNoteTitle } from '../../data/relatedNoteLabels'
+import type { GradeIndexRow } from '../../hooks/useGrades'
+import { useReport } from '../../hooks/useReports'
+import { useResults } from '../../hooks/useResults'
+import { costCell, receiptAmount } from '../../lib/cost'
+import { isComposedReport, shortPartId } from '../../lib/composedReport'
+import { modelColour } from '../../lib/modelColour'
+import { OFFICIAL_TASK_COUNT } from '../../lib/officialExperimentScope.js'
+import { sectorInShort } from '../../lib/sectorName'
+import type { CostReceipt } from '../../types/cost'
+import type { ReportIndexEntry } from '../../types/report'
+
+/** Fewer tasks than this make no picture: the list says it all. */
+const ENOUGH = 12
+const LINK = 'text-dash-accent underline underline-offset-4'
+
+/** One run: how well it did, what it did, its charts, every task, and then how it was made. */
+export default function Run({ id, report, grade, about }: { id: string; report: ReportIndexEntry; grade: GradeIndexRow | null; about: string | null }) {
+  const { meta, summary } = report
+  const { report: whole, error } = useReport(report)
+  const { results, error: resultsError } = useResults()
+  const place = results && grade ? results.runs.findIndex((run) => run.grade === grade.id) : -1
+  const full = place < 0 ? null : (results?.runs[place] ?? null)
+  // Our own reasons for a missing score come with the results. Without waiting for them a reason would change under the reader's eyes.
+  const known = !grade || results !== null || resultsError !== null
+  const receipts = useMemo(() => new Map((grade?.tasks ?? []).map((task): [string, CostReceipt | null] => [task.task_id, task.grading_cost ?? null])), [grade])
+  const rows = useMemo((): TaskRow[] | null => {
+    if (!whole || !known) return null
+    const judged = grade ? rowsOf(grade.tasks, results?.tasks ?? [], place, null, new Set()) : null
+    const asked = new Set((grade?.tasks ?? []).filter(({ reached_judge: reached }) => reached !== false).map(({ task_id: task }) => task))
+    const elsewhere = new Set(meta.composition?.retry_replaces.map(({ task_id: task }) => task))
+    const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]))
+    const read = rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, place >= 0, sectorInShort)
+    return whole.task_results.map((task, index) => {
+      const receipt = receipts.get(task.task_id) ?? null
+      const cells = {
+        problem_solving_cost: costCell(task.problem_solving_cost, 'problem_solving_cost', { ran: taskRan(task) }),
+        grading_cost: costCell(receipt, 'grading_cost', { ran: asked.has(task.task_id) }),
+      }
+      const amount = (field: keyof typeof cells, of: CostReceipt | null | undefined) => (cells[field].isAmount && of ? receiptAmount(of) : null)
+      return { ...read[index], task, cells, solving: amount('problem_solving_cost', task.problem_solving_cost), grading: amount('grading_cost', receipt) }
+    })
+  }, [whole, known, grade, results, place, meta, receipts, report])
+
+  const [choice, setChoice] = useState<Choice>(START)
+  const table = useRef<HTMLElement>(null)
+  const show = (reason: string) => { setChoice({ ...START, view: becauseOf(reason) }); table.current?.scrollIntoView() }
+
+  // The open task is a step in the history, so that the way back of a phone closes it. The page behind it stays where it is.
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const opened = (useLocation().state as { stays?: boolean } | null)?.stays === true
+  const open = rows?.find(({ id: task }) => task === params.get('task')) ?? null
+  const address = (task: string | null) => { const next = new URLSearchParams(params); if (task) next.set('task', task); else next.delete('task'); return { search: next.toString() } }
+
+  const openTask = ({ id: task }: { id: string }) => navigate(address(task), { state: { stays: true } })
+
+  const composed = isComposedReport(meta)
+  const colour = modelColour(meta.model)
+  const notes = getJournalLinksForExperiment(id)
+  const [asked, setAsked] = useState(false)
+  return (
+    <>
+    <div className="space-y-5">
+      <RunHead id={id} meta={meta} tasks={summary.total_tasks} all={summary.total_tasks === OFFICIAL_TASK_COUNT} />
+      {grade ? <RunScore grade={grade} /> : <p data-testid="run-not-judged" className="rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm text-dash-text md:px-6">No judge has read the answers of this run. So nobody knows how good they are: a task that finished can still be wrong.</p>}
+      <AnswerKeyNote experimentId={meta.experiment_id} className="" />
+      <RunFigures report={report} full={full} />
+
+      {error ? (
+        <p role="alert" data-testid="tasks-not-loaded" className="rounded-md border border-dash-border bg-dash-card px-4 py-5 text-sm text-dash-text md:px-6">The list of the tasks could not be loaded. {report.served_locally ? '' : 'It comes from Hugging Face. '}Reload the page to try again.</p>
+      ) : !rows ? (
+        <p role="status" className="h-[1600px] rounded-md border border-dash-border bg-dash-card px-4 py-5 text-sm text-dash-text-secondary md:px-6">Loading the tasks</p>
+      ) : (
+        <>
+          {rows.length >= ENOUGH && <Charts rows={rows} model={meta.model} colour={colour} untold={!composed && Boolean(full?.again) && !rows.some(({ task }) => task.retried)} sorted={place >= 0} onShow={show} onOpen={openTask} />}
+          <RunTasks ref={table} rows={rows} judged={grade !== null} colour={colour} experimentId={meta.experiment_id} choice={choice} onChoice={setChoice} onOpen={openTask} />
+        </>
+      )}
+
+      {composed && <Fold title="How this entry was put together" more={`${meta.parts?.length} runs, ${plural(meta.composition?.superseded_attempt_rows ?? 0, 'second try', 'second tries')}`} open="composition"><Composition meta={meta} summary={summary} composite={grade?.composite ?? null} /></Fold>}
+      <Fold title="How the run was made" more="what the model was told, and its limits" open="made" onOpen={() => setAsked(true)}>
+        <div className="space-y-5 text-sm text-dash-text">
+          <p className="max-w-[820px]">Its name on file is {meta.experiment_id}: {meta.experiment_name}.{about && ` ${about}`}</p>
+          {asked && <Prompts id={id} parts={(meta.parts ?? []).map(({ experiment_id: part }) => shortPartId(part))} />}
+        </div>
+      </Fold>
+      <Fold title="What it cost" more="solving and judging" open="cost"><CostDetail report={report} grade={grade} /></Fold>
+      <Fold title="Time, files and tries" more="as the run recorded them" open="records"><Records report={report} /></Fold>
+      {notes.length > 0 && (
+        <Fold title="Notes that use this run" more={String(notes.length)} open="notes">
+          <ul className="space-y-3 text-sm">{notes.map(({ slug, lens }) => <li key={slug}><Link to={`/notes/${slug}`} className={LINK}>{relatedNoteTitle(slug)}</Link><span className="block text-dash-text-muted">{relatedNoteLensLabels[lens]}</span></li>)}</ul>
+        </Fold>
+      )}
+      {hasText(report.narrative) && <Fold title="What an AI wrote about this run" more="four short texts" open="texts"><WrittenByAI narrative={report.narrative} score={summary.avg_qa_score} /></Fold>}
+    </div>
+    {open && <TaskWindow key={open.id} row={open} meta={meta} judged={grade !== null} rated={summary.avg_qa_score !== null} gradingCost={receipts.get(open.task.task_id) ?? null} onClose={() => (opened ? navigate(-1) : navigate(address(null), { replace: true }))} />}
+    </>
+  )
+}
+
+interface ChartsProps { rows: readonly TaskRow[]; model: string; colour: string; untold: boolean; sorted: boolean; onShow: (reason: string) => void; onOpen: (row: { id: string }) => void }
+
+/** Two charts beside each other. With an odd number the last one takes the whole width: it is one that gains by it. */
+function Charts({ rows, model, colour, untold, sorted, onShow, onOpen }: ChartsProps) {
+  const timed = rows.filter(({ ms }) => ms !== null).length >= ENOUGH
+  const scored = thirds(rows) !== null
+  const charts = [
+    <WhatBecame key="became" rows={rows} colour={colour} note={untold ? 'Some tasks were tried again after a fault of the service. The report does not say which, so they stand here with those that finished at once.' : undefined} />,
+    rows.some(({ outcome }) => outcome === 'lost') && <WhyNotFinished key="why" rows={rows} sorted={sorted} onShow={onShow} onOpen={onOpen} />,
+    timed && scored && <TaskTimes key="times" rows={rows} colour={colour} />,
+    rows.filter(({ own }) => own !== null).length >= ENOUGH && <OwnOpinion key="own" rows={rows} model={model} colour={colour} />,
+    timed && !scored && <TaskTimes key="times" rows={rows} colour={colour} />,
+    scored && <TimeAndScore key="score" rows={rows} colour={colour} />,
+  ].filter(Boolean)
+  return <div data-testid="run-charts" className={`grid gap-5 lg:grid-cols-2 ${charts.length % 2 ? 'lg:[&>*:last-child]:col-span-2' : ''}`}>{charts}</div>
+}
