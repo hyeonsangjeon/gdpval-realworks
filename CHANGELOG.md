@@ -13,6 +13,21 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
+  changes.**
+  - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
+    other full runs beside it. Then come how the scores are spread in steps of ten points, the average in each sector,
+    the ten lowest scores by the name of the job, and every task without a score with the recorded reason.
+  - A full run can be set beside another one that the same judge read ("Compare with", in the address as
+    `?with=exp042`). Only tasks that the judge read for both are compared, without the answers that hold content of the
+    answer key. The grading of a part of the tasks has no comparison.
+  - The table lists all tasks by job and sector, not by a code alone. It can be sorted, searched and narrowed down by
+    sector and score. It shows 25 rows at first and all of them after one click.
+  - gpt-5.2-chat gave its own work a score after each task. Its page sets those scores beside the judge's.
+  - How the result was put together, what the judge could not read and how the judge worked are folded at the end. Two
+    charts of the old page are gone: the reasons for a zero and the density of the scores are now in the new charts.
+  - Two new tests hold this: `scripts/__tests__/reading-a-grade.test.mjs` for the rules, and
+    `scripts/__tests__/grade-page.browser.mjs` for the page at four sizes in both themes.
 - 2026-12-30: the dashboard has a new first page and a new look. This is the second of four steps. **No published score
   changes.**
   - **Results** is the first page. It shows the runs over all 220 tasks in the order of their dates, and it is not a

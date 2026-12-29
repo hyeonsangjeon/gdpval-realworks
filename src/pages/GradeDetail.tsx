@@ -144,6 +144,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
         </p>
       )}
 
+      <h2 className="sr-only">Where the points went</h2>
       <div className="grid gap-5 lg:grid-cols-2">
         {judged > 12 && <Spread rows={rows} colour={colour} note={`${s.perfect_score} ${s.perfect_score === 1 ? 'task has' : 'tasks have'} ${NEAR_PERFECT_MIN_PCT} or more, ${s.zero_score} ${s.zero_score === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
         {judged >= 20 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}

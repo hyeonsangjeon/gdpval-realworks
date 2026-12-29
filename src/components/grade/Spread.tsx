@@ -47,7 +47,7 @@ export default function Spread({ rows, colour, note }: { rows: readonly Row[]; c
   return (
     <ResultCard
       title="How are the scores spread?"
-      lead={`Tasks in steps of ten points.${middle === null ? '' : ` Half of the ${judged} judged tasks have ${middle.toFixed(0)} or more.`}`}
+      lead={`Tasks in steps of ten points.${middle === null ? '' : ` Half of the ${judged} judged tasks have ${Math.floor(middle)} or more.`}`}
       note={<>{note}{zero > 0 && ` A crossed square counts as 0 without the judge${none ? ', an empty one was left out of the average' : ''}.`}{!zero && none > 0 && ' The squares are the tasks that were left out of the average.'}</>}
       table={{ head: ['Points', 'Tasks'], rows: [...counts.map((count, index) => [index === 9 ? '90 to 100' : `${index * 10} to ${index * 10 + 10}`, count]), ['0 without the judge', zero], ['No score', none]] }}
     >

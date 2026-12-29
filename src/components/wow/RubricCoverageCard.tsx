@@ -22,7 +22,7 @@ export default function RubricCoverageCard({ wow, totalItems, delay = 0 }: Props
     RUBRIC_ITEMS_DESCRIBED,
   )
   const itemsLabel = totalItems && totalItems > 0
-    ? ` across ~${totalItems.toLocaleString('en-US')} items`
+    ? ` across ~${totalItems.toLocaleString('en-US')} lines`
     : ''
   const sub = reading.fraction === null
     ? `We score every line of the checklists. ${reading.caveat}`

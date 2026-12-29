@@ -8,10 +8,10 @@ import {
   HighMagnitudeItemCard,
   RouteExposureCard,
   RubricCoverageCard,
-  RubricSeverityCurve,
   SectorHeatmap,
   StructureVsReasoning,
 } from '../wow'
+import LineWorth from './LineWorth'
 import type { CompositeGrade, GradeResult } from '../../hooks/useGrades'
 import { useReports } from '../../hooks/useReports'
 import { REPO_BLOB_MAIN, roleLabel, shortPartId } from '../../lib/composedReport'
@@ -195,7 +195,7 @@ function WowSection({ summary, tasksV1 }: { summary: GradeSummaryV1; tasksV1: Ta
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectorHeatmap wow={wow} />
-        <RubricSeverityCurve wow={wow} />
+        <LineWorth wow={wow} />
       </div>
       {/*
         Below the headline cards, not among them. This rate reads "did the model

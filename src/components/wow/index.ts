@@ -16,5 +16,4 @@ export type {
 } from './routeExposure'
 export { default as StructureVsReasoning } from './StructureVsReasoning'
 export { default as SectorHeatmap } from './SectorHeatmap'
-export { default as RubricSeverityCurve } from './RubricSeverityCurve'
 export { default as HealthStrip } from './HealthStrip'

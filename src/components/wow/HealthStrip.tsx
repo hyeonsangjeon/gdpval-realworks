@@ -86,14 +86,14 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
         <CardContent className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2">
             {err.alert && <AlertTriangle className="h-3.5 w-3.5 text-dash-bad" />}
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Run Health
+            <span className="text-sm font-semibold text-foreground">
+              The work of the judge
             </span>
             <InfoTooltip content={tooltipTexts.health.row} />
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] tabular-nums">
             <Pill
-              label="err"
+              label="Lines that the judge could not mark"
               value={err.value}
               alert={err.alert}
               tooltip={
@@ -103,7 +103,7 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
               }
             />
             <NeutralPill
-              label="judge"
+              label="Lines met, by the judge"
               value={judge.fraction === null ? '—' : fmtPct(judge.fraction)}
               tooltip={
                 judge.caveat
@@ -112,7 +112,7 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
               }
             />
             <NeutralPill
-              label="precheck"
+              label="by a fixed check"
               value={precheck.fraction === null ? '—' : fmtPct(precheck.fraction)}
               tooltip={
                 precheck.caveat
@@ -121,22 +121,18 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
               }
             />
             <NeutralPill
-              label="calls"
-              value={cost?.total_judge_calls != null ? String(cost.total_judge_calls) : '—'}
+              label="Calls to the judge"
+              value={cost?.total_judge_calls != null ? cost.total_judge_calls.toLocaleString('en-US') : '—'}
               tooltip={tooltipTexts.health.judgeCalls}
             />
             <NeutralPill
-              label="latency"
+              label="Time of all calls together"
               value={fmtLatency(cost?.total_judge_latency_sec)}
               tooltip={tooltipTexts.health.judgeLatency}
             />
-            <NeutralPill
-              label="MAE"
-              value={summaryV1.calibration_mae != null
-                ? `${summaryV1.calibration_mae.toFixed(1)}pp`
-                : '—'}
-              tooltip={tooltipTexts.health.calibrationMae}
-            />
+            {summaryV1.calibration_mae != null && (
+              <NeutralPill label="Own score against the judge" value={`${summaryV1.calibration_mae.toFixed(1)} points apart`} tooltip={tooltipTexts.health.calibrationMae} />
+            )}
           </div>
         </CardContent>
       </Card>

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { lookAtPage } from './look-at-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const file = JSON.parse(await readFile(new URL('../../dist/generated/results.json', import.meta.url), 'utf8'))
@@ -98,25 +99,10 @@ async function main() {
       await sized.waitForLoadState('networkidle')
       await sized.evaluate(() => document.fonts.ready)
       const at = `${width}, ${theme}`
-      const found = await sized.evaluate(() => {
-        const inside = document.documentElement.clientWidth
-        const small = [], out = [], over = []
-        for (const node of document.querySelectorAll('main *')) {
-          if (![...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())) continue
-          const box = node.getBoundingClientRect()
-          if (!box.width || node.closest('.sr-only') || node.closest('details:not([open]) > :not(summary)')) continue
-          if (parseFloat(getComputedStyle(node).fontSize) < 12) small.push(node.textContent.slice(0, 40))
-          if (box.left < -0.5 || box.right > inside + 0.5) out.push(node.textContent.slice(0, 40))
-        }
-        for (const svg of document.querySelectorAll('main svg')) {
-          const texts = [...svg.querySelectorAll('text')].map((node) => ({ words: node.textContent, box: node.getBoundingClientRect() }))
-          texts.forEach((one, index) => { for (const other of texts.slice(index + 1)) if (Math.min(one.box.right, other.box.right) - Math.max(one.box.left, other.box.left) > 1 && Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top) > 3) over.push(`${one.words} / ${other.words}`) })
-        }
-        return { sideways: document.documentElement.scrollWidth - inside, small, out, over, dark: document.documentElement.classList.contains('dark') }
-      })
+      const found = await sized.evaluate(lookAtPage)
       assert.equal(found.dark, theme === 'dark', at)
       assert.ok(found.sideways <= 0, `${at}: the page is ${found.sideways} pixels too wide`)
-      for (const kind of ['small', 'out', 'over']) assert.deepEqual(found[kind], [], `${at}: ${kind}`)
+      for (const kind of ['small', 'out', 'over', 'faint']) assert.deepEqual(found[kind], [], `${at}: ${kind}`)
       await sized.context().close()
     }))
 

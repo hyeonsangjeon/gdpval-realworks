@@ -7,11 +7,12 @@ export function fmtPct(v: number | null | undefined): string {
   return `${num.toFixed(1)}%`
 }
 
-/** Format seconds as "Ns" under 60s, "N.Nm" above. */
+/** Seconds in words: "40 s", "12 min", "17 h 46 min". */
 export function fmtLatency(sec: number | null | undefined): string {
   if (sec == null || Number.isNaN(sec) || sec <= 0) return '—'
-  if (sec < 60) return `${sec.toFixed(0)}s`
-  return `${(sec / 60).toFixed(1)}m`
+  if (sec < 60) return `${sec.toFixed(0)} s`
+  const minutes = Math.round(sec / 60)
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
 /**

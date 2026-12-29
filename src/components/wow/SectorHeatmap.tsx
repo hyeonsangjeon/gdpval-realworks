@@ -141,12 +141,15 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
 
   // Prefer sector × category, else sector × {precheck, judge, critical}
   const categoryRows = buildRubricCategoryRows(bySector, byCategory)
-  const rows: Row[] = categoryRows ?? buildSectorFallbackRows(bySector)
+  const every: Row[] = categoryRows ?? buildSectorFallbackRows(bySector)
+  // A column in which no sector counted anything is left out: it could only repeat that.
+  const kept = (every[0]?.values ?? []).flatMap((_, column) => (every.every((row) => row.values[column]?.notCounted) ? [] : [column]))
+  const rows = every.map((row) => ({ ...row, values: kept.map((column) => row.values[column]) }))
   const hasData = rows.length > 0
   const hasUnreadable = rows.some((row) => row.values.some((v) => v.unreadable))
 
   const header = !categoryRows
-    ? ['By a fixed check', 'By the judge', `Lines worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more`]
+    ? ['By a fixed check', 'By the judge', `Worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more`].filter((_, column) => kept.includes(column))
     : []
 
   return (
@@ -183,7 +186,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                   <tr>
                     <th className="text-left text-muted-foreground font-normal pb-2">Sector</th>
                     {header.map((h) => (
-                      <th key={h} className="text-center text-muted-foreground font-normal pb-2">
+                      <th key={h} className="px-1 text-center text-muted-foreground font-normal pb-2">
                         {h}
                       </th>
                     ))}

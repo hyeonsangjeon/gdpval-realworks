@@ -1,0 +1,111 @@
+/**
+ * How the page of one grading reads its rows: which task counts as judged, what
+ * may be compared, how the table sorts, and why a task has no score. The rules are
+ * checked on small made-up rows, and then on the published full runs.
+ */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const text = (path) => readFile(join(ROOT, path), 'utf8');
+async function load(path) {
+  const { transform } = createRequire(join(ROOT, 'package.json'))('esbuild');
+  const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+}
+const { arrange, bandOf, exactScore, gapOf, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whyNoScore } = await load('src/components/grade/readGrade.ts');
+const { readResults } = await load('src/components/results/readResults.ts');
+
+const task = (id, avg_score, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, avg_score, error: false, reached_judge: true, scores: [avg_score], ...more });
+const known = (id, sector, job, scores, states, why = scores.map(() => null)) => ({ id, sector, job, scores, states, why });
+const all = { sort: 'score', down: false, sector: '', band: 'all', words: '' };
+
+test('an exact score wins over the one that was snapped to 0 or 1, and an error has none', () => {
+  assert.equal(exactScore(task('aaaaaaaa', 1, { pct_exact: 99.4 })), 99.4);
+  assert.equal(exactScore(task('aaaaaaaa', 0.5)), 50);
+  assert.equal(exactScore(task('aaaaaaaa', 0, { error: true })), null);
+  assert.equal(exactScore(task('aaaaaaaa', null)), null);
+});
+
+test('a task is compared only where the judge read both answers and neither holds the key', () => {
+  const tasks = [task('aaaaaaaa', 0.9), task('bbbbbbbb', 0, { reached_judge: false, outcome: 'format_unmet' }), task('cccccccc', 0.8), task('dddddddd', 0.7), task('eeeeeeee', null, { error: true, outcome: 'no_deliverable' })];
+  const about = [
+    known('aaaaaaaa', 'Retail', 'Pharmacists', [90, 60], ['judged', 'judged']),
+    known('bbbbbbbb', 'Retail', 'Pharmacists', [0, 60], ['zero', 'judged']),
+    known('cccccccc', 'Finance', 'Auditors', [80, 0], ['judged', 'zero']),
+    known('dddddddd', 'Finance', 'Auditors', [70, 95], ['judged', 'judged']),
+    known('eeeeeeee', 'Finance', 'Auditors', [null, 50], ['none', 'judged'], ['Stopped by the content filter', null]),
+  ];
+  const rows = rowsOf(tasks, about, 0, 1, new Set(['dddddddd']));
+  assert.deepEqual(rows.map(({ state }) => state), ['judged', 'zero', 'judged', 'judged', 'none']);
+  assert.deepEqual(rows.map(({ other }) => other), [60, null, null, null, null]);
+  assert.deepEqual(rows.map(({ marked }) => marked), [false, false, false, true, false]);
+  assert.deepEqual(rows.map(gapOf), [30, null, null, null, null]);
+  // The record of a full run says more than the row of the grade.
+  assert.deepEqual(rows.map(({ why }) => why), [null, 'The file type asked for is missing', null, null, 'Stopped by the content filter']);
+  assert.deepEqual(sectorsOf(rows, true), [{ name: 'Retail', tasks: 1, own: 90, other: 60 }]);
+  assert.deepEqual(sectorsOf(rows, false), [{ name: 'Retail', tasks: 1, own: 90, other: null }, { name: 'Finance', tasks: 2, own: 75, other: null }]);
+  // A run that is not among the full ones: no comparison, and the reason of its own row.
+  const alone = rowsOf(tasks, about, -1, null, new Set());
+  assert.ok(alone.every(({ other, marked }) => other === null && !marked));
+  assert.equal(alone[4].why, whyNoScore('no_deliverable'));
+  // A task that the first page does not know keeps its row.
+  assert.deepEqual(rowsOf([task('ffffffff', 0.4)], about, -1, null, new Set()).map(({ job, sector, score }) => [job, sector, score]), [[null, null, 40]]);
+});
+
+const row = (id, score, more = {}) => ({ id, job: 'Editors', sector: 'Information', score, state: score === null ? 'none' : 'judged', why: score === null ? 'No file was left' : null, other: null, marked: false, own: null, ...more });
+
+test('the steps, the middle and the reasons count every task once', () => {
+  const rows = [row('a', 0), row('b', 9.99), row('c', 10), row('d', 100), row('e', 90), row('f', null), row('g', 0, { state: 'zero', why: 'The solving run failed' }), row('h', null)];
+  assert.deepEqual(steps(rows), [2, 1, 0, 0, 0, 0, 0, 0, 0, 2]);
+  assert.equal(median(rows), 10);
+  assert.equal(median([row('a', 10), row('b', 20)]), 15);
+  assert.equal(median([row('a', null)]), null);
+  assert.deepEqual(lost(rows).map(({ why, zero, rows: some }) => [why, zero, some.length]), [['No file was left', false, 2], ['The solving run failed', true, 1]]);
+  assert.deepEqual(lowest(rows, 2).map(({ id }) => id), ['a', 'b']);
+  assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none']);
+  assert.deepEqual(ownScores([row('a', 40, { own: 9 }), row('b', 80, { own: 9 }), row('c', 20, { own: 3 }), row('d', null, { own: 5 })]), [{ own: 9, judged: [40, 80], average: 60 }, { own: 3, judged: [20], average: 20 }]);
+});
+
+test('the table sorts both ways, keeps rows without a value last, and searches every word', () => {
+  const rows = [row('c', null), row('b', 50, { job: 'Retail Buyers', sector: 'Retail' }), row('a', 50), row('d', 95, { other: 90 })];
+  const ids = (change) => arrange(rows, { ...all, ...change }).map(({ id }) => id).join('');
+  assert.equal(ids({}), 'abdc');
+  assert.equal(ids({ down: true }), 'dabc');
+  assert.equal(ids({ sort: 'gap', down: true }), 'dabc');
+  assert.equal(ids({ sort: 'job' }), 'acdb');
+  assert.equal(ids({ sector: 'Retail' }), 'b');
+  assert.equal(ids({ band: 'none' }), 'c');
+  assert.equal(ids({ words: ' BUYERS retail ' }), 'b');
+  assert.equal(ids({ words: 'file left' }), 'c');
+  assert.equal(ids({ words: 'nobody' }), '');
+});
+
+test('labels on a line never touch and never leave it', () => {
+  const labels = [{ x: 98, width: 40 }, { x: 90, width: 40 }, { x: 5, width: 30 }, { x: 95, width: 40 }];
+  const places = settle(labels, 100);
+  places.forEach(({ left }, index) => assert.ok(left >= 0 && left + labels[index].width <= 100));
+  for (const [index, one] of places.entries()) {
+    for (const [other, two] of places.entries()) if (other > index && one.row === two.row) assert.ok(one.left + labels[index].width <= two.left || two.left + labels[other].width <= one.left);
+  }
+  assert.equal(places[2].row, 0);
+});
+
+test('every full run is read to the figures that its grade states', async () => {
+  const results = readResults(JSON.parse(await text('public/generated/results.json')));
+  for (const [place, run] of results.runs.entries()) {
+    const grade = JSON.parse(await text(`public/generated/grades/${run.grade}.json`));
+    const rows = rowsOf(grade.tasks, results.tasks, place, null, new Set());
+    assert.equal(rows.length, 220);
+    assert.ok(rows.every(({ job, sector }) => job && sector), `${run.run}: a task without a job`);
+    assert.deepEqual(['judged', 'zero', 'none'].map((state) => rows.filter((one) => one.state === state).length), [run.judged, run.zero, run.none], run.run);
+    const scored = rows.filter(({ score }) => score !== null);
+    assert.ok(Math.abs(scored.reduce((sum, { score }) => sum + score, 0) / scored.length - grade.summary.avg_score_pct) < 0.006, run.run);
+    // No task is left without a reason, and none with the words for "nobody knows".
+    for (const { id, state, why } of rows) assert.ok(state === 'judged' ? why === null : why && why !== whyNoScore(undefined), `${run.run} ${id}: ${why}`);
+  }
+});

@@ -1,0 +1,140 @@
+// The page of one grading as a reader meets it: the drawings say what the
+// published grade says, the table can be sorted and narrowed down, another run can
+// be set beside it, and all of it can be read on a phone and a desktop in both themes.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from '@playwright/test'
+import { preview } from 'vite'
+import { lookAtPage } from './look-at-page.mjs'
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const read = async (path) => JSON.parse(await readFile(new URL(`../../dist/generated/${path}`, import.meta.url), 'utf8'))
+const file = await read('results.json')
+const index = await read('grades-index.json')
+const idOf = (experiment) => index.find((row) => row.experiment_id === experiment && row.judge_model === 'gpt-5.6-sol').id
+const exact = (task) => (task.error || task.avg_score === null ? null : task.pct_exact ?? task.avg_score * 100)
+const sum = (values) => values.reduce((total, value) => total + value, 0)
+
+async function main() {
+  const browser = await chromium.launch({ headless: true })
+  const server = await preview({ root: ROOT, preview: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' })
+  const address = server.httpServer.address()
+  if (!address || typeof address === 'string') throw new Error('Vite preview did not expose a TCP port')
+  const base = `http://127.0.0.1:${address.port}/gdpval-realworks`
+  const errors = []
+  const open = async (path, { theme = 'light', width = 1280 } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: 'reduce', locale: 'ko-KR' })
+    await context.addInitScript((mode) => localStorage.setItem('theme', mode), theme)
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    page.on('pageerror', (error) => errors.push(`${page.url()}: ${error}`))
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(`${page.url()}: ${message.text()}`) })
+    await page.goto(`${base}${path}`)
+    await page.getByTestId('grade-score').waitFor()
+    return page
+  }
+  const card = (page, name) => page.getByRole('region', { name, exact: true })
+  const numbers = (locator, name) => locator.evaluateAll((nodes, key) => nodes.map((node) => Number(node.dataset[key])), name)
+
+  try {
+    // 1. Every full run: the figures, the bars, the squares and the rows are those of the grade.
+    await Promise.all(file.runs.map(async (run) => {
+      const grade = await read(`grades/${run.grade}.json`)
+      const page = await open(`/grades/${run.grade}`)
+      const judged = grade.tasks.filter((task) => exact(task) !== null && task.reached_judge !== false)
+      const score = await page.getByTestId('grade-score').innerText()
+      for (const part of [grade.summary.avg_score_pct.toFixed(1), `${run.counted} of 220 tasks`, ...(run.counted < 220 ? [run.all.toFixed(1)] : [])]) assert.ok(score.includes(part), `${run.run} does not say "${part}": ${score}`)
+      const bars = await numbers(page.locator('[data-step]'), 'step')
+      assert.deepEqual(bars, Array.from({ length: 10 }, (_, step) => judged.filter((task) => Math.min(9, Math.floor(exact(task) / 10)) === step).length), run.run)
+      const causes = await page.locator('[data-why]').evaluateAll((nodes) => nodes.map((node) => [node.dataset.why, Number(node.lastElementChild.textContent)]))
+      for (const kind of ['zero', 'none']) assert.equal(sum(causes.filter(([one]) => one === kind).map(([, tasks]) => tasks)), run[kind], `${run.run}: ${kind}`)
+      assert.equal(await page.locator('[data-task]').count(), 25)
+      await page.getByRole('button', { name: 'Show all 220 tasks' }).click()
+      assert.equal(new Set(await page.locator('[data-task]').evaluateAll((rows) => rows.map((row) => row.dataset.task))).size, 220)
+      const picker = page.getByLabel('Compare with')
+      assert.equal(await picker.locator('option').count(), file.runs.filter(({ judge }) => judge === run.judge).length)
+      await page.context().close()
+    }))
+
+    // 2. The two newest models side by side stand on the tasks of the first page, without the crossed ones.
+    const [one, two] = file.pair.runs.map((place) => file.runs[place])
+    const page = await open(`/grades/${two.grade}`)
+    assert.equal(await page.getByLabel('Compare with').inputValue(), one.run)
+    const kinds = card(page, 'In which kinds of work?')
+    const compared = file.pair.tasks - file.pair.marked.length
+    assert.ok((await kinds.innerText()).includes(' tasks that the judge read for both'))
+    await kinds.getByText('Show the numbers').click()
+    const counted = await kinds.locator('tbody tr').evaluateAll((rows) => rows.map((row) => Number(row.children[1].textContent)))
+    // The first page also counts a 0 that no judge gave: it needs an answer from both, this needs a judge for both.
+    assert.ok(sum(counted) <= compared && sum(counted) >= compared - two.zero - one.zero, `${sum(counted)} of ${compared}`)
+    for (const id of file.pair.marked) assert.match(await page.locator(`[data-task="${id}"]`).count() ? await page.locator(`[data-task="${id}"]`).innerText() : 'do not compare', /do not compare/, id)
+    await page.getByLabel('Compare with').selectOption('none')
+    assert.equal(new URL(page.url()).search, '?with=none')
+    assert.equal(await page.getByRole('columnheader', { name: /^Against/ }).count(), 0)
+    await page.reload()
+    await page.getByTestId('grade-score').waitFor()
+    assert.equal(await page.getByLabel('Compare with').inputValue(), 'none', 'the address keeps the choice')
+
+    // 3. The table: sort by a column, narrow down, search, and back to all of it.
+    const scores = async () => (await page.getByTestId('task-score').allInnerTexts()).map((text) => Number.parseFloat(text.split('\n').at(-1)))
+    const up = await scores()
+    assert.deepEqual(up, [...up].sort((a, b) => a - b))
+    const header = page.getByRole('columnheader', { name: 'Score', exact: true })
+    assert.equal(await header.getAttribute('aria-sort'), 'ascending')
+    await header.getByRole('button').click()
+    assert.equal(await header.getAttribute('aria-sort'), 'descending')
+    const down = await scores()
+    assert.deepEqual(down, [...down].sort((a, b) => b - a))
+    assert.ok(down[0] > 95)
+    const sector = await page.getByLabel('Sector', { exact: true }).locator('option').nth(1).textContent()
+    await page.getByLabel('Sector', { exact: true }).selectOption({ label: sector })
+    const status = page.getByRole('region', { name: 'All 220 tasks' }).getByRole('status')
+    await status.filter({ hasText: /^\d+ of 220 tasks shown\.$/ }).waitFor()
+    assert.ok((await page.locator('[data-task]').allInnerTexts()).every((text) => text.includes(sector)))
+    await page.getByLabel('Search by job or task id').fill('no such job')
+    await page.getByText('No task fits.').waitFor()
+    await page.getByRole('button', { name: 'Show all tasks' }).click()
+    await status.filter({ hasText: 'Click a column name to sort by it.' }).waitFor()
+
+    // 4. The keyboard reads a drawing.
+    const drawing = card(page, 'How are the scores spread?').locator('[data-plot]')
+    await drawing.focus()
+    await page.keyboard.press('ArrowRight')
+    await drawing.getByRole('status').filter({ hasText: /^\d+ tasks?\. .+ points$/ }).waitFor({ state: 'attached' })
+    assert.doesNotMatch(await page.locator('body').innerText(), /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/)
+    await page.context().close()
+
+    // 5. A part of a run is not compared, says how few tasks it has, and draws no picture that needs many.
+    const few = await open(`/grades/${idOf('exp063_sol_marked6')}`)
+    assert.match(await few.getByTestId('grade-score').innerText(), /too few for a ± range/)
+    assert.equal(await few.getByLabel('Compare with').count(), 0)
+    assert.equal(await few.locator('[data-step], [data-sector]').count(), 0)
+    assert.equal(await few.locator('[data-weak]').count(), 5)
+    await few.context().close()
+
+    // 6. It can be read at every size, in both themes, with everything unfolded.
+    const kindsOfPage = [file.runs.at(-1).grade, file.runs[0].grade, idOf('exp063_sol_marked6'), 'dummy_gpt5_baseline']
+    const wrong = (await Promise.all(kindsOfPage.flatMap((id) => [[320, 'dark'], [390, 'light'], [768, 'dark'], [1440, 'light']].map(async ([width, theme]) => {
+      const sized = await open(`/grades/${id}`, { width, theme })
+      await sized.waitForLoadState('networkidle')
+      await sized.evaluate(() => document.fonts.ready)
+      await sized.locator('details').evaluateAll((folds) => folds.forEach((fold) => { fold.open = true }))
+      await sized.waitForTimeout(700)
+      const found = await sized.evaluate(lookAtPage)
+      const at = `${id.slice(0, 12)}, ${width}, ${theme}`
+      assert.equal(found.dark, theme === 'dark', at)
+      await sized.context().close()
+      return [...(found.sideways > 0 ? [`${at}: ${found.sideways} pixels too wide`] : []), ...['small', 'out', 'over', 'faint'].flatMap((kind) => found[kind].map((words) => `${at}: ${kind}: ${words}`))]
+    })))).flat()
+    assert.equal(wrong.length, 0, `\n${wrong.join('\n')}`)
+
+    assert.deepEqual(errors, [])
+    console.log(`grade page: ${file.runs.length} full runs and ${kindsOfPage.length} kinds of page checked`)
+  } finally {
+    await browser.close()
+    await server.close()
+  }
+}
+
+await main()

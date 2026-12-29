@@ -91,17 +91,15 @@ export const tooltipTexts = {
   },
   wow: {
     rubricCoverage:
-      "Average pass rate across rubric items per task. OpenAI exposed only task-level 0/1; we expose item-level partial credit derived from the full rubric.",
+      "The judge marks every line of a task's checklist. This is the average over the tasks of the share of the lines that were met.",
     highMagnitudeItems:
       "Pass rate over rubric items whose |max score| reaches 4 — the highest-scoring items, NOT the required ones. The rubric's own `required` field is null on all 10,453 items, so score magnitude stands in for necessity. Diagnostic only: it is not a pass gate and not part of the score. Shown with its denominator, because a rate over 3 items and a rate over 300 read the same otherwise.",
     structureVsReasoning:
-      "Splits deterministic verification (file format, sheet names, etc.) from LLM judgement (content correctness). Large gap = strong structure but weak reasoning, or vice versa.",
+      "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others.",
     sectorHeatmap:
-      "Visualizes per-sector pass rates so weak sector + weak category combinations stand out. Color: 0% red → 100% green.",
-    scoreDensity:
-      "OpenAI's hosted grader produced only 4 task-level scores (0/33/67/100). Our item-level partials roll up to 10 buckets across the full 0–100% range.",
+      "The share of the checklist lines that were met in each sector. The darker, the higher.",
     rubricSeverity:
-      "Groups rubric items by weight and plots pass rate per weight. A sharp drop signals the difficulty threshold where the model breaks down.",
+      "OpenAI gave every line of a checklist a number of points. Lines with a minus take points away: there, met means that none were taken.",
     routeExposure:
       "How much of this run's scored rubric weight was decided by the audio sub-judge, recomputed from each item's recorded route. It matters because that sub-judge was measured against synthetic clips whose answers were known and scored a discrimination of 0.00 — no better than a coin, and more confident when wrong. A run that recorded no route at all reads `not recorded`, never `none`: never asked and asked-and-found-none are different answers.",
   },

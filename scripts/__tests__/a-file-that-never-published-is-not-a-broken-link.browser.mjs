@@ -418,7 +418,7 @@ async function composedEntry(browser, base) {
     for (const [, why, tasks, squares] of causes) assert.equal(squares, tasks, `${why}: a square for each task`)
 
     // 3b. C9: a grade page reads its item rows from its own file. The index
-    //     row (as lightCard serves it) has none, so "across ~N items" can only
+    //     row (as lightCard serves it) has none, so "across ~N lines" can only
     //     come from generated/grades/<id>.json.
     grades.list = [composite, ...exp036Cards]
     const itemsOf = (record) => record.tasks_v1.reduce((n, t) => n + (Array.isArray(t.items) ? t.items.length : 0), 0)
@@ -429,7 +429,7 @@ async function composedEntry(browser, base) {
     await page.goto(`${base}/grades/${exp036Cards[0].id}`)
     await page.locator('[data-testid="grade-score"]').waitFor()
     await openFolds(page)
-    await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} items`).first().waitFor()
+    await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} lines`).first().waitFor()
     await assertNoHangul(page, '/grades/<exp036>')
     // Only the index says a grade exists: an id it does not list is not found,
     // even before any grade file is asked for.
