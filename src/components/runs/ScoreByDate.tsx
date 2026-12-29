@@ -2,8 +2,9 @@ import { useCallback, useMemo } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
-import { inWords, plural } from '../results/readResults'
+import { inWords, listed, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 import DateAxis from './DateAxis'
 import { Models } from './FinishedByDate'
 import { besideDots, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Run } from './readRuns'
@@ -63,11 +64,12 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
   const range = ends(small, (run) => run.score)?.map((run) => run.score.toFixed(1))
   const judges = [...new Set(judged.map(({ judge }) => judge))]
   const [judge] = judges
+  const keys = judged.flatMap((run) => { const key = answerKeyNote(run.grade?.split('__')[0]); return key?.tasks.length ? [{ run: run.run, link: key.link }] : [] })
   return (
     <ResultCard
       title="What did the judged runs score?"
       lead={`${judged.length} of the ${runs.length} runs were read by an AI judge. Filled: the ${inWords(full.length).toLowerCase()} over all ${all} tasks. Hollow: the ${small.length} over fewer, and the smaller the dot, the fewer tasks. Dots that would cover each other stand side by side.`}
-      note={`This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too.${range ? ` The averages of the smaller tests lie far apart, from ${range[0]} to ${range[1]}.` : ''} ${judges.length > 1 ? 'Not all runs had the same judge.' : `The judge is ${judge}${judged.some(({ model }) => model === judge) ? ', which judged its own runs too' : ''}.`}`}
+      note={<>This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too.{range && ` The averages of the smaller tests lie far apart, from ${range[0]} to ${range[1]}.`} {judges.length > 1 ? 'Not all runs had the same judge.' : `The judge is ${judge}${judged.some(({ model }) => model === judge) ? ', which judged its own runs too' : ''}.`}{keys.length > 0 && <> By our own mistake a model with the command-line tool could open the answer key (the checklists and quotes from the expert answers) until 25 December 2026. Some answers of {listed(keys.map(({ run }) => run))} hold content of it. <a className="text-dash-accent underline underline-offset-4" href={keys[0].link.href} target="_blank" rel="noopener noreferrer">{keys[0].link.label}</a></>}</>}
       table={{ head: ['Run', 'Average', 'Over tasks', 'Judge read', 'Last day'], whole: true, rows: judged.map((run) => [`${run.run}, ${run.model}`, run.score.toFixed(2), `${run.counted}\u00a0of\u00a0${run.tasks}`, run.read ?? '–', lastDay(run)]) }}
     >
       <Models runs={judged} />

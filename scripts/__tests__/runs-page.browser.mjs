@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { answerKeyNote } from '../../src/lib/scoreBasis.js'
 import { lookAtPage } from './look-at-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -109,10 +110,16 @@ async function main() {
     assert.match(await scores.innerText(), /This is not a ranking\./)
     const [judge, ...others] = new Set(judged.map((run) => run.judge))
     if (!others.length && judged.some(({ model }) => model === judge)) assert.ok((await scores.innerText()).includes(`The judge is ${judge}, which judged its own runs too.`))
+    // Answers with content of the answer key stand in some averages, and the page says in which.
+    const marked = (run) => answerKeyNote(run.grade?.split('__')[0])?.tasks ?? []
+    const [keys] = /Some answers of ([^.]*) hold content of it\./.exec(await scores.innerText())?.slice(1) ?? ['']
+    assert.deepEqual(keys.match(/exp\d+[a-z]*/g)?.sort() ?? [], ids(judged.filter((run) => marked(run).length)).sort(), 'the runs whose answers hold content of the answer key')
     const swing = file.repeat.tasks.flatMap(({ scores: some }) => some).filter((score) => score !== null).length + file.repeat.runs.length
     const same = page.getByRole('region', { name: /^How far apart are .+ runs over the same .+ tasks\?$/ })
     assert.equal(await same.locator('[data-dot]').count(), swing)
-    assert.match(await same.innerText(), /Average of the run \(\d( or \d| to \d)? of \d tasks\)/, 'an average never stands without its base')
+    const five = await same.innerText()
+    assert.match(five, /Average of the run \(\d( or \d| to \d)? of \d tasks\)/, 'an average never stands without its base')
+    for (const { id, scores: some } of file.repeat.tasks) file.repeat.runs.forEach((run, at) => { if (some[at] !== null && marked(open.find((one) => one.run === run)).includes(id)) assert.ok(five.includes(`${run}'s answer for`), `${run}: its answer to ${id} holds content of the answer key`) })
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     assert.equal(await page.getByRole('region', { name: 'The numbers: How many tasks did each run finish?' }).locator('tbody tr').count(), full.length)
     const drawing = scores.locator('[data-plot]')

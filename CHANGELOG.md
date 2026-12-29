@@ -21,7 +21,8 @@ entries land under a fresh dated heading the day they merge to `main`.
     over fewer tasks stand in two groups. Sort, filters and search stay in the address.
   - Two charts by date stand above the list: the tasks that each full run finished, and the scores of the judged runs.
     A third one shows six runs over the same five tasks. The averages of five of them, all with one model, go from
-    70.8 to 92.3. These runs also differ in their tools and settings, and the card says so.
+    70.8 to 92.3. These runs also differ in their tools and settings, and the card says so. The cards also say which
+    runs have answers that hold content of the answer key (see 25 December).
   - Finished tasks are counted the same way for all runs. exp025 and exp026 had stored a stricter count, in which an
     answer also had to pass the model's own check, so they now show 203 and 214 of 220.
   - The map by sector has its runs down and the nine sectors across, and fits a phone.
