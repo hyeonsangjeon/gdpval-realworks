@@ -188,14 +188,10 @@ export function isHiddenOfficialExperiment(experiment) {
   )
 }
 
-/** Apply the dashboard's demo/debug scope without mutating source data. */
+/** Apply the dashboard's debug scope without mutating source data. */
 export function filterDashboardExperiments(experiments, options = {}) {
-  const { debug = false, demoMode = false } = options
-  let filtered = demoMode
-    ? experiments.filter((experiment) => (
-        experiment.report_scope === 'self_assessed_pre_grading'
-      ))
-    : [...experiments]
+  const { debug = false } = options
+  let filtered = [...experiments]
   if (!debug) {
     filtered = filtered.filter((experiment) => !isHiddenOfficialExperiment(experiment))
   }

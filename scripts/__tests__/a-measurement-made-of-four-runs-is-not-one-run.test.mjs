@@ -280,10 +280,12 @@ test('the parts are the sealed stage grades the readout names', () => {
 test('the build published the card', async () => {
   const { card } = inProcessCard();
   const published = JSON.parse(await readFile(join(GENERATED, 'grades', `${COMPOSED_ID}.json`), 'utf8'));
-  const { coverage, ...rest } = published;
+  // `run_short_id` is the link to the run's own page. The build adds it from the reports index.
+  const { coverage, run_short_id: runPage, ...rest } = published;
   const { coverage: _inProcess, ...expected } = card;
   assert.deepEqual(rest, JSON.parse(JSON.stringify(expected)));
   assert.deepEqual(coverage, { grade_tasks: 220, corpus_tasks: 220, is_partial_corpus: false });
+  assert.equal(runPage, 'exp042');
   const index = JSON.parse(await readFile(join(GENERATED, 'grades-index.json'), 'utf8'));
   assert.equal(index.filter((g) => g.id === COMPOSED_ID).length, 1);
 });

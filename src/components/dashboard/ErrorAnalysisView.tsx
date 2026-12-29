@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { AlertCircle, Brain, FileWarning, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react'
 import {
@@ -9,9 +9,10 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { parseTraceback } from '../../utils/tracebackParser'
 import InfoTooltip from '../common/InfoTooltip'
+import { readRetries } from './retryReading'
 import SectionHint from '../common/SectionHint'
 import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
-import { readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from './fileGenerationReading'
+import { countsBeyondRun, readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from './fileGenerationReading'
 import { crossRunRetryNote } from '../../lib/composedReport'
 
 /* ─── props ─── */
@@ -123,8 +124,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
           const r = reports.find((rr) => rr.short_id === exp.short_id)
           const errCount = r?.error_tasks?.length || r?.summary?.error_count || 0
           const retriedCount = r?.summary?.retried_count || 0
-          const round1 = r?.recovery_stats?.resume_rounds?.per_round?.['1']
-          const recoveredPct = round1 ? Math.round((round1.recovered / round1.attempted) * 100) : null
+          const retries = readRetries(r?.recovery_stats?.resume_rounds?.per_round)
           // A composed entry's retries were a separate run; its in-run 0 is
           // said beside the cross-run count, not left to read as "none".
           const crossRunNote = exp.composed ? crossRunRetryNote(exp.composed) : null
@@ -148,7 +148,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 </div>
                 <div>
                   <div className="text-lg font-bold font-mono text-emerald-400">
-                    {recoveredPct !== null ? `${recoveredPct}%` : '—'}
+                    {retries ? retries.recovered : '—'}
                   </div>
                   <div className="text-[9px] text-dash-text-muted flex items-center justify-center gap-0.5">Recovered <InfoTooltip content={tooltipTexts.errors.recovered} position="bottom" /></div>
                 </div>
@@ -242,29 +242,31 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {sortedExps.map((exp) => {
           const r = reports.find((rr) => rr.short_id === exp.short_id)
-          const round1 = r?.recovery_stats?.resume_rounds?.per_round?.['1']
-          if (!round1) {
+          const retries = readRetries(r?.recovery_stats?.resume_rounds?.per_round)
+          if (!retries) {
             return (
               <motion.div key={exp.short_id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                 className="rounded-xl bg-dash-card border border-dash-border p-4"
               >
                 <ExpBadge id={exp.short_id} />
-                <h4 className="text-xs font-semibold text-dash-text mb-3">Recovery Funnel</h4>
-                <p className="text-[11px] text-dash-text-muted italic">No recovery data available</p>
+                <h4 className="text-xs font-semibold text-dash-text mb-3">Retried tasks</h4>
+                <p className="text-[11px] text-dash-text-muted">
+                  {(exp.composed && crossRunRetryNote(exp.composed)) || 'This run had no second round for failed tasks. Some runs repeat a try inside a task. That is not counted here.'}
+                </p>
               </motion.div>
             )
           }
-          const { attempted, recovered, still_failed } = round1
-          const recoveredPct = attempted > 0 ? ((recovered / attempted) * 100).toFixed(1) : '0'
-          const failedPct = attempted > 0 ? ((still_failed / attempted) * 100).toFixed(1) : '0'
+          const { retried, recovered, stillFailed } = retries
+          const recoveredPct = retries.recoveredPct.toFixed(1)
+          const failedPct = (100 - retries.recoveredPct).toFixed(1)
           return (
             <motion.div key={exp.short_id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
               className="rounded-xl bg-dash-card border border-dash-border p-4"
             >
               <ExpBadge id={exp.short_id} />
-              <h4 className="text-xs font-semibold text-dash-text mb-3">Recovery Funnel</h4>
+              <h4 className="text-xs font-semibold text-dash-text mb-3">Retried tasks</h4>
               <div className="space-y-2.5 text-xs">
-                <FunnelRow label="Attempted (Retry)" value={attempted} color="text-amber-400" />
+                <FunnelRow label="Retried, all rounds" value={retried} color="text-amber-400" />
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
                   <div className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${recoveredPct}%`, backgroundColor: expColor(exp.short_id) }} />
@@ -273,7 +275,12 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
                   <div className="h-full rounded-full bg-red-500/50 transition-all duration-500" style={{ width: `${failedPct}%` }} />
                 </div>
-                <FunnelRow label="Still Failed" value={`${still_failed} (${failedPct}%)`} color="text-red-400" />
+                <FunnelRow label="Did not succeed" value={`${stillFailed} (${failedPct}%)`} color="text-red-400" />
+                {r?.summary && r.summary.error_count !== stillFailed && (
+                  <p className="text-[11px] text-dash-text-muted">
+                    {r.summary.error_count} of them ended with an error. The other {stillFailed - r.summary.error_count} gave an answer that did not pass the model's own check.
+                  </p>
+                )}
               </div>
             </motion.div>
           )
@@ -300,7 +307,9 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
               // 0 ? … : '0'` — gave them a 0% failure bar, which is the same
               // glyph a run earns by generating every file it owed. The reading
               // rule keeps "nothing was asked for" apart from "nothing failed".
-              const failReading = readFileGenerationRate(fg, 'failed')
+              const beyondRun = countsBeyondRun(fg, exp.total_tasks)
+              const failReading = readFileGenerationRate(fg, 'failed', exp.total_tasks)
+              const noCount = beyondRun || failReading.standing === 'none-required'
               // Tasks with no row in the submission at all. They are in the
               // denominator above but were never looked at, so a failure rate
               // computed without saying so reads as a clean result.
@@ -316,19 +325,19 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <div className="text-[10px] text-dash-text-muted">Needed</div>
-                      <div className="font-mono font-semibold text-dash-text">{readFileGenerationCount(fg.needs_files_total)}</div>
+                      <div className="font-mono font-semibold text-dash-text">{noCount ? '—' : readFileGenerationCount(fg.needs_files_total)}</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-dash-text-muted">Succeeded</div>
-                      <div className="font-mono font-semibold text-emerald-400">{readFileGenerationCount(fg.files_succeeded)}</div>
+                      <div className="font-mono font-semibold text-emerald-400">{noCount ? '—' : readFileGenerationCount(fg.files_succeeded)}</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-dash-text-muted">Failed</div>
-                      <div className="font-mono font-semibold text-red-400">{readFileGenerationCount(fg.files_failed)}</div>
+                      <div className="font-mono font-semibold text-red-400">{noCount ? '—' : readFileGenerationCount(fg.files_failed)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-dash-text-muted">Dummy Created</div>
-                      <div className="font-mono font-semibold text-amber-400">{readFileGenerationCount(fg.dummy_files_created)}</div>
+                      <div className="text-[10px] text-dash-text-muted">Stand-in files</div>
+                      <div className="font-mono font-semibold text-amber-400">{noCount ? '—' : readFileGenerationCount(fg.dummy_files_created)}</div>
                     </div>
                     {absent > 0 && (
                       <div className="col-span-2">
@@ -405,9 +414,8 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 {allErrorTasks.map((t) => {
                   const isExpanded = expandedError === `${t.expId}-${t.taskId}`
                   return (
-                    <>
-                      <tr key={`row-${t.expId}-${t.taskId}`}
-                        className="border-b border-dash-border-subtle hover:bg-dash-card-hover cursor-pointer"
+                    <Fragment key={`${t.expId}-${t.taskId}`}>
+                      <tr className="border-b border-dash-border-subtle hover:bg-dash-card-hover cursor-pointer"
                         onClick={() => setExpandedError(isExpanded ? null : `${t.expId}-${t.taskId}`)}
                       >
                         <td className="px-4 py-2">
@@ -437,7 +445,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
               </tbody>

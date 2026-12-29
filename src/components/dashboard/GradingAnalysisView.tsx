@@ -18,6 +18,7 @@ import { fmtPct } from '../../lib/format'
 import { gradesForAggregate, isHiddenGrade, isOfficialGrade, isSupersededGrade } from '../../lib/officialFilter'
 import { roleLabel, shortPartId } from '../../lib/composedReport'
 import { answerKeyNote, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../lib/scoreBasis.js'
+import { scoreRange } from '../../lib/scoreRange'
 import ProvenanceBadge from '../ProvenanceBadge'
 import {
   JUDGE_ITEMS_DESCRIBED,
@@ -46,6 +47,15 @@ const GRADE_EXP_COLORS = [
 ]
 
 /* ─── component ─── */
+/** Why a task has no score, from the outcome its grade records. */
+const NO_SCORE_REASONS: Record<string, string> = {
+  no_deliverable: 'The run left no file to judge.',
+  not_selected: 'Our grader could not tell which file was the answer.',
+  grading_error: 'Our grader stopped with an error.',
+}
+const noScoreReason = (task: { outcome?: string | null; error_messages: string[] }) =>
+  NO_SCORE_REASONS[task.outcome ?? ''] ?? task.error_messages[0] ?? 'No reason is recorded.'
+
 export default function GradingAnalysisView({ debug = false }: { debug?: boolean }) {
   const navigate = useNavigate()
   const { isDark } = useTheme()
@@ -106,7 +116,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       { name: NEAR_PERFECT_LABEL, value: agg.perfect, color: SCORE_COLORS.perfect },
       { name: 'Partial', value: agg.partial, color: SCORE_COLORS.partial },
       { name: NEAR_ZERO_LABEL, value: agg.zero, color: SCORE_COLORS.zero },
-      { name: 'Errors', value: agg.error, color: SCORE_COLORS.error },
+      { name: 'No score', value: agg.error, color: SCORE_COLORS.error },
     ].filter((d) => d.value > 0)
   }, [grades])
 
@@ -152,7 +162,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
     return (
       <div className="rounded-xl bg-dash-card border border-red-500/30 p-8 text-center">
         <AlertTriangle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-        <p className="text-sm text-red-400">{error}</p>
+        <p className="text-sm text-red-400">The judged scores could not be loaded. Reload the page to try again.</p>
       </div>
     )
   }
@@ -163,8 +173,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
         <Award className="w-10 h-10 text-dash-text-faint mx-auto mb-4" />
         <h3 className="text-base font-semibold text-dash-text mb-2">No Grading Data Yet</h3>
         <p className="text-sm text-dash-text-muted max-w-md mx-auto">
-          Grading results will appear here after running the LLM-judge via <code className="text-dash-text-secondary">grade-run.yml</code>.
-          This is separate from the self-assessed QA scores shown in other tabs.
+          No run has been judged yet. The scores that models gave their own answers are on the other tabs.
         </p>
       </div>
     )
@@ -187,7 +196,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
             <div>
               <h3 className="text-sm font-semibold text-zinc-300 mb-1">Legacy demo grades</h3>
               <p className="text-xs text-zinc-300/80">
-                Showing legacy demo grades. Run <code className="text-zinc-200">grade-run.yml</code> to get real LLM-judge scores.
+                These are old demo grades, not results.
               </p>
             </div>
           </div>
@@ -233,7 +242,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
               <Bar dataKey="perfect" stackId="a" fill={SCORE_COLORS.perfect} name={NEAR_PERFECT_LABEL} />
               <Bar dataKey="partial" stackId="a" fill={SCORE_COLORS.partial} name="Partial" />
               <Bar dataKey="zero" stackId="a" fill={SCORE_COLORS.zero} name={NEAR_ZERO_LABEL} />
-              <Bar dataKey="error" stackId="a" fill={SCORE_COLORS.error} name="Error" />
+              <Bar dataKey="error" stackId="a" fill={SCORE_COLORS.error} name="No score" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -301,7 +310,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
         <div className="rounded-xl bg-dash-card border border-dash-border p-4">
           <div className="flex items-center gap-2 mb-4">
             <AlertTriangle className="w-4 h-4 text-orange-400" />
-            <h3 className="text-sm font-semibold text-dash-text">Grading Errors</h3>
+            <h3 className="text-sm font-semibold text-dash-text">Tasks without a score</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {grades.map((g, i) => {
@@ -312,15 +321,13 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
                   <div className="flex items-center gap-2 mb-1">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: GRADE_EXP_COLORS[i % GRADE_EXP_COLORS.length] }} />
                     <span className="text-xs font-semibold text-dash-text">{g.label}</span>
-                    <span className="text-[10px] text-red-400 font-mono ml-auto">{errorTasks.length} errors</span>
+                    <span className="text-[10px] text-red-400 font-mono ml-auto">{errorTasks.length} task{errorTasks.length === 1 ? '' : 's'}</span>
                   </div>
                   <div className="max-h-[160px] overflow-y-auto space-y-1.5">
                     {errorTasks.slice(0, 10).map((t) => (
                       <div key={t.task_id} className="text-[11px] rounded-lg bg-red-500/[0.06] border border-red-500/10 px-2.5 py-1.5">
                         <span className="font-mono text-dash-text-secondary">{t.task_id}</span>
-                        {t.error_messages.length > 0 && (
-                          <p className="text-red-400/80 text-[10px] mt-0.5 truncate">{t.error_messages[0]}</p>
-                        )}
+                        <p className="text-red-400/80 text-[10px] mt-0.5">{noScoreReason(t)}</p>
                       </div>
                     ))}
                     {errorTasks.length > 10 && (
@@ -361,6 +368,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 /* ─── GradeOverviewCard ─── */
 function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: GradeResult; color: string; subsetNote?: string; onNavigate: () => void }) {
   const s = grade.summary
+  const range = scoreRange(s)
   const basisNote = scoreBasisNote(grade)
   // exp036's replaced grade (?debug=1) has no score for the marked answer, so the card's words do not fit it.
   const answerKey = isSupersededGrade(grade) ? null : answerKeyNote(grade.experiment_id)
@@ -400,7 +408,7 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
     ...(s.inconsistent_grades > 0
       ? [{ icon: AlertCircle, label: 'Disagree', value: s.inconsistent_grades as number | string, color: 'text-purple-400 bg-purple-500/10' }]
       : []),
-    { icon: AlertTriangle, label: 'Error', value: s.error_tasks, color: 'text-orange-400 bg-orange-500/10' },
+    { icon: AlertTriangle, label: 'No score', value: s.error_tasks, color: 'text-orange-400 bg-orange-500/10' },
   ]
 
   return (
@@ -484,9 +492,14 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
           </div>
           <div className="text-right">
             <p className="text-2xl font-bold text-dash-heading font-mono">
-              {s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
+              {s.avg_score_pct == null ? '—' : `${s.avg_score_pct.toFixed(2)}%`}
             </p>
-            {s.ci_pct && <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end">± {s.ci_pct}% CI <InfoTooltip content={tooltipTexts.grading.ci} position="left" /></p>}
+            {range && (
+              <p className="text-[10px] text-dash-text-faint flex items-center gap-0.5 justify-end" data-testid="grade-card-range">
+                {range.text}
+                {range.isRange && <InfoTooltip content={tooltipTexts.grading.ci} position="left" />}
+              </p>
+            )}
           </div>
         </div>
 

@@ -211,7 +211,9 @@ test('0 file-required tasks reads as "none required", not as 0%', async () => {
     assert.equal(r.value, 'n/a');
     assert.equal(r.fraction, null, 'a zero-length bar reads as the worst result on the chart');
     assert.equal(r.comparable, false);
-    assert.match(r.caveat, /not\s+measured/);
+    // exp025 and exp026 did make files, so the caveat speaks of the record, not of the run.
+    assert.match(r.caveat, /counts no task that needed a file, so there is no rate/);
+    assert.match(r.caveat, /does not mean that no file was made/);
     // The sentence must deny the reading the old code produced, in words.
     assert.match(r.caveat, /not a 0%/);
     assert.notEqual(r.value, '0.0%');

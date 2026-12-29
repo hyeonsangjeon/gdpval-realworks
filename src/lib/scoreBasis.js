@@ -29,15 +29,32 @@ export function scoreBasisNote(grade) {
   const total = s.total_tasks
   const counted = s.graded_tasks
   if (!Number.isInteger(total) || !Number.isInteger(counted) || total <= 0) return null
-  const clauses = []
-  if (counted < total) clauses.push(`${total - counted} with no scored result left out`)
+  const left = total - counted
+  const base = left === 0
+    ? `Average over all ${total} tasks.`
+    : `Average over ${counted} of the ${total} tasks. The other ${left === 1 ? 'one has' : `${left} have`} no score and ${left === 1 ? 'is' : 'are'} left out.`
   const tasks = Array.isArray(grade.tasks) ? grade.tasks : []
   const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false).length
-  if (zeroUnjudged > 0) clauses.push(`${zeroUnjudged} the judge never saw counted as 0`)
-  const base = counted === total
-    ? `Average over all ${total} tasks`
-    : `Average over ${counted} of ${total} tasks`
-  return clauses.length ? `${base}; ${clauses.join('; ')}.` : `${base}.`
+  if (zeroUnjudged === 0) return base
+  return `${base} No judge saw ${zeroUnjudged} of the ${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
+}
+
+/**
+ * The average over every task of a run, a task without a score as 0, or `null`
+ * where the headline already counts them all. exp035's record gives 52.32 for it,
+ * and the composed grades publish the same sum (83.71 and 78.73).
+ *
+ * @param {{ summary?: { avg_score_pct?: number | null, graded_tasks?: number, total_tasks?: number } | null,
+ *           tasks?: ReadonlyArray<{ error?: unknown, avg_score?: number | null, pct_exact?: number | null }> | null }} grade
+ * @returns {number | null}
+ */
+export function averageOverAll(grade) {
+  const s = grade?.summary
+  if (!s || s.avg_score_pct == null || !(s.total_tasks > 0) || s.graded_tasks >= s.total_tasks) return null
+  const scored = (Array.isArray(grade.tasks) ? grade.tasks : []).filter((t) => !t.error)
+  // Without the rows of all scored tasks there is nothing to add up.
+  if (scored.length !== s.graded_tasks) return null
+  return scored.reduce((sum, t) => sum + (t.pct_exact ?? (t.avg_score ?? 0) * 100), 0) / s.total_tasks
 }
 
 /**

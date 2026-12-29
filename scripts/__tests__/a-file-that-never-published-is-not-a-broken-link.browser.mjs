@@ -342,12 +342,12 @@ async function composedEntry(browser, base) {
     )
 
     // The Grade column holds the card's own score for each task, and no judged entry says "pending".
-    const gradeOf = (task) => (task.avg_score == null ? 'not judged'
+    const gradeOf = (task) => (task.avg_score == null ? 'Not judged'
       : typeof task.pct_exact === 'number' ? `${task.pct_exact.toFixed(1)}%` : `${(task.avg_score * 100).toFixed(0)}%`)
     const gradeColumn = await page.locator('[data-task-grade]')
       .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.textContent.trim()]))
     assert.deepEqual(gradeColumn.sort(), composite.tasks.map((task) => [task.task_id, gradeOf(task)]).sort())
-    assert.equal(gradeColumn.filter(([, text]) => text === 'not judged').length, 7)
+    assert.equal(gradeColumn.filter(([, text]) => text === 'Not judged').length, 7)
 
     // 2. One task with files from each part: every link into that part's dataset.
     let modalChecked = false
@@ -372,8 +372,9 @@ async function composedEntry(browser, base) {
       const partLine = await page.locator('[data-testid="task-part"]').innerText()
       assert.ok(partLine.includes(part.experiment_id), `${row.task_id}: the modal does not name its part`)
       assert.ok(partLine.includes(part.revision.slice(0, 8)), `${row.task_id}: the modal does not name the revision`)
-      const anyComposed = await page.locator('a').evaluateAll(
-        (nodes, id) => nodes.filter((node) => (node.getAttribute('href') ?? '').includes(id)).length,
+      // Links to our own grade page carry the id too, and that page exists. A dataset link is absolute.
+      const anyComposed = await page.locator('a[href^="http"]').evaluateAll(
+        (nodes, id) => nodes.filter((node) => node.getAttribute('href').includes(id)).length,
         COMPOSED_ID,
       )
       assert.equal(anyComposed, 0, 'a link points into a dataset that does not exist')
@@ -428,9 +429,10 @@ async function composedEntry(browser, base) {
 
     // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
     grades.list = [composite, ...partCards, ...exp036Cards]
+    // The tabs by the words on them: the help buttons carry their whole text as a name, and some name a tab.
     const titles = async (url) => {
       await page.goto(url)
-      await page.getByRole('button', { name: /Grading Analysis/ }).first().click()
+      await page.locator('button', { hasText: 'Grading Analysis' }).first().click()
       await page.locator('h4', { hasText: composite.label }).first().waitFor()
       return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
     }
@@ -454,7 +456,7 @@ async function composedEntry(browser, base) {
 
     // 5. The Trends and Execution Errors tabs: four runs, not one.
     await page.goto(`${base}/`)
-    await page.getByRole('button', { name: /Trends/ }).first().click()
+    await page.locator('button', { hasText: 'Trends' }).first().click()
     // exp042's own rows: another composed entry may stand beside it.
     const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
       .locator('[data-testid="trend-composed-duration"]').innerText()
@@ -462,7 +464,7 @@ async function composedEntry(browser, base) {
     const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
     await assertNoHangul(page, '/ Trends tab')
-    await page.getByRole('button', { name: /Execution Errors/ }).first().click()
+    await page.locator('button', { hasText: 'Execution Errors' }).first().click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
     await assertNoHangul(page, '/ Execution Errors tab')
@@ -535,7 +537,7 @@ async function readingEntry(browser, base, reportsIndex) {
     ]) assert.ok(money.includes(piece), money)
     assert.equal(money.includes('1,302.30'), false, `the page adds two bases: ${money}`)
     const receipts = await page.locator('[data-testid="cost-composed-note"]').innerText()
-    assert.ok(receipts.includes('a $0.0000 here is not what the runs cost'), receipts)
+    assert.ok(receipts.includes('they do not say what the runs cost'), receipts)
 
     // 2. The grade page: the same notes, and where the rest is.
     await page.goto(`${base}/grades/${V2_ID}`)

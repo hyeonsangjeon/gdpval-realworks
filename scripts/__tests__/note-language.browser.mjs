@@ -17,7 +17,7 @@ const NOTES = Object.fromEntries(Object.values(NOTE_SLUGS).map((slug) => [slug, 
 const DRAWN = 'svg[viewBox="0 0 1200 460"]'
 const DESKTOP = { width: 1280, height: 900 }
 const PHONE = { width: 390, height: 844 }
-const DASHBOARD_TITLE = 'GDPVal RealWork Dashboard'
+const DASHBOARD_TITLE = 'GDPVal RealWorks Dashboard'
 
 const korean = (page) => page.locator('header nav').getByRole('link', { name: '한국어', exact: true })
 const english = (page) => page.locator('header nav').getByRole('link', { name: 'English', exact: true })

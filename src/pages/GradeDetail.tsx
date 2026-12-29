@@ -56,7 +56,7 @@ import {
 import { readGraderConsistency } from '../components/grades/consistencyReading'
 import InfoTooltip from '../components/common/InfoTooltip'
 import AnswerKeyNote, { AnswerKeyMark } from '../components/AnswerKeyNote'
-import { tooltipTexts } from '../data/tooltipTexts'
+import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
 import {
   NEAR_PERFECT_DEF,
   NEAR_PERFECT_LABEL,
@@ -74,6 +74,7 @@ import {
   routeProvenanceNotice,
 } from '../lib/gradeProvenance.js'
 import { formatTrialScore, trialScoreTitle } from '../lib/trialScore.js'
+import { scoreRange } from '../lib/scoreRange'
 
 type TaskFilter =
   | 'all'
@@ -86,13 +87,16 @@ type TaskFilter =
   | 'overconfident'
   | 'underconfident'
 
+const NO_SCORE_DEF =
+  'Tasks without a score: the run left no file, our grader could not tell which file was the answer, or it stopped with an error. They are left out of the average.'
+
 const TERM_DEFINITIONS: Record<string, string> = {
   graded: 'Tasks that received a score — excludes any that errored out.',
   perfect: NEAR_PERFECT_DEF,
   partial: PARTIAL_DEF,
   zero: NEAR_ZERO_DEF,
-  error: 'Tasks that could not be evaluated due to API failures, timeouts, or parsing issues.',
-  errors: 'Tasks that could not be evaluated due to API failures, timeouts, or parsing issues.',
+  error: NO_SCORE_DEF,
+  errors: NO_SCORE_DEF,
   inconsistent: 'Multiple graders scored the same task differently.',
   disagreement: 'Multiple graders scored the same task differently — indicates ambiguous rubric or borderline output.',
   calibrated: 'Tasks where |Rubric − Self-QA| ≤ 10pp. Model self-assessment matches external rubric.',
@@ -104,7 +108,7 @@ const FILTER_LABELS: Record<Exclude<TaskFilter, 'all'>, string> = {
   perfect: NEAR_PERFECT_SHORT,
   partial: 'Partial',
   zero: NEAR_ZERO_SHORT,
-  error: 'Error',
+  error: 'No score',
   inconsistent: 'Inconsistent',
   calibrated: 'Calibrated',
   overconfident: 'Overconfident',
@@ -151,7 +155,7 @@ function TermTooltip({ term, definition, className }: { term: string; definition
 
 function GradeDetail() {
   const { gradeId } = useParams()
-  const { grades, loading } = useGrades()
+  const { grades, loading, error: gradesError } = useGrades()
   // The index says whether the grade exists; its own file carries the item
   // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
   // found" meaning what it meant before: no such grade on this dashboard.
@@ -204,7 +208,7 @@ function GradeDetail() {
       { name: NEAR_PERFECT_SHORT, value: s.perfect_score, fill: '#22c55e' },
       { name: 'Partial', value: s.partial_score, fill: '#f59e0b' },
       { name: NEAR_ZERO_SHORT, value: s.zero_score, fill: '#ef4444' },
-      { name: 'Error', value: s.error_tasks, fill: '#f97316' },
+      { name: 'No score', value: s.error_tasks, fill: '#f97316' },
     ].filter((d) => d.value > 0)
   }, [grade])
 
@@ -260,7 +264,7 @@ function GradeDetail() {
     )
   }
 
-  if (detail.status === 'error') {
+  if (detail.status === 'error' || gradesError !== null) {
     return (
       <motion.div
         className="min-h-screen bg-background"
@@ -303,6 +307,7 @@ function GradeDetail() {
   }
 
   const s = grade.summary
+  const range = scoreRange(s)
   // A composed card (several published grade files read as one) and a part of
   // one: each says what it is, and links the other.
   const composite = grade.composite
@@ -427,14 +432,9 @@ function GradeDetail() {
             <h1 className="text-2xl md:text-4xl font-bold text-foreground">
               {grade.label}
             </h1>
-            {/* A/B vs Single test badge */}
-            {grade.experiment_type === 'ab' ? (
+            {grade.experiment_type === 'ab' && (
               <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-violet-500/10 text-violet-500 border border-violet-500/20">
                 A/B Test
-              </span>
-            ) : (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-500/10 text-sky-500 border border-sky-500/20">
-                Single Test
               </span>
             )}
           </div>
@@ -474,8 +474,20 @@ function GradeDetail() {
               ) : (
                 <span className="font-mono text-xs italic text-muted-foreground">— (legacy)</span>
               )}
+              {grade.judge_model && grade.judge_model === grade.inference_model && (
+                <span className="text-xs text-muted-foreground" data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>
+              )}
               <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
             </div>
+            {grade.run_short_id && (
+              <Link
+                to={`/experiments/${grade.run_short_id}`}
+                className="text-primary hover:underline inline-flex items-center gap-1 w-fit"
+                data-testid="grade-to-run"
+              >
+                How the run was made: {grade.run_short_id}
+              </Link>
+            )}
           </div>
           {owner && (
             <div
@@ -501,9 +513,9 @@ function GradeDetail() {
             <OverviewStat
               icon={Target}
               label="Average Score"
-              tooltip="Mean score across all graded tasks (excluding errors), expressed as a percentage."
-              value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
-              sub={s.ci_pct ? `± ${s.ci_pct}%` : undefined}
+              tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers. A ± says how far the average could move with other tasks of this kind (95%), in points. It does not cover mistakes of the judge."
+              value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct.toFixed(2)}%`}
+              sub={[range?.isRange && range.text, `${s.graded_tasks} of ${s.total_tasks} tasks`].filter(Boolean).join(' · ')}
               color="text-blue-500"
               bg="bg-blue-500/10"
             />
@@ -772,8 +784,8 @@ function GradeDetail() {
                 )}
                 {s.avg_score_pct == null
                   ? <> No headline score is available.</>
-                  : <> The average score was <strong>{s.avg_score_pct}%</strong>
-                    {s.ci_pct && <> (±{s.ci_pct}% at 95% confidence)</>}.</>}
+                  : <> The average score was <strong>{s.avg_score_pct.toFixed(2)}%</strong>
+                    {range?.isRange && <> ({range.text} points, a 95% range)</>}.</>}
                 {s.inconsistent_grades > 0 && (
                   <> Graders disagreed on <strong className="text-purple-500">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
                 )}
@@ -838,7 +850,7 @@ function GradeDetail() {
 
         {/* What the zeros were actually made of. Renders only when the grade
             carries selector metadata, so older experiments are untouched. */}
-        <ZeroReasonBreakdown selection={selection} tasks={grade.tasks} delay={0.32} />
+        <ZeroReasonBreakdown selection={selection} tasks={grade.tasks} runShortId={grade.run_short_id} delay={0.32} />
 
         {/* Task Details Table */}
         <motion.div
@@ -1008,7 +1020,7 @@ const OUTCOME_BADGES: Partial<Record<SelectionOutcome, { text: string; className
   inference_failed: { text: 'No output', className: 'bg-orange-500/10 text-orange-500' },
   no_deliverable: { text: 'No deliverable', className: 'bg-orange-400/10 text-orange-400' },
   not_selected: { text: 'Not scored', className: 'bg-violet-400/10 text-violet-400' },
-  grading_error: { text: 'Error', className: 'bg-orange-500/10 text-orange-500' },
+  grading_error: { text: 'No score', className: 'bg-orange-500/10 text-orange-500' },
   // Without an entry here the row falls past every branch of getStatusBadge --
   // not an error, not a 1, not a 0 -- and lands on the "Partial" default,
   // which is the one thing a row with no score definitely is not.
@@ -1238,7 +1250,7 @@ function TaskRow({ task, index, showPart = false, experimentId }: { task: TaskGr
       )
     }
     if (task.error) {
-      return <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/10 text-orange-500">Error</span>
+      return <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/10 text-orange-500">No score</span>
     }
     if (task.avg_score === 1) {
       return <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-500/10 text-emerald-500">{NEAR_PERFECT_SHORT}</span>

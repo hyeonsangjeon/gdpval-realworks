@@ -19,7 +19,7 @@ export default function InfoTooltip({ content, position = 'top', className = '',
   const resolvedContent = totalTasks !== undefined ? substituteTaskTotal(content, totalTasks) : content
   const [visible, setVisible] = useState(false)
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null)
-  const triggerRef = useRef<HTMLSpanElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const isMobile = useIsMobile()
   const tooltipId = useId()
@@ -147,22 +147,27 @@ export default function InfoTooltip({ content, position = 'top', className = '',
   )
 
   return (
-    <span
+    <button
+      type="button"
       ref={triggerRef}
       className={`relative inline-flex items-center ${className}`}
       onMouseEnter={() => !isMobile && setVisible(true)}
       onMouseLeave={() => !isMobile && setVisible(false)}
+      // With the keyboard: open on focus, Escape closes. A tap focuses as well, but is not `:focus-visible`, so it only toggles.
+      onFocus={(e) => e.currentTarget.matches(':focus-visible') && setVisible(true)}
+      onBlur={() => setVisible(false)}
+      onKeyDown={(e) => e.key === 'Escape' && setVisible(false)}
       onClick={(e) => {
         if (isMobile) {
           e.stopPropagation()
           setVisible((v) => !v)
         }
       }}
-      aria-describedby={visible ? tooltipId : undefined}
+      aria-label={resolvedContent}
       style={{ minWidth: 20, minHeight: 20, padding: 2, cursor: 'help' }}
     >
-      <Info className="w-3.5 h-3.5 text-dash-text-muted hover:text-dash-text-secondary transition-colors cursor-help flex-shrink-0" />
+      <Info className="w-3.5 h-3.5 text-dash-text-muted hover:text-dash-text-secondary transition-colors cursor-help flex-shrink-0" aria-hidden />
       {typeof document !== 'undefined' ? createPortal(tooltipContent, document.body) : null}
-    </span>
+    </button>
   )
 }

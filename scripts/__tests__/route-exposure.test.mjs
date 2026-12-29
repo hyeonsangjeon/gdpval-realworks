@@ -324,9 +324,9 @@ test('a run that did use the route reports its share of scored weight', async ()
 
 test('the unrouted remainder is stated, and named as failures when it is failures', async () => {
   const { readRouteExposure } = await loadReading();
-  // The shape of the official 220-task grade: every unrouted item is one the
-  // judge failed or errored on, so the routed population is missing failures
-  // and a share taken over it reads lower than the truth.
+  // The shape of the official 220-task grade: no unrouted item counts as
+  // passed. Most of them belong to tasks without a score, which the judge never
+  // got, so the sentence must not put them all on the judge.
   const got = compositionOf(grade('1.4', [
     task('t1', [
       item(4, 4, 'audio'),
@@ -340,6 +340,8 @@ test('the unrouted remainder is stated, and named as failures when it is failure
   assert.equal(got.unrecorded_failing_items, 2);
   const reading = readRouteExposure(got);
   assert.match(reading.caveat, /2 item\(s\).*recorded no route/);
+  assert.match(reading.caveat, /None of them counts as passed/);
+  assert.match(reading.caveat, /was given no file/);
   assert.match(reading.caveat, /not a random sample/);
 });
 
@@ -355,9 +357,9 @@ test('a mixed remainder is described as mixed, not as all failures', async () =>
 
   assert.equal(got.unrecorded_failing_items, 1);
   const reading = readRouteExposure(got);
-  assert.match(reading.caveat, /leans towards failures/);
+  assert.match(reading.caveat, /1 of them do not count as passed/);
   assert.ok(
-    !/not a random sample — it is failures/.test(reading.caveat),
+    !/None of them counts as passed/.test(reading.caveat),
     'a partly-failing remainder was reported as entirely failures',
   );
 });

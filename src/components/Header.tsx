@@ -45,7 +45,7 @@ function Header() {
           <div className="flex items-center gap-3">
             <FlaskConical className="h-6 w-6 md:h-8 md:w-8 text-primary flex-shrink-0" />
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-foreground">GDPVal RealWork</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-foreground">GDPVal RealWorks</h1>
               <p className="text-xs md:text-sm text-muted-foreground hidden sm:block">
                 Benchmark LLMs on real expert work, not academic tests
               </p>
