@@ -385,6 +385,11 @@ async function main() {
         await page.locator('[data-evidence-id]:target a[href^="#"]').first().click()
         await page.waitForURL(/#citation-/)
         const next = page.locator('article a[href*="/notes/"]').last()
+        // Only once the fonts are there: they make a note longer. The page does not ride to the citation, because this reader
+        // asked for less motion. A ride would go on after the jump to the end.
+        await page.waitForLoadState('networkidle')
+        await page.evaluate(() => document.fonts.ready)
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto')
         await next.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
         const { y: left } = await next.boundingBox()
         await next.click()
