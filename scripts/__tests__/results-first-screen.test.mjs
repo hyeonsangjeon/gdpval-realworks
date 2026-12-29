@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { REASONS, SECTORS, buildResults, causeInOutcomes, gap, range95, readSources, scoreOf, stateOf } from '../aggregate-results.mjs';
+import { REASONS, SECTORS, buildResults, causeInOutcomes, gap, range95, readSources, scoreOf, stateOf, thinkingIn } from '../aggregate-results.mjs';
 import { OFFICIAL_GRADE_IDS } from '../../src/lib/officialExperimentScope.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -20,7 +20,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { better, inWords, listed, monthOf, points, readResults, shade, swarm } = await load('src/components/results/readResults.ts');
+const { better, inWords, listed, monthOf, points, readResults, shade, span, swarm, way } = await load('src/components/results/readResults.ts');
 
 const file = JSON.parse(await text('public/generated/results.json'));
 const results = readResults(file);
@@ -52,7 +52,8 @@ test('the gap between gpt-5.6-sol and gpt-6-astra is the one in the readout', as
   const readout = await text('batch-runner/docs/run_records/astra220_readout_20261224.md');
   assert.match(readout, /from -3\.67 to -0\.59/);
   assert.match(readout, /-2\.67 to -0\.09/);
-  assert.equal(found.spread.reduce((sum, { tasks }) => sum + tasks, 0), found.tasks);
+  // The bars leave out the four answers that hold content of the answer key.
+  assert.equal(found.spread.reduce((sum, { tasks }) => sum + tasks, 0), found.without.tasks);
 });
 
 test('the two newest runs stand beside each other', () => {
@@ -60,7 +61,7 @@ test('the two newest runs stand beside each other', () => {
   const both = results.tasks.filter(({ scores }) => results.pair.runs.every((index) => scores[index] !== null));
   assert.equal(both.length, results.pair.tasks);
   // What the bars call "within 5 points" is what the dots draw in grey.
-  const grey = both.filter(({ scores }) => better(...results.pair.runs.map((index) => scores[index])) === 'same').length;
+  const grey = both.filter(({ id, scores }) => !results.pair.marked.includes(id) && better(...results.pair.runs.map((index) => scores[index])) === 'same').length;
   near(grey, results.pair.spread.find(({ from }) => from === -5).tasks, 1, 'grey dots and the middle bar');
 });
 
@@ -77,13 +78,14 @@ test('every task of every run is counted once, and every one without a score has
   }
 });
 
-test('what the page says below the reasons holds: the last two count as 0, and one file that gpt-5.2-chat never left', async () => {
+test('what the page says below the reasons holds: the last two count as 0, and for most of the last our grader is to blame', () => {
   assert.deepEqual(results.reasons.slice(-2).map(({ id }) => id), ['run', 'format']);
   for (const one of results.runs) {
     const counts = one.reasons.filter(({ id }) => id === 'run' || id === 'format').reduce((sum, { tasks }) => sum + tasks, 0);
-    assert.equal(one.zero, counts + (one.run === 'exp003' ? 1 : 0), one.run);
+    assert.equal(one.zero, counts, one.run);
   }
-  assert.match(await text('src/components/results/NoScore.tsx'), /The last two rows count as 0 in both averages\. So does one task of gpt-5\.2-chat that left no file\./);
+  assert.deepEqual(results.setAside, { tasks: 16, fitted: 10 });
+  assert.equal(results.setAside.tasks, results.runs.reduce((sum, one) => sum + (one.reasons.find(({ id }) => id === 'format')?.tasks ?? 0), 0));
 });
 
 test('models stand side by side only on tasks that the judge read for all of them', () => {
@@ -91,6 +93,8 @@ test('models stand side by side only on tasks that the judge read for all of the
   assert.equal(shared.length, results.shared.tasks);
   assert.equal(results.shared.sectors.reduce((sum, { tasks }) => sum + tasks, 0), shared.length);
   results.shared.averages.forEach((average, index) => near(shared.reduce((sum, { scores }) => sum + scores[index], 0) / shared.length, average, 0.01, results.runs[index].run));
+  // Rounded once, from the rows: 82.1496 is 82.1, and by way of 82.15 it would be 82.2.
+  assert.deepEqual(results.shared.averages.map((average) => average.toFixed(1)), ['65.4', '82.1', '87.7', '88.4']);
 });
 
 test('a cause that has no words, a row that is missing and an average that does not fit stop the build', async () => {
@@ -112,6 +116,20 @@ test('a score near 0 or 100 is the exact one, and an error is no score', () => {
   assert.equal(scoreOf({ avg_score: 0.5 }), 50);
   assert.equal(scoreOf({ avg_score: 0, error: true }), null);
   assert.equal(stateOf({ avg_score: 0, reached_judge: false }), 'zero');
+});
+
+test('the page says how each run was solved, from its report and its own files', () => {
+  assert.deepEqual(results.runs.map((one) => [one.run, one.thinking, one.again]), [['exp003', null, 37], ['exp035', null, 93], ['exp042', 'max', 10], ['exp059', 'max', 12]]);
+  assert.equal(thinkingIn(['a:\n  reasoning_effort: null\n', 'reasoning_effort: null']), null);
+  assert.equal(thinkingIn(['reasoning_effort: "max"', '  reasoning_effort: null\n  reasoning_effort: max']), 'max');
+  assert.throws(() => thinkingIn(['reasoning_effort: "max"', 'reasoning_effort: "high"']), /different levels/);
+});
+
+test('a gap and its range are said in words that keep the side', () => {
+  assert.deepEqual([way(-1.31), way(0.64)], ['1.3 points lower', '0.6 points higher']);
+  assert.equal(span([-2.66, -0.09]), '0.1 to 2.7 points lower');
+  assert.equal(span([0.4, 1.6]), '0.4 to 1.6 points higher');
+  assert.equal(span([-0.34, 1.64]), 'between 0.3 points lower and 1.6 points higher');
 });
 
 test('a range of an average of the same number has no width, and the same start gives the same range', () => {

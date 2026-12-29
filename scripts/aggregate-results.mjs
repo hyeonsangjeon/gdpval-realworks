@@ -32,11 +32,18 @@ export const SECTORS = {
   'Wholesale Trade': 'Wholesale',
 }
 
-/** An answer to this task holds names of people, so nobody opens the answers to it, and it was never searched for the answer key. */
+/** We do not open the answers to this task, so they were never searched for the answer key. */
 const NEVER_SEARCHED = '0818571f'
 
 /** exp035 was solved in one run after several tries. This record of the last one names the reason for each task. */
 const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779030_partial/outcomes.json'
+
+/**
+ * Tasks whose answers our grader set aside although their files fit the task. It
+ * had read a wrong file type out of the task's text. We compared the public task
+ * texts, the files that were handed in and the types that the grader looked for.
+ */
+const FILES_FITTED = ['11593a50', '15d37511', '1e5a1d7f', '552b7dd0', '6074bba3', 'a69be28f', 'a95a5829', 'd4525420']
 
 /**
  * Why a task has no judged score, in the words of the page. `cause` is the word of
@@ -46,11 +53,11 @@ const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779030_par
 export const REASONS = [
   { id: 'service', name: 'Lost on the service side', causes: { rate_limit: 'too many requests', connection: 'the connection broke', server_503: 'the server was busy', infrastructure: 'a fault of the service', azure_timeout: 'the service was too slow' } },
   { id: 'filter', name: 'Stopped by the content filter', causes: { content_filter: 'by Azure' } },
-  { id: 'limit', name: 'Hit a limit that we set', causes: { turn_timeout: 'more than 30 minutes', output_limit: 'the output was too long' } },
+  { id: 'limit', name: 'Hit a limit of time or length', causes: { turn_timeout: 'more than our 30 minutes', output_limit: "a reply reached the model's own limit of length" } },
   { id: 'grader', name: 'Our grader gave up', causes: { grader_refusal: 'it could not choose the file', not_selected: 'it could not choose the file', grader_other: 'every line of the checklist was left out' } },
   { id: 'model', name: 'The model left no usable file', causes: { model_other: 'no file', no_deliverable: 'no file', invalid_content: 'invalid content' } },
-  { id: 'run', name: 'The solving run failed', causes: { inference_failed: 'the run failed' } },
-  { id: 'format', name: 'The file type asked for is missing', causes: { format_unmet: 'counts as 0' } },
+  { id: 'run', name: "The model's program broke off", causes: { inference_failed: 'it stopped with an error' } },
+  { id: 'format', name: 'Our grader looked for another file type', causes: { format_unmet: 'so the judge never saw the files' } },
 ]
 const REASON_OF = new Map(REASONS.flatMap(({ id, causes }) => Object.keys(causes).map((cause) => [cause, id])))
 /** Every cause with its reason, in one list, so that a row of the file can name one with a single character. */
@@ -102,13 +109,17 @@ export function range95(values, { seed = 20261230, draws = 200000 } = {}) {
   return [round(means[Math.floor(draws * 0.025)]), round(means[Math.floor(draws * 0.975)])]
 }
 
-/** Two runs on the tasks that have a score in both: how many are higher, the average gap, and how the gaps are spread. */
+/**
+ * Two runs on the tasks that have a score in both: how many are higher and the
+ * average gap. `without` and `spread` leave out the answers in `marked`, which hold
+ * content of the answer key.
+ */
 export function gap(tasks, one, other, marked) {
   const both = tasks.filter((task) => task.scores[one] !== null && task.scores[other] !== null)
   const by = (task) => task.scores[other] - task.scores[one]
   const clean = both.filter((task) => !marked.has(task.id))
   const bins = new Map()
-  for (const task of both) {
+  for (const task of clean) {
     // Steps of ten points around 0. The middle one is "within 5 points", 5 itself included.
     const size = Math.max(0, Math.ceil((Math.abs(by(task)) - 5) / 10 - 1e-9))
     const step = by(task) < 0 && size > 0 ? -size : size
@@ -189,13 +200,16 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
 
   // Side by side only on the tasks that the judge read for every one of the runs.
   const shared = tasks.filter((task) => task.states.every((state) => state === 'judged'))
-  const averages = (some) => runs.map((_, index) => (some.length ? round(mean(some.map((task) => task.scores[index]))) : null))
+  const averages = (some) => runs.map((_, index) => (some.length ? round(mean(some.map((task) => task.scores[index])), 4) : null))
   const [one, other] = [runs.length - 2, runs.length - 1]
+  const setAside = tasks.flatMap((task) => task.causes.filter((cause) => cause === 'format_unmet').map(() => task.id))
+  for (const id of FILES_FITTED) must(setAside.includes(id), `our grader did not set aside an answer to ${id}`)
   return {
     schema: 'results-v1',
     sectors,
     reasons: REASONS.map(({ id, name }) => ({ id, name })),
     runs: out,
+    setAside: { tasks: setAside.length, fitted: setAside.filter((id) => FILES_FITTED.includes(id)).length },
     shared: {
       tasks: shared.length,
       averages: averages(shared),
@@ -208,6 +222,13 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
   }
 }
 
+/** How long a run told its model to think: the level that the files of all its parts name, or null where they leave it alone. */
+export function thinkingIn(files) {
+  const levels = new Set(files.map((text) => [...text.matchAll(/^\s*reasoning_effort:\s*"?([a-z]+)"?/gm)].map(([, level]) => level).filter((level) => level !== 'null').join(' ')))
+  must(levels.size === 1, `the parts of a run name different levels: ${[...levels].join(', ')}`)
+  return [...levels][0] || null
+}
+
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
 export async function readSources(root = ROOT) {
@@ -216,11 +237,26 @@ export async function readSources(root = ROOT) {
   const grades = [...OFFICIAL_GRADE_IDS].map((id) => { const row = index.find((grade) => grade.id === id); must(row, `no grade ${id.slice(0, 40)}`); return row })
   const metas = Object.fromEntries(grades.map(({ run_short_id: run }) => { const meta = reports.reports.find((report) => report.short_id === run)?.meta; must(meta?.date, `no date for ${run}`); return [run, meta] }))
   const dates = Object.fromEntries(Object.entries(metas).map(([run, { date }]) => [run, date]))
-  // How it was solved: with which tool, and how many tasks were solved a second time after a fault that was not the model's.
-  const solving = Object.fromEntries(Object.entries(metas).map(([run, meta]) => [run, { mode: meta.execution_mode, again: meta.composition?.retry_replaces?.length ?? 0 }]))
   const outcomes = await json(join(root, EXP035_OUTCOMES))
+  const report = (run) => reports.reports.find(({ short_id }) => short_id === run)
+  // How it was solved: with which tool, how long the model was told to think, how many tasks were tried again, and why.
+  const tried = (run, meta) => {
+    if (meta.composition) return [meta.composition.retry_replaces?.length ?? 0, 'once more, after a fault of the service']
+    if (run === 'exp035') return [outcomes.filter(({ attempts }) => attempts > 1).length, 'up to three more times, after a fault of the service']
+    return [report(run).summary.retried_count, 'in up to two more rounds, because they had failed']
+  }
+  const solving = Object.fromEntries(await Promise.all(Object.entries(metas).map(async ([run, meta]) => {
+    const names = meta.parts?.map((part) => part.experiment_id) ?? [meta.experiment_id]
+    const thinking = thinkingIn(await Promise.all(names.map((name) => readFile(join(root, 'batch-runner', 'experiments', `${name}.yaml`), 'utf8'))))
+    const [again, why] = tried(run, meta)
+    return [run, { mode: meta.execution_mode, thinking, again, why }]
+  })))
   const jobs = new Map(outcomes.map((row) => [row.task_id, { sector: row.sector, occupation: row.occupation }]))
-  const causes = { exp035: new Map(outcomes.map((row) => [row.task_id, causeInOutcomes(row)])) }
+  const causes = {
+    // Every failure in this report is the model's own program that ended with an error, whether or not it had left a file.
+    exp003: new Map(report('exp003').error_tasks.map(({ task_id }) => [task_id, 'inference_failed'])),
+    exp035: new Map(outcomes.map((row) => [row.task_id, causeInOutcomes(row)])),
+  }
   // A composed run has a record of its own that names the cause of every task without a score.
   for (const { run_short_id: run, composite } of grades) {
     if (!composite) continue

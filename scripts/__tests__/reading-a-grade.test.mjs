@@ -46,7 +46,7 @@ test('a task is compared only where the judge read both answers and neither hold
   assert.deepEqual(rows.map(({ marked }) => marked), [false, false, false, true, false]);
   assert.deepEqual(rows.map(gapOf), [30, null, null, null, null]);
   // The record of a full run says more than the row of the grade.
-  assert.deepEqual(rows.map(({ why }) => why), [null, 'The file type asked for is missing', null, null, 'Stopped by the content filter']);
+  assert.deepEqual(rows.map(({ why }) => why), [null, 'Our grader looked for another file type', null, null, 'Stopped by the content filter']);
   assert.deepEqual(sectorsOf(rows, true), [{ name: 'Retail', tasks: 1, own: 90, other: 60 }]);
   assert.deepEqual(sectorsOf(rows, false), [{ name: 'Retail', tasks: 1, own: 90, other: null }, { name: 'Finance', tasks: 2, own: 75, other: null }]);
   // A run that is not among the full ones: no comparison, and the reason of its own row.

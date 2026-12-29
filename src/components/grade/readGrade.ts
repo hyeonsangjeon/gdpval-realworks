@@ -30,7 +30,7 @@ export interface Row {
 const WHY: Record<string, string> = {
   no_deliverable: 'No file was left',
   inference_failed: 'The solving run failed',
-  format_unmet: 'The file type asked for is missing',
+  format_unmet: 'Our grader looked for another file type',
   not_selected: 'Our grader could not choose the file',
   grading_error: 'The grading ended with an error',
   score_not_recorded: 'No score was recorded',

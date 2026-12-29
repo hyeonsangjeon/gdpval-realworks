@@ -6,6 +6,7 @@ import {
 } from 'recharts'
 import type { ExperimentEntry, ReportIndexEntry } from '../../types/report'
 import { modelColour } from '../../lib/modelColour'
+import { shortSector } from '../../lib/sectorName'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { parseTraceback } from '../../utils/tracebackParser'
 import InfoTooltip from '../common/InfoTooltip'
@@ -35,6 +36,8 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       border: '1px solid hsl(var(--dash-border))',
       borderRadius: 8, fontSize: 12, color: 'hsl(var(--dash-text))',
     },
+    itemStyle: { color: 'hsl(var(--dash-text))' },
+    cursor: { fill: 'hsl(var(--dash-card-hover))' },
   }
   const gridStroke = 'hsl(var(--dash-border-subtle))'
   const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
@@ -198,12 +201,13 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       {/* ─── 2. Exception Type Distribution ─── */}
       {hasErrors && exceptionChartData.length > 0 && (
         <div className="rounded-xl bg-dash-card border border-dash-border p-3 md:p-4">
-          <h3 className="text-sm font-semibold text-dash-text mb-4">Exception Type Distribution</h3>
+          <h3 className="text-sm font-semibold text-dash-text mb-2">Exception Type Distribution</h3>
+          <ModelKey models={models} />
           <ResponsiveContainer width="100%" height={Math.max(200, exceptionChartData.length * 36)}>
             <BarChart data={exceptionChartData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 120, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 80 : 110} />
+              <YAxis dataKey="name" type="category" tick={tickStyle} width={isMobile ? 128 : 130} />
               <Tooltip {...chartTooltip} />
               {sortedExps.map((exp) => (
                 <Bar key={exp.short_id} dataKey={exp.short_id} stackId="a" fill={expColor(exp.short_id)} />
@@ -216,12 +220,13 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
       {/* ─── 3. Sector Error Map ─── */}
       {sectorErrors.length > 0 && (
         <div className="rounded-xl bg-dash-card border border-dash-border p-3 md:p-4">
-          <h3 className="text-sm font-semibold text-dash-text mb-4">Errors by Sector</h3>
+          <h3 className="text-sm font-semibold text-dash-text mb-2">Errors by Sector</h3>
+          <ModelKey models={models} />
           <ResponsiveContainer width="100%" height={Math.max(180, sectorErrors.length * (isMobile ? 44 : 36))}>
             <BarChart data={sectorErrors} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 160, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="sector" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 100 : 150} />
+              <YAxis dataKey="sector" type="category" tickFormatter={isMobile ? shortSector : undefined} tick={tickStyle} width={isMobile ? 116 : 150} />
               <Tooltip {...chartTooltip} />
               {sortedExps.map((exp) => (
                 <Bar key={exp.short_id} dataKey={exp.short_id} stackId="a" fill={expColor(exp.short_id)} />
@@ -266,7 +271,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 </div>
                 <FunnelRow label="Recovered" value={`${recovered} (${recoveredPct}%)`} color="text-dash-good" />
                 <div className="w-full h-1.5 rounded-full bg-dash-card-hover overflow-hidden">
-                  <div className="h-full rounded-full bg-dash-bad/10 transition-all duration-500" style={{ width: `${failedPct}%` }} />
+                  <div className="h-full rounded-full bg-dash-bad transition-all duration-500" style={{ width: `${failedPct}%` }} />
                 </div>
                 <FunnelRow label="Did not succeed" value={`${stillFailed} (${failedPct}%)`} color="text-dash-bad" />
                 {r?.summary && r.summary.error_count !== stillFailed && (
@@ -356,7 +361,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                           thing an unmeasured run does not support. */}
                       {failReading.fraction !== null && (
                         <div
-                          className="h-full rounded-full bg-dash-bad/10 transition-all duration-500"
+                          className="h-full rounded-full bg-dash-bad transition-all duration-500"
                           style={{ width: `${(failReading.fraction * 100).toFixed(1)}%` }}
                         />
                       )}
@@ -477,3 +482,13 @@ function FunnelRow({ label, value, color }: { label: string; value: number | str
     </div>
   )
 }
+/** What the colours of the two charts mean: a piece for each run, in the colour of its model. */
+function ModelKey({ models }: { models: ReadonlyMap<string, string> }) {
+  return (
+    <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-dash-text-secondary">
+      {[...new Set(models.values())].map((model) => <li key={model} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: modelColour(model) }} />{model}</li>)}
+      <li className="text-dash-text-muted">One piece for each run</li>
+    </ul>
+  )
+}
+

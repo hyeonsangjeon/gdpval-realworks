@@ -232,7 +232,7 @@ export default function LeaderboardView({
                         <span className="text-dash-text font-medium" title={exp.experiment_name || exp.short_id}>{exp.short_id}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span className="inline-block bg-dash-card-hover border border-dash-border rounded px-2 py-0.5 font-mono text-dash-text-secondary">
                         {exp.model}
                       </span>
@@ -345,17 +345,11 @@ export default function LeaderboardView({
           </div>
           {/* Legend */}
           <div className="flex items-center gap-2 text-xs text-dash-text-muted">
-            <span>Low</span>
-            <div
-              className="h-2.5 w-24 rounded-full overflow-hidden"
-              style={{
-                background: isDark
-                  ? 'linear-gradient(to right, rgba(220,38,38,0.5), rgba(245,158,11,0.5), rgba(16,185,129,0.5))'
-                  : 'linear-gradient(to right, rgba(220,38,38,0.35), rgba(245,158,11,0.35), rgba(16,185,129,0.35))',
-              }}
-            />
-            <span>High</span>
-            <span className="ml-1">({heatmapMode === 'qa' ? '0–10' : '0–100%'})</span>
+            <span>{heatmapMode === 'qa' ? '0' : 'under 75%'}</span>
+            <span aria-hidden="true" className="flex h-2.5 w-24 overflow-hidden rounded-full">
+              {[0, 1, 2, 3, 4, 5].map((step) => <span key={step} className="flex-1" style={{ backgroundColor: `var(--score-${step})` }} />)}
+            </span>
+            <span>{heatmapMode === 'qa' ? '10' : '95% or more'}</span>
           </div>
         </div>
         <div className="overflow-x-auto">

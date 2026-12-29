@@ -3,7 +3,7 @@ import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard, { Chip } from './ResultCard'
 import { Lost } from './ScoreDots'
-import { plural, type Results, type Run } from './readResults'
+import { inWords, plural, type Results, type Run } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
 /** All 220 tasks of every full run: a row for each sector, the best scores first. */
@@ -13,7 +13,7 @@ export default function TaskSquares({ results }: { results: Results }) {
   return (
     <ResultCard
       title={`All ${tasks.length} tasks, one square each`}
-      lead="One row for each sector, the best scores first. The fuller the colour, the higher the score. Hollow squares have no judged score."
+      lead={`The ${inWords(sectors.length).toLowerCase()} rows are the sectors, in the order of the sector table, each with its best scores first. The fuller the colour, the higher the score. Hollow squares have no judged score.`}
       table={{ head: ['Score', ...runs.map(({ model }) => model)], rows: [['90 to 100', 90, 101], ['80 to 90', 80, 90], ['70 to 80', 70, 80], ['50 to 70', 50, 70], ['below 50', 0, 50]].map(([name, from, to]) => [name, ...runs.map((_, index) => over(index, Number(from), Number(to)))]).concat([['No judged score', ...runs.map((run) => run.zero + run.none)]]) }}
     >
       <div className="grid gap-x-7 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -26,14 +26,14 @@ export default function TaskSquares({ results }: { results: Results }) {
 function Grid({ run, index, sectors, tasks }: { run: Run; index: number; sectors: string[]; tasks: Results['tasks'] }) {
   const layout = useCallback((width: number): Drawing => {
     const rows = sectors.map((sector) => tasks.filter((task) => task.sector === sector).sort((a, b) => rank(b, index) - rank(a, index)))
-    const step = Math.min(14, width / Math.max(...rows.map((row) => row.length)))
+    const step = Math.min(18, width / Math.max(...rows.map((row) => row.length)))
     const size = step - Math.max(1.2, step * 0.14)
     const marks = rows.flatMap((row, line) => row.map((task, at) => {
       const [score, state] = [task.scores[index], task.states[index]]
       return {
         x: at * step, y: line * step, w: size, h: size, row: line, state, score,
-        value: state === 'judged' ? (score as number).toFixed(1) : state === 'zero' ? 'Not read, counts as 0' : 'No score',
-        name: `${task.job}, ${task.sector} (${task.id})`, id: task.id,
+        value: state === 'judged' ? `Score ${(score as number).toFixed(1)}` : state === 'zero' ? 'Not read, counts as 0' : 'No score',
+        name: `${task.job}, ${task.sector} (task ${task.id})`, id: task.id,
       }
     }))
     return {

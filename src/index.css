@@ -137,7 +137,7 @@
       --primary-foreground: 155 23.1% 10.2%;
       --secondary: 150 13.3% 11.8%;
       --secondary-foreground: 120 14.3% 95.9%;
-      --muted: 150 13.3% 11.8%;
+      --muted: 150 12.2% 19.2%;
       --muted-foreground: 145 6.3% 62.7%;
       --accent: 150 13.3% 11.8%;
       --accent-foreground: 120 14.3% 95.9%;
@@ -156,13 +156,13 @@
       --dash-border: 148 8.8% 28.8%;
       --dash-border-subtle: 147 9.7% 22.2%;
       --dash-border-active: 148 7.8% 37.8%;
-      --dash-sticky: 150 13.3% 11.8%;
+      --dash-sticky: 150 13.2% 14.9%;
       --dash-modal: 147 11.6% 18.6%;
       --dash-heading: 120 14.3% 95.9%;
       --dash-text: 137 9.1% 84.9%;
       --dash-text-secondary: 142 7.8% 72.4%;
       --dash-text-muted: 145 6.3% 62.7%;
-      --dash-text-faint: 145 5.7% 58.4%;
+      --dash-text-faint: 145 5.7% 60.5%;
       --dash-chart-grid: 147 9.7% 22.2%;
       --dash-chart-tick: 145 6.3% 62.7%;
 
@@ -264,7 +264,7 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted));
+    background: hsl(var(--dash-border-active));
     border-radius: 5px;
   }
 
@@ -405,4 +405,9 @@
 @media screen {
   .dark .chart-amount-0, .dark .chart-amount-1, .dark .chart-amount-2, .dark .chart-amount-3 { fill: var(--chart-ink-light); }
   .dark .chart-amount-4, .dark .chart-amount-5, .dark .chart-amount-6 { fill: var(--chart-ink-dark); }
+}
+
+/* The words around a ring chart are text, not a slice: a slice's own colour is too pale to read. */
+.recharts-pie-label-text {
+  fill: hsl(var(--dash-text));
 }

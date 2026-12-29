@@ -135,7 +135,7 @@ export default function AboutModal({ open, onClose, totalTasks }: AboutModalProp
             <div className="sticky bottom-0 bg-dash-card border-t border-dash-border px-5 py-4">
               <button
                 onClick={handleClose}
-                className="w-full py-2.5 rounded-lg bg-dash-accent hover:bg-dash-accent text-white text-sm font-medium transition-colors"
+                className="w-full py-2.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium transition-colors"
               >
                 Got it
               </button>

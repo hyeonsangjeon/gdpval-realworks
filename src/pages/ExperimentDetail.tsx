@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
+import { shortSector } from '../lib/sectorName'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft, CheckCircle2, XCircle, RefreshCw,
@@ -170,7 +171,7 @@ function AboutTheText({ text, score, again = false }: { text: string; score: num
 
 /** Whether the task was started at all. One that finished, or that took time before it failed, was. */
 function taskRan(task: TaskResult): boolean {
-  return task.status === 'success' || (task.latency_ms ?? 0) > 0
+  return task.status === 'success' || (task.latency_ms != null && task.latency_ms > 0)
 }
 
 function formatDuration(ms: number | null | undefined) {
@@ -228,6 +229,7 @@ function costSortValue(receipt: CostReceipt | null | undefined): number {
 function ExperimentDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const cameFromHere = useLocation().key !== 'default'
   const { report, loading, error } = useReport(id)
   const { isDark, toggle: toggleTheme } = useTheme()
   const isMobile = useIsMobile()
@@ -406,7 +408,8 @@ function ExperimentDetail() {
       <header className="border-b border-dash-border bg-dash-page/90 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-3 flex items-center gap-2 md:gap-4">
           <button
-            onClick={() => navigate('/')}
+            aria-label="Back"
+            onClick={() => (cameFromHere ? navigate(-1) : navigate('/?tab=runs'))}
             className="text-dash-text-muted hover:text-dash-heading transition p-1 rounded hover:bg-dash-card-hover"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -517,7 +520,7 @@ function ExperimentDetail() {
               label: 'Own score',
               value: summary?.avg_qa_score == null ? '—' : `${summary.avg_qa_score.toFixed(1)}/10`,
               title: summary?.avg_qa_score == null ? 'This run did not rate its own answers.' : 'The average score the model gave its own answers, from 0 to 10.',
-              color: 'hsl(var(--dash-accent))',
+              color: 'hsl(var(--dash-heading))',
             },
             {
               label: 'Avg Latency',
@@ -526,7 +529,7 @@ function ExperimentDetail() {
               value: summary?.avg_latency_ms == null
                 ? '—'
                 : `${(summary.avg_latency_ms / 1000).toFixed(1)}s`,
-              color: 'hsl(var(--dash-accent))',
+              color: 'hsl(var(--dash-heading))',
             },
             {
               label: 'Exec Mode',
@@ -931,7 +934,7 @@ function ExperimentDetail() {
                     <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                     <XAxis dataKey="policy" tick={{ ...tickStyle, fontSize: 12 }} />
                     <YAxis tick={tickStyle} allowDecimals={false} />
-                    <Tooltip contentStyle={chartTooltipStyle} />
+                    <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: 'hsl(var(--dash-text))' }} cursor={{ fill: 'hsl(var(--dash-card-hover))' }} />
                     <Bar dataKey="count" name="needs_files">
                       {Object.entries(summary.policy_counts).map(([policy], i) => (
                         <Cell
@@ -1016,7 +1019,7 @@ function ExperimentDetail() {
                               <Cell key={i} fill={CONFIDENCE_COLORS[entry.name] ?? 'hsl(var(--dash-text-muted))'} />
                             ))}
                           </Pie>
-                          <Tooltip contentStyle={chartTooltipStyle} />
+                          <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: 'hsl(var(--dash-text))' }} cursor={{ fill: 'hsl(var(--dash-card-hover))' }} />
                           <Legend
                             verticalAlign="bottom"
                             iconSize={8}
@@ -1065,8 +1068,8 @@ function ExperimentDetail() {
               <BarChart data={sectorChartData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 150, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                 <XAxis type="number" tick={tickStyle} />
-                <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 100 : 140} />
-                <Tooltip contentStyle={chartTooltipStyle} />
+                <YAxis dataKey="name" type="category" tick={tickStyle} tickFormatter={isMobile ? shortSector : undefined} width={isMobile ? 104 : 150} />
+                <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: 'hsl(var(--dash-text))' }} cursor={{ fill: 'hsl(var(--dash-card-hover))' }} />
                 <Bar dataKey="success_rate" fill="hsl(var(--dash-good))" />
               </BarChart>
             </ResponsiveContainer>
@@ -1079,10 +1082,10 @@ function ExperimentDetail() {
             <ResponsiveContainer width="100%" height={250}>
               <RadarChart data={sectorChartData} margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
                 <PolarGrid stroke={'hsl(var(--dash-border-subtle))'} />
-                <PolarAngleAxis dataKey="name" tick={{ fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }} />
+                <PolarAngleAxis dataKey="name" tick={tickStyle} tickFormatter={shortSector} />
                 <PolarRadiusAxis tick={tickStyle} />
                 <Radar dataKey="qa_score" stroke="hsl(var(--dash-warn))" fill="hsl(var(--dash-warn))" fillOpacity={0.3} />
-                <Tooltip contentStyle={chartTooltipStyle} />
+                <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: 'hsl(var(--dash-text))' }} cursor={{ fill: 'hsl(var(--dash-card-hover))' }} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
@@ -1181,13 +1184,10 @@ function ExperimentDetail() {
           <button
             onClick={() => setShowPromptArch(!showPromptArch)}
             className="w-full flex items-center gap-3 px-5 py-4 text-sm font-bold rounded-xl border transition-all duration-200 mb-4 cursor-pointer group
-              bg-gradient-to-r to-transparent
-              border-dash-accent hover:border-dash-accent
-              text-dash-accent hover:text-dash-accent
-              dark:shadow-[0_0_15px_rgba(59,130,246,0.08)] dark:hover:shadow-[0_0_20px_rgba(59,130,246,0.15)]
+              bg-dash-card hover:bg-dash-card-hover border-dash-accent text-dash-accent
               shadow-sm hover:shadow-md"
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-dash-accent group-hover:bg-dash-accent transition">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-dash-accent/10 group-hover:bg-dash-accent/20 transition">
               <Code2 className="w-4 h-4" />
             </div>
             <div className="flex-1 text-left">
@@ -1294,7 +1294,7 @@ function ExperimentDetail() {
           */}
           {failureBreakdown && failureBreakdown.failed > 0 && (
             <div
-              className="mt-3 pt-2.5 border-t border-dash-border-subtle flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+              className="mt-3 px-4 pt-2.5 border-t border-dash-border-subtle flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
               data-testid="failure-breakdown"
             >
               <span className="text-dash-text-muted">
@@ -1402,7 +1402,7 @@ function ExperimentDetail() {
                       )}
                     </td>
                     <td className="px-3 py-2 font-mono text-dash-text-secondary text-xs">
-                      {task.task_id}
+                      <span className="inline-block max-w-[10ch] truncate align-bottom" title={task.task_id}>{task.task_id}</span>
                       <AnswerKeyMark experimentId={meta?.experiment_id} taskId={task.task_id} />
                     </td>
                     {composed && (
@@ -1550,7 +1550,7 @@ function ComposedEntryPanel({
         <ComposedReading
           meta={meta}
           className="text-dash-text"
-          linkClassName="text-dash-good hover:text-dash-good underline"
+          linkClassName="text-dash-accent underline hover:text-dash-heading"
         />
         <div className="overflow-x-auto">
           <table className="w-full text-xs whitespace-nowrap" data-testid="composition-parts">
@@ -1582,7 +1582,7 @@ function ComposedEntryPanel({
                       href={`${HF_BASE}/${p.experiment_id}/tree/${p.revision}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-dash-good hover:text-dash-good"
+                      className="text-dash-accent hover:text-dash-heading"
                       title={`${p.repo_id} @ ${p.revision}`}
                     >
                       {p.revision.slice(0, 8)}
@@ -1592,7 +1592,7 @@ function ComposedEntryPanel({
                     <Link
                       to={`/grades/${p.grade_id}`}
                       data-testid="composition-grade-link"
-                      className="text-dash-good hover:text-dash-good"
+                      className="text-dash-accent hover:text-dash-heading"
                     >
                       Grade card
                     </Link>
@@ -1671,7 +1671,7 @@ function ComposedEntryPanel({
               href={readout}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-dash-good hover:text-dash-good underline"
+              className="text-dash-accent underline hover:text-dash-heading"
             >
               readout
             </a>
@@ -1717,7 +1717,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
     <div className="space-y-1.5" data-testid="composition-comparison">
       <p className="text-dash-text">
         Beside{' '}
-        <Link to={`/experiments/${view.otherShortId}`} className="text-dash-good hover:text-dash-good underline">
+        <Link to={`/experiments/${view.otherShortId}`} className="text-dash-accent underline hover:text-dash-heading">
           {view.otherShortId}
         </Link>
         , {view.otherModel} on the same tasks. Each entry's retry is counted, and differences are taken before rounding.
@@ -1755,7 +1755,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
           href={view.ruleHref}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-dash-good hover:text-dash-good underline"
+          className="text-dash-accent underline hover:text-dash-heading"
         >
           How it is computed
         </a>
@@ -1766,7 +1766,7 @@ function ComposedComparisonTable({ meta }: { meta: ReportMeta }) {
               href={view.recordHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-dash-good hover:text-dash-good underline"
+              className="text-dash-accent underline hover:text-dash-heading"
             >
               What was not the same between the two
             </a>
@@ -2338,13 +2338,13 @@ function TaskDetailModal({
           <div className="grid grid-cols-2 gap-3">
             {/* Self-QA */}
             <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center">
-              <div className="text-xs text-dash-text-muted uppercase mb-1">Own score (Self-QA)</div>
+              <div className="mb-1 min-h-8 text-xs uppercase text-dash-text-muted sm:min-h-0">Own score (Self-QA)</div>
               <div className="text-2xl font-bold font-mono" style={{ color: qaColor(task.qa_score) }}>
                 {task.qa_score != null ? `${task.qa_score}/10` : '—'}
               </div>
             </div>
             <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center" data-testid="external-grade">
-              <div className="text-xs text-dash-text-muted uppercase mb-1">{unseen ? 'Score' : "Judge's score"}</div>
+              <div className="mb-1 min-h-8 text-xs uppercase text-dash-text-muted sm:min-h-0">{unseen ? 'Score' : "Judge's score"}</div>
               {gradeText ? (
                 <>
                   <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
@@ -2386,7 +2386,7 @@ function TaskDetailModal({
           {task.deliverable_summary && (
             <div>
               <div className="text-xs text-dash-text-muted uppercase mb-1">Deliverable Summary</div>
-              <p className="text-xs text-dash-text-secondary">{task.deliverable_summary}</p>
+              <p className="text-xs text-dash-text-secondary [overflow-wrap:anywhere]">{task.deliverable_summary}</p>
             </div>
           )}
 
@@ -2481,7 +2481,7 @@ function TaskDetailModal({
                       href={hfUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between text-xs text-dash-good hover:text-dash-good bg-dash-card-hover rounded px-2 py-1.5 transition"
+                      className="flex items-center justify-between text-xs text-dash-accent hover:text-dash-heading bg-dash-card-hover rounded px-2 py-1.5 transition"
                     >
                       <span className="truncate">{filename}</span>
                       <span className="text-xs ml-2 shrink-0">↓ Open</span>

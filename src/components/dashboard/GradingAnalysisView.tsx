@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -35,10 +35,10 @@ import {
 
 /* ─── palette ─── */
 const SCORE_COLORS = {
-  perfect: 'hsl(var(--dash-good))',
-  partial: 'hsl(var(--dash-warn))',
-  zero: 'hsl(var(--dash-bad))',
-  error: 'hsl(var(--dash-text-muted))',
+  perfect: 'var(--score-5)',
+  partial: 'var(--score-3)',
+  zero: 'var(--chart-error)',
+  error: 'hsl(var(--dash-border-active))',
   inconsistent: 'hsl(var(--dash-accent))',
 }
 
@@ -79,6 +79,8 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       border: '1px solid hsl(var(--dash-border))',
       borderRadius: 8, fontSize: 12, color: 'hsl(var(--dash-text))',
     },
+    itemStyle: { color: 'hsl(var(--dash-text))' },
+    cursor: { fill: 'hsl(var(--dash-card-hover))' },
   }
   const gridStroke = 'hsl(var(--dash-border-subtle))'
   const tickStyle = { fill: 'hsl(var(--dash-text-muted))', fontSize: 12 }
@@ -232,7 +234,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
             <BarChart data={distributionData} layout="vertical" margin={{ top: 5, right: isMobile ? 10 : 30, left: isMobile ? 5 : 140, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
               <XAxis type="number" tick={tickStyle} allowDecimals={false} />
-              <YAxis dataKey="name" type="category" tick={{ ...tickStyle, fontSize: isMobile ? 9 : 11 }} width={isMobile ? 80 : 130} />
+              <YAxis dataKey="name" type="category" tick={tickStyle} tickFormatter={isMobile ? (name: string) => /^exp\d+/.exec(name)?.[0] ?? name.split(' · ')[0] : undefined} width={isMobile ? 86 : 130} />
               <Tooltip {...chartTooltip} />
               <Bar dataKey="perfect" stackId="a" fill={SCORE_COLORS.perfect} name={NEAR_PERFECT_LABEL} />
               <Bar dataKey="partial" stackId="a" fill={SCORE_COLORS.partial} name="Partial" />
@@ -255,7 +257,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
                 innerRadius={55} outerRadius={90}
                 paddingAngle={3}
                 dataKey="value"
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                label={isMobile ? false : ({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                 labelLine={false}
               >
                 {aggregatePie.map((d, i) => (
@@ -265,6 +267,10 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
               <Tooltip {...chartTooltip} />
             </PieChart>
           </ResponsiveContainer>
+          {/* A phone has no room for the words around the ring. */}
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dash-text-secondary md:hidden">
+            {aggregatePie.map((part) => <li key={part.name} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: part.color }} />{part.name}: {part.value}</li>)}
+          </ul>
         </div>
 
         {/* ─── 3. Grader Disagreement (multi-judge only; hidden when all zero) ─── */}
@@ -421,9 +427,12 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
         {/* header */}
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
-              <h4 className="min-w-0 break-all text-sm font-semibold text-dash-text">{grade.label}</h4>
+            <div className="mb-1 flex min-w-0 items-baseline gap-2">
+              <div className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              {/* A long name breaks behind an underscore, not inside a word. */}
+              <h4 className="min-w-0 text-sm font-semibold text-dash-text [overflow-wrap:anywhere]">{grade.label.split(/(?<=_)/).map((part, at) => <Fragment key={at}>{at > 0 && <wbr />}{part}</Fragment>)}</h4>
+            </div>
+            <div className="mb-1 flex flex-wrap items-center gap-2">
               {isOfficial && (
                 <span
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-good/10 border border-dash-good/30 text-xs font-bold uppercase tracking-wider text-dash-good"
@@ -450,20 +459,20 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
             </div>
             <div className="text-xs text-dash-text-faint space-y-0.5">
               <div className="flex items-center gap-1">
-                <span className="uppercase tracking-wider opacity-70">Inference</span>
+                <span className="uppercase tracking-wider">Inference</span>
                 {grade.inference_model
                   ? <span className="font-mono text-dash-text">{grade.inference_model}</span>
                   : <span className="italic">unknown</span>}
               </div>
               <div className="flex items-center gap-1">
-                <span className="uppercase tracking-wider opacity-70">Judge</span>
+                <span className="uppercase tracking-wider">Judge</span>
                 {grade.judge_model
                   ? <span className="font-mono text-dash-accent">{grade.judge_model}</span>
                   : <span className="italic">—</span>}
               </div>
               {grade.composite && (
                 <div className="flex flex-wrap items-center gap-1" data-testid="grade-card-parts">
-                  <span className="uppercase tracking-wider opacity-70">Composition</span>
+                  <span className="uppercase tracking-wider">Composition</span>
                   {grade.composite.parts.map((p, i) => (
                     <span key={p.grade_id} className="inline-flex items-center gap-1">
                       {i > 0 && <span aria-hidden>·</span>}
@@ -559,21 +568,21 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
           <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-dash-card-hover">
             {s.perfect_score > 0 && (
               <motion.div initial={{ width: 0 }} animate={{ width: `${(s.perfect_score / s.total_tasks) * 100}%` }}
-                transition={{ duration: 0.8 }} className="h-full bg-dash-good" />
+                transition={{ duration: 0.8 }} className="h-full" style={{ backgroundColor: SCORE_COLORS.perfect }} />
             )}
             {s.partial_score > 0 && (
               <motion.div initial={{ width: 0 }} animate={{ width: `${(s.partial_score / s.total_tasks) * 100}%` }}
-                transition={{ duration: 0.8, delay: 0.1 }} className="h-full bg-dash-warn" />
+                transition={{ duration: 0.8, delay: 0.1 }} className="h-full" style={{ backgroundColor: SCORE_COLORS.partial }} />
             )}
             {s.zero_score > 0 && (
               <motion.div initial={{ width: 0 }} animate={{ width: `${(s.zero_score / s.total_tasks) * 100}%` }}
-                transition={{ duration: 0.8, delay: 0.2 }} className="h-full bg-dash-bad" />
+                transition={{ duration: 0.8, delay: 0.2 }} className="h-full" style={{ backgroundColor: SCORE_COLORS.zero }} />
             )}
           </div>
           <div className="flex justify-between text-xs text-dash-text-faint mt-1">
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm bg-dash-good inline-block" /> {NEAR_PERFECT_SHORT} {s.perfect_score} <InfoTooltip content={tooltipTexts.grading.perfect} position="bottom" /></span>
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm bg-dash-warn inline-block" /> Partial {s.partial_score} <InfoTooltip content={tooltipTexts.grading.partial} position="bottom" /></span>
-            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm bg-dash-bad inline-block" /> {NEAR_ZERO_SHORT} {s.zero_score} <InfoTooltip content={tooltipTexts.grading.zero} position="bottom" /></span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm inline-block" style={{ backgroundColor: SCORE_COLORS.perfect }} /> {NEAR_PERFECT_SHORT} {s.perfect_score} <InfoTooltip content={tooltipTexts.grading.perfect} position="bottom" /></span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm inline-block" style={{ backgroundColor: SCORE_COLORS.partial }} /> Partial {s.partial_score} <InfoTooltip content={tooltipTexts.grading.partial} position="bottom" /></span>
+            <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-sm inline-block" style={{ backgroundColor: SCORE_COLORS.zero }} /> {NEAR_ZERO_SHORT} {s.zero_score} <InfoTooltip content={tooltipTexts.grading.zero} position="bottom" /></span>
           </div>
         </div>
 

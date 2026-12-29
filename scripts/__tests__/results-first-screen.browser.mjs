@@ -54,22 +54,27 @@ async function main() {
     const dots = page.getByRole('region', { name: 'The same task, two models' }).locator('[data-dot]')
     assert.equal(await dots.count(), file.pair.tasks)
     assert.equal(await dots.evaluateAll((nodes) => nodes.filter((node) => node.dataset.dot === 'marked').length), file.pair.marked.length)
+    // The colours in the key are the dots that are drawn.
+    const key = await page.getByRole('region', { name: 'The same task, two models' }).locator('li').allInnerTexts()
+    const drawn = await dots.evaluateAll((nodes) => ['other', 'one', 'same'].map((who) => nodes.filter((node) => node.dataset.dot === who).length))
+    assert.deepEqual(key.map((words) => Number(words.match(/: (\d+)$/)?.[1])), drawn)
     assert.deepEqual(await page.locator('[data-bar]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.bar))), file.pair.spread.map(({ tasks }) => tasks))
     assert.equal(await page.locator('[data-lost]').count(), file.runs.reduce((sum, run) => sum + run.zero + run.none, 0))
 
     // 2. It says what a reader has to know before comparing.
     const words = await page.locator('main').innerText()
-    for (const said of [/This is not a ranking\./, /the files of its own model too/, /so do not compare them/, /Each model solved each task only once/]) assert.match(words, said)
+    for (const said of [/This is not a ranking\./, /marked its own work too/, /so do not compare them/, /this decides nothing/, /our grader looked for the wrong type/]) assert.match(words, said)
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/)
     await page.getByText('What differs').click()
     const differs = await page.locator('main').innerText()
     assert.match(differs, /By our own mistake it lay where/)
     assert.match(differs, /Our grader also changed between the runs/)
+    for (const run of file.runs) assert.ok(differs.includes(run.again ? `${run.again} tasks, ${run.why}` : 'None'), `${run.run}: tried again`)
 
     // 3. The numbers of every drawing are one click away, and the keyboard reads a drawing too.
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     assert.equal(await page.getByRole('region', { name: /^The numbers:/ }).count(), 6)
-    const drawing = page.getByRole('region', { name: 'Is the gap between the two newest models real?' }).locator('[data-plot]')
+    const drawing = page.getByRole('region', { name: 'How far apart are the two newest models?' }).locator('[data-plot]')
     await drawing.focus()
     await page.keyboard.press('ArrowRight')
     await drawing.getByRole('status').filter({ hasText: /^\d+ tasks?\. .+ points higher$/ }).waitFor({ state: 'attached' })

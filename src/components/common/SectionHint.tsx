@@ -38,7 +38,7 @@ export default function SectionHint({ tabId, children, totalTasks }: SectionHint
           transition={{ duration: 0.25 }}
           className="overflow-hidden"
         >
-          <div className="rounded-lg bg-dash-warn/[0.06] border border-dash-warn/30 border-l-2 border-l-amber-500/40 px-4 py-3 flex items-start gap-3">
+          <div className="rounded-lg bg-dash-warn/[0.06] border border-dash-warn/30 border-l-2 border-l-dash-warn px-4 py-3 flex items-start gap-3">
             <Lightbulb className="w-3.5 h-3.5 text-dash-warn flex-shrink-0 mt-0.5" />
             <p className="text-xs text-dash-text-secondary leading-relaxed flex-1">
               {resolvedChildren}

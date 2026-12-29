@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useResults } from '../../hooks/useResults'
 import { answerKeyNote } from '../../lib/scoreBasis.js'
 import GapBars from './GapBars'
@@ -13,6 +14,8 @@ const TOOLS: Record<string, string> = {
   subprocess: 'Our own runner: the model writes a program, and we run it',
   codex_foundry: 'The Codex command-line tool: the model works with commands',
 }
+
+const COLUMNS = ['Finished in', 'Worked with', 'Told to think', 'Tried again', 'Answer key']
 
 /** The first screen: how every model that did all 220 tasks was judged. */
 export default function ResultsView() {
@@ -31,12 +34,12 @@ export default function ResultsView() {
           <Differences results={results} />
           <div className="grid gap-5 lg:grid-cols-2">
             <SectorMap results={results} />
-            <TwoModels results={results} />
+            <NoScore results={results} />
           </div>
           <TaskSquares results={results} />
           <div className="grid gap-5 lg:grid-cols-2">
+            <TwoModels results={results} />
             <GapBars results={results} />
-            <NoScore results={results} />
           </div>
         </>
       )}
@@ -45,13 +48,13 @@ export default function ResultsView() {
 }
 
 function Lead({ results }: { results: Results | null }) {
-  if (!results) return <p className="mt-3 text-base text-dash-text-secondary">Every full run on the 220 tasks of the GDPval benchmark, judged by an AI.</p>
+  if (!results) return <p className="mt-3 text-base text-dash-text-secondary">The full runs on the 220 tasks of the GDPval benchmark that an AI judge has scored.</p>
   const { runs, tasks } = results
   const judge = runs[0].judge
   const own = runs.filter((run) => run.model === run.judge)
   return (
     <p className="mt-3 text-base text-dash-text-secondary">
-      {inWords(runs.length)} models worked on the same {tasks.length} tasks from {JOBS} jobs. An AI judge, {judge}, scored their files against a checklist{own.length > 0 && ', the files of its own model too'}. The runs stand in order of their dates. <strong className="font-semibold text-dash-heading">This is not a ranking.</strong>
+      {inWords(runs.length)} AI models did the same {tasks.length} tasks from {JOBS} jobs, a set that OpenAI published as GDPval. An AI judge scored their files against a checklist, where 100 is full marks. {own.length > 0 ? `The judge, ${judge}, is one of the ${inWords(runs.length).toLowerCase()} and marked its own work too.` : `The judge is ${judge}.`} The models stand in the order of their dates. <strong className="font-semibold text-dash-heading">This is not a ranking.</strong>
     </p>
   )
 }
@@ -60,20 +63,24 @@ function Lead({ results }: { results: Results | null }) {
 function Differences({ results: { runs, shared } }: { results: Results }) {
   return (
     <details className="group rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm md:px-6">
-      <summary className="cursor-pointer rounded-sm text-dash-text"><span className="font-semibold text-dash-heading">Before you compare two averages:</span> each stands for other tasks, and the runs differ in more than the model. <span className="text-dash-accent underline underline-offset-4">What differs</span></summary>
+      <summary className="cursor-pointer rounded-sm text-dash-text"><span className="font-semibold text-dash-heading">Before you compare two averages:</span> each covers a different set of tasks, and the runs differ in more than the model. <span className="text-dash-accent underline underline-offset-4">What differs</span></summary>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-left align-top">
-          <thead><tr className="text-[13px] text-dash-text-secondary">{['Model', 'Solved until', 'Worked with', 'Solved a second time', 'Answer key'].map((name) => <th key={name} scope="col" className="border-b border-dash-border py-1.5 pr-4 font-semibold">{name}</th>)}</tr></thead>
-          <tbody className="align-top text-dash-text">
+        <table className="block w-full border-collapse text-left align-top sm:table sm:min-w-[820px]">
+          <thead className="hidden sm:table-header-group"><tr className="text-[13px] text-dash-text-secondary">{['Model', ...COLUMNS].map((name) => <th key={name} scope="col" className="whitespace-nowrap border-b border-dash-border py-1.5 pr-4 font-semibold">{name}</th>)}</tr></thead>
+          <tbody className="block align-top text-dash-text sm:table-row-group">
             {runs.map((run) => {
               const note = answerKeyNote(run.grade.split('__')[0])
+              const cells: ReactNode[] = [
+                monthOf(run.date),
+                TOOLS[run.mode] ?? run.mode,
+                run.thinking === null ? 'The default, we set nothing' : run.thinking === 'max' ? 'As much as it can (max)' : run.thinking,
+                run.again ? `${plural(run.again, 'task')}, ${run.why}` : 'None',
+                !note ? 'Not searched. Its programs could have opened the checklists too' : <>{run.marked.length ? `${plural(run.marked.length, 'answer')} ${run.marked.length === 1 ? 'holds' : 'hold'} some of it` : 'Found in none of the answers searched'}. <a className="text-dash-accent underline underline-offset-4" href={note.link.href} target="_blank" rel="noopener noreferrer">{note.link.label}</a></>,
+              ]
               return (
-                <tr key={run.run} className="border-b border-dash-border-subtle last:border-0">
-                  <th scope="row" className="py-2 pr-4 font-semibold text-dash-heading">{run.model}</th>
-                  <td className="py-2 pr-4">{monthOf(run.date)}</td>
-                  <td className="py-2 pr-4">{TOOLS[run.mode] ?? run.mode}</td>
-                  <td className="py-2 pr-4">{run.again ? `${plural(run.again, 'task')}, after a fault of the service` : 'None'}</td>
-                  <td className="py-2 pr-4">{!note ? 'These answers were not searched for it' : <>{run.marked.length ? `${plural(run.marked.length, 'answer')} ${run.marked.length === 1 ? 'holds' : 'hold'} some of it` : 'Found in none of the answers searched'}. <a className="text-dash-accent underline underline-offset-4" href={note.link.href} target="_blank" rel="noopener noreferrer">{note.link.label}</a></>}</td>
+                <tr key={run.run} className="block border-b border-dash-border-subtle py-2.5 last:border-0 sm:table-row sm:py-0">
+                  <th scope="row" className="block whitespace-nowrap font-semibold text-dash-heading sm:table-cell sm:py-2 sm:pr-4">{run.model}</th>
+                  {cells.map((cell, index) => <td key={COLUMNS[index]} className="block sm:table-cell sm:py-2 sm:pr-4"><span className="text-dash-text-muted sm:hidden">{COLUMNS[index]}: </span>{cell}</td>)}
                 </tr>
               )
             })}
