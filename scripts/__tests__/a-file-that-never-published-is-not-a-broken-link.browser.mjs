@@ -418,18 +418,20 @@ async function composedEntry(browser, base) {
     for (const [, why, tasks, squares] of causes) assert.equal(squares, tasks, `${why}: a square for each task`)
 
     // 3b. C9: a grade page reads its item rows from its own file. The index
-    //     row (as lightCard serves it) has none, so "across ~N lines" can only
-    //     come from generated/grades/<id>.json.
+    //     row (as lightCard serves it) has none. The page counts the lines
+    //     that the judge marked in those rows, and the published count in the
+    //     index is another one, so the number can only come from
+    //     generated/grades/<id>.json.
     grades.list = [composite, ...exp036Cards]
-    const itemsOf = (record) => record.tasks_v1.reduce((n, t) => n + (Array.isArray(t.items) ? t.items.length : 0), 0)
     const exp036Full = await readGenerated('grades', `${exp036Cards[0].id}.json`)
     assert.equal('tasks_v1' in exp036Cards[0], false)
-    const expectedItems = itemsOf(exp036Full)
-    assert.ok(expectedItems > 0, 'the exp036 grade file has no item rows')
+    const marked = exp036Full.tasks_v1.filter((task) => !task.error && task.reached_judge !== false)
+      .flatMap((task) => task.items).filter((item) => !item.score_excluded && item.verdict !== 'judge_error').length
+    assert.ok(marked > 0 && marked !== exp036Full.summary_v1.wow.item_counts.rubric_items, `${marked} lines say nothing about the file`)
     await page.goto(`${base}/grades/${exp036Cards[0].id}`)
     await page.locator('[data-testid="grade-score"]').waitFor()
     await openFolds(page)
-    await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} lines`).first().waitFor()
+    await page.getByText(`The share of the ${marked.toLocaleString('en-US')} lines that the judge marked.`).first().waitFor()
     await assertNoHangul(page, '/grades/<exp036>')
     // Only the index says a grade exists: an id it does not list is not found,
     // even before any grade file is asked for.
