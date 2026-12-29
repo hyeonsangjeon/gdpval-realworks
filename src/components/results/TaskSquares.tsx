@@ -26,7 +26,7 @@ export default function TaskSquares({ results }: { results: Results }) {
 function Grid({ run, index, sectors, tasks }: { run: Run; index: number; sectors: string[]; tasks: Results['tasks'] }) {
   const layout = useCallback((width: number): Drawing => {
     const rows = sectors.map((sector) => tasks.filter((task) => task.sector === sector).sort((a, b) => rank(b, index) - rank(a, index)))
-    const step = Math.min(18, width / Math.max(...rows.map((row) => row.length)))
+    const step = width / Math.max(...rows.map((row) => row.length))
     const size = step - Math.max(1.2, step * 0.14)
     const marks = rows.flatMap((row, line) => row.map((task, at) => {
       const [score, state] = [task.scores[index], task.states[index]]

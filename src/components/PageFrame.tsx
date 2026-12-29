@@ -50,7 +50,7 @@ export default function PageFrame({ tab, generated, children }: { tab?: TabKey; 
     <div className="flex min-h-screen flex-col bg-dash-page">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
       <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-3 px-4 md:gap-x-7 md:flex-nowrap md:px-6">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-1 px-4 md:gap-x-7 md:flex-nowrap md:px-6">
           <Site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
           <nav aria-label="Pages" className="scrollbar-hide order-last -mx-4 flex w-[calc(100%+2rem)] gap-x-5 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:gap-x-6 md:px-0">
             {TABS.map(({ id, label }) => <TabLink key={id} to={address(id)} current={id === tab}>{label}</TabLink>)}

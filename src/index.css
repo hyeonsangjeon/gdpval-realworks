@@ -244,8 +244,11 @@
     @apply border-border;
   }
 
-  html {
-    scroll-behavior: smooth;
+  /* Not for a reader who asked their device for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
