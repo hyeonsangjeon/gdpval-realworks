@@ -15,6 +15,40 @@ const full = open.filter(({ tasks }) => tasks === file.all)
 const judged = open.filter(({ score }) => score !== null)
 const ids = (runs) => runs.map(({ run }) => run)
 
+// What a reader should see, worked out from the file here and not with the code of the page.
+const day = (date, year = true) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).replace('Sept', 'Sep')
+const daysOf = ({ from, date }) => (from === date ? day(date) : `${from.slice(0, 7) === date.slice(0, 7) ? Number(from.slice(8)) : day(from, false)} to ${day(date)}`)
+const timeOf = ({ seconds }) => { if (seconds === null) return '–'; if (seconds < 60) return `${seconds} s`; const minutes = Math.round(seconds / 60); return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min` }
+const failed = ({ tasks, finished, again }) => tasks - finished + again[2]
+const near = (one, other, within) => Math.abs(one - other) <= within
+
+/** Where a chart by date draws a value and a day: read from the lines of its scale and from the marks of its months. */
+const readChart = (svg) => {
+  const lines = [...svg.querySelectorAll('[data-tick]')].map((line) => ({ tick: Number(line.dataset.tick), y: Number(line.getAttribute('y1')) }))
+  const frames = [...svg.querySelectorAll('[data-frame]')].map((one) => { const [left, width] = ['x', 'width'].map((name) => Number(one.getAttribute(name))); return { left, right: left + width } })
+  const months = [...svg.querySelectorAll('[data-month]')].map((line) => ({ day: Date.parse(line.dataset.month) / 86_400_000, x: Number(line.getAttribute('x1')) }))
+  const dots = [...svg.querySelectorAll('circle[data-dot]')].map((dot) => ({ run: dot.dataset.of, x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')), r: Number(dot.getAttribute('r')) }))
+  return { lines, frames, months, dots }
+}
+/** Every dot stands at its value, near its day, inside a frame, and never left of an earlier run. */
+function checkChart({ lines, frames, months, dots }, runs, value, name) {
+  assert.deepEqual(dots.map(({ run }) => run), ids(runs), `${name}: one dot for each run, the first one first`)
+  const [low, high] = [lines[0], lines.reduce((top, line) => (line.tick > top.tick ? line : top))]
+  assert.ok(high.y < low.y, `${name}: more stands higher`)
+  dots.forEach((dot, at) => {
+    const run = runs[at]
+    const y = low.y + ((value(run) - low.tick) / (high.tick - low.tick)) * (high.y - low.y)
+    assert.ok(near(dot.y, y, 1), `${name}, ${run.run}: drawn at ${dot.y}, its value stands at ${y}`)
+    const frame = frames.find(({ left, right }) => dot.x >= left && dot.x <= right)
+    assert.ok(frame && dot.x - dot.r >= frame.left - 0.1 && dot.x + dot.r <= frame.right + 0.1, `${name}, ${run.run}: its dot crosses the frame`)
+    if (at) assert.ok(dot.x >= dots[at - 1].x - 0.01, `${name}: ${run.run} stands left of the earlier ${runs[at - 1].run}`)
+    // The scale of the days, from two months of the same frame.
+    const [one, other] = months.filter(({ x }) => x >= frame.left && x <= frame.right)
+    const shown = one.day + ((dot.x - one.x) / (other.x - one.x)) * (other.day - one.day)
+    assert.ok(near(shown, Date.parse(run.date) / 86_400_000, 10), `${name}, ${run.run}: drawn ${(shown - Date.parse(run.date) / 86_400_000).toFixed(1)} days beside its day`)
+  })
+}
+
 async function main() {
   const browser = await chromium.launch({ headless: true })
   const server = await preview({ root: ROOT, preview: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' })
@@ -41,13 +75,23 @@ async function main() {
     const page = await visit('/?tab=runs')
     assert.deepEqual(await listed(page), [...ids(full), ...ids(open.filter((run) => !full.includes(run)))])
     assert.deepEqual(await page.getByTestId('full-runs').locator('[data-run]').evaluateAll((rows) => rows.map((row) => row.dataset.run)), ids(full))
+    const rows = Object.fromEntries(await page.locator('[data-run]').evaluateAll((some) => some.map((row) => [row.dataset.run, {
+      said: row.innerText.replace(/\s+/g, ' '),
+      cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.innerText.replace(/\s+/g, ' ').trim()),
+      bars: [...row.querySelectorAll('[data-bar]')].map((bar) => bar.firstElementChild.getBoundingClientRect().width / bar.getBoundingClientRect().width),
+    }])))
     for (const run of open) {
-      const said = (await page.locator(`[data-run="${run.run}"]`).innerText()).replace(/\s+/g, ' ')
+      const { said, cells, bars } = rows[run.run]
+      assert.equal(cells[0], `${daysOf(run)}${run.dayOfJudging ? ', day of the judging' : ''}`, `${run.run}: its days`)
+      assert.equal(cells[1], String(run.tasks), `${run.run}: its tasks`)
+      assert.ok(cells.at(-1).startsWith(timeOf(run)), `${run.run}: its time is ${timeOf(run)}, and the row says ${cells.at(-1)}`)
+      const lengths = [run.finished / run.tasks, ...(run.score === null ? [] : [run.score / 100])]
+      assert.ok(bars.length === lengths.length && bars.every((bar, at) => near(bar, lengths[at], 0.02)), `${run.run}: bars of ${bars}, and its numbers are ${lengths}`)
       const parts = [run.model, run.run, run.different, `${run.finished} of ${run.tasks}`]
-      if (run.score !== null) parts.push(`${run.score.toFixed(1)} over ${run.counted === run.tasks ? 'all ' : `${run.counted} of `}${run.tasks}`, ...(run.read < run.counted ? [`${run.counted - run.read} of them as 0`] : []), ...(run.judge === run.model ? ['judged by itself'] : []))
+      if (run.score !== null) parts.push(`${run.score.toFixed(1)} over ${run.counted === run.tasks ? 'all ' : `${run.counted} of `}${run.tasks}`, ...(run.read < run.counted ? [`${run.counted - run.read} of them counted as 0`] : []), ...(run.judge === run.model ? ['judged by itself'] : []))
       if (run.own !== null) parts.push(`${run.own.toFixed(1)} of 10`)
       if (run.runs) parts.push(`${run.runs} runs added up`)
-      if (run.again) parts.push(`${run.again[0]} tried ${run.again[1]} failed tasks again: ${run.again[2]} of ${run.again[1]} finished.`)
+      if (run.again) parts.push(`${run.again[0]} tried ${run.again[1]} of the ${failed(run)} failed tasks again: ${run.again[2]} finished.`)
       for (const part of parts) assert.ok(said.includes(part), `${run.run} does not say "${part}": ${said}`)
       assert.doesNotMatch(said, /NaN|null|undefined/)
     }
@@ -55,14 +99,20 @@ async function main() {
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u2014!]/)
     assert.match(words, /exp025 and exp026 also wanted it to pass the model's own check/)
 
-    // 2. The drawings have one dot for each run, and their numbers are one click away.
-    assert.equal(await card(page, 'How many tasks did each run finish?').locator('[data-dot]').count(), full.length)
+    // 2. The drawings have one dot for each run, at its value and its day, and their numbers are one click away.
+    const byDay = (runs) => [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.run.localeCompare(b.run))
     const scores = card(page, 'What did the judged runs score?')
+    checkChart(await card(page, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(full), ({ finished }) => finished, 'finished')
+    checkChart(await scores.locator('[data-plot] svg').evaluate(readChart), byDay(judged), ({ score }) => score, 'judged')
     assert.equal(await scores.locator('[data-dot="full"]').count(), judged.filter(({ tasks }) => tasks === file.all).length)
     assert.equal(await scores.locator('[data-dot="small"]').count(), judged.filter(({ tasks }) => tasks !== file.all).length)
     assert.match(await scores.innerText(), /This is not a ranking\./)
+    const [judge, ...others] = new Set(judged.map((run) => run.judge))
+    if (!others.length && judged.some(({ model }) => model === judge)) assert.ok((await scores.innerText()).includes(`The judge is ${judge}, which judged its own runs too.`))
     const swing = file.repeat.tasks.flatMap(({ scores: some }) => some).filter((score) => score !== null).length + file.repeat.runs.length
-    assert.equal(await card(page, 'How much can a test of five tasks swing?').locator('[data-dot]').count(), swing)
+    const same = page.getByRole('region', { name: /^How far apart are .+ runs over the same .+ tasks\?$/ })
+    assert.equal(await same.locator('[data-dot]').count(), swing)
+    assert.match(await same.innerText(), /Average of the run \(\d( or \d| to \d)? of \d tasks\)/, 'an average never stands without its base')
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     assert.equal(await page.getByRole('region', { name: 'The numbers: How many tasks did each run finish?' }).locator('tbody tr').count(), full.length)
     const drawing = scores.locator('[data-plot]')
@@ -101,7 +151,12 @@ async function main() {
     }
     await page.getByLabel('The score the model gave itself').check()
     assert.equal(await page.locator('[data-sectors]').count(), open.filter(({ own }) => own !== null).length)
-    await page.getByLabel('Search the runs').fill('no such words')
+    const search = page.getByLabel('Search the runs')
+    const example = /^Search, such as (\w+)$/.exec(await search.getAttribute('placeholder'))[1]
+    await search.fill(example)
+    await page.getByRole('status').filter({ hasText: /^[1-9]\d* of \d+ runs shown/ }).waitFor()
+    assert.ok((await listed(page)).length > 0, `the example of the search field, "${example}", finds a run`)
+    await search.fill('no such words')
     await page.getByText('No run fits.').waitFor()
     await page.context().close()
 
@@ -134,6 +189,9 @@ async function main() {
       assert.equal(found.dark, theme === 'dark', at)
       assert.ok(found.sideways <= 0, `${at}: the page is ${found.sideways} pixels too wide`)
       for (const kind of ['small', 'out', 'over', 'faint']) assert.deepEqual(found[kind], [], `${at}: ${kind}`)
+      const bars = await sized.locator('[data-bar]').evaluateAll((some) => some.filter((bar) => bar.getBoundingClientRect().width >= 60).length)
+      assert.equal(bars, open.length + judged.length, `${at}: a bar for each finished part and each score`)
+      if (width >= 768) assert.ok(await sized.getByRole('navigation', { name: 'Pages' }).evaluate((row) => row.scrollWidth <= row.clientWidth), `${at}: a tab is cut off`)
       if (width < 1024) {
         await sized.getByLabel('Order').selectOption({ label: 'Judged: high first' })
         await sized.waitForURL((url) => url.searchParams.get('sort') === '-score')
@@ -141,7 +199,29 @@ async function main() {
       await sized.context().close()
     }))
 
-    // 8. Without its data the page says so.
+    // 8. A list with other runs than today's is drawn too: one between the busy weeks and May, one of next year, none of
+    // the four with the same set-up, no small test with a score, and one that was judged without any score.
+    const odd = structuredClone(file)
+    const pattern = odd.runs.find(({ run }) => run === 'exp020')
+    odd.runs = [
+      { ...pattern, run: 'exp902', from: '2027-02-03', date: '2027-02-03', seconds: null },
+      { ...pattern, run: 'exp901', from: '2026-04-20', date: '2026-04-20', dayOfJudging: true, grade: 'a-grade', judge: 'gpt-5.6-sol' },
+      ...odd.runs.filter(({ run, tasks }) => !['exp017', 'exp018', 'exp019', 'exp020'].includes(run) && tasks === odd.all),
+    ]
+    odd.repeat = null
+    const later = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const drawn = await later.newPage()
+    drawn.on('pageerror', (error) => errors.push(`another list: ${error}`))
+    await drawn.route('**/generated/runs.json', (route) => route.fulfill({ json: odd }))
+    await drawn.goto(`${base}/?tab=runs`)
+    await drawn.locator('[data-run="exp901"]').waitFor()
+    assert.deepEqual((await listed(drawn)).sort(), ids(odd.runs).sort())
+    checkChart(await card(drawn, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(odd.runs), ({ finished }) => finished, 'another list')
+    assert.match(await drawn.locator('[data-run="exp901"]').innerText(), /day of the judging/)
+    assert.doesNotMatch(await drawn.locator('main').innerText(), /NaN|null|undefined|Infinity/)
+    await later.close()
+
+    // 9. Without its data the page says so.
     const context = await browser.newContext()
     const lost = await context.newPage()
     await lost.route('**/generated/runs.json', (route) => route.fulfill({ status: 503, body: '' }))

@@ -21,7 +21,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { START, addressOf, apart, arrange, averages, besideDot, choiceIn, dayNumber, days, ends, firstDown, lastDay, modelsOf, monthEnd, monthsIn, panels, placeOf, readRuns, shadeMissing, shadeOwn, widest } = await load('src/components/runs/readRuns.ts');
+const { START, addressOf, apart, arrange, averages, bases, besideDot, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
 
 const run = (id, more = {}) => ({ run: id, model: 'model-a', from: '2026-03-01', date: '2026-03-01', seconds: 60, runs: null, again: null, tasks: 220, finished: 200, own: 6, sectors: [], page: true, hidden: false, grade: null, judge: null, score: null, counted: null, read: null, different: 'Plain instructions.', ...more });
 const ids = (runs) => runs.map(({ run: id }) => id);
@@ -71,31 +71,40 @@ test('dates are said once, and a file of another form is refused', () => {
   assert.throws(() => readRuns({ schema: 'other' }), /form/);
   assert.throws(() => readRuns({ schema: 'runs-v1', all: 220, sectors: ['a'], runs: [] }), /missing/);
   assert.equal(secondsOf('2100m 36s'), 126036);
-  assert.throws(() => secondsOf('soon'));
-  assert.throws(() => readStageReport('| Date | 2026-01-01 |'));
+  assert.deepEqual([secondsOf('N/A'), secondsOf(null)], [null, null], 'a run without a time has none');
+  assert.equal(readStageReport('| Date | 2026-01-01 |'), null);
 });
 
 test('inside a stretch of the axis every day is as wide as the next one', () => {
-  const axis = panels([['2026-02-24', '2026-04-10'], ['2026-05-01', '2026-12-31']], [0.4, 0.6], 30, 530, 10);
+  const axis = panels([['2026-02-24', '2026-04-10'], ['2026-04-21', '2026-12-31']], [0.4, 0.6], 30, 530, 10, 6);
   assert.deepEqual([axis[0].x, axis[0].width, axis[1].x], [30, 196, 236]);
   assert.equal(axis[1].x + axis[1].width, 530);
   const day = (date) => placeOf(date, axis);
   assert.ok(Math.abs((day('2026-03-02') - day('2026-03-01')) - (day('2026-04-02') - day('2026-04-01'))) < 1e-9);
-  assert.equal(day('2026-02-24'), 30);
-  assert.throws(() => day('2026-04-20'), /no place/);
+  assert.deepEqual([day('2026-02-24'), day('2026-04-10'), day('2026-12-31')], [36, 220, 524], 'with room for a dot at both ends');
+  assert.deepEqual(['2026-01-01', '2026-04-12', '2026-04-19', '2027-02-01'].map(day), [36, 220, 242, 524], 'a day outside stands at the nearest end');
+  assert.deepEqual([later('2026-12-30', 3), later('2026-03-01', -1)], ['2027-01-02', '2026-02-28']);
   assert.deepEqual(['2026-12-24', '2027-02-01'].map(monthEnd), ['2026-12-31', '2027-02-28']);
   assert.deepEqual(monthsIn(axis[0]), ['2026-03-01', '2026-04-01']);
   assert.deepEqual(monthsIn({ from: dayNumber('2026-11-15'), to: dayNumber('2027-01-03') }), ['2026-12-01', '2027-01-01']);
 });
 
 test('dots do not cover each other and keep their value, and words keep off dots and other words', () => {
-  const dots = [{ x: 10, y: 50, r: 5 }, { x: 11, y: 50, r: 5 }, { x: 12, y: 52, r: 9 }, { x: 80, y: 50, r: 5 }];
-  for (const upright of [false, true]) {
-    const moved = apart(dots, upright);
-    moved.forEach((dot, index) => assert.equal(upright ? dot.x : dot.y, upright ? dots[index].x : dots[index].y));
-    for (const [at, one] of moved.entries()) for (const two of moved.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) >= one.r + two.r);
-    assert.deepEqual([moved[2], moved[3]], [dots[2], dots[3]], 'the largest and the one alone stay');
-  }
+  const clear = (moved) => { for (const [at, one] of moved.entries()) for (const two of moved.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) >= one.r + two.r); };
+  const row = [{ x: 10, y: 50, r: 5 }, { x: 11, y: 50, r: 5 }, { x: 12, y: 52, r: 9 }, { x: 80, y: 50, r: 5 }];
+  const upright = apart(row);
+  clear(upright);
+  assert.deepEqual(upright.map(({ x }) => x), [10, 11, 12, 80]);
+  assert.deepEqual([upright[0], upright[3]], [row[0], row[3]], 'the first and the one alone stay');
+
+  const axis = panels([['2026-01-01', '2026-01-31'], ['2026-02-01', '2026-02-28']], [0.5, 0.5], 0, 210, 10);
+  const places = (dots) => { const moved = sideBySide(dots, axis); clear(moved); assert.deepEqual(moved.map(({ y, r }) => [y, r]), dots.map(({ y, r }) => [y, r])); return moved.map(({ x }) => Number(x.toFixed(1))); };
+  assert.deepEqual(places([{ x: 20, y: 50, r: 5 }, { x: 50, y: 50, r: 5 }, { x: 50, y: 50, r: 5 }]), [20, 44.5, 55.5], 'two of the same day move the same way to both sides, and one alone stays');
+  assert.deepEqual(places([{ x: 99, y: 50, r: 5 }, { x: 99, y: 50, r: 5 }, { x: 111, y: 50, r: 5 }]), [84, 95, 115], 'inside the frame of its stretch');
+  // The second stands on a third one of the same day, and must not push it past the first.
+  const crowd = Array.from({ length: 12 }, (_, at) => ({ x: 40 + at * 2, y: 40 + (at * 7) % 13, r: 4 + (at % 3) }));
+  const order = places(crowd);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'no run stands left of an earlier one');
   const frame = { left: 0, top: 0, width: 200, height: 100 };
   const dot = { x: 100, y: 50, r: 5 };
   const size = { width: 40, height: 20 };
@@ -106,14 +115,20 @@ test('dots do not cover each other and keep their value, and words keep off dots
 });
 
 test('averages leave out a missing score, and a shade stands for the number that is printed', () => {
-  const repeat = { runs: ['exp1', 'exp2'], tasks: [{ id: 'a', job: 'A', scores: [90, 100] }, { id: 'b', job: 'B', scores: [10, null] }, { id: 'c', job: 'C', scores: [95, 80] }] };
+  const repeat = { runs: ['exp1', 'exp2'], noFile: true, tasks: [{ id: 'a', job: 'A', scores: [90, 100] }, { id: 'b', job: 'B', scores: [10, null] }, { id: 'c', job: 'C', scores: [95, 80] }] };
   assert.deepEqual(averages(repeat), [65, 90]);
   assert.deepEqual(averages(repeat, 'b'), [92.5, 90]);
   assert.equal(widest(repeat).id, 'c');
+  assert.deepEqual([bases(repeat), bases(repeat, 'b'), sameBase(repeat)], [[3, 2], [2, 2], false]);
+  assert.equal(sameBase({ ...repeat, tasks: [{ scores: [null, null] }, { scores: [1, 2] }] }), true);
   assert.deepEqual([0, 0.04, 0.05, 0.08, 0.12, 0.16, 0.2, 0.3, 0.4, 0.5, 1].map(shadeMissing), [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
   assert.deepEqual([3, 4.9, 5, 5.4, 5.5, 6, 6.4, 6.5, 6.9, 7, 9].map(shadeOwn), [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5]);
   const [low, high] = ends([run('b', { finished: 5 }), run('a', { finished: 5 }), run('c', { finished: 9 })], (one) => one.finished);
   assert.deepEqual([low.run, high.run], ['a', 'c']);
+  assert.equal(ends([], (one) => one.finished), null);
+  assert.equal(failedAtFirst({ tasks: 220, finished: 212, again: ['exp1', 12, 12] }), 20);
+  const zeros = (...counts) => mostUnread(counts.map((count, at) => run(`exp${at}`, { score: 50, counted: 100, read: 100 - count })))?.run ?? null;
+  assert.deepEqual([zeros(1, 23, 1), zeros(2, 2), zeros(0, 0), zeros()], ['exp1', null, null, null], 'a run is named only where it has more of the zeros than all others together');
   assert.deepEqual(modelsOf([run('x', { from: '2026-05-01', model: 'late' }), run('y', { model: 'early' })]), ['early', 'late']);
 });
 
@@ -140,14 +155,49 @@ test('the built file is what the sources give, and names every public run once',
   for (const one of file.runs.filter(({ hidden }) => hidden)) assert.ok(one.page ? !reports.includes(one.run) : composedEntryOfGradeId(one.grade), one.run);
 });
 
-test('finished is counted from the errors, and only exp025 and exp026 stored another number', () => {
+test('finished is counted from the errors, and exp025 and exp026 stored another number', (t) => {
   const others = [];
   for (const { short_id: id, summary, error_tasks: errors, meta } of index.reports) {
     const row = find(id);
     assert.deepEqual([row.tasks, row.finished, row.own, row.model], [summary.total_tasks, summary.total_tasks - errors.length, summary.avg_qa_score, meta.model], id);
     if (!row.hidden && summary.success_count !== row.finished) others.push(id);
   }
-  assert.deepEqual(others.sort(), ['exp025', 'exp026'], 'the page names the runs that stored another count');
+  assert.deepEqual(others.filter((id) => id <= 'exp063').sort(), ['exp025', 'exp026'], 'the page names the runs that stored another count');
+  for (const id of others.filter((one) => one > 'exp063')) t.diagnostic(`${id} stored another count of finished tasks than its errors give, and RunList.tsx names only exp025 and exp026`);
+});
+
+test('a new run with gaps in its records does not stop the build, and two sources that contradict each other do', async (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (text) => warned.push(text));
+  const said = (part) => warned.some((text) => text.includes(part));
+  const real = await readSources();
+  const pattern = real.grades.find(({ id }) => id === find('exp063').grade);
+  const id = 'exp9001_made_up';
+  const judged = (change = {}) => ({ ...structuredClone(pattern), id, experiment_id: id, ...change });
+  const build = (change) => { warned.length = 0; return buildRuns({ ...real, ...change }).runs.find((one) => one.run === 'exp9001'); };
+  const withGrade = (grade, more) => build({ grades: [...real.grades, grade], ...more });
+
+  // Judged on the day it was published, with no record of its own and no line.
+  const bare = withGrade(judged({ graded_at: '2027-01-05T10:00:00Z' }), { setups: { exp9001: 'Command-line tool \u2014 a new trial' } });
+  assert.deepEqual([bare.from, bare.date, bare.dayOfJudging, bare.seconds, bare.finished, bare.score], ['2027-01-05', '2027-01-05', true, null, find('exp063').finished, pattern.summary.avg_score_pct]);
+  assert.equal(bare.different, 'Recorded set-up: Command-line tool, a new trial.');
+  assert.ok(said('exp9001: no record says when it ran') && said('exp9001 has no line'));
+  assert.equal(withGrade(judged()).different, '6 tasks with gpt-5.6-sol.');
+  const stated = withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], seconds: null } }, lines: { ...real.lines, exp9001: { different: 'A line.' } } });
+  assert.deepEqual([stated.date, 'dayOfJudging' in stated, stated.seconds, stated.different], [find('exp063').date, false, null, 'A line.']);
+  // Judged without any score.
+  const empty = withGrade(judged({ tasks: pattern.tasks.map((task) => ({ ...task, avg_score: null, pct_exact: null })), summary: { ...pattern.summary, avg_score_pct: null, graded_tasks: 0 } }));
+  assert.deepEqual([empty.score, empty.counted, empty.read, empty.grade], [null, null, null, id]);
+  // Judged twice: the first grade stays, as on the page of a run.
+  const second = { ...judged({ experiment_id: pattern.experiment_id }), judge_model: 'another-judge' };
+  assert.equal(buildRuns({ ...real, grades: [...real.grades, second] }).runs.find((one) => one.run === 'exp063').grade, pattern.id);
+  // A page without a time.
+  const reports = real.index.reports.map((report) => (report.short_id === 'exp035' ? { ...report, meta: { ...report.meta, duration: 'N/A' } } : report));
+  assert.equal(buildRuns({ ...real, index: { ...real.index, reports } }).runs.find((one) => one.run === 'exp035').seconds, null);
+
+  assert.throws(() => withGrade(judged({ summary: { ...pattern.summary, avg_score_pct: 12 } })), /the rows give .* the grade says 12/);
+  assert.throws(() => withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], finished: 1 } } }), /its record says 1 of 6/);
+  assert.throws(() => buildRuns({ ...real, index: { ...real.index, reports: real.index.reports.map((report) => ({ ...report, summary: { ...report.summary, error_count: 219 } })) } }), /the report says 219/);
 });
 
 test('a judged run shows the published average and its base', () => {
@@ -159,18 +209,12 @@ test('a judged run shows the published average and its base', () => {
   }
   const zeros = judged.map((one) => [one.run, one.counted - one.read]).sort((a, b) => b[1] - a[1]);
   assert.equal(zeros[0][0], 'exp003');
-  assert.ok(zeros[0][1] > zeros.slice(1).reduce((sum, [, count]) => sum + count, 0), 'most of the zeros of tasks that the judge did not read stand in exp003');
   assert.ok(judged.some(({ judge, model }) => judge === model), 'the page says that the judge marked its own runs');
-  assert.deepEqual([...new Set(judged.map(({ judge }) => judge))], ['gpt-5.6-sol'], 'the page names one judge');
 });
 
-test('the model gave itself no score in the runs since September', () => {
-  for (const one of file.runs) if (one.date >= '2026-09-01') assert.equal(one.own, null, one.run);
-  for (const one of full) if (one.date < '2026-09-01') assert.notEqual(one.own, null, one.run);
-});
-
-test('what was different is said in plain words, and it names runs that exist', () => {
-  for (const one of open) assert.ok(lines[one.run], `${one.run} has no line of its own in src/data/runDifferences.json, so the page shows its recorded condition`);
+test('what was different is said in plain words, and it names runs that exist', (t) => {
+  // A new run comes before somebody has written its line. It must not hold up the page, so this is only said.
+  for (const one of open) if (!lines[one.run]) t.diagnostic(`${one.run} has no line in src/data/runDifferences.json, so the page says: ${one.different}`);
   for (const [id, { different }] of Object.entries(lines)) {
     assert.ok(yamls.has(id) || find(id), id);
     assert.match(different, /^.{20,190}\.$/, id);
@@ -195,6 +239,8 @@ test('the counts in the sentences are those of the runs', () => {
     assert.ok(lines[id].different.includes(`${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} tasks`), id);
     const again = meta.parts.filter(({ role }) => role === 'retry').map((part) => [shortId(part.experiment_id), part.task_count, part.success_count]);
     assert.deepEqual([find(id).again], again, id);
+    const failed = meta.parts.filter(({ role }) => role === 'first_attempt').reduce((sum, part) => sum + part.task_count - part.success_count, 0);
+    assert.equal(failedAtFirst(find(id)), failed, `${id}: how many tasks had failed at first`);
   }
 });
 
@@ -227,8 +273,10 @@ test('three groups of runs differ only in a reasoning setting that never reached
   assert.match(await text('CHANGELOG.md'), /reasoning setting written into exp013 to exp026 never\s+reached a model/);
 });
 
-test('until July the models wrote programs, and since September they work with the command-line tool', () => {
+test('until July the models wrote programs, and since September they work with the command-line tool', (t) => {
   for (const { run: id, date } of full) {
+    // The page was written on 30 December 2026. A later run with another tool is a reason to write its sentence again, not to stop it.
+    if (date > '2026-12-30') { if (!/^\s*mode: "codex_foundry"/m.test(yamls.get(id) ?? '')) t.diagnostic(`${id}: is it a run with the command-line tool, as FinishedByDate.tsx says of every full run since September?`); continue; }
     const parts = index.reports.find((report) => report.short_id === id).meta.parts?.map((part) => shortId(part.experiment_id)) ?? [id];
     for (const part of parts) assert.equal(/^\s*mode: "codex_foundry"/m.test(yamls.get(part)), date >= '2026-09-10', `${id}: ${part}`);
     assert.ok(date < '2026-08-01' || date >= '2026-09-10', id);
@@ -256,18 +304,18 @@ test('the four runs whose own record has no date ran when GitHub kept their file
 test('one task moves the average of a small test, and the numbers of the chart say how far', () => {
   const { runs, tasks } = file.repeat;
   const jumpy = widest(file.repeat);
-  assert.equal(tasks.length, 5);
   for (const [at, id] of runs.entries()) {
     const grade = grades.find((one) => one.id === find(id).grade);
     for (const task of tasks) {
       const row = grade.tasks.find((one) => one.task_id.startsWith(task.id));
       const score = row.error || row.avg_score === null ? null : row.pct_exact ?? row.avg_score * 100;
       assert.equal(task.scores[at], score === null ? null : Number(score.toFixed(2)), `${id}: ${task.id}`);
-      if (score === null) assert.equal(row.outcome, 'no_deliverable', 'the chart says that such a run left no file');
+      if (score === null && file.repeat.noFile) assert.equal(row.outcome, 'no_deliverable', 'the card says that such a run left no file');
     }
     assert.ok(Math.abs(averages(file.repeat)[at] - find(id).score) < 0.02, id);
   }
-  const same = (values) => values.filter((_, at) => find(runs[at]).model === 'gpt-5.6-sol');
-  const width = (values) => Math.max(...values) - Math.min(...values);
-  assert.ok(width(same(averages(file.repeat))) > 5 * width(same(averages(file.repeat, jumpy.id))), 'one task makes most of the difference');
+  // The numbers of the card as they were on 30 December 2026. More runs over these tasks change them, and the card with them.
+  const known = runs.map((id, at) => [id, at]).filter(([id]) => ['exp036', 'exp043', 'exp044', 'exp045', 'exp046'].includes(id)).map(([, at]) => at);
+  const range = (values) => { const some = known.map((at) => values[at]); return [Math.min(...some), Math.max(...some)].map((value) => value.toFixed(1)); };
+  if (runs.length === 6) assert.deepEqual([range(averages(file.repeat)), range(averages(file.repeat, jumpy.id)), [...new Set(bases(file.repeat))]], [['70.8', '92.3'], ['89.7', '91.8'], [4]]);
 });

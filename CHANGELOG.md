@@ -20,14 +20,17 @@ entries land under a fresh dated heading the day they merge to `main`.
     with the number of tasks behind it, the score the model gave itself, and its time. Runs over all 220 tasks and runs
     over fewer tasks stand in two groups. Sort, filters and search stay in the address.
   - Two charts by date stand above the list: the tasks that each full run finished, and the scores of the judged runs.
-    A third one shows six runs over the same five tasks, whose averages lie far apart mostly because of one task.
+    A third one shows six runs over the same five tasks. The averages of five of them, all with one model, go from
+    70.8 to 92.3. These runs also differ in their tools and settings, and the card says so.
   - Finished tasks are counted the same way for all runs. exp025 and exp026 had stored a stricter count, in which an
     answer also had to pass the model's own check, so they now show 203 and 214 of 220.
   - The map by sector has its runs down and the nine sectors across, and fits a phone.
   - The Trends page and the four number tiles are gone. The old address `/?tab=trends` opens Runs. That exp042 and
     exp059 were put together from several runs, and how the second try of their failed tasks went, stands in the list.
   - `scripts/aggregate-runs.mjs` makes the data. What was different about a run is written in
-    `src/data/runDifferences.json`, one line per run. A new run without a line shows its recorded condition.
+    `src/data/runDifferences.json`, one line per run. A new run without a line does not stop the build: the list names
+    the set-up that its records name, and the build and the test say which line is missing. The build stops only where
+    two sources contradict each other.
   - Two new tests hold this: `scripts/__tests__/one-list-of-all-runs.test.mjs` for the rules and the facts, and
     `scripts/__tests__/runs-page.browser.mjs` for the page.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
