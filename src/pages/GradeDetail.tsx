@@ -12,7 +12,7 @@ import Spread from '../components/grade/Spread'
 import TaskTable from '../components/grade/TaskTable'
 import Weakest from '../components/grade/Weakest'
 import WhyNoScore from '../components/grade/WhyNoScore'
-import { rowsOf } from '../components/grade/readGrade'
+import { heardBy, rowsOf } from '../components/grade/readGrade'
 import { monthOf, type Results } from '../components/results/readResults'
 import { NEAR_PERFECT_MIN_PCT, NEAR_ZERO_MAX_PCT } from '../data/scoreBands'
 import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
@@ -91,6 +91,8 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const all = averageOverAll(grade)
   const own = useMemo(() => ({ name: grade.inference_model ?? 'This run', value: s.avg_score_pct ?? 0, colour }), [grade.inference_model, s.avg_score_pct, colour])
   const judged = rows.filter(({ state }) => state === 'judged').length
+  const listener = grade.judge?.perception?.audio?.model
+  const heard = listener ? heardBy(grade.tasks, listener) : 0
   const known = rows.some(({ sector }) => sector)
   const title = grade.grade_status === 'legacy_dummy' || !grade.inference_model ? grade.label : `${grade.inference_model} on ${place >= 0 ? 'all ' : ''}${s.total_tasks} ${s.total_tasks === 1 ? 'task' : 'tasks'}`
 
@@ -103,6 +105,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
           {place >= 0 && `Solved until ${monthOf(runs[place].date)}. `}
           {grade.judge_model ? `Judged by ${grade.judge_model}.` : 'The judge was not recorded.'}
           {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>}
+          {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} {listener} listened to the sound for it.</span>}
           <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -140,7 +143,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
             {besides.map(({ run }) => <option key={run.run} value={run.run}>{run.model} ({run.run})</option>)}
             <option value="none">nothing</option>
           </select>
-          {beside && <span className="text-dash-text-muted">Only tasks that the judge read for both{rows.some(({ marked }) => marked) ? ', without the answers that hold content of the answer key' : ''}. Each model solved each task once.</span>}
+          {beside && <span className="text-dash-text-muted">Only tasks that the judge read for both{rows.some(({ marked }) => marked) ? ', without the answers that hold content of the answer key' : ''}. One answer of each model for each task.</span>}
         </p>
       )}
 

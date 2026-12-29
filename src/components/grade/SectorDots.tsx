@@ -51,7 +51,7 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
     <ResultCard
       title="In which kinds of work?"
       lead={beside ? `Average on the ${tasks} tasks that the judge read for both.` : `Average of the ${tasks} judged tasks.`}
-      note={`The last number is the tasks: ${Math.min(...counts)} to ${Math.max(...counts)} in a sector, so a gap of a few points can be chance.`}
+      note={`The last number is the tasks: ${Math.min(...counts)} to ${Math.max(...counts)} in a sector, so a gap of about 10 points can be chance.`}
       table={{ head: ['Sector', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
     >
       {beside && (

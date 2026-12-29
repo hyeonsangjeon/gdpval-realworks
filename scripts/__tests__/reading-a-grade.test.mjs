@@ -17,7 +17,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { arrange, bandOf, exactScore, gapOf, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whyNoScore } = await load('src/components/grade/readGrade.ts');
+const { arrange, bandOf, exactScore, gapOf, heardBy, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whyNoScore } = await load('src/components/grade/readGrade.ts');
 const { readResults } = await load('src/components/results/readResults.ts');
 
 const task = (id, avg_score, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, avg_score, error: false, reached_judge: true, scores: [avg_score], ...more });
@@ -46,7 +46,7 @@ test('a task is compared only where the judge read both answers and neither hold
   assert.deepEqual(rows.map(({ marked }) => marked), [false, false, false, true, false]);
   assert.deepEqual(rows.map(gapOf), [30, null, null, null, null]);
   // The record of a full run says more than the row of the grade.
-  assert.deepEqual(rows.map(({ why }) => why), [null, 'Our grader looked for another file type', null, null, 'Stopped by the content filter']);
+  assert.deepEqual(rows.map(({ why }) => why), [null, 'No file of the type our grader looked for', null, null, 'Stopped by the content filter']);
   assert.deepEqual(sectorsOf(rows, true), [{ name: 'Retail', tasks: 1, own: 90, other: 60 }]);
   assert.deepEqual(sectorsOf(rows, false), [{ name: 'Retail', tasks: 1, own: 90, other: null }, { name: 'Finance', tasks: 2, own: 75, other: null }]);
   // A run that is not among the full ones: no comparison, and the reason of its own row.
@@ -60,12 +60,12 @@ test('a task is compared only where the judge read both answers and neither hold
 const row = (id, score, more = {}) => ({ id, job: 'Editors', sector: 'Information', score, state: score === null ? 'none' : 'judged', why: score === null ? 'No file was left' : null, other: null, marked: false, own: null, ...more });
 
 test('the steps, the middle and the reasons count every task once', () => {
-  const rows = [row('a', 0), row('b', 9.99), row('c', 10), row('d', 100), row('e', 90), row('f', null), row('g', 0, { state: 'zero', why: 'The solving run failed' }), row('h', null)];
+  const rows = [row('a', 0), row('b', 9.99), row('c', 10), row('d', 100), row('e', 90), row('f', null), row('g', 0, { state: 'zero', why: "The model's program broke off" }), row('h', null)];
   assert.deepEqual(steps(rows), [2, 1, 0, 0, 0, 0, 0, 0, 0, 2]);
   assert.equal(median(rows), 10);
   assert.equal(median([row('a', 10), row('b', 20)]), 15);
   assert.equal(median([row('a', null)]), null);
-  assert.deepEqual(lost(rows).map(({ why, zero, rows: some }) => [why, zero, some.length]), [['No file was left', false, 2], ['The solving run failed', true, 1]]);
+  assert.deepEqual(lost(rows).map(({ why, zero, rows: some }) => [why, zero, some.length]), [['No file was left', false, 2], ["The model's program broke off", true, 1]]);
   assert.deepEqual(lowest(rows, 2).map(({ id }) => id), ['a', 'b']);
   assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none']);
   assert.deepEqual(ownScores([row('a', 40, { own: 9 }), row('b', 80, { own: 9 }), row('c', 20, { own: 3 }), row('d', null, { own: 5 })]), [{ own: 9, judged: [40, 80], average: 60 }, { own: 3, judged: [20], average: 20 }]);
@@ -93,6 +93,16 @@ test('labels on a line never touch and never leave it', () => {
     for (const [other, two] of places.entries()) if (other > index && one.row === two.row) assert.ok(one.left + labels[index].width <= two.left || two.left + labels[other].width <= one.left);
   }
   assert.equal(places[2].row, 0);
+});
+
+test('a task counts as heard only where its bill names the model that listens', async () => {
+  const bill = (...names) => ({ grading_cost: { components: names.map((deployment) => ({ deployment })) } });
+  assert.equal(heardBy([bill('judge', 'ear'), bill('judge'), bill('ear', 'ear'), {}, { grading_cost: null }, { grading_cost: { components: null } }], 'ear'), 2);
+  // The record of the 220 tasks of gpt-6-astra names these five, and one more for gpt-5.6-sol.
+  for (const [id, tasks] of [['exp042_sol_full220', 6], ['exp059_astra_full220', 5]]) {
+    const grade = JSON.parse(await text(`public/generated/grades/${id}.json`));
+    assert.equal(heardBy(grade.tasks, grade.judge.perception.audio.model), tasks, id);
+  }
 });
 
 test('every full run is read to the figures that its grade states', async () => {

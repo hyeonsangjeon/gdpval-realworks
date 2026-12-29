@@ -404,6 +404,8 @@ export interface JudgeProvenance {
   config_hash?: string
   /** Tier-routing block, present only on hybrid runs. */
   routing?: JudgeRouting
+  /** The models that look and listen for the judge, where a run names them. */
+  perception?: { audio?: { model?: string; deployment?: string } | null } | null
 }
 
 export interface RubricProvenance {

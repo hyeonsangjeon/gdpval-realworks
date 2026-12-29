@@ -29,8 +29,8 @@ export interface Row {
 /** Why a task has no judged score, for a grading without a record of its own that says more. */
 const WHY: Record<string, string> = {
   no_deliverable: 'No file was left',
-  inference_failed: 'The solving run failed',
-  format_unmet: 'Our grader looked for another file type',
+  inference_failed: "The model's program broke off",
+  format_unmet: 'No file of the type our grader looked for',
   not_selected: 'Our grader could not choose the file',
   grading_error: 'The grading ended with an error',
   score_not_recorded: 'No score was recorded',
@@ -66,6 +66,9 @@ export function rowsOf(tasks: readonly GradedTask[], known: readonly KnownTask[]
     }
   })
 }
+
+/** On how many tasks a second model listened to the sound for the judge. The bill of a task names every model that was asked. */
+export const heardBy = (tasks: readonly { grading_cost?: unknown }[], listener: string): number => tasks.filter(({ grading_cost: bill }) => ((bill as { components?: { deployment?: string | null }[] } | null | undefined)?.components ?? []).some(({ deployment }) => deployment === listener)).length
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 

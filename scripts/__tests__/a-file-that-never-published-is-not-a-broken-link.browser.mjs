@@ -413,7 +413,7 @@ async function composedEntry(browser, base) {
       node.dataset.why, node.children[0].firstChild.textContent, Number(node.lastChild.textContent), node.querySelectorAll('svg > *').length,
     ]))
     assert.equal(causes.filter(([kind]) => kind === 'none').reduce((sum, [, , tasks]) => sum + tasks, 0), 7, JSON.stringify(causes))
-    assert.deepEqual(causes.filter(([kind]) => kind === 'zero'), [['zero', 'Our grader looked for another file type', 1, 1]])
+    assert.deepEqual(causes.filter(([kind]) => kind === 'zero'), [['zero', 'Our grader looked for the wrong file type: the files fitted the task', 1, 1]])
     assert.ok(causes.some(([, why, tasks]) => why === 'Stopped by the content filter' && tasks === 5), JSON.stringify(causes))
     for (const [, why, tasks, squares] of causes) assert.equal(squares, tasks, `${why}: a square for each task`)
 
