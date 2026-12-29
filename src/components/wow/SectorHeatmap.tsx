@@ -8,6 +8,7 @@ import type {
   SectorWowMetric,
 } from '../../types/grade'
 import { tooltipTexts } from '../../data/tooltipTexts'
+import { sectorOf } from '../../lib/sectorName'
 import {
   HIGH_MAGNITUDE_MIN_ABS_SCORE,
   MIN_READABLE_HIGH_MAGNITUDE_ITEMS,
@@ -24,7 +25,7 @@ interface Props {
   delay?: number
 }
 
-/** The same steps as the map of the sectors on the first page: the darker, the higher. */
+/** The same steps as the map of the sectors on the first page: the more a cell stands out, the higher. */
 const look = (rate: number) => ({ backgroundColor: `var(--score-${shade(rate * 100)})`, color: `var(--on-score-${shade(rate * 100)})` })
 
 /**
@@ -84,7 +85,7 @@ function highMagnitudeCaveat(m: SectorWowMetric): string | undefined {
     return 'The number of lines is not recorded by this run.'
   }
   if (counted === 0) {
-    return `No line in this sector was worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more, so this does not mean 0%.`
+    return `The judge marked no line worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more in this sector, so this does not mean 0%.`
   }
   if (counted < MIN_READABLE_HIGH_MAGNITUDE_ITEMS) {
     return `Only ${counted} ${counted === 1 ? 'line' : 'lines'}: fewer than ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} are too few for a share.`
@@ -196,7 +197,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                   {rows.map((row) => (
                     <tr key={row.name} className="border-t border-border/40">
                       <td className="py-1.5 pr-3 text-foreground truncate max-w-[200px]" title={row.name}>
-                        {row.name}
+                        {sectorOf(row.name)}
                       </td>
                       {row.values.map((v) => (
                         <td key={v.key} className="py-1.5 px-1">
@@ -211,7 +212,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                               v.unreadable
                                 ? `${v.label ?? v.key}: ${
                                     v.notCounted
-                                      ? 'not recorded'
+                                      ? 'no share'
                                       : `${(v.rate * 100).toFixed(1)}%`
                                   }. ${v.unreadable}`
                                 : `${v.label ?? v.key}: ${(v.rate * 100).toFixed(1)}%`
@@ -228,8 +229,8 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               </table>
               {hasUnreadable && (
                 <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                  * A dashed frame means: do not read this share as a result. There were
-                  no such lines in the sector (shown as a dash), fewer than{' '}
+                  * A dashed frame means: do not read this share as a result. The judge
+                  marked no such line in the sector (shown as a dash), fewer than{' '}
                   {MIN_READABLE_HIGH_MAGNITUDE_ITEMS} of them, or their number is not
                   recorded.
                 </p>

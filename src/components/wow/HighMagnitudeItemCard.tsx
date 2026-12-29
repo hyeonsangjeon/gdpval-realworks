@@ -71,9 +71,10 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
             </p>
           )}
           <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-            OpenAI's checklists have a field for lines that are required, but it
-            is empty on every line. So these are the lines worth the most
-            points, not the required ones.
+            A line that takes {HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more away is counted too: there, met
+            means that nothing was taken. OpenAI's checklists have a field for
+            lines that are required, but it is empty on every line. So these are
+            the lines worth the most points, not the required ones.
           </p>
         </CardContent>
       </Card>

@@ -242,9 +242,9 @@ test('a run that counted nothing is not reported as a 0% pass rate', async () =>
   // 364 rows inside the `_shards/` payloads, which are published nowhere and
   // record no denominator at all, so none of them is in *this* state.)
   const reading = readHighMagnitudeRate(0.0, 0);
-  assert.equal(reading.value, 'not recorded');
+  assert.equal(reading.value, 'no share');
   assert.ok(!reading.value.includes('%'), 'a percentage was printed for an empty denominator');
-  assert.match(reading.denominator, /No line in this run was worth/);
+  assert.match(reading.denominator, /marked no line worth/);
 });
 
 test('a run that published no rate at all says so', async () => {

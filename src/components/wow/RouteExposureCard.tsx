@@ -53,7 +53,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               For information
             </span>
           </div>
-          {reading.rows.some(({ route }) => route === AUDIO_ROUTE) && (
+          {reading.rows.some(({ route, items }) => route === AUDIO_ROUTE && items > 0) && (
             <p className="text-xs text-muted-foreground mb-3">
               A second model listened to the sound for the judge. In our first test its answers about clips were no better
               than guessing. In the test of 2026-12-22 it named 21 of 25 clips with sound rightly, but its tempos and lengths
@@ -76,8 +76,8 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               <p className="text-xs text-muted-foreground mb-1.5">
                 How the lines were read, by their share of the points:
               </p>
-              <div className="space-y-1">
-                {reading.rows.map((row) => (
+              <div className="max-w-[420px] space-y-1">
+                {reading.rows.filter(({ scoredItems }) => scoredItems > 0).map((row) => (
                   <div
                     key={row.route}
                     className="flex items-baseline justify-between gap-3 text-xs"
@@ -85,14 +85,14 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
                     <span
                       className={
                         row.route === AUDIO_ROUTE
-                          ? 'font-semibold text-dash-warn'
-                          : 'text-muted-foreground'
+                          ? 'shrink-0 font-semibold text-dash-warn'
+                          : 'shrink-0 text-muted-foreground'
                       }
                     >
                       {HOW_READ[row.route] ?? row.route}
                     </span>
-                    <span className="text-muted-foreground tabular-nums">
-                      {formatRouteShare(row.scoredMaxShare)} · {row.items.toLocaleString('en-US')} {row.items === 1 ? 'line' : 'lines'} ·{' '}
+                    <span className="text-right text-muted-foreground tabular-nums">
+                      {formatRouteShare(row.scoredMaxShare)} · {row.scoredItems.toLocaleString('en-US')} {row.scoredItems === 1 ? 'line' : 'lines'} ·{' '}
                       {row.tasks} {row.tasks === 1 ? 'task' : 'tasks'}
                     </span>
                   </div>

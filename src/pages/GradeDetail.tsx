@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { Link, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { BookOpen, ExternalLink, EyeOff, Info, ShieldAlert } from 'lucide-react'
 import AnswerKeyNote from '../components/AnswerKeyNote'
 import PageFrame, { tabAddress } from '../components/PageFrame'
@@ -15,6 +15,7 @@ import WhyNoScore from '../components/grade/WhyNoScore'
 import { heardBy, rowsOf } from '../components/grade/readGrade'
 import { monthOf, type Results } from '../components/results/readResults'
 import { NEAR_PERFECT_MIN_PCT, NEAR_ZERO_MAX_PCT } from '../data/scoreBands'
+import { relatedNoteTitle } from '../data/relatedNoteLabels'
 import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
 import { useGradeDetail } from '../hooks/useGradeDetail'
 import { useGrades, type GradeIndexRow, type GradeResult } from '../hooks/useGrades'
@@ -26,7 +27,7 @@ import {
 import { modelColour } from '../lib/modelColour'
 import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
 import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../lib/officialFilter'
-import { answerKeyNote, averageOverAll, scoreBasisNote } from '../lib/scoreBasis.js'
+import { averageOverAll, countsEveryTask, scoreBasisNote } from '../lib/scoreBasis.js'
 import { scoreRange } from '../lib/scoreRange'
 
 const BOX = 'rounded-md border border-dash-border bg-dash-card'
@@ -34,6 +35,9 @@ const BOX = 'rounded-md border border-dash-border bg-dash-card'
 /** One grading: the score first, then where the points went, then every task, then how it was judged. */
 export default function GradeDetail() {
   const { gradeId } = useParams()
+  // Another grading starts at its top, and only the way back keeps the place. `moved` is left out of the list below: another model in "Compare with" replaces the address, and the page must stay where it is.
+  const moved = useNavigationType()
+  useLayoutEffect(() => { if (moved !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }) }, [gradeId])
   const { grades, loading, error: gradesError } = useGrades()
   // The index says whether the grade exists; its own file carries the item
   // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
@@ -47,7 +51,7 @@ export default function GradeDetail() {
     return (
       <PageFrame>
         <Way />
-        <p className="mt-8 text-dash-text" data-testid="grade-load-error">
+        <p role="alert" className="mt-8 text-dash-text" data-testid="grade-load-error">
           Could not load this grade&apos;s data. Reload the page to try again.
         </p>
       </PageFrame>
@@ -81,16 +85,22 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const colour = modelColour(grade.inference_model ?? '')
   const other = useMemo(() => (beside ? { model: beside.run.model, colour: modelColour(beside.run.model) } : null), [beside?.run.model]) // eslint-disable-line react-hooks/exhaustive-deps
   const otherPlace = beside?.index ?? null
+  // Where the published average counts a task without a score as 0, the rows say so too.
+  const every = useMemo(() => countsEveryTask(grade), [grade])
   const rows = useMemo(() => {
     const marked = new Set([place, otherPlace].flatMap((index) => (index === null || index < 0 ? [] : results?.runs[index].marked ?? [])))
     const found = rowsOf(grade.tasks, results?.tasks ?? [], place, otherPlace, marked)
-    return found.map((row, index) => ({ ...row, task: grade.tasks[index] }))
-  }, [grade, results, place, otherPlace])
+    return found.map((row, index) => ({ ...row, ...(every && row.state === 'none' ? { state: 'zero' as const, score: 0 } : {}), task: grade.tasks[index] }))
+  }, [grade, results, place, otherPlace, every])
   const others = useMemo(() => (place < 0 ? [] : (results?.runs ?? []).filter((_, index) => index !== place).map(({ model, average }) => ({ name: model, value: average, colour: modelColour(model) }))), [results, place])
 
   const range = scoreRange(s)
-  const all = averageOverAll(grade)
-  const own = useMemo(() => ({ name: grade.inference_model ?? 'This run', value: s.avg_score_pct ?? 0, colour }), [grade.inference_model, s.avg_score_pct, colour])
+  const [all, counted] = every ? [null, s.total_tasks] : [averageOverAll(grade), s.graded_tasks]
+  // The published average has two decimals. The one decimal of the page comes from the rows, so that it is not rounded twice.
+  const scored = rows.filter(({ state }) => state !== 'none')
+  const mean = scored.reduce((sum, { score }) => sum + (score ?? 0), 0) / scored.length
+  const average = s.avg_score_pct != null && Math.abs(mean - s.avg_score_pct) < 0.0051 ? mean : s.avg_score_pct
+  const own = useMemo(() => ({ name: grade.inference_model ?? 'This run', value: average ?? 0, colour }), [grade.inference_model, average, colour])
   const judged = rows.filter(({ state }) => state === 'judged').length
   const count = (test: (score: number) => boolean) => rows.filter(({ state, score }) => state === 'judged' && test(score as number)).length
   const [top, low] = [count((score) => score >= NEAR_PERFECT_MIN_PCT), count((score) => score <= NEAR_ZERO_MAX_PCT)]
@@ -99,45 +109,53 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const known = rows.some(({ sector }) => sector)
   const title = grade.grade_status === 'legacy_dummy' || !grade.inference_model ? grade.label : `${grade.inference_model} on ${place >= 0 ? 'all ' : ''}${s.total_tasks} ${s.total_tasks === 1 ? 'task' : 'tasks'}`
 
+  // Every grading has an address, so it has a name of its own in the history, in the bookmarks and for a screen reader.
+  useEffect(() => {
+    const name = 'GDPVal RealWorks Dashboard'
+    document.title = `${title} (${grade.run_short_id ?? shortName(grade)}) | ${name}`
+    return () => { document.title = name }
+  }, [title, grade])
+
   const aboutJudge = <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
   return (
-    <div className="space-y-5">
-      <header>
+    <div className="flex flex-col space-y-5">
+      <header className="max-md:order-first">
         <Way here={grade.run_short_id ?? shortName(grade)} />
         <h1 className="mt-3 font-serif text-[28px]/[1.15] font-semibold tracking-[-0.3px] text-dash-heading text-balance md:text-[40px]/[1.12]">{title}</h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-base text-dash-text-secondary">
-          {place >= 0 && `Solved until ${monthOf(runs[place].date)}. `}
-          {grade.judge_model ? `Judged by ${grade.judge_model}${grade.tasks.some(({ scores }) => scores.length > 1) ? '' : ', each answer once'}.` : 'The judge was not recorded.'}
-          {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>}
-          {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} {listener} listened to the sound <span className="whitespace-nowrap">for it.{aboutJudge}</span></span>}
-          {heard === 0 && aboutJudge}
+        <p className="mt-2 text-base text-dash-text-secondary">
+          {place >= 0 && `Answers finished in ${monthOf(runs[place].date)}. `}
+          {grade.judge_model ? <>The judge, <span className="whitespace-nowrap">{grade.judge_model}</span>, marked {grade.tasks.some(({ scores }) => scores.length > 1) ? 'the answers' : 'each answer once'} against a checklist, where 100 is full <span className="whitespace-nowrap">marks. {aboutJudge}</span> </> : 'The judge was not recorded. '}
+          {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER} </span>}
+          {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} <span className="whitespace-nowrap">{listener}</span> listened to the sound for it.</span>}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           {grade.run_short_id && <Link to={`/experiments/${grade.run_short_id}`} data-testid="grade-to-run" className="text-dash-accent underline underline-offset-4">How the run was made: {grade.run_short_id}</Link>}
           {grade.dataset_url && <a href={grade.dataset_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-dash-accent underline underline-offset-4">The answers on Hugging Face <ExternalLink aria-hidden="true" className="h-3 w-3" /></a>}
+          <Link to="/notes/how-far-to-trust-an-ai-grade" className="text-dash-accent underline underline-offset-4">{relatedNoteTitle('how-far-to-trust-an-ai-grade')}</Link>
         </p>
       </header>
 
       <Notices grade={grade} grades={grades} />
+      <AnswerKeyNote experimentId={grade.experiment_id} className="" />
 
-      <section aria-label="The score" data-testid="grade-score" className={`${BOX} px-4 pb-4 pt-5 md:px-6`}>
+      <section aria-label="The score" data-testid="grade-score" className={`${BOX} max-md:order-first px-4 pb-4 pt-5 md:px-6`}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-[auto_auto_minmax(0,1fr)] md:gap-x-14">
           <div>
-            <p className="font-serif text-[46px]/[1] font-semibold tabular-nums text-dash-heading md:text-[64px]/[1]">{s.avg_score_pct == null ? '–' : s.avg_score_pct.toFixed(1)}</p>
-            <p className="mt-2 text-sm text-dash-text">{s.graded_tasks === s.total_tasks ? 'average of ' : 'published average of '}{s.graded_tasks} of {s.total_tasks} tasks{range?.isRange && <span className="block text-dash-text-muted">{range.text} <InfoTooltip content="How far the average could move with other tasks of this kind (95%), in points. It does not cover mistakes of the judge." /></span>}{range && !range.isRange && <span className="block text-dash-text-muted">{range.text}</span>}</p>
+            <p className="font-serif text-[46px]/[1] font-semibold tabular-nums text-dash-heading md:text-[64px]/[1]">{average == null ? '–' : average.toFixed(1)}</p>
+            <p className="mt-2 text-sm text-dash-text">{s.total_tasks === 1 ? 'the score of the one task' : counted === s.total_tasks ? `average of all ${s.total_tasks} tasks` : `published average of ${counted} of ${s.total_tasks} tasks`}{range?.isRange && <span className="block text-dash-text-muted">{range.text} <InfoTooltip content="How far the average could move with other tasks of this kind (95%), in points. It does not cover mistakes of the judge." /></span>}{range && !range.isRange && <span className="block text-dash-text-muted">{range.text}</span>}</p>
           </div>
-          {all !== null && s.graded_tasks < s.total_tasks && (
+          {all !== null && (
             <div>
               <p className="font-serif text-[34px]/[1] font-semibold tabular-nums text-dash-heading md:pt-[22px] md:text-[42px]/[1]">{all.toFixed(1)}</p>
               <p className="mt-2 text-sm text-dash-text">with 0 for every task that has no score</p>
             </div>
           )}
-          <p className="col-span-2 max-w-[520px] self-end text-sm text-dash-text-secondary md:col-span-1">
-            {scoreBasisNote(grade) ?? 'Every task has a score.'}
-            {others.length > 0 && ' The triangles are the published averages of the other full runs. All were given the same 220 tasks, but each average covers others of them, and some count tasks that no judge saw as 0. So the picture is not a ranking.'}
+          <p className="col-span-2 max-w-[520px] self-end text-sm text-dash-text-secondary empty:hidden md:col-span-1">
+            {(s.graded_tasks < s.total_tasks || rows.some(({ state }) => state === 'zero')) && (scoreBasisNote(grade) ?? 'No task has a score.')}
+            {others.length > 0 && ' The triangles are the published averages of the other full runs. All got the same 220 tasks, but the averages do not cover the same ones, and some count a task that no judge saw as 0. So this is not a ranking.'}
           </p>
         </div>
-        {s.avg_score_pct != null && <div className="mt-5"><ScoreLine own={own} range={range?.isRange ? s.ci_pct : null} all={s.graded_tasks < s.total_tasks ? all : null} others={others} /></div>}
+        {s.avg_score_pct != null && <div className="mt-5"><ScoreLine own={own} range={range?.isRange ? s.ci_pct : null} all={all} others={others} /></div>}
       </section>
 
       {besides.length > 0 && (
@@ -151,13 +169,17 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
         </p>
       )}
 
-      <h2 className="sr-only">Where the points went</h2>
-      <div className="grid gap-5 lg:grid-cols-2">
-        {judged > 12 && <Spread rows={rows} colour={colour} note={`Of the judged tasks ${top} ${top === 1 ? 'has' : 'have'} ${NEAR_PERFECT_MIN_PCT} or more, and ${low} ${low === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
-        {judged >= 60 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}
-        {judged > 0 && <Weakest rows={rows} colour={colour} beside={other} />}
-        <WhyNoScore rows={rows} />
-      </div>
+      {(judged > 12 || rows.some(({ state }) => state !== 'judged')) && (
+        <>
+          <h2 className="sr-only">Where the points went</h2>
+          <div className="grid gap-5 lg:grid-cols-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-2">
+            {judged > 12 && <Spread rows={rows} colour={colour} note={`${top || 'None'} of the judged tasks ${top === 1 ? 'has' : 'have'} ${NEAR_PERFECT_MIN_PCT} or more, and ${low || 'none'} ${low === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
+            {judged >= 60 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}
+            {judged > 12 && <Weakest rows={rows} colour={colour} beside={other} />}
+            <WhyNoScore rows={rows} />
+          </div>
+        </>
+      )}
       <OwnScores rows={rows} model={own.name} colour={colour} />
       <TaskTable rows={rows} colour={colour} beside={other?.model ?? null} experimentId={grade.experiment_id} />
       <HowJudged grade={grade} />
@@ -179,9 +201,9 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
   const hiddenReason = hiddenGradeReason(grade)
   const successor = hiddenReason === 'superseded' ? successorGradeFor(grade, grades) : undefined
   const derivedSource = hiddenReason === 'derived' ? derivedSourceFor(grade, grades) : undefined
-  if (!(grade.grade_status === 'legacy_dummy' || hiddenReason || provenanceNotice || owner || answerKeyNote(grade.experiment_id))) return null
+  if (!(grade.grade_status === 'legacy_dummy' || hiddenReason || provenanceNotice || owner)) return null
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 max-md:order-first">
       {grade.grade_status === 'legacy_dummy' && (
         <div className="flex items-start gap-2 rounded-md border border-dash-text-muted/30 bg-dash-text-muted/10 px-3 py-1.5 text-sm text-dash-text">
           <BookOpen className="mt-0.5 h-4 w-4 flex-shrink-0" />
@@ -199,8 +221,7 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
             <span className="font-semibold">Not in the list of gradings.</span>{' '}
             {hiddenReason === 'superseded' && (successor ? (
               <>
-                A later grade of the same run, with the same judge and rubric, replaced this one:{' '}
-                <Link to={`/grades/${successor.id}`} className="underline font-mono break-all">{successor.id}</Link>.
+                A <Link to={`/grades/${successor.id}`} title={successor.id} className="underline">later grading</Link> of the same run, with the same judge and checklist, replaced this one.
               </>
             ) : (
               <>A later grade replaced this one. It stays here as a record.</>
@@ -215,7 +236,7 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
               <>
                 This grade was recomputed from{' '}
                 {derivedSource ? (
-                  <Link to={`/grades/${derivedSource.id}`} className="underline font-mono break-all">{derivedSource.id}</Link>
+                  <Link to={`/grades/${derivedSource.id}`} title={derivedSource.id} className="underline">the earlier grading</Link>
                 ) : (
                   'an earlier grade'
                 )}{' '}
@@ -235,7 +256,7 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
           <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <span>
             <span className="font-bold">{GHCP_ROUTE_PROVENANCE_HEADLINE}</span>{' '}
-            {provenanceNotice.description}
+            GitHub Copilot reported how many tokens the model used, but not what they cost.
           </span>
         </div>
       )}
@@ -251,7 +272,6 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
           <span>This grading is one part of <Link to={`/grades/${owner}`} className="font-mono underline">{owner}</Link>. The score over all 220 tasks is there.</span>
         </div>
       )}
-      <AnswerKeyNote experimentId={grade.experiment_id} className="" />
     </div>
   )
 }

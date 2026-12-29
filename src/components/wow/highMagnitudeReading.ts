@@ -63,8 +63,8 @@ export function readHighMagnitudeRate(
     // Not `0.0%`. Nothing was counted, so there is nothing for the rate to be
     // a rate of, and a zero here is the same glyph a total failure would print.
     return {
-      value: 'not recorded',
-      denominator: `No line in this run was worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more.`,
+      value: 'no share',
+      denominator: `The judge marked no line worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more.`,
     }
   }
   if (!hasRate) {
