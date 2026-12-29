@@ -32,6 +32,8 @@
     "test:cost-data": "node --test scripts/__tests__/cost-read-layer.test.mjs scripts/__tests__/cost-receipt.test.mjs scripts/__tests__/aggregate-grades.test.mjs",
     "test:results-browser:dist": "node scripts/__tests__/results-first-screen.browser.mjs",
     "test:results-browser": "npm run build && npm run test:results-browser:dist",
+    "test:run-pages-browser:dist": "node scripts/__tests__/a-page-says-what-its-record-says.browser.mjs",
+    "test:run-pages-browser": "npm run build && npm run test:run-pages-browser:dist",
     "test:cost-browser:dist": "node scripts/__tests__/cost-receipts.browser.mjs",
     "test:cost-browser": "npm run build && npm run test:cost-browser:dist",
     "test:deliverable-links-browser:dist": "node scripts/__tests__/a-file-that-never-published-is-not-a-broken-link.browser.mjs",

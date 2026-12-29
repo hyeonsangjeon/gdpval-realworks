@@ -78,6 +78,7 @@ import {
   summaryStatCell,
   summaryStatusLabel,
   summaryTotalCell,
+  type CostCell,
 } from '../lib/cost'
 import { fmtScore } from '../lib/format'
 import { formatTaskScorePct } from '../data/scoreBands'
@@ -138,6 +139,9 @@ function qaColor(score: number | null) {
   if (score >= 5) return 'hsl(var(--dash-warn))'
   return 'hsl(var(--dash-bad))'
 }
+
+/** The grading cost while the grades are not there: neither an amount nor "Not judged". */
+const GRADES_NOT_LOADED: CostCell = { state: 'absent', text: '—', title: 'The judged scores have not been loaded.', isAmount: false }
 
 const UNSEEN_ZERO = 'Counted as 0. No judge saw this task.'
 
@@ -248,7 +252,9 @@ function ExperimentDetail() {
   const [showPromptArch, setShowPromptArch] = useState(false)
   const [qaScoreFilter, setQaScoreFilter] = useState<number | 'all'>('all')
   const { prompt: promptArch, description: expDescription, loading: promptLoading, error: promptError } = useExperimentPrompt(id)
-  const { grades } = useGrades()
+  const { grades, loading: gradesLoading, error: gradesError } = useGrades()
+  /** False while the grades load, and when they did not: then this page does not know whether the run was judged. */
+  const gradesKnown = !gradesLoading && gradesError === null
 
   // ── Derived data ──
   const meta = report?.meta
@@ -419,7 +425,7 @@ function ExperimentDetail() {
                  meta?.execution_mode === 'json_renderer' ? '📄 JSON' :
                  meta?.execution_mode}
               </span>
-              {meta?.report_scope && <ScopeBadge scope={resolvedScope} />}
+              {meta?.report_scope && gradesKnown && <ScopeBadge scope={resolvedScope} />}
             </div>
             {/* A composed entry's name lists its runs, so it wraps: on one line it made the page wider than the screen. */}
             <p className={`text-xs text-dash-text-muted mt-0.5 truncate max-w-[150px] md:max-w-none${composed ? ' md:whitespace-normal' : ''}`}>
@@ -481,6 +487,11 @@ function ExperimentDetail() {
       {/* Main Content */}
       <div className="max-w-[1400px] mx-auto px-3 md:px-6 py-4 md:py-8">
         <AnswerKeyNote experimentId={meta?.experiment_id} className="mb-4 md:mb-6" />
+        {gradesError !== null && (
+          <p className="mb-4 md:mb-6 text-sm text-dash-text-secondary" role="status" data-testid="grades-not-loaded">
+            The judged scores could not be loaded. Reload the page to try again.
+          </p>
+        )}
         {gradeRow && !isHiddenGrade(gradeRow) && <JudgedScoreCard grade={gradeRow} />}
         {/* Quick Stats (6 cards) */}
         <motion.div
@@ -752,7 +763,7 @@ function ExperimentDetail() {
         <CostSummaryCard
           problemSolving={problemSolvingSummary}
           grading={gradingSummary}
-          judged={gradeRow != null}
+          judged={gradesKnown ? gradeRow != null : null}
           gradeLedger={gradeRow?.cost_ledger ?? null}
           reportLedger={report.cost_ledger ?? null}
           derived={report.derived_cost ?? null}
@@ -1370,11 +1381,11 @@ function ExperimentDetail() {
               <tbody>
                 {filteredTasks.map((task, i) => {
                   const problemCost = costCell(task.problem_solving_cost, 'problem_solving_cost', { ran: taskRan(task) })
-                  const gradeCost = costCell(
+                  const gradeCost = gradesKnown ? costCell(
                     gradingCosts.receipts.get(task.task_id),
                     'grading_cost',
                     { ran: gradingCosts.attempted.has(task.task_id) },
-                  )
+                  ) : GRADES_NOT_LOADED
                   const gradeText = taskGradeText(gradedTasks.get(task.task_id))
                   return (
                   <tr
@@ -1417,7 +1428,7 @@ function ExperimentDetail() {
                         <span className="font-mono text-dash-text" title={unseenZero(gradedTasks.get(task.task_id)) ? UNSEEN_ZERO : undefined}>{gradeText}</span>
                       ) : (
                         <span className="text-xs text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
-                          Not judged
+                          {gradesKnown ? 'Not judged' : '—'}
                         </span>
                       )}
                     </td>
@@ -1465,6 +1476,7 @@ function ExperimentDetail() {
               gradingRan={gradingCosts.attempted.has(selectedTask.task_id)}
               gradeText={taskGradeText(gradedTasks.get(selectedTask.task_id))}
               unseen={unseenZero(gradedTasks.get(selectedTask.task_id))}
+              gradesKnown={gradesKnown}
               onClose={() => setSelectedTask(null)}
             />
           )}
@@ -1797,8 +1809,8 @@ function CostSummaryCard({
 }: {
   problemSolving: CostSummary | null
   grading: CostSummary | null
-  /** False for a run that no judge marked: it has no grading cost, known or unknown. */
-  judged: boolean
+  /** False for a run that no judge marked: it has no grading cost, known or unknown. Null when the grades did not load. */
+  judged: boolean | null
   gradeLedger: { path: string; sha256: string } | null
   reportLedger: { path: string; sha256: string } | null
   derived: DerivedCost | null
@@ -1864,7 +1876,7 @@ function CostSummaryCard({
                   data-cost-state="absent"
                 >
                   {field === 'grading_cost' && !judged
-                    ? 'This run was not judged, so there is no grading cost.'
+                    ? judged === null ? '—' : 'This run was not judged, so there is no grading cost.'
                     : 'Not recorded — this run has no cost record. This is not $0; the amount is unknown.'}
                 </p>
                 {/* A run can leave no receipt and still leave a ledger of
@@ -1981,6 +1993,7 @@ function TaskDetailModal({
   gradingRan,
   gradeText,
   unseen,
+  gradesKnown,
   onClose,
 }: {
   task: TaskResult
@@ -1994,6 +2007,7 @@ function TaskDetailModal({
   /** See `taskGradeText`. */
   gradeText: string | null
   unseen: boolean
+  gradesKnown: boolean
   onClose: () => void
 }) {
   const [showPrompt, setShowPrompt] = useState(false)
@@ -2136,7 +2150,7 @@ function TaskDetailModal({
                 },
                 { field: 'grading_cost' as const, receipt: gradingCost, ran: gradingRan },
               ]).map(({ field, receipt, ran }) => {
-                const cell = costCell(receipt, field, { ran })
+                const cell = field === 'grading_cost' && !gradesKnown ? GRADES_NOT_LOADED : costCell(receipt, field, { ran })
                 // Runtime is not a model call, so it is not one of the component
                 // lines. It gets its own, and only when something was charged.
                 const runtime = receipt ? runtimeLineAmount(receipt) : null
@@ -2339,7 +2353,7 @@ function TaskDetailModal({
               ) : (
                 <>
                   <div className="text-2xl font-bold text-dash-text-faint">—</div>
-                  <div className="text-xs text-dash-text-muted mt-0.5">Not judged</div>
+                  <div className="text-xs text-dash-text-muted mt-0.5">{gradesKnown ? 'Not judged' : 'The judged scores could not be loaded.'}</div>
                 </>
               )}
             </div>

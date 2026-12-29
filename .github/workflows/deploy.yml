@@ -179,6 +179,10 @@ jobs:
         timeout-minutes: 12
         run: npm run test:note-charts-browser:dist
 
+      - name: Verify what the run pages say in browser
+        timeout-minutes: 8
+        run: npm run test:run-pages-browser:dist
+
       - name: Verify per-task cost receipts in browser
         timeout-minutes: 8
         run: npm run test:cost-browser:dist

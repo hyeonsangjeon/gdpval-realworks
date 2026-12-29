@@ -38,7 +38,7 @@ export function isHiddenOfficialExperiment(
 ): boolean
 export function filterDashboardExperiments<T extends DashboardExperimentScope>(
 	experiments: T[],
-	options?: { debug?: boolean; demoMode?: boolean },
+	options?: { debug?: boolean },
 ): T[]
 export function filterDashboardReports<T extends DashboardReportScope>(
 	reports: T[],
@@ -50,5 +50,5 @@ export function getDashboardDisplayData<
 >(
 	experiments: E[],
 	reports: R[],
-	options?: { debug?: boolean; demoMode?: boolean },
+	options?: { debug?: boolean },
 ): { experiments: E[]; reports: R[] }

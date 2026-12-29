@@ -4,7 +4,7 @@
  *   - "Recovered 100%, still failed 0" for runs that lost tasks in the end: the
  *     tab read the first retry round, which lists only the tasks it got back.
  *   - "± 1.26" beside an average of 2 tasks.
- *   - "Awaiting judge grades" on runs that were judged long ago.
+ *   - "Awaiting LLM-Judge Grade" at the top of a site that shows judged scores.
  *   - "$0.0000" for the judging of tasks that no judge ever saw.
  *
  * Each rule is checked against the published records, not only on made-up rows.
@@ -244,5 +244,5 @@ test('the badge follows the grades, not a wish for them', async () => {
   const badge = await readFile(join(ROOT, 'src', 'components', 'ScopeBadge.tsx'), 'utf8');
   assert.ok(!/Awaiting/i.test(badge));
   const dashboard = await readFile(join(ROOT, 'src', 'pages', 'Dashboard.tsx'), 'utf8');
-  assert.ok(!/Awaiting|showDemo|Best Score|Avg QA/.test(dashboard));
+  assert.ok(!/Awaiting|ScopeBadge|demoMode|Best Self-QA|Best Success Rate/.test(dashboard));
 });
