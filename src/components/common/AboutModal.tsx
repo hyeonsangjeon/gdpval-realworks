@@ -28,16 +28,25 @@ export default function AboutModal({ open, onClose, totalTasks }: AboutModalProp
     if (!open) return
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') handleClose()
+      const buttons = modalRef.current?.querySelectorAll('button')
+      if (e.key !== 'Tab' || !buttons?.length) return
+      const [first, last] = [buttons[0], buttons[buttons.length - 1]]
+      const here = document.activeElement
+      if (e.shiftKey ? here === first || here === modalRef.current : here === last) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [open])
 
-  // Focus trap: focus modal on open
+  // The window takes the focus, and gives it back to the button that opened it.
   useEffect(() => {
-    if (open && modalRef.current) {
-      modalRef.current.focus()
-    }
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    modalRef.current?.focus()
+    return () => opener?.focus()
   }, [open])
 
   // Prevent body scroll when modal is open

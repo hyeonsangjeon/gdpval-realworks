@@ -7,7 +7,7 @@ import ScoreDots from './ScoreDots'
 import SectorMap from './SectorMap'
 import TaskSquares from './TaskSquares'
 import TwoModels from './TwoModels'
-import { inWords, listed, monthOf, plural, type Results } from './readResults'
+import { inWords, listed, monthOf, plural, type Results, type Run } from './readResults'
 
 const JOBS = 44
 const TOOLS: Record<string, string> = {
@@ -59,11 +59,14 @@ function Lead({ results }: { results: Results | null }) {
   )
 }
 
+/** Missing scores that say nothing about the model: the service or our own grader lost them. */
+const lost = (run: Run) => run.reasons.filter(({ id }) => ['service', 'grader', 'type'].includes(id)).reduce((sum, { tasks }) => sum + tasks, 0)
+
 /** What else is not the same between the runs, for a reader who is about to compare two averages. */
 function Differences({ results: { runs, shared } }: { results: Results }) {
   return (
     <details className="group rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm md:px-6">
-      <summary className="cursor-pointer rounded-sm text-dash-text"><span className="font-semibold text-dash-heading">Before you compare two averages:</span> each covers a different set of tasks, and the runs differ in more than the model. <span className="text-dash-accent underline underline-offset-4">What differs</span></summary>
+      <summary className="cursor-pointer rounded-sm text-dash-text"><span className="font-semibold text-dash-heading">Before you compare two averages:</span> each published average covers a different set of tasks. With missing scores as 0, a fault of the service or of our own grader counts as 0 too. The runs also differ in more than the model. <span className="text-dash-accent underline underline-offset-4">What differs</span></summary>
       <div className="mt-3 overflow-x-auto">
         <table className="block w-full border-collapse text-left align-top sm:table sm:min-w-[820px]">
           <thead className="hidden sm:table-header-group"><tr className="text-[13px] text-dash-text-secondary">{['Model', ...COLUMNS].map((name) => <th key={name} scope="col" className="whitespace-nowrap border-b border-dash-border py-1.5 pr-4 font-semibold">{name}</th>)}</tr></thead>
@@ -87,7 +90,7 @@ function Differences({ results: { runs, shared } }: { results: Results }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 max-w-[880px] text-dash-text-secondary">The answer key is the checklists and quotes from the expert answers. By our own mistake it lay where {listed(runs.filter((run) => answerKeyNote(run.grade.split('__')[0])).map((run) => run.model))} could read it. Our grader also changed between the runs. On the {shared.tasks} tasks that the judge read for every model, the averages are {listed(runs.map((run, index) => `${shared.averages[index].toFixed(1)} (${run.model})`))}.</p>
+      <p className="mt-3 max-w-[880px] text-dash-text-secondary">The answer key is the checklists and quotes from the expert answers. By our own mistake it lay where {listed(runs.filter((run) => answerKeyNote(run.grade.split('__')[0])).map((run) => run.model))} could read it. Our grader also changed between the runs. Of the missing scores, the service or our own grader lost {listed(runs.map((run) => `${lost(run)} of ${run.zero + run.none} (${run.model})`))}. On the {shared.tasks} tasks that the judge read for every model, the averages are {listed(runs.map((run, index) => `${shared.averages[index].toFixed(1)} (${run.model})`))}.</p>
     </details>
   )
 }

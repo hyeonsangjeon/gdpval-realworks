@@ -203,9 +203,9 @@
       --chart-a: #3270dc;
       --chart-b: #b57ef0;
       --chart-c: #2fafba;
-      --chart-none: #6d6d85;
-      --chart-context: #4a4a60;
-      --chart-context-strong: #8f8fa6;
+      --chart-none: #6c7a73;
+      --chart-context: #4b5751;
+      --chart-context-strong: #949b97;
       --chart-ink: #ececf2;
       --chart-on-success: #ffffff;
       --chart-on-failed: #0b0b0b;
@@ -229,7 +229,7 @@
       --chart-less-3: #e07937;
       --chart-less-2: #a55115;
       --chart-less-1: #7a3e18;
-      --chart-same: #262638;
+      --chart-same: #27312c;
       --chart-less: var(--chart-less-3);
       --chart-more: var(--chart-more-3);
       --chart-more-1: #1c4d93;
@@ -322,6 +322,15 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* A table that goes on beside the screen has a shadow at that edge. */
+[data-numbers] {
+  background:
+    linear-gradient(to right, hsl(var(--dash-card)) 40%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(to left, hsl(var(--dash-card)) 40%, transparent) 100% 0 / 32px 100% no-repeat local,
+    linear-gradient(to right, hsl(var(--dash-text-muted) / 0.45), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, hsl(var(--dash-text-muted) / 0.45), transparent) 100% 0 / 14px 100% no-repeat scroll;
 }
 
 /* A pattern over a state's colour, for paper and for forced colours, where the colour alone would not tell. */
