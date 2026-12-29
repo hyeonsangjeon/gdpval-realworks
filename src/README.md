@@ -36,7 +36,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 ### Runs
 
 <p align="center">
-  <img src="../docs/images/dashboard-leaderboard.png" alt="Runs — four numbers and the table of runs, newest first" width="640" />
+  <img src="../docs/images/dashboard-leaderboard.png" alt="Runs — two charts by date and the list of all runs, newest first" width="640" />
 </p>
 
 ### Experiment Detail
@@ -58,10 +58,9 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | Feature | Tab / Page | What you see |
 |---------|-----------|-------------|
 | **Results** | `/` | The runs over all 220 tasks and their judged scores: one row for each model in the order of their dates, every task as a dot, the average in each sector, the reasons for tasks without a score, all 220 tasks as squares, and how far the two newest models lie apart |
-| **Four numbers** | Runs (`/?tab=runs`) | Most tasks finished, number of runs, tasks in a full run, best own score (the model's own rating, not a judge's) |
-| **Table of runs** | Runs | Experiments, newest first — strategy, model, progress, success rate, Δ best, QA |
-| **Sector Heatmap** | Runs | 9 sectors × N experiments, the share of finished tasks in one shade of green |
-| **Trend Charts** | Trends (`/?tab=trends`) | Success Rate / QA Score / Latency trends across experiments |
+| **All runs** | Runs (`/?tab=runs`) | Every public run, the full ones apart from the smaller ones: the model, what was different, date, finished tasks, judged score with its base, the model's own score, time. Sort, filters and search stand in the address (`&model=…&judged=1&full=1&sort=-score&q=…`) |
+| **Charts by date** | Runs | How many tasks each full run finished, what the judged runs scored, and how far a test of five tasks moves from run to run |
+| **By kind of work** | Runs, folded | The runs of the list down, 9 sectors across: finished tasks, or the score the model gave itself |
 | **Execution Errors** | Errors (`/?tab=errors`) | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
 | **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
@@ -93,10 +92,9 @@ src/
 │   └── GradeDetail.tsx            # External grading detail
 ├── components/
 │   ├── results/                   # The first page: judged scores of the full runs
+│   ├── runs/                      # The list of all runs and its charts
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
-│   │   ├── LeaderboardView.tsx    # Table of runs + sector heatmap
-│   │   ├── TrendView.tsx          # Trend charts
 │   │   ├── ErrorAnalysisView.tsx  # Error analysis
 │   │   ├── GradingAnalysisView.tsx# Grading results
 │   │   └── PromptArchitectureView.tsx # Prompt structure viewer
@@ -106,6 +104,7 @@ src/
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
+│   ├── useRuns.ts                 # Fetch runs.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)

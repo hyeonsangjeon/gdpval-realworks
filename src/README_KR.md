@@ -36,7 +36,7 @@
 ### 실험 목록
 
 <p align="center">
-  <img src="../docs/images/dashboard-leaderboard.png" alt="실험 목록 — 숫자 네 개와 최신순 실험 표" width="640" />
+  <img src="../docs/images/dashboard-leaderboard.png" alt="실험 목록 — 날짜별 차트 두 개와 최신순 전체 실험 목록" width="640" />
 </p>
 
 ### 실험 상세
@@ -58,10 +58,9 @@
 | 기능 | 탭 / 페이지 | 설명 |
 |------|-----------|------|
 | **결과** | `/` | 220문제 전체를 돌려 채점한 실험의 점수: 날짜순으로 모델마다 한 줄, 문제마다 점 하나, 섹터별 평균, 점수가 없는 이유, 220문제 격자, 최신 두 모델의 점수 차이 |
-| **숫자 네 개** | Runs (`/?tab=runs`) | 가장 많이 끝낸 태스크 비율, 실험 수, 전체 실험의 태스크 수, 모델이 스스로 매긴 최고 점수 |
-| **실험 표** | Runs | 최신순 실험 — 전략, 모델, 진행률, 성공률, Δ best, QA 점수 |
-| **섹터 히트맵** | Runs | 9개 섹터 × N개 실험, 끝낸 태스크 비율을 초록색 농도로 표시 |
-| **트렌드 차트** | Trends (`/?tab=trends`) | 실험 간 성공률 / QA 점수 / 지연시간 추이 |
+| **전체 실험 목록** | Runs (`/?tab=runs`) | 공개한 모든 실험. 220문제를 다 돌린 실험과 작은 실험을 나눠서 보여 줌: 모델, 무엇이 달랐는지, 날짜, 끝낸 태스크 수, 채점 점수와 그 기준 문제 수, 모델이 스스로 매긴 점수, 시간. 정렬·필터·검색은 주소에 남음 (`&model=…&judged=1&full=1&sort=-score&q=…`) |
+| **날짜별 차트** | Runs | 전체 실험이 끝낸 태스크 수, 채점한 실험의 점수, 다섯 문제짜리 실험의 평균이 실험마다 얼마나 흔들리는지 |
+| **업무 분야별** | Runs (접혀 있음) | 목록에 보이는 실험 × 9개 섹터: 끝낸 태스크 수 또는 모델이 스스로 매긴 점수 |
 | **실행 에러** | Errors (`/?tab=errors`) | 예외 유형 분포 차트, 모든 라운드의 재시도 태스크, AI 기반 실패 인사이트 내러티브 |
 | **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
 | **실험 상세** | /experiments/:id | 채점한 실험은 채점 평균이 맨 위, 220-태스크 테이블, 섹터/상태 필터, QA 분포, 재시도 라운드 |
@@ -93,10 +92,9 @@ src/
 │   └── GradeDetail.tsx            # 외부 채점 상세
 ├── components/
 │   ├── results/                   # 첫 화면: 전체 실험의 채점 점수
+│   ├── runs/                      # 전체 실험 목록과 차트
 │   ├── charts/                    # 차트 도구 (노트와 함께 사용)
 │   ├── dashboard/
-│   │   ├── LeaderboardView.tsx    # 실험 표 + 섹터 히트맵
-│   │   ├── TrendView.tsx          # 트렌드 차트
 │   │   ├── ErrorAnalysisView.tsx  # 에러 분석
 │   │   ├── GradingAnalysisView.tsx# 채점 결과
 │   │   └── PromptArchitectureView.tsx # 프롬프트 구조 뷰어
@@ -106,6 +104,7 @@ src/
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
+│   ├── useRuns.ts                 # runs.json 패치
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
