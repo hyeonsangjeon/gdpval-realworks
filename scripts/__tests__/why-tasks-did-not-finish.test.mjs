@@ -1,0 +1,228 @@
+/**
+ * The page "Errors": how a record is sorted into the reasons, and what the page
+ * counts from them. First on small made-up records, then on the published runs,
+ * against the reports and against the file of the first page.
+ */
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { REASONS, buildErrors, placeOf, triedAgain, wordOf } from '../aggregate-errors.mjs';
+import { withRecordedReasons } from '../aggregate-reports.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const text = (path) => readFile(join(ROOT, path), 'utf8');
+const generated = async (name) => JSON.parse(await text(`public/generated/${name}`));
+async function load(path) {
+  const { transform } = createRequire(join(ROOT, 'package.json'))('esbuild');
+  const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+}
+const { bySector, day, modelsOf, mostFrequent, outcomeOf, percent, readErrors, reasonsOf, repeated, runsOf, squares, usesCommands, wordsOf } = await load('src/components/errors/readErrors.ts');
+
+const idOf = (word) => REASONS[placeOf(word).reason].id;
+const plain = (value) => value?.replaceAll('\u00a0', ' ');
+
+// ── Sorting a record ──────────────────────────────────────────────────────
+
+test('the word comes from the text of the error, then from the category, then from the type', () => {
+  const last = (line) => `Traceback (most recent call last):\n  File "main.py", line 3, in <module>\n    ValueError: only quoted\n${line}\n`;
+  assert.equal(wordOf({ error: last("KeyError: 'Total'") }), 'KeyError');
+  assert.equal(wordOf({ error: last("openpyxl.utils.exceptions.InvalidFileException: no") }), 'InvalidFileException');
+  assert.equal(wordOf({ error: last('struct.error: unpack requires a buffer') }), 'struct.error');
+  assert.equal(wordOf({ error: last('StopIteration') }), 'StopIteration');
+  assert.equal(wordOf({ error: 'memory_error: killed' }), 'out_of_memory');
+  assert.equal(wordOf({ error: 'needs_files=True but no deliverable files' }), 'no_file');
+  assert.equal(wordOf({ error: 'No Python code found in the reply' }), 'no_program');
+  assert.equal(wordOf({ error: "Execution error: 'utf-8' codec can't decode byte 0x80" }), 'UnicodeDecodeError');
+  assert.equal(wordOf({ error: 'it stopped' }), 'execution_error');
+  assert.equal(wordOf({ error_category: 'rate_limit', error_type: 'TaskExecutionError' }), 'rate_limit');
+  assert.equal(wordOf({ error_type: 'TimeoutError' }), 'TimeoutError');
+  assert.equal(wordOf({ error_type: 'TaskExecutionError' }), 'none');
+});
+
+test('every word has one place, and a new word is shown as it is', () => {
+  const words = REASONS.flatMap(({ words: own }) => Object.keys(own));
+  assert.equal(new Set(words).size, words.length);
+  assert.deepEqual(['rate_limit', 'server_503', 'content_filter', 'turn_timeout', 'IndentationError', 'KeyError', 'TypeError', 'no_file', 'none'].map(idOf), REASONS.map(({ id }) => id));
+  assert.deepEqual(placeOf('SomethingNewError'), { reason: REASONS.findIndex(({ id }) => id === 'program'), said: 'SomethingNewError' });
+  assert.deepEqual(placeOf('a_new_word'), { reason: REASONS.findIndex(({ id }) => id === 'other'), said: 'a new word' });
+});
+
+test('the index keeps the word that a run recorded for a failed task', () => {
+  const failed = [{ task_id: 'a', error_type: 'TaskExecutionError' }, { task_id: 'b', error: 'KeyError: 1' }, { task_id: 'c' }];
+  const kept = withRecordedReasons({ error_tasks: failed, task_results: [
+    { task_id: 'a', observability: { error_category: ' rate_limit ' } }, { task_id: 'b', observability: { error_category: null } }, { task_id: 'd', observability: { error_category: 'timeout' } },
+  ] });
+  assert.deepEqual(kept, [{ ...failed[0], error_category: 'rate_limit' }, failed[1], failed[2]]);
+  assert.deepEqual(withRecordedReasons({ error_tasks: failed }), failed, 'a report without rows stays as it is');
+  assert.equal(withRecordedReasons({}), undefined);
+});
+
+// ── A made-up file ────────────────────────────────────────────────────────
+
+const ID = (letter) => `${letter.repeat(8)}-1111-2222-3333-444444444444`;
+const jobs = new Map([['a', 'Retail Trade'], ['b', 'Retail Trade'], ['c', 'Information'], ['d', 'Information']].map(([letter, sector]) => [ID(letter), { sector, job: letter, occupation: `Job ${letter}` }]));
+const report = (short_id, date, rounds, failed, more = {}) => ({
+  short_id,
+  meta: { model: 'gpt-5.4', date, execution_mode: 'subprocess', experiment_name: short_id },
+  summary: { total_tasks: 4, success_count: 4 - failed.length, error_count: failed.length, retried_count: Object.values(rounds ?? {}).reduce((sum, { attempted }) => sum + attempted, 0) },
+  recovery_stats: rounds ? { resume_rounds: { per_round: rounds } } : undefined,
+  error_tasks: failed.map(([letter, error]) => ({ task_id: ID(letter), error })),
+  ...more,
+});
+const built = (reports, more = {}) => buildErrors({ reports, jobs, causes: {}, attempts: {}, ...more });
+
+test('all rounds are counted, a run that counted none says so, and a sum that does not fit stops the build', () => {
+  const twice = report('exp901', '2026-02-01', { 1: { attempted: 1, recovered: 1, still_failed: 0 }, 2: { attempted: 2, recovered: 1, still_failed: 1 } }, [['a', 'KeyError: 1']]);
+  assert.deepEqual(triedAgain(twice), { tasks: 3, finished: 2 });
+  assert.equal(triedAgain(report('exp902', '2026-02-01', null, [])), null);
+  assert.deepEqual(triedAgain(report('exp903', '2026-02-01', null, []), [{ attempts: 1, status: 'success' }, { attempts: 3, status: 'success' }, { attempts: 2, status: 'error' }]), { tasks: 2, finished: 1 });
+  assert.throws(() => triedAgain({ ...twice, summary: { ...twice.summary, retried_count: 2 } }), /the rounds count 3 tasks, the summary 2/);
+  assert.throws(() => built([{ ...twice, error_tasks: [] }]), /exp901: 0 rows for 1 tasks/);
+  assert.throws(() => built([{ ...twice, error_tasks: [{ task_id: ID('z'), error: 'KeyError: 1' }] }]), /no sector for zzzzzzzz/);
+  assert.throws(() => built([{ ...twice, error_tasks: [...twice.error_tasks, ...twice.error_tasks], summary: { ...twice.summary, success_count: 2, error_count: 2 } }]), /stands there twice/);
+});
+
+test('the counts of the page on a made-up file', () => {
+  const file = built([
+    report('exp901', '2026-02-01', { 1: { attempted: 2, recovered: 1, still_failed: 1 } }, [['a', 'KeyError: 1']]),
+    report('exp902', '2026-03-05', null, [['a', 'SyntaxError: no'], ['c', 'KeyError: 1']]),
+    // Two finished, one left an answer that its own check refused, one failed for a cause that the first page also gives.
+    report('exp903', '2026-12-24', { 1: { attempted: 2, recovered: 0, still_failed: 2 } }, [['d']], { summary: { total_tasks: 4, success_count: 2, error_count: 1, retried_count: 2 }, narrative: { failure_patterns: 'words' } }),
+  ], { causes: { exp903: new Map([[ID('d'), 'turn_timeout']]) } });
+  const errors = readErrors({ ...file, full: 4 });
+  const { all, tests } = runsOf(errors);
+  assert.deepEqual(all.map(({ run }) => run), ['exp903', 'exp902', 'exp901'], 'newest first');
+  assert.equal(tests.length, 0);
+  assert.deepEqual(all.map(({ analysis }) => analysis), [true, false, false]);
+  assert.deepEqual(all.map(outcomeOf), [
+    { atOnce: 2, after: 0, own: 1, lost: 1 },
+    { atOnce: 2, after: 0, own: 0, lost: 2 },
+    { atOnce: 2, after: 1, own: 0, lost: 1 },
+  ]);
+  assert.deepEqual(all[0].failed, [{ id: 'dddddddd', sector: 'Information', job: 'Job d', reason: 'limit', word: 'more than our 30 minutes' }]);
+  assert.deepEqual(reasonsOf(all.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['limit', 1], ['unreadable', 1], ['missing', 2]]);
+  assert.equal(plain(mostFrequent(all[0].failed, errors.reasons)), 'Hit a limit of time, length or memory, 1 of 1');
+  assert.equal(plain(mostFrequent(all[1].failed, errors.reasons)), 'Python could not read the program and the program looked for something that was not there, 1 each');
+  assert.equal(mostFrequent([], errors.reasons), null);
+  assert.equal(plain(wordsOf(all[1].failed)), 'KeyError 1, SyntaxError 1');
+  assert.deepEqual(repeated([...all].reverse()).map(({ id, times, runs }) => [id, times, runs.map((one) => one?.word ?? null)]), [
+    ['aaaaaaaa', 2, ['KeyError', 'SyntaxError', null]],
+    ['cccccccc', 1, [null, 'KeyError', null]],
+    ['dddddddd', 1, [null, null, 'more than our 30 minutes']],
+  ]);
+  const sectors = bySector(errors, all).filter(({ base }) => base > 0);
+  assert.deepEqual(sectors.map(({ name, base, failed }) => [name, base, failed.length]), [['Information', 6, 2], ['Retail', 6, 2]]);
+  assert.deepEqual(modelsOf(all), [{ model: 'gpt-5.4', runs: 3 }]);
+  assert.equal(day('2026-03-05'), '5 Mar 2026');
+  assert.throws(() => readErrors({ ...file, schema: 'errors-v2' }), /form/);
+  assert.throws(() => readErrors({ ...file, tasks: undefined }), /missing/);
+});
+
+test('a small share keeps a decimal, and squares fill the lines from the left', () => {
+  assert.deepEqual([[1, 220], [21, 220], [70, 220], [0, 1], [22, 220]].map(([tasks, of]) => percent(tasks, of)), ['0.5%', '9.5%', '32%', '0%', '10%']);
+  assert.deepEqual(squares(5, 25, 10), { lines: 3, cells: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }, { x: 10, y: 10 }, { x: 0, y: 20 }] });
+  assert.equal(squares(0, 25, 10).lines, 1);
+});
+
+// ── The published runs ────────────────────────────────────────────────────
+
+const [file, { reports }, results] = [await generated('errors.json'), await generated('reports-index.json'), await generated('results.json')];
+const errors = readErrors(file);
+const { seen: shown, all, tests } = runsOf(errors);
+const run = (id) => errors.runs.find((one) => one.run === id);
+/** The full runs that were there when the numbers below were counted by hand. A run that is published later does not change them. */
+const TODAY = all.filter(({ date }) => date <= '2026-12-24');
+
+test('every report is there with the tasks that its summary counts', () => {
+  assert.deepEqual(errors.runs.map((one) => one.run).sort(), reports.map(({ short_id }) => short_id).sort());
+  for (const { short_id, summary, error_tasks: rows, meta } of reports) {
+    const one = run(short_id);
+    assert.deepEqual([one.tasks, one.failed.length, one.model, one.date], [summary.total_tasks, summary.error_count, meta.model, meta.date], short_id);
+    assert.deepEqual(one.failed.map(({ id }) => id).sort(), rows.map(({ task_id }) => task_id.slice(0, 8)).sort(), short_id);
+    const outcome = outcomeOf(one);
+    assert.ok(outcome.atOnce >= 0, short_id);
+    assert.equal(outcome.atOnce + outcome.after + outcome.own, summary.total_tasks - summary.error_count, `${short_id}: finished`);
+    // A task that did not finish at once was tried again, or stands among the tasks without an answer.
+    if (one.again) assert.ok(summary.total_tasks - outcome.atOnce - one.again.tasks >= 0 && summary.total_tasks - outcome.atOnce - one.again.tasks <= one.failed.length, short_id);
+  }
+  assert.equal(TODAY.length, 24);
+  assert.ok(all.every(({ tasks }) => tasks === 220) && tests.every(({ tasks }) => tasks < 220));
+});
+
+test('the page counts tries as the records do, over all rounds', () => {
+  const again = Object.fromEntries(all.map((one) => [one.run, one.again && `${one.again.finished} of ${one.again.tasks}`]));
+  for (const [id, said] of Object.entries({ exp003: '28 of 37', exp004: '52 of 72', exp025: '27 of 66', exp026: '85 of 105', exp035: '37 of 93', exp042: '10 of 10', exp059: '12 of 12' })) assert.equal(again[id], said, id);
+  assert.ok(Object.values(again).every(Boolean), 'a full run without a count of its tries');
+  assert.equal(run('exp034').again, null, 'exp034 repeated tries inside a task and did not count them');
+  // The two runs whose own check could refuse an answer.
+  assert.deepEqual(TODAY.filter(({ own }) => own > 0).map((one) => [one.run, one.own]), [['exp026', 14], ['exp025', 22]]);
+  // exp042 and exp059 were tried again in another run.
+  assert.deepEqual(TODAY.flatMap(({ run: id, again: tries, failed }) => (tries?.where ? [[id, tries.where, tries.before, failed.length]] : [])), [['exp059', ['exp056'], 20, 8], ['exp042', ['exp041'], 15, 5]]);
+});
+
+test('the full runs that were judged give the same reasons here as on the first page', () => {
+  const NOT_THE_RUN = new Set(['type', 'format', 'grader']);
+  for (const judged of results.runs) {
+    const one = run(judged.run);
+    const there = judged.reasons.filter(({ id }) => !NOT_THE_RUN.has(id));
+    assert.equal(there.reduce((sum, { tasks }) => sum + tasks, 0), one.failed.length, judged.run);
+    assert.equal(judged.again, one.again.tasks, judged.run);
+    const here = Object.fromEntries(reasonsOf(one.failed, errors.reasons).map(({ id, tasks }) => [id, tasks]));
+    for (const { id, tasks } of there) {
+      if (id === 'service') assert.equal((here.requests ?? 0) + (here.connection ?? 0), tasks, judged.run);
+      if (id === 'filter' || id === 'limit') assert.equal(here[id], tasks, `${judged.run}: ${id}`);
+    }
+  }
+  const words = (id) => plain(wordsOf(run(id).failed));
+  assert.equal(words('exp035'), "too many requests 41, the connection broke 15, the content filter 9, the model's own limit of length 3, invalid content 1, the server was busy 1");
+  assert.equal(words('exp042'), 'the content filter 5');
+  assert.equal(words('exp059'), 'more than our 30 minutes 5, the content filter 2, no usable file 1');
+  assert.equal(words('exp003'), 'KeyError 6, SyntaxError 2, TypeError 1');
+  assert.equal(words('exp034'), 'too many requests 5, the content filter 3');
+});
+
+test('no published failure is without a reason, and none has a word that the page does not know', () => {
+  const known = new Set(REASONS.flatMap(({ words }) => Object.values(words)));
+  for (const one of errors.runs) for (const { reason, word, id } of one.failed) {
+    assert.notEqual(reason, 'none', `${one.run} ${id}`);
+    assert.ok(known.has(word) || /(Error|Exception|\.error)$/.test(word), `${one.run} ${id}: "${word}" needs a plain name in aggregate-errors.mjs`);
+  }
+});
+
+test('the sentences and the drawings say what the runs hold', () => {
+  const lost = TODAY.map(({ failed }) => failed.length);
+  assert.deepEqual([Math.min(...lost), Math.max(...lost), lost.reduce((sum, count) => sum + count, 0)], [1, 70, 325]);
+  assert.deepEqual(reasonsOf(TODAY.flatMap(({ failed }) => failed), errors.reasons).map(({ id, tasks }) => [id, tasks]), [['requests', 41], ['connection', 16], ['filter', 16], ['limit', 12], ['unreadable', 38], ['missing', 115], ['program', 83], ['other', 4]]);
+  assert.deepEqual(TODAY.filter(usesCommands).map((one) => one.run), ['exp059', 'exp042', 'exp035']);
+
+  const tasks = repeated([...TODAY].reverse());
+  assert.deepEqual([tasks.length, tasks.filter(({ times }) => times === 1).length, tasks.filter(({ times }) => times >= 6).length], [127, 73, 14]);
+  assert.deepEqual(tasks.slice(0, 4).map(({ id, times }) => [id, times]), [['854f3814', 17], ['a0552909', 16], ['11dcc268', 12], ['5f6c57dd', 11]]);
+  assert.equal(tasks.reduce((sum, { times }) => sum + times, 0), 325);
+
+  const sectors = bySector(errors, TODAY);
+  assert.deepEqual(sectors.map(({ name, base, failed }) => `${name} ${failed.length} of ${base}`), ['Wholesale 54 of 600', 'Professional services 51 of 600', 'Finance 43 of 600', 'Manufacturing 39 of 600', 'Information 34 of 600', 'Health care 30 of 600', 'Retail 22 of 480', 'Government 27 of 600', 'Real estate 25 of 600']);
+  assert.ok(errors.sectors.every(({ name, tasks: own }) => own === (name === 'Retail' ? 20 : 25)));
+  assert.equal(modelsOf(all).reduce((sum, { runs }) => sum + runs, 0), all.length);
+  for (const runs of [shown, all, tests]) assert.deepEqual(runs.map(({ date }) => date), runs.map(({ date }) => date).sort().reverse(), 'the order is the date, never the count');
+});
+
+test('the runs that the site leaves out are there with ?debug=1, and only then', () => {
+  const debug = runsOf(errors, true);
+  const extra = debug.seen.filter((one) => !shown.includes(one)).map((one) => one.run);
+  assert.deepEqual(extra, errors.runs.filter(({ hidden }) => hidden).map((one) => one.run));
+  assert.ok(extra.includes('exp027') && extra.includes('exp030'));
+  assert.equal(debug.seen.length, errors.runs.length);
+  assert.equal(debug.all.length + debug.tests.length, errors.runs.length);
+});
+
+test('the file holds names and counts, and no text of an error or of a checklist', () => {
+  assert.deepEqual(Object.keys(file).sort(), ['full', 'reasons', 'runs', 'schema', 'sectors', 'tasks', 'words']);
+  assert.deepEqual([...new Set(file.runs.flatMap(Object.keys))].sort(), ['again', 'analysis', 'date', 'failed', 'hidden', 'mode', 'model', 'own', 'run', 'tasks']);
+  assert.ok(file.words.every(([said]) => said.length <= 40), 'a word is a name, not a message');
+  assert.ok(JSON.stringify(file).length < 40_000);
+});
