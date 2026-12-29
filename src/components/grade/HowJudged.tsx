@@ -1,7 +1,8 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ComposedReading from '../ComposedReading'
+import Fold from '../common/Fold'
 import { readGraderConsistency } from '../grades/consistencyReading'
 import {
   HealthStrip,
@@ -51,15 +52,6 @@ export default function HowJudged({ grade }: { grade: GradeResult }) {
         </Fold>
       )}
     </div>
-  )
-}
-
-function Fold({ title, more, open, children }: { title: string; more: string; open?: string; children: ReactNode }) {
-  return (
-    <details data-fold={open} className="rounded-md border border-dash-border bg-dash-card px-4 py-3 md:px-6">
-      <summary className="cursor-pointer rounded-sm"><h2 className="inline font-serif text-[19px]/[1.3] font-semibold text-dash-heading">{title}</h2> <span className="ml-1 text-sm text-dash-text-muted">{more}</span></summary>
-      <div className="mt-4 pb-2">{children}</div>
-    </details>
   )
 }
 

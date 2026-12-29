@@ -45,7 +45,7 @@ export default function GradeDetail() {
 
   if (detail.status === 'error' || gradesError !== null) {
     return (
-      <PageFrame>
+      <PageFrame under="grading">
         <Way />
         <p className="mt-8 text-dash-text" data-testid="grade-load-error">
           Could not load this grade&apos;s data. Reload the page to try again.
@@ -53,9 +53,9 @@ export default function GradeDetail() {
       </PageFrame>
     )
   }
-  if (waiting) return <PageFrame><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
-  if (detail.status !== 'ready') return <PageFrame><Way /><h1 className="mt-8 font-serif text-2xl font-semibold text-dash-heading">Grade result not found</h1></PageFrame>
-  return <PageFrame><Grade key={detail.grade.id} grade={detail.grade} grades={grades} results={results} /></PageFrame>
+  if (waiting) return <PageFrame under="grading"><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
+  if (detail.status !== 'ready') return <PageFrame under="grading"><Way /><h1 className="mt-8 font-serif text-2xl font-semibold text-dash-heading">Grade result not found</h1></PageFrame>
+  return <PageFrame under="grading" title={`${detail.grade.inference_model ?? detail.grade.label}, grading`}><Grade key={detail.grade.id} grade={detail.grade} grades={grades} results={results} /></PageFrame>
 }
 
 function Way({ here }: { here?: string }) {

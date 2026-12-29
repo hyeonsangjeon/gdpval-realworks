@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useResults } from '../../hooks/useResults'
+import { howItWorked } from '../../lib/modeWords'
 import { answerKeyNote } from '../../lib/scoreBasis.js'
 import GapBars from './GapBars'
 import NoScore from './NoScore'
@@ -10,10 +11,6 @@ import TwoModels from './TwoModels'
 import { inWords, listed, monthOf, plural, type Results } from './readResults'
 
 const JOBS = 44
-const TOOLS: Record<string, string> = {
-  subprocess: 'Our own runner: the model writes a program, and we run it',
-  codex_foundry: 'The Codex command-line tool: the model works with commands',
-}
 
 const COLUMNS = ['Finished in', 'Worked with', 'Told to think', 'Tried again', 'Answer key']
 
@@ -72,7 +69,7 @@ function Differences({ results: { runs, shared } }: { results: Results }) {
               const note = answerKeyNote(run.grade.split('__')[0])
               const cells: ReactNode[] = [
                 monthOf(run.date),
-                TOOLS[run.mode] ?? run.mode,
+                howItWorked(run.mode),
                 run.thinking === null ? 'The default, we set nothing' : run.thinking === 'max' ? 'As much as it can (max)' : run.thinking,
                 run.again ? `${plural(run.again, 'task')}, ${run.why}` : 'None',
                 !note ? 'Not searched. Its programs could have opened the checklists too' : <>{run.marked.length ? `${plural(run.marked.length, 'answer')} ${run.marked.length === 1 ? 'holds' : 'hold'} some of it` : 'Found in none of the answers searched'}. <a className="text-dash-accent underline underline-offset-4" href={note.link.href} target="_blank" rel="noopener noreferrer">{note.link.label}</a></>,

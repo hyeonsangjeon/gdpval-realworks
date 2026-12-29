@@ -126,7 +126,7 @@ async function main() {
     await page.goBack()
     await page.getByText('Track how').first().waitFor()
     const hidden = await open({}, '/?tab=runs&debug=1')
-    for (const id of ['', 'runs', 'trends', 'errors', 'grading']) await hidden.locator(`nav a[href$="?${id && `tab=${id}&`}debug=1"]`).waitFor()
+    for (const id of ['', 'runs', 'trends', 'errors', 'grading']) await hidden.locator(`header nav a[href$="?${id && `tab=${id}&`}debug=1"]`).waitFor()
     await hidden.context().close()
     await page.getByRole('link', { name: 'Results', exact: true }).click()
     await ready(page)
