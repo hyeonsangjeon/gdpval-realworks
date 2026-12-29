@@ -318,9 +318,9 @@ test('the cards, the grade page and the experiment page print the note about the
   assert.match(card, /isSupersededGrade\(grade\) \? null : answerKeyNote\(grade\.experiment_id\)/)
   assert.match(card, /data-testid="grade-card-answer-key">\{answerKey\.card\}/)
   // By the id alone and at the top, so it stands on a composed entry's pages too, whatever else loads.
-  assert.match(source('pages', 'GradeDetail.tsx'), /<AnswerKeyNote experimentId=\{grade\.experiment_id\} \/>/)
+  assert.match(source('pages', 'GradeDetail.tsx'), /<AnswerKeyNote experimentId=\{grade\.experiment_id\}/)
   assert.match(source('pages', 'ExperimentDetail.tsx'), /<AnswerKeyNote experimentId=\{meta\?\.experiment_id\}/)
-  for (const page of ['GradeDetail.tsx', 'ExperimentDetail.tsx']) assert.match(source('pages', page), /<AnswerKeyMark experimentId=/)
+  for (const table of [['components', 'grade', 'TaskTable.tsx'], ['pages', 'ExperimentDetail.tsx']]) assert.match(source(...table), /<AnswerKeyMark experimentId=/)
 })
 
 test('the Grading Analysis cards print the notes', () => {

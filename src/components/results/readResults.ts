@@ -22,16 +22,18 @@ export interface ResultsFile {
   runs: Run[]
   shared: { tasks: number; averages: number[]; sectors: { sector: number; tasks: number; averages: (number | null)[] }[] }
   pair: Side & { runs: [number, number]; higher: number; lower: number; without: Side; spread: { from: number; to: number; tasks: number }[]; marked: string[]; neverSearched: string[] }
-  tasks: [string, number, string, (number | null)[], string][]
+  causes: string[]
+  tasks: [string, number, string, (number | null)[], string, string][]
 }
-export interface Task { id: string; sector: string; job: string; scores: (number | null)[]; states: State[] }
+/** `why` says for each run why the judge gave this task no score. */
+export interface Task { id: string; sector: string; job: string; scores: (number | null)[]; states: State[]; why: (string | null)[] }
 export interface Results extends Omit<ResultsFile, 'tasks'> { tasks: Task[] }
 
 const STATES: Record<string, State> = { j: 'judged', z: 'zero', n: 'none' }
 
 export function readResults(file: ResultsFile): Results {
   if (file.schema !== 'results-v1') throw new Error('the results have a form that this page does not know')
-  return { ...file, tasks: file.tasks.map(([id, sector, job, scores, states]) => ({ id, sector: file.sectors[sector], job, scores, states: [...states].map((state) => STATES[state]) })) }
+  return { ...file, tasks: file.tasks.map(([id, sector, job, scores, states, causes]) => ({ id, sector: file.sectors[sector], job, scores, states: [...states].map((state) => STATES[state]), why: [...causes].map((cause) => (cause === '-' ? null : file.causes[parseInt(cause, 36)])) })) }
 }
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']

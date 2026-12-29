@@ -233,6 +233,11 @@ async function assertNoHangul(page, where) {
   assert.deepEqual(hits, [], `${where}: Korean on a dashboard route`)
 }
 
+/** The grade page keeps its notes and the work of the judge folded. */
+async function openFolds(page) {
+  await page.locator('details:has(> summary h2)').evaluateAll((folds) => folds.forEach((fold) => { fold.open = true }))
+}
+
 const readGenerated = async (...parts) => JSON.parse(await readFile(join(GENERATED, ...parts), 'utf8'))
 
 /** A part card as the index carries it, minus the item rows nothing here reads. */
@@ -306,7 +311,7 @@ async function composedEntry(browser, base) {
       assert.match(await note.innerText(), /a mistake in our own setup[\s\S]+in the model's answers to 4 of these 220 tasks/, where)
       assert.match(await note.locator('a').getAttribute('href'), /\/answer_key_on_runner_20261225\.md$/, where)
       // All of them: a table that stopped at 50 rows once left out f2986c1f and passed a test for "some mark".
-      const marked = await page.locator('td', { has: page.locator('[data-testid="answer-key-mark"]') })
+      const marked = await page.locator('td, th', { has: page.locator('[data-testid="answer-key-mark"]') })
         .evaluateAll((cells) => cells.map((cell) => cell.textContent.match(/[0-9a-f]{8}/)?.[0]))
       assert.deepEqual(marked.sort(), ['02aa1805', '0353ee0c', '1d4672c8', 'f2986c1f'], `${where}: marked rows`)
     }
@@ -382,7 +387,10 @@ async function composedEntry(browser, base) {
 
     // 3. The grade card's page names its parts.
     await page.goto(`${base}/grades/${COMPOSED_ID}`)
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
     await page.locator('[data-testid="grade-composition"]').waitFor()
+    await page.getByRole('button', { name: `Show all ${composite.tasks.length} tasks` }).click()
     await assertNoHangul(page, `/grades/${COMPOSED_ID}`)
     const gradeParts = await page.locator('[data-testid="grade-part-link"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -393,22 +401,21 @@ async function composedEntry(browser, base) {
     await answerKey(`/grades/${COMPOSED_ID}`)
     // The table holds a row for every task of the run, not the first 50.
     assert.equal(await page.locator('[data-task-part]').count(), composite.tasks.length)
-    // Each unscored task's cause, from its own row: five content-filtered
-    // solves left no file, one the selector declined, one a grading error.
-    // None of the seven is inside the judged-only 86.46.
-    const causes = await page.locator('[data-testid="grade-error-causes"]').innerText()
-    for (const piece of ['5 left no deliverable', '1 was declined by the selector', '1 hit a grading error', '220-task fixed average']) {
-      assert.ok(causes.includes(piece), `the Summary does not say "${piece}": ${causes}`)
+    // Each task without a judged score, by its cause: five content-filtered
+    // solves left no file, one the grader could not choose a file for, one a
+    // grading error. None of the seven is inside the judged-only 86.46. The
+    // eighth, whose file type was wrong, counts as 0 in it.
+    const score = await page.locator('[data-testid="grade-score"]').innerText()
+    for (const piece of ['86.5', '83.7', 'published average of 213 of 220 tasks', 'The other 7 have no score and are left out']) {
+      assert.ok(score.includes(piece), `the score does not say "${piece}": ${score}`)
     }
-    assert.equal(causes.includes('the deliverables exist, but the selector could not choose a primary one without guessing, so they'), false, causes)
-    const counted = await page.locator('[data-testid="zero-reasons-counted"]').innerText()
-    assert.equal(counted.includes('No deliverable'), false, `no-deliverable rows filed as counting toward 86.46: ${counted}`)
-    for (const label of ['Judged zero', 'Format not met']) assert.ok(counted.includes(label), counted)
-    const excluded = await page.locator('[data-testid="zero-reasons-excluded"]').innerText()
-    for (const label of ['No deliverable', 'Not scored', 'Grading error']) assert.ok(excluded.includes(label), excluded)
-    const footnote = await page.locator('[data-testid="zero-reasons-footnote"]').innerText()
-    assert.ok(footnote.includes('1 task counts toward the headline average'), footnote)
-    assert.ok(footnote.includes('A further 7 are left out of the average'), footnote)
+    const causes = await page.locator('[data-why]').evaluateAll((nodes) => nodes.map((node) => [
+      node.dataset.why, node.children[0].firstChild.textContent, Number(node.lastChild.textContent), node.querySelectorAll('svg > *').length,
+    ]))
+    assert.equal(causes.filter(([kind]) => kind === 'none').reduce((sum, [, , tasks]) => sum + tasks, 0), 7, JSON.stringify(causes))
+    assert.deepEqual(causes.filter(([kind]) => kind === 'zero'), [['zero', 'The file type asked for is missing', 1, 1]])
+    assert.ok(causes.some(([, why, tasks]) => why === 'Stopped by the content filter' && tasks === 5), JSON.stringify(causes))
+    for (const [, why, tasks, squares] of causes) assert.equal(squares, tasks, `${why}: a square for each task`)
 
     // 3b. C9: a grade page reads its item rows from its own file. The index
     //     row (as lightCard serves it) has none, so "across ~N items" can only
@@ -420,6 +427,8 @@ async function composedEntry(browser, base) {
     const expectedItems = itemsOf(exp036Full)
     assert.ok(expectedItems > 0, 'the exp036 grade file has no item rows')
     await page.goto(`${base}/grades/${exp036Cards[0].id}`)
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
     await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} items`).first().waitFor()
     await assertNoHangul(page, '/grades/<exp036>')
     // Only the index says a grade exists: an id it does not list is not found,
@@ -540,6 +549,8 @@ async function readingEntry(browser, base, reportsIndex) {
 
     // 2. The grade page: the same notes, and where the rest is.
     await page.goto(`${base}/grades/${V2_ID}`)
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
     await notesOn(`/grades/${V2_ID}`)
     const rest = await page.locator('[data-testid="grade-composition-experiment"]').getAttribute('href')
     assert.ok(rest.endsWith(`/experiments/${V2_SHORT_ID}`), rest)

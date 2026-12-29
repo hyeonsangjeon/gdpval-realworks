@@ -53,6 +53,8 @@ export const REASONS = [
   { id: 'format', name: 'The file type asked for is missing', causes: { format_unmet: 'counts as 0' } },
 ]
 const REASON_OF = new Map(REASONS.flatMap(({ id, causes }) => Object.keys(causes).map((cause) => [cause, id])))
+/** Every cause with its reason, in one list, so that a row of the file can name one with a single character. */
+const CAUSES = REASONS.flatMap(({ id, name, causes }) => Object.entries(causes).map(([cause, words]) => ({ cause, said: ['filter', 'run', 'format'].includes(id) || words === 'no file' ? name : `${name}: ${words}` })))
 
 const round = (value, digits = 2) => Number(value.toFixed(digits))
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
@@ -200,8 +202,9 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
       sectors: sectors.map((_, sector) => { const some = shared.filter((task) => task.sector === sector); return { sector, tasks: some.length, averages: averages(some) } }),
     },
     pair: { runs: [one, other], ...gap(tasks, one, other, new Set([...marked[one], ...marked[other]])), marked: [...marked[one], ...marked[other]], neverSearched: [NEVER_SEARCHED] },
-    // One line for each task: id, sector, job, then a score and a state for each run.
-    tasks: tasks.map((task) => [task.id, task.sector, task.job, task.scores.map((score) => (score === null ? null : round(score))), task.states.map((state) => state[0]).join('')]),
+    causes: CAUSES.map(({ said }) => said),
+    // One line for each task: id, sector, job, then for each run a score, a state, and the place of the cause in the list above.
+    tasks: tasks.map((task) => [task.id, task.sector, task.job, task.scores.map((score) => (score === null ? null : round(score))), task.states.map((state) => state[0]).join(''), task.causes.map((cause) => (cause ? CAUSES.findIndex((one) => one.cause === cause).toString(36) : '-')).join('')]),
   }
 }
 

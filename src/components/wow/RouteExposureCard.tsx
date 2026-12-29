@@ -41,7 +41,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <AudioLines className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-semibold tracking-wide text-foreground">
+            <span className="text-sm font-semibold text-foreground">
               Weight decided by the audio sub-judge
             </span>
             <InfoTooltip content={tooltipTexts.wow.routeExposure} position="top" />
@@ -49,7 +49,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               Diagnostic
             </span>
           </div>
-          <p className="text-xs text-muted-foreground/80 mb-3">
+          <p className="text-xs text-muted-foreground mb-3">
             Measured against clips whose answers were known, it scored a
             discrimination of 0.00 — a coin, and more confident when wrong.
           </p>
@@ -66,7 +66,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
           )}
           {reading.rows.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs text-muted-foreground/70 mb-1.5">
+              <p className="text-xs text-muted-foreground mb-1.5">
                 Every route, by share of scored rubric weight:
               </p>
               <div className="space-y-1">
@@ -84,7 +84,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
                     >
                       {row.route}
                     </span>
-                    <span className="text-muted-foreground/70 tabular-nums">
+                    <span className="text-muted-foreground tabular-nums">
                       {formatRouteShare(row.scoredMaxShare)} · {row.items} item(s) ·{' '}
                       {row.tasks} task(s)
                     </span>
@@ -93,7 +93,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
               </div>
             </div>
           )}
-          <p className="text-xs text-muted-foreground/70 mt-3 leading-relaxed">
+          <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
             Recomputed from each item's recorded route, not from a summary
             field. It changes no score and decides nothing — how the audio-graded
             items should ultimately be treated is still an open decision.

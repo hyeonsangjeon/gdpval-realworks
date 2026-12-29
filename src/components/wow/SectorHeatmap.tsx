@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Grid3x3, Sparkles } from 'lucide-react'
+import { Grid3x3 } from 'lucide-react'
 import { Card, CardContent } from '../ui/card'
 import InfoTooltip from '../common/InfoTooltip'
 import type {
@@ -8,6 +8,7 @@ import type {
   SectorWowMetric,
 } from '../../types/grade'
 import { tooltipTexts } from '../../data/tooltipTexts'
+import { shade } from '../results/readResults'
 import {
   HIGH_MAGNITUDE_MIN_ABS_SCORE,
   MIN_READABLE_HIGH_MAGNITUDE_ITEMS,
@@ -23,17 +24,13 @@ interface Props {
   delay?: number
 }
 
-function colorFor(rate: number): string {
-  // 0% red → 100% green via amber midpoint
-  const clamped = Math.max(0, Math.min(1, rate))
-  const hue = clamped * 130 // 0=red 130=green
-  return `hsl(${hue}, 70%, 45%)`
-}
+/** The same steps as the map of the sectors on the first page: the darker, the higher. */
+const look = (rate: number) => ({ backgroundColor: `var(--score-${shade(rate * 100)})`, color: `var(--on-score-${shade(rate * 100)})` })
 
 /**
  * A cell whose rate cannot be read as a verdict, so it is not painted like one.
  *
- * Colour is the whole claim of a heatmap: red says the model failed here. A
+ * Colour is the whole claim of a heatmap: pale says the model failed here. A
  * column earns that only when items were counted for it. Across the 86 sector
  * rows published so far — every one of which carries a denominator, since #399
  * recovered the 21 that did not — **59 rows rate no precheck items whatever and
@@ -43,7 +40,7 @@ function colorFor(rate: number): string {
  * denominator at all and are published nowhere; folding them in is what first
  * made this read 447 and 385.)
  */
-const UNREADABLE_CELL = 'hsl(220, 8%, 28%)'
+const UNREADABLE_CELL = 'transparent'
 
 type CellValue = {
   key: string
@@ -149,7 +146,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
   const hasUnreadable = rows.some((row) => row.values.some((v) => v.unreadable))
 
   const header = !categoryRows
-    ? ['Precheck', 'Judge', `High-mag ≥${HIGH_MAGNITUDE_MIN_ABS_SCORE}`]
+    ? ['By a fixed check', 'By the judge', `Lines worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more`]
     : []
 
   return (
@@ -163,15 +160,11 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
               <Grid3x3 className="w-4 h-4 text-dash-good" />
-              <span className="text-xs font-semibold tracking-wide text-foreground">
-                Sector × Rubric Heatmap
+              <span className="text-sm font-semibold text-foreground">
+                Share of the lines met, by sector
               </span>
               <InfoTooltip content={tooltipTexts.wow.sectorHeatmap} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
-              <Sparkles className="w-2.5 h-2.5" />
-              WOW
-            </span>
           </div>
 
           {!hasData ? (
@@ -179,7 +172,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               <p className="text-sm text-muted-foreground italic">
                 Data not available
               </p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Per-sector breakdown populates after a full-scale grading run.
               </p>
             </div>
@@ -208,13 +201,9 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                             className={
                               v.unreadable
                                 ? 'rounded text-center font-mono text-xs font-semibold text-muted-foreground py-1 border border-dashed border-border'
-                                : 'rounded text-center font-mono text-xs font-semibold text-white py-1'
+                                : 'rounded text-center font-mono text-xs font-semibold py-1'
                             }
-                            style={{
-                              backgroundColor: v.unreadable
-                                ? UNREADABLE_CELL
-                                : colorFor(v.rate),
-                            }}
+                            style={v.unreadable ? { backgroundColor: UNREADABLE_CELL } : look(v.rate)}
                             title={
                               v.unreadable
                                 ? `${v.label ?? v.key}: ${
@@ -235,8 +224,8 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                 </tbody>
               </table>
               {hasUnreadable && (
-                <p className="text-xs text-muted-foreground/80 mt-3 leading-relaxed">
-                  * Greyed cells are not verdicts. A cell is greyed when the run
+                <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+                  * Cells with a dashed frame are not verdicts. A cell has one when the run
                   recorded no denominator for it, when it rated no items at all
                   (shown <span className="font-mono">—</span>, never 0%), or —
                   for the high-magnitude column — when it counted fewer than{' '}

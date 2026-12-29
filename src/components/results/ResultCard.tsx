@@ -2,8 +2,8 @@ import { useId, type ReactNode } from 'react'
 
 export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[] }
 
-/** One chart with its question above it, what to keep in mind below it, and its numbers one click away. */
-export default function ResultCard({ title, lead, note, table, children }: { title: string; lead: ReactNode; note?: ReactNode; table: Table; children: ReactNode }) {
+/** One chart with its question above it, what to keep in mind below it, and its numbers one click away. A card that already spells out all of its numbers has no table. */
+export default function ResultCard({ title, lead, note, table, children }: { title: string; lead: ReactNode; note?: ReactNode; table?: Table; children: ReactNode }) {
   const id = useId()
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
@@ -11,7 +11,7 @@ export default function ResultCard({ title, lead, note, table, children }: { tit
       <p className="mt-1 text-sm text-dash-text-secondary">{lead}</p>
       <div className="mt-4 min-w-0 flex-1">{children}</div>
       {note && <p className="mt-3 text-sm text-dash-text-muted">{note}</p>}
-      <Numbers table={table} of={title} />
+      {table && <Numbers table={table} of={title} />}
     </section>
   )
 }

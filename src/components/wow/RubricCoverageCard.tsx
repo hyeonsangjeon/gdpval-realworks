@@ -24,15 +24,14 @@ export default function RubricCoverageCard({ wow, totalItems, delay = 0 }: Props
   const itemsLabel = totalItems && totalItems > 0
     ? ` across ~${totalItems.toLocaleString('en-US')} items`
     : ''
-  const claim = "OpenAI's task-level binary captures only {0, 33, 67, 100}%."
   const sub = reading.fraction === null
-    ? `${claim} We score every rubric item. ${reading.caveat}`
+    ? `We score every line of the checklists. ${reading.caveat}`
     : reading.caveat
-      ? `${claim} We score every rubric item — averaging ${reading.value}${itemsLabel}. ${reading.caveat}`
-      : `${claim} We score every rubric item — averaging ${reading.value}${itemsLabel}.`
+      ? `We score every line of the checklists: ${reading.value} on average${itemsLabel}. ${reading.caveat}`
+      : `We score every line of the checklists: ${reading.value} on average${itemsLabel}.`
   return (
     <WowCard
-      title="Rubric Item Coverage"
+      title="Average share of a checklist line that was met"
       value={reading.value}
       sub={sub}
       tooltip={tooltipTexts.wow.rubricCoverage}

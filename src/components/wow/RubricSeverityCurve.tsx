@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { TrendingDown, Sparkles } from 'lucide-react'
+import { TrendingDown } from 'lucide-react'
 import {
   LineChart,
   Line,
@@ -37,22 +37,18 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <TrendingDown className="w-4 h-4 text-dash-bad" />
-              <span className="text-xs font-semibold tracking-wide text-foreground">
-                Rubric Severity Curve
+              <TrendingDown className="w-4 h-4 text-dash-accent" />
+              <span className="text-sm font-semibold text-foreground">
+                Share of the lines met, by what a line is worth
               </span>
               <InfoTooltip content={tooltipTexts.wow.rubricSeverity} position="top" />
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
-              <Sparkles className="w-2.5 h-2.5" />
-              WOW
-            </span>
           </div>
 
           {!hasData ? (
             <div className="py-6 text-center">
               <p className="text-sm text-muted-foreground italic">Data not available</p>
-              <p className="text-xs text-muted-foreground/70 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Severity curve populates after a full-scale grading run.
               </p>
             </div>
@@ -64,13 +60,13 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
                   dataKey="weight"
                   stroke="hsl(var(--muted-foreground))"
                   tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                  label={{ value: 'Item weight', position: 'insideBottom', offset: -2, fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
+                  label={{ value: 'Points of the line', position: 'insideBottom', offset: -2, fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 />
                 <YAxis
                   stroke="hsl(var(--muted-foreground))"
                   domain={[0, 100]}
                   tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                  label={{ value: 'Pass %', angle: -90, position: 'insideLeft', fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
+                  label={{ value: '% met', angle: -90, position: 'insideLeft', fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 />
                 <Tooltip
                   contentStyle={{
@@ -81,9 +77,9 @@ export default function RubricSeverityCurve({ wow, delay = 0 }: Props) {
                   }}
                 />
                 <Line
-                  type="monotone"
+                  type="linear"
                   dataKey="pass_rate_pct"
-                  stroke="hsl(340, 80%, 60%)"
+                  stroke="hsl(var(--dash-accent))"
                   strokeWidth={2}
                   dot={{ r: 4 }}
                   activeDot={{ r: 6 }}

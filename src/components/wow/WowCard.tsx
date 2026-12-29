@@ -1,6 +1,5 @@
 import { motion } from 'framer-motion'
 import type { ReactNode } from 'react'
-import { Sparkles } from 'lucide-react'
 import { Card, CardContent } from '../ui/card'
 import InfoTooltip from '../common/InfoTooltip'
 
@@ -34,15 +33,11 @@ export default function WowCard({
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
               {icon}
-              <span className="text-xs font-semibold tracking-wide text-foreground">
+              <span className="text-sm font-semibold text-foreground">
                 {title}
               </span>
               {tooltip && <InfoTooltip content={tooltip} position="top" />}
             </div>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-dash-accent/10 border border-dash-accent/30 text-xs font-bold uppercase tracking-wider text-dash-accent">
-              <Sparkles className="w-2.5 h-2.5" />
-              WOW
-            </span>
           </div>
           <p className="text-3xl font-bold text-foreground leading-none">
             {value}
@@ -77,7 +72,7 @@ export function WowEmptyState({ title, tooltip }: { title: string; tooltip?: str
           <p className="text-sm text-muted-foreground italic">
             Data not available
           </p>
-          <p className="text-xs text-muted-foreground/70 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Populates after a full-scale grading run.
           </p>
         </CardContent>

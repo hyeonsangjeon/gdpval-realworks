@@ -216,7 +216,7 @@ test('the tooltip states the substitution instead of hiding it', async () => {
 });
 
 test('the card is not in the headline row it was demoted out of', async () => {
-  const page = await readFile(join(SRC_DIR, 'pages', 'GradeDetail.tsx'), 'utf8');
+  const page = await readFile(join(SRC_DIR, 'components', 'grade', 'HowJudged.tsx'), 'utf8');
   const marker = '<HighMagnitudeItemCard';
   const at = page.indexOf(marker);
   assert.ok(at >= 0, 'the high-magnitude card is not rendered at all');

@@ -11,10 +11,10 @@ export default function AnswerKeyNote({ experimentId, className = 'mb-3' }: { ex
   if (!note) return null
   return (
     <div
-      className={`${className} flex items-start gap-2 bg-dash-warn/10 text-dash-warn border border-dash-warn/30 px-3 py-1.5 rounded-md text-sm font-medium`}
+      className={`${className} flex items-start gap-2 bg-dash-warn/10 text-dash-text border border-dash-warn/40 px-3 py-2 rounded-md text-sm leading-relaxed`}
       data-testid="answer-key-note"
     >
-      <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
+      <Info className="h-4 w-4 mt-1 flex-shrink-0 text-dash-warn" />
       <span>
         {note.text}{' '}
         <a href={note.link.href} target="_blank" rel="noopener noreferrer" className="underline">
