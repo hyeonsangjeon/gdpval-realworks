@@ -17,18 +17,15 @@ import {
   PRECHECK_ITEMS_DESCRIBED,
   readWowRate,
 } from './rateReading'
+import { shade } from '../results/readResults'
 
 interface Props {
   wow: WowSummary
   delay?: number
 }
 
-function colorFor(rate: number): string {
-  // 0% red → 100% green via amber midpoint
-  const clamped = Math.max(0, Math.min(1, rate))
-  const hue = clamped * 130 // 0=red 130=green
-  return `hsl(${hue}, 70%, 45%)`
-}
+/** One green, darker for more, as in the sector map of the first page. */
+const shadeFor = (rate: number) => { const step = shade(rate * 100); return { backgroundColor: `var(--score-${step})`, color: `var(--on-score-${step})` } }
 
 /**
  * A cell whose rate cannot be read as a verdict, so it is not painted like one.
@@ -43,7 +40,7 @@ function colorFor(rate: number): string {
  * denominator at all and are published nowhere; folding them in is what first
  * made this read 447 and 385.)
  */
-const UNREADABLE_CELL = 'hsl(220, 8%, 28%)'
+const UNREADABLE_CELL = 'hsl(var(--muted))'
 
 type CellValue = {
   key: string
@@ -208,13 +205,9 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                             className={
                               v.unreadable
                                 ? 'rounded text-center font-mono text-xs font-semibold text-muted-foreground py-1 border border-dashed border-border'
-                                : 'rounded text-center font-mono text-xs font-semibold text-white py-1'
+                                : 'rounded text-center font-mono text-xs font-semibold py-1'
                             }
-                            style={{
-                              backgroundColor: v.unreadable
-                                ? UNREADABLE_CELL
-                                : colorFor(v.rate),
-                            }}
+                            style={v.unreadable ? { backgroundColor: UNREADABLE_CELL } : shadeFor(v.rate)}
                             title={
                               v.unreadable
                                 ? `${v.label ?? v.key}: ${

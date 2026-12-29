@@ -60,6 +60,40 @@ async function main() {
     assert.deepEqual(await page.locator('[data-bar]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.bar))), file.pair.spread.map(({ tasks }) => tasks))
     assert.equal(await page.locator('[data-lost]').count(), file.runs.reduce((sum, run) => sum + run.zero + run.none, 0))
 
+    // 1b. And every mark stands where its number says, in the colour of its own model.
+    const own = (name) => `var(--model-${name.replaceAll('.', '-')},`
+    const [across, up] = newest
+    for (const [index, run] of file.runs.entries()) {
+      const row = rows.nth(index)
+      const text = (await row.innerText()).replace(/\s+/g, ' ')
+      assert.ok(text.includes(`Published average ${run.average.toFixed(1)} of ${run.counted} tasks`), `${run.run}: the published average`)
+      assert.ok(text.includes(`Missing scores as 0 ${run.all.toFixed(1)} of all 220`), `${run.run}: the average over all`)
+      const drawn = await row.locator('[data-plot] > svg').evaluate((svg) => ({ width: svg.viewBox.baseVal.width, line: Number(svg.querySelector('line.stroke-dash-heading').getAttribute('x1')), dots: [...svg.querySelectorAll('[data-dot]')].map((dot) => ['cx', 'r', 'fill'].map((name) => dot.getAttribute(name))) }))
+      const radius = Number(drawn.dots[0][1])
+      const at = (score) => radius + (score / 100) * (drawn.width - 2 * radius)
+      assert.ok(Math.abs(drawn.line - at(run.average)) < 0.1, `${run.run}: the line of the average`)
+      const scores = file.tasks.filter((task) => task[4][index] === 'j').map((task) => task[3][index]).sort((a, b) => a - b)
+      drawn.dots.map(([cx]) => Number(cx)).sort((a, b) => a - b).forEach((cx, place) => assert.ok(Math.abs(cx - at(scores[place])) <= radius + 0.3, `${run.run}: dot ${place}`))
+      assert.ok(drawn.dots.every(([, , fill]) => fill.startsWith(own(run.model))), `${run.run}: the colour of the dots`)
+      const full = await page.locator(`[data-plot][aria-label^="The tasks of ${run.model}."] [data-square="judged"]`).evaluateAll((nodes) => nodes.map((node) => [node.getAttribute('y'), Number(node.getAttribute('fill-opacity')), node.getAttribute('fill')]))
+      full.forEach(([y, much, fill], place) => assert.ok(fill.startsWith(own(run.model)) && (!place || full[place - 1][0] !== y || full[place - 1][1] >= much), `${run.run}: square ${place}`))
+    }
+    // The crosses are drawn last, on top of the dots.
+    const crossed = (task) => Number(file.pair.marked.includes(task[0]))
+    const pairs = [...file.tasks].sort((a, b) => crossed(a) - crossed(b)).map((task) => file.pair.runs.map((index) => task[3][index])).filter((pair) => !pair.includes(null))
+    const scatter = await dots.evaluateAll((nodes) => { const lines = [...nodes[0].closest('svg').querySelectorAll('g > line')].map((line) => ['x1', 'x2', 'y1', 'y2'].map((name) => Number(line.getAttribute(name)))); return { left: lines[0][0], right: lines[8][0], floor: lines[1][2], top: lines[9][2], dots: nodes.map((node) => { const dot = node.querySelector('circle'); return dot && ['cx', 'cy', 'fill'].map((name) => dot.getAttribute(name)) }) } })
+    scatter.dots.forEach((dot, place) => {
+      if (!dot) return
+      const [x, y] = pairs[place]
+      assert.ok(Math.abs(Number(dot[0]) - (scatter.left + (x / 100) * (scatter.right - scatter.left))) < 0.5 && Math.abs(Number(dot[1]) - (scatter.floor - (y / 100) * (scatter.floor - scatter.top))) < 0.5, `dot ${place} of the two models`)
+      if (Math.abs(x - y) > 5.01) assert.ok(dot[2].startsWith(own(y > x ? up : across)), `the colour of dot ${place}`)
+    })
+    const bars = await page.locator('[data-bar]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill')))
+    file.pair.spread.forEach(({ from, to }, place) => assert.ok(from === -5 ? !bars[place].includes('--model-') : bars[place].startsWith(own(to <= -5 ? across : up)), `the colour of the bar from ${from}`))
+    assert.deepEqual(await page.locator('[data-shade]').allInnerTexts(), file.shared.sectors.flatMap(({ averages }) => averages.map((average) => average.toFixed(0))))
+    const why = await page.getByRole('region', { name: 'Why do some tasks have no judged score?' }).locator('table').first().locator('tbody tr').evaluateAll((lines) => lines.slice(0, -1).map((line) => [line.cells[0].innerText, ...[...line.cells].slice(1).map((cell) => cell.querySelectorAll('[data-lost]').length)]))
+    assert.deepEqual(why, file.reasons.map(({ id, name }) => [name, ...file.runs.map((run) => run.reasons.find((reason) => reason.id === id)?.tasks ?? 0)]).filter(([, ...counts]) => counts.some(Boolean)))
+
     // 2. It says what a reader has to know before comparing.
     const words = await page.locator('main').innerText()
     for (const said of [/This is not a ranking\./, /marked its own work too/, /so do not compare them/, /this decides nothing/, /a mistake of our own grader: the files fitted the task/]) assert.match(words, said)
@@ -73,6 +107,8 @@ async function main() {
     // 3. The numbers of every drawing are one click away, and the keyboard reads a drawing too.
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     assert.equal(await page.getByRole('region', { name: /^The numbers:/ }).count(), 6)
+    const counted = await page.getByRole('region', { name: 'The numbers: All 220 tasks, one square each' }).locator('tbody tr').evaluateAll((lines) => lines.slice(0, -1).map((line) => [...line.cells].slice(1).map((cell) => Number(cell.innerText))))
+    file.runs.forEach((run, index) => assert.equal(counted.reduce((sum, line) => sum + line[index], 0), run.judged, `${run.run}: the numbers under the squares`))
     const drawing = page.getByRole('region', { name: 'How far apart are the two newest models?' }).locator('[data-plot]')
     await drawing.focus()
     await page.keyboard.press('ArrowRight')
@@ -88,6 +124,9 @@ async function main() {
     }
     await page.goBack()
     await page.getByText('Track how').first().waitFor()
+    const hidden = await open({}, '/?tab=runs&debug=1')
+    for (const id of ['', 'runs', 'trends', 'errors', 'grading']) await hidden.locator(`nav a[href$="?${id && `tab=${id}&`}debug=1"]`).waitFor()
+    await hidden.context().close()
     await page.getByRole('link', { name: 'Results', exact: true }).click()
     await ready(page)
     assert.equal(new URL(page.url()).search, '')

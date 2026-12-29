@@ -11,6 +11,14 @@
       rel="stylesheet"
     />
     <title>GDPVal RealWorks Dashboard</title>
+    <script>
+      // The reader's own theme, before anything is drawn. src/contexts/ThemeContext.tsx decides the same way.
+      (function () {
+        var kept = null
+        try { kept = localStorage.getItem('theme') } catch (blocked) { /* the system decides */ }
+        document.documentElement.classList.toggle('dark', kept ? kept === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)
+      })()
+    </script>
     <meta
       name="description"
       content="Benchmark LLMs on real expert work with a YAML-driven experiment pipeline and live dashboard for GDPVal tasks."

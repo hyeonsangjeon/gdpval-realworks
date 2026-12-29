@@ -27,6 +27,8 @@ on:
       - 'data/notes/charts/**'          # what the charts of the notes read besides the reports
       - 'batch-runner/docs/run_records/audio_listening_test_20261222/**' # note-charts listening test
       - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**' # note-charts reasons of September's errors
+      - 'batch-runner/docs/run_records/sol220_readout_20261128/**' # aggregate-results reasons of exp042
+      - 'batch-runner/docs/run_records/astra220_readout_20261224/**' # aggregate-results reasons of exp059
 
   pull_request:
     branches: [main]
@@ -54,6 +56,8 @@ on:
       - 'data/notes/charts/**'
       - 'batch-runner/docs/run_records/audio_listening_test_20261222/**'
       - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**'
+      - 'batch-runner/docs/run_records/sol220_readout_20261128/**'
+      - 'batch-runner/docs/run_records/astra220_readout_20261224/**'
       - 'README.md'
       - 'README_KR.md'
       - 'docs/**'

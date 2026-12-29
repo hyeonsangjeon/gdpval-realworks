@@ -22,6 +22,8 @@ export default function GapBars({ results: { runs, pair } }: { results: Results 
     const step = width / (pair.spread.length + 0.6)
     const left = (width - step * pair.spread.length) / 2
     const most = Math.max(...pair.spread.map(({ tasks }) => tasks))
+    // Two long names do not fit side by side on the smallest phone.
+    const short = (model: string) => (width < 300 ? model.replace('gpt-', '') : model)
     const bars = pair.spread.map(({ from, to, tasks }, index) => {
       const h = tasks ? Math.max(2, (tasks / most) * (FLOOR - TOP)) : 0
       const who = from >= 5 ? up : to <= -5 ? across : null
@@ -41,8 +43,8 @@ export default function GapBars({ results: { runs, pair } }: { results: Results 
           <line x1={left} x2={left + step * bars.length} y1={FLOOR} y2={FLOOR} className="stroke-dash-border" />
           {pair.spread.map(({ from }, index) => ((index % 2 === (bars.findIndex((bar) => bar.from === -5) % 2)) || step > 34) && <text key={from} x={left + index * step} y={FLOOR + 17} textAnchor="middle" className="fill-dash-text-muted text-[12px]">{points(from, 0)}</text>)}
           {step > 34 && <text x={left + step * bars.length} y={FLOOR + 17} textAnchor="middle" className="fill-dash-text-muted text-[12px]">{points(pair.spread[pair.spread.length - 1].to, 0)}</text>}
-          <text x={left} y={FLOOR + 36} className="fill-dash-text-secondary text-[13px]">← {across} higher</text>
-          <text x={left + step * bars.length} y={FLOOR + 36} textAnchor="end" className="fill-dash-text-secondary text-[13px]">{up} higher →</text>
+          <text x={left} y={FLOOR + 36} className="fill-dash-text-secondary text-[13px]">← {short(across)} higher</text>
+          <text x={left + step * bars.length} y={FLOOR + 36} textAnchor="end" className="fill-dash-text-secondary text-[13px]">{short(up)} higher →</text>
         </>
       ),
     }

@@ -193,10 +193,10 @@ function GradeDetail() {
       else buckets['100%']++
     })
     return [
-      { label: `≤${NEAR_ZERO_MAX_PCT}%`, count: buckets['0%'], color: 'hsl(0, 84%, 60%)' },
-      { label: '~33%', count: buckets['33%'], color: 'hsl(25, 95%, 53%)' },
-      { label: '~67%', count: buckets['67%'], color: 'hsl(45, 93%, 47%)' },
-      { label: `≥${NEAR_PERFECT_MIN_PCT}%`, count: buckets['100%'], color: 'hsl(142, 71%, 45%)' },
+      { label: `≤${NEAR_ZERO_MAX_PCT}%`, count: buckets['0%'], color: 'hsl(var(--dash-bad))' },
+      { label: '~33%', count: buckets['33%'], color: 'hsl(var(--dash-warn))' },
+      { label: '~67%', count: buckets['67%'], color: 'hsl(var(--dash-warn))' },
+      { label: `≥${NEAR_PERFECT_MIN_PCT}%`, count: buckets['100%'], color: 'hsl(var(--dash-good))' },
     ]
   }, [grade])
 

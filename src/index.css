@@ -341,8 +341,13 @@
     padding: 0 !important;
     background: none !important;
   }
-  [data-note-chart] {
+  [data-note-chart], section[data-card] {
     break-inside: avoid;
+  }
+  /* On paper a browser leaves out the colour behind a text. Here it is the shade of a number and the key of a chart. */
+  main {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 @media (forced-colors: active) {

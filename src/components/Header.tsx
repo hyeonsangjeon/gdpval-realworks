@@ -1,37 +1,10 @@
 import { motion } from 'framer-motion'
 import { FlaskConical, Moon, Sun } from 'lucide-react'
 import { Button } from './ui/button'
-import { useState, useEffect } from 'react'
+import { useTheme } from '../contexts/ThemeContext'
 
 function Header() {
-  const [isDark, setIsDark] = useState(true)
-
-  useEffect(() => {
-    // Check localStorage or system preference
-    const savedTheme = localStorage.getItem('theme')
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    const shouldBeDark = savedTheme ? savedTheme === 'dark' : prefersDark
-
-    setIsDark(shouldBeDark)
-    if (shouldBeDark) {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [])
-
-  const toggleTheme = () => {
-    const newIsDark = !isDark
-    setIsDark(newIsDark)
-
-    if (newIsDark) {
-      document.documentElement.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
-    }
-  }
+  const { isDark, toggle } = useTheme()
 
   return (
     <motion.header
@@ -55,7 +28,8 @@ function Header() {
           <Button
             variant="outline"
             size="icon"
-            onClick={toggleTheme}
+            onClick={toggle}
+            aria-label={isDark ? 'Use the light theme' : 'Use the dark theme'}
             className="transition-all hover:scale-110"
           >
             {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}

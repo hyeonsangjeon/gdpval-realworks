@@ -142,6 +142,9 @@ export function gap(tasks, one, other, marked) {
 export function buildResults({ grades, jobs, dates, causes, solving }) {
   const runs = [...grades].sort((a, b) => dates[a.run_short_id].localeCompare(dates[b.run_short_id]))
   must(runs.length >= 2, 'fewer than two full runs')
+  must(new Set(runs.map((grade) => grade.judge_model)).size === 1, 'the full runs have different judges, and the page names one')
+  // For every run the page says whether its answers were searched for the answer key. Those of exp003 were not.
+  for (const grade of runs) must(grade.run_short_id === 'exp003' || answerKeyNote(grade.experiment_id), `${grade.run_short_id}: src/lib/scoreBasis.js does not say whether its answers were searched for the answer key`)
   const rows = runs.map((grade) => new Map(grade.tasks.map((task) => [task.task_id, task])))
   const ids = [...rows[0].keys()]
   must(ids.length === OFFICIAL_TASK_COUNT && rows.every((run) => run.size === ids.length && ids.every((id) => run.has(id))), 'the full runs do not hold the same 220 tasks')
@@ -202,6 +205,7 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
   const averages = (some) => runs.map((_, index) => (some.length ? round(mean(some.map((task) => task.scores[index])), 4) : null))
   const [one, other] = [runs.length - 2, runs.length - 1]
   for (const id of FILES_FITTED) must(tasks.some((task) => task.id === id && task.causes.includes('files_fitted')), `our grader did not set aside an answer to ${id}`)
+  must(marked[other].size === 0, `${runs[other].run_short_id}: the chart of two models ascribes every crossed answer to the older one, and here the newer one has some`)
   return {
     schema: 'results-v1',
     sectors,
@@ -256,6 +260,7 @@ export async function readSources(root = ROOT) {
   // A composed run has a record of its own that names the cause of every task without a score.
   for (const { run_short_id: run, composite } of grades) {
     if (!composite) continue
+    must(composite.readout, `${run}: the composed grade names no readout, and so no record of its causes`)
     const { tasks } = await json(join(root, composite.readout.replace(/\.md$/, ''), 'with_retry.json'))
     causes[run] = new Map(tasks.map((task) => [task.task_id, task.cause]))
   }

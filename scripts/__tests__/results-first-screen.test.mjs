@@ -87,6 +87,20 @@ test('what the page says below the reasons holds: the last three count as 0, and
   assert.deepEqual(results.runs.map((one) => [tasksOf(one, 'type'), tasksOf(one, 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0]]);
 });
 
+test('the reasons, the second tries and the sectors are those of the records', () => {
+  const reasons = (name) => Object.fromEntries(run(name).reasons.map(({ id, tasks }) => [id, tasks]));
+  assert.deepEqual(reasons('exp003'), { run: 9, type: 8, format: 6 });
+  // exp035_grading_coverage_220.md: 41 + 14 + 9 + 6 without a file, and 8 that the grader could not choose.
+  assert.deepEqual(reasons('exp035'), { service: 57, filter: 9, limit: 3, grader: 8, model: 1 });
+  assert.deepEqual(run('exp035').reasons[0].what[0], { name: 'too many requests', tasks: 41 });
+  // The readouts of 28 November and 24 December, after the second tries.
+  assert.deepEqual(reasons('exp042'), { filter: 5, grader: 2, type: 1 });
+  assert.deepEqual(reasons('exp059'), { filter: 2, limit: 5, grader: 7, model: 1, type: 1 });
+  assert.deepEqual(['exp003', 'exp035', 'exp042', 'exp059'].map((name) => run(name).again), [37, 93, 10, 12]);
+  assert.equal(results.pair.neverSearched.length, 1);
+  for (const [job, sector] of [['Registered Nurses', 'Health care'], ['Recreation Workers', 'Government']]) assert.deepEqual([...new Set(results.tasks.filter((task) => task.job === job).map((task) => task.sector))], [sector], job);
+});
+
 test('models stand side by side only on tasks that the judge read for all of them', () => {
   const shared = results.tasks.filter(({ states }) => states.every((state) => state === 'judged'));
   assert.equal(shared.length, results.shared.tasks);
@@ -155,7 +169,7 @@ test('numbers, months and lists are written the same everywhere', () => {
   assert.deepEqual([points(-2.04), points(2.04, 1, true), points(-0.01), points(-85, 0)], ['−2.0', '+2.0', '0.0', '−85']);
   assert.equal(monthOf('2026-12-24'), 'Dec 2026');
   assert.deepEqual([listed(['a']), listed(['a', 'b']), listed(['a', 'b', 'c'])], ['a', 'a and b', 'a, b and c']);
-  assert.equal(inWords(results.runs.length), 'Four');
+  assert.equal(inWords(4), 'Four');
   assert.deepEqual([0, 49.9, 50, 57.5, 87.4, 87.5, 100].map(shade), [0, 0, 0, 1, 4, 5, 5]);
   assert.throws(() => readResults({ schema: 'results-v2' }), /does not know/);
 });

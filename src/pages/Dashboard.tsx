@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { Moon, Sun } from 'lucide-react'
 import LeaderboardView from '../components/dashboard/LeaderboardView'
 import RunNumbers from '../components/dashboard/RunNumbers'
@@ -48,7 +48,19 @@ export default function Dashboard() {
   // Display toggle only (not access control) — these reports are not sensitive.
   const debug = searchParams.get('debug') === '1'
   const tab = TABS.find(({ id }) => id === searchParams.get('tab'))?.id ?? 'results'
-  const { reports, experiments, sectorMatrix, generated, loading, error } = useReports()
+  // The tabs stand in a header that never scrolls away: another tab starts at its top, and only the way back keeps the place.
+  const moved = useNavigationType()
+  useLayoutEffect(() => { if (moved !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }) }, [tab, moved])
+  // Every tab has an address, so it has a name of its own in the history, in the bookmarks and for a screen reader.
+  useEffect(() => {
+    const name = 'GDPVal RealWorks Dashboard'
+    if (tab !== 'results') document.title = `${TABS.find(({ id }) => id === tab)?.label} | ${name}`
+    return () => { document.title = name }
+  }, [tab])
+  // The first screen draws nothing from the reports. The other tabs load them once and keep them.
+  const [wanted, setWanted] = useState(tab !== 'results')
+  if (!wanted && tab !== 'results') setWanted(true)
+  const { reports, experiments, sectorMatrix, generated, loading, error } = useReports(wanted)
   const { isDark, toggle: toggleTheme } = useTheme()
   const [aboutOpen, setAboutOpen] = useState(false)
 
@@ -80,7 +92,7 @@ export default function Dashboard() {
   return (
     <div className="flex min-h-screen flex-col bg-dash-page">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
-      <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card">
+      <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card print:static">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-1 px-4 md:gap-x-7 md:flex-nowrap md:px-6">
           <h1 className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">GDPVal RealWorks</h1>
           <nav aria-label="Pages" className="scrollbar-hide order-last -mx-4 flex w-[calc(100%+2rem)] gap-x-5 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:gap-x-6 md:px-0">
@@ -97,13 +109,13 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
+      <main id="content" tabIndex={-1} className="scroll-mt-24 md:scroll-mt-16 mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
         {tab === 'results' ? <ResultsView /> : error ? (
           <div role="alert" className="py-20 text-center">
             <p className="font-semibold text-dash-heading">Error loading reports</p>
             <p className="mt-2 text-sm text-dash-text-secondary">{error}</p>
           </div>
-        ) : loading ? (
+        ) : loading || !generated ? (
           <div role="status" className="py-20 text-center">
             <div aria-hidden="true" className="mb-4 inline-block h-8 w-8 animate-spin rounded-full border-2 border-dash-text-faint border-t-dash-heading" />
             <p className="text-dash-text-secondary">Loading experiments...</p>

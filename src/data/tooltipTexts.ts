@@ -97,7 +97,7 @@ export const tooltipTexts = {
     structureVsReasoning:
       "Splits deterministic verification (file format, sheet names, etc.) from LLM judgement (content correctness). Large gap = strong structure but weak reasoning, or vice versa.",
     sectorHeatmap:
-      "Visualizes per-sector pass rates so weak sector + weak category combinations stand out. Color: 0% red → 100% green.",
+      "Visualizes per-sector pass rates so weak sector + weak category combinations stand out. Color: the higher the rate, the darker the green in the light theme and the lighter in the dark one. Everything below 57.5% is alike.",
     scoreDensity:
       "OpenAI's hosted grader produced only 4 task-level scores (0/33/67/100). Our item-level partials roll up to 10 buckets across the full 0–100% range.",
     rubricSeverity:
