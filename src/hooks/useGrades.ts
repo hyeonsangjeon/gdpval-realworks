@@ -134,9 +134,7 @@ export interface CompositeGrade {
 export interface GradeResult {
   id: string
   /** Stable experiment identifier (e.g. "exp998_smoke_baseline_sample").
-   *  Promoted to a 1st-class field by dashboard_cleanup PR #1 so
-   *  ScopeBadge / ExperimentDetail can match grade rows by exact equality
-   *  rather than startsWith heuristics. */
+   *  The build finds the grading of a run by it, letter for letter. */
   experiment_id: string
   /** Grade lifecycle state, derived in aggregate-grades.mjs.
    *  - `graded_v1`   — v1.0 schema (rubric-based LLM-judge result)
