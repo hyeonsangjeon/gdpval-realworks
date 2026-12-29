@@ -90,7 +90,12 @@ function fromGrade(grade, record, line, sectorOf) {
   const { tasks } = grade
   const left = (task) => !['no_deliverable', 'inference_failed'].includes(task.outcome)
   const finished = tasks.filter(left).length
-  if (record) must(record.tasks === tasks.length && record.finished === finished, `${run}: ${finished} of ${tasks.length} tasks left a file, and its record says ${record.finished} of ${record.tasks}`)
+  if (record) {
+    const said = `${run}: ${finished} of ${tasks.length} tasks left a file, and its record says ${record.finished} of ${record.tasks}`
+    must(record.tasks === tasks.length && record.finished >= finished, said)
+    // A task can end without an error and leave no file.
+    if (record.finished > finished) warn(said)
+  }
   const known = record || (line?.from && line.to)
   const judged = grade.graded_at?.slice(0, 10)
   must(known || judged, `${run}: no record says when it ran or when it was judged`)

@@ -196,6 +196,10 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.equal(buildRuns({ ...real, index: { ...real.index, reports } }).runs.find((one) => one.run === 'exp035').seconds, null);
 
   assert.throws(() => withGrade(judged({ summary: { ...pattern.summary, avg_score_pct: 12 } })), /the rows give .* the grade says 12/);
+  // A task that ended without an error and left no file is not finished. A record with fewer finished tasks than files contradicts the grade.
+  const without = structuredClone(pattern.tasks);
+  without.find(({ outcome }) => !['no_deliverable', 'inference_failed'].includes(outcome)).outcome = 'no_deliverable';
+  assert.equal(buildRuns({ ...real, grades: [...real.grades, judged({ tasks: without })], records: { ...real.records, [id]: real.records[pattern.experiment_id] } }).runs.find((one) => one.run === 'exp9001').finished, find('exp063').finished - 1);
   assert.throws(() => withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], finished: 1 } } }), /its record says 1 of 6/);
   assert.throws(() => buildRuns({ ...real, index: { ...real.index, reports: real.index.reports.map((report) => ({ ...report, summary: { ...report.summary, error_count: 219 } })) } }), /the report says 219/);
 });
