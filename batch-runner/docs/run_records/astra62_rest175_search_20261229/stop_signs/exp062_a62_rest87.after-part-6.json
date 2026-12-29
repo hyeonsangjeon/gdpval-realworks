@@ -1,0 +1,198 @@
+{
+ "schema_version": "stop-signs-v1",
+ "rules": "docs/astra62-preregistration.md",
+ "run": "exp062_a62_rest87",
+ "parts": [
+  "52352282701",
+  "52383764948",
+  "52419547749",
+  "52445192416",
+  "52468749248",
+  "52496099336"
+ ],
+ "parts_with_their_own_record": 6,
+ "tasks_started": 87,
+ "tasks_listed": 87,
+ "attempts": 87,
+ "signs": [
+  {
+   "sign": "Cost",
+   "value": "2.92 (253.93 for 87 tasks)",
+   "line": "from the 44th task started on: more than 5.37 booked dollars per task started (467.00 for 87)",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Tokens per task",
+   "value": "new input 52,549, cached input 941,614, output 42,370 over 82 tasks",
+   "line": "outside new input 31,964 to 71,918, cached input 551,050 to 1,239,863, output 23,923 to 53,828",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 82,
+    "with": "exp053_astra_rest87",
+    "with_the_retry_run": 1,
+    "what": "82 of the 87 tasks started, which both finished with whole counts",
+    "new_input": {
+     "average": 52549.26829268293,
+     "gpt-6-astra": 68493.41463414633,
+     "expected": 47945.39024390244,
+     "low": 31963.593495934958,
+     "high": 71918.08536585367
+    },
+    "cached_input": {
+     "average": 941614.231707317,
+     "gpt-6-astra": 826575.5487804879,
+     "expected": 826575.5487804879,
+     "low": 551050.3658536585,
+     "high": 1239863.3231707318
+    },
+    "output": {
+     "average": 42369.91463414634,
+     "gpt-6-astra": 35885.07317073171,
+     "expected": 35885.07317073171,
+     "low": 23923.38211382114,
+     "high": 53827.60975609756
+    }
+   }
+  },
+  {
+   "sign": "Time",
+   "value": "11.11 minutes",
+   "line": "more than 15.56 minutes per attempt on average",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 87,
+    "with": "exp053_astra_rest87",
+    "with_the_retry_run": 1,
+    "what": "every attempt on the 87 tasks started",
+    "gpt-6-astra": 10.372169348659003,
+    "high": 15.558254022988505
+   }
+  },
+  {
+   "sign": "Our 30-minute limit",
+   "value": "0 of 87 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "All of the model's losses",
+   "value": "2 of 87 attempts (2.3%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "e4f664ea-0e5c-4e4e-a0d3-a87a33da947a: the content filter stopped it",
+    "1bff4551-1d54-4e37-b2e0-d5c3f2ea4a45: the content filter stopped it"
+   ]
+  },
+  {
+   "sign": "A failure for which the job log names no cause",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Azure's losses",
+   "value": "1 in all, no 3 within 10 minutes",
+   "line": "3 within 10 minutes of each other, or 13 in all",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "94925f49-36bc-42da-b45b-61078d329300: Azure or the connection failed"
+   ]
+  },
+  {
+   "sign": "Content filter",
+   "value": "2 in all, at most 2 in 25 tasks in a row",
+   "line": "3 in any 25 tasks in a row",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "e4f664ea-0e5c-4e4e-a0d3-a87a33da947a: the content filter stopped it",
+    "1bff4551-1d54-4e37-b2e0-d5c3f2ea4a45: the content filter stopped it"
+   ]
+  },
+  {
+   "sign": "Another model answered",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A sub-agent started",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "An attempt reported no tokens",
+   "value": "none",
+   "line": "more than 3 in the run",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Our cost check refused a task",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  }
+ ],
+ "another_window": false,
+ "met": [],
+ "cannot_be_read": [],
+ "lost_tasks": [
+  {
+   "task_id": "e4f664ea-0e5c-4e4e-a0d3-a87a33da947a",
+   "whose": "model",
+   "how": "content_filter",
+   "why": "the content filter stopped it",
+   "github_run": "52419547749",
+   "at": "2026-12-29T00:54:13+00:00",
+   "log_line": "[sol-batch] e4f664ea attempt 1: booked 6.84119310 (settled_partial); app-server window 1000000; last request input tokens 17016; tier short at 17016; solve spend 98.63241444 ✗ the Codex turn failed: stream disconnected before completion: Incomplete response returned, reason: content_filter, mem=211MB"
+  },
+  {
+   "task_id": "94925f49-36bc-42da-b45b-61078d329300",
+   "whose": "azure",
+   "how": "azure",
+   "why": "Azure or the connection failed",
+   "github_run": "52445192416",
+   "at": "2026-12-29T04:18:45+00:00",
+   "log_line": "[sol-batch] 94925f49 attempt 1: booked 8.82011676 (settled_partial); app-server window 1000000; last request input tokens 27422; tier short at 27422; solve spend 152.79241992 ✗ the Codex turn failed: stream disconnected before completion: Transport error: network error: error decoding response body, mem=211MB"
+  },
+  {
+   "task_id": "1bff4551-1d54-4e37-b2e0-d5c3f2ea4a45",
+   "whose": "model",
+   "how": "content_filter",
+   "why": "the content filter stopped it",
+   "github_run": "52445192416",
+   "at": "2026-12-29T04:46:06+00:00",
+   "log_line": "[sol-batch] 1bff4551 attempt 1: booked 6.74931264 (settled_partial); app-server window 1000000; last request input tokens 13054; tier short at 13054; solve spend 165.77549184 ✗ the Codex turn failed: stream disconnected before completion: Incomplete response returned, reason: content_filter, mem=212MB"
+  }
+ ],
+ "to_name": [],
+ "to_look_up": [],
+ "no_entry": {},
+ "notes": [
+  "No report of another model does not prove that the model asked for answered every request."
+ ],
+ "lines_of": "docs/astra62-preregistration-amendment-2.md",
+ "not_read_yet": []
+}

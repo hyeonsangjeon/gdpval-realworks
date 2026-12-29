@@ -13,6 +13,16 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-29: gpt-6.2-astra worked on the other 87 of its last 175 tasks with our copy of the answer key closed
+  (`exp062_a62_rest87`). It gave 84 answers. 83 were searched before they are judged; by a standing rule neither a
+  person nor Claude Code opens the one to 0818571f, which is judged like the others. None is marked. One, the list of
+  pills (f2986c1f), would be marked by a looser reading of one rule, so the report on the 220 tasks will give every
+  average and gap that uses its score or that of the guide for veterans (0353ee0c) three times: as it is, without the
+  guide alone, and without both. On 4 of the 87 tasks the model's commands named the closed folder where copies of the
+  table with all checklists lay, which makes 9 of the 175. Three tasks have no answer: Azure's content filter stopped
+  e4f664ea and 1bff4551, and 94925f49 was lost when the connection to Azure broke and goes into the one retry round.
+  The record of exp061 now has both parts (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`), and
+  the dashboard has a note on this run as well (`src/lib/scoreBasis.js`).
 - 2026-12-29: gpt-6.2-astra worked on 88 of its last 175 tasks with our copy of the answer key closed
   (`exp061_a62_rest88`). It gave 86 answers. They were searched before they are judged, five of them only by the
   model's last message (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`). None is marked: none holds
