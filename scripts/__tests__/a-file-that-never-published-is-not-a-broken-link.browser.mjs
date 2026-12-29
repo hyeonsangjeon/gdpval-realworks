@@ -476,7 +476,7 @@ async function composedEntry(browser, base) {
     await assertNoHangul(page, '/?tab=trends')
     await page.getByRole('link', { name: 'Errors', exact: true }).click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"] li', { hasText: 'exp041' }).innerText()
-    assert.equal(errorsRetry, 'exp042: all 10 finished in another run, exp041. Not finished: 5 tasks instead of 15.')
+    assert.equal(errorsRetry, 'exp042: 15 tasks did not finish at first. 10 of them were tried again in another run, exp041, and all 10 finished. The other 5 were not tried again.')
     assert.ok((await page.locator('[data-again="exp042"]').textContent()).endsWith('10 of 10'))
     await assertNoHangul(page, '/?tab=errors')
 

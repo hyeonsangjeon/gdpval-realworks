@@ -9,10 +9,12 @@ import { month, reasonsOf, repeated, together, usesCommands, type Errors, type R
 /** A task is drawn when it ended without an answer in at least a quarter of the runs. The table has them all. */
 const SHARE = 4
 /** The name of a job gets what the runs leave, and stands above its squares where that is too little. */
-const NAME = { least: 250, most: 400 }
+const NAME = { least: 250, most: 480 }
 /** So wide is the number of a run, with the room before the next one. */
 const NUMBER = 23
 const TIMES = 74
+/** The numbers of the runs in one cell. A narrow column breaks after every fourth, and not after each of them. */
+const inFours = (runs: readonly string[]) => runs.map((run, index) => run + (index === runs.length - 1 ? '' : index % 4 === 3 ? ', ' : ',\u00a0')).join('')
 /** Cuts a name that would run into what stands beside it. The box of a square has all of it. */
 const cut = (name: string, room: number) => { const letters = Math.floor(room / 6.7); return name.length <= letters ? name : `${name.slice(0, letters - 1).trimEnd()}…` }
 
@@ -36,7 +38,7 @@ export default function RepeatedTasks({ errors, runs }: { errors: Errors; runs: 
     const months = inOrder.flatMap(({ date }, index) => (index && month(date) === month(inOrder[index - 1].date) ? [] : [{ name: month(date), index }]))
     return {
       height: top + shown.length * line + 2,
-      marks: shown.flatMap((task, row) => task.runs.flatMap((one, index) => (one ? [{ x: left + index * step, y: yOf(row), ...size, row, value: nameOf.get(one.reason)!, name: `${inOrder[index].run}, ${inOrder[index].model}, recorded: ${one.word}. ${task.job}, task ${task.id}` }] : []))),
+      marks: shown.flatMap((task, row) => task.runs.flatMap((one, index) => (one ? [{ x: left + index * step, y: yOf(row), ...size, row, value: nameOf.get(one.reason)!, name: `${task.job}, task ${task.id}. ${inOrder[index].run}, ${inOrder[index].model}: ${one.word}` }] : []))),
       draw: () => (
         <>
           {beside
@@ -51,9 +53,10 @@ export default function RepeatedTasks({ errors, runs }: { errors: Errors; runs: 
               </>}
           {shown.map((task, row) => {
             const words = beside ? yOf(row) + 12 : yOf(row) - 6
+            const job = cut(task.job, beside ? name - 88 : width - 92)
             return (
               <g key={task.id} data-repeated={task.id} data-times={task.times}>
-                <text x={0} y={words} className="fill-dash-text text-[13px]">{cut(task.job, beside ? name - 88 : width - 92)}</text>
+                <text x={0} y={words} className="fill-dash-text text-[13px]">{job}{job !== task.job && <title>{task.job}</title>}</text>
                 <text x={beside ? name - 12 : width - 24} y={words} textAnchor="end" className="fill-dash-text-muted font-mono text-[12px]">{task.id}</text>
                 {task.runs.map((one, index) => (one
                   ? <Square key={index} x={left + index * step} y={yOf(row)} {...size} reason={one.reason} />
@@ -74,7 +77,7 @@ export default function RepeatedTasks({ errors, runs }: { errors: Errors; runs: 
       title="Which tasks fail again and again?"
       lead={`The ${shown.length} tasks that ended without an answer in ${least} or more of the ${runs.length} full runs, by the job they belong to. One square for each run, the oldest on the left. Hollow: the task was finished.`}
       note={`${tasks.length} of the ${errors.full} tasks ended without an answer in at least one full run, ${once} of them in only one. The table lists them all.${withCommands.length ? ` ${listed(withCommands.map((index) => inOrder[index].run))}, which worked with commands, ${withCommands.length === 1 ? 'has' : 'have'} ${there || 'none'} of the coloured squares above.` : ''}`}
-      table={{ head: ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp)'], rows: tasks.map((task) => [task.job, task.id, together(task.sector), together(`${task.times} of ${runs.length}`), together(task.runs.flatMap((one, index) => (one ? [inOrder[index].run.replace('exp', '')] : [])).join(' '))]) }}
+      table={{ head: ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp)'], rows: tasks.map((task) => [task.job, task.id, together(task.sector), together(`${task.times} of ${runs.length}`), inFours(task.runs.flatMap((one, index) => (one ? [inOrder[index].run.replace('exp', '')] : [])))]) }}
     >
       <Key reasons={reasonsOf(shown.flatMap((task) => task.runs.flatMap((one) => one ?? [])), errors.reasons)} />
       <Plot

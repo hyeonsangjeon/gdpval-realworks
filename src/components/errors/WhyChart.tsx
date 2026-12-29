@@ -2,7 +2,7 @@ import { useCallback, type CSSProperties } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
-import { monthOf } from '../results/readResults'
+import { listed, monthOf } from '../results/readResults'
 import { Finished, Key, Square, whyColour } from './Reasons'
 import { month, percent, reasonsOf, squares, together, usesCommands, wordsOf, type Errors, type Failure, type Run } from './readErrors'
 
@@ -25,14 +25,14 @@ function partsOf(all: readonly Run[], tests: readonly Run[]) {
 }
 
 /** What the box says about one square. */
-const says = (one: Failure, run: Run, name: string) => ({ value: name, name: `${one.job}, task ${one.id}. ${run.run} recorded: ${one.word}` })
+const says = (one: Failure, run: Run, name: string) => ({ value: name, name: `${one.job}, task ${one.id}. ${run.run}: ${one.word}` })
 
 /** One row for each run and one square for each task that ended without an answer, in the colour of the reason. */
 export default function WhyChart({ errors, all, tests }: { errors: Errors; all: readonly Run[]; tests: readonly Run[] }) {
   const layout = useCallback((width: number): Drawing => {
     const beside = width >= WIDE
     const left = beside ? NAME : 0
-    const most = Math.max(...all.map(({ failed }) => failed.length))
+    const most = Math.max(1, ...all.map(({ failed }) => failed.length))
     const room = width - left - (beside ? COUNT : 0)
     const pitch = Math.max(beside ? 8.4 : 10, Math.min(12, room / most))
     const size = pitch - 2
@@ -53,7 +53,7 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
         y += (beside ? step - pitch : 18) + lines * pitch + (beside ? 0 : 9)
       }
     }
-    const inOneLine = beside && most * pitch <= room + 0.01
+    const inOneLine = beside && all.length > 0 && most * pitch <= room + 0.01
     // Tenths of a full run, where every row is one line. The small tests have another base.
     const grid = inOneLine ? [0.1, 0.2, 0.3].map((share) => ({ share, x: left + share * errors.full * pitch - 1 })).filter(({ x }) => x < width - 30) : []
     const floor = Math.max(...rows.filter(({ whole }) => !whole).map((row) => row.y)) + step
@@ -90,16 +90,19 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
     }
   }, [errors, all, tests])
 
-  const lost = all.flatMap(({ failed }) => failed)
-  const reasons = reasonsOf(lost, errors.reasons)
-  const most = Math.max(...reasons.map(({ tasks }) => tasks))
+  const counted = all.length > 0 ? all : tests
+  const lost = counted.flatMap(({ failed }) => failed)
+  // The key has every colour of the drawing, also one that only a small test has, and counts the full runs where there are any.
+  const reasons = reasonsOf([...all, ...tests].flatMap(({ failed }) => failed), errors.reasons).map((reason) => ({ ...reason, tasks: lost.filter((one) => one.reason === reason.id).length }))
+  const most = Math.max(1, ...reasons.map(({ tasks }) => tasks))
+  const read = all.filter((run) => run.read).map(({ run }) => run)
   return (
     <ResultCard
       title="Why did tasks not finish?"
-      lead={`One square for each task that ended without an answer, out of ${errors.full} in every full run, newest run first. The colour is the reason in the record of the run.`}
-      note="Point at a square to see the task and the word in the record, and the same task in the other runs. The colour says how a task ended. It does not say whose fault it was."
+      lead={`One square for each task that ended without an answer, out of ${errors.full} in every full run, newest run first. The colour is the reason that the run recorded.${read.length ? ` For ${listed(read)}, we read the cause out of the record ourselves.` : ''}`}
+      note="Point at a square to see the task, the reason in more detail, and the same task in the other runs. The colour says how a task ended. It does not say whose fault it was."
       table={{
-        head: ['Run', ...reasons.map(({ name }) => name), 'All', 'Words in the record'],
+        head: ['Run', ...reasons.map(({ name }) => name), 'All', 'In more detail'],
         rows: [...all, ...tests].map((run) => {
           const own = new Map(reasonsOf(run.failed, errors.reasons).map(({ id, tasks }) => [id, tasks]))
           return [together(`${run.run}, ${run.model}`), ...reasons.map(({ id }) => own.get(id) ?? 0), together(`${run.failed.length} of ${run.tasks}`), wordsOf(run.failed) || '–']
@@ -109,7 +112,7 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
       <div className="relative">
         {/* On a wide screen the key stands in the free room beside the short rows. */}
         <div className="mb-5 xl:absolute xl:right-0 xl:top-[var(--below)] xl:z-[1] xl:mb-0 xl:w-[520px] xl:rounded-md xl:border xl:border-dash-border xl:bg-dash-card xl:px-5 xl:py-4" style={{ '--below': `${2 * TITLE + GAP + all.filter(usesCommands).length * STEP + 24}px` } as CSSProperties}>
-          <p className="mb-2.5 text-[13px] font-semibold text-dash-heading">The {all.length} full runs together: {lost.length} times without an answer</p>
+          <p className="mb-2.5 text-[13px] font-semibold text-dash-heading">{all.length > 0 ? `The ${all.length} full runs` : 'The small tests'} together: {lost.length} times without an answer</p>
           <Key reasons={reasons}>
             {({ id, name, tasks }) => (
               <>

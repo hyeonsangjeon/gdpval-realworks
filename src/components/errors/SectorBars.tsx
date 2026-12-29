@@ -6,9 +6,13 @@ import { plural } from '../results/readResults'
 import { Key, Square } from './Reasons'
 import { bySector, modelsOf, percent, reasonsOf, type Errors, type Run } from './readErrors'
 
+/** The model that a reader chose is still chosen on the way back from a run. */
+let picked = ''
+
 /** The share of tasks without an answer in each kind of work, over the runs of one model or of all. */
 export default function SectorBars({ errors, runs }: { errors: Errors; runs: readonly Run[] }) {
-  const [model, setModel] = useState('')
+  const [choice, setChoice] = useState(picked)
+  const model = runs.some((run) => run.model === choice) ? choice : ''
   const chosen = useMemo(() => runs.filter((run) => !model || run.model === model), [runs, model])
   const sectors = useMemo(() => bySector(errors, chosen), [errors, chosen])
   const layout = useCallback((width: number): Drawing => {
@@ -58,7 +62,7 @@ export default function SectorBars({ errors, runs }: { errors: Errors; runs: rea
     >
       <label className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-dash-text-secondary">
         Runs of
-        <select value={model} onChange={(event) => setModel(event.target.value)} className="h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text">
+        <select value={model} onChange={(event) => { picked = event.target.value; setChoice(picked) }} className="h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text">
           <option value="">all models ({runs.length} runs)</option>
           {modelsOf(runs).map((one) => <option key={one.model} value={one.model}>{one.model} ({plural(one.runs, 'run')})</option>)}
         </select>

@@ -36,9 +36,10 @@ export default function Dashboard() {
     if (tab !== 'results') document.title = `${TABS.find(({ id }) => id === tab)?.label} | ${name}`
     return () => { document.title = name }
   }, [tab])
-  // The first screen draws nothing from the reports. The other tabs load them once and keep them.
-  const [wanted, setWanted] = useState(tab !== 'results')
-  if (!wanted && tab !== 'results') setWanted(true)
+  // Results and Errors each draw from a small file of their own. The other tabs load the reports once and keep them.
+  const fromReports = tab !== 'results' && tab !== 'errors'
+  const [wanted, setWanted] = useState(fromReports)
+  if (!wanted && fromReports) setWanted(true)
   const { reports, experiments, sectorMatrix, generated, loading, error } = useReports(wanted)
 
   // Scope experiments and report narratives/errors together, then sort.
@@ -59,7 +60,7 @@ export default function Dashboard() {
   const totalTasks = OFFICIAL_TASK_COUNT
 
   return (
-    <PageFrame tab={tab} generated={generated}>
+    <PageFrame tab={tab} generated={fromReports ? generated : null}>
       {tab === 'results' ? <ResultsView /> : tab === 'errors' ? <ErrorsView debug={debug} /> : error ? (
         <div role="alert" className="py-20 text-center">
           <p className="font-semibold text-dash-heading">Error loading reports</p>

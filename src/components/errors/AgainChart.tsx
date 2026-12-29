@@ -3,9 +3,11 @@ import Plot from '../charts/Plot'
 import { softOf, type Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { listed, plural } from '../results/readResults'
-import { outcomeOf, percent, together, type Errors, type Outcome, type Run } from './readErrors'
+import { outcomeOf, percent, sideBySide, together, triedElsewhere, type Errors, type Outcome, type Run } from './readErrors'
 
 const BESIDE = 400
+/** One task out of 220 would be a hair. Every part is at least so wide, with the gap of 1 before it. */
+const LEAST = 4
 const PARTS: { id: keyof Outcome; name: string; fill: string; soft?: boolean }[] = [
   { id: 'atOnce', name: 'Finished at once', fill: 'var(--chart-success)', soft: true },
   { id: 'after', name: 'Finished after another try', fill: 'var(--chart-success)' },
@@ -19,17 +21,13 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
     const beside = width >= BESIDE
     const [left, right] = beside ? [146, width - 66] : [0, width]
     const [step, bar] = beside ? [17, 11] : [38, 11]
-    const x = (tasks: number) => left + (tasks / errors.full) * (right - left)
     const top = 22
     const rows = runs.map((run, row) => {
       const y = top + row * step + (beside ? (step - bar) / 2 : 18)
-      let from = 0
-      const parts = PARTS.flatMap((part) => {
-        const tasks = outcomeOf(run)[part.id]
-        if (!tasks) return []
-        const place = { ...part, tasks, x: x(from) + (from ? 1 : 0), w: x(from + tasks) - x(from) - (from ? 1 : 0) }
-        from += tasks
-        return [place]
+      const counts = PARTS.map(({ id }) => outcomeOf(run)[id])
+      const parts = sideBySide(counts, right - left, LEAST).flatMap(({ from, to }, index) => {
+        const gap = from > 0 ? 1 : 0
+        return counts[index] ? [{ ...PARTS[index], tasks: counts[index], x: left + from + gap, w: to - from - gap }] : []
       })
       return { run, y, parts }
     })
@@ -50,7 +48,7 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
               <g key={run.run} data-again={run.run} data-parts={parts.map(({ id, tasks }) => `${id} ${tasks}`).join(', ')}>
                 <text x={0} y={line} className="fill-dash-text text-[13px]">{run.model}</text>
                 <text x={92} y={line} className="fill-dash-text-secondary text-[13px]">{run.run}</text>
-                {parts.map((part) => <rect key={part.id} x={part.x} y={y} width={Math.max(1, part.w)} height={bar} rx={1.5} fill={part.fill} fillOpacity={part.soft ? softOf('success') : 1} />)}
+                {parts.map((part) => <rect key={part.id} x={part.x} y={y} width={part.w} height={bar} rx={1.5} fill={part.fill} fillOpacity={part.soft ? softOf('success') : 1} />)}
                 <text x={width} y={line} textAnchor="end" className="fill-dash-text text-[13px]">{run.again ? <><tspan className="font-semibold">{run.again.finished}</tspan> of {run.again.tasks}</> : '–'}</text>
               </g>
             )
@@ -60,7 +58,7 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
     }
   }, [errors, runs])
 
-  const elsewhere = runs.filter(({ again }) => again?.where?.length)
+  const elsewhere = runs.flatMap((run) => triedElsewhere(run) ?? [])
   const checked = runs.filter(({ own }) => own > 0)
   const shown = PARTS.filter(({ id }) => runs.some((run) => outcomeOf(run)[id] > 0))
   return (
@@ -83,7 +81,7 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
       />
       {elsewhere.length > 0 && (
         <ul data-testid="errors-cross-run-retry" className="mt-3 space-y-1 text-sm text-dash-text-secondary">
-          {elsewhere.map(({ run, again, failed }) => again && <li key={run}>{run}: {again.finished === again.tasks ? 'all' : `${again.tasks} were tried again and`} {again.finished} finished in another run, {listed(again.where ?? [])}. Not finished: {failed.length} tasks instead of {again.before}.</li>)}
+          {elsewhere.map((said) => <li key={said}>{said}</li>)}
         </ul>
       )}
     </ResultCard>
