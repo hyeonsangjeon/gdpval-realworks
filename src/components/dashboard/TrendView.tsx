@@ -170,7 +170,7 @@ export default function TrendView({ experiments }: TrendViewProps) {
 
         {/* Errors Chart */}
         <div className="rounded-xl bg-dash-card border border-dash-border p-4">
-          <h3 className="text-sm font-semibold text-dash-text mb-3">Error Count</h3>
+          <h3 className="text-sm font-semibold text-dash-text mb-3">Tasks that did not succeed</h3>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import type { GradeResult } from '../hooks/useGrades'
-import { scoreBasisNote } from '../lib/scoreBasis.js'
+import { averageOverAll, scoreBasisNote } from '../lib/scoreBasis.js'
 import { scoreRange } from '../lib/scoreRange'
 import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
 import InfoTooltip from './common/InfoTooltip'
@@ -15,8 +15,8 @@ export default function JudgedScoreCard({ grade }: { grade: GradeResult }) {
   const s = grade.summary
   if (s.avg_score_pct == null) return null
   const range = scoreRange(s)
-  // Over all tasks, a task without a score as 0. Only composed grades publish it.
-  const overAll = grade.composite?.with_retry.avg_score_pct_fixed_denominator
+  const overAll = averageOverAll(grade)
+  const [basis, ...rest] = (scoreBasisNote(grade) ?? '').split(/(?= No judge saw )/)
   return (
     <section
       className="bg-dash-card border border-dash-border rounded-xl p-4 md:p-5 mb-4 md:mb-6 flex flex-wrap items-center gap-x-8 gap-y-3"
@@ -34,8 +34,9 @@ export default function JudgedScoreCard({ grade }: { grade: GradeResult }) {
       </div>
       <div className="flex-1 min-w-[240px] text-sm text-dash-text-secondary space-y-1">
         <p>
-          {scoreBasisNote(grade)}
-          {overAll != null && ` With every task that has no score counted as 0, it is ${overAll.toFixed(2)}%.`}
+          {basis}
+          {overAll != null && ` With a 0 for each of them the average is ${overAll.toFixed(2)}%.`}
+          {rest}
         </p>
         {grade.judge_model && (
           <p>

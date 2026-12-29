@@ -342,12 +342,12 @@ async function composedEntry(browser, base) {
     )
 
     // The Grade column holds the card's own score for each task, and no judged entry says "pending".
-    const gradeOf = (task) => (task.avg_score == null ? 'no score'
+    const gradeOf = (task) => (task.avg_score == null ? 'Not judged'
       : typeof task.pct_exact === 'number' ? `${task.pct_exact.toFixed(1)}%` : `${(task.avg_score * 100).toFixed(0)}%`)
     const gradeColumn = await page.locator('[data-task-grade]')
       .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.textContent.trim()]))
     assert.deepEqual(gradeColumn.sort(), composite.tasks.map((task) => [task.task_id, gradeOf(task)]).sort())
-    assert.equal(gradeColumn.filter(([, text]) => text === 'no score').length, 7)
+    assert.equal(gradeColumn.filter(([, text]) => text === 'Not judged').length, 7)
 
     // 2. One task with files from each part: every link into that part's dataset.
     let modalChecked = false

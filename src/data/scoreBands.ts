@@ -43,8 +43,8 @@ export const PARTIAL_DEF =
   `Tasks scored above ${NEAR_ZERO_MAX_PCT}% and below ${NEAR_PERFECT_MIN_PCT}% by the LLM-judge. ` +
   'The output met some but not all rubric criteria.'
 export const NEAR_ZERO_DEF =
-  `Tasks scored ${NEAR_ZERO_MAX_PCT}% or below by the LLM-judge — near-zero, not necessarily exactly zero. ` +
-  'A task that earned a fraction of a percent is counted here.'
+  `Tasks with a score of ${NEAR_ZERO_MAX_PCT}% or below — near-zero, not necessarily exactly zero. ` +
+  'A task that earned a fraction of a percent is counted here, and so is one that no judge saw and that counts as 0.'
 
 /** One-line summary of all three bands, for section hints. */
 export const SCORE_BANDS_HINT =

@@ -89,9 +89,9 @@ test('an earlier round also ran the tasks that went on to a later one', () => {
 
 test('a range needs enough tasks', () => {
   assert.deepEqual(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 2 }), {
-    text: '2 tasks, too few for a range', isRange: false,
+    text: 'Only 2 tasks: too few for a ±', isRange: false,
   });
-  assert.equal(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 1 }).text, '1 task, too few for a range');
+  assert.equal(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 1 }).text, 'Only 1 task: too few for a ±');
   assert.deepEqual(scoreRange({ avg_score_pct: 84.5, ci_pct: 1.93, graded_tasks: MIN_TASKS_FOR_RANGE }), {
     text: '± 1.93', isRange: true,
   });
