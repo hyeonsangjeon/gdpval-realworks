@@ -62,7 +62,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **Table of runs** | Runs | Experiments, newest first — strategy, model, progress, success rate, Δ best, QA |
 | **Sector Heatmap** | Runs | 9 sectors × N experiments, the share of finished tasks in one shade of green |
 | **Trend Charts** | Trends (`/?tab=trends`) | Success Rate / QA Score / Latency trends across experiments |
-| **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, by recorded reason), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
+| **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, one colour for each of seven reasons), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
 | **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
 | **Prompt Architecture** | /experiments/:id | System → User Prompt → QA → Config accordion viewer |

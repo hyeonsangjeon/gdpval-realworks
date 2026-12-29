@@ -18,16 +18,21 @@ entries land under a fresh dated heading the day they merge to `main`.
   - It was 28,500 pixels long on a desktop and its first chart came after 23,000. It is now about 2,900 pixels long and
     starts with its charts.
   - "Why did tasks not finish?" has a line for each run and a square for each task without an answer, in the colour of
-    the reason that the run recorded. The names of Python errors are sorted into three plain groups, and the table gives
-    the names. The other charts show what became of the tasks that were tried again, the share in each kind of work for
-    all runs or those of one model, and the 14 tasks that ended without an answer in six or more of the 24 full runs.
+    one of seven reasons. All errors that stopped a program are one of them, because the name of a Python error does not
+    say what went wrong. The box of a square and the table give that name. For exp035, exp042 and exp059 we read the
+    causes out of the record ourselves, and the page says so.
+  - The other charts show what became of the tasks that were tried again, the share in each kind of work for all runs or
+    those of one model, and the 14 tasks that ended without an answer in six or more of the 24 full runs. For exp042 and
+    exp059 the page says how many failed tasks were not tried again. exp034 tried 14 tasks again, and 7 of them finished.
   - `scripts/aggregate-errors.mjs` makes its data, `errors.json`. For the four judged full runs it takes the causes of
     the Results page, so that both pages say the same. The build stops when the counts of a run do not add up. The index
     of the reports now also keeps the reason that a run recorded for a failed task.
   - The long texts that an AI wrote about a run, the text of each error and the numbers about missing files are no longer
-    on this page. They are on the page of each run, and the table leads there.
-  - Two new tests hold this: `scripts/__tests__/why-tasks-did-not-finish.test.mjs` and
-    `scripts/__tests__/errors-page.browser.mjs`.
+    on this page. They are on the page of each run, and the table leads there, for an AI text to the text itself.
+  - The page no longer loads the index of all reports (1.1 MB). Results and Errors show no date in the footer.
+  - Two new tests hold this. `scripts/__tests__/why-tasks-did-not-finish.test.mjs` checks the counts, and that every word
+    that our runners write for a failure has a plain name. `scripts/__tests__/errors-page.browser.mjs` compares the
+    colour, place and length of every mark, every box and every cell with the data.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
