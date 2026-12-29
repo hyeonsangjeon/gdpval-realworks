@@ -4,7 +4,7 @@ import { Chip } from '../results/ResultCard'
 import { plural } from '../results/readResults'
 import { fmtLatency } from '../../lib/format'
 import { modelColour } from '../../lib/modelColour'
-import { START, dates, days, firstDown, modelsOf, share, type Choice, type Run, type Sort } from './readRuns'
+import { START, dates, days, failedAtFirst, firstDown, modelsOf, mostUnread, share, unread, type Choice, type Run, type Sort } from './readRuns'
 
 const FIELD = 'h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text'
 const COLUMNS: { by: Sort; name: string; width: string; right?: boolean }[] = [
@@ -46,7 +46,7 @@ export default function RunList({ runs, shown, all, choice, set }: Props) {
           <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run. Click its name for its tasks and files<span className="hidden lg:inline">, or a column name to sort by it</span>.</p>
         </div>
         <div role="group" aria-label="Which runs to show" className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
-          <input type="search" aria-label="Search the runs" placeholder="Search, such as audio" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-52`} />
+          <input type="search" aria-label="Search the runs" placeholder="Search, such as sound" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-52`} />
           <select aria-label="Model" value={choice.model} onChange={(event) => set({ model: event.target.value })} className={`${FIELD} w-[calc(50%-4px)] min-w-0 sm:w-auto`}>
             <option value="">All models</option>
             {modelsOf(runs).map((model) => <option key={model} value={model}>{model} ({runs.filter((run) => run.model === model).length})</option>)}
@@ -128,7 +128,7 @@ const pageOf = ({ page, run, grade }: Run) => (page || !grade ? `/experiments/${
 function Row({ run }: { run: Run }) {
   const colour = modelColour(run.model)
   const cell = 'lg:table-cell lg:py-3 lg:align-top'
-  const unread = (run.counted ?? 0) - (run.read ?? 0)
+  const zeros = unread(run)
   const of = run.counted === run.tasks ? `all ${run.tasks}` : `${run.counted} of ${run.tasks}`
   return (
     <tr role="row" data-run={run.run} className="relative flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]/[20px] lg:text-sm border-b border-dash-border-subtle py-3 pl-[22px] last:border-0 hover:bg-dash-card-hover lg:table-row lg:py-0">
@@ -138,26 +138,26 @@ function Row({ run }: { run: Run }) {
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-2">
               <Link to={pageOf(run)} className="group/run after:absolute after:inset-0"><span className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 group-hover/run:decoration-dash-accent">{run.model}</span> <span className="ml-1 text-[13px] text-dash-text-muted">{run.run}</span></Link>
-              <span className="text-[13px] text-dash-text-muted lg:hidden">{days(run)}</span>
+              <span className="text-[13px] text-dash-text-muted lg:hidden">{days(run)}{run.dayOfJudging && ', the day of the judging'}</span>
               {run.hidden && <span className="text-[13px] text-dash-warn">not in the public list</span>}
             </span>
-            <span className="mt-0.5 block text-pretty text-dash-text-secondary">{run.different}{run.again && <span data-testid="tried-again"> {run.again[0]} tried {plural(run.again[1], 'failed task')} again: {run.again[2]} of {run.again[1]} finished.</span>}</span>
+            <span className="mt-0.5 block text-pretty text-dash-text-secondary">{run.different}{run.again && <span data-testid="tried-again"> {run.again[0]} tried {run.again[1]} of the {failedAtFirst(run)} failed tasks again: {run.again[2]} finished.</span>}</span>
           </span>
         </span>
       </th>
-      <td role="cell" className={`${cell} hidden text-dash-text lg:pr-4`}>{dates(run)}<span className="block text-[13px] text-dash-text-muted">{run.date.slice(0, 4)}</span></td>
+      <td role="cell" className={`${cell} hidden text-dash-text lg:pr-4`}>{dates(run)}<span className="block text-[13px] text-dash-text-muted">{run.date.slice(0, 4)}{run.dayOfJudging && ', day of the judging'}</span></td>
       <td role="cell" className={`${cell} hidden text-right tabular-nums text-dash-text lg:pr-5`}>{run.tasks}</td>
       <td role="cell" className={`${cell} tabular-nums text-dash-text lg:pr-5`}>
         <Name>Finished</Name><span className="font-semibold text-dash-heading">{run.finished}</span> of {run.tasks}
         <Bar part={share(run)} />
       </td>
       <td role="cell" className={`${cell} ${run.score === null ? 'hidden' : ''} tabular-nums text-dash-text lg:pr-4`}>
-        {run.score === null ? <None>not judged</None> : (
+        {run.score === null ? <None>{run.grade ? 'judged, without a score' : 'not judged'}</None> : (
           <>
             <Name>Judged</Name><span className="font-semibold text-dash-heading">{run.score.toFixed(1)}</span> over {of}
             <Bar part={run.score / 100} colour={colour} />
-            {unread > 0 && <span className="text-[13px] text-dash-text-muted lg:mt-1 lg:block"><span className="lg:hidden">, </span>{unread} of them as 0</span>}
-            {run.judge === run.model && <span className="text-[13px] text-dash-text-muted lg:mt-1 lg:block"><span className="lg:hidden">, </span>judged by itself</span>}
+            {zeros > 0 && <span className="mr-3 inline-block text-[13px] text-dash-text-muted lg:mr-0 lg:mt-1 lg:block">{zeros} of them counted as 0</span>}
+            {run.judge === run.model && <span className="mr-3 inline-block text-[13px] text-dash-text-muted lg:mr-0 lg:mt-1 lg:block">judged by itself</span>}
           </>
         )}
       </td>
@@ -175,16 +175,17 @@ function Row({ run }: { run: Run }) {
 /** The name of a value on a narrow screen, where no column names it. */
 const Name = ({ children }: { children: ReactNode }) => <span className="text-dash-text-muted lg:hidden">{children} </span>
 const None = ({ children }: { children: ReactNode }) => <span className="text-dash-text-muted"><span aria-hidden="true">–</span><span className="sr-only">{children}</span></span>
-const Bar = ({ part, colour }: { part: number; colour?: string }) => <span aria-hidden="true" className="mt-1.5 hidden h-[6px] w-full overflow-hidden rounded-[2px] bg-dash-border-subtle lg:block"><span className="block h-full bg-dash-text-muted" style={{ width: `${part * 100}%`, backgroundColor: colour }} /></span>
+const Bar = ({ part, colour }: { part: number; colour?: string }) => <span aria-hidden="true" data-bar className="mx-2 inline-block h-[6px] w-[72px] overflow-hidden rounded-[2px] bg-dash-border-subtle align-middle lg:mx-0 lg:mt-1.5 lg:block lg:w-full"><span className="block h-full bg-dash-text-muted" style={{ width: `${part * 100}%`, backgroundColor: colour }} /></span>
 
 /** What each number means, once, under the list. */
 function Reading({ runs }: { runs: readonly Run[] }) {
   const judges = [...new Set(runs.flatMap(({ judge }) => (judge ? [judge] : [])))]
+  const most = mostUnread(runs)
   return (
     <dl className="mt-5 grid gap-x-8 gap-y-3 border-t border-dash-border pt-4 text-sm text-dash-text-secondary sm:grid-cols-2 lg:grid-cols-4">
       <Meaning name="Finished">The run ended the task without an error and left an answer. That says nothing about how good the answer is. exp025 and exp026 also wanted it to pass the model's own check. Here they are counted like all others.</Meaning>
-      <Meaning name="Judged score">The average that an AI judge{judges.length === 1 ? `, ${judges[0]},` : ''} gave, from 0 to 100. The number behind it says over how many tasks. A task without a score is left out, and a few count as 0 although the judge did not read them, most of them in exp003.{judges.length === 1 && runs.some((run) => run.judge === run.model) ? ' The judge also marked its own runs.' : ''}</Meaning>
-      <Meaning name="Own score">What the model gave its own answers, from 0 to 10. It is no judged score, and a high one does not mean good work. The runs since September have none.</Meaning>
+      <Meaning name="Judged score">The average that an AI judge{judges.length === 1 ? `, ${judges[0]},` : ''} gave, from 0 to 100. The number behind it says over how many tasks. A task without a score is left out, and a few count as 0 although the judge did not read them{most && `, most of them in ${most.run}`}.{judges.length === 1 && runs.some((run) => run.judge === run.model) ? ' The judge also marked its own runs.' : ''}</Meaning>
+      <Meaning name="Own score">What the model gave its own answers, from 0 to 10. It is no judged score, and a high one does not mean good work.{runs.every(({ date, own }) => own === null || date < '2026-09-01') && ' The runs since September have none.'}</Meaning>
       <Meaning name="Time">How long the run took. Where a run was put together from several, their times are added up.</Meaning>
     </dl>
   )

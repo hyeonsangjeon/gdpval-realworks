@@ -6,13 +6,13 @@ import { inWords, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import DateAxis from './DateAxis'
 import { Models } from './FinishedByDate'
-import { apart, besideDot, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, type Box, type Run } from './readRuns'
+import { besideDot, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Box, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 268 }
 type Judged = Run & { score: number; counted: number }
 const isJudged = (run: Run): run is Judged => run.score !== null
-/** The area of a dot stands for the number of tasks in its average, with a smallest size that can still be hit. */
-const radius = (counted: number, all: number) => 3.4 + 6.6 * Math.sqrt(counted / all)
+/** The area of a dot grows with the number of tasks in its average, from a smallest size that can still be hit. */
+const radius = (part: number, phone: boolean) => (3.4 + 6.6 * Math.sqrt(part)) * (phone ? 0.8 : 1)
 
 /** Every judged run by its date and its average score. The runs over fewer than all tasks are hollow. */
 export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: number }) {
@@ -21,11 +21,12 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
   const small = judged.filter((run) => run.tasks !== all)
   const layout = useCallback((width: number): Drawing => {
     const end = monthEnd(judged[judged.length - 1].date)
-    const axis = panels([['2026-02-01', '2026-10-31'], ['2026-11-01', end]], width < 420 ? [0.3, 0.7] : [0.27, 0.73], INSET.left, width - INSET.right, 10)
+    const phone = width < 420
+    const axis = panels([['2026-02-01', '2026-10-31'], ['2026-11-01', end]], phone ? [0.25, 0.75] : [0.27, 0.73], INSET.left, width - INSET.right, 10, radius(1, phone) + 1)
     const floor = Math.floor((Math.min(...judged.map(({ score }) => score)) - 3) / 10) * 10
     const bottom = INSET.top + INSET.height
     const y = (value: number) => bottom - ((value - floor) / (100 - floor)) * INSET.height
-    const dots = apart(judged.map((run) => ({ x: placeOf(run.date, axis), y: y(run.score), r: radius(run.counted, all) })))
+    const dots = sideBySide(judged.map((run) => ({ x: placeOf(run.date, axis), y: y(run.score), r: radius(run.counted / all, phone) })), axis)
     const ticks = Array.from({ length: (100 - floor) / 10 + 1 }, (_, index) => floor + index * 10)
     const words: (Box & { run: Judged })[] = []
     judged.forEach((run, index) => {
@@ -44,8 +45,8 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
             const colour = modelColour(run.model)
             const place = { cx: dots[index].x, cy: dots[index].y, r: dots[index].r }
             return run.tasks === all
-              ? <circle key={run.run} data-dot="full" {...place} fill={colour} />
-              : <circle key={run.run} data-dot="small" {...place} r={place.r - 1} strokeWidth={2} stroke={colour} className="fill-dash-card" />
+              ? <circle key={run.run} data-dot="full" data-of={run.run} {...place} fill={colour} />
+              : <circle key={run.run} data-dot="small" data-of={run.run} {...place} r={place.r - 1} strokeWidth={2} stroke={colour} className="fill-dash-card" />
           })}
           {words.map(({ run, left, top, width: wide }) => (
             <g key={run.run} textAnchor="middle">
@@ -57,17 +58,18 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
       ),
     }
   }, [judged, all])
-  const [low, high] = ends(small, (run) => run.score as number)
+  const range = ends(small, (run) => run.score)?.map((run) => run.score.toFixed(1))
   const judges = [...new Set(judged.map(({ judge }) => judge))]
+  const [judge] = judges
   return (
     <ResultCard
       title="What did the judged runs score?"
-      lead={`${judged.length} of the ${runs.length} runs were read by an AI judge. Filled: the ${inWords(full.length).toLowerCase()} over all ${all} tasks. Hollow: the ${small.length} over fewer, and the smaller the dot, the fewer tasks.`}
-      note={`This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too. Small tests jump: theirs go from ${(low.score as number).toFixed(1)} to ${(high.score as number).toFixed(1)}. ${judges.length === 1 ? `The judge is ${judges[0]}, which judged its own runs too.` : ''}`}
-      table={{ head: ['Run', 'Last day', 'Average', 'Over tasks', 'Read by the judge'], rows: judged.map((run) => [`${run.model} (${run.run})`, lastDay(run), run.score.toFixed(2), `${run.counted}\u00a0of\u00a0${run.tasks}`, run.read ?? '–']) }}
+      lead={`${judged.length} of the ${runs.length} runs were read by an AI judge. Filled: the ${inWords(full.length).toLowerCase()} over all ${all} tasks. Hollow: the ${small.length} over fewer, and the smaller the dot, the fewer tasks. Dots that would cover each other stand side by side.`}
+      note={`This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too.${range ? ` The averages of the smaller tests lie far apart, from ${range[0]} to ${range[1]}.` : ''} ${judges.length > 1 ? 'Not all runs had the same judge.' : `The judge is ${judge}${judged.some(({ model }) => model === judge) ? ', which judged its own runs too' : ''}.`}`}
+      table={{ head: ['Run', 'Average', 'Over tasks', 'Judge read', 'Last day'], whole: true, rows: judged.map((run) => [`${run.run}, ${run.model}`, run.score.toFixed(2), `${run.counted}\u00a0of\u00a0${run.tasks}`, run.read ?? '–', lastDay(run)]) }}
     >
       <Models runs={judged} />
-      <Plot layout={layout} alt={`One dot for each of ${plural(judged.length, 'judged run')} by date. ${full.map((run) => `${run.model} (${run.run}) has ${run.score.toFixed(1)} over ${run.counted} tasks`).join(', ')}. The ${small.length} smaller runs lie between ${(low.score as number).toFixed(1)} and ${(high.score as number).toFixed(1)}.`} keys="The judged runs by date. Use the arrow keys to go from run to run." />
+      <Plot layout={layout} alt={`One dot for each of ${plural(judged.length, 'judged run')} by date. ${full.map((run) => `${run.model} (${run.run}) has ${run.score.toFixed(1)} over ${run.counted} tasks`).join(', ')}.${range ? ` The ${small.length} smaller runs lie between ${range[0]} and ${range[1]}.` : ''}`} keys="The judged runs by date. Use the arrow keys to go from run to run." />
     </ResultCard>
   )
 }

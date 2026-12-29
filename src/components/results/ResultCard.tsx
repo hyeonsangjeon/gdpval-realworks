@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react'
 import { plural } from './readResults'
 
-/** `words` names the columns that hold words. They stand to the left, and all others after the first are numbers. */
-export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[]; words?: readonly number[] }
+/** `words` names the columns that hold words. They stand to the left, and all others after the first are numbers. `whole` keeps the short name of a row on one line. */
+export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[]; words?: readonly number[]; whole?: boolean }
 
 /** One chart with its question above it, what to keep in mind below it, and its numbers one click away. A card that already spells out all of its numbers has no table. */
 export default function ResultCard({ title, lead, note, table, children }: { title: string; lead: ReactNode; note?: ReactNode; table?: Table; children: ReactNode }) {
@@ -32,7 +32,7 @@ export function Numbers({ table, of }: { table: Table; of: string }) {
             {table.rows.map((row, line) => (
               <tr key={line} className="border-b border-dash-border-subtle last:border-0">
                 {row.map((cell, index) => (index === 0
-                  ? <th key={index} scope="row" className="py-1.5 pr-2 sm:pr-4 font-normal text-dash-text">{cell}</th>
+                  ? <th key={index} scope="row" className={`py-1.5 pr-2 sm:pr-4 font-normal text-dash-text ${table.whole ? 'whitespace-nowrap' : ''}`}>{cell}</th>
                   : <td key={index} className={`py-1.5 pr-2 sm:pr-4 text-dash-text ${table.words?.includes(index) ? '' : 'text-right'}`}>{cell}</td>))}
               </tr>
             ))}

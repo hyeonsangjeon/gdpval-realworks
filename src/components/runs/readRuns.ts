@@ -10,6 +10,9 @@ export interface Run {
   /** The first and the last day. A run that was put together from several has more than one. */
   from: string
   date: string
+  /** Set where no record says when the run ran. Then both days are the day on which it was judged. */
+  dayOfJudging?: true
+  /** null where the run did not record its time. */
   seconds: number | null
   /** Of how many runs it was put together. */
   runs: number | null
@@ -25,13 +28,15 @@ export interface Run {
   hidden: boolean
   grade: string | null
   judge: string | null
+  /** The average of the judge. A run can have been judged without any score. */
   score: number | null
   /** How many tasks stand in the average, and how many of them the judge read. The others count as 0. */
   counted: number | null
   read: number | null
   different: string
 }
-export interface Repeat { runs: string[]; tasks: { id: string; job: string; scores: (number | null)[] }[] }
+/** The same few tasks, done by several runs. `noFile` says that a score is missing only where a run left no file. */
+export interface Repeat { runs: string[]; noFile: boolean; tasks: { id: string; job: string; scores: (number | null)[] }[] }
 export interface RunsFile { schema: string; generated: string; all: number; sectors: string[]; runs: Run[]; repeat: Repeat | null }
 
 export function readRuns(file: RunsFile): RunsFile {
@@ -49,7 +54,7 @@ const SORTS: readonly Sort[] = ['model', 'date', 'tasks', 'finished', 'score', '
 /** The first click on a name puts the letter A or the largest value on top. */
 export const firstDown = (sort: Sort) => sort !== 'model'
 
-/** The choice in an address: `?tab=runs&model=gpt-5.4&judged=1&full=1&sort=-score&q=audio`. A minus puts the largest on top. */
+/** The choice in an address: `?tab=runs&model=gpt-5.4&judged=1&full=1&sort=-score&q=sound`. A minus puts the largest on top. */
 export function choiceIn(search: URLSearchParams): Choice {
   const asked = search.get('sort') ?? ''
   const sort = SORTS.find((name) => name === asked.replace('-', ''))
@@ -112,6 +117,8 @@ export const days = (run: Pick<Run, 'from' | 'date'>) => `${dates(run)} ${run.da
 export const lastDay = ({ date }: Pick<Run, 'date'>) => days({ from: date, date }).replace(/ /g, '\u00a0')
 export const monthName = (date: string) => MONTHS[parts(date).month - 1]
 
+const between = (least: number, value: number, most: number) => Math.max(least, Math.min(value, most))
+
 const DAY = 86_400_000
 export const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY
 const dateAt = (day: number) => new Date(day * DAY).toISOString().slice(0, 10)
@@ -119,29 +126,33 @@ const dateAt = (day: number) => new Date(day * DAY).toISOString().slice(0, 10)
 /** The last day of the month of a date, where an axis can end. */
 export const monthEnd = (date: string) => { const { year, month } = parts(date); return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) }
 
-/** A stretch of days on the date axis, with where it starts and how wide it is drawn. */
-export interface Panel { from: number; to: number; x: number; width: number }
+/** A date some days later. */
+export const later = (date: string, by: number) => dateAt(dayNumber(date) + by)
+
+/** A stretch of days on the date axis, with where its frame starts and how wide it is drawn. `room` lies between the frame and the first or the last day. */
+export interface Panel { from: number; to: number; x: number; width: number; room: number }
 
 /**
  * A date axis in stretches: weeks with many runs get more room than months with
- * few. Inside a stretch a day always has the same width. `rooms` says which part of
- * the whole width each of them gets.
+ * few. Inside a stretch a day always has the same width. `shares` says which part of
+ * the whole width each of them gets, and `room` is as wide as the largest dot, so
+ * that a dot of the first or the last day stands inside the frame.
  */
-export function panels(stretches: readonly (readonly [string, string])[], rooms: readonly number[], left: number, right: number, gap: number): Panel[] {
+export function panels(stretches: readonly (readonly [string, string])[], shares: readonly number[], left: number, right: number, gap: number, room = 0): Panel[] {
   const free = right - left - gap * (stretches.length - 1)
   let x = left
   return stretches.map(([from, to], index) => {
-    const panel = { from: dayNumber(from), to: dayNumber(to), x, width: free * rooms[index] }
+    const panel = { from: dayNumber(from), to: dayNumber(to), x, width: free * shares[index], room }
     x += panel.width + gap
     return panel
   })
 }
-/** Where a day stands. A day between two stretches belongs to none, and that is a mistake of the chart. */
+/** Where a day stands. A day outside of all stretches stands at the nearest end of one. */
 export function placeOf(date: string, axis: readonly Panel[]): number {
   const day = dayNumber(date)
-  const panel = axis.find(({ from, to }) => day >= from && day <= to)
-  if (!panel) throw new Error(`the axis has no place for ${date}`)
-  return panel.x + ((day - panel.from) / (panel.to - panel.from)) * panel.width
+  const away = ({ from, to }: Panel) => Math.max(from - day, day - to, 0)
+  const { from, to, x, width, room } = axis.reduce((best, panel) => (away(panel) < away(best) ? panel : best))
+  return x + room + ((between(from, day, to) - from) / Math.max(1, to - from)) * (width - 2 * room)
 }
 /** The first day of every month in a stretch. */
 export function monthsIn({ from, to }: Panel): string[] {
@@ -156,29 +167,45 @@ export function monthsIn({ from, to }: Panel): string[] {
 
 export interface Dot { x: number; y: number; r: number }
 
-/**
- * Moves dots that would lie on each other apart, so that each can be seen and hit.
- * A dot keeps its value: it moves sideways, to stand a few days beside its date, or
- * with `upright` up and down inside its row. Largest first, each as little as it takes.
- */
-export function apart(dots: readonly Dot[], upright = false): Dot[] {
+/** Dots of one row that would lie on each other move up and down, each as little as it takes, so that each can be seen and hit. */
+export function apart(dots: readonly Dot[]): Dot[] {
   const placed: Dot[] = []
-  const out = [...dots]
-  const order = dots.map((dot, index) => ({ dot, index })).sort((a, b) => b.dot.r - a.dot.r || a.dot.x - b.dot.x || a.index - b.index)
-  for (const { dot, index } of order) {
-    const moved = (by: number) => (upright ? { ...dot, y: dot.y + by } : { ...dot, x: dot.x + by })
-    const free = (one: Dot) => placed.every((other) => Math.hypot(other.x - one.x, other.y - one.y) >= other.r + one.r + 1)
+  for (const dot of dots) {
+    const free = (y: number) => placed.every((other) => Math.hypot(other.x - dot.x, other.y - y) >= other.r + dot.r + 1)
     let by = 0
-    while (!free(moved(by)) && Math.abs(by) < 60) by = by > 0 ? -by : -by + 0.5
-    out[index] = moved(by)
-    placed.push(out[index])
+    while (!free(dot.y + by)) by = by > 0 ? -by : -by + 0.5
+    placed.push({ ...dot, y: dot.y + by })
   }
-  return out
+  return placed
+}
+
+/**
+ * Dots by date, the first one first. Those that would lie on each other move to
+ * both sides, so that each can be seen and hit. A dot keeps its value, it stays in
+ * the frame of its stretch, and no run ever stands left of an earlier one.
+ */
+export function sideBySide(dots: readonly Dot[], axis: readonly Panel[]): Dot[] {
+  const home = dots.map(({ x }) => axis.find((panel) => x <= panel.x + panel.width) ?? axis[axis.length - 1])
+  // How far right of a dot a later one has to stand. Dots of two stretches are apart anyway.
+  const gap = (one: number, two: number) => (home[one] === home[two] ? Math.sqrt(Math.max(0, (dots[one].r + dots[two].r + 1) ** 2 - (dots[one].y - dots[two].y) ** 2)) : -Infinity)
+  const toRight = (places: readonly number[]) => {
+    const done: number[] = []
+    places.forEach((x, at) => done.push(Math.max(x, home[at].x + dots[at].r, ...done.map((before, index) => before + gap(index, at)))))
+    return done
+  }
+  const toLeft = (places: readonly number[]) => {
+    const done = [...places]
+    for (let at = done.length - 1; at >= 0; at -= 1) done[at] = Math.min(done[at], home[at].x + home[at].width - dots[at].r, ...done.slice(at + 1).map((after, index) => after - gap(at, at + 1 + index)))
+    return done
+  }
+  // Moved only to the right, or only to the left, the dots keep these gaps. So they do halfway between.
+  const own = dots.map(({ x }) => x)
+  const [right, left] = [toRight(own), toLeft(own)]
+  const places = toLeft(toRight(own.map((_, at) => (right[at] + left[at]) / 2)))
+  return dots.map((dot, at) => ({ ...dot, x: places[at] }))
 }
 
 export interface Box { left: number; top: number; width: number; height: number }
-
-const between = (least: number, value: number, most: number) => Math.max(least, Math.min(value, most))
 
 /**
  * Where the words of a dot go: below it, above it, right or left of it, whichever is
@@ -200,15 +227,31 @@ export function besideDot(dot: Dot, { width, height }: { width: number; height: 
   return places.reduce((best, place) => (cost(place) < cost(best) ? place : best))
 }
 
-/** The smallest and the largest of some runs by a value, the older one where two are equal. */
-export function ends(runs: readonly Run[], value: (run: Run) => number): [Run, Run] {
+/** The smallest and the largest of some runs by a value, the older one where two are equal. None of no runs. */
+export function ends<T extends Run>(runs: readonly T[], value: (run: T) => number): [T, T] | null {
+  if (!runs.length) return null
   const order = [...runs].sort((a, b) => value(a) - value(b) || newest(b, a))
   return [order[0], order.filter((run) => value(run) === value(order[order.length - 1]))[0]]
+}
+
+/** How many tasks of a run had failed before another run tried some of them again. */
+export const failedAtFirst = ({ tasks, finished, again }: Pick<Run, 'tasks' | 'finished' | 'again'>) => tasks - finished + (again?.[2] ?? 0)
+
+/** Tasks that stand in the average as 0 although the judge did not read them. */
+export const unread = ({ counted, read }: Pick<Run, 'counted' | 'read'>) => (counted ?? 0) - (read ?? 0)
+/** The run that has more of them than all others together, if there is one. */
+export function mostUnread(runs: readonly Run[]): Run | null {
+  const all = runs.reduce((sum, run) => sum + unread(run), 0)
+  return runs.find((run) => unread(run) * 2 > all) ?? null
 }
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 /** The average of each run over the repeated tasks that have a score, with or without one of them. */
 export const averages = ({ runs, tasks }: Repeat, without?: string) => runs.map((_, run) => mean(tasks.flatMap(({ id, scores }) => (id === without || scores[run] === null ? [] : [scores[run] as number]))))
+/** Over how many tasks these averages go, with or without one task. */
+export const bases = ({ runs, tasks }: Repeat, without?: string) => runs.map((_, run) => tasks.filter(({ id, scores }) => id !== without && scores[run] !== null).length)
+/** Do these averages all cover the same tasks? */
+export const sameBase = ({ tasks }: Repeat) => tasks.every(({ scores }) => scores.every((score) => (score === null) === (scores[0] === null)))
 /** The task whose scores lie furthest apart. */
 export function widest({ tasks }: Repeat) {
   const range = ({ scores }: Repeat['tasks'][number]) => { const some = scores.filter((score): score is number => score !== null); return some.length ? Math.max(...some) - Math.min(...some) : 0 }

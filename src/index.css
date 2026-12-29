@@ -128,6 +128,9 @@
   /* On paper the light colours hold, whatever the theme: in the dark ones the palest step means the most. */
   @media screen {
     .dark {
+      /* The browser's own parts, such as an empty checkbox or a scroll bar, are dark too. */
+      color-scheme: dark;
+
       --background: 150 15.0% 7.8%;
       --foreground: 120 14.3% 95.9%;
       --card: 150 13.2% 14.9%;

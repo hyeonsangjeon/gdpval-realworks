@@ -2,33 +2,37 @@ import { useCallback, useMemo } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard, { Chip } from '../results/ResultCard'
-import { listed, plural } from '../results/readResults'
+import { inWords, listed, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import DateAxis from './DateAxis'
-import { apart, byDate, days, ends, lastDay, modelsOf, monthEnd, monthName, panels, placeOf, type Run } from './readRuns'
+import { byDate, dayOf, days, ends, lastDay, later, modelsOf, monthEnd, panels, placeOf, sideBySide, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 240 }
-const R = 5
-/** Nineteen of the full runs lie within six weeks, so these weeks have a scale of their own. */
+/** Nineteen of the full runs lie within the six weeks up to this day, so these weeks have a scale of their own. */
 const SPRING = '2026-04-10'
 /** The first run with the Codex command-line tool. Every full run since then used it, and none before. */
 const TOOL = '2026-09-10'
+/** Four runs that differ only in a setting that never reached the model. */
+const SAME = ['exp017', 'exp018', 'exp019', 'exp020']
 
 /** Every full run by its date and by how many of its tasks it finished. */
 export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; all: number }) {
   const full = useMemo(() => byDate(runs.filter((run) => run.tasks === all)), [runs, all])
-  const [fewest, most] = ends(full, (run) => run.finished)
+  const [fewest, most] = ends(full, (run) => run.finished) as [Run, Run]
   const layout = useCallback((width: number): Drawing => {
     const early = full.filter(({ date }) => date <= SPRING)
     const late = full.filter(({ date }) => date > SPRING)
-    const end = monthEnd(full[full.length - 1].date)
-    const axis = panels([['2026-02-24', SPRING], ['2026-05-01', end]], width < 420 ? [0.52, 0.48] : [0.46, 0.54], INSET.left, width - INSET.right, 10)
+    const phone = width < 420
+    const R = phone ? 4.2 : 5
+    // The busy weeks end a few days after their last run, and the rest of the year starts on the day after, so every day has a place.
+    const quiet = later(early.length ? early[early.length - 1].date : SPRING, 5)
+    const axis = panels([['2026-02-24', later(quiet, -1)], [quiet, monthEnd(full[full.length - 1].date)]], phone ? [0.52, 0.48] : [0.46, 0.54], INSET.left, width - INSET.right, 10, R + 1)
     const floor = Math.floor((fewest.finished - 5) / 20) * 20
     const bottom = INSET.top + INSET.height
     const y = (value: number) => bottom - ((value - floor) / (all + 7 - floor)) * INSET.height
-    const dots = apart(full.map((run) => ({ x: placeOf(run.date, axis), y: y(run.finished), r: R })))
+    const dots = sideBySide(full.map((run) => ({ x: placeOf(run.date, axis), y: y(run.finished), r: R })), axis)
     const ticks = Array.from({ length: (all - floor) / 20 + 1 }, (_, index) => floor + index * 20)
-    const [low, high] = ends(early, (run) => run.finished)
+    const [low, high] = ends(early, (run) => run.finished) ?? []
     const labels = full.flatMap((run, index) => {
       const below = run === low || run === late[late.length - 1]
       if (!late.includes(run) && run !== low && run !== high) return []
@@ -41,8 +45,8 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
       marks: full.map((run, index) => ({ ...dots[index], value: `${run.finished} of ${run.tasks} tasks`, name: `${run.model}, ${run.run}, ${days(run)}` })),
       draw: () => (
         <>
-          <DateAxis axis={axis} names={[`${early.length} runs in six weeks`, `May to ${monthName(end)}`]} ticks={ticks} y={y} top={INSET.top} bottom={bottom} />
-          {full.map((run, index) => <circle key={run.run} data-dot={run.run} cx={dots[index].x} cy={dots[index].y} r={R} fill={modelColour(run.model)} className="stroke-dash-card" strokeWidth={1} />)}
+          <DateAxis axis={axis} names={[`${early.length} runs in six weeks`, `Since ${dayOf(quiet)}`]} ticks={ticks} y={y} top={INSET.top} bottom={bottom} />
+          {full.map((run, index) => <circle key={run.run} data-dot data-of={run.run} cx={dots[index].x} cy={dots[index].y} r={dots[index].r} fill={modelColour(run.model)} className="stroke-dash-card" strokeWidth={1} />)}
           {labels.map(({ run, x, y: at, text }) => <text key={run.run} x={x} y={at} textAnchor="middle" className="fill-dash-heading text-[13px] font-semibold">{text}</text>)}
           <line x1={axis[0].x} x2={change - 4} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-border-active" />
           <line x1={change + 1} x2={axis[1].x + axis[1].width} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-heading" />
@@ -52,16 +56,15 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
       ),
     }
   }, [full, fewest, all])
-  const others = full.filter((run) => run !== fewest)
-  const [low, high] = ends(others, (run) => run.finished)
-  const same = full.filter(({ run }) => ['exp017', 'exp018', 'exp019', 'exp020'].includes(run))
-  const [least, best] = ends(same, (run) => run.finished)
+  const others = ends(full.filter((run) => run !== fewest), (run) => run.finished)
+  const same = full.filter(({ run }) => SAME.includes(run))
+  const range = same.length > 1 ? ends(same, (run) => run.finished) : null
   return (
     <ResultCard
       title="How many tasks did each run finish?"
-      lead={`One dot for each of the ${full.length} runs over all ${all} tasks, by its last day, side by side where they would cover each other. ${fewest.run} finished ${fewest.finished}, every other run ${low.finished} to ${high.finished}.`}
-      note={`Finished means that the run left an answer, good or bad. More than the model changed over the year: until July the model wrote one program for each task, since September it works step by step with a command-line tool. And four runs with the same set-up (${same[0].run} to ${same[same.length - 1].run}) finished ${least.finished} to ${best.finished}, so a few tasks more or less say little.`}
-      table={{ head: ['Run', 'Last day', 'Finished', 'Not finished'], rows: full.map((run) => [`${run.model} (${run.run})`, lastDay(run), run.finished, run.tasks - run.finished]) }}
+      lead={`One dot for each of the ${full.length} runs over all ${all} tasks, by its last day, side by side where they would cover each other. ${fewest.run} finished ${fewest.finished}${others ? `, every other run ${others[0].finished} to ${others[1].finished}` : ''}.`}
+      note={`Finished means that the run left an answer, good or bad. More than the model changed over the year: until July the model wrote programs that were run for it, since September it works step by step with a command-line tool.${range ? ` ${inWords(same.length)} runs with the same set-up (${listed(same.map(({ run }) => run))}) finished ${range[0].finished} to ${range[1].finished}, so a few tasks more or less say little.` : ''}`}
+      table={{ head: ['Run', 'Last day', 'Finished'], whole: true, rows: full.map((run) => [`${run.run}, ${run.model}`, lastDay(run), `${run.finished}\u00a0of\u00a0${run.tasks}`]) }}
     >
       <Models runs={full} />
       <Plot layout={layout} alt={`One dot for each of ${plural(full.length, 'full run')} from ${days(full[0])} to ${days(full[full.length - 1])}. ${most.run} finished the most, ${most.finished} of ${all}, and ${fewest.run} the fewest, ${fewest.finished}. The runs are of ${listed(modelsOf(full))}.`} keys="The full runs by date. Use the arrow keys to go from run to run." />
