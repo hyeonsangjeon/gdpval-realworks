@@ -429,9 +429,10 @@ async function composedEntry(browser, base) {
 
     // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
     grades.list = [composite, ...partCards, ...exp036Cards]
+    // The tabs by the words on them: the help buttons carry their whole text as a name, and some name a tab.
     const titles = async (url) => {
       await page.goto(url)
-      await page.getByRole('button', { name: /Grading Analysis/ }).first().click()
+      await page.locator('button', { hasText: 'Grading Analysis' }).first().click()
       await page.locator('h4', { hasText: composite.label }).first().waitFor()
       return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
     }
@@ -455,7 +456,7 @@ async function composedEntry(browser, base) {
 
     // 5. The Trends and Execution Errors tabs: four runs, not one.
     await page.goto(`${base}/`)
-    await page.getByRole('button', { name: /Trends/ }).first().click()
+    await page.locator('button', { hasText: 'Trends' }).first().click()
     // exp042's own rows: another composed entry may stand beside it.
     const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
       .locator('[data-testid="trend-composed-duration"]').innerText()
@@ -463,7 +464,7 @@ async function composedEntry(browser, base) {
     const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
     assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
     await assertNoHangul(page, '/ Trends tab')
-    await page.getByRole('button', { name: /Execution Errors/ }).first().click()
+    await page.locator('button', { hasText: 'Execution Errors' }).first().click()
     const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
     for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
     await assertNoHangul(page, '/ Execution Errors tab')

@@ -170,7 +170,7 @@ function AboutTheText({ text, score, again = false }: { text: string; score: num
 
 /** Whether the task was started at all. One that finished, or that took time before it failed, was. */
 function taskRan(task: TaskResult): boolean {
-  return task.status === 'success' || (task.latency_ms ?? 0) > 0
+  return task.status === 'success' || (task.latency_ms != null && task.latency_ms > 0)
 }
 
 function formatDuration(ms: number | null | undefined) {
