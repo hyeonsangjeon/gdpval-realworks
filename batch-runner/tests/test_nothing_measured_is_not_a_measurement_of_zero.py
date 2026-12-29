@@ -13,8 +13,8 @@ so a sector whose every task errored was published as a sector that scored zero.
 
 The repo already knew the answer. ``step3_format_results.py:103`` computes the
 same quantities as ``... if b["scores"] else None`` and renders a dash for the
-empty case at ``:420``. ``ExperimentDetail.tsx`` renders a per-task score as
-``task.qa_score != null ? ... : '—'``. Only the aggregate invented a number.
+empty case at ``:420``. The page of a run (``readRun.ts``) reads a per-task score
+as ``task.qa_score ?? null``. Only the aggregate invented a number.
 
 Two producers, one contract. ``core/hf_publication._publication_summary``
 recomputes the summary from the published identity and ``hf_publication.py:996``

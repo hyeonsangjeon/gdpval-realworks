@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { Link, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BookOpen, ExternalLink, EyeOff, Info, ShieldAlert } from 'lucide-react'
 import AnswerKeyNote from '../components/AnswerKeyNote'
 import PageFrame, { tabAddress } from '../components/PageFrame'
@@ -35,9 +35,6 @@ const BOX = 'rounded-md border border-dash-border bg-dash-card'
 /** One grading: the score first, then where the points went, then every task, then how it was judged. */
 export default function GradeDetail() {
   const { gradeId } = useParams()
-  // Another grading starts at its top, and only the way back keeps the place. `moved` is left out of the list below: another model in "Compare with" replaces the address, and the page must stay where it is.
-  const moved = useNavigationType()
-  useLayoutEffect(() => { if (moved !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' }) }, [gradeId])
   const { grades, loading, error: gradesError } = useGrades()
   // The index says whether the grade exists; its own file carries the item
   // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
@@ -49,7 +46,7 @@ export default function GradeDetail() {
 
   if (detail.status === 'error' || gradesError !== null) {
     return (
-      <PageFrame>
+      <PageFrame under="grading">
         <Way />
         <p role="alert" className="mt-8 text-dash-text" data-testid="grade-load-error">
           Could not load this grade&apos;s data. Reload the page to try again.
@@ -57,9 +54,9 @@ export default function GradeDetail() {
       </PageFrame>
     )
   }
-  if (waiting) return <PageFrame><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
-  if (detail.status !== 'ready') return <PageFrame><Way /><h1 className="mt-8 font-serif text-2xl font-semibold text-dash-heading">Grade result not found</h1></PageFrame>
-  return <PageFrame><Grade key={detail.grade.id} grade={detail.grade} grades={grades} results={results} /></PageFrame>
+  if (waiting) return <PageFrame under="grading"><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
+  if (detail.status !== 'ready') return <PageFrame under="grading"><Way /><h1 className="mt-8 font-serif text-2xl font-semibold text-dash-heading">Grade result not found</h1></PageFrame>
+  return <PageFrame under="grading"><Grade key={detail.grade.id} grade={detail.grade} grades={grades} results={results} /></PageFrame>
 }
 
 function Way({ here }: { here?: string }) {

@@ -7,8 +7,9 @@ import type { GradeResult } from './useGrades'
  * `grades-index.json`, whose row for the same grade is this record without
  * `tasks_v1`.
  *
- * A plain fetch, so the browser's cache applies: the index keeps its `?t=`
- * because it changes on every deploy, but a grade's own file does not change.
+ * A plain fetch, so the browser's cache applies: the index is asked for anew
+ * each time because it changes on every deploy, but a grade's own file does not
+ * change.
  *
  * A static host serving an SPA answers a missing file with 200 and
  * `text/html`, not 404, so a response that is not JSON, or JSON for another

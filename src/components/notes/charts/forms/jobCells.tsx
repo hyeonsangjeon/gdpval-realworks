@@ -64,10 +64,9 @@ export function jobCells({ groups, states, rings = [], legendTitle, hint, taskNa
       const inLine = max(groups.flatMap((group) => group.jobs), (job) => job.cells.length) ?? 5
       const pitch = named ? (block > 280 ? 21 : 19) : Math.min(28, (block + 2) / inLine)
       const size = pitch - 2
-      const nameClass = block > 280 ? TEXT : TICK
-      const lead = block > 280 ? 14.5 : 13.5
+      const lead = 14.5
       const nameRoom = block - inLine * pitch - 8
-      const shorten = named && groups.some((group) => group.jobs.some((job) => wrap(job.name, nameRoom, nameClass).length > 2))
+      const shorten = named && groups.some((group) => group.jobs.some((job) => wrap(job.name, nameRoom, TEXT).length > 2))
       const nameOf = (job: { name: string; short?: string }) => (shorten && job.short) || job.name
 
       const texts: TextLine[] = []
@@ -86,11 +85,11 @@ export function jobCells({ groups, states, rings = [], legendTitle, hint, taskNa
         y += head + (named ? 9 : 4)
         const lines = max(band, (group) => group.jobs.length) ?? 0
         for (let job = 0; job < lines; job += 1) {
-          const names = band.map((group) => (named && group.jobs[job] ? wrap(nameOf(group.jobs[job]), nameRoom, nameClass) : []))
+          const names = band.map((group) => (named && group.jobs[job] ? wrap(nameOf(group.jobs[job]), nameRoom, TEXT) : []))
           const tall = Math.max(pitch + (named ? 2 : 0), (max(names, (own) => own.length) ?? 0) * lead + 4)
           band.forEach((group, index) => {
             const left = index * (block + gap)
-            names[index].forEach((text, line) => texts.push({ x: left, y: y + (tall - 3) / 2 + 4 + (line - (names[index].length - 1) / 2) * lead, text, className: nameClass }))
+            names[index].forEach((text, line) => texts.push({ x: left, y: y + (tall - 3) / 2 + 4 + (line - (names[index].length - 1) / 2) * lead, text, className: TEXT }))
             group.jobs[job]?.cells.forEach((cell, place) => {
               const from = named ? left + block - inLine * pitch + 2 : left
               cells.push({ group: start + index, job, cell, box: { x: from + place * pitch, y: named ? y + (tall - 3 - size) / 2 : y, w: size, h: size } })
@@ -101,13 +100,13 @@ export function jobCells({ groups, states, rings = [], legendTitle, hint, taskNa
         y += named ? 12 : 14
       }
       const below = named ? [] : wrap(hint, width, TICK)
-      below.forEach((text, line) => texts.push({ x: 0, y: y + 8 + line * 14, text, className: TICK }))
+      below.forEach((text, line) => texts.push({ x: 0, y: y + 9 + line * 15, text, className: TICK }))
 
       /** The text in a cell, in what can be read on its colour. */
-      const print = (state: State) => ('amount' in state ? { className: `text-[11px] font-semibold chart-amount-${state.amount}` }
-        : strengthOf(state) === 1 && state.role !== 'none' ? { fill: inkOn(state.role), className: 'text-[11px] font-semibold' } : { className: STRONG_TICK })
+      const print = (state: State) => ('amount' in state ? { className: `text-[12px] font-semibold chart-amount-${state.amount}` }
+        : strengthOf(state) === 1 && state.role !== 'none' ? { fill: inkOn(state.role), className: 'text-[12px] font-semibold' } : { className: STRONG_TICK })
       return {
-        height: Math.ceil(named ? y - 9 : y + below.length * 14),
+        height: Math.ceil(named ? y - 9 : y + below.length * 15),
         marks: spatially(cells.map(({ box, group, job, cell }) => {
           const { name, cells: all } = groups[group].jobs[job]
           const own = { job: name, group: groups[group].name, state: states[cell.state].name, text: saying(cell), all: all.map(saying).join(' · '), task: taskName?.(cell.task) ?? '', ...slots?.(cell.task, group) }

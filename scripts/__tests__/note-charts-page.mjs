@@ -12,7 +12,7 @@ export const drawingProblems = (page) => page.evaluate(() => [...document.queryS
     texts.forEach((one, index) => {
       // A drawing does not clip, and the page has a margin of 16 px: a few px over the edge are still read, where the font is a little wider than reckoned.
       if (one.left < frame.left - 4 || one.right > frame.right + 4 || one.top < frame.top - 3 || one.bottom > frame.bottom + 4) problems.push(`cut off: ${one.text}`)
-      if (parseFloat(getComputedStyle(svg.querySelectorAll('text')[index]).fontSize) < 11) problems.push(`too small: ${one.text}`)
+      if (parseFloat(getComputedStyle(svg.querySelectorAll('text')[index]).fontSize) < 12) problems.push(`too small: ${one.text}`)
       // A dashed line may not run through a word either.
       for (const line of svg.querySelectorAll('line[stroke-dasharray]')) { const { left, right, top, bottom } = line.getBoundingClientRect(); if (right - left < 2 && left > one.left + 1 && right < one.right - 1 && top < one.bottom - 3 && bottom > one.top + 3) problems.push(`a line through: ${one.text}`) }
       for (const other of texts.slice(index + 1)) if (one.left < other.right - 1 && other.left < one.right - 1 && one.top < other.bottom - 3 && other.top < one.bottom - 3) problems.push(`${one.text} / ${other.text}`)

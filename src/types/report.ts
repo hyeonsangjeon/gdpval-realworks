@@ -530,7 +530,9 @@ export interface ErrorTask {
   task_id: string
   sector: string
   occupation: string
+  /** The whole message. The reports since September 2026 have none, only the type. */
   error: string
+  error_type?: string
 }
 
 export interface ReportData {

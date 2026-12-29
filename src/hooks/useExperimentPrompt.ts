@@ -7,7 +7,8 @@ export interface PromptArchitecture {
   user_prompt: {
     prefix: string | null
     body: string | null
-    codegen_core: PromptSource
+    /** Null for a run whose tool puts no template around the task. */
+    codegen_core: PromptSource | null
     suffix: PromptSource | null
   }
   qa_prompt: { enabled: boolean; min_score?: number | null; max_retries?: number | null; content: string | null }
@@ -42,7 +43,7 @@ export function useExperimentPrompt(shortId: string | undefined) {
       setLoading(false)
       return
     }
-    fetch(`${import.meta.env.BASE_URL}generated/prompt-architecture.json?t=${Date.now()}`)
+    fetch(`${import.meta.env.BASE_URL}generated/prompt-architecture.json`, { cache: 'no-cache' })
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<Index> })
       .then(data => {
         cached = data

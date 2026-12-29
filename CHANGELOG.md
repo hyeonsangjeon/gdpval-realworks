@@ -53,6 +53,31 @@ entries land under a fresh dated heading the day they merge to `main`.
   - Two new tests hold this. `scripts/__tests__/why-tasks-did-not-finish.test.mjs` checks the counts, and that every word
     that our runners write for a failure has a plain name. `scripts/__tests__/errors-page.browser.mjs` compares the
     colour, place and length of every mark, every box and every cell with the data.
+- 2026-12-30: the page of a run is new, the dashboard is made for phones too, and its pages open faster. This belongs to
+  the last of four steps of the new dashboard. **No published score changes.**
+  - The page of a run (`/experiments/exp059`) starts with the judged score, the number of tasks behind it and the way to
+    the grading, or says that this site shows no score for the run. Then come the finished tasks, the second tries, the
+    time and the cost. Every task is a square, and the reasons for tasks without an answer, the times, the model's own
+    scores and time against score have a chart each, where there is data. The two charts that never had data are gone.
+  - All tasks stand in one list by job and kind of work, with the judge's score as a bar. It can be sorted, narrowed
+    down and searched, and a number under a reason leads to its tasks. A task opens in a window with its files, the
+    recorded reason, its cost and both scores, and has an address (`?task=…`). Notes, the parts of a run, the settings,
+    the instructions and the texts that an AI wrote are folded below. A link that ends in `#ai-text` opens those texts.
+  - exp025, exp026, exp026c and exp027 did not count an answer as a success when it failed the model's own check. The
+    list, its filter and the window of a task now say which answers these are.
+  - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
+    shown the template of the runs whose code ran in a process of ours, also the runs with the Codex tool, the code
+    interpreter and the sandbox.
+  - On a phone the pages stand in a bar at the bottom of the screen. The way back leads to the place in the list that a
+    reader left. An address that leads nowhere has a page that says so, and a run that was only judged leads to its
+    scores.
+  - The first page needs 276 kB instead of 457, the page of exp059 563 kB instead of 1,296. Each run has a small file of
+    its own (`scripts/aggregate-run-files.mjs`), the code of a page comes when the page is opened, and only the Notes
+    ask Google for their Korean fonts. A file that did not change since the last visit is not sent again.
+  - No text of the Notes is smaller than 12 pixels. No word of them changed.
+  - Three new tests hold this: `scripts/__tests__/reading-a-run.test.mjs` for the rules and the facts,
+    `scripts/__tests__/run-page.browser.mjs` for the page of a run, and `scripts/__tests__/every-page.browser.mjs` for
+    what all pages share.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
@@ -66,6 +91,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   - gpt-5.2-chat gave its own work a score after each task. Its page sets those scores beside the judge's.
   - How the result was put together, what the judge could not read and how the judge worked are folded at the end. Two
     charts of the old page are gone: the reasons for a zero and the density of the scores are now in the new charts.
+  - The shares of checklist lines (met by sector, by points, judged by ear) are counted over the tasks that the judge
+    read. Before, tasks that it never saw were counted too, so some of these shares moved a little.
+  - Four gradings of exp003 count a missing score as 0 in their published average. Their pages now say so.
   - Two new tests hold this: `scripts/__tests__/reading-a-grade.test.mjs` for the rules, and
     `scripts/__tests__/grade-page.browser.mjs` for the page at four sizes in both themes.
 - 2026-12-30: the dashboard has a new first page and a new look. This is the second of four steps. **No published score

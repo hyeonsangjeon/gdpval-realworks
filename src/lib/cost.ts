@@ -132,12 +132,12 @@ const NEVER_RAN_LABELS: Record<CostField, string> = {
  * not as a row inside them.
  */
 const COMPONENT_LABELS: Record<string, string> = {
-  preprocessing: 'Preprocessing',
-  generation: 'Generation',
-  self_qa: 'Self-QA',
-  grading: 'Main grading',
-  perception: 'Perception',
-  retry: 'Retry',
+  preprocessing: 'Preparing the files',
+  generation: 'Working on the answer',
+  self_qa: 'A look at its own answer',
+  grading: 'Judging against the checklist',
+  perception: 'Looking and listening',
+  retry: 'Once more',
 }
 
 /**
@@ -158,18 +158,18 @@ export function componentLabel(name: string): string {
  * attempt is shown under its own stage, not as a retry.
  */
 const RETRY_KIND_LABELS: Record<string, string> = {
-  semantic: 'Quality retry',
-  infrastructure: 'Error retry',
-  resume: 'Resume',
-  internal_recovery: 'Internal recovery',
+  semantic: 'once more, for a better reply',
+  infrastructure: 'once more, after an error',
+  resume: 'in a later round',
+  internal_recovery: 'once more, on its own',
 }
 
 /**
  * What a component row is, in full: which stage it belongs to, when it was not
  * a first attempt why it happened again, and — when the run recorded it —
  * which model's call it was. Two stages that each had to retry are two rows
- * both labelled `Retry`; a visual reader and an audio reader that both ran are
- * two rows both labelled `Perception`. Stage and retry reason tell the first pair
+ * both labelled `Once more`; a visual reader and an audio reader that both ran are
+ * two rows both labelled `Looking and listening`. Stage and retry reason tell the first pair
  * apart and the model tells the second, so a row is never two rows a reader
  * cannot distinguish.
  */

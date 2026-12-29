@@ -14,8 +14,8 @@ import { written, type Mark, type Role, type State } from '../view'
 export const TEXT = 'fill-dash-text-secondary text-[12px]'
 export const STRONG = 'fill-dash-heading text-[12px] font-semibold'
 /** Axes, dates and second lines. No text of a drawing is smaller. */
-export const TICK = 'fill-dash-text-secondary text-[11px]'
-export const STRONG_TICK = 'fill-dash-heading text-[11px] font-semibold'
+export const TICK = 'fill-dash-text-secondary text-[12px]'
+export const STRONG_TICK = 'fill-dash-heading text-[12px] font-semibold'
 export const LARGE = 'fill-dash-heading text-[14px] font-semibold'
 /** The air between two marks that touch. */
 export const GAP = 2

@@ -425,16 +425,26 @@ test('the composed-entry test runs in CI', () => {
   )
 })
 
-test('the experiment page reads its grade through experimentGradeFor', () => {
+test("the grading on a run's page is the one that experimentGradeFor picks", async () => {
   // Until 2026-12-15 the page took the first grade of its experiment in file
   // order, which for exp003 was a hidden calibration grade, not the result the
-  // Grading Analysis tab shows. experimentGradeFor (officialFilter.ts) picks
-  // the visible grade first; its behaviour is tested in
-  // grading-analysis-check.test.mjs, and this pins that the page uses it.
+  // Grading tab shows. experimentGradeFor (officialFilter.ts) picks the visible
+  // grade first; its behaviour is tested in grading-analysis-check.test.mjs.
+  // The page reads the pick from a small file of its run, and this compares all
+  // of them with the rule.
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-  const page = readFileSync(join(root, 'src', 'pages', 'ExperimentDetail.tsx'), 'utf8')
-  assert.equal(page.match(/experimentGradeFor\(grades, meta\??\.experiment_id\)/g)?.length, 2)
-  assert.doesNotMatch(page, /grades\.find\(\s*\(?g\)?\s*=>\s*g\.experiment_id\s*===/)
+  const read = (...path) => JSON.parse(readFileSync(join(root, 'public', 'generated', ...path), 'utf8'))
+  const { loadOfficialFilter } = await import('../aggregate-run-files.mjs')
+  const { experimentGradeFor } = await loadOfficialFilter()
+  const grades = read('grades-index.json')
+  let judged = 0
+  for (const report of read('reports-index.json').reports) {
+    const file = read('runs', `${report.short_id}.json`)
+    assert.deepEqual(file.report, report)
+    assert.deepEqual(file.grade, experimentGradeFor(grades, report.meta.experiment_id) ?? null, report.short_id)
+    if (file.grade) judged += 1
+  }
+  assert.ok(judged >= 4, `only ${judged} runs with a grading`)
 
   const filter = readFileSync(join(root, 'src', 'lib', 'officialFilter.ts'), 'utf8')
   const start = filter.indexOf('export function experimentGradeFor<')

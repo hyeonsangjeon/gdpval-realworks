@@ -83,7 +83,6 @@ export interface ComposedMetaLike {
 export interface PartDatasetLink {
   partId: string
   role: string
-  label: string
   href: string
   title: string
 }
@@ -147,7 +146,6 @@ export function partDatasetLinks(
   return (meta?.parts ?? []).map((part) => ({
     partId: part.experiment_id,
     role: part.role,
-    label: `🤗 ${shortPartId(part.experiment_id)}${part.role === 'retry' ? ' retry' : ''}`,
     href: `${hfBase}/${part.experiment_id}/tree/${part.revision}`,
     title: `${part.repo_id} @ ${part.revision.slice(0, 12)}`,
   }))
@@ -415,7 +413,7 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
     }, {
       id: 'judged-only', label: 'Judged tasks only',
       mine: `${points(only.this)} (${only.this_tasks})`, other: `${points(only.other)} (${only.other_tasks})`,
-      difference: '—',
+      difference: '–',
     }, {
       id: 'unjudged-as-zero', label: `All tasks, unjudged ones as 0${uneven ? ' (not even-handed, see above)' : ''}`,
       mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),
@@ -442,10 +440,21 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
   }
 }
 
-/** "solving USD 1,192.42 on astra_list_20261216, judging USD 641.81 on tenant_observed_20261126", or null. */
-export function bookedText(meta: ComposedMetaLike | null | undefined): string | null {
+/** What the runs booked, each amount with its price list: "USD 1,192.42 for solving". Null for an entry without booked amounts. */
+export function bookedAmounts(meta: ComposedMetaLike | null | undefined): { amount: string; basis: string }[] | null {
   const booked = meta?.composition?.booked
   if (!booked || booked.length === 0) return null
   const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  return booked.map((b) => `${b.what} USD ${usd(b.usd)} on ${b.basis}`).join(', ')
+  return booked.map((b) => ({ amount: `USD ${usd(b.usd)} for ${b.what}`, basis: b.basis }))
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** The recorded name of a price list in plain words. One that is new keeps its recorded name. The observed prices are booked with 5 percent on top. */
+export function priceListName(basis: string): string {
+  if (basis === 'list_long_context') return "Azure's list prices for long requests"
+  const [, kind, year, month, day] = /(?:^|_)(list|observed)_(\d{4})(\d\d)(\d\d)$/.exec(basis) ?? []
+  const name = MONTHS[Number(month) - 1]
+  if (!name) return basis
+  const on = `${Number(day)} ${name} ${year}`
+  return kind === 'list' ? `Azure's list prices of ${on}` : `prices just above what Azure charged us (read on ${on})`
 }

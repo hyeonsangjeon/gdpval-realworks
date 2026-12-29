@@ -134,9 +134,7 @@ export interface CompositeGrade {
 export interface GradeResult {
   id: string
   /** Stable experiment identifier (e.g. "exp998_smoke_baseline_sample").
-   *  Promoted to a 1st-class field by dashboard_cleanup PR #1 so
-   *  ScopeBadge / ExperimentDetail can match grade rows by exact equality
-   *  rather than startsWith heuristics. */
+   *  The build finds the grading of a run by it, letter for letter. */
   experiment_id: string
   /** Grade lifecycle state, derived in aggregate-grades.mjs.
    *  - `graded_v1`   — v1.0 schema (rubric-based LLM-judge result)
@@ -216,18 +214,23 @@ export interface GradeResult {
  */
 export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>
 
+/** Kept until the page is loaded again, so that the way back to the list of gradings finds it as tall as it was. */
+let kept: GradeIndexRow[] | null = null
+
 export function useGrades() {
-  const [grades, setGrades] = useState<GradeIndexRow[]>([])
-  const [loading, setLoading] = useState(true)
+  const [grades, setGrades] = useState<GradeIndexRow[]>(kept ?? [])
+  const [loading, setLoading] = useState(kept === null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}generated/grades-index.json?t=${Date.now()}`)
+    if (kept) return
+    fetch(`${import.meta.env.BASE_URL}generated/grades-index.json`, { cache: 'no-cache' })
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to fetch grades: ${res.status}`)
         return res.json() as Promise<GradeIndexRow[]>
       })
       .then((data) => {
+        kept = data
         setGrades(data)
         setLoading(false)
       })

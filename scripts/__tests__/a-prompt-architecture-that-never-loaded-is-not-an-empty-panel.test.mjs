@@ -1,6 +1,6 @@
 // An index that never arrived is not an experiment that ran without prompts.
 //
-// `ExperimentDetail.tsx` draws a full-width button reading "View Prompt
+// Until 2026-12-30 `ExperimentDetail.tsx` drew a full-width button reading "View Prompt
 // Architecture / System · User Prompt · QA · Execution Config", and gated the
 // body behind it on `showPromptArch && promptArch`. With no architecture to
 // show, pressing it turned the chevron down, flipped the label to "Hide", and
@@ -44,8 +44,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SRC_DIR = join(ROOT, 'src');
 const READING_FILE = join(SRC_DIR, 'components', 'dashboard', 'promptArchitectureReading.ts');
-const PANEL_FILE = join(SRC_DIR, 'components', 'dashboard', 'PromptArchitectureView.tsx');
-const PAGE_FILE = join(SRC_DIR, 'pages', 'ExperimentDetail.tsx');
+const PANEL_FILE = join(SRC_DIR, 'components', 'run', 'Prompts.tsx');
+const PAGE_FILE = join(SRC_DIR, 'components', 'run', 'Run.tsx');
 const HOOK_FILE = join(SRC_DIR, 'hooks', 'useExperimentPrompt.ts');
 const REPORTS_INDEX = join(ROOT, 'public', 'generated', 'reports-index.json');
 const PROMPT_INDEX = join(ROOT, 'public', 'generated', 'prompt-architecture.json');
@@ -156,11 +156,11 @@ test('neither empty is stated as an experiment that ran without prompt settings'
 
   // Said out loud, not merely implied by omission.
   assert.match(
-    unreadable.detail, /not a record that .* ran without prompt settings/,
+    unreadable.detail, /does not mean that exp017 had no instructions/,
     'a failed fetch does not disclaim the reading a blank panel invites',
   );
   assert.match(
-    absent.detail, /not the same as this run having had none/,
+    absent.detail, /does not mean that the run had no instructions/,
     'a missing entry does not disclaim the reading a blank panel invites',
   );
 
@@ -233,7 +233,7 @@ test('a missing or blank id falls back to a phrase, never to an empty gap', asyn
       hasPrompt: false, loading: false, error: null, shortId,
     });
     assert.match(
-      reading.detail, /this experiment/,
+      reading.detail, /this run/,
       `shortId ${JSON.stringify(shortId)} left a hole in the sentence`,
     );
     assert.ok(!/ {2}/.test(reading.detail), 'a blank id was interpolated verbatim');
@@ -291,26 +291,14 @@ test('a failed fetch would put every routable experiment in the same stated stat
 
 // ── E. The page and the panel are actually wired to it ────────────────────
 
-test('the page routes the empty case through the reading instead of drawing nothing', async () => {
-  const code = await renderedText(PAGE_FILE);
+test('the page opens the panel, and the panel routes the empty case through the reading', async () => {
+  assert.match(await renderedText(PAGE_FILE), /jsx?\(Prompts,|createElement\(Prompts,/, 'the page never draws the panel');
 
-  assert.match(code, /readPromptArchitecture\(/, 'the page never calls the reading');
-  assert.match(code, /PromptArchitectureNotice/, 'the page never renders the notice');
-
-  // The old gate, in any spacing. Comments are already gone; see renderedText.
-  assert.ok(
-    !/showPromptArch\s*&&\s*promptArch\b/.test(code),
-    'the panel body is gated on the architecture again, so an absent one draws a blank',
-  );
-  // The button must still toggle the panel.
-  assert.match(code, /showPromptArch\s*&&/, 'the panel no longer responds to the button');
-});
-
-test('the page keeps both reasons the hook measured', async () => {
-  const code = await renderedText(PAGE_FILE);
-  for (const field of ['loading: promptLoading', 'error: promptError']) {
-    assert.ok(code.includes(field), `the page discarded ${field} again`);
-  }
+  const code = await renderedText(PANEL_FILE);
+  assert.match(code, /if \(!prompt\)\s*return .*PromptNotice, \{ reading: readPromptArchitecture\(/, 'the panel can draw a blank');
+  // Both reasons that the hook measured reach the reading.
+  assert.match(code, /const \{ prompt, loading, error \} = useExperimentPrompt\(/);
+  assert.match(code, /readPromptArchitecture\(\{ hasPrompt: false, loading, error, shortId/);
 });
 
 test('the hook still separates the two reasons the reading depends on', async () => {
@@ -323,7 +311,7 @@ test('the hook still separates the two reasons the reading depends on', async ()
 
 test('the notice shows both halves of the reading', async () => {
   const code = await renderedText(PANEL_FILE);
-  const at = code.indexOf('PromptArchitectureNotice');
+  const at = code.indexOf('function PromptNotice');
   assert.ok(at >= 0, 'the notice component is gone');
   const body = code.slice(at);
   assert.match(body, /reading\.title/, 'the notice drops the heading');
