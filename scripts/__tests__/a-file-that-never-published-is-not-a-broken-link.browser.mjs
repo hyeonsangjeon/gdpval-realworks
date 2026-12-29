@@ -528,7 +528,7 @@ async function readingEntry(browser, base, reportsIndex) {
     assert.ok(beside.endsWith(`/experiments/${COMPOSED_SHORT_ID}`), beside)
     const money = await page.locator('[data-testid="composition-money"]').innerText()
     for (const piece of [
-      'solving USD 1,234.50 on made_up_list_prices', 'judging USD 67.80 on made_up_observed_prices', 'It is not a bill.',
+      'USD 1,234.50 for solving, at made_up_list_prices', 'USD 67.80 for judging, at made_up_observed_prices', 'It is not a bill.',
     ]) assert.ok(money.includes(piece), money)
     assert.equal(money.includes('1,302.30'), false, `the page adds two bases: ${money}`)
     const receipts = await page.locator('[data-testid="cost-composed-note"]').innerText()

@@ -20,7 +20,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { NO_REASON, arrange, becauseOf, clock, inTime, middle, onDays, ownScoresOf, plainText, reasonOf, reasonsOfRun, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
+const { NO_REASON, OTHER, REFUSED, arrange, becauseOf, clock, endOfScale, inTime, middle, onDays, ownScoresOf, plainText, reasonOf, reasonsOfRun, refusedByCheck, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
 const { rowsOf } = await load('src/components/grade/readGrade.ts');
 const { sectorOf } = await load('src/lib/sectorName.ts');
 
@@ -51,6 +51,37 @@ test('a reason is the word that the run wrote down, in plain words, and never a 
   // The Codex runs put this type on every task that did not finish. It says nothing.
   assert.deepEqual(reasonOf({ error_type: 'TaskExecutionError' }), { name: NO_REASON, recorded: null });
   assert.deepEqual(reasonOf({}), { name: NO_REASON, recorded: null });
+});
+
+test('a recorded word that the page does not know is shown as it is, and not called an error of the program', async () => {
+  for (const word of ['session_start_failed', 'runtime_unavailable', 'model_mismatch', 'workspace_error', 'a_word_of_tomorrow']) assert.deepEqual(reasonOf({ observability: { error_category: word } }), { name: OTHER, recorded: word });
+  assert.deepEqual(reasonOf({ observability: { error_category: 'no_code' } }), { name: 'The reply held no program', recorded: 'no_code' });
+  // A Python error that a runner folds into one of its words is still an error of the program, unless the word says more.
+  const [, table] = /_EXCEPTION_CATEGORY = \{([^}]*)\}/.exec(await text('batch-runner', 'core', 'execution_errors.py'));
+  const words = new Set([...table.matchAll(/: "(\w+)"/g)].map(([, word]) => word));
+  const more = { out_of_memory: 'The memory ran out', rate_limited: 'Too many requests', timeout: 'A time limit' };
+  assert.ok(words.size >= 10);
+  for (const word of words) assert.equal(reasonOf({ observability: { error_category: word } }).name, more[word] ?? 'The program raised an error', word);
+});
+
+test("an answer that the model's own check refused says so in its row, its choice and the sentence about the tries", async () => {
+  let runs = 0;
+  for (const { short_id: id, summary, meta } of reports) {
+    const refused = refusedByCheck(summary);
+    assert.ok(refused >= 0, id);
+    if (!refused) continue;
+    // The published report names these tasks, and every one of them was tried again: the page says that the run did this.
+    const lines = (await text('batch-runner', 'results', meta.experiment_id, 'report', 'report.md')).split('\n').filter((line) => /^\| \d+ \|.*\bqa_failed \|/.test(line));
+    assert.equal(lines.length, refused, id);
+    assert.ok(lines.every((line) => /qa_failed \| Yes \|/.test(line)), id);
+    runs += 1;
+  }
+  assert.ok(runs >= 4);
+  const rows = rowsOfRun([task('aaaaaaaa', { status: 'qa_failed', retried: true }), task('bbbbbbbb', { retried: true }), task('cccccccc', { status: 'error', error: 'KeyError: 1' })], null, new Set(), false);
+  assert.deepEqual(rows.map(({ outcome, unchecked, reason }) => [outcome, unchecked, reason?.name ?? null]), [['again', true, null], ['again', false, null], ['lost', false, 'The program raised an error']]);
+  const [, { views }] = viewsOf(rows);
+  assert.deepEqual(views.map(({ name, tasks }) => [name, tasks]), [['Finished after another try', 2], ['Not finished', 1], [REFUSED, 1]]);
+  assert.deepEqual(arrange(rows, { ...all, view: 'unchecked' }).map(({ id }) => id), ['aaaaaaaa']);
 });
 
 test('every task that did not finish in every published run has a reason or says that it has none', () => {
@@ -127,6 +158,19 @@ test('the quickest and the slowest third hold only tasks that the judge read', (
   assert.equal(thirds(rows.slice(0, 19)), null, 'a few tasks make no comparison');
 });
 
+test('one time far longer than all others stands beside the scale, and the averages end inside it', () => {
+  const close = Array.from({ length: 200 }, (_, index) => 10_000 + index * 100);
+  assert.equal(endOfScale(close), 29_900);
+  assert.equal(endOfScale([...close, 60_000]), 60_000, 'twice as long is not far');
+  assert.equal(endOfScale([...close, 60_000, 357_000]), 60_000);
+  assert.equal(endOfScale([5000]), 5000);
+  for (const [id, run] of locals) {
+    if (!run.grade) continue;
+    const times = rowsOfPage(run).filter(({ state, ms }) => state === 'judged' && ms !== null).map(({ ms }) => ms).sort((a, b) => a - b);
+    assert.ok(times.filter((time) => time > endOfScale(times)).length <= Math.ceil(times.length * 0.02), id);
+  }
+});
+
 test('the table: a row without the value comes last both ways, and the search reads job, id and reason', () => {
   const rows = rowsOfRun([
     task('aaaaaaaa', { occupation: 'Lawyers', latency_ms: null }), task('bbbbbbbb', { retried: true, latency_ms: 5000 }), task('cccccccc', { occupation: 'Editors', sector: 'Information', status: 'error', error: 'ValueError: no', files_count: 0, latency_ms: 9000 }),
@@ -140,6 +184,10 @@ test('the table: a row without the value comes last both ways, and the search re
   assert.equal(ids({ sort: 'outcome', down: true }), 'cba');
   assert.equal(ids({ words: ' VALUE  edit ' }), 'c');
   assert.equal(ids({ words: 'aaaa' }), 'a');
+  // The page's own rows hold the task of the report, with its whole id and the whole name of its kind of work.
+  const whole = rows.map((row, index) => ({ ...row, task: { task_id: `${row.id}-1111-2222-3333-444444444444`, sector: ['Retail Trade', 'Retail Trade', 'Information'][index] } }));
+  assert.deepEqual(arrange(whole, { ...all, words: 'bbbbbbbb-1111-2222-3333-444444444444' }).map(({ id }) => id), ['bbbbbbbb']);
+  assert.deepEqual(arrange(whole, { ...all, words: 'retail trade' }).map(({ id }) => id), ['aaaaaaaa', 'bbbbbbbb']);
   assert.equal(ids({ sector: 'Retail' }), 'ab');
   assert.equal(ids({ view: becauseOf('The program raised an error') }), 'c');
   // Nothing to choose that would leave an empty table, and nothing about a judge where none read the run.
@@ -194,11 +242,11 @@ test('the instructions on the page are those that the way of running puts around
     assert.equal(TEMPLATES[mode], `${named}.yaml`);
   }
   const { experiments } = await data('prompt-architecture.json');
-  const said = ({ system, user_prompt: user, qa_prompt: check, execution_config: settings }) => JSON.stringify([system.content, user.prefix, user.body, user.codegen_core, user.suffix?.content, check, settings.mode]);
+  const said = ({ system, user_prompt: user, qa_prompt: check, execution_config: settings }) => JSON.stringify([system.content, user.prefix, user.body, user.codegen_core, user.suffix?.content, check, settings]);
   for (const { short_id: id, meta } of reports.filter(({ meta: { parts } }) => parts?.length)) {
     const parts = meta.parts.map(({ experiment_id: part }) => experiments.find((entry) => entry.exp_id === part));
     assert.ok(parts.every(Boolean), id);
-    // The page shows the first one and says that all of them had the same.
+    // The page shows the first one and says that all of them had the same instructions and limits.
     assert.equal(new Set(parts.map(({ prompt_architecture: one }) => said(one))).size, 1, id);
   }
   for (const { exp_id: id, prompt_architecture: { user_prompt: user, execution_config: { mode } } } of experiments) assert.equal(user.codegen_core !== null, mode in TEMPLATES, id);

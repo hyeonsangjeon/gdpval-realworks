@@ -4,7 +4,7 @@
 // fonts of the Notes, which only the Notes ask for.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -103,7 +103,7 @@ async function main() {
 
     // 2. The way back leads to the place in the list, and a page that is opened starts at its top.
     await Promise.all([[1280, 900], [390, 780]].flatMap(([width, height]) => [
-      ['/', '/grades/'], ['/?tab=grading', '/grades/'], ['/?tab=runs', '/experiments/', 'main tbody tr:has-text("exp0")'],
+      ['/', '/grades/'], ['/?tab=grading', '/grades/'], ['/?tab=runs', '/experiments/', 'main tbody tr:has-text("exp0")'], ['/notes', '/notes/'],
     ].map(async ([path, to, rows = `main a[href*="/gdpval-realworks${to}"]`]) => {
       const page = await open(path, { width, height })
       const links = page.locator(rows)
@@ -127,22 +127,52 @@ async function main() {
       await rests(page, () => scrolled(page), 0)
       await page.context().close()
     })))
+    // The same when the header leads on, from a list that had no links of its own. A link to a part of a page is no way back.
+    await Promise.all([[1280, 900], [390, 780]].map(async ([width, height]) => {
+      const page = await open('/?tab=errors', { width, height })
+      const to = (name) => page.getByRole('navigation', { name: 'Pages' }).filter({ visible: true }).getByRole('link', { name, exact: true }).click()
+      const drawn = async () => { await page.locator('main table').first().waitFor({ state: 'attached' }); await page.waitForLoadState('networkidle') }
+      await drawn()
+      await page.evaluate(() => window.scrollTo(0, 935))
+      await page.waitForTimeout(150)
+      for (const name of ['Grading', 'Notes']) {
+        await to(name)
+        await page.getByRole('heading', { level: 1 }).waitFor()
+        await rests(page, () => scrolled(page), 0)
+        if (name === 'Grading') {
+          await page.locator('a[href="#content"]').focus()
+          await page.keyboard.press('Enter')
+          await page.waitForURL('**#content')
+          await rests(page, () => scrolled(page), 0)
+          await page.goBack()
+        }
+        await page.goBack()
+        await page.waitForURL('**/?tab=errors')
+        await drawn()
+        await rests(page, () => scrolled(page), 935)
+      }
+      await page.context().close()
+    }))
 
     // 3. An address that leads nowhere says so and leads on. A run that was only judged leads to its scores.
     const lost = await open('/experiments/exp999')
     await lost.getByRole('heading', { name: 'Page not found' }).waitFor()
-    await lost.getByText('There is no run with the name exp999.').waitFor()
+    await lost.getByText('This site has no page for a run with the name exp999.').waitFor()
     await lost.getByTestId('not-found').getByRole('link', { name: 'list of all runs' }).click()
     await lost.waitForURL('**/?tab=runs')
     await lost.goto(`${base}/no/such/page`)
     await lost.getByTestId('not-found').getByRole('link', { name: 'results' }).click()
     await lost.getByRole('heading', { name: 'How well do AI models do real office work?' }).waitFor()
-    for (const [id, whole] of [['exp060', null], ['exp053', 'exp059']]) {
-      const { scores, part_of: part } = await read(`runs/${id}.json`)
-      assert.equal(part, whole)
+    // One that stands alone and one that is a part of a full run, by the kind and not by the name: a run can become a part later.
+    const only = (await Promise.all((await readdir(join(DIST, 'generated', 'runs'))).map((name) => read(`runs/${name}`)))).filter(({ report, scores }) => !report && scores.judged < scores.tasks)
+    const [alone, part] = [only.find(({ part_of: whole }) => !whole), only.find(({ part_of: whole }) => whole)]
+    assert.ok(alone && part)
+    for (const { run: id, scores, part_of: whole } of [alone, part]) {
       await lost.goto(`${base}/experiments/${id}`)
       const text = (await lost.getByTestId('only-judged').innerText()).replace(/\s+/g, ' ')
       assert.ok(text.includes(`${scores.judged} of ${scores.tasks} tasks have a score.`), text)
+      assert.doesNotMatch(text, /It was a trial/, id)
+      assert.equal(text.includes(`The list of gradings shows ${whole} as a whole, so this part has no line of its own there.`), !scores.listed, text)
       assert.equal(await lost.getByTestId('part-of').count(), whole ? 1 : 0)
       await lost.getByTestId('run-to-grade').click()
       await lost.getByTestId('grade-score').waitFor()
@@ -196,7 +226,7 @@ async function main() {
     await notes.context().close()
 
     assert.deepEqual(errors, [])
-    console.log(`every page: ${pages.length} pages on two phones, the way back from three lists, a changed file and a missing part`)
+    console.log(`every page: ${pages.length} pages on two phones, the way back from five lists, a changed file and a missing part`)
   } finally {
     await browser.close()
     server.close()

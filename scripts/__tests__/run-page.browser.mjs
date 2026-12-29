@@ -16,15 +16,21 @@ const read = async (path) => JSON.parse(await readFile(new URL(`../../dist/gener
 const { reports } = await read('reports-index.json')
 const results = await read('results.json')
 const local = reports.filter((report) => report.served_locally)
+/** An answer of exp003 that the judge read. */
+const LONGEST = (await read('runs/exp003.json')).grade.tasks.find((task) => !task.error && task.avg_score !== null && task.reached_judge !== false).task_id
 /** Must match JUDGE_IS_SOLVER in src/data/tooltipTexts.ts. */
 const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
-const SECTORS = ['Information', 'Retail Trade', 'Government', 'Health Care and Social Assistance', 'Professional, Scientific, and Technical Services']
+/** All 220 tasks with their jobs. Every run did some of them. */
+const { task_results: ALL } = await read('reports/exp042.json')
+const jobs = new Map(ALL.map(({ task_id: id, sector, occupation }) => [id, { sector, occupation }]))
 
-/** A report that a page can read: the failed tasks and their messages are the published ones, the others are made up to the right number. */
+/** A report that a page can read: the tasks, the failed ones with their messages and the number that the model's own check refused are the published ones. The rest is made up. One task takes far longer than all others. */
 function standIn({ short_id: id, meta, summary, error_tasks: lost }) {
-  const sector = (index) => ({ sector: SECTORS[index % SECTORS.length], occupation: index % 2 ? 'First-Line Supervisors of Office and Administrative Support Workers' : 'Editors' })
-  const task = (task_id, index, more) => ({ task_id, ...sector(index), status: 'success', retried: index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 4000 + index * 900, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
-  const others = Array.from({ length: summary.total_tasks - lost.length }, (_, index) => task(`${String(index).padStart(8, 'a')}-0000-4000-8000-000000000000`, index))
+  const task = (task_id, index, more) => ({ task_id, ...jobs.get(task_id), status: 'success', retried: index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 14_000 + (index % 36) * 1000, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
+  const ended = new Set(lost.map(({ task_id }) => task_id))
+  const refused = summary.total_tasks - summary.success_count - summary.error_count
+  const others = ALL.filter(({ task_id }) => !ended.has(task_id)).slice(0, summary.total_tasks - lost.length)
+    .map(({ task_id }, index) => task(task_id, index, { ...(index < refused ? { status: 'qa_failed', retried: true } : {}), ...(task_id === LONGEST ? { latency_ms: 357_000 } : {}) }))
   return { short_id: id, meta, summary, task_results: [...lost.map((one, index) => task(one.task_id, index, { ...one, status: 'error', retried: false, files_count: 0, qa_score: null, deliverable_files: [] })), ...others] }
 }
 
@@ -126,6 +132,14 @@ async function main() {
     await list.getByText('No task fits.').waitFor()
     await list.getByRole('button', { name: 'Show all tasks' }).click()
     await list.getByRole('status').filter({ hasText: 'Open a task to see' }).waitFor()
+    // The window of a task and the published files show its whole id, and the whole name of its kind of work.
+    const [some] = ALL
+    await page.getByLabel('Search by job or task id').fill(some.task_id)
+    await list.getByRole('status').filter({ hasText: '1 of 220 tasks shown.' }).waitFor()
+    assert.deepEqual(await ids(page), [some.task_id.slice(0, 8)])
+    await page.getByLabel('Search by job or task id').fill('Health Care and Social Assistance')
+    await list.getByRole('status').filter({ hasText: `${ALL.filter(({ sector }) => sector === 'Health Care and Social Assistance').length} of 220 tasks shown.` }).waitFor()
+    await page.getByLabel('Search by job or task id').fill('')
     // Each choice says how many tasks it leaves, and leaves so many.
     for (const label of await page.getByLabel('Which tasks').locator('option').allTextContents()) {
       const [, count] = /\((\d+)\)$/.exec(label)
@@ -161,6 +175,20 @@ async function main() {
     await page.keyboard.press('Escape')
     await opened.waitFor({ state: 'detached' })
     assert.equal(new URL(page.url()).search, '')
+    // The keyboard goes on from the row, however the window was closed.
+    const [row13, button] = [page.locator(`[data-task="${task}"]`), page.locator(`[data-task="${task}"] button`)]
+    const holds = () => row13.evaluate((node) => node.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON')
+    for (const [way, start, close] of [
+      ['Enter and Escape', async () => { await button.focus(); await page.keyboard.press('Enter') }, () => page.keyboard.press('Escape')],
+      ['a click on the row and Close', () => row13.click({ position: { x: 4, y: 4 } }), () => page.getByTestId('task-modal-close').click()],
+      ['a click on the name and the way back', () => button.click(), () => page.goBack()],
+    ]) {
+      await start()
+      await opened.waitFor()
+      await close()
+      await opened.waitFor({ state: 'detached' })
+      assert.equal(await holds(), true, `${way}: the focus is lost`)
+    }
 
     // 5. The keyboard reads a drawing, and the numbers behind it are one click away.
     const became = card(page, 'What became of the 220 tasks?')
@@ -177,16 +205,69 @@ async function main() {
     const kept = reports.find(({ short_id: id }) => id === 'exp025').summary
     assert.ok((await words(old.getByTestId('run-finished'))).startsWith(`Finished ${kept.total_tasks - kept.error_count} of ${kept.total_tasks} ${kept.error_count} tasks ended without an answer. ${kept.total_tasks - kept.error_count - kept.success_count} of the ${kept.total_tasks - kept.error_count} answers did not pass the model's own check`), await words(old.getByTestId('run-finished')))
     assert.equal(await words(old.getByTestId('run-cost')), 'Cost of solving – It was not recorded, so nobody knows it.')
+    // An answer that the model's own check refused was tried again too. The row, the choice and the window say which ones these are.
+    const refused = kept.total_tasks - kept.success_count - kept.error_count
+    assert.equal(refused, 22)
+    const REFUSED = "Did not pass the model's own check"
+    assert.ok((await words(old.getByTestId('run-tried-again'))).startsWith(`Tried again ${kept.retried_count} In a later round, because they had failed or their answer had not passed the model's own check.`), await words(old.getByTestId('run-tried-again')))
+    assert.match(await words(old.getByTestId('retry-rounds').locator('xpath=..')), /tasks that had failed and those whose answer had not passed the model's own check\./)
+    assert.match(await words(card(old, 'What became of the 220 tasks?')), new RegExp(`${refused} of the \\d+ tasks that finished after another try still did not pass the model's own check\\.`))
+    await old.getByLabel('Which tasks').selectOption({ label: `${REFUSED} (${refused})` })
+    await old.getByRole('region', { name: 'All 220 tasks' }).getByRole('status').filter({ hasText: `${refused} of 220 tasks shown.` }).waitFor()
+    assert.ok((await old.locator('[data-task-finished]').allInnerTexts()).every((text) => text === "After another try, but it did not pass the model's own check"))
+    await old.setViewportSize({ width: 390, height: 800 })
+    assert.ok((await old.locator('[data-task]').allInnerTexts()).every((text) => text.includes(REFUSED)), 'a phone does not say it')
+    await old.locator('[data-task]').first().click()
+    assert.equal(await words(old.getByTestId('failed-own-check')), "The answer did not pass the model's own check, so this run did not count it as a success.")
     await old.context().close()
+    // One task, and its answer did not pass: a sentence for one, not "1 of the 1 answers".
+    const one = await open('/experiments/exp026c')
+    assert.match(await words(one.getByTestId('run-finished')), /The answer did not pass the model's own check, and this run did not count it as a success\.$/)
+    assert.match(await words(one.getByTestId('run-tried-again')), /because it had failed or its answer had not passed the model's own check\. It did not pass then either\.$/)
+    // Its record of the cost has no success either, though the task left an answer.
+    await one.locator('details[data-fold="cost"]').evaluate((node) => { node.open = true })
+    assert.match(await words(one.locator('[data-cost-summary-field="problem_solving_cost"]')), /For each success Not recorded Of it for tasks without a success 1 task, \$0\.2855/)
+    assert.equal(await words(one.getByTestId('run-not-judged')), 'This site shows no judged score for this run. So it cannot say how good the answers are: a task that finished can still be wrong.')
+    await one.context().close()
     const few = await open('/experiments/exp030')
     assert.equal(await few.getByTestId('run-charts').count(), 0)
     await few.getByRole('heading', { name: 'All 5 tasks' }).waitFor()
     await few.context().close()
 
-    // 7. It can be read at every size, in both themes, with everything unfolded, and so can the window of a task.
+    // 7. One task that took far longer than all others stands beside the scale of time, with its time.
+    const long = await open('/experiments/exp003')
+    const time = card(long, 'Did longer work score better?')
+    assert.equal(await time.locator('[data-beyond] text').last().textContent(), '5 min 57 s')
+    assert.match(await words(time), /One task took much longer than the others and stands at the right edge\./)
+    const [wall, ...ends] = await time.locator('[data-beyond] line, [data-third]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x2'))))
+    assert.ok(ends.length === 2 && ends.every((end) => end < wall), `the averages end at ${ends}, the scale at ${wall}`)
+    await long.context().close()
+
+    // 8. A link to the texts of the AI opens them, once the tasks above them are there. The way back leads to where the reader was.
+    for (const width of [1280, 390]) {
+      const texts = await open('/experiments/exp025', { width })
+      await texts.goto(`${base}/experiments/exp025#ai-text`)
+      const heading = texts.getByRole('heading', { name: 'What an AI wrote about this run' })
+      const top = () => heading.evaluate((node) => Math.round(node.getBoundingClientRect().top))
+      const stands = async (from, to, what) => { for (let calm = 0, tries = 0; calm < 4; tries += 1) { const at = await top(); if (tries > 60) assert.fail(`${what}, ${width}: the heading stands at ${at}`); calm = at >= from && at <= to ? calm + 1 : 0; await texts.waitForTimeout(100) } }
+      await texts.reload()
+      await texts.locator('#ai-text').waitFor()
+      assert.equal(await texts.locator('#ai-text').evaluate((node) => node.closest('details').open), true)
+      await stands(57, 140, 'the texts')
+      await texts.evaluate(() => window.scrollBy({ top: -500, behavior: 'instant' }))
+      const place = await top()
+      await texts.getByRole('link', { name: 'Grading', exact: true }).filter({ visible: true }).click()
+      await texts.waitForURL('**/?tab=grading')
+      await texts.goBack()
+      await texts.locator('#ai-text').waitFor()
+      await stands(place - 8, place + 8, 'the way back')
+      await texts.context().close()
+    }
+
+    // 9. It can be read at every size, in both themes, with everything unfolded, and so can the window of a task.
     const lost = (await read('reports/exp059.json')).task_results.find(({ status }) => status === 'error').task_id.slice(0, 8)
-    const views = [['exp059', ''], ['exp034', ''], ['exp003', ''], ['exp030', ''], ['exp059', `?task=${lost}`], ['exp042', `?task=${task}`]]
-    const wrong = (await Promise.all(views.flatMap(([id, search]) => [[320, 'dark'], [390, 'light'], [768, 'dark'], [1440, 'light']].map(async ([width, theme]) => {
+    const views = [['exp059', ''], ['exp034', ''], ['exp003', ''], ['exp025', ''], ['exp030', ''], ['exp059', `?task=${lost}`], ['exp042', `?task=${task}`]]
+    const wrong = (await Promise.all(views.flatMap(([id, search]) => [[320, 'dark'], [360, 'light'], [390, 'light'], [768, 'dark'], [1440, 'light']].map(async ([width, theme]) => {
       const sized = await open(`/experiments/${id}${search}`, { width, theme })
       await sized.waitForLoadState('networkidle')
       await sized.evaluate(() => document.fonts.ready)
@@ -197,13 +278,15 @@ async function main() {
       const at = `${id}${search}, ${width}, ${theme}`
       assert.equal(found.dark, theme === 'dark', at)
       const cramped = await sized.locator('[aria-labelledby="run-figures"] dl p').evaluateAll((figures) => figures.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent))
+      const [list, frame] = await sized.locator('section[aria-labelledby="all-tasks"] .overflow-x-auto').evaluate((node) => [node.scrollWidth, node.clientWidth])
+      if (list > frame) cramped.push(`the list of tasks, ${list} in ${frame} pixels`)
       await sized.context().close()
       return [...cramped.map((text) => `${at}: wider than its place: ${text}`), ...(found.sideways > 0 ? [`${at}: ${found.sideways} pixels too wide`] : []), ...['small', 'out', 'over', 'faint'].flatMap((kind) => found[kind].map((text) => `${at}: ${kind}: ${text}`))]
     })))).flat()
     assert.equal(wrong.length, 0, `\n${wrong.join('\n')}`)
 
     assert.deepEqual(errors, [])
-    console.log(`run page: ${local.length} runs against their reports, ${views.length} views at four sizes`)
+    console.log(`run page: ${local.length} runs against their reports, ${views.length} views at five sizes`)
   } finally {
     await browser.close()
     await server.close()

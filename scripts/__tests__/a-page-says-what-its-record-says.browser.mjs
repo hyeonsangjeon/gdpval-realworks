@@ -127,7 +127,7 @@ async function main() {
         await page.getByText('did not read the settings of exp031').waitFor()
         const text = await words(page.locator('main'))
         assert.match(text, /This run never scored itself/)
-        assert.match(text, /This run was not judged, so there is no grading cost\./)
+        assert.match(text, /This site shows no judged score for this run, so there is no cost of judging here\./)
         assert.equal(await page.getByTestId('run-own-score').count(), 0)
         assert.equal(await page.getByRole('columnheader', { name: 'Own score' }).count(), 0)
         assert.doesNotMatch(text, /\b0\.00\b/)
@@ -140,7 +140,7 @@ async function main() {
       // A file that did not load says nothing about the run.
       look('/experiments/exp003', async (page) => {
         await page.getByTestId('run-load-error').waitFor()
-        assert.doesNotMatch(await words(page.locator('body')), /not judged|No judge|not found/i)
+        assert.doesNotMatch(await words(page.locator('body')), /not judged|no judge|not found/i)
       }, { runDown: true }),
       look(`/grades/${gradeOf('exp003').id}`, async (page) => {
         await page.getByTestId('grade-to-run').first().click()

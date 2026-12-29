@@ -731,7 +731,7 @@ async function assertLegacy(page) {
     assert.equal(await absent.count(), 1, `missing Not recorded column: ${field}`)
     const text = await absent.innerText()
     // Nobody judged this run, so the second column says that and not that a cost is missing.
-    if (field === 'grading_cost') assert.equal(text.trim(), 'This run was not judged, so there is no grading cost.')
+    if (field === 'grading_cost') assert.equal(text.trim(), 'This site shows no judged score for this run, so there is no cost of judging here.')
     else {
       assert.match(text, /^Not recorded/)
       assert.match(text, /It was not free\./)
