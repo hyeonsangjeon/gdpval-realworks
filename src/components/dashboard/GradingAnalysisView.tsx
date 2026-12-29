@@ -162,7 +162,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
     return (
       <div className="rounded-xl bg-dash-card border border-red-500/30 p-8 text-center">
         <AlertTriangle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-        <p className="text-sm text-red-400">{error}</p>
+        <p className="text-sm text-red-400">The judged scores could not be loaded. Reload the page to try again.</p>
       </div>
     )
   }

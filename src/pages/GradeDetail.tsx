@@ -87,13 +87,16 @@ type TaskFilter =
   | 'overconfident'
   | 'underconfident'
 
+const NO_SCORE_DEF =
+  'Tasks without a score: the run left no file, our grader could not tell which file was the answer, or it stopped with an error. They are left out of the average.'
+
 const TERM_DEFINITIONS: Record<string, string> = {
   graded: 'Tasks that received a score — excludes any that errored out.',
   perfect: NEAR_PERFECT_DEF,
   partial: PARTIAL_DEF,
   zero: NEAR_ZERO_DEF,
-  error: 'Tasks that could not be evaluated due to API failures, timeouts, or parsing issues.',
-  errors: 'Tasks that could not be evaluated due to API failures, timeouts, or parsing issues.',
+  error: NO_SCORE_DEF,
+  errors: NO_SCORE_DEF,
   inconsistent: 'Multiple graders scored the same task differently.',
   disagreement: 'Multiple graders scored the same task differently — indicates ambiguous rubric or borderline output.',
   calibrated: 'Tasks where |Rubric − Self-QA| ≤ 10pp. Model self-assessment matches external rubric.',
@@ -105,7 +108,7 @@ const FILTER_LABELS: Record<Exclude<TaskFilter, 'all'>, string> = {
   perfect: NEAR_PERFECT_SHORT,
   partial: 'Partial',
   zero: NEAR_ZERO_SHORT,
-  error: 'Error',
+  error: 'No score',
   inconsistent: 'Inconsistent',
   calibrated: 'Calibrated',
   overconfident: 'Overconfident',
@@ -152,7 +155,7 @@ function TermTooltip({ term, definition, className }: { term: string; definition
 
 function GradeDetail() {
   const { gradeId } = useParams()
-  const { grades, loading } = useGrades()
+  const { grades, loading, error: gradesError } = useGrades()
   // The index says whether the grade exists; its own file carries the item
   // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
   // found" meaning what it meant before: no such grade on this dashboard.
@@ -205,7 +208,7 @@ function GradeDetail() {
       { name: NEAR_PERFECT_SHORT, value: s.perfect_score, fill: '#22c55e' },
       { name: 'Partial', value: s.partial_score, fill: '#f59e0b' },
       { name: NEAR_ZERO_SHORT, value: s.zero_score, fill: '#ef4444' },
-      { name: 'Error', value: s.error_tasks, fill: '#f97316' },
+      { name: 'No score', value: s.error_tasks, fill: '#f97316' },
     ].filter((d) => d.value > 0)
   }, [grade])
 
@@ -261,7 +264,7 @@ function GradeDetail() {
     )
   }
 
-  if (detail.status === 'error') {
+  if (detail.status === 'error' || gradesError !== null) {
     return (
       <motion.div
         className="min-h-screen bg-background"
@@ -1017,7 +1020,7 @@ const OUTCOME_BADGES: Partial<Record<SelectionOutcome, { text: string; className
   inference_failed: { text: 'No output', className: 'bg-orange-500/10 text-orange-500' },
   no_deliverable: { text: 'No deliverable', className: 'bg-orange-400/10 text-orange-400' },
   not_selected: { text: 'Not scored', className: 'bg-violet-400/10 text-violet-400' },
-  grading_error: { text: 'Error', className: 'bg-orange-500/10 text-orange-500' },
+  grading_error: { text: 'No score', className: 'bg-orange-500/10 text-orange-500' },
   // Without an entry here the row falls past every branch of getStatusBadge --
   // not an error, not a 1, not a 0 -- and lands on the "Partial" default,
   // which is the one thing a row with no score definitely is not.
@@ -1247,7 +1250,7 @@ function TaskRow({ task, index, showPart = false, experimentId }: { task: TaskGr
       )
     }
     if (task.error) {
-      return <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/10 text-orange-500">Error</span>
+      return <span className="px-2 py-0.5 rounded-full text-xs bg-orange-500/10 text-orange-500">No score</span>
     }
     if (task.avg_score === 1) {
       return <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-500/10 text-emerald-500">{NEAR_PERFECT_SHORT}</span>

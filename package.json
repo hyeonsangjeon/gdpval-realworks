@@ -30,6 +30,8 @@
     "test:note-charts-browser": "npm run build && npm run test:note-charts-browser:dist",
     "test:notes-browser:dist": "npm run test:runtime-browser:dist && npm run test:integrity-browser:dist && npm run test:perception-browser:dist && npm run test:success-browser:dist && npm run test:notes-language-browser:dist",
     "test:cost-data": "node --test scripts/__tests__/cost-read-layer.test.mjs scripts/__tests__/cost-receipt.test.mjs scripts/__tests__/aggregate-grades.test.mjs",
+    "test:run-pages-browser:dist": "node scripts/__tests__/a-page-says-what-its-record-says.browser.mjs",
+    "test:run-pages-browser": "npm run build && npm run test:run-pages-browser:dist",
     "test:cost-browser:dist": "node scripts/__tests__/cost-receipts.browser.mjs",
     "test:cost-browser": "npm run build && npm run test:cost-browser:dist",
     "test:deliverable-links-browser:dist": "node scripts/__tests__/a-file-that-never-published-is-not-a-broken-link.browser.mjs",

@@ -21,9 +21,10 @@ export default function JudgedScoreCard({ grade }: { grade: GradeResult }) {
     <section
       className="bg-dash-card border border-dash-border rounded-xl p-4 md:p-5 mb-4 md:mb-6 flex flex-wrap items-center gap-x-8 gap-y-3"
       data-testid="run-judged-score"
+      aria-labelledby="run-judged-score-title"
     >
       <div>
-        <h2 className="text-xs text-dash-text-muted">Judged score</h2>
+        <h2 id="run-judged-score-title" className="text-xs text-dash-text-muted">Judged score</h2>
         <p className="text-3xl font-semibold tabular-nums text-dash-heading">{s.avg_score_pct.toFixed(2)}%</p>
         {range && (
           <p className="text-xs text-dash-text-muted flex items-center gap-1">

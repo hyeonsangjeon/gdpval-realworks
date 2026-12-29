@@ -231,10 +231,10 @@ export function useGrades() {
         setGrades(data)
         setLoading(false)
       })
-      .catch(() => {
-        // grades-index.json이 없으면 조용히 빈 배열
+      .catch((err: unknown) => {
+        // A file that did not load says nothing about the runs: the pages must not read it as "not judged".
         setGrades([])
-        setError(null)
+        setError(err instanceof Error ? err.message : String(err))
         setLoading(false)
       })
   }, [])

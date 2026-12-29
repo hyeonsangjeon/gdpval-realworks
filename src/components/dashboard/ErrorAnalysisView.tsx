@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { AlertCircle, Brain, FileWarning, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react'
 import {
@@ -414,9 +414,8 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                 {allErrorTasks.map((t) => {
                   const isExpanded = expandedError === `${t.expId}-${t.taskId}`
                   return (
-                    <>
-                      <tr key={`row-${t.expId}-${t.taskId}`}
-                        className="border-b border-dash-border-subtle hover:bg-dash-card-hover cursor-pointer"
+                    <Fragment key={`${t.expId}-${t.taskId}`}>
+                      <tr className="border-b border-dash-border-subtle hover:bg-dash-card-hover cursor-pointer"
                         onClick={() => setExpandedError(isExpanded ? null : `${t.expId}-${t.taskId}`)}
                       >
                         <td className="px-4 py-2">
@@ -446,7 +445,7 @@ export default function ErrorAnalysisView({ experiments, reports }: ErrorAnalysi
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
               </tbody>

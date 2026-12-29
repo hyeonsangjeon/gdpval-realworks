@@ -34,6 +34,10 @@ entries land under a fresh dated heading the day they merge to `main`.
   - The line under an average says how many tasks it covers, how many are left out and what it is with a 0 for each of
     those: 81.07% over 142 tasks and 52.32% over all 220 for exp035, which printed only the first.
   - The Grading Analysis tab gives the reason in words for a task without a score. It printed codes.
+  - When the file with the grades does not load, a run's page says so. It said "Not judged" about a judged run.
+  - The small help icons are buttons: they can be reached and opened with the keyboard, and a screen reader reads them.
+  - A new browser test opens the pages of the runs and compares them with the records
+    (`scripts/__tests__/a-page-says-what-its-record-says.browser.mjs`). It fails on the old pages in all eight places.
   - The texts that an AI wrote about a run now say so, and what "LLM-evaluated quality" means in them: the score the
     model gave its own answers. Those of exp030 and exp031 read the missing own scores as 0, and that is said as well.
   - exp012 ran 25 tasks, and its record counts 185 that needed a file. The page now says that no rate can be read
