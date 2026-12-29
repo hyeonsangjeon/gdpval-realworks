@@ -59,19 +59,17 @@ export const tooltipTexts = {
   },
   health: {
     row:
-      'Run-quality diagnostics: judge call success rate, pass rates by decision type, and cost/latency totals. Distinct from the score itself.',
+      'How much work the judge did on this run, and how much of it failed. It is not part of the score.',
     judgeErrorRate:
-      'Percentage of judge-decided rubric items that failed (timeout, parse error, or token limit). These items are excluded from score denominators but remain visible here. Alert threshold > 5% — unreliable run.',
+      'Lines that the judge could not read or mark, for example because a call failed. They are left out of the score of their task. Above 5% the number is red.',
     judgePassRate:
-      'Pass rate among LLM-judge-decided rubric items (content-quality criteria). Distinct from precheck (deterministic structural checks).',
+      'Of the lines that the judge marked, the share that was met.',
     precheckPassRate:
-      'Pass rate among deterministically checked items (filename, sheet name, format).',
+      'Of the lines that a fixed check in our program marked, such as the name of a sheet, the share that was met. A dash means that no line was marked that way.',
     judgeCalls:
-      'Total number of LLM-judge API calls used during grading. Per-experiment cost proxy.',
+      'How often our grader asked a model, with the calls about pictures and sound and the repeated ones.',
     judgeLatency:
-      'Total wall-clock seconds spent inside the judge LLM during this grading run.',
-    calibrationMae:
-      'Mean Absolute Error of Self-QA vs Rubric across all tasks. Lower = better model self-awareness. <10pp is well-calibrated.',
+      'The time of all these calls added up. Many ran side by side.',
   },
   calibration: {
     selfQa:
@@ -91,17 +89,17 @@ export const tooltipTexts = {
   },
   wow: {
     rubricCoverage:
-      "The judge marks every line of a task's checklist. This is the average over the tasks of the share of the lines that were met.",
+      "The judge marks every line of a task's checklist. This is the share of all these lines that were met, over all tasks that it read. For a line with a minus, met means that no points were taken.",
     highMagnitudeItems:
       "Pass rate over rubric items whose |max score| reaches 4 — the highest-scoring items, NOT the required ones. The rubric's own `required` field is null on all 10,453 items, so score magnitude stands in for necessity. Diagnostic only: it is not a pass gate and not part of the score. Shown with its denominator, because a rate over 3 items and a rate over 300 read the same otherwise.",
     structureVsReasoning:
-      "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others.",
+      "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others. The bar shows how many of those lines were met.",
     sectorHeatmap:
       "The share of the checklist lines that were met in each sector. The darker, the higher.",
     rubricSeverity:
       "OpenAI gave every line of a checklist a number of points. Lines with a minus take points away: there, met means that none were taken.",
     routeExposure:
-      "How much of this run's scored rubric weight was decided by the audio sub-judge, recomputed from each item's recorded route. It matters because that sub-judge was measured against synthetic clips whose answers were known and scored a discrimination of 0.00 — no better than a coin, and more confident when wrong. A run that recorded no route at all reads `not recorded`, never `none`: never asked and asked-and-found-none are different answers.",
+      "The share of the points of all scored lines that a listening model decided for the judge. 'not recorded' means that the run did not record how its lines were read, which is not the same as none.",
   },
 } as const
 

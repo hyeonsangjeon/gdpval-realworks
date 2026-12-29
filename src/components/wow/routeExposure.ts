@@ -168,9 +168,9 @@ export function readRouteExposure(
   let caveat: string | undefined
   if (unrecorded > 0) {
     const total = finite(composition.total_items) ? (composition.total_items as number) : 0
-    const ofRun = total > 0 ? ` of this run's ${total}` : ''
+    const ofRun = total > 0 ? ` of the ${total.toLocaleString('en-US')}` : ''
     caveat =
-      `${unrecorded} item(s)${ofRun} recorded no route, so the shares above ` +
+      `${unrecorded.toLocaleString('en-US')}${ofRun} lines have no record of how they were read, so the shares ` +
       'are shares of the rest.'
     if (unrecordedFailing >= unrecorded && unrecorded > 0) {
       caveat +=

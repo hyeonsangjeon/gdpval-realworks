@@ -34,9 +34,9 @@ export function scoreBasisNote(grade) {
     ? `Average over all ${total} tasks.`
     : `Average over ${counted} of the ${total} tasks. The other ${left === 1 ? 'one has' : `${left} have`} no score and ${left === 1 ? 'is' : 'are'} left out.`
   const tasks = Array.isArray(grade.tasks) ? grade.tasks : []
-  const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false).length
+  const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false && t.outcome !== 'unclassified').length
   if (zeroUnjudged === 0) return base
-  return `${base} No judge saw ${zeroUnjudged} of the ${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
+  return `${base} No judge saw an answer to ${zeroUnjudged} of the ${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
 }
 
 /**

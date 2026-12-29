@@ -42,15 +42,15 @@ export default function StructureVsReasoning({ wow, delay = 0 }: Props) {
             <div className="flex items-center gap-2">
               <GitCompare className="w-4 h-4 text-dash-accent" />
               <span className="text-sm font-semibold text-foreground">
-                Who marked the lines
+                Share of the lines met, by who marked them
               </span>
               <InfoTooltip content={tooltipTexts.wow.structureVsReasoning} position="top" />
             </div>
           </div>
 
           <div className="space-y-3 mt-3">
-            <BarRow label="By a fixed check in our program" reading={precheck} color="bg-dash-good" />
-            <BarRow label="By the judge" reading={judge} color="bg-dash-accent" />
+            <BarRow label="Marked by a fixed check in our program" reading={precheck} color="bg-dash-good" />
+            <BarRow label="Marked by the judge" reading={judge} color="bg-dash-accent" />
           </div>
 
           <p className="text-xs text-muted-foreground mt-4 italic">

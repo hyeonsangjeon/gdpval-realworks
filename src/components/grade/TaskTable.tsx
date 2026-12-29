@@ -4,7 +4,7 @@ import type { TaskGrade } from '../../hooks/useGrades'
 import { shortPartId } from '../../lib/composedReport'
 import { formatTrialScore, trialScoreTitle } from '../../lib/trialScore.js'
 import { points } from '../results/readResults'
-import { BANDS, arrange, bandOf, gapOf, type Band, type Choice, type Row, type Sort } from './readGrade'
+import { BANDS, arrange, bandOf, gapOf, whole, type Band, type Choice, type Row, type Sort } from './readGrade'
 
 export interface TaskRow extends Row { task: TaskGrade }
 
@@ -111,19 +111,18 @@ function Score({ row, colour }: { row: TaskRow; colour: string }) {
     )
   }
   const score = row.score as number
-  // A score just under 100 or over 0 must not be rounded to the end it did not reach.
-  const text = (value: number, digits: number) => (digits === 0 && ((value < 100 && value >= 99.5) || (value > 0 && value < 0.5)) ? value.toFixed(1) : value.toFixed(digits))
-  const digits = exclusion && score.toFixed(0) === exclusion.pct_full_denominator.toFixed(0) ? 2 : 0
+  // Two numbers that look alike as whole ones get their decimals.
+  const text = exclusion && score.toFixed(0) === exclusion.pct_full_denominator.toFixed(0) ? (value: number) => value.toFixed(2) : whole
   return (
     <span className="flex items-center gap-3">
       <span aria-hidden="true" className="hidden h-[10px] min-w-0 flex-1 overflow-hidden rounded-[2px] bg-dash-border-subtle sm:block"><span className="block h-full" style={{ width: `${row.score}%`, backgroundColor: colour }} /></span>
       <span className="min-w-[34px] whitespace-nowrap text-right font-semibold tabular-nums text-dash-heading">
-        <span title={`${Number(score.toFixed(2))} points`}>{text(score, digits)}</span>
+        <span title={`${Number(score.toFixed(2))} points`}>{text(score)}</span>
         {exclusion && (
           <span
             className="font-normal text-dash-text-muted"
             title={`${exclusion.items} ${exclusion.items === 1 ? 'line' : 'lines'} of the checklist, worth ${exclusion.excluded_max} ${exclusion.excluded_max === 1 ? 'point' : 'points'}, could not be read. ${score.toFixed(2)} is out of the ${exclusion.read_max} points that were read, ${exclusion.pct_full_denominator.toFixed(2)} is out of the whole checklist.`}
-          > / {text(exclusion.pct_full_denominator, digits)}</span>
+          > / {text(exclusion.pct_full_denominator)}</span>
         )}
       </span>
     </span>

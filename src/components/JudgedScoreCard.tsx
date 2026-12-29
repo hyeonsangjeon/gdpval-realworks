@@ -16,7 +16,7 @@ export default function JudgedScoreCard({ grade }: { grade: GradeResult }) {
   if (s.avg_score_pct == null) return null
   const range = scoreRange(s)
   const overAll = averageOverAll(grade)
-  const [basis, ...rest] = (scoreBasisNote(grade) ?? '').split(/(?= No judge saw )/)
+  const [basis, ...rest] = (scoreBasisNote(grade) ?? '').split(/(?= No judge saw an answer )/)
   return (
     <section
       className="bg-dash-card border border-dash-border rounded-xl p-4 md:p-5 mb-4 md:mb-6 flex flex-wrap items-center gap-x-8 gap-y-3"

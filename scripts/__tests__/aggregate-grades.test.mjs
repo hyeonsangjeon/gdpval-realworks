@@ -363,7 +363,7 @@ test('dashboard always renders judge-error rate and discloses score exclusion', 
   // missing measurement is exactly what this strip has to be able to say.
   assert.match(healthStrip, /label="Lines that the judge could not mark"\s+value=\{err\.value\}/);
   assert.doesNotMatch(healthStrip, /err(Rate)?(\.\w+)?\s*&&\s*<Pill/);
-  assert.match(tooltips, /excluded from score denominators but remain visible here/);
+  assert.match(tooltips, /could not read or mark[^']*left out of the score of their task/);
 });
 
 // ── Fixture A — minimal v1 grade with empty `inference_model` ───────────────

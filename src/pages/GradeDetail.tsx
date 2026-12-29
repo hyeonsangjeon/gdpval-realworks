@@ -73,10 +73,11 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const s = grade.summary
   const runs = results?.runs ?? []
   const place = runs.findIndex((run) => run.grade === grade.id)
-  // Side by side stand only full runs that the same judge read. At first it is the one before this one.
+  // Side by side stand only full runs that the same judge read. At first it is the one that shares the most judged tasks.
   const besides = place < 0 ? [] : runs.map((run, index) => ({ run, index })).filter(({ run, index }) => index !== place && run.judge === grade.judge_model)
   const asked = searchParams.get('with')
-  const beside = asked === 'none' ? null : besides.find(({ run }) => run.run === asked) ?? [...besides].reverse().find(({ index }) => index < place) ?? besides[0] ?? null
+  const common = (index: number) => (results?.tasks ?? []).filter(({ states }) => states[place] === 'judged' && states[index] === 'judged').length
+  const beside = asked === 'none' ? null : besides.find(({ run }) => run.run === asked) ?? [...besides].sort((a, b) => common(b.index) - common(a.index))[0] ?? null
   const colour = modelColour(grade.inference_model ?? '')
   const other = useMemo(() => (beside ? { model: beside.run.model, colour: modelColour(beside.run.model) } : null), [beside?.run.model]) // eslint-disable-line react-hooks/exhaustive-deps
   const otherPlace = beside?.index ?? null
@@ -91,6 +92,8 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const all = averageOverAll(grade)
   const own = useMemo(() => ({ name: grade.inference_model ?? 'This run', value: s.avg_score_pct ?? 0, colour }), [grade.inference_model, s.avg_score_pct, colour])
   const judged = rows.filter(({ state }) => state === 'judged').length
+  const count = (test: (score: number) => boolean) => rows.filter(({ state, score }) => state === 'judged' && test(score as number)).length
+  const [top, low] = [count((score) => score >= NEAR_PERFECT_MIN_PCT), count((score) => score <= NEAR_ZERO_MAX_PCT)]
   const listener = grade.judge?.perception?.audio?.model
   const heard = listener ? heardBy(grade.tasks, listener) : 0
   const known = rows.some(({ sector }) => sector)
@@ -103,7 +106,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
         <h1 className="mt-3 font-serif text-[28px]/[1.15] font-semibold tracking-[-0.3px] text-dash-heading text-balance md:text-[40px]/[1.12]">{title}</h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-base text-dash-text-secondary">
           {place >= 0 && `Solved until ${monthOf(runs[place].date)}. `}
-          {grade.judge_model ? `Judged by ${grade.judge_model}.` : 'The judge was not recorded.'}
+          {grade.judge_model ? `Judged by ${grade.judge_model}${grade.tasks.some(({ scores }) => scores.length > 1) ? '' : ', each answer once'}.` : 'The judge was not recorded.'}
           {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER}</span>}
           {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} {listener} listened to the sound for it.</span>}
           <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
@@ -130,7 +133,7 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
           )}
           <p className="col-span-2 max-w-[520px] self-end text-sm text-dash-text-secondary md:col-span-1">
             {scoreBasisNote(grade) ?? 'Every task has a score.'}
-            {others.length > 0 && ' The triangles are the published averages of the other full runs. Each stands for other tasks, so the picture is not a ranking.'}
+            {others.length > 0 && ' The triangles are the published averages of the other full runs. All were given the same 220 tasks, but each average covers others of them, and some count tasks that no judge saw as 0. So the picture is not a ranking.'}
           </p>
         </div>
         {s.avg_score_pct != null && <div className="mt-5"><ScoreLine own={own} range={range?.isRange ? s.ci_pct : null} all={s.graded_tasks < s.total_tasks ? all : null} others={others} /></div>}
@@ -143,14 +146,14 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
             {besides.map(({ run }) => <option key={run.run} value={run.run}>{run.model} ({run.run})</option>)}
             <option value="none">nothing</option>
           </select>
-          {beside && <span className="text-dash-text-muted">Only tasks that the judge read for both{rows.some(({ marked }) => marked) ? ', without the answers that hold content of the answer key' : ''}. One answer of each model for each task.</span>}
+          {beside && <span className="text-dash-text-muted">Only tasks that the judge read for both{rows.some(({ marked }) => marked) ? ', without the answers that hold content of the answer key' : ''}. One answer of each model for each task.{beside.run.model === beside.run.judge && ` ${beside.run.judge} is also the judge, so here it marks its own answers.`}</span>}
         </p>
       )}
 
       <h2 className="sr-only">Where the points went</h2>
       <div className="grid gap-5 lg:grid-cols-2">
-        {judged > 12 && <Spread rows={rows} colour={colour} note={`${s.perfect_score} ${s.perfect_score === 1 ? 'task has' : 'tasks have'} ${NEAR_PERFECT_MIN_PCT} or more, ${s.zero_score} ${s.zero_score === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
-        {judged >= 20 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}
+        {judged > 12 && <Spread rows={rows} colour={colour} note={`Of the judged tasks ${top} ${top === 1 ? 'has' : 'have'} ${NEAR_PERFECT_MIN_PCT} or more, and ${low} ${low === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
+        {judged >= 60 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}
         {judged > 0 && <Weakest rows={rows} colour={colour} beside={other} />}
         <WhyNoScore rows={rows} />
       </div>

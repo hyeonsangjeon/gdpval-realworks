@@ -3,7 +3,7 @@ import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { plural } from '../results/readResults'
-import { sectorsOf, type Row } from './readGrade'
+import { chanceGap, sectorsOf, type Row } from './readGrade'
 
 const ROW = 27
 
@@ -47,11 +47,13 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
   }, [sectors, model, colour, beside])
   const tasks = sectors.reduce((sum, sector) => sum + sector.tasks, 0)
   const counts = sectors.map((sector) => sector.tasks)
+  const all = rows.filter(({ sector, state }) => sector && state === 'judged').length
+  const gap = chanceGap(rows, beside !== null)
   return (
     <ResultCard
       title="In which kinds of work?"
-      lead={beside ? `Average on the ${tasks} tasks that the judge read for both.` : `Average of the ${tasks} judged tasks.`}
-      note={`The last number is the tasks: ${Math.min(...counts)} to ${Math.max(...counts)} in a sector, so a gap of about 10 points can be chance.`}
+      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${all > tasks + 10 ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
+      note={`The last number is the tasks: ${Math.min(...counts)} to ${Math.max(...counts)} in a sector.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two sectors can lie'} about ${Math.round(gap)} points apart${beside ? ' in a sector' : ''} by chance alone.`}`}
       table={{ head: ['Sector', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
     >
       {beside && (

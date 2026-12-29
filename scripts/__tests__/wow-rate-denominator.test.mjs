@@ -318,7 +318,8 @@ test('every src/ surface that reads one of these rates goes through readWowRate'
   const offenders = [];
   for (const file of await sourceFiles()) {
     const rel = relative(ROOT, file);
-    if (rel.endsWith('rateReading.ts') || rel.startsWith(join('src', 'types'))) continue;
+    // `overJudged.ts` prints nothing: it counts the shares again, each with its number of lines, for the readers of this rule.
+    if (rel.endsWith('rateReading.ts') || rel.endsWith('overJudged.ts') || rel.startsWith(join('src', 'types'))) continue;
     const text = await renderedText(file);
     const used = RATE_KEYS.filter((key) => text.includes(key));
     if (used.length > 0 && !text.includes('readWowRate')) {

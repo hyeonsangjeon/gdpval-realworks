@@ -26,7 +26,7 @@ test('a score over every row says so, with the rows the judge never saw', () => 
     row('d', { reached_judge: false }),
   ]
   const note = scoreBasisNote({ summary: { avg_score_pct: 40, graded_tasks: 4, total_tasks: 4 }, tasks })
-  assert.equal(note, 'Average over all 4 tasks. No judge saw 2 of the 4: they count as 0.')
+  assert.equal(note, 'Average over all 4 tasks. No judge saw an answer to 2 of the 4: they count as 0.')
 })
 
 test('a score over the scored rows only says how many were left out', () => {
@@ -41,7 +41,7 @@ test('both clauses together, and a summary-only row still gets the count', () =>
   const tasks = [row('a'), row('b', { reached_judge: false }), row('c', { error: 'grading_error' })]
   assert.equal(
     scoreBasisNote({ summary: { avg_score_pct: 50, graded_tasks: 2, total_tasks: 3 }, tasks }),
-    'Average over 2 of the 3 tasks. The other one has no score and is left out. No judge saw 1 of the 2: it counts as 0.',
+    'Average over 2 of the 3 tasks. The other one has no score and is left out. No judge saw an answer to 1 of the 2: it counts as 0.',
   )
   assert.equal(
     scoreBasisNote({ summary: { avg_score_pct: 50, graded_tasks: 2, total_tasks: 3 } }),

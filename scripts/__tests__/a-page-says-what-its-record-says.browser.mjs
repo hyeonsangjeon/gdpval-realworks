@@ -81,7 +81,7 @@ async function main() {
         const card = await words(page.getByTestId('run-judged-score'))
         const { avg_score_pct: average } = gradeOf('exp003').summary
         assert.ok(card.includes(`${average.toFixed(2)}%`), card)
-        assert.match(card, /Average over all 220 tasks\. No judge saw 23 of the 220: they count as 0\./)
+        assert.match(card, /Average over all 220 tasks\. No judge saw an answer to 23 of the 220: they count as 0\./)
         // Round 1 ran every failed task again, also those that went on to round 2.
         const rounds = run('exp003').recovery_stats.resume_rounds.per_round
         const [first, second] = Object.values(rounds)

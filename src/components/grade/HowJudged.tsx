@@ -12,16 +12,20 @@ import {
   StructureVsReasoning,
 } from '../wow'
 import LineWorth from './LineWorth'
+import { overJudged } from '../wow/overJudged'
 import type { CompositeGrade, GradeResult } from '../../hooks/useGrades'
 import { useReports } from '../../hooks/useReports'
 import { REPO_BLOB_MAIN, roleLabel, shortPartId } from '../../lib/composedReport'
-import type { GradeSummaryV1, TaskGradeV1 } from '../../types/grade'
+import type { GradeSummaryV1 } from '../../types/grade'
 
 /** What a reader needs only once they want to know how the score came about. Closed at first. */
 export default function HowJudged({ grade }: { grade: GradeResult }) {
   const consistency = useMemo(() => readGraderConsistency(grade.tasks), [grade])
   const lift = grade.summary.score_exclusion_lift
-  const items = grade.schema_version != null && grade.summary_v1 ? grade.summary_v1 : null
+  const items = useMemo(() => {
+    const summary = grade.schema_version != null && grade.summary_v1 ? grade.summary_v1 : null
+    return summary?.wow ? { ...summary, wow: overJudged(summary.wow, grade.tasks_v1 ?? []) } : summary
+  }, [grade])
   return (
     <div className="space-y-5">
       {lift && <Fold title="What the judge could not read" more={`${lift.excluded_items} ${lift.excluded_items === 1 ? 'line' : 'lines'} of the checklists, ${Math.abs(lift.lift_pct).toFixed(2)} points`}><Unread grade={grade} /></Fold>}
@@ -34,7 +38,7 @@ export default function HowJudged({ grade }: { grade: GradeResult }) {
         <Fold title="How the judge worked" more="calls, kinds of checklist lines, tools">
           <div className="space-y-6">
             <HealthStrip summaryV1={items} />
-            <WowSection summary={items} tasksV1={grade.tasks_v1 ?? []} />
+            <WowSection summary={items} />
           </div>
         </Fold>
       )}
@@ -60,10 +64,10 @@ function Fold({ title, more, open, children }: { title: string; more: string; op
 }
 
 /**
- * What the average owes to lines of the checklist that the judge never read.
+ * What the average owes to lines of the checklist that the judge never read, and how far it could move with them.
  *
- * Both percentages are averages over the rows of the tasks, on purpose. Neither
- * is the published average: setting an average over whole checklists beside the
+ * All three figures are averages over the rows of the tasks, on purpose. None is
+ * the published average: setting an average over whole checklists beside the
  * published figure would add a second, unrelated defect to this one and can turn
  * the sign of the answer on real files. Where the published average and its own
  * rows disagree, the last sentence says so.
@@ -74,13 +78,14 @@ function Unread({ grade }: { grade: GradeResult }) {
   const support = grade.summary.headline_support
   // Kept as the number, not as a flag, so that nothing can print a stray "0.00 points" where it is not there.
   const headline = support?.supported === false && typeof support.delta_pct === 'number' ? support.delta_pct : null
+  const one = lift.excluded_items === 1
+  const most = lift.avg_score_pct_from_rows + grade.tasks.reduce((sum, { score_exclusion: gone }) => sum + (gone ? Math.min(100, gone.pct_full_denominator + (100 * gone.excluded_max) / (gone.read_max + gone.excluded_max)) - gone.pct_published : 0), 0) / lift.tasks_counted
   return (
     <p className="max-w-[880px] text-sm leading-relaxed text-dash-text">
-      <strong className="text-dash-heading">Part of the average is checklist that nobody read.</strong>{' '}
-      The judge failed to read {lift.excluded_items} {lift.excluded_items === 1 ? 'line' : 'lines'} on {lift.tasks_affected} of the {lift.tasks_counted} scored tasks, worth {lift.excluded_max} {lift.excluded_max === 1 ? 'point' : 'points'}.
-      Those lines left the total along with the points. The average of the tasks as published is {lift.avg_score_pct_from_rows}. Out of the whole checklists it is {lift.avg_score_pct_full_denominator}.
-      The truth lies between the two, {lift.lift_pct.toFixed(2)} points apart.
-      {headline !== null && ` Neither of them is the average at the top: this grading published an average ${Math.abs(headline).toFixed(2)} points ${headline < 0 ? 'below' : 'above'} the average of its own tasks. That is a separate problem, so the two gaps must not be added.`}
+      <strong className="text-dash-heading">The average leaves out the lines that the judge could not read.</strong>{' '}
+      {one ? 'This is 1 line' : `These are ${lift.excluded_items} lines`} on {lift.tasks_affected} of the {lift.tasks_counted} scored tasks, worth {lift.excluded_max} {lift.excluded_max === 1 ? 'point' : 'points'}.
+      Without {one ? 'it' : 'them'} the average of the tasks is {lift.avg_score_pct_from_rows.toFixed(2)}. If {one ? 'the line had not been met' : 'none of these lines had been met'}, it would be {lift.avg_score_pct_full_denominator.toFixed(2)}. If {one ? 'it' : 'all'} had been met, it would be {most.toFixed(2)}.
+      {headline !== null && ` None of the three is the average at the top: this grading published an average ${Math.abs(headline).toFixed(2)} points ${headline < 0 ? 'below' : 'above'} the average of its own tasks. That is a separate problem, so the two gaps must not be added.`}
     </p>
   )
 }
@@ -183,15 +188,17 @@ function CompositeGradePanel({ composite, experimentId }: { composite: Composite
   )
 }
 
-function WowSection({ summary, tasksV1 }: { summary: GradeSummaryV1; tasksV1: TaskGradeV1[] }) {
+function WowSection({ summary }: { summary: GradeSummaryV1 }) {
   const wow = summary.wow
-  const totalItems = tasksV1.reduce((acc, t) => acc + (Array.isArray(t.items) ? t.items.length : 0), 0)
+  // Where no line was marked by a fixed check, the split would only say the share of all lines once more.
+  const fixed = (wow.item_counts?.precheck_items ?? 1) > 0
   return (
     <section>
-      <h3 className="mb-3 font-semibold text-dash-heading">The lines of the checklists</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <RubricCoverageCard wow={wow} totalItems={totalItems} />
-        <StructureVsReasoning wow={wow} />
+      <h3 className="font-semibold text-dash-heading">The lines of the checklists</h3>
+      <p className="mb-3 mt-1 text-[13px] text-dash-text-secondary">Only the tasks that the judge read are counted here.{!fixed && ' The judge marked every line.'}</p>
+      <div className={`mb-4 grid grid-cols-1 gap-4 ${fixed ? 'md:grid-cols-2' : ''}`}>
+        <RubricCoverageCard wow={wow} />
+        {fixed && <StructureVsReasoning wow={wow} />}
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <SectorHeatmap wow={wow} />
@@ -210,9 +217,9 @@ function WowSection({ summary, tasksV1 }: { summary: GradeSummaryV1; tasksV1: Ta
       </div>
       {/*
         Beside it, and for the same reason: it says what was graded, not how
-        well. The audio sub-judge scored a discrimination of 0.00 against clips
-        whose answers were known, so how much of this run's weight passed
-        through it is something a reader of the score needs to be able to see.
+        well. The model that listens for the judge is unsteady, so how much of
+        this run's weight passed through it is something a reader of the score
+        needs to be able to see.
         Always rendered — a run that recorded no route says so, which is the
         answer to the question, not the absence of one.
       */}

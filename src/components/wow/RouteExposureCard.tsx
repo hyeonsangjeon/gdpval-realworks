@@ -21,13 +21,14 @@ interface Props {
 }
 
 /**
- * How much of the score rests on the sub-judge that does not work.
+ * How much of the score rests on the model that listens for the judge.
  *
  * A diagnostic, shaped like the high-magnitude card beside it rather than like
- * the headline cards above: it reports what was graded, not how well. The
- * audio sub-judge's own measurement — 0.00 discrimination against clips whose
- * answers were known — is the reason this is worth a card at all, and the
- * reason a run that recorded no route says so instead of showing a zero.
+ * the headline cards above: it reports what was graded, not how well. That
+ * model's own two tests (a discrimination of 0.00 against clips whose answers
+ * were known, and the listening test of 2026-12-22) are the reason this is
+ * worth a card at all, and the reason a run that recorded no route says so
+ * instead of showing a zero.
  */
 export default function RouteExposureCard({ composition, delay = 0 }: Props) {
   const reading = readRouteExposure(composition)
@@ -42,17 +43,20 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <AudioLines className="w-4 h-4 text-muted-foreground" />
             <span className="text-sm font-semibold text-foreground">
-              Weight decided by the audio sub-judge
+              What was judged by ear
             </span>
             <InfoTooltip content={tooltipTexts.wow.routeExposure} position="top" />
             <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Diagnostic
             </span>
           </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            Measured against clips whose answers were known, it scored a
-            discrimination of 0.00 — a coin, and more confident when wrong.
-          </p>
+          {reading.rows.some(({ route }) => route === AUDIO_ROUTE) && (
+            <p className="text-xs text-muted-foreground mb-3">
+              A second model listened to the sound for the judge. In our first test its answers about clips were no better
+              than guessing. In the test of 2026-12-22 it named 21 of 25 clips with sound rightly, but its tempos and lengths
+              did not follow the sound. So read these lines with care.
+            </p>
+          )}
           <p className="text-2xl font-bold text-foreground leading-none">
             {reading.value}
           </p>
@@ -67,7 +71,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
           {reading.rows.length > 0 && (
             <div className="mt-4">
               <p className="text-xs text-muted-foreground mb-1.5">
-                Every route, by share of scored rubric weight:
+                How the lines were read, by their share of the points:
               </p>
               <div className="space-y-1">
                 {reading.rows.map((row) => (
@@ -85,8 +89,8 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
                       {row.route}
                     </span>
                     <span className="text-muted-foreground tabular-nums">
-                      {formatRouteShare(row.scoredMaxShare)} · {row.items} item(s) ·{' '}
-                      {row.tasks} task(s)
+                      {formatRouteShare(row.scoredMaxShare)} · {row.items.toLocaleString('en-US')} {row.items === 1 ? 'line' : 'lines'} ·{' '}
+                      {row.tasks} {row.tasks === 1 ? 'task' : 'tasks'}
                     </span>
                   </div>
                 ))}
@@ -94,9 +98,7 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
             </div>
           )}
           <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-            Recomputed from each item's recorded route, not from a summary
-            field. It changes no score and decides nothing — how the audio-graded
-            items should ultimately be treated is still an open decision.
+            Counted from the record of each line. It changes no score.
           </p>
         </CardContent>
       </Card>

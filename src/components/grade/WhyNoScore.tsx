@@ -1,6 +1,6 @@
 import ResultCard from '../results/ResultCard'
 import { Lost } from '../results/ScoreDots'
-import { lost, type Row } from './readGrade'
+import { lost, whyNoScore, type Row } from './readGrade'
 
 const [SIZE, STEP, ACROSS] = [11, 14, 10]
 
@@ -10,13 +10,13 @@ export default function WhyNoScore({ rows }: { rows: readonly Row[] }) {
   const count = groups.reduce((sum, group) => sum + group.rows.length, 0)
   const zero = groups.reduce((sum, group) => sum + (group.zero ? group.rows.length : 0), 0)
   if (!count) {
-    return <ResultCard title="Which tasks have no score, and why?" lead="None. The judge read and scored every task of this run."><p aria-hidden="true" className="font-serif text-[40px] font-semibold text-dash-text-muted">0</p></ResultCard>
+    return <ResultCard title="Which tasks were not judged, and why?" lead="None. The judge read and scored every task of this run."><p aria-hidden="true" className="font-serif text-[40px] font-semibold text-dash-text-muted">0</p></ResultCard>
   }
   return (
     <ResultCard
-      title="Which tasks have no score, and why?"
-      lead={count === 1 ? 'One square for the one task that the judge did not score.' : `One square for each of the ${count} tasks that the judge did not score.`}
-      note={zero === count ? `${count === 1 ? 'It counts' : 'All of them count'} as 0 in the average.` : zero ? `Empty squares were left out of the average. ${zero === 1 ? 'The crossed one counts' : `The ${zero} crossed ones count`} as 0.` : `${count === 1 ? 'It was' : 'They were'} left out of the average.`}
+      title="Which tasks were not judged, and why?"
+      lead={count === 1 ? 'One square for the one task that the judge gave no score.' : `One square for each of the ${count} tasks that the judge gave no score.`}
+      note={`${zero === count ? `${count === 1 ? 'It counts' : 'All of them count'} as 0 in the average.` : zero ? `Empty squares were left out of the average. ${zero === 1 ? 'The crossed one counts' : `The ${zero} crossed ones count`} as 0.` : `${count === 1 ? 'It was' : 'They were'} left out of the average.`}${groups.some(({ why }) => why === whyNoScore('no_deliverable')) ? ' A run can leave no file for many reasons, such as a time limit, a content filter or a broken connection. This grading does not say which.' : ''}`}
       table={{ head: ['Task', 'Sector', 'Why', 'In the average'], rows: groups.flatMap(({ why, zero: counts, rows: some }) => some.map((row) => [`${row.job ?? 'Task'} (${row.id})`, row.sector ?? '–', why, counts ? 'counts as 0' : 'left out'])) }}
     >
       <ul className="divide-y divide-dash-border-subtle text-sm">

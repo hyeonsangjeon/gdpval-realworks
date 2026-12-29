@@ -30,7 +30,7 @@ export interface Row {
 const WHY: Record<string, string> = {
   no_deliverable: 'No file was left',
   inference_failed: "The model's program broke off",
-  format_unmet: 'No file of the type our grader looked for',
+  format_unmet: 'Our grader found no file of the type that it looked for',
   not_selected: 'Our grader could not choose the file',
   grading_error: 'The grading ended with an error',
   score_not_recorded: 'No score was recorded',
@@ -51,7 +51,7 @@ export function rowsOf(tasks: readonly GradedTask[], known: readonly KnownTask[]
     const id = task.task_id.slice(0, 8)
     const about = of.get(id)
     const score = exactScore(task)
-    const state: State = score === null ? 'none' : task.reached_judge === false ? 'zero' : 'judged'
+    const state: State = score === null ? 'none' : task.reached_judge === false && task.outcome !== 'unclassified' ? 'zero' : 'judged'
     const beside = other === null || !about || state !== 'judged' || about.states[other] !== 'judged' ? null : about.scores[other]
     return {
       id,
@@ -86,6 +86,24 @@ export function median(rows: readonly Row[]): number | null {
   const half = scores.length >> 1
   return scores.length % 2 ? scores[half] : (scores[half - 1] + scores[half]) / 2
 }
+
+/**
+ * How many points two sectors can lie apart by chance alone (95%), or, with a run beside this one, the two models
+ * within a sector. Worked out from the spread of the tasks inside the sectors.
+ */
+export function chanceGap(rows: readonly Row[], compare: boolean): number | null {
+  const groups = new Map<string, number[]>()
+  for (const { sector, state, score, other } of rows) if (sector && state === 'judged' && (!compare || other !== null)) groups.set(sector, [...(groups.get(sector) ?? []), (score as number) - (compare ? (other as number) : 0)])
+  const all = [...groups.values()]
+  const free = all.reduce((sum, some) => sum + some.length - 1, 0)
+  if (free < 1) return null
+  const spread = Math.sqrt(all.reduce((sum, some) => { const middle = mean(some) as number; return sum + some.reduce((more, value) => more + (value - middle) ** 2, 0) }, 0) / free)
+  const size = all.length / all.reduce((sum, some) => sum + 1 / some.length, 0)
+  return 1.96 * spread * Math.sqrt((compare ? 1 : 2) / size)
+}
+
+/** A score as a whole number. One just under 100 or just over 0 is not rounded to the end that it did not reach. */
+export const whole = (value: number) => ((value < 100 && value >= 99.5) || (value > 0 && value < 0.5) ? value.toFixed(1) : value.toFixed(0))
 
 export interface Sector { name: string; tasks: number; own: number; other: number | null }
 

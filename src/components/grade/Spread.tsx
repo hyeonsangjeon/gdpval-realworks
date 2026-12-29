@@ -20,7 +20,7 @@ export default function Spread({ rows, colour, note }: { rows: readonly Row[]; c
   const layout = useCallback((width: number): Drawing => {
     const bars = key.split(',').map(Number)
     const across = width < 420 ? 4 : 6
-    const side = zero + none ? across * STEP + 18 : 0
+    const side = zero + none ? Math.max(across * STEP, 62) + 18 : 0
     const step = (width - side - 16) / 10
     const most = Math.max(1, ...bars)
     const box = bars.map((count, index) => { const h = count ? Math.max(2, (count / most) * (FLOOR - TOP)) : 0; return { count, x: 8 + index * step + 1, y: FLOOR - h, w: step - 2, h, from: index * 10 } })
@@ -39,7 +39,7 @@ export default function Spread({ rows, colour, note }: { rows: readonly Row[]; c
           <line x1={8} x2={8 + 10 * step} y1={FLOOR} y2={FLOOR} className="stroke-dash-border" />
           {Array.from({ length: 11 }, (_, tick) => (step > 24 || tick % 5 === 0) && <text key={tick} x={8 + tick * step} y={FLOOR + 17} textAnchor="middle" className="fill-dash-text-muted text-[12px]">{tick * 10}</text>)}
           {Array.from({ length: zero + none }, (_, index) => <Lost key={index} x={from + (index % across) * STEP} y={FLOOR - SIZE - Math.floor(index / across) * STEP} size={SIZE} zero={index < zero} />)}
-          {zero + none > 0 && <text x={from} y={FLOOR + 17} className="fill-dash-text-muted text-[12px]">no score</text>}
+          {zero + none > 0 && <text x={from} y={FLOOR + 17} className="fill-dash-text-muted text-[12px]">not judged</text>}
         </>
       ),
     }
@@ -47,7 +47,7 @@ export default function Spread({ rows, colour, note }: { rows: readonly Row[]; c
   return (
     <ResultCard
       title="How are the scores spread?"
-      lead={`Tasks in steps of ten points.${middle === null ? '' : ` Half of the ${judged} judged tasks have ${Math.floor(middle)} or more.`}`}
+      lead={`Tasks in steps of ten points.${middle === null ? '' : ` The middle score of the ${judged} judged tasks is ${middle.toFixed(1)}.`}`}
       note={<>{note}{zero > 0 && ` A crossed square counts as 0 without the judge${none ? ', an empty one was left out of the average' : ''}.`}{!zero && none > 0 && ' The squares are the tasks that were left out of the average.'}</>}
       table={{ head: ['Points', 'Tasks'], rows: [...counts.map((count, index) => [index === 9 ? '90 to 100' : `${index * 10} to ${index * 10 + 10}`, count]), ['0 without the judge', zero], ['No score', none]] }}
     >

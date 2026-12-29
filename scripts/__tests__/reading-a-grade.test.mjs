@@ -17,7 +17,8 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { arrange, bandOf, exactScore, gapOf, heardBy, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whyNoScore } = await load('src/components/grade/readGrade.ts');
+const { arrange, bandOf, chanceGap, exactScore, gapOf, heardBy, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whole, whyNoScore } = await load('src/components/grade/readGrade.ts');
+const { overJudged } = await load('src/components/wow/overJudged.ts');
 const { readResults } = await load('src/components/results/readResults.ts');
 
 const task = (id, avg_score, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, avg_score, error: false, reached_judge: true, scores: [avg_score], ...more });
@@ -46,7 +47,7 @@ test('a task is compared only where the judge read both answers and neither hold
   assert.deepEqual(rows.map(({ marked }) => marked), [false, false, false, true, false]);
   assert.deepEqual(rows.map(gapOf), [30, null, null, null, null]);
   // The record of a full run says more than the row of the grade.
-  assert.deepEqual(rows.map(({ why }) => why), [null, 'No file of the type our grader looked for', null, null, 'Stopped by the content filter']);
+  assert.deepEqual(rows.map(({ why }) => why), [null, 'Our grader found no file of the type that it looked for', null, null, 'Stopped by the content filter']);
   assert.deepEqual(sectorsOf(rows, true), [{ name: 'Retail', tasks: 1, own: 90, other: 60 }]);
   assert.deepEqual(sectorsOf(rows, false), [{ name: 'Retail', tasks: 1, own: 90, other: null }, { name: 'Finance', tasks: 2, own: 75, other: null }]);
   // A run that is not among the full ones: no comparison, and the reason of its own row.
@@ -69,6 +70,34 @@ test('the steps, the middle and the reasons count every task once', () => {
   assert.deepEqual(lowest(rows, 2).map(({ id }) => id), ['a', 'b']);
   assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none']);
   assert.deepEqual(ownScores([row('a', 40, { own: 9 }), row('b', 80, { own: 9 }), row('c', 20, { own: 3 }), row('d', null, { own: 5 })]), [{ own: 9, judged: [40, 80], average: 60 }, { own: 3, judged: [20], average: 20 }]);
+});
+
+test('a whole number never says 0 or 100 for a score that is not', () => {
+  assert.deepEqual([0, 0.3, 0.5, 47.5, 99.4, 99.6, 100].map(whole), ['0', '0.3', '1', '48', '99', '99.6', '100']);
+});
+
+test('the gap that chance allows grows with the spread and shrinks with the tasks', () => {
+  const some = (sector, scores, others = []) => scores.map((score, index) => row(`${sector}${index}`, score, { sector, other: others[index] ?? null }));
+  // Two sectors of two tasks each, both 10 around their average: a spread of 14.14, and 1.96 times that for the gap of two averages.
+  assert.ok(Math.abs(chanceGap([...some('a', [40, 60]), ...some('b', [70, 90])], false) - 1.96 * Math.sqrt(200)) < 1e-9);
+  // Between two models on the same tasks only the differences count.
+  assert.ok(Math.abs(chanceGap([...some('a', [40, 60], [40, 50]), ...some('b', [70, 90], [70, 80])], true) - 1.96 * Math.sqrt(50 / 2)) < 1e-9);
+  assert.equal(chanceGap([row('a', 50)], false), null);
+});
+
+test('the shares of the lines count only what the judge read', () => {
+  const line = (max_score, model_did_right, more = {}) => ({ max_score, model_did_right, verdict: 'pass', decided_by: 'judge', ...more });
+  const wow = { rubric_item_coverage_avg: 0.1, by_sector: { Retail: { n_tasks: 2 } }, rubric_severity_curve: [] };
+  const read = { sector: 'Retail', error: null, reached_judge: true, items: [line(1, true), line(5, false), line(-2, true), line(1, null, { score_excluded: true, verdict: 'judge_error' })] };
+  const unread = { sector: 'Retail', error: 'no file', reached_judge: false, items: [line(1, false), line(5, false)] };
+  const now = overJudged(wow, [read, unread]);
+  assert.equal(now.rubric_item_coverage_avg, 2 / 3);
+  assert.equal(now.judge_error_rate, 1 / 4);
+  assert.deepEqual(now.item_counts, { rubric_items: 3, critical_items: 1, precheck_items: 0, judge_items: 3 });
+  assert.deepEqual([now.by_sector.Retail.n_tasks, now.by_sector.Retail.judge_pass_rate], [2, 2 / 3]);
+  assert.deepEqual(now.rubric_severity_curve, [{ weight: -2, n_items: 1, pass_rate: 1 }, { weight: 1, n_items: 1, pass_rate: 1 }, { weight: 5, n_items: 1, pass_rate: 0 }]);
+  // An old grading without a word on whether the line was met keeps its published figures.
+  assert.equal(overJudged(wow, [{ ...read, items: [line(1, undefined)] }]), wow);
 });
 
 test('the table sorts both ways, keeps rows without a value last, and searches every word', () => {
