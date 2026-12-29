@@ -120,7 +120,10 @@ src/
 ├── contexts/
 │   └── ThemeContext.tsx            # Dark / Light theme state
 ├── data/
-│   └── tooltipTexts.ts            # UI tooltip strings
+│   ├── tooltipTexts.ts            # UI tooltip strings
+│   └── runDifferences.json        # What was different about each run, one line per run
+├── lib/
+│   └── whyNotFinished.js          # Why a task did not finish: one table of reasons for the errors and for the page of a run
 ├── notes/
 │   ├── language.ts                # Which language a reader of the Field Notes gets
 │   ├── text.ts                    # What the pages say and what the list needs of every note, once per language

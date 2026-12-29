@@ -27,6 +27,9 @@ export function Title({ children, id }: { children: string; id: string }) {
 /** The model, the tasks, when and with which tool, and where the answers are. */
 export default function RunHead({ id, meta, different, tasks, all }: { id: string; meta: ReportMeta; different: string | null; tasks: number; all: boolean }) {
   const composed = composedRunLabels(meta)
+  const worked = howItWorked(meta.execution_mode)
+  // The line about the run may already begin with the tool that it worked with.
+  const told = different?.startsWith(worked.split(':')[0]) ?? false
   const parts = meta.parts ?? []
   const [first, last] = composed ? [...parts.map(({ date }) => date)].sort().filter((_, index, dates) => index === 0 || index === dates.length - 1) : [meta.date]
   // A dry run never reached the hub, so a link to its files would lead nowhere.
@@ -40,7 +43,7 @@ export default function RunHead({ id, meta, different, tasks, all }: { id: strin
         <span data-testid="run-dates" title={composed?.title}>
           {composed ? `${inWords(parts.length)} runs read as one, started ${onDays(first, last)}. ` : `Started ${onDays(first)}. `}
         </span>
-        <span title={meta.execution_mode}>{howItWorked(meta.execution_mode)}.</span>
+        {!told && <span title={meta.execution_mode}>{worked}.</span>}
         {!composed && !different && <> The setup on record: {meta.condition_name}.</>}
       </p>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dash-text-secondary">

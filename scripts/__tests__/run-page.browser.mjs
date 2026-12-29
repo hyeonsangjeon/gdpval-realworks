@@ -14,7 +14,7 @@ import { openFolds, runDrawn } from './serve-run.mjs'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const read = async (path) => JSON.parse(await readFile(new URL(`../../dist/generated/${path}`, import.meta.url), 'utf8'))
 const { reports } = await read('reports-index.json')
-const results = await read('results.json')
+const [results, runs, errorsFile] = await Promise.all(['results.json', 'runs.json', 'errors.json'].map(read))
 const local = reports.filter((report) => report.served_locally)
 /** An answer of exp003 that the judge read. */
 const LONGEST = (await read('runs/exp003.json')).grade.tasks.find((task) => !task.error && task.avg_score !== null && task.reached_judge !== false).task_id
@@ -68,12 +68,18 @@ async function main() {
     assert.ok(local.length >= 3)
     await Promise.all(local.map(async ({ short_id: id, meta, summary }) => {
       const { task_results: tasks } = await read(`reports/${id}.json`)
-      const { grade } = await read(`runs/${id}.json`)
+      const { grade, different, about } = await read(`runs/${id}.json`)
       const page = await open(`/experiments/${id}`)
       const lost = tasks.filter(({ status }) => status === 'error')
       const all = summary.total_tasks === 220
       assert.equal(await words(page.getByRole('heading', { level: 1 })), `${meta.model} on ${all ? 'all ' : ''}${summary.total_tasks} tasks ${id}`)
       assert.ok((await words(page.getByTestId('run-finished'))).startsWith(`Finished ${tasks.length - lost.length} of ${tasks.length} ${lost.length} tasks ended without an answer.`), id)
+      // What was different, in the words of the list of runs, and the settings file only as what it says of itself.
+      assert.equal(different, runs.runs.find(({ run }) => run === id).different, id)
+      assert.equal(await words(page.getByTestId('run-different')), different, id)
+      const settings = page.getByTestId('settings-say')
+      if (about) assert.match(await words(settings), /^Its settings file says: .+ What reached the model can differ from that\. The line under the title of this page says what was different\.$/, id)
+      else assert.equal(await settings.count(), 0, id)
       const full = results.runs.find((run) => run.run === id)
       if (full) {
         const score = await words(page.getByTestId('run-judged-score'))
@@ -91,6 +97,10 @@ async function main() {
       assert.equal(ended.length, tasks.length, id)
       assert.equal(ended.filter((one) => one === 'lost').length, lost.length, id)
       const reasons = page.getByTestId('failure-breakdown').locator('[data-why]')
+      const { failed } = errorsFile.runs.find(({ run }) => run === id)
+      const counted = {}
+      for (const [, word] of failed) { const { name } = errorsFile.reasons[errorsFile.words[word][1]]; counted[name] = (counted[name] ?? 0) + 1 }
+      assert.deepEqual(Object.fromEntries(await reasons.evaluateAll((nodes) => nodes.map((node) => [node.dataset.why, node.querySelectorAll('svg > *').length]))), counted, `${id}: the reasons of the page of the errors`)
       assert.equal((await reasons.locator('svg > *').count()), lost.length, id)
       const steps = await page.locator('[data-step]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.step)))
       assert.equal(steps.reduce((sum, some) => sum + some, 0), tasks.filter(({ latency_ms: ms }) => ms).length, id)

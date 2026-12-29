@@ -57,9 +57,9 @@ export default function Run({ id, report, grade, about, different, why }: { id: 
     const judged = grade ? rowsOf(grade.tasks, results?.tasks ?? [], place, null, new Set()) : null
     const asked = new Set((grade?.tasks ?? []).filter(({ reached_judge: reached }) => reached !== false).map(({ task_id: task }) => task))
     const elsewhere = new Set(meta.composition?.retry_replaces.map(({ task_id: task }) => task))
-    const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]))
+    const lost = new Map(report.error_tasks.map((task) => [task.task_id, task]))
     const reasonOf = (task: TaskResult): Reason => {
-      const left = { error: task.error, error_category: readFailureCategory(task), error_type: types.get(task.task_id) }
+      const left = { error: task.error, error_category: readFailureCategory(task) ?? lost.get(task.task_id)?.error_category, error_type: lost.get(task.task_id)?.error_type }
       return { ...(why?.[task.task_id.slice(0, 8)] ?? reasonFor(left)), recorded: recordedWord(left) }
     }
     const read = rowsOfRun(whole.task_results, judged, elsewhere, reasonOf, sectorOf)

@@ -103,7 +103,7 @@ async function main() {
 
     // 2. The way back leads to the place in the list, and a page that is opened starts at its top.
     await Promise.all([[1280, 900], [390, 780]].flatMap(([width, height]) => [
-      ['/', '/grades/'], ['/?tab=grading', '/grades/'], ['/?tab=runs', '/experiments/', 'main tbody tr:has-text("exp0")'], ['/notes', '/notes/'],
+      ['/', '/grades/'], ['/?tab=grading', '/grades/'], ['/?tab=runs', '/experiments/', 'main tr[data-run] a[href*="/experiments/"]'], ['/notes', '/notes/'],
     ].map(async ([path, to, rows = `main a[href*="/gdpval-realworks${to}"]`]) => {
       const page = await open(path, { width, height })
       const links = page.locator(rows)

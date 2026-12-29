@@ -120,7 +120,10 @@ src/
 ├── contexts/
 │   └── ThemeContext.tsx            # 다크/라이트 테마 상태
 ├── data/
-│   └── tooltipTexts.ts            # UI 툴팁 텍스트
+│   ├── tooltipTexts.ts            # UI 툴팁 텍스트
+│   └── runDifferences.json        # 실험마다 무엇이 달랐는지 한 줄씩
+├── lib/
+│   └── whyNotFinished.js          # 태스크를 끝내지 못한 이유 표. 오류 화면과 실험 페이지가 함께 읽는다
 ├── notes/
 │   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
 │   ├── text.ts                    # 페이지에 나오는 말과 목록에 필요한 글 정보를 언어별로 모은 곳
