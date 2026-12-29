@@ -39,6 +39,7 @@ import type { PartLike } from '../lib/composedReport'
 import { experimentGradeFor, isHiddenGrade } from '../lib/officialFilter'
 import PromptArchitectureView, { PromptArchitectureNotice } from '../components/dashboard/PromptArchitectureView'
 import { readPromptArchitecture } from '../components/dashboard/promptArchitectureReading'
+import { readRetryRounds } from '../components/dashboard/retryReading'
 import { countsBeyondRun, readFileGenerationCount, readFileGenerationRate, recoveredNote, resolveFileGeneration } from '../components/dashboard/fileGenerationReading'
 import {
   CONTENT_FILTERED_NOTE,
@@ -138,9 +139,25 @@ function qaColor(score: number | null) {
   return '#ef4444'
 }
 
-/** The judge's score for one task, "not judged" when its grade holds none, or null while the run has no grade for it. */
+const UNSEEN_ZERO = 'Counted as 0. No judge saw this task.'
+
+/** The judge's score for one task, "no score" when its grade holds none, or null while the run has no grade for it. */
 function taskGradeText(grade: TaskGrade | undefined): string | null {
   return grade ? formatTaskScorePct(grade) ?? 'no score' : null
+}
+
+/** A 0 that no judge gave: the task counts as 0 because no judge ever saw a file of it. */
+const unseenZero = (grade: TaskGrade | undefined) => grade != null && grade.reached_judge === false && !grade.error
+
+/** exp030 and exp031 never scored themselves, and an AI wrote about the empty fields as if every score were 0. */
+function NoOwnScoreNote({ text, score }: { text: string; score: number | null | undefined }) {
+  if (score != null || !/(^|[^\d.])0(\.0)?\/10/.test(text)) return null
+  return (
+    <p className="mb-2 text-xs font-medium text-dash-text" data-testid="no-own-score">
+      An AI wrote this text from the figures of the run. This run never scored itself: where the text gives a Self-QA
+      score of 0, there was no score.
+    </p>
+  )
 }
 
 /** Whether the task was started at all. One that finished, or that took time before it failed, was. */
@@ -266,7 +283,7 @@ function ExperimentDetail() {
     // cost record (`Not recorded`). Collapsing the two would misreport both.
     const attempted = new Set<string>()
     for (const task of gradeRow?.tasks ?? []) {
-      // exp042 and exp059 keep a receipt of $0 for tasks no judge ever saw. That is
+      // exp035, exp042 and exp059 keep a receipt of $0 for tasks no judge ever saw. That is
       // not a free judging; `reached_judge` says whether there was one.
       if (task.reached_judge !== false) attempted.add(task.task_id)
       if (task.grading_cost) receipts.set(task.task_id, task.grading_cost)
@@ -537,6 +554,7 @@ function ExperimentDetail() {
             <div className="flex items-center gap-2 mb-3">
               <h3 className="text-sm font-semibold text-dash-heading">Execution Summary</h3>
             </div>
+            <NoOwnScoreNote text={report.narrative.overview} score={summary?.avg_qa_score} />
             <p className="text-xs text-dash-text-secondary leading-relaxed whitespace-pre-line">
               {report.narrative.overview}
             </p>
@@ -594,10 +612,17 @@ function ExperimentDetail() {
                   { label: 'Total Tasks', value: summary.total_tasks },
                   { label: 'Success', value: `${summary.success_count} (${summary.success_rate_pct}%)` },
                   { label: 'Errors', value: summary.error_count },
+                  ...(summary.total_tasks > summary.success_count + summary.error_count
+                    ? [{
+                        label: 'Own check not passed',
+                        value: summary.total_tasks - summary.success_count - summary.error_count,
+                        title: "These tasks left an answer that did not pass the model's own check. This run did not count them as a success.",
+                      }]
+                    : []),
                   { label: 'Retried Tasks', value: summary.retried_count, title: composed ? RETRIED_COMPOSED_TITLE : undefined },
-                  { label: 'Avg QA Score', value: fmtScore(summary.avg_qa_score) },
-                  { label: 'Min QA Score', value: fmtScore(summary.min_qa_score) },
-                  { label: 'Max QA Score', value: fmtScore(summary.max_qa_score) },
+                  { label: 'Average own score', value: fmtScore(summary.avg_qa_score) },
+                  { label: 'Lowest own score', value: fmtScore(summary.min_qa_score) },
+                  { label: 'Highest own score', value: fmtScore(summary.max_qa_score) },
                   { label: 'Avg Latency', value: secondsOrDash(summary.avg_latency_ms, 1) },
                   { label: 'Max Latency', value: secondsOrDash(summary.max_latency_ms, 1) },
                   { label: 'Total LLM Time', value: secondsOrDash(summary.total_latency_ms, 0) },
@@ -754,7 +779,7 @@ function ExperimentDetail() {
             const note = recoveredNote(resolved)
             const genReading = readFileGenerationRate(fg, 'succeeded', summary?.total_tasks)
             const absent = fg?.files_absent ?? 0
-            const beyondRun = countsBeyondRun(fg, summary?.total_tasks)
+            const noCount = countsBeyondRun(fg, summary?.total_tasks) || genReading.standing === 'none-required'
             return (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -765,7 +790,7 @@ function ExperimentDetail() {
               <h3 className="text-sm font-semibold text-dash-heading mb-3">File Generation</h3>
               <div className="space-y-2 text-xs">
                 {[
-                  { label: 'Tasks requiring files', value: beyondRun ? '—' : readFileGenerationCount(fg?.needs_files_total) },
+                  { label: 'Tasks requiring files', value: noCount ? '—' : readFileGenerationCount(fg?.needs_files_total) },
                   // The count and the rate travel together, so a rate that
                   // stands on nothing cannot be printed beside a count that
                   // does. `n/a` and `not recorded` replace the whole cell.
@@ -775,7 +800,8 @@ function ExperimentDetail() {
                       ? `${readFileGenerationCount(fg?.files_succeeded)} (${genReading.value})`
                       : genReading.value,
                   },
-                  { label: 'Failed → dummy created', value: beyondRun ? '—' : readFileGenerationCount(fg?.files_failed) },
+                  { label: 'Failed', value: noCount ? '—' : readFileGenerationCount(fg?.files_failed) },
+                  { label: 'Stand-in files made', value: noCount ? '—' : readFileGenerationCount(fg?.dummy_files_created) },
                   // Only when there are any. A report written before step5
                   // counted them carries no number here, and no number is not
                   // the same claim as none.
@@ -829,7 +855,7 @@ function ExperimentDetail() {
               transition={{ duration: 0.3, delay: 0.12 }}
               className="bg-dash-card border border-dash-border rounded-xl p-4"
             >
-              <h3 className="text-sm font-semibold text-dash-heading mb-3">Resume Rounds</h3>
+              <h3 className="text-sm font-semibold text-dash-heading mb-3">Retry rounds</h3>
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-[10px] text-dash-text-muted uppercase border-b border-dash-border">
@@ -840,12 +866,12 @@ function ExperimentDetail() {
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.entries(report.recovery_stats.resume_rounds.per_round).map(([round, data]) => (
+                  {readRetryRounds(report.recovery_stats.resume_rounds.per_round).map(({ round, ...data }) => (
                     <tr key={round} className="border-b border-dash-border-subtle last:border-0">
                       <td className="py-1.5 text-dash-text font-mono">{round}</td>
                       <td className="py-1.5 text-right text-dash-text-secondary font-mono">{data.attempted}</td>
                       <td className="py-1.5 text-right font-mono text-emerald-400">{data.recovered}</td>
-                      <td className="py-1.5 text-right font-mono text-red-400">{data.still_failed}</td>
+                      <td className="py-1.5 text-right font-mono text-red-400">{data.stillFailed}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1103,6 +1129,7 @@ function ExperimentDetail() {
             {report.narrative.quality_analysis && (
               <div className="bg-dash-card border border-dash-border rounded-xl p-4">
                 <h3 className="text-sm font-semibold text-dash-heading mb-2">Quality Analysis</h3>
+                <NoOwnScoreNote text={report.narrative.quality_analysis} score={summary?.avg_qa_score} />
                 <p className="text-xs text-dash-text-secondary leading-relaxed whitespace-pre-line">
                   {report.narrative.quality_analysis}
                 </p>
@@ -1381,7 +1408,7 @@ function ExperimentDetail() {
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap" data-task-grade={task.task_id}>
                       {gradeText ? (
-                        <span className="font-mono text-dash-text">{gradeText}</span>
+                        <span className="font-mono text-dash-text" title={unseenZero(gradedTasks.get(task.task_id)) ? UNSEEN_ZERO : undefined}>{gradeText}</span>
                       ) : (
                         <span className="text-[10px] text-dash-text-faint bg-dash-card-hover px-1.5 py-0.5 rounded">
                           Not judged
@@ -1431,6 +1458,7 @@ function ExperimentDetail() {
               gradingCost={gradingCosts.receipts.get(selectedTask.task_id) ?? null}
               gradingRan={gradingCosts.attempted.has(selectedTask.task_id)}
               gradeText={taskGradeText(gradedTasks.get(selectedTask.task_id))}
+              unseen={unseenZero(gradedTasks.get(selectedTask.task_id))}
               onClose={() => setSelectedTask(null)}
             />
           )}
@@ -1749,6 +1777,9 @@ interface ComposedCostNote {
   booked: boolean
 }
 
+/** A receipt marked "not run" of a task that did run holds nothing: it is a missing record, not a covered task. */
+const receiptsWithCall = (summary: CostSummary) => summary.receipt_tasks - (summary.not_run_tasks ?? 0)
+
 function CostSummaryCard({
   problemSolving,
   grading,
@@ -1886,13 +1917,13 @@ function CostSummaryCard({
                 ))}
                 {/* Failed work costs money. It sits beside the total, not inside it. */}
                 {(() => {
-                  const failedCell = failedTaskCostCell(summary, unit)
+                  const failedCell = failedTaskCostCell(summary, unit, field)
                   return (
                     <div className="flex justify-between gap-2 py-1">
                       <span className="text-dash-text-muted">Failed-task cost</span>
                       <span
                         className="font-mono text-amber-400"
-                        title={`${COST_FIELD_LABELS[field]}: failed tasks cost money too. That cost is not subtracted from the total. · ${failedCell.title}`}
+                        title={failedCell.state === 'never_ran' ? failedCell.title : `${COST_FIELD_LABELS[field]}: failed tasks cost money too. That cost is not subtracted from the total. · ${failedCell.title}`}
                         data-cost-stat="failed"
                         data-cost-state={failedCell.state}
                       >
@@ -1902,9 +1933,9 @@ function CostSummaryCard({
                   )
                 })()}
                 <div className="flex justify-between gap-2 py-1 text-[11px]">
-                  <span className="text-dash-text-muted">Receipt coverage</span>
+                  <span className="text-dash-text-muted">Receipts that hold a call</span>
                   <span className="font-mono text-dash-text-secondary">
-                    {summary.receipt_tasks} / {summary.total_tasks} {unit}{summary.total_tasks === 1 ? '' : 's'} ({summary.coverage_pct}%)
+                    {receiptsWithCall(summary)} / {summary.total_tasks} {unit}{summary.total_tasks === 1 ? '' : 's'}{summary.total_tasks > 0 && ` (${((receiptsWithCall(summary) / summary.total_tasks) * 100).toFixed(1)}%)`}
                   </span>
                 </div>
                 {(() => {
@@ -1939,6 +1970,7 @@ function TaskDetailModal({
   gradingCost,
   gradingRan,
   gradeText,
+  unseen,
   onClose,
 }: {
   task: TaskResult
@@ -1951,6 +1983,7 @@ function TaskDetailModal({
   gradingRan: boolean
   /** See `taskGradeText`. */
   gradeText: string | null
+  unseen: boolean
   onClose: () => void
 }) {
   const [showPrompt, setShowPrompt] = useState(false)
@@ -2287,9 +2320,12 @@ function TaskDetailModal({
               </div>
             </div>
             <div className="bg-dash-card-hover border border-dash-border rounded-lg p-3 text-center" data-testid="external-grade">
-              <div className="text-[10px] text-dash-text-muted uppercase mb-1">Judge's score</div>
+              <div className="text-[10px] text-dash-text-muted uppercase mb-1">{unseen ? 'Score' : "Judge's score"}</div>
               {gradeText ? (
-                <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
+                <>
+                  <div className="text-2xl font-bold font-mono text-dash-text">{gradeText}</div>
+                  {unseen && <div className="text-xs text-dash-text-muted mt-0.5">{UNSEEN_ZERO}</div>}
+                </>
               ) : (
                 <>
                   <div className="text-2xl font-bold text-dash-text-faint">—</div>

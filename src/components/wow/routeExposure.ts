@@ -175,13 +175,12 @@ export function readRouteExposure(
     if (unrecordedFailing >= unrecorded && unrecorded > 0) {
       caveat +=
         ' None of them counts as passed: the judge failed it, could not read ' +
-        'it, or never got it because its task has no score. So what is missing ' +
-        'is not a random sample.'
+        'it, or was given no file. So what is missing is not a random sample.'
     } else if (unrecordedFailing > 0) {
       caveat +=
         ` ${unrecordedFailing} of them do not count as passed: the judge failed ` +
-        'them, could not read them, or never got them because their task has no ' +
-        'score. So what is missing is not a random sample.'
+        'them, could not read them, or was given no file. So what is missing is ' +
+        'not a random sample.'
     }
   }
 

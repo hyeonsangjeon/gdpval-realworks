@@ -510,7 +510,7 @@ function GradeDetail() {
             <OverviewStat
               icon={Target}
               label="Average Score"
-              tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers."
+              tooltip="Average over the tasks that have a score. Tasks without one are left out, so read it with the number of tasks it covers. A ± says how far the average could move with other tasks of this kind (95%), in points. It does not cover mistakes of the judge."
               value={s.avg_score_pct == null ? '—' : `${s.avg_score_pct}%`}
               sub={range?.text}
               color="text-blue-500"
@@ -782,7 +782,7 @@ function GradeDetail() {
                 {s.avg_score_pct == null
                   ? <> No headline score is available.</>
                   : <> The average score was <strong>{s.avg_score_pct}%</strong>
-                    {range && <> ({range.text})</>}.</>}
+                    {range && <> ({range.isRange ? `${range.text} points, a 95% range` : range.text})</>}.</>}
                 {s.inconsistent_grades > 0 && (
                   <> Graders disagreed on <strong className="text-purple-500">{s.inconsistent_grades}</strong> task{s.inconsistent_grades > 1 ? 's' : ''}.</>
                 )}
@@ -847,7 +847,7 @@ function GradeDetail() {
 
         {/* What the zeros were actually made of. Renders only when the grade
             carries selector metadata, so older experiments are untouched. */}
-        <ZeroReasonBreakdown selection={selection} tasks={grade.tasks} delay={0.32} />
+        <ZeroReasonBreakdown selection={selection} tasks={grade.tasks} runShortId={grade.run_short_id} delay={0.32} />
 
         {/* Task Details Table */}
         <motion.div

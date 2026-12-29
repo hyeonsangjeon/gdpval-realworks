@@ -341,7 +341,7 @@ test('the unrouted remainder is stated, and named as failures when it is failure
   const reading = readRouteExposure(got);
   assert.match(reading.caveat, /2 item\(s\).*recorded no route/);
   assert.match(reading.caveat, /None of them counts as passed/);
-  assert.match(reading.caveat, /never got it because its task has no score/);
+  assert.match(reading.caveat, /was given no file/);
   assert.match(reading.caveat, /not a random sample/);
 });
 

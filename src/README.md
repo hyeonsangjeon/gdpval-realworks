@@ -52,13 +52,13 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | Feature | Tab / Page | What you see |
 |---------|-----------|-------------|
 | **KPI Cards** | main | Most tasks finished, number of runs, tasks in a full run, best own score (the model's own rating, not a judge's) |
-| **Leaderboard** | Leaderboard | Ranked experiments — strategy, model, progress, success rate, Δ best, QA |
+| **Leaderboard** | Leaderboard | All runs, newest first — strategy, model, progress, success rate, Δ best, QA |
 | **Sector Heatmap** | Leaderboard | 9 sectors × N experiments, color-coded success rate matrix |
 | **Trend Charts** | Trends | Success Rate / QA Score / Latency trends across experiments |
 | **Execution Errors** | Execution Errors | Exception type distribution chart, retried tasks over all rounds, AI failure insights narrative |
 | **Grading Analysis** | Grading Analysis | The scores that an AI judge gave the files of a run |
 | **Experiment Detail** | /experiments/:id | The judge's average first (when the run was judged), 220-task table, sector/status filters, QA distribution, resume rounds |
-| **Prompt Architecture** | /experiment/:id | System → User Prompt → QA → Config accordion viewer |
+| **Prompt Architecture** | /experiments/:id | System → User Prompt → QA → Config accordion viewer |
 | **RealWorks Field Notes** | /notes | Responsive SVG/video heroes, evidence-caveated charts, question tracks, timeline events, and task reviews, in Korean (`?lang=ko`) or English (`?lang=en`) |
 | **Dark / Light Theme** | global | Toggle in header |
 

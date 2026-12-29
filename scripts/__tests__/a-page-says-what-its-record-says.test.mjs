@@ -28,7 +28,7 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-const { readRetries } = await load('src/components/dashboard/retryReading.ts');
+const { readRetries, readRetryRounds } = await load('src/components/dashboard/retryReading.ts');
 const { scoreRange, MIN_TASKS_FOR_RANGE } = await load('src/lib/scoreRange.ts');
 const { countsBeyondRun, readFileGenerationRate } = await load('src/components/dashboard/fileGenerationReading.ts');
 const cost = await load('src/lib/cost.ts');
@@ -63,6 +63,26 @@ test('the retries of a published run add up to the number its summary gives', ()
   }
   assert.ok(runs >= 20, `only ${runs} runs with retries were read`);
   assert.ok(lostSome > 0, 'no published run lost a retried task, so this proves nothing');
+});
+
+test('an earlier round also ran the tasks that went on to a later one', () => {
+  // exp003: 37 tasks failed at first. Round 1 got 23 back, round 2 got 5 more.
+  assert.deepEqual(readRetryRounds({
+    2: { attempted: 14, recovered: 5, still_failed: 9 },
+    1: { attempted: 23, recovered: 23, still_failed: 0 },
+  }), [
+    { round: '1', attempted: 37, recovered: 23, stillFailed: 14 },
+    { round: '2', attempted: 14, recovered: 5, stillFailed: 9 },
+  ]);
+  assert.deepEqual(readRetryRounds(undefined), []);
+  for (const report of reports) {
+    const perRound = report.recovery_stats?.resume_rounds?.per_round;
+    const rounds = readRetryRounds(perRound);
+    if (!rounds.length) continue;
+    assert.equal(rounds[0].attempted, report.summary.retried_count, report.short_id);
+    rounds.slice(1).forEach((round, i) => assert.equal(rounds[i].stillFailed, round.attempted, report.short_id));
+    assert.equal(rounds.at(-1).stillFailed, readRetries(perRound).stillFailed, report.short_id);
+  }
 });
 
 // ── The range beside an average ───────────────────────────────────────────
@@ -193,6 +213,18 @@ test('a floor of $0 is not printed as an amount', () => {
   assert.equal(cost.summaryTotalCell(summary).isAmount, false);
   assert.equal(cost.summaryKnowsNothing({ ...summary, known_cost_usd: 1.5 }), false);
   assert.equal(cost.summaryKnowsNothing({ ...summary, estimated_cost_usd: 0 }), false, 'a complete $0 is an amount');
+});
+
+test('the judging of failed tasks that no judge saw is not an unknown amount', () => {
+  const summary = {
+    status: 'partial', estimated_cost_usd: null, known_cost_usd: 0, measured_tasks: 78, total_tasks: 220,
+    receipt_tasks: 220, failed_task_count: 78, failed_measured_tasks: 78, failed_task_cost_usd: 0,
+  };
+  assert.equal(cost.failedTaskCostCell(summary, 'task', 'grading_cost').text, 'Not judged');
+  assert.equal(cost.failedTaskCostCell(summary, 'task', 'problem_solving_cost').text, 'Unpriced');
+  // One failed task without a receipt, or one amount, and it is a cost again.
+  assert.notEqual(cost.failedTaskCostCell({ ...summary, failed_measured_tasks: 77 }, 'task', 'grading_cost').text, 'Not judged');
+  assert.notEqual(cost.failedTaskCostCell({ ...summary, failed_task_cost_usd: 0.2, known_cost_usd: 0.2 }, 'task', 'grading_cost').text, 'Not judged');
 });
 
 // ── The words ─────────────────────────────────────────────────────────────
