@@ -128,7 +128,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
         })}
       </nav>
 
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} totalTasks={OFFICIAL_TASK_COUNT} />
+      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} totalTasks={OFFICIAL_TASK_COUNT} />}
     </div>
   )
 }
