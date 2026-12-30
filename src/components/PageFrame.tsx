@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, BookOpen, ClipboardCheck, LayoutGrid, List, Moon, Sun, type LucideIcon } from 'lucide-react'
+import Boundary from './Boundary'
 import AboutModal from './common/AboutModal'
 import { useTheme } from '../contexts/ThemeContext'
 import { useKeptPlace } from '../hooks/useKeptPlace'
@@ -48,8 +49,9 @@ export function tabAddress(id: TabKey, debug: boolean) {
  * `under` which tab it belongs to. On a phone the tabs are at the bottom of the
  * screen, in reach of a thumb.
  */
-export default function PageFrame({ tab, under, title, generated, children }: { tab?: TabKey; under?: TabKey; title?: string; generated?: string | null; children: ReactNode }) {
+export default function PageFrame({ tab, under, title, generated, children }: { tab?: TabKey; under?: TabKey | 'notes'; title?: string; generated?: string | null; children: ReactNode }) {
   useKeptPlace()
+  const location = useLocation()
   useEffect(() => {
     if (!title) return undefined
     document.title = `${title} | ${SITE}`
@@ -69,7 +71,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
       <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card print:static">
         <div className="mx-auto flex max-w-[1240px] items-center gap-x-1 px-4 md:gap-x-5 md:px-6 lg:gap-x-7">
-          <Site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
+          <Site data-site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
           <nav aria-label="Pages" className="hidden gap-x-4 md:flex lg:gap-x-6">
             {pages.map(({ id, label, to }) => <Link key={id} to={to} aria-current={mark(id)} className={`whitespace-nowrap border-b-[3px] pb-[15px] pt-[18px] text-[15px] ${mark(id) ? 'border-dash-accent font-semibold text-dash-accent' : 'border-transparent text-dash-text-secondary hover:text-dash-heading'}`}>{label}</Link>)}
           </nav>
@@ -83,8 +85,10 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
         </div>
       </header>
 
-      <main id="content" tabIndex={-1} className="mx-auto scroll-mt-16 w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
-        <Suspense fallback={ON_ITS_WAY}>{children}</Suspense>
+      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
+        <Boundary at={location} heading={tab ? 'h2' : 'h1'} frame={(message) => message}>
+          <Suspense fallback={ON_ITS_WAY}>{children}</Suspense>
+        </Boundary>
       </main>
 
       <footer className="mt-10 border-t border-dash-border bg-dash-card">

@@ -4,7 +4,7 @@ import { useLocation, useNavigationType, type Location } from 'react-router-dom'
 /** How far down a reader was, by the place in the history. */
 const places = new Map<string, number>()
 /** The first page of a visit and every link to a part of a page have the same key, "default". The address tells them apart. */
-const nameOf = ({ key, pathname, search, hash }: Location) => `${key} ${pathname}${search}${hash}`
+export const nameOf = ({ key, pathname, search, hash }: Location) => `${key} ${pathname}${search}${hash}`
 /** The last step in the history, and whether it led back to a place that was known. */
 let last: { step: Location | null; back: boolean } = { step: null, back: false }
 /** Whether the reader came back to a place that was known. A page that would lead them somewhere on its own asks this first, in an effect. */

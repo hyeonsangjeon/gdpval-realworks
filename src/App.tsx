@@ -1,9 +1,11 @@
-import { Component, lazy, ReactNode, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter as Router, Navigate, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
+import Boundary from './components/Boundary'
 import NotFound from './components/NotFound'
 import PageFrame, { ON_ITS_WAY, type TabKey } from './components/PageFrame'
 import Dashboard from './pages/Dashboard'
+import { useKeptFocus } from './hooks/useKeptFocus'
 import { orReload } from './lib/reloadOnce'
 
 const ExperimentDetail = lazy(() => orReload(import('./pages/ExperimentDetail')))
@@ -29,64 +31,52 @@ function Below({ tab, children }: { tab: TabKey; children: ReactNode }) {
   return <Suspense fallback={<PageFrame under={tab}>{ON_ITS_WAY}</PageFrame>}>{children}</Suspense>
 }
 
-class ErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean; error: Error | null }
-> {
-  state = { hasError: false, error: null as Error | null }
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error }
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-dash-page flex items-center justify-center" data-testid="error-boundary">
-          <div className="px-5 text-center">
-            <p className="mb-2 font-semibold text-dash-heading">This page could not be shown</p>
-            <p className="mb-4 text-sm text-dash-text-secondary">Load it again, or go back to the results.</p>
-            <p className="mb-4 max-w-[560px] break-words text-[13px] text-dash-text-muted">{this.state.error?.message}</p>
-            <button
-              onClick={() => {
-                this.setState({ hasError: false, error: null })
-                window.location.href = '/gdpval-realworks/'
-              }}
-              className="px-4 py-2 rounded-lg bg-dash-card border border-dash-border text-sm hover:bg-dash-card-hover"
-            >
-              Back to the results
-            </button>
-          </div>
+/** The page of the bar that an address belongs to. */
+const pageOf = (path: string) => (path.startsWith('/experiments') ? 'runs' : path.startsWith('/grades') ? 'grading' : path.startsWith('/notes') ? 'notes' : undefined)
+
+function Pages() {
+  const location = useLocation()
+  useKeptFocus()
+  return (
+    <Boundary at={location} frame={(message) => <PageFrame under={pageOf(location.pathname)}>{message}</PageFrame>}>
+      <Suspense fallback={
+        <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
+          <div aria-hidden="true" className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin" />
+          <span className="sr-only">Loading page...</span>
         </div>
-      )
-    }
-    return this.props.children
-  }
+      }>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/experiments" element={<RunsRedirect />} />
+          <Route path="/experiments/:id" element={<Below tab="runs"><ExperimentDetail /></Below>} />
+          <Route path="/grades/:gradeId" element={<Below tab="grading"><GradeDetail /></Below>} />
+          <Route path="/notes" element={<Journal />} />
+          <Route path="/notes/:slug" element={<JournalArticle />} />
+          <Route path="/journal" element={<LegacyJournalRedirect />} />
+          <Route path="/journal/:slug" element={<LegacyJournalRedirect />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </Boundary>
+  )
 }
+
+/** The last net, for a fault in the frame itself. */
+const bare = (message: ReactNode) => (
+  <div className="min-h-screen bg-dash-page px-5">
+    {message}
+    <a href={import.meta.env.BASE_URL} className="text-dash-accent underline underline-offset-4">Back to the results</a>
+  </div>
+)
 
 function App() {
   return (
     <ThemeProvider>
-      <Router basename="/gdpval-realworks/">
-        <ErrorBoundary>
-          <Suspense fallback={
-            <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
-              <div aria-hidden="true" className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin" />
-              <span className="sr-only">Loading page...</span>
-            </div>
-          }>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/experiments" element={<RunsRedirect />} />
-              <Route path="/experiments/:id" element={<Below tab="runs"><ExperimentDetail /></Below>} />
-              <Route path="/grades/:gradeId" element={<Below tab="grading"><GradeDetail /></Below>} />
-              <Route path="/notes" element={<Journal />} />
-              <Route path="/notes/:slug" element={<JournalArticle />} />
-              <Route path="/journal" element={<LegacyJournalRedirect />} />
-              <Route path="/journal/:slug" element={<LegacyJournalRedirect />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </ErrorBoundary>
-      </Router>
+      <Boundary frame={bare}>
+        <Router basename="/gdpval-realworks/">
+          <Pages />
+        </Router>
+      </Boundary>
     </ThemeProvider>
   )
 }
