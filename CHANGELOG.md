@@ -13,8 +13,33 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
-- 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the last
-  of four steps of the new dashboard. **No published score changes.**
+- 2026-12-30: the page "Grading" is new. It says how the answers are judged and how far a score can be trusted, and it
+  lists every grading. This is the fifth and last step of the new dashboard. **No published score changes.**
+  - It starts with the way of one task from its files to its score, in four steps, each with a number counted over all
+    gradings of the list. Then come one real checklist whose lines make a score of 80, and the length of all 220
+    checklists.
+  - "How far can you trust a score?" draws the same 191 answers of gpt-5.2-chat in all six gradings that they had. On
+    the same lines of the checklists their average went from 48.9 to 64.0, and the largest step came when the same
+    judge could open the files itself and got new instructions. Beside it: how many lines get another mark when the
+    same answers are judged twice (4.5 of 100 when nothing has changed), and what the published answers of experts
+    score. Most of these facts were only in a Note before.
+  - The list has a row for each grading, the newest first, with its judge, its days, the tasks with a score and the
+    average over them. It says where the judge marked the work of its own model, which answers hold content of the
+    answer key, which gradings have many lines without a mark and which averages must not be read alone. It can be
+    searched and narrowed down to a model, and the address keeps both (`?tab=grading&model=…&q=…`). It cannot be
+    sorted by the average: the gradings cover different tasks. `?debug=1` still shows the gradings that the public
+    list leaves out, now each with its reason.
+  - Gone are the cards with bars for near-perfect, partial and near-zero answers, the comparison of all cards in one
+    chart, the shares marked "judge" and "precheck", and the red boxes with the codes of tasks. The shares and the tasks
+    without a score stand on the page of each grading.
+  - The page has a small file of its own, `judging.json` (46 kB), made by `scripts/aggregate-judging.mjs`. It no longer
+    loads the index of all gradings (5.1 MB). The build stops where two of our own files contradict each other: an
+    average that its tasks do not give, a grading that is listed twice, or a checklist that changed without a new
+    version. What is only new, such as another judge, is named on the console, and the page says it or says less.
+  - New tests in `scripts/__tests__/`: `gradings-data` counts the numbers of the page again from the grade files, and
+    `gradings-page` compares every dot, box, bar and row with the file, at five widths and in both themes.
+- 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the
+  fourth of five steps of the new dashboard. **No published score changes.**
   - **Runs** lists every public run, also the small ones that were only judged and had no line here before. Each row
     says in plain words what was different about the run, and gives its days, the tasks it finished, its judged score
     with the number of tasks behind it, the score the model gave itself, and its time. Runs over all 220 tasks and runs
@@ -54,7 +79,7 @@ entries land under a fresh dated heading the day they merge to `main`.
     text is smaller than 12 pixels.
   - New tests in `scripts/__tests__/`: `one-list-of-all-runs`, `why-tasks-did-not-finish` and `reading-a-run` for the
     rules and the facts, and `runs-page`, `errors-page`, `run-page` and `every-page` in a browser.
-- 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
+- 2026-12-30: the page of a grading is new. This is the third of five steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
     other full runs beside it. Then come how the scores are spread in steps of ten points, the average in each sector,
@@ -72,7 +97,7 @@ entries land under a fresh dated heading the day they merge to `main`.
   - Four gradings of exp003 count a missing score as 0 in their published average. Their pages now say so.
   - Two new tests hold this: `scripts/__tests__/reading-a-grade.test.mjs` for the rules, and
     `scripts/__tests__/grade-page.browser.mjs` for the page at four sizes in both themes.
-- 2026-12-30: the dashboard has a new first page and a new look. This is the second of four steps. **No published score
+- 2026-12-30: the dashboard has a new first page and a new look. This is the second of five steps. **No published score
   changes.**
   - **Results** is the first page. It shows the four judged runs over all 220 tasks in the order of their dates, and it
     is not a ranking: every judged task as a dot, the average in each sector, the reasons for tasks without a score, all
@@ -91,7 +116,7 @@ entries land under a fresh dated heading the day they merge to `main`.
     was often too pale to read (amber at 1.4 to 1). Every text on the Results page now has at least 4.5 to 1, or 3
     to 1 where it is large, and no text on the tabs is smaller than 12 pixels.
   - Fonts: IBM Plex Sans and Source Serif, served with the site.
-- 2026-12-30: the dashboard said several things that its records do not say. This is the first of four steps of a new
+- 2026-12-30: the dashboard said several things that its records do not say. This is the first of five steps of a new
   dashboard, and it only corrects them. **No published score changes.**
   - The site header carried the badge "Awaiting LLM-Judge Grade", copied from the newest run, although that run was
     judged. The badge now stands on the page of each run and follows the grades: "Judged by an AI" or "Not judged".

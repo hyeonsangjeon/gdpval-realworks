@@ -62,7 +62,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | **Charts by date** | Runs | How many tasks each full run finished, what the judged runs scored, and how far a test of five tasks moves from run to run |
 | **By kind of work** | Runs, folded | The runs of the list down, 9 sectors across: finished tasks, or the score the model gave itself |
 | **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, one colour for each of seven reasons), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
-| **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
+| **Grading** | Grading (`/?tab=grading`) | How the answers are judged, step by step, with one real checklist. How far a score can be trusted: the same answers in six gradings, how often a line gets another mark, what the answers of experts score. Every grading in one list with its judge, days, average and base. Search and model stand in the address (`&model=…&q=…`) |
 | **The page of a run** | `/experiments/:id` | The judged score first, with its base and the way to the grading. Then finished tasks, second tries, time and cost, a square for every task, the recorded reasons, the times, time against score, and all tasks in a list to sort, filter and search. A task opens with its files, reason, cost and both scores (`?task=…`). Notes, settings and the texts that an AI wrote are folded |
 | **What the model was told** | `/experiments/:id`, folded | The instructions of the run word for word: the system message, the frame around the task, the question about its own answer, the settings |
 | **On a phone** | every page | The pages stand in a bar at the bottom of the screen |
@@ -99,14 +99,13 @@ src/
 │   ├── PageFrame.tsx              # The frame of every page: header, bar at the bottom of a phone, the way back
 │   ├── NotFound.tsx               # An address that leads nowhere
 │   ├── charts/                    # Drawing kit, shared with the Notes
-│   ├── dashboard/
-│   │   └── GradingAnalysisView.tsx# Grading results
+│   ├── gradings/                  # The page Grading: how answers are judged, how far a score can be trusted, all gradings. readJudging.ts holds the rules
 │   ├── ExperimentCard.tsx         # Experiment summary card
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
 │   ├── useRuns.ts                 # Fetch runs.json
-│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json
+│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json or judging.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useRun.ts                  # Fetch the one small file of a run (generated/runs/<id>.json)
 │   ├── useKeptPlace.ts            # The way back leads to the place in the list
