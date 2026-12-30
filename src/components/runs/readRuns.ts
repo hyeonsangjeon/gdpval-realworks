@@ -7,7 +7,7 @@
 export interface Run {
   run: string
   model: string
-  /** The first and the last day. A run that was put together from several has more than one. */
+  /** The day it started. Where it has several parts, `from` is the start of the first and `date` the start of the last one. */
   from: string
   date: string
   /** Set where no record says when the run ran. Then both days are the day on which it was judged. */
@@ -113,8 +113,8 @@ export const dayOf = (date: string) => { const { month, day } = parts(date); ret
 /** The days of a run without the year: `24 Dec`, `5 to 7 Dec` or `30 Nov to 2 Dec`. */
 export const dates = ({ from, date }: Pick<Run, 'from' | 'date'>) => (from === date ? dayOf(date) : `${from.slice(0, 7) === date.slice(0, 7) ? parts(from).day : dayOf(from)} to ${dayOf(date)}`)
 export const days = (run: Pick<Run, 'from' | 'date'>) => `${dates(run)} ${run.date.slice(0, 4)}`
-/** The last day with its year, in one piece, for a narrow column. */
-export const lastDay = ({ date }: Pick<Run, 'date'>) => days({ from: date, date }).replace(/ /g, '\u00a0')
+/** The day at which the dot of a run stands, with its year and in one piece, for a narrow column. */
+export const dotDay = ({ date }: Pick<Run, 'date'>) => days({ from: date, date }).replace(/ /g, '\u00a0')
 export const monthName = (date: string) => MONTHS[parts(date).month - 1]
 
 const between = (least: number, value: number, most: number) => Math.max(least, Math.min(value, most))
@@ -268,6 +268,8 @@ export function mostUnread(runs: readonly Run[]): Run | null {
 }
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
+/** The same tasks without the scores that nobody should compare: `left` says which answer of which run is left out. */
+export const withoutAnswers = (repeat: Repeat, left: (run: string, task: string) => boolean): Repeat => ({ ...repeat, tasks: repeat.tasks.map((task) => ({ ...task, scores: task.scores.map((score, at) => (left(repeat.runs[at], task.id) ? null : score)) })) })
 /** The average of each run over the repeated tasks that have a score, with or without one of them. */
 export const averages = ({ runs, tasks }: Repeat, without?: string) => runs.map((_, run) => mean(tasks.flatMap(({ id, scores }) => (id === without || scores[run] === null ? [] : [scores[run] as number]))))
 /** Over how many tasks these averages go, with or without one task. */

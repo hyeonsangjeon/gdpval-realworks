@@ -29,10 +29,22 @@ const readChart = (svg) => {
   const frames = [...svg.querySelectorAll('[data-frame]')].map((one) => { const [left, width] = ['x', 'width'].map((name) => Number(one.getAttribute(name))); return { left, right: left + width } })
   const months = [...svg.querySelectorAll('[data-month]')].map((line) => ({ day: Date.parse(line.dataset.month) / 86_400_000, x: Number(line.getAttribute('x1')) }))
   const dots = [...svg.querySelectorAll('circle[data-dot]')].map((dot) => ({ run: dot.dataset.of, x: Number(dot.getAttribute('cx')), y: Number(dot.getAttribute('cy')), r: Number(dot.getAttribute('r')) }))
-  return { lines, frames, months, dots }
+  const words = [...svg.querySelectorAll('[data-beside]')].map((one) => { const { x, y, width, height } = one.getBBox(); return { run: one.dataset.beside, said: [...(one.matches('text') ? [one] : one.querySelectorAll('text'))].map((line) => line.textContent), left: x, right: x + width, top: y, bottom: y + height } })
+  return { lines, frames, months, dots, words }
+}
+/** The words beside a dot are those of its run and stand at it, on any side, and the newest run has some. */
+function checkWords({ dots, words }, runs, name, saysOf) {
+  assert.ok(words.some(({ run }) => run === runs.findLast((one) => saysOf(one))?.run), `${name}: the newest run stands without its number`)
+  for (const { run, said, left, right, top, bottom } of words) {
+    const dot = dots.find((one) => one.run === run)
+    assert.deepEqual(said, saysOf(runs.find((one) => one.run === run)), `${name}: the words beside ${run}`)
+    const [across, down] = [Math.max(0, left - dot.x, dot.x - right), Math.max(0, top - dot.y, dot.y - bottom)]
+    assert.ok(across <= dot.r + 12 && down <= dot.r + 9, `${name}: the words of ${run} stand ${across.toFixed(1)} beside its dot and ${down.toFixed(1)} above or below it`)
+  }
 }
 /** Every dot stands at its value, near its day, inside a frame, and never left of an earlier run. */
-function checkChart({ lines, frames, months, dots }, runs, value, name) {
+function checkChart({ lines, frames, months, dots, words }, runs, value, name, saysOf) {
+  checkWords({ dots, words }, runs, name, saysOf)
   assert.deepEqual(dots.map(({ run }) => run), ids(runs), `${name}: one dot for each run, the first one first`)
   const [low, high] = [lines[0], lines.reduce((top, line) => (line.tick > top.tick ? line : top))]
   assert.ok(high.y < low.y, `${name}: more stands higher`)
@@ -48,6 +60,28 @@ function checkChart({ lines, frames, months, dots }, runs, value, name) {
     const day = one.x + ((Date.parse(run.date) / 86_400_000 - one.day) / (other.day - one.day)) * (other.x - one.x)
     assert.ok(near(dot.x, day, 6 * dot.r), `${name}, ${run.run}: drawn ${(dot.x - day).toFixed(1)} beside its day`)
   })
+}
+/** The oldest first, and the run that finished the fewest tasks, the older one of two. */
+const byDay = (runs) => [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.run.localeCompare(b.run))
+const fewestOf = (runs) => byDay(runs).reduce((least, run) => (run.finished < least.finished ? run : least))
+/** What stands beside a dot: the finished tasks, for the first and the last of the busy weeks and every run after them, and the average with its base for a full run. */
+const finishedBeside = (runs) => { const fewest = fewestOf(runs); return (run) => [run === fewest ? `${run.run}: ${run.finished}` : String(run.finished)] }
+const scoreBeside = (run) => (run.tasks === file.all ? [run.score.toFixed(1), `${run.counted} tasks`] : null)
+
+/** What the box says about every dot of a drawing, read with the keys from the first one to the last. */
+const readBoxes = async (plot) => {
+  const said = []
+  const press = async (key) => { plot.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); await new Promise((done) => { setTimeout(done) }); return plot.querySelector('[role="status"]').textContent }
+  for (let now = await press('Home'), last = null; now !== last && said.length < 500; last = now, now = await press('ArrowRight')) said.push(now)
+  await press('Escape')
+  return said
+}
+
+/** The tasks that several runs shared: where a drawing has each score, read from the numbers of its scale. */
+const readShared = (svg) => {
+  const [zero, hundred] = [0, 100].map((tick) => Number(svg.querySelector(`[data-tick="${tick}"]`).dataset.at))
+  const row = (one) => [one.dataset.sameTask, Object.fromEntries([...one.querySelectorAll('[data-dot]')].map((dot) => { const { x, width } = dot.getBBox(); return [dot.dataset.of, { kind: dot.dataset.dot, at: ((x + width / 2 - zero) / (hundred - zero)) * 100, colour: dot.getAttribute('fill') ?? dot.getAttribute('stroke') }] }))]
+  return Object.fromEntries([...svg.querySelectorAll('[data-same-task]')].map(row))
 }
 
 async function main() {
@@ -81,6 +115,7 @@ async function main() {
       cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.innerText.replace(/\s+/g, ' ').trim()),
       bars: [...row.querySelectorAll('[data-bar]')].map((bar) => bar.firstElementChild.getBoundingClientRect().width / bar.getBoundingClientRect().width),
     }])))
+    const marked = (run) => answerKeyNote(run.grade?.split('__')[0])?.tasks ?? []
     for (const run of open) {
       const { said, cells, bars } = rows[run.run]
       assert.equal(cells[0], `${daysOf(run)}${run.dayOfJudging ? ', day of the judging' : ''}`, `${run.run}: its days`)
@@ -89,43 +124,82 @@ async function main() {
       const lengths = [run.finished / run.tasks, ...(run.score === null ? [] : [run.score / 100])]
       assert.ok(bars.length === lengths.length && bars.every((bar, at) => near(bar, lengths[at], 0.02)), `${run.run}: bars of ${bars}, and its numbers are ${lengths}`)
       const parts = [run.model, run.run, run.different, `${run.finished} of ${run.tasks}`]
-      if (run.score !== null) parts.push(`${run.score.toFixed(1)} over ${run.counted === run.tasks ? 'all ' : `${run.counted} of `}${run.tasks}`, ...(run.read < run.counted ? [`${run.counted - run.read} of them counted as 0`] : []), ...(run.judge === run.model ? ['judged by itself'] : []))
+      if (run.score !== null) parts.push(`${run.score.toFixed(1)} over ${run.counted === run.tasks ? 'all ' : `${run.counted} of `}${run.tasks}`, ...(run.read < run.counted ? [`${run.counted - run.read} of them counted as 0`] : []), ...(run.judge === run.model ? ['judged by itself'] : []), ...(marked(run).length ? [`${marked(run).length} answer${marked(run).length === 1 ? '' : 's'} with content of the answer key`] : []))
       if (run.own !== null) parts.push(`${run.own.toFixed(1)} of 10`)
       if (run.runs) parts.push(`${run.runs} runs added up`)
       if (run.again) parts.push(`${run.again[0]} tried ${run.again[1]} of the ${failed(run)} failed tasks again: ${run.again[2]} finished.`)
       for (const part of parts) assert.ok(said.includes(part), `${run.run} does not say "${part}": ${said}`)
       assert.doesNotMatch(said, /NaN|null|undefined/)
     }
+    // The page says how many runs it has, and which ones a reader could look for and not find.
+    const composed = ids(open.filter((run) => run.runs)).sort()
+    const trials = ids(file.runs.filter((run) => run.hidden && run.page)).sort()
+    const absent = page.getByTestId('not-listed')
+    assert.match(await page.locator('main').innerText(), new RegExp(`This page has ${open.length} runs of ${new Set(open.map(({ model }) => model)).size} models since February 2026: `))
+    assert.deepEqual((await absent.locator('a').allTextContents()), [...trials, ...composed])
+    assert.match(await absent.innerText(), /^Not listed: .+, and runs without published results\. The parts of .+ stand in their rows\.$/)
     const words = await page.locator('main').innerText()
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u2014!]/)
     assert.match(words, /exp025 and exp026 also wanted it to pass the model's own check/)
+    // It never promises every run, because some have a page of their own and are not in this list.
+    assert.doesNotMatch(words, /\b(every|all) runs?\b/i)
+    assert.equal(await page.locator('dt', { hasText: /^Answer key$/ }).count(), judged.some((run) => marked(run).length) ? 1 : 0, 'the mark of an answer with content of the answer key is explained')
 
     // 2. The drawings have one dot for each run, at its value and its day, and their numbers are one click away.
-    const byDay = (runs) => [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.run.localeCompare(b.run))
     const scores = card(page, 'What did the judged runs score?')
-    checkChart(await card(page, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(full), ({ finished }) => finished, 'finished')
-    checkChart(await scores.locator('[data-plot] svg').evaluate(readChart), byDay(judged), ({ score }) => score, 'judged')
+    checkChart(await card(page, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(full), ({ finished }) => finished, 'finished', finishedBeside(full))
+    checkChart(await scores.locator('[data-plot] svg').evaluate(readChart), byDay(judged), ({ score }) => score, 'judged', scoreBeside)
+    const span = (values, digits = 0) => [Math.min(...values), Math.max(...values)].map((value) => value.toFixed(digits))
+    const fewest = fewestOf(full)
+    const finished = await card(page, 'How many tasks did each run finish?').innerText()
+    assert.ok(finished.includes(`${fewest.run} finished ${fewest.finished}, every other run ${span(full.filter((run) => run !== fewest).map((run) => run.finished)).join(' to ')}.`), finished)
+    assert.ok(finished.includes('by the day it started, or for a run of several parts the day its last part started'))
+    const tests = judged.filter(({ tasks }) => tasks !== file.all)
+    assert.ok((await scores.innerText()).includes(`${judged.length} of the ${open.length} runs were read by an AI judge.`))
+    assert.ok((await scores.innerText()).includes(`Hollow: the ${tests.length} over fewer`))
+    assert.ok((await scores.innerText()).includes(`The averages of the smaller tests lie far apart, from ${span(tests.map(({ score }) => score), 1).join(' to ')}.`))
     assert.equal(await scores.locator('[data-dot="full"]').count(), judged.filter(({ tasks }) => tasks === file.all).length)
     assert.equal(await scores.locator('[data-dot="small"]').count(), judged.filter(({ tasks }) => tasks !== file.all).length)
     assert.match(await scores.innerText(), /This is not a ranking\./)
     const [judge, ...others] = new Set(judged.map((run) => run.judge))
     if (!others.length && judged.some(({ model }) => model === judge)) assert.ok((await scores.innerText()).includes(`The judge is ${judge}, which judged its own runs too.`))
     // Answers with content of the answer key stand in some averages, and the page says in which.
-    const marked = (run) => answerKeyNote(run.grade?.split('__')[0])?.tasks ?? []
     const [keys] = /Some answers of ([^.]*) hold content of it\./.exec(await scores.innerText())?.slice(1) ?? ['']
     assert.deepEqual(keys.match(/exp\d+[a-z]*/g)?.sort() ?? [], ids(judged.filter((run) => marked(run).length)).sort(), 'the runs whose answers hold content of the answer key')
-    const swing = file.repeat.tasks.flatMap(({ scores: some }) => some).filter((score) => score !== null).length + file.repeat.runs.length
     const same = page.getByRole('region', { name: /^How far apart are .+ runs over the same .+ tasks\?$/ })
-    assert.equal(await same.locator('[data-dot]').count(), swing)
     const five = await same.innerText()
+    // Every score stands at its place. One that nobody should compare is a cross, and no average here counts it.
+    const shared = await same.locator('[data-plot] svg').evaluate(readShared)
+    assert.deepEqual(Object.keys(shared).sort(), ['average', ...file.repeat.tasks.map(({ id }) => id)].sort())
+    const crossed = (run, id) => marked(open.find((one) => one.run === run)).includes(id)
+    const fair = file.repeat.runs.map((run, at) => { const own = file.repeat.tasks.flatMap(({ id, scores: some }) => (some[at] === null || crossed(run, id) ? [] : [some[at]])); return { run, base: own.length, average: own.reduce((sum, score) => sum + score, 0) / own.length } })
+    const atItsPlace = (row, run, score, kind) => { const dot = shared[row][run]; assert.ok(dot?.kind === kind && near(dot.at, score, 0.3), `${row}, ${run}: ${JSON.stringify(dot)}, and its score is ${score}`) }
+    for (const { run, average } of fair) atItsPlace('average', run, average, 'scored')
+    for (const { id, scores: some } of file.repeat.tasks) {
+      assert.equal(Object.keys(shared[id]).length, some.filter((score) => score !== null).length, id)
+      file.repeat.runs.forEach((run, at) => { if (some[at] !== null) atItsPlace(id, run, some[at], crossed(run, id) ? 'crossed' : 'scored') })
+    }
+    const models = file.repeat.runs.map((run) => open.find((one) => one.run === run).model)
+    const often = (model) => models.filter((one) => one === model).length
+    const most = models.reduce((best, one) => (often(one) > often(best) ? one : best))
+    assert.ok(five.includes(`averages go from ${span(fair.filter((_, at) => models[at] === most).map(({ average }) => average), 1).join(' to ')}.`), five)
+    for (const { run, base, average } of fair) {
+      const { score, counted } = open.find((one) => one.run === run)
+      const said = `${run}'s average here is ${average.toFixed(1)} over ${base} task${base === 1 ? '' : 's'}, not the published ${score.toFixed(1)} over ${counted}`
+      assert.equal(five.includes(said), base < counted, `${run}: ${said}`)
+    }
     assert.match(five, /Average of the run \(\d( or \d| to \d)? of \d tasks\)/, 'an average never stands without its base')
-    for (const { id, scores: some } of file.repeat.tasks) file.repeat.runs.forEach((run, at) => { if (some[at] !== null && marked(open.find((one) => one.run === run)).includes(id)) assert.ok(five.includes(`${run}'s answer for`), `${run}: its answer to ${id} holds content of the answer key`) })
+    for (const { id, scores: some } of file.repeat.tasks) file.repeat.runs.forEach((run, at) => { if (some[at] !== null && crossed(run, id)) assert.ok(five.includes(`${run}'s answer for`), `${run}: its answer to ${id} holds content of the answer key`) })
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     assert.equal(await page.getByRole('region', { name: 'The numbers: How many tasks did each run finish?' }).locator('tbody tr').count(), full.length)
-    const drawing = scores.locator('[data-plot]')
-    await drawing.focus()
-    await page.keyboard.press('ArrowRight')
-    await drawing.getByRole('status').filter({ hasText: /average of \d+ tasks?/ }).waitFor({ state: 'attached' })
+    const table = page.getByRole('region', { name: /^The numbers: How far apart/ })
+    assert.equal((await table.innerText()).match(/\d+\.\d, do not compare/g)?.length ?? 0, file.repeat.tasks.flatMap(({ id, scores: some }) => file.repeat.runs.filter((run, at) => some[at] !== null && crossed(run, id))).length)
+    for (const name of ['How many tasks did each run finish?', 'What did the judged runs score?']) assert.ok((await page.getByRole('region', { name: `The numbers: ${name}` }).locator('thead').innerText()).includes('Date'), `${name}: a date that is not the last day of a run`)
+    // The box of every dot says the same as its row, and it counts the tasks without a score.
+    const tasksIn = (count) => `${count} ${count === 1 ? 'task' : 'tasks'}`
+    const unscored = ({ tasks, counted }) => (counted < tasks ? `. ${tasks - counted} of its ${tasks} tasks ${tasks - counted === 1 ? 'has' : 'have'} no score` : '')
+    assert.deepEqual((await scores.locator('[data-plot]').evaluate(readBoxes)).sort(), judged.map((run) => `${run.score.toFixed(1)}, average of ${tasksIn(run.counted)}. ${run.model}, ${run.run}, ${daysOf(run)}${unscored(run)}`).sort())
+    assert.deepEqual((await card(page, 'How many tasks did each run finish?').locator('[data-plot]').evaluate(readBoxes)).sort(), full.map((run) => `${run.finished} of ${tasksIn(run.tasks)}. ${run.model}, ${run.run}, ${daysOf(run)}`).sort())
 
     // 3. A column name sorts both ways, a sort by score says that it is no ranking, and the address keeps it.
     const head = (name) => page.getByRole('columnheader', { name, exact: true })
@@ -169,9 +243,24 @@ async function main() {
 
     // 5. Every row leads to the page of its run, or of its grading, and the keyboard reaches it.
     const links = await visit('/?tab=runs')
-    const hrefs = await links.locator('[data-run] a').evaluateAll((nodes) => nodes.map((node) => decodeURIComponent(new URL(node.href).pathname.replace('/gdpval-realworks', ''))))
+    const row = (run) => links.locator(`[data-run="${run}"] a:not([data-run-link])`)
+    const hrefs = await links.locator('[data-run] a:not([data-run-link])').evaluateAll((nodes) => nodes.map((node) => decodeURIComponent(new URL(node.href).pathname.replace('/gdpval-realworks', ''))))
     assert.deepEqual([...hrefs].sort(), open.map((run) => (run.page ? `/experiments/${run.run}` : `/grades/${run.grade}`)).sort())
-    await links.locator('[data-run="exp036"] a').focus()
+    // A run that a row names is a link too, and it lies over the link of the row.
+    const named = await links.locator('[data-run]').evaluateAll((some) => some.map((one) => ({ run: one.dataset.run, links: [...one.querySelectorAll('[data-run-link]')].map((link) => {
+      link.scrollIntoView({ block: 'center' })
+      const { left, top, width, height } = link.getBoundingClientRect()
+      return { said: link.textContent, to: new URL(link.href).pathname.split('/').at(-1), hit: document.elementFromPoint(left + width / 2, top + height / 2) === link }
+    }) })))
+    for (const { run, links: some } of named) {
+      const { different, again } = open.find((one) => one.run === run)
+      assert.deepEqual(some, [...`${different} ${again?.[0] ?? ''}`.matchAll(/exp\d+[a-z]?/g)].map(([id]) => ({ said: id, to: id, hit: true })), `${run}: the runs that its row names`)
+    }
+    assert.ok(named.some(({ links: some }) => some.length))
+    await links.locator('[data-run="exp008"] [data-run-link]').first().click()
+    await links.waitForURL(/\/experiments\/exp007$/)
+    await links.goBack()
+    await row('exp036').focus()
     await links.keyboard.press('Enter')
     await links.getByTestId('grade-score').waitFor()
     await links.goBack()
@@ -184,6 +273,7 @@ async function main() {
     assert.equal(await old.getByRole('link', { name: 'Runs', exact: true }).getAttribute('aria-current'), 'page')
     assert.equal(await old.getByRole('link', { name: 'Trends' }).count(), 0)
     assert.equal((await listed(old)).length, file.runs.length)
+    assert.match(await old.getByTestId('not-listed').innerText(), /^Not listed: runs without published results\./)
     await old.context().close()
 
     // 7. It fits, folded and open, and a phone sorts by a list.
@@ -199,6 +289,11 @@ async function main() {
       const bars = await sized.locator('[data-bar]').evaluateAll((some) => some.filter((bar) => bar.getBoundingClientRect().width >= 60).length)
       assert.equal(bars, open.length + judged.length, `${at}: a bar for each finished part and each score`)
       if (width >= 768) assert.ok(await sized.getByRole('navigation', { name: 'Pages' }).evaluate((row) => row.scrollWidth <= row.clientWidth), `${at}: a tab is cut off`)
+      // Every cell of the map has a heading, also where only a screen reader gets the first one.
+      const cells = await sized.locator('[data-sectors]').first().locator('[role="rowheader"], [role="cell"]').count()
+      assert.equal(await sized.getByRole('table', { name: /^By kind of work/ }).getByRole('columnheader').count(), cells, `${at}: the headings of the map`)
+      const took = await sized.locator('[data-run="exp035"]').innerText()
+      assert.equal(/Took\s*24 h/.test(took), width < 1024, `${at}: a time without a heading above it says what it is: ${took}`)
       if (width < 1024) {
         await sized.getByLabel('Order').selectOption({ label: 'Judged: high first' })
         await sized.waitForURL((url) => url.searchParams.get('sort') === '-score')
@@ -215,11 +310,12 @@ async function main() {
     }))
 
     // 8. A list with other runs than today's is drawn too: one between the busy weeks and May, one of next year, none of
-    // the four with the same set-up, no small test with a score, and one that was judged without any score.
+    // the four with the same set-up, no small test with a score, and one that was judged without any score. The one of
+    // next year finished as few tasks as an older run, which then keeps its name in the drawing.
     const odd = structuredClone(file)
     const pattern = odd.runs.find(({ run }) => run === 'exp020')
     odd.runs = [
-      { ...pattern, run: 'exp902', from: '2027-02-03', date: '2027-02-03', seconds: null },
+      { ...pattern, run: 'exp902', from: '2027-02-03', date: '2027-02-03', seconds: null, finished: fewest.finished },
       { ...pattern, run: 'exp901', from: '2026-04-20', date: '2026-04-20', dayOfJudging: true, grade: 'a-grade', judge: 'gpt-5.6-sol' },
       ...odd.runs.filter(({ run, tasks }) => !['exp017', 'exp018', 'exp019', 'exp020'].includes(run) && tasks === odd.all),
     ]
@@ -231,27 +327,31 @@ async function main() {
     await drawn.goto(`${base}/?tab=runs`)
     await drawn.locator('[data-run="exp901"]').waitFor()
     assert.deepEqual((await listed(drawn)).sort(), ids(odd.runs).sort())
-    checkChart(await card(drawn, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(odd.runs), ({ finished }) => finished, 'another list')
+    checkChart(await card(drawn, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(odd.runs), ({ finished }) => finished, 'another list', finishedBeside(odd.runs))
     assert.match(await drawn.locator('[data-run="exp901"]').innerText(), /day of the judging/)
     assert.doesNotMatch(await drawn.locator('main').innerText(), /NaN|null|undefined|Infinity/)
     await later.close()
 
-    // Full runs of the weeks to come stand close together. No number may lie on another one, and the newest run has its two.
+    // Full runs of the weeks to come stand close together. No number may lie on another one, each stands at its own dot,
+    // and the newest run has its two. A single later run has them beside its dot, because older ones take the room below.
     const after = (days) => new Date(Date.parse(byDay(open).at(-1).date) + days * 86_400_000).toISOString().slice(0, 10)
     const last = full.find(({ score }) => score !== null)
-    const more = structuredClone(file)
-    more.runs.unshift(...[['exp905', after(24), 86.7, 217], ['exp904', after(12), 84.2, 216], ['exp903', after(7), 87.2, 213]].map(([run, date, score, finished]) => ({ ...last, run, from: date, date, score, finished, again: null })))
-    await Promise.all([360, 768, 1024, 1280].map(async (width) => {
+    const lists = [[['exp903', after(7), 83.3, 214]], [['exp905', after(24), 86.7, 217], ['exp904', after(12), 84.2, 216], ['exp903', after(7), 87.2, 213]]]
+    await Promise.all(lists.flatMap((made) => [360, 768, 1024, 1280].map(async (width) => {
+      const more = [...made.map(([run, date, score, finished]) => ({ ...last, run, from: date, date, score, finished, again: null })), ...open]
       const crowd = await browser.newContext({ viewport: { width, height: 900 } })
       const crowded = await crowd.newPage()
-      await crowded.route('**/generated/runs.json', (route) => route.fulfill({ json: more }))
+      await crowded.route('**/generated/runs.json', (route) => route.fulfill({ json: { ...file, runs: more } }))
       await crowded.goto(`${base}/?tab=runs`)
-      await crowded.locator('[data-run="exp905"]').waitFor()
+      await crowded.locator(`[data-run="${made[0][0]}"]`).waitFor()
       await crowded.evaluate(() => document.fonts.ready)
-      assert.deepEqual((await crowded.evaluate(lookAtPage)).over, [], `${width}: words on other words`)
-      for (const [name, number] of [['How many tasks did each run finish?', '217'], ['What did the judged runs score?', '86.7']]) assert.ok((await card(crowded, name).locator('[data-plot] svg text').allTextContents()).includes(number), `${width}: the newest run stands without its number under "${name}"`)
+      const at = `${width}, ${made.length} more`
+      assert.deepEqual((await crowded.evaluate(lookAtPage)).over, [], `${at}: words on other words`)
+      const chartOf = (name) => card(crowded, name).locator('[data-plot] svg').evaluate(readChart)
+      checkWords(await chartOf('How many tasks did each run finish?'), byDay(more.filter(({ tasks }) => tasks === file.all)), `${at}, finished`, finishedBeside(more.filter(({ tasks }) => tasks === file.all)))
+      checkWords(await chartOf('What did the judged runs score?'), byDay(more.filter(({ score }) => score !== null)), `${at}, judged`, scoreBeside)
       await crowd.close()
-    }))
+    })))
 
     // 9. Without its data the page says so.
     const context = await browser.newContext()

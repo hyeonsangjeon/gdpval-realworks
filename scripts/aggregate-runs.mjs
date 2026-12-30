@@ -16,15 +16,17 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parse } from 'yaml'
 import { composedEntryOfGradeId, isHiddenOfficialExperiment, isOfficialGradeId, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
-import { isHiddenGrade } from '../src/lib/officialFilter.ts'
 import { SECTORS, scoreOf, stateOf } from './aggregate-results.mjs'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const RECORDS = join('batch-runner', 'docs', 'run_records')
+const { isHiddenGrade } = await loadOfficialFilter()
 
 const must = (condition, message) => { if (!condition) throw new Error(`runs: ${message}`) }
 const warn = (message) => console.warn(`⚠️  runs: ${message}`)
 const round = (value, digits = 2) => Number(value.toFixed(digits))
+const mean = (values) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const shortId = (id) => /^exp\d+[a-z]*/.exec(id)?.[0] ?? id
 const runOf = (grade) => shortId(grade.experiment_id)
 const idOf = (task) => task.task_id.slice(0, 8)
@@ -47,11 +49,17 @@ export function readStageReport(text) {
   return { date, seconds: secondsOf(duration), tasks: Number(tasks), failed: failed.length === Number(errors) ? failed : null }
 }
 
-/** What the list says of a run without a line of its own: the set-up that its records name, or how many tasks it had. */
-function recorded(run, setup, tasks, model) {
+/**
+ * What was different about a run, in one sentence for every place that says it: its line in
+ * src/data/runDifferences.json. Without one, a part of a composed run says whose part it is, and any other
+ * run says the set-up that its records name, or how many tasks it had.
+ */
+export function differenceOf({ run, tasks, model }, { line, owner, setup }) {
+  if (line?.different) return line.different
+  if (owner) return `One of the runs that ${shortId(owner)} was put together from.`
   const plain = setup?.replace(/\s*[\u2013\u2014]\s*/g, ', ').trim()
   const said = plain && /^[ -~]+$/.test(plain) && !plain.includes('!') ? `Recorded set-up: ${plain}.` : `${tasks} ${tasks === 1 ? 'task' : 'tasks'} with ${model}.`
-  warn(`${run} has no line in src/data/runDifferences.json, so the list says: ${said}`)
+  warn(`${run} has no line in src/data/runDifferences.json, so the site says: ${said}`)
   return said
 }
 
@@ -59,8 +67,8 @@ function recorded(run, setup, tasks, model) {
 const bySector = (count, own = () => null) => Object.keys(SECTORS).map((sector) => { const [tasks, finished] = count(sector); return [tasks, finished, own(sector)] })
 
 /** A run with a page of its own. A task that ended in an error is not finished, whatever the run itself called a success. */
-function fromReport(report) {
-  const { meta, summary, sector_breakdown: sectors, error_tasks: errors } = report
+function fromReport(report, sectorOf) {
+  const { meta, summary, sector_breakdown: sectors, error_tasks: errors, task_qa: own } = report
   const { short_id: run } = report
   must(errors.length === summary.error_count, `${run}: ${errors.length} tasks with an error, and the report says ${summary.error_count}`)
   const of = new Map(sectors.map((row) => [row.sector, row]))
@@ -69,6 +77,8 @@ function fromReport(report) {
   const dates = parts.map(({ date }) => date).sort()
   const tried = parts.filter(({ role }) => role === 'retry')
   if (tried.length > 1) warn(`${run}: more than one run tried its failed tasks again, and the list has room for one, so it names none`)
+  // The report rounds the average of a sector, and the page would round that once more. So it is worked out from the tasks.
+  const ownIn = (sector) => mean(Object.entries(own ?? {}).filter(([id]) => sectorOf.get(id.slice(0, 8)) === SECTORS[sector]).map(([, score]) => score))
   const seconds = secondsOf(meta.duration)
   if (seconds === null) warn(`${run}: no time can be read from "${meta.duration}", so the list has a dash`)
   return {
@@ -84,7 +94,7 @@ function fromReport(report) {
     own: summary.avg_qa_score,
     sectors: bySector(
       (sector) => { const all = of.get(sector)?.total ?? 0; return [all, all - errors.filter((task) => task.sector === sector).length] },
-      (sector) => of.get(sector)?.avg_qa_score ?? null,
+      (sector) => ownIn(sector) ?? of.get(sector)?.avg_qa_score ?? null,
     ),
   }
 }
@@ -129,7 +139,7 @@ function fromGrade(grade, record, line, sectorOf) {
 function judgedAs(grade) {
   const { avg_score_pct: published, graded_tasks: counted } = grade.summary
   const scores = grade.tasks.map(scoreOf).filter((score) => score !== null)
-  const average = scores.length ? round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : null
+  const average = scores.length ? round(mean(scores)) : null
   // The published average was rounded by another program, so the last digit may differ.
   must(scores.length === (counted ?? 0) && (average === null || Math.abs(average - published) < 0.011), `${runOf(grade)}: the rows give ${average} over ${scores.length}, the grade says ${published} over ${counted}`)
   const by = { grade: grade.id, judge: grade.judge_model }
@@ -168,19 +178,19 @@ export function buildRuns({ index, grades, tasks, records, lines, setups = {} })
   }
   const none = { grade: null, judge: null, score: null, counted: null, read: null }
   const pages = index.reports.map((report) => {
-    const row = fromReport(report)
+    const row = fromReport(report, sectorOf)
     const grade = gradeOf.get(row.run)
     if (grade) must(grade.tasks.length === row.tasks && grade.inference_model === row.model, `${row.run}: its grade and its report are not about the same run`)
     const entry = index.cross_experiment.experiments.find(({ short_id: id }) => id === row.run)
-    return { ...row, page: true, hidden: isHiddenOfficialExperiment(entry), ...(grade ? judgedAs(grade) : none), different: lines[row.run]?.different ?? recorded(row.run, report.meta.condition_name, row.tasks, row.model) }
+    return { ...row, page: true, hidden: isHiddenOfficialExperiment(entry), ...(grade ? judgedAs(grade) : none), different: differenceOf(row, { line: lines[row.run], setup: report.meta.condition_name }) }
   })
   const withPage = new Set(pages.map(({ run }) => run))
   // A part of a composed run stands in its row. Only `?debug=1` lists it on its own.
   const parts = grades.filter((grade) => composedEntryOfGradeId(grade.id) && !gradeOf.has(runOf(grade)))
   const alone = [...gradeOf.values(), ...parts].filter((grade) => !withPage.has(runOf(grade))).map((grade) => {
     const run = runOf(grade)
-    const owner = composedEntryOfGradeId(grade.id)
-    return { ...fromGrade(grade, records[grade.experiment_id], lines[run], sectorOf), page: false, hidden: isHiddenGrade(grade), ...judgedAs(grade), different: lines[run]?.different ?? (owner ? `One of the runs that ${shortId(owner)} was put together from.` : recorded(run, setups[run], grade.tasks.length, grade.inference_model)) }
+    const row = fromGrade(grade, records[grade.experiment_id], lines[run], sectorOf)
+    return { ...row, page: false, hidden: isHiddenGrade(grade), ...judgedAs(grade), different: differenceOf(row, { line: lines[run], owner: composedEntryOfGradeId(grade.id), setup: setups[run] }) }
   })
   const runs = [...pages, ...alone].sort((a, b) => b.date.localeCompare(a.date) || b.run.localeCompare(a.run, 'en'))
   must(new Set(runs.map(({ run }) => run)).size === runs.length, 'a run stands in the list twice')

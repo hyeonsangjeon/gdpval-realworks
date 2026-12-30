@@ -4,6 +4,7 @@
  * so a test can load it alone.
  */
 
+export interface WithoutReport { runs: number; lost: number; tasks: number }
 export interface Again { tasks: number; finished: number; where?: string[]; before?: number }
 export interface ErrorsFile {
   schema: string
@@ -13,6 +14,8 @@ export interface ErrorsFile {
   reasons: { id: string; name: string }[]
   words: [said: string, reason: number][]
   tasks: [id: string, sector: number, job: string][]
+  /** The public runs that have a grading and no report on this site, and how many of them left how many tasks without an answer. */
+  withoutReport: WithoutReport
   runs: { run: string; model: string; date: string; tasks: number; mode: string; hidden?: boolean; own: number; again: Again | null; analysis: boolean; read?: boolean; failed: [task: number, word: number][] }[]
 }
 export interface Reason { id: string; name: string }
@@ -20,7 +23,7 @@ export interface Reason { id: string; name: string }
 export interface Failure { id: string; sector: string; job: string; reason: string; word: string }
 /** `own` counts the answers that the model's own check refused in the end, where a run stored that. `again` is null where the tries were not counted. `read` says that we read the causes out of the record of the run ourselves. */
 export interface Run { run: string; model: string; date: string; tasks: number; mode: string; hidden: boolean; own: number; again: Again | null; analysis: boolean; read: boolean; failed: Failure[] }
-export interface Errors { full: number; sectors: { name: string; tasks: number }[]; reasons: Reason[]; runs: Run[] }
+export interface Errors { full: number; sectors: { name: string; tasks: number }[]; reasons: Reason[]; runs: Run[]; withoutReport: WithoutReport }
 
 export function readErrors(file: ErrorsFile): Errors {
   if (file?.schema !== 'errors-v1') throw new Error('the file has a form that this page does not know')
@@ -30,6 +33,7 @@ export function readErrors(file: ErrorsFile): Errors {
     full: file.full,
     sectors: file.sectors.map(([name, tasks]) => ({ name, tasks })),
     reasons: file.reasons,
+    withoutReport: file.withoutReport,
     runs: file.runs.map((run) => ({
       ...run,
       hidden: run.hidden === true,
@@ -93,6 +97,14 @@ export function lostInFullRuns(lost: readonly number[]): string {
   if (!lost.length) return ''
   if (lost.length === 1) return `In the one full run, ${lost[0]} of them ended without an answer. `
   return `In each of the ${lost.length} full runs, ${Math.min(...lost)} to ${Math.max(...lost)} of them ended without an answer. `
+}
+
+/** Which runs a reader does not find on the page, and why. Null where every run has a report. */
+export function notHere({ runs, lost, tasks }: WithoutReport): string | null {
+  if (!runs) return null
+  const one = runs === 1
+  const who = lost === 0 ? 'None of them' : lost === runs ? 'All of them' : `${lost} of them`
+  return `${runs} ${one ? 'run is' : 'runs are'} not on this page, because this site has ${one ? 'its scores but no report of it' : 'their scores but no report of them'}. ${one ? 'It' : who} left ${!one && !tasks ? 'a task' : `${tasks || 'no'} ${tasks === 1 ? 'task' : 'tasks'}`} without an answer.`
 }
 
 /** What another run did with the tasks that a run had lost at first, and how many of them it left alone. Null where no other run tried any. */

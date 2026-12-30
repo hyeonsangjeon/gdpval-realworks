@@ -5,7 +5,7 @@ import ResultCard, { Chip } from '../results/ResultCard'
 import { inWords, listed, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import DateAxis from './DateAxis'
-import { besideDots, byDate, dayOf, days, ends, lastDay, later, modelsOf, monthEnd, panels, placeOf, sideBySide, type Run } from './readRuns'
+import { besideDots, byDate, dayOf, days, dotDay, ends, later, modelsOf, monthEnd, panels, placeOf, sideBySide, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 240 }
 /** Nineteen of the full runs lie within the six weeks up to this day, so these weeks have a scale of their own. */
@@ -50,7 +50,7 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
           {full.map((run, index) => <circle key={run.run} data-dot data-of={run.run} cx={dots[index].x} cy={dots[index].y} r={dots[index].r} fill={modelColour(run.model)} className="stroke-dash-card" strokeWidth={1} />)}
           {words.map(({ run, text, width: wide }, at) => {
             const place = places[at]
-            return place && <text key={run.run} x={place.left + wide / 2} y={place.top + 11} textAnchor="middle" className="fill-dash-heading text-[13px] font-semibold">{text}</text>
+            return place && <text key={run.run} data-beside={run.run} x={place.left + wide / 2} y={place.top + 11} textAnchor="middle" className="fill-dash-heading text-[13px] font-semibold">{text}</text>
           })}
           <line x1={axis[0].x} x2={change - 4} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-border-active" />
           <line x1={change + 1} x2={axis[1].x + axis[1].width} y1={bottom + 30} y2={bottom + 30} strokeWidth={3} className="stroke-dash-heading" />
@@ -66,9 +66,9 @@ export default function FinishedByDate({ runs, all }: { runs: readonly Run[]; al
   return (
     <ResultCard
       title="How many tasks did each run finish?"
-      lead={`One dot for each of the ${full.length} runs over all ${all} tasks, by its last day, side by side where they would cover each other. ${fewest.run} finished ${fewest.finished}${others ? `, every other run ${others[0].finished} to ${others[1].finished}` : ''}.`}
+      lead={`One dot for each of the ${full.length} runs over all ${all} tasks, by the day it started, or for a run of several parts the day its last part started. Dots that would cover each other stand side by side. ${fewest.run} finished ${fewest.finished}${others ? `, every other run ${others[0].finished} to ${others[1].finished}` : ''}.`}
       note={`Finished means that the run left an answer, good or bad. More than the model changed over the year: until July the model wrote programs that were run for it, since September it works step by step with a command-line tool.${range ? ` ${inWords(same.length)} runs with the same set-up (${listed(same.map(({ run }) => run))}) finished ${range[0].finished} to ${range[1].finished}, so a few tasks more or less say little.` : ''}`}
-      table={{ head: ['Run', 'Last day', 'Finished'], whole: true, rows: full.map((run) => [`${run.run}, ${run.model}`, lastDay(run), `${run.finished}\u00a0of\u00a0${run.tasks}`]) }}
+      table={{ head: ['Run', 'Date', 'Finished'], whole: true, rows: full.map((run) => [`${run.run}, ${run.model}`, dotDay(run), `${run.finished}\u00a0of\u00a0${run.tasks}`]) }}
     >
       <Models runs={full} />
       <Plot layout={layout} alt={`One dot for each of ${plural(full.length, 'full run')} from ${days(full[0])} to ${days(full[full.length - 1])}. ${most.run} finished the most, ${most.finished} of ${all}, and ${fewest.run} the fewest, ${fewest.finished}. The runs are of ${listed(modelsOf(full))}.`} keys="The full runs by date. Use the arrow keys to go from run to run." />

@@ -58,7 +58,7 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 | Feature | Tab / Page | What you see |
 |---------|-----------|-------------|
 | **Results** | `/` | The runs over all 220 tasks and their judged scores: one row for each model in the order of their dates, every task as a dot, the average in each sector, the reasons for tasks without a score, all 220 tasks as squares, and how far the two newest models lie apart |
-| **All runs** | Runs (`/?tab=runs`) | Every public run, the full ones apart from the smaller ones: the model, what was different, date, finished tasks, judged score with its base, the model's own score, time. Sort, filters and search stand in the address (`&model=…&judged=1&full=1&sort=-score&q=…`) |
+| **Run by run** | Runs (`/?tab=runs`) | A row for each run, the full ones apart from the smaller ones: the model, what was different, date, finished tasks, judged score with its base, the model's own score, time. Below the rows: which runs are not listed. Sort, filters and search stand in the address (`&model=…&judged=1&full=1&sort=-score&q=…`) |
 | **Charts by date** | Runs | How many tasks each full run finished, what the judged runs scored, and how far a test of five tasks moves from run to run |
 | **By kind of work** | Runs, folded | The runs of the list down, 9 sectors across: finished tasks, or the score the model gave itself |
 | **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, one colour for each of seven reasons), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
@@ -98,6 +98,8 @@ src/
 │   ├── run/                       # The page of a run: figures, charts, the list of tasks, the window of a task, records. readRun.ts holds the rules
 │   ├── PageFrame.tsx              # The frame of every page: header, bar at the bottom of a phone, the way back
 │   ├── NotFound.tsx               # An address that leads nowhere
+│   ├── common/
+│   │   └── RunLinks.tsx           # A sentence in which the id of every run leads to the page of that run
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
 │   │   └── GradingAnalysisView.tsx# Grading results
@@ -171,6 +173,8 @@ The entire flow from experiment to dashboard is automated:
 ```
 
 > No manual deploy button needed. Merging the PR is the only human step after triggering the experiment.
+
+A new run should also get its line in `data/runDifferences.json`: one plain sentence on what was different about it. Without one the build warns, and the site says the set-up that the records of the run name.
 
 ---
 

@@ -78,7 +78,7 @@ export const aboutContent = {
       heading: 'The pages',
       bullets: [
         'Results: the runs over all tasks that an AI judge has scored, side by side.',
-        'Runs: every run in one list, the full ones and the small tests, with what was different about each. Above the list: how many tasks they finished and how they were scored, by date.',
+        'Runs: the runs in one list, the full ones and the small tests, with what was different about each. Above the list: how many tasks they finished and how they were scored, by date.',
         'Errors: why tasks did not finish.',
         'Grading: the judged scores, also of small runs.',
         'Notes: what we learned, written to be read.',

@@ -15,16 +15,10 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { build } from 'esbuild'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const GENERATED = join(ROOT, 'public', 'generated')
-
-/** The rule that picks the grading of a run, read from the site's own code, so that there is one rule and not two. */
-export async function loadOfficialFilter() {
-  const { outputFiles } = await build({ entryPoints: [join(ROOT, 'src', 'lib', 'officialFilter.ts')], bundle: true, write: false, format: 'esm', logLevel: 'silent' })
-  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
-}
 
 /** `exp060_a62_head45` as `exp060`. */
 const shortId = (experimentId) => /^exp\d+[a-z]*/.exec(experimentId)?.[0] ?? null

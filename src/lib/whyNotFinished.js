@@ -59,12 +59,17 @@ export function wordOf({ error: text, error_category: category, error_type: type
   return error.trim() ? 'execution_error' : (type && type !== 'TaskExecutionError' ? type : 'none')
 }
 
-/** Where a word belongs and how the page says it. The runs may write a word that is new: it is shown as it is. */
+/** The name of an error in a program. It needs no plain name, because the page shows it as it is. A sentence that only ends like one is no name. */
+const ERROR = /^[\w.]*(Error|Exception|\.error)$/
+/** Is this a word that nobody has given a place and a plain name in this table yet? */
+export const isNewWord = (word) => !PLACE.has(word) && !ERROR.test(word)
+
+/** Where a word belongs and how the page says it. The runs may write a word that is new: it is shown as it is, unless it is a text and not a name. */
 export function placeOf(word) {
   const known = PLACE.get(word)
   if (known) return known
-  if (/(Error|Exception|\.error)$/.test(word)) return { reason: REASONS.findIndex(({ id }) => id === 'program'), said: word }
-  return { reason: REASONS.findIndex(({ id }) => id === 'other'), said: word.replace(/_/g, ' ') }
+  if (ERROR.test(word)) return { reason: REASONS.findIndex(({ id }) => id === 'program'), said: word }
+  return { reason: REASONS.findIndex(({ id }) => id === 'other'), said: /^[\w.-]{1,40}$/.test(word) ? word.replace(/_/g, ' ') : 'a reason without a short name' }
 }
 
 /** The word that the run itself wrote down for a task, letter by letter, or null: its category, the name of its last error, or the type of the error. */

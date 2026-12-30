@@ -14,7 +14,7 @@ const RIGHT = 'whitespace-nowrap py-2.5 lg:py-2 pr-4 text-right tabular-nums tex
 let opened = false
 
 /** Every run in one line, with the way to its own page, where its long texts stand. */
-export default function RunTable({ runs, reasons }: { runs: readonly Run[]; reasons: readonly Reason[] }) {
+export default function RunTable({ runs, reasons, absent }: { runs: readonly Run[]; reasons: readonly Reason[]; absent: string | null }) {
   const [open, setOpen] = useState(opened)
   const body = useRef<HTMLTableSectionElement>(null)
   // The button goes away with the click. A reader with a keyboard goes on at the first of the new rows.
@@ -62,6 +62,7 @@ export default function RunTable({ runs, reasons }: { runs: readonly Run[]; reas
         </tbody>
       </table>
       {!open && runs.length > FIRST && <button type="button" onClick={openAll} className="mt-3 w-full rounded-md border border-dash-border-active py-2.5 text-sm font-semibold text-dash-accent hover:bg-dash-card-hover">Show all {runs.length} runs</button>}
+      {absent && <p data-testid="no-report" className="mt-3 text-sm text-dash-text-secondary">{absent} <Link to="/?tab=runs&judged=1" className="text-dash-accent underline underline-offset-4">See the judged runs</Link></p>}
     </section>
   )
 }

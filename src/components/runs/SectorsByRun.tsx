@@ -49,7 +49,7 @@ export default function SectorsByRun({ runs, sectors, all }: { runs: readonly Ru
             <div role="table" aria-label={`By kind of work: ${CHOICES.find(({ id }) => id === shown)?.name}`} className="mt-4 text-sm">
               <div role="rowgroup">
                 <div role="row" className={`${ROW} items-end pb-1.5`}>
-                  <span role="columnheader" className="hidden text-[13px] font-semibold text-dash-text-secondary lg:block">Run</span>
+                  <span role="columnheader" className="absolute text-[13px] font-semibold text-dash-text-secondary lg:static"><span className="sr-only lg:not-sr-only">Run</span></span>
                   {sectors.map((name) => <span key={name} role="columnheader" className="flex items-center justify-center text-[13px]/[1.2] font-semibold text-dash-text-secondary [writing-mode:vertical-rl] rotate-180 xl:rotate-0 xl:text-center xl:[writing-mode:horizontal-tb]">{name}</span>)}
                 </div>
               </div>

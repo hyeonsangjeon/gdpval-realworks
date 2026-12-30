@@ -9,9 +9,11 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildRuns, readSources, readStageReport, secondsOf } from '../aggregate-runs.mjs';
+import { buildRuns, differenceOf, readSources, readStageReport, secondsOf } from '../aggregate-runs.mjs';
+import { SECTORS } from '../aggregate-results.mjs';
+import { loadOfficialFilter } from '../load-official-filter.mjs';
 import { composedEntryOfGradeId, filterDashboardExperiments } from '../../src/lib/officialExperimentScope.js';
-import { isHiddenGrade } from '../../src/lib/officialFilter.ts';
+import { answerKeyNote } from '../../src/lib/scoreBasis.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -21,10 +23,24 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { START, addressOf, apart, arrange, averages, bases, besideDots, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
+const { START, addressOf, apart, arrange, averages, bases, besideDots, choiceIn, dayNumber, days, dotDay, ends, failedAtFirst, firstDown, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest, withoutAnswers } = await load('src/components/runs/readRuns.ts');
+const { isHiddenGrade } = await loadOfficialFilter();
 
 const run = (id, more = {}) => ({ run: id, model: 'model-a', from: '2026-03-01', date: '2026-03-01', seconds: 60, runs: null, again: null, tasks: 220, finished: 200, own: 6, sectors: [], page: true, hidden: false, grade: null, judge: null, score: null, counted: null, read: null, different: 'Plain instructions.', ...more });
 const ids = (runs) => runs.map(({ run: id }) => id);
+
+test('Node 20 can run every script and every test of the site', async () => {
+  // It cannot import a TypeScript file. This check alone may: its workflow has Node 24 and no installed package.
+  const alone = ['check-grading-analysis.mjs', '__tests__/grading-analysis-check.test.mjs'];
+  const files = (await readdir(join(ROOT, 'scripts'), { recursive: true })).filter((name) => /\.m?js$/.test(name) && !alone.includes(name));
+  assert.ok(files.length > 40);
+  // esbuild says what a file really imports. Some tests hold the text of a page for the browser, and that one may import what it likes.
+  const imports = [];
+  const listen = { name: 'listen', setup: (one) => one.onResolve({ filter: /.*/ }, ({ kind, path, importer }) => { if (kind === 'entry-point') return null; imports.push([importer, path]); return { path, external: true }; }) };
+  await createRequire(join(ROOT, 'package.json'))('esbuild').build({ entryPoints: files.map((name) => join(ROOT, 'scripts', name)), bundle: true, write: false, outdir: ROOT, format: 'esm', platform: 'node', logLevel: 'silent', plugins: [listen] });
+  assert.ok(imports.some(([from, path]) => from.endsWith('aggregate-runs.mjs') && path === './load-official-filter.mjs'));
+  assert.deepEqual(imports.filter(([, path]) => /\.tsx?$/.test(path)), [], 'scripts/load-official-filter.mjs shows how to read a TypeScript file');
+});
 
 test('what a reader asks for stands in the address, and only what is not the default', () => {
   const start = new URLSearchParams('tab=runs&debug=1');
@@ -67,7 +83,7 @@ test('dates are said once, and a file of another form is refused', () => {
   assert.equal(days({ from: '2026-02-26', date: '2026-02-26' }), '26 Feb 2026');
   assert.equal(days({ from: '2026-12-05', date: '2026-12-07' }), '5 to 7 Dec 2026');
   assert.equal(days({ from: '2026-11-30', date: '2026-12-02' }), '30 Nov to 2 Dec 2026');
-  assert.equal(lastDay({ date: '2026-12-07' }), '7\u00a0Dec\u00a02026');
+  assert.equal(dotDay({ date: '2026-12-07' }), '7\u00a0Dec\u00a02026');
   assert.throws(() => readRuns({ schema: 'other' }), /form/);
   assert.throws(() => readRuns({ schema: 'runs-v1', all: 220, sectors: ['a'], runs: [] }), /missing/);
   assert.equal(secondsOf('2100m 36s'), 126036);
@@ -145,6 +161,10 @@ test('averages leave out a missing score, and a shade stands for the number that
   assert.deepEqual(averages(repeat, 'b'), [92.5, 90]);
   assert.equal(widest(repeat).id, 'c');
   assert.deepEqual([bases(repeat), bases(repeat, 'b'), sameBase(repeat)], [[3, 2], [2, 2], false]);
+  // An answer that nobody should compare counts in no average, and the scores that are published stay as they are.
+  const fair = withoutAnswers(repeat, (id, task) => id === 'exp1' && task === 'a');
+  assert.deepEqual([averages(fair), bases(fair), sameBase(fair)], [[52.5, 90], [2, 2], false]);
+  assert.equal(repeat.tasks[0].scores[0], 90);
   assert.equal(sameBase({ ...repeat, tasks: [{ scores: [null, null] }, { scores: [1, 2] }] }), true);
   assert.deepEqual([0, 0.04, 0.05, 0.08, 0.12, 0.16, 0.2, 0.3, 0.4, 0.5, 1].map(shadeMissing), [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
   assert.deepEqual([3, 4.9, 5, 5.4, 5.5, 6, 6.4, 6.5, 6.9, 7, 9].map(shadeOwn), [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5]);
@@ -233,6 +253,40 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.throws(() => buildRuns({ ...real, index: { ...real.index, reports: real.index.reports.map((report) => ({ ...report, summary: { ...report.summary, error_count: 219 } })) } }), /the report says 219/);
 });
 
+test('a run without a line gets one sentence, for its row and for its page', (t) => {
+  const warned = [];
+  t.mock.method(console, 'warn', (said) => warned.push(said));
+  const of = (from, { tasks = 25, id = 'exp901' } = {}) => differenceOf({ run: id, tasks, model: 'model-a' }, from);
+  assert.equal(of({ line: { different: 'A line.' }, owner: 'exp042_sol_full220', setup: 'Sound first' }), 'A line.');
+  assert.equal(of({ owner: 'exp042_sol_full220', setup: 'Sound first' }), 'One of the runs that exp042 was put together from.');
+  assert.equal(warned.length, 0, 'a part needs no line');
+  assert.equal(of({ setup: 'Command-line tool \u2014 network on' }), 'Recorded set-up: Command-line tool, network on.');
+  // What the rules of the site do not allow is not shown: the record was not written for a reader.
+  for (const setup of [undefined, '  ', 'Best run yet!', '\uC124\uC815']) assert.equal(of({ setup }), '25 tasks with model-a.');
+  assert.equal(of({}, { tasks: 1 }), '1 task with model-a.');
+  assert.equal(warned.length, 6);
+  assert.match(warned[0], /exp901 has no line in src\/data\/runDifferences\.json, so the site says: Recorded set-up/);
+});
+
+test('the average of a sector is worked out from its tasks, so the page does not round it twice', async () => {
+  const sectorOf = new Map((await readSources()).tasks.map(({ id, sector }) => [id, sector]));
+  let twice = 0;
+  for (const { short_id: id, task_qa: own, sector_breakdown: sectors } of index.reports) {
+    const row = find(id);
+    if (!own || !Object.keys(own).length || !row.sectors.length) continue;
+    for (const { sector, avg_qa_score: rounded } of sectors) {
+      const scores = Object.entries(own).filter(([task]) => sectorOf.get(task.slice(0, 8)) === SECTORS[sector]).map(([, score]) => score);
+      if (!scores.length) continue;
+      const exact = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+      const shown = row.sectors[file.sectors.indexOf(SECTORS[sector])][2];
+      assert.ok(Math.abs(shown - exact) < 1e-9, `${id}, ${sector}: the list has ${shown}, and the average of its tasks is ${exact}`);
+      assert.ok(Math.abs(exact - rounded) < 0.0051, `${id}, ${sector}: the report says ${rounded}`);
+      if (exact.toFixed(1) !== rounded.toFixed(1)) twice += 1;
+    }
+  }
+  assert.ok(twice > 0, 'at least one average was wrong when it was rounded twice');
+});
+
 test('a judged run shows the published average and its base', () => {
   const judged = open.filter(({ score }) => score !== null);
   for (const one of judged) {
@@ -253,6 +307,14 @@ test('what was different is said in plain words, and it names runs that exist', 
     assert.match(different, /^.{20,190}\.$/, id);
     assert.doesNotMatch(different, /[\u2013\u2014!\uAC00-\uD7AF\u3130-\u318F]|\+|pass rate|denominator|self-qa/i, id);
     for (const [other] of different.matchAll(/exp\d+[a-z]*/g)) assert.ok(yamls.has(other) || find(other), `${id} names ${other}`);
+  }
+});
+
+test('every run that the list names has a page, because its name is a link', async () => {
+  const pages = new Set((await readdir(join(ROOT, 'public/generated/runs'))).map((name) => name.replace('.json', '')));
+  for (const { run: id, different, again, page } of file.runs) {
+    const named = [...`${different} ${again?.[0] ?? ''}`.matchAll(/exp\d+[a-z]*/g)].map(([one]) => one);
+    for (const one of page ? [id, ...named] : named) assert.ok(pages.has(one), `${id} names ${one}, which has no page`);
   }
 });
 
@@ -279,7 +341,7 @@ test('the counts in the sentences are those of the runs', () => {
   }
 });
 
-test('the sentences say what the settings of the runs say', () => {
+test('the sentences say what the settings of the runs say', async () => {
   const setting = (id, name) => new RegExp(`^\\s*${name}:\\s*"?([\\w.-]+)"?`, 'm').exec(yamls.get(id))?.[1];
   // One more round for failed tasks, or two, or a longer time for each program.
   assert.deepEqual(['exp004', 'exp005', 'exp006', 'exp007', 'exp008'].map((id) => setting(id, 'resume_max_rounds')), ['2', '1', '1', '1', '2']);
@@ -291,7 +353,12 @@ test('the sentences say what the settings of the runs say', () => {
   assert.equal(setting('exp012', 'sector'), 'Information');
   assert.equal(setting('exp026', 'mode'), 'sandbox');
   assert.equal(setting('exp035', 'timeout'), '1800', 'up to 30 minutes at a time');
-  assert.deepEqual(['exp004', 'exp007', 'exp008'].map((id) => /^\s*.*CONFIDENCE\[/m.test(yamls.get(id)) || /confidence/i.test(yamls.get(id))), [true, true, false]);
+  // The question for a confidence number stood in the settings until exp007 and since exp008 in the instructions that every such run gets.
+  const { experiments } = await json('public/generated/prompt-architecture.json');
+  const asked = (id) => /confidence/i.test(yamls.get(id)) || experiments.some((one) => one.short_id === id && JSON.stringify(one.prompt_architecture).includes('CONFIDENCE'));
+  assert.deepEqual(['exp004', 'exp007', 'exp008', 'exp009', 'exp010', 'exp011'].map(asked), [true, true, true, true, false, true]);
+  const said = Object.keys(lines).filter((id) => /not asked for a confidence number/.test(lines[id].different));
+  assert.deepEqual(said, ['exp010']);
   for (const id of ['exp036', 'exp047', 'exp049', 'exp051', 'exp060', 'exp061']) assert.match(yamls.get(id), /reasoning_effort: "max"/, `${id}: told to think as much as it can`);
   for (const id of ['exp054']) assert.match(yamls.get(id), /gpt-audio-1\.5/);
 });
@@ -338,7 +405,6 @@ test('the four runs whose own record has no date ran when GitHub kept their file
 
 test('one task moves the average of a small test, and the numbers of the chart say how far', () => {
   const { runs, tasks } = file.repeat;
-  const jumpy = widest(file.repeat);
   for (const [at, id] of runs.entries()) {
     const grade = grades.find((one) => one.id === find(id).grade);
     for (const task of tasks) {
@@ -349,8 +415,15 @@ test('one task moves the average of a small test, and the numbers of the chart s
     }
     assert.ok(Math.abs(averages(file.repeat)[at] - find(id).score) < 0.02, id);
   }
+  // The card leaves out the one answer that holds content of the answer key, and the record of the search gives the same average.
+  const marked = new Map(runs.map((id) => [id, answerKeyNote(find(id).grade.split('__')[0])?.tasks ?? []]));
+  const fair = withoutAnswers(file.repeat, (id, task) => marked.get(id).includes(task));
+  const jumpy = widest(fair);
+  const at036 = runs.indexOf('exp036');
+  assert.deepEqual([averages(file.repeat)[at036].toFixed(2), bases(file.repeat)[at036], averages(fair)[at036].toFixed(2), bases(fair)[at036]], ['90.83', 4, '89.73', 3]);
+  assert.match(answerKeyNote(find('exp036').grade.split('__')[0]).text, /89\.73/);
   // The numbers of the card as they were on 30 December 2026. More runs over these tasks change them, and the card with them.
   const known = runs.map((id, at) => [id, at]).filter(([id]) => ['exp036', 'exp043', 'exp044', 'exp045', 'exp046'].includes(id)).map(([, at]) => at);
   const range = (values) => { const some = known.map((at) => values[at]); return [Math.min(...some), Math.max(...some)].map((value) => value.toFixed(1)); };
-  if (runs.length === 6) assert.deepEqual([range(averages(file.repeat)), range(averages(file.repeat, jumpy.id)), [...new Set(bases(file.repeat))]], [['70.8', '92.3'], ['89.7', '91.8'], [4]]);
+  if (runs.length === 6) assert.deepEqual([range(averages(fair)), range(averages(fair, jumpy.id)), bases(fair)], [['70.8', '92.3'], ['89.7', '91.8'], runs.map((id) => (id === 'exp036' ? 3 : 4))]);
 });

@@ -5,7 +5,7 @@ import RepeatedTasks from './RepeatedTasks'
 import RunTable from './RunTable'
 import SectorBars from './SectorBars'
 import WhyChart from './WhyChart'
-import { lostInFullRuns, readErrors, runsOf } from './readErrors'
+import { lostInFullRuns, notHere, readErrors, runsOf } from './readErrors'
 
 /** The tasks that ended without an answer: why, whether another try helped, in which work, and which of them keep failing. */
 export default function ErrorsView({ debug }: { debug: boolean }) {
@@ -33,7 +33,7 @@ export default function ErrorsView({ debug }: { debug: boolean }) {
               <RepeatedTasks errors={errors} runs={runs.all} />
             </>
           )}
-          <RunTable runs={runs.seen} reasons={errors.reasons} />
+          <RunTable runs={runs.seen} reasons={errors.reasons} absent={notHere(errors.withoutReport)} />
         </>
       )}
     </div>

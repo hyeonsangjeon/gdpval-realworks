@@ -24,10 +24,15 @@ const plain = (text) => text.replaceAll('\u00a0', ' ').replaceAll('\u2060', '').
 /** Two places or lengths of a drawing that a reader cannot tell apart. */
 const same = (one, other, words, room = 1.5) => assert.ok(Math.abs(one - other) <= room, `${words}: ${one.toFixed(1)} instead of ${other.toFixed(1)}`)
 
-/** The rows of a drawing with the box and the fill of each of their rectangles, and with their texts. */
+/** The rows of a drawing with the box, the fill and the shape of each of their rectangles, and with their texts. A line around a rectangle belongs to its box. */
 const drawingOf = (rows) => rows.evaluateAll((groups) => groups.map((group) => ({
   data: { ...group.dataset },
-  rects: [...group.querySelectorAll('rect')].map((rect) => { const { left, right, top, bottom, width } = rect.getBoundingClientRect(); return { left, right, top, bottom, width, fill: rect.getAttribute('fill'), strength: rect.getAttribute('fill-opacity') } }),
+  rects: [...group.querySelectorAll('rect')].map((rect) => {
+    const { left, right, top, bottom } = rect.getBoundingClientRect()
+    const look = getComputedStyle(rect)
+    const line = look.stroke === 'none' ? 0 : parseFloat(look.strokeWidth) / 2
+    return { left: left - line, right: right + line, top: top - line, bottom: bottom + line, width: right - left + 2 * line, fill: rect.getAttribute('fill') ?? 'none', strength: rect.getAttribute('fill-opacity') ?? '1', line: line > 0, shape: rect.closest('[data-square]')?.dataset.square, parts: rect.parentNode.matches('[data-square]') ? rect.parentNode.children.length : 1 }
+  }),
   texts: [...group.querySelectorAll('text')].map((text) => { const { left, right, top, bottom } = text.getBoundingClientRect(); return { said: [...text.childNodes].filter((node) => node.nodeName !== 'title').map((node) => node.textContent).join(''), whole: text.querySelector('title')?.textContent, left, right, top, bottom } }),
 })))
 /** What the box says about every mark of a drawing, read with the keys, from the first mark to the last. */
@@ -89,6 +94,8 @@ async function main() {
         assert.equal(failures.length, reports.find(({ short_id }) => short_id === run).summary.error_count, `${run}: the report says another number`)
         assert.equal(Number(data.failed), failures.length, run)
         assert.deepEqual(rects.map(({ fill }) => fill), Array.from({ length: tasks === file.full ? failures.length : tasks }, (_, at) => fillOf(failures[at])), `${run}: the colours of the squares`)
+        // "Something else" and a failure without a reason have a shape of their own, and no other square has one.
+        assert.deepEqual(rects.map(({ shape, parts: drawnParts }) => [shape, drawnParts > 1]), rects.map((_, at) => [failures[at]?.reason ?? 'finished', ['other', 'none'].includes(failures[at]?.reason)]), `${run}: the shapes of the squares`)
         assert.deepEqual(texts.map(({ said }) => plain(said)), [model, run, `${month(date)} ${date.slice(0, 4)}`, `${failures.length} of ${tasks}, ${percent(failures.length, tasks)}`])
         if (index) assert.ok(texts[0].top > rows[index - 1].texts[0].top, `${run} stands under the row before it`)
         inLines(rects, run)
@@ -111,7 +118,7 @@ async function main() {
     lines.forEach(([said, x], at) => same(x, longest[0].left + ((at + 1) * file.full / 10) * pitch - 1, `the line at ${said}`))
     // The key: every colour with its name, how many tasks it stands for, and a bar of that length.
     const inKey = reasonsIn([...full, ...small].flatMap(({ failures }) => failures)).map((reason) => ({ ...reason, tasks: count(all, reason.id) }))
-    const keyOf = (place) => place.locator('[data-key] [data-reason]').evaluateAll((nodes) => nodes.map((node) => ({ id: node.dataset.reason, fill: node.querySelector('rect').getAttribute('fill'), said: node.innerText.replace(/\s+/g, ' ').trim(), bar: node.querySelector('span[style]')?.getBoundingClientRect().width })))
+    const keyOf = (place) => place.locator('[data-key] [data-reason]').evaluateAll((nodes) => nodes.map((node) => ({ id: node.dataset.reason, fill: node.querySelector('rect').getAttribute('fill') ?? 'none', said: node.innerText.replace(/\s+/g, ' ').trim(), bar: node.querySelector('span[style]')?.getBoundingClientRect().width })))
     const key = await keyOf(why)
     assert.deepEqual(key.map(({ id, fill, said }) => [id, fill, said]), inKey.map(({ id, name, tasks }) => [id, fillOf({ reason: id }), `${name} ${tasks}`]))
     const most = Math.max(...inKey.map(({ tasks }) => tasks))
@@ -137,7 +144,7 @@ async function main() {
     await page.mouse.move(0, 0)
     await drawing.focus()
     await page.keyboard.press('ArrowDown')
-    await drawing.getByRole('status').filter({ hasText: `. ${drawn[1].run}: ` }).waitFor({ state: 'attached' })
+    await drawing.getByRole('status').filter({ hasText: `. ${drawn.filter(({ failures }) => failures.length)[1].run}: ` }).waitFor({ state: 'attached' })
 
     // 3. What became of the tasks: a bar is all tasks of the run, each part as long as its share, and the tries are counted over all rounds.
     const again = card(page, 'Did trying again help?')
@@ -153,7 +160,7 @@ async function main() {
         const own = parts(run)
         assert.equal(sum(own.map(({ tasks }) => tasks)), file.full, run.run)
         assert.equal(data.parts, own.map(({ id, tasks }) => `${id} ${tasks}`).join(', '))
-        assert.deepEqual(rects.map(({ fill, strength }) => [fill, strength !== '1']), own.map(({ fill, soft }) => [fill, soft === true]), `${run.run}: the colours of the parts`)
+        assert.deepEqual(rects.map(({ fill, strength, line }) => [fill, strength !== '1', line]), own.map(({ fill, soft }) => [fill, soft === true, soft === true]), `${run.run}: the colours of the parts`)
         same(rects[0].left, left, `${run.run}: the start of the bar`, 0.5)
         same(rects.at(-1).right, right, `${run.run}: the end of the bar`, 0.5)
         // One or two tasks get three pixels, so that they can be seen. The longest part gives them.
@@ -171,11 +178,11 @@ async function main() {
     }
     await checkTries(again, ['220 tasks', 'then finished'])
     assert.deepEqual(await boxesOf(again), full.flatMap((run) => parts(run).map(({ name, tasks }) => `${tasksIn(tasks)}, ${percent(tasks, run.tasks)}. ${name}. ${run.run}, ${run.model}`)))
-    const meanings = await again.locator('ul').first().locator('li').evaluateAll((nodes) => nodes.map((node) => { const rect = node.querySelector('rect'); return [node.textContent, rect.getAttribute('fill'), rect.getAttribute('fill-opacity') !== '1'] }))
+    const meanings = await again.locator('ul').first().locator('li').evaluateAll((nodes) => nodes.map((node) => { const rect = node.querySelector('rect'); return [node.textContent, rect.getAttribute('fill'), (rect.getAttribute('fill-opacity') ?? '1') !== '1'] }))
     const wanted = new Map(full.flatMap(parts).map(({ name, fill, soft }) => [name === 'Finished' ? 'Finished at once' : name, [fill, soft === true]]))
     assert.deepEqual(new Map(meanings.map(([name, ...look]) => [name, look])), wanted)
     const refused = full.filter(({ own }) => own > 0)
-    if (refused.length) assert.ok(plain(await again.innerText()).includes(`In ${listed(refused.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(refused.map(({ own }) => own))} answers still failed it at the end. An answer is there, so this page counts them as finished. Only the last column leaves them out.`))
+    if (refused.length) assert.ok(plain(await again.innerText()).includes(`In ${listed(refused.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(refused.map(({ own }) => own))} answers still failed it at the end. This page counts them as finished, because an answer is there. Only the last column leaves them out: with them it would say ${listed(refused.map(({ own, again: { tasks, finished } }) => `${own + finished} of the ${tasks}`))}.`))
     // Another run tried some of the tasks again, or a run left some of its tasks alone: how many.
     const tries = await page.getByTestId('errors-cross-run-retry').locator('li').allInnerTexts()
     const alone = ({ own, failures, again: count }) => failures.length + own - (count.tasks - count.finished)
@@ -279,7 +286,11 @@ async function main() {
 
     // 7. A line for each run, with the way to its page, where the texts of the AI stand. After the button a keyboard goes on in the first new line.
     const table = card(page, 'Run by run')
-    assert.equal((await table.locator('p').innerText()).includes('A dash: there is no count of tries for this run.'), seen.some((run) => !run.again), 'a dash is explained where there is one, and only there')
+    const absent = table.getByTestId('no-report')
+    const { runs: without, lost: leaving, tasks: left } = file.withoutReport
+    assert.equal(await absent.innerText(), `${without} runs are not on this page, because this site has their scores but no report of them. ${leaving} of them left ${left} tasks without an answer. See the judged runs`)
+    assert.match(await absent.getByRole('link').getAttribute('href'), /\?tab=runs&judged=1$/)
+    assert.equal((await table.locator('p').first().innerText()).includes('A dash: there is no count of tries for this run.'), seen.some((run) => !run.again), 'a dash is explained where there is one, and only there')
     assert.equal(await table.locator('[data-row]').count(), 5)
     await table.getByRole('button', { name: `Show all ${seen.length} runs` }).focus()
     await page.keyboard.press('Enter')
@@ -319,6 +330,11 @@ async function main() {
     const phone = await open({ width: 390 })
     await phone.getByRole('button', { name: /^Show all/ }).click()
     await checkRuns(card(phone, 'Why did tasks not finish?'), ['Full runs, worked with commands', 'Full runs, wrote a Python program', 'Small tests, hollow: finished'])
+    // A finger has no pointer: the note says what it can do, and a tap opens the box.
+    const squares = card(phone, 'Why did tasks not finish?')
+    assert.ok((await squares.innerText()).includes('Point at a square, or tap it, to see the task'))
+    await squares.locator('[data-run="exp035"] rect').first().click()
+    await squares.locator('[data-tip]').filter({ hasText: /^Too many requests/ }).waitFor()
     await checkTries(card(phone, 'Did trying again help?'), ['finished of those tried again'])
     await checkGrid(card(phone, 'Which tasks fail again and again?'), '')
     const ends = await wordsIn(card(phone, 'Which tasks fail again and again?'))
@@ -346,6 +362,14 @@ async function main() {
       const [wide, room] = await card(sized, 'Which tasks fail again and again?').locator('[data-numbers]').evaluate((box) => [box.querySelector('table').offsetWidth, box.clientWidth])
       if (width >= 768) assert.ok(wide <= room, `${at}: the table of the tasks is ${wide} wide in ${room}`)
       assert.equal(await sized.getByRole('link', { name: LINK }).count(), 1, `${at}: the whole name of the link`)
+      // Whether a part of a bar has room for the shape of its reason: parts of one width have one look.
+      const looks = new Map()
+      for (const { shape, width: wide, parts: drawnParts } of (await drawingOf(card(sized, 'In which kinds of work?').locator('[data-sector]'))).flatMap(({ rects }) => rects)) {
+        if (shape !== 'other' && shape !== 'none') continue
+        const key = `${shape}, ${wide.toFixed(1)} wide`
+        assert.equal(drawnParts, looks.get(key) ?? drawnParts, `${at}: a part of a bar (${key}) has two looks`)
+        looks.set(key, drawnParts)
+      }
       const turned = await sized.locator('[data-row] a:visible').evaluateAll((nodes) => nodes.filter((node) => node.offsetHeight > 32).length)
       assert.equal(turned, 0, `${at}: a link in the table of the runs takes more than one line`)
       await sized.context().close()
@@ -364,6 +388,32 @@ async function main() {
     assert.deepEqual(await only.locator('[data-run]').evaluateAll((nodes) => nodes.map((node) => node.dataset.run)), small.map(({ run }) => run))
     assert.doesNotMatch(await only.locator('main').innerText(), /NaN|undefined|Infinity|0 full runs/)
     await only.context().close()
+
+    // 13. A run may write a word that nobody has given a plain name, or no reason at all. The page shows both, each with a shape of its own.
+    // One made-up failure of each kind, whatever the published runs hold: a failure of theirs without a reason gets another one here.
+    const strange = structuredClone(file)
+    const at = (id) => strange.reasons.findIndex((reason) => reason.id === id)
+    strange.words = strange.words.map(([said, reason]) => (reason === at('none') ? ['the content filter', at('filter')] : [said, reason]))
+    strange.words.push(['quota frozen', at('other')], ['no reason recorded', at('none')])
+    const latest = strange.runs.find(({ run, failed }) => full.some((one) => one.run === run) && failed.length > 1)
+    latest.failed[0][1] = strange.words.length - 2
+    latest.failed[1][1] = strange.words.length - 1
+    for (const width of [390, 1440]) {
+      const odd = await open({ written: strange, width })
+      const own = card(odd, 'Why did tasks not finish?')
+      const [{ rects }] = await drawingOf(own.locator(`[data-run="${latest.run}"]`))
+      assert.deepEqual(rects.slice(-2).map(({ shape, parts: drawnParts }) => [shape, drawnParts]), [['other', 2], ['none', 2]], `${width}: ${JSON.stringify(rects.map(({ shape }) => shape))}`)
+      assert.ok(rects.every(({ width: wide }) => Math.abs(wide - rects[0].width) < 0.6), `${width}: all squares are equally large`)
+      assert.ok((await keyOf(own)).some(({ said }) => said === 'No reason recorded 1'))
+      const boxes = await boxesOf(own)
+      assert.equal(boxes.filter((said) => said.startsWith('Something else.') && said.endsWith(`${latest.run}: quota frozen`)).length, 1)
+      assert.equal(boxes.filter((said) => said.startsWith('No reason recorded.') && said.endsWith(`${latest.run}: no reason recorded`)).length, 1)
+      const bars = await drawingOf(card(odd, 'In which kinds of work?').locator('[data-sector]'))
+      assert.equal(bars.flatMap(({ rects: some }) => some).filter(({ shape, width: wide }) => shape === 'none' && wide >= 1.4).length, 1, `${width}: a part of a bar for it`)
+      const found = await odd.evaluate(lookAtPage)
+      assert.deepEqual([found.sideways <= 0, found.over, found.faint], [true, [], []], `${width}: with a new word`)
+      await odd.context().close()
+    }
 
     assert.deepEqual(errors, [])
     console.log(`errors page: ${seen.length} runs, ${sum(seen.map(({ failures }) => failures.length))} squares, every bar, box and cell, and 7 sizes checked`)
