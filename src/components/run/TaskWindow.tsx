@@ -6,6 +6,7 @@ import type { TaskRow } from './RunTasks'
 import { HF_BASE } from '../../hooks/useReports'
 import { deliverableBase, partFor, roleLabel } from '../../lib/composedReport'
 import { CONTENT_FILTERED_NOTE, NO_REASON_RECORDED, RATE_LIMITED, RATE_LIMIT_KIND_LABELS, REASON_IS_VERBATIM_NOTE, isBenchmarkOutcome, readFailureCategory, readRateLimitKind } from '../../lib/failureReason'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 import type { CostReceipt } from '../../types/cost'
 import type { ReportMeta, TaskResult } from '../../types/report'
 
@@ -50,6 +51,8 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
           <Fact name="Files">{row.files}</Fact>
           <Fact name="Time">{row.ms === null ? '–' : inTime(row.ms)}</Fact>
         </dl>
+
+        {answerKeyNote(meta.experiment_id)?.tasks.includes(row.id) && <p data-testid="holds-answer-key" className="rounded-md border border-dash-border border-l-[3px] border-l-dash-warn px-4 py-3">This answer holds content of the answer key. Do not compare its score with any other run's. The note at the top of the page says more.</p>}
 
         {row.outcome === 'lost' && <Failure task={task} name={row.reason?.name ?? null} recorded={row.reason?.recorded ?? null} />}
 

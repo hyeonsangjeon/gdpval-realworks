@@ -461,12 +461,12 @@ export function bookedAmounts(meta: ComposedMetaLike | null | undefined): { amou
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** The recorded name of a price list in plain words. One that is new keeps its recorded name. The observed prices are booked with 5 percent on top. */
+/** The recorded name of a price list in plain words. One that is new keeps its recorded name. The lists with a date are booked with 5 percent on top. */
 export function priceListName(basis: string): string {
   if (basis === 'list_long_context') return "Azure's list prices for long requests"
   const [, kind, year, month, day] = /(?:^|_)(list|observed)_(\d{4})(\d\d)(\d\d)$/.exec(basis) ?? []
   const name = MONTHS[Number(month) - 1]
   if (!name) return basis
   const on = `${Number(day)} ${name} ${year}`
-  return kind === 'list' ? `Azure's list prices of ${on}` : `prices just above what Azure charged us (read on ${on})`
+  return `${kind === 'list' ? `Azure's list prices of ${on}` : `the prices that Azure charged us (read on ${on})`} plus 5%`
 }

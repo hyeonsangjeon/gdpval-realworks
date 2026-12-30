@@ -21,8 +21,9 @@ entries land under a fresh dated heading the day they merge to `main`.
     scores and time against score have a chart each, where there is data. The two charts that never had data are gone.
   - All tasks stand in one list by job and kind of work, with the judge's score as a bar. It can be sorted, narrowed
     down and searched, and a number under a reason leads to its tasks. A task opens in a window with its files, the
-    recorded reason, its cost and both scores, and has an address (`?task=…`). Notes, the parts of a run, the settings,
-    the instructions and the texts that an AI wrote are folded below. A link that ends in `#ai-text` opens those texts.
+    recorded reason, its cost and both scores, and has an address (`?task=…`). If its answer holds content of the answer
+    key, the window says so beside the score. Notes, the parts of a run, the settings, the instructions and the texts
+    that an AI wrote are folded below. A link that ends in `#ai-text` opens those texts.
   - exp025, exp026, exp026c and exp027 did not count an answer as a success when it failed the model's own check. The
     list, its filter and the window of a task now say which answers these are.
   - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
@@ -31,9 +32,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   - On a phone the pages stand in a bar at the bottom of the screen. The way back leads to the place in the list that a
     reader left. An address that leads nowhere has a page that says so, and a run that was only judged leads to its
     scores.
-  - The first page needs 276 kB instead of 457, the page of exp059 563 kB instead of 1,296. Each run has a small file of
-    its own (`scripts/aggregate-run-files.mjs`), the code of a page comes when the page is opened, and only the Notes
-    ask Google for their Korean fonts. A file that did not change since the last visit is not sent again.
+  - The first page needs about 280 kB instead of 460, the page of exp059 about 570 kB instead of 1,300. Each run has a
+    small file of its own (`scripts/aggregate-run-files.mjs`), the code of a page comes when the page is opened, and only
+    the Notes ask Google for their Korean fonts. A file that did not change since the last visit is not sent again.
   - No text of the Notes is smaller than 12 pixels. No word of them changed.
   - Three new tests hold this: `scripts/__tests__/reading-a-run.test.mjs` for the rules and the facts,
     `scripts/__tests__/run-page.browser.mjs` for the page of a run, and `scripts/__tests__/every-page.browser.mjs` for
