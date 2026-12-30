@@ -98,6 +98,8 @@ src/
 │   ├── run/                       # The page of a run: figures, charts, the list of tasks, the window of a task, records. readRun.ts holds the rules
 │   ├── PageFrame.tsx              # The frame of every page: header, bar at the bottom of a phone, the way back
 │   ├── NotFound.tsx               # An address that leads nowhere
+│   ├── common/
+│   │   └── RunLinks.tsx           # A sentence in which the id of every run leads to the page of that run
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
 │   │   └── GradingAnalysisView.tsx# Grading results
