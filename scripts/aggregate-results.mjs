@@ -242,7 +242,7 @@ export function buildResults({ grades, jobs, dates, causes, programs = {}, solvi
       sectors: sectors.map((_, sector) => { const some = shared.filter((task) => task.sector === sector); return { sector, tasks: some.length, averages: averages(some) } }),
     },
     pair: { runs: [one, other], ...gap(tasks, one, other, new Set([...marked[one], ...marked[other]])), marked: [...marked[one], ...marked[other]], neverSearched: [NEVER_SEARCHED] },
-    // The models that the judge has read only on a part of the tasks so far.
+    // The models that were judged, but in no run over all tasks yet.
     waiting: [...new Set(judged)].filter((model) => model && !runs.some((grade) => grade.inference_model === model)).sort(),
     causes: CAUSES.map(({ said }) => said),
     // One line for each task: id, sector, job, then for each run a score, a state, and the place of the cause in the list above.

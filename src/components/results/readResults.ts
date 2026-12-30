@@ -23,7 +23,7 @@ export interface ResultsFile {
   runs: Run[]
   shared: { tasks: number; averages: number[]; sectors: { sector: number; tasks: number; averages: (number | null)[] }[] }
   pair: Side & { runs: [number, number]; higher: number; lower: number; without: Side; spread: { from: number; to: number; tasks: number }[]; marked: string[]; neverSearched: string[] }
-  /** The models that the judge has read only on a part of the tasks so far. */
+  /** The models that were judged, but in no run over all tasks yet. */
   waiting: string[]
   causes: string[]
   tasks: [string, number, string, (number | null)[], string, string][]

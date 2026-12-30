@@ -119,11 +119,13 @@ test('the reasons, the second tries and the sectors are those of the records', (
   for (const [job, sector] of [['Registered Nurses', 'Health care'], ['Recreation Workers', 'Government']]) assert.deepEqual([...new Set(results.tasks.filter((task) => task.job === job).map((task) => task.sector))], [sector], job);
 });
 
-test('a model that was judged only on a part of the tasks is named, and not among those that did them all', async () => {
+test('a model without a judged run over all tasks is named, and not among those that have one', async () => {
   const listed = JSON.parse(await text('public/generated/runs.json')).runs.filter(({ grade }) => grade);
   const full = new Set(results.runs.map(({ model }) => model));
   assert.deepEqual(results.waiting, [...new Set(listed.map(({ model }) => model))].filter((model) => !full.has(model)).sort());
   assert.ok(results.runs.every(({ judged, zero, none }) => judged + zero + none === 220));
+  // The page speaks of its smaller runs. A full one belongs into OFFICIAL_GRADE_IDS, and then the model leaves the sentence.
+  for (const { run, model, tasks } of listed) if (results.waiting.includes(model)) assert.ok(tasks < 220, `${run} has all tasks`);
   // The words come from the grades: a model whose full run is judged leaves the sentence by itself.
   const sources = await readSources();
   assert.deepEqual(buildResults({ ...sources, judged: ['gpt-5.4', 'new-model', 'new-model', null] }).waiting, ['new-model']);

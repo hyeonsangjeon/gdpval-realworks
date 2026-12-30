@@ -127,11 +127,14 @@ async function main() {
     if (file.runs.some(({ model, judge }) => model === judge)) assert.match(words, /marked its own work too/)
     // Two runs without a crossed answer have no word on crosses.
     assert.equal(/so do not compare (them|it)/.test(words), file.pair.marked.length > 0)
-    // A model that has not done all tasks is named, with the way to its runs.
+    // A model without a judged run over all tasks is named, with the way to its runs. Together they may cover all tasks, so the page does not say that only some were judged.
     const waiting = page.getByTestId('waiting')
     assert.equal(await waiting.count(), file.waiting.length ? 1 : 0)
     for (const model of file.waiting) assert.ok((await waiting.innerText()).includes(model), model)
-    if (file.waiting.length === 1) assert.ok((await waiting.getByRole('link').getAttribute('href')).endsWith(`/?tab=runs&model=${file.waiting[0]}`))
+    if (file.waiting.length === 1) {
+      assert.equal((await waiting.innerText()).trim(), `${file.waiting[0]} has no judged run over all tasks yet. Its smaller runs are in the list of runs.`)
+      assert.ok((await waiting.getByRole('link').getAttribute('href')).endsWith(`/?tab=runs&model=${file.waiting[0]}`))
+    }
     // One word for the kind of work and one for the score on the whole page.
     assert.doesNotMatch(words, /\bsectors?\b/i)
     // The first card leads to the last one, and the way back leads up again.
