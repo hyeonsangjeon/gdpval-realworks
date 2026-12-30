@@ -356,12 +356,8 @@ test('exp042 is one leaderboard row served from this build', async () => {
   for (const other of others) assert.equal('composed' in other, composed.has(other.short_id), other.short_id);
 });
 
-test('where one run\'s date, duration and retries would go, a composed row says what they are', async () => {
+test('where one run\'s date and duration would go, a composed row says what they are', async () => {
   const lib = await loadTs('src/lib/composedReport.ts');
-  const { index } = await indexEntry();
-  const [row] = index.cross_experiment.experiments.filter((e) => e.short_id === 'exp042');
-  const note = lib.crossRunRetryNote(row.composed);
-  for (const piece of ['exp041', '10 first-attempt failures', '10/10', '15 → 5']) assert.ok(note.includes(piece), `${piece} not in: ${note}`);
   const labels = lib.composedRunLabels(committedPayload.meta);
   assert.deepEqual([labels.date, labels.duration], ['2026-11-10 – 2026-11-27', 'Σ 4 runs 2100m 36s']);
   assert.equal(lib.composedRunLabels({ experiment_id: 'exp027_x', date: '2026-01-01', duration: '1m' }), null);

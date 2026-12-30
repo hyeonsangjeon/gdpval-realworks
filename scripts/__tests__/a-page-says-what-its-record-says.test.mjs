@@ -28,7 +28,7 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-const { readRetries, readRetryRounds } = await load('src/components/dashboard/retryReading.ts');
+const { readRetryRounds } = await load('src/components/dashboard/retryReading.ts');
 const { scoreRange, MIN_TASKS_FOR_RANGE } = await load('src/lib/scoreRange.ts');
 const { countsBeyondRun, readFileGenerationRate } = await load('src/components/dashboard/fileGenerationReading.ts');
 const cost = await load('src/lib/cost.ts');
@@ -37,33 +37,6 @@ const { reports } = await generated('reports-index.json');
 const grades = await generated('grades-index.json');
 
 // ── Retries ───────────────────────────────────────────────────────────────
-
-test('retried tasks are counted over every round', () => {
-  assert.deepEqual(
-    readRetries({
-      1: { attempted: 52, recovered: 52, still_failed: 0 },
-      2: { attempted: 20, recovered: 0, still_failed: 20 },
-    }),
-    { retried: 72, recovered: 52, stillFailed: 20, recoveredPct: (52 / 72) * 100 },
-  );
-  assert.equal(readRetries(undefined), null, 'no round is not "0 got back"');
-  assert.equal(readRetries({}), null);
-});
-
-test('the retries of a published run add up to the number its summary gives', () => {
-  let runs = 0;
-  let lostSome = 0;
-  for (const report of reports) {
-    const reading = readRetries(report.recovery_stats?.resume_rounds?.per_round);
-    if (!reading) continue;
-    runs += 1;
-    assert.equal(reading.retried, report.summary.retried_count, report.short_id);
-    assert.equal(reading.recovered + reading.stillFailed, reading.retried, report.short_id);
-    if (reading.stillFailed > 0) lostSome += 1;
-  }
-  assert.ok(runs >= 20, `only ${runs} runs with retries were read`);
-  assert.ok(lostSome > 0, 'no published run lost a retried task, so this proves nothing');
-});
 
 test('an earlier round also ran the tasks that went on to a later one', () => {
   // exp003: 37 tasks failed at first. Round 1 got 23 back, round 2 got 5 more.
@@ -75,14 +48,21 @@ test('an earlier round also ran the tasks that went on to a later one', () => {
     { round: '2', attempted: 14, recovered: 5, stillFailed: 9 },
   ]);
   assert.deepEqual(readRetryRounds(undefined), []);
+  let runs = 0;
+  let lostSome = 0;
   for (const report of reports) {
     const perRound = report.recovery_stats?.resume_rounds?.per_round;
     const rounds = readRetryRounds(perRound);
     if (!rounds.length) continue;
+    runs += 1;
+    if (rounds.at(-1).stillFailed > 0) lostSome += 1;
     assert.equal(rounds[0].attempted, report.summary.retried_count, report.short_id);
     rounds.slice(1).forEach((round, i) => assert.equal(rounds[i].stillFailed, round.attempted, report.short_id));
-    assert.equal(rounds.at(-1).stillFailed, readRetries(perRound).stillFailed, report.short_id);
+    const gotBack = Object.values(perRound).reduce((sum, { recovered }) => sum + recovered, 0);
+    assert.equal(rounds.at(-1).stillFailed, report.summary.retried_count - gotBack, report.short_id);
   }
+  assert.ok(runs >= 20, `only ${runs} runs with retries were read`);
+  assert.ok(lostSome > 0, 'no published run lost a retried task, so this proves nothing');
 });
 
 // ── The range beside an average ───────────────────────────────────────────

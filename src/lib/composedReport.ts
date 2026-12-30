@@ -182,35 +182,6 @@ export function composedRunLabels(
   }
 }
 
-/** The slice of a report row's `composed` block that the note below reads. */
-export interface ComposedRowLike {
-  parts: number
-  first_date: string | null
-  last_date: string | null
-  retry_parts: string[]
-  retry_rows: number | null
-  retry_recovered: number | null
-  first_attempt_error_count: number | null
-  error_count: number | null
-}
-
-/**
- * Why a composed row's Retried reads 0 while another run retried its failures.
- * `retried_count` counts retries inside one run; a composed entry's retries
- * were a separate run, so the count is said beside it rather than added to it.
- * Null when the row records no cross-run retry.
- */
-export function crossRunRetryNote(row: ComposedRowLike): string | null {
-  if (!row.retry_rows) return null
-  const by = row.retry_parts.map(shortPartId).join('·')
-  const recovered = row.retry_recovered == null ? '' : `, ${row.retry_recovered}/${row.retry_rows} recovered`
-  const errors = row.first_attempt_error_count != null && row.error_count != null
-    ? ` · first-attempt errors ${row.first_attempt_error_count} → ${row.error_count}`
-    : ''
-  const failures = `${row.retry_rows} first-attempt failure${row.retry_rows === 1 ? '' : 's'}`
-  return `Retried counts only retries inside one run. A separate run${by ? ` (${by})` : ''} re-solved ${failures}${recovered}${errors}.`
-}
-
 /** What the readout's code for a superseded attempt's cause means (scripts/sol_stage_readout.py). */
 const CAUSE_MEANINGS: Record<string, string> = {
   infrastructure: 'the run recorded a fault of the service, the connection or the machine',

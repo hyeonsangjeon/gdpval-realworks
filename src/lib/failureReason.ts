@@ -12,18 +12,10 @@ import type { TaskResult } from '../types/report'
  *    the deployment both leave a task unfinished, and only the first is a
  *    benchmark result."
  *
- * Nothing on the dashboard read it. The one panel that claimed to show a
- * failure is gated on `task.error`, a free-text string, and the merge that
- * would populate it reads `error_tasks[].error` — a key exp034's eight failed
- * tasks do not have. They carry `error_code: "task_execution_error"` and
- * `error_type: "TaskExecutionError"`, which name the exception class and not
- * the cause. So the gate is false, the panel does not render, and a failed task
- * shows a red cross, zero files, and no reason at all.
- *
- * exp034's eight are five `rate_limited` and three `content_filtered`. Those
- * are opposite findings — one says the deployment refused a turn for rate, the
- * other says the model was asked a real question and what it produced was
- * refused — and the page painted them identically.
+ * exp034's eight failed tasks show why the page has to say it: five are
+ * `rate_limited` and three `content_filtered`. One word says the deployment
+ * refused a turn for rate, the other that the model was asked a real question
+ * and what it produced was refused.
  *
  * The first of those is a refusal, not a turn that went nowhere. exp034's five
  * `rate_limited` tasks hold 20 ledger rows, 19 of them settled against
@@ -61,9 +53,9 @@ import type { TaskResult } from '../types/report'
  */
 export const CONTENT_FILTERED = 'content_filtered'
 
-/** Shown beside a `content_filtered` task, so it is not read as a run defect. */
+/** Shown beside a `content_filtered` task: what happened, and not whose fault it was. */
 export const CONTENT_FILTERED_NOTE =
-  "The provider blocked the model's answer because of its content. This is a benchmark result, not a defect in the run environment."
+  "The provider blocked the model's answer because of its content, so the task counts as not finished."
 
 /**
  * Shown when a failed task carries no category.
@@ -154,44 +146,4 @@ export function readRateLimitKind(task: TaskResult): RateLimitKind | null {
   return (RATE_LIMIT_KINDS as readonly string[]).includes(kind)
     ? (kind as RateLimitKind)
     : null
-}
-
-export interface FailureBreakdown {
-  /** Tasks whose status is `error`. */
-  failed: number
-  /** Recorded categories, most frequent first, then alphabetically. */
-  byCategory: { category: string; count: number }[]
-  /** Failed tasks that recorded no category at all. */
-  uncategorised: number
-}
-
-/**
- * What this run's failures were, counted by the word the run used.
- *
- * `null` when there are no task results to count — an absent array is a report
- * whose per-task detail was never loaded, and answering "0 failures" to that
- * would turn a missing record into a clean run. A loaded array with no failures
- * returns a breakdown of zero, which is a measurement.
- */
-export function summariseFailures(
-  tasks: TaskResult[] | undefined | null,
-): FailureBreakdown | null {
-  if (!Array.isArray(tasks) || tasks.length === 0) return null
-
-  const counts = new Map<string, number>()
-  let failed = 0
-  let uncategorised = 0
-  for (const task of tasks) {
-    if (task?.status !== 'error') continue
-    failed += 1
-    const category = readFailureCategory(task)
-    if (category === null) uncategorised += 1
-    else counts.set(category, (counts.get(category) ?? 0) + 1)
-  }
-
-  const byCategory = [...counts.entries()]
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category, 'en'))
-
-  return { failed, byCategory, uncategorised }
 }
