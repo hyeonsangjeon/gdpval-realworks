@@ -18,32 +18,10 @@
 # ------------------
 #
 # Both stand in sol_batch_controls.RUNS and sol_batch_grading.APPROVALS and not
-# here. While the first holds no approval for this run, step 2 refuses to solve
-# before its first request ("sol_batch_run_not_approved"). While either of them
-# holds none, the judging refuses. Both get it in one change, when the list and
-# the ceiling are final.
-#
-# Do not send the run before that. It would cost no model request, but step 2
-# comes late: step 0 would already have made the public data set
-# HyeonSang/exp064_a62_retry on Hugging Face, and the job would have signed in
-# to Azure.
-#
-# To add a task while the list is open
-# ------------------------------------
-#
-# 1. Its id goes into task_ids below: the tasks of exp060 first, then exp061's,
-#    then exp062's, each in its run's own order.
-# 2. task_count and ordered_task_ids_sha256 change in this run's entry of
-#    sol_batch_controls.RUNS.
-# 3. An entry with its line in the job log goes into amendment 3, section 1, and
-#    the right-hand column of the table in section 3 changes with it.
-#
-# The proof that it was lost has to be in the repository: its entry in
-# docs/astra-lost-tasks.json or, if the run recorded the cause itself, the
-# record of that part. A task that never started joins only if the owner says
-# so, and its entry in the note gives the day of that decision.
-# tests/test_a62_retry_registration.py compares all of these places. If one is
-# behind, it fails and says what has to stand there.
+# here: USD 600 for solving and judging together, which is what exp061 and
+# exp062 left of the USD 1,500 (amendment 3, section 3). The list below is final
+# too. tests/test_a62_retry_registration.py holds it together with the proof that
+# each task was lost, the two registries and the note.
 #
 # How it is sent
 # --------------

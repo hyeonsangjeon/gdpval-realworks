@@ -1,9 +1,6 @@
 # gpt-6.2-astra pre-registration, amendment 3: the tasks of the one retry round
 
-[OPEN: this is a draft of 29 December 2026. The list and the ceiling are not final, our code holds no approval for this
-run, and nothing has been sent. Take this line out when that has changed.]
-
-Dated [OPEN: the day on which the list and the ceiling are final].
+Dated 30 December 2026, before the first request of this round.
 
 **In short.** We give the AI model gpt-6.2-astra the 220 office tasks of GDPval, OpenAI's public set, in three runs:
 exp060, exp061 and exp062. Another AI model, the judge, scores the files that it hands in by a checklist. A few tasks
@@ -50,8 +47,9 @@ log. The words after the cross say how the attempt ended.
 All 220 tasks started, so none joins this list for the reason that it never did.
 
 **Not solved again:** 4c18ebae of exp060 and 22c0809b of exp061. Azure's content filter stopped both answers, and by our
-rules that is the model's loss. The same holds for e4f664ea and 1bff4551 of exp062. [OPEN: the answers of exp061 and
-exp062 that our grader gave no score, or that there are none. They are not solved again either.]
+rules that is the model's loss. The same holds for e4f664ea and 1bff4551 of exp062. One answer has no score although
+the model handed in its files: 7de33b48 of exp062. Our grader found none of the file types that it looks for there, and
+gave the judge nothing. That is our loss, but one of the judging and not of the solving. It is not solved again either.
 
 **Where the lines are kept.** The line of 68d8d901 is in [the list of lost tasks](astra-lost-tasks.json). exp060's own
 record gives the cause for be830ca0 and 4c18ebae, and their lines are in section 5 of [the notes on that
@@ -80,11 +78,10 @@ exp062's](../batch-runner/docs/run_records/astra62_rest175_search_20261229/stop_
 
 ## 3. What it may cost
 
-**The ceiling is USD [OPEN: the ceiling], for solving and judging together.** It is what exp061 and exp062 leave of USD
+**The ceiling is USD 600, for solving and judging together.** It is what exp061 and exp062 leave of USD
 1,500, down to the next 5. The owner of this project approved the 1,500 on 27 December 2026 at 15:12 UTC, for both
-solves, both judgings and this round (section 9 of amendment 2). All sums here are booked dollars. exp061 booked [OPEN:
-solve, short text and judging of exp061] and exp062 [OPEN: solve, short text and judging of exp062]. That leaves [OPEN:
-1,500 less these two].
+solves, both judgings and this round (section 9 of amendment 2). All sums here are booked dollars, each for solving,
+judging and the short text about the run. exp061 booked 484.82 and exp062 414.40. That leaves 600.77.
 
 **The round needs at least the sum in this table.** It follows from the number of tasks and the items of their
 checklists. If less than that is left, the owner is asked before the round is sent.
@@ -152,7 +149,8 @@ decided. That section leaves it to this note to say when the retry round stops. 
   which tasks exp061 had lost, and what each of its attempts had used and booked. exp061 was being judged and exp062 was
   being solved. No score of either was public.
 - **The list follows from the job logs alone.** No score has a part in it.
-- [OPEN: what was known on the day on which the list and the ceiling were fixed: the scores of exp061 and exp062, and
-  that no task of the list had a new answer.]
+- **The ceiling was fixed on 30 December 2026.** exp061 and exp062 were judged by then, and their scores were public: 86
+  of 88 tasks with an average of 83.87, and 83 of 87 with 86.51. No task of the list had a new answer. The list had been
+  the same since 29 December, and the ceiling follows from the sums above.
 - **What the round can change.** Each task can raise the average over all 220 by less than half a point. None can lower
   it, because a lost task counts 0 there. The average over the tasks with a score can move either way.

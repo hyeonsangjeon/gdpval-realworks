@@ -1,4 +1,4 @@
-"""The one retry round of gpt-6.2-astra's 220: exp064_a62_retry, a draft since 29 December 2026.
+"""The one retry round of gpt-6.2-astra's 220: exp064_a62_retry, final since 30 December 2026.
 
 It solves every task once more that exp060, exp061 or exp062 lost through Azure or our own setup
 (docs/astra62-preregistration-amendment-2.md, section 4). docs/astra62-preregistration-amendment-3.md names them.
@@ -7,7 +7,7 @@ All three runs are solved, so the list is whole. Each task of it stands in four 
 together: the proof that it was lost (its entry in docs/astra-lost-tasks.json, or the record of the part), the run file,
 the entry in sol_batch_controls.RUNS, and the note. If one is behind, the test says what has to stand there.
 
-``DRAFT`` is read from the two registries. While neither holds an approval:
+``DRAFT`` is read from the two registries. It was true until 30 December. While neither holds an approval:
 
 * no money stands anywhere, and the solve and the judging are refused before anything;
 * the note has places marked [OPEN: ...]. The test that wants none of them is expected to fail, and fails for good if

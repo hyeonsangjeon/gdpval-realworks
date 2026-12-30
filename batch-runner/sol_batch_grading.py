@@ -740,17 +740,20 @@ EXP062_A62_REST87 = Approval(
 )
 #: The one retry round of gpt-6.2-astra's 220
 #: (docs/astra62-preregistration-amendment-3.md), twin of
-#: sol_batch_controls.RUNS["exp064_a62_retry"], which says why neither side holds an
-#: approval or a ceiling yet. Bases and judge as exp062.
+#: sol_batch_controls.RUNS["exp064_a62_retry"], which says where the ceiling comes
+#: from. Bases and judge as exp062.
 EXP064_A62_RETRY = Approval(
     experiment_id="exp064_a62_retry",
     config_name="exp064_v2_sol_max",
-    ceiling_usd=None,
+    ceiling_usd=Decimal("600"),
     solve_seed=SOLVE_SEED_SOL_BATCH,
     exclusive_experiment=True,
     inference_revision=None,
     task_ids_sha256=None,
-    approved=None,
+    # Single quotes: the owner's words go in with double ones.
+    approved=('2026-12-27 owner ("보내", 15:12 UTC): the other 175 of the 220 tasks on gpt-6.2-astra with one retry'
+              ' round, USD 1,500 for all of it; solve the three lost tasks once more and grade them, USD 600 for the'
+              ' solve and its grade together'),
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
 )

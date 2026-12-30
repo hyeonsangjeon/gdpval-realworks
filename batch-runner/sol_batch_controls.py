@@ -1219,21 +1219,22 @@ RUNS: Mapping[str, SolRun] = MappingProxyType({run.experiment_id: run for run in
     # exp061 or exp062 lost through Azure or our own setup, once more with
     # exp062's setup and judge, in the order of those runs. No second round.
     #
-    # Registered, NOT approved: exp062 is still being judged, so the ceiling
-    # is not known. It is what exp061 and exp062 leave of the USD 1,500, down
-    # to the next 5 (amendment 3, section 3). install() refuses the solve while
-    # this entry holds no approval. It does not look at sol_batch_grading. The
-    # grade preflight refuses while either side holds none. An approval needs
-    # every money field. The change that makes the list and the ceiling final
-    # sets them on both sides, and test_sol_batch_runs.py holds the two alike. A
-    # task that joins changes task_count and ordered_task_ids_sha256, and
-    # test_a62_retry_registration.py says to what.
+    # The ceiling is what exp061 and exp062 left of the USD 1,500 (484.82 and
+    # 414.40 booked), down to the next 5 (amendment 3, section 3). The judging
+    # keeps 15 of it. Both sides hold the approval, and test_sol_batch_runs.py
+    # holds the two alike.
     SolRun(
         experiment_id="exp064_a62_retry",
         grading_config_name="exp064_v2_sol_max",
         task_count=3,
         ordered_task_ids_sha256="956457a933a0ebf50c93772938c387ba15024ee66698c2c99acd3fc6de5833cf",
-        approval=None,
+        # Single quotes: the owner's words go in with double ones.
+        approval=('owner 2026-12-27 ("보내", 15:12 UTC: the other 175 of the 220 tasks on gpt-6.2-astra with one'
+                  ' retry round, USD 1,500 for all of it; this is the retry round, USD 600 = 585 solve + 15 grading)'),
+        ceiling_usd=Decimal("600"),
+        grading_reserve_usd=Decimal("15"),
+        attempt_reserve_usd=Decimal("48"),
+        narrative_allowance_usd=Decimal("2.00"),
         booking_basis=BASIS_ASTRA62_LIST_20261222,
         model=ASTRA62_MODEL,
     ),
