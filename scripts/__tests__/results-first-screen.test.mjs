@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { REASONS, SECTORS, buildResults, causeInOutcomes, gap, range95, readSources, scoreOf, stateOf, thinkingIn } from '../aggregate-results.mjs';
+import { REASONS, SECTORS, buildResults, causeInOutcomes, causeOfProgram, gap, range95, readSources, scoreOf, stateOf, thinkingIn } from '../aggregate-results.mjs';
 import { OFFICIAL_GRADE_IDS } from '../../src/lib/officialExperimentScope.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -20,11 +20,15 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { better, inWords, listed, monthOf, points, readResults, shade, span, swarm, way } = await load('src/components/results/readResults.ts');
+const { better, inWords, listed, monthOf, points, readResults, shade, span, swarm, unreadInPair, way } = await load('src/components/results/readResults.ts');
 
+const { chanceGaps } = await load('src/components/grade/readGrade.ts');
 const file = JSON.parse(await text('public/generated/results.json'));
 const results = readResults(file);
 const run = (name) => results.runs.find((one) => one.run === name);
+/** The runs that the records named here are about. The next full run joins the page without a change to this file. */
+const FOUR = ['exp003', 'exp035', 'exp042', 'exp059'];
+const placeOf = (name) => results.runs.findIndex((one) => one.run === name);
 const near = (value, stated, by, what) => assert.ok(Math.abs(value - stated) <= by + 1e-9, `${what}: ${value}, the record says ${stated}`);
 
 test('the page shows every official grade once, in order of the dates', () => {
@@ -43,7 +47,7 @@ test('both averages are the ones that the run records state', async () => {
 
 test('the gap between gpt-5.6-sol and gpt-6-astra is the one in the readout', async () => {
   // Worked out here for these two runs, whichever two are the newest on the page.
-  const index = ['exp042', 'exp059'].map((name) => results.runs.findIndex((one) => one.run === name));
+  const index = ['exp042', 'exp059'].map(placeOf);
   const found = gap(results.tasks, ...index, new Set(run('exp042').marked));
   assert.deepEqual([found.tasks, found.mean, found.higher, found.lower], [202, -2.04, 87, 103]);
   assert.deepEqual([found.without.tasks, found.without.mean], [198, -1.31]);
@@ -78,36 +82,70 @@ test('every task of every run is counted once, and every one without a score has
   }
 });
 
-test('what the page says below the reasons holds: the last three count as 0, and one of them is the mistake of our grader', () => {
-  const last = results.reasons.slice(-3).map(({ id }) => id);
-  assert.deepEqual(last, ['run', 'type', 'format']);
+test('what the page says below the reasons holds: the ones that count as 0 stand last, and one of them is the mistake of our grader', () => {
+  const last = results.reasons.filter(({ zero }) => zero).map(({ id }) => id);
+  assert.deepEqual(last, ['program', 'unreadable', 'type', 'format']);
+  assert.deepEqual(results.reasons.slice(-last.length).map(({ id }) => id), last);
   const tasksOf = (one, id) => one.reasons.find((reason) => reason.id === id)?.tasks ?? 0;
   for (const one of results.runs) assert.equal(one.zero, last.reduce((sum, id) => sum + tasksOf(one, id), 0), one.run);
   // Of the 16 answers that our grader set aside for their type, only six of the oldest model lacked the type that the task asks for.
-  assert.deepEqual(results.runs.map((one) => [tasksOf(one, 'type'), tasksOf(one, 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0]]);
+  assert.deepEqual(FOUR.map((name) => [tasksOf(run(name), 'type'), tasksOf(run(name), 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0]]);
 });
 
 test('the reasons, the second tries and the sectors are those of the records', () => {
   const reasons = (name) => Object.fromEntries(run(name).reasons.map(({ id, tasks }) => [id, tasks]));
-  assert.deepEqual(reasons('exp003'), { run: 9, type: 8, format: 6 });
+  assert.deepEqual(reasons('exp003'), { program: 7, unreadable: 2, type: 8, format: 6 });
   // exp035_grading_coverage_220.md: 41 + 14 + 9 + 6 without a file, and 8 that the grader could not choose.
-  assert.deepEqual(reasons('exp035'), { service: 57, filter: 9, limit: 3, grader: 8, model: 1 });
+  assert.deepEqual(reasons('exp035'), { service: 57, filter: 9, limit: 3, grader: 8, other: 1 });
   assert.deepEqual(run('exp035').reasons[0].what[0], { name: 'too many requests', tasks: 41 });
   // The readouts of 28 November and 24 December, after the second tries.
   assert.deepEqual(reasons('exp042'), { filter: 5, grader: 2, type: 1 });
-  assert.deepEqual(reasons('exp059'), { filter: 2, limit: 5, grader: 7, model: 1, type: 1 });
-  assert.deepEqual(['exp003', 'exp035', 'exp042', 'exp059'].map((name) => run(name).again), [37, 93, 10, 12]);
+  assert.deepEqual(reasons('exp059'), { filter: 2, limit: 5, grader: 7, other: 1, type: 1 });
+  assert.deepEqual(FOUR.map((name) => run(name).again), [37, 93, 10, 12]);
   assert.equal(results.pair.neverSearched.length, 1);
   for (const [job, sector] of [['Registered Nurses', 'Health care'], ['Recreation Workers', 'Government']]) assert.deepEqual([...new Set(results.tasks.filter((task) => task.job === job).map((task) => task.sector))], [sector], job);
 });
 
-test('models stand side by side only on tasks that the judge read for all of them', () => {
+test('a model that was judged only on a part of the tasks is named, and not among those that did them all', async () => {
+  const listed = JSON.parse(await text('public/generated/runs.json')).runs.filter(({ grade }) => grade);
+  const full = new Set(results.runs.map(({ model }) => model));
+  assert.deepEqual(results.waiting, [...new Set(listed.map(({ model }) => model))].filter((model) => !full.has(model)).sort());
+  assert.ok(results.runs.every(({ judged, zero, none }) => judged + zero + none === 220));
+  // The words come from the grades: a model whose full run is judged leaves the sentence by itself.
+  const sources = await readSources();
+  assert.deepEqual(buildResults({ ...sources, judged: ['gpt-5.4', 'new-model', 'new-model', null] }).waiting, ['new-model']);
+});
+
+test('the page says how far apart two averages of so few tasks can lie by chance', () => {
+  const places = FOUR.map(placeOf);
+  const found = chanceGaps(results.tasks.map((task) => ({ ...task, scores: places.map((place) => task.scores[place]), states: places.map((place) => task.states[place]) })), places.length);
+  const rounded = (ends) => ends.map((end) => Number(end.toFixed(0)));
+  assert.deepEqual([rounded(found.sectors), rounded(found.models)], [[8, 15], [3, 11]]);
+  assert.equal(chanceGaps([], 2), null);
+  assert.equal(chanceGaps(results.tasks.slice(0, 1), 2), null);
+});
+
+test('a task that the judge read for neither run is in the gap, and the page says how many', () => {
+  const [one, other] = ['exp042', 'exp059'].map(placeOf);
+  assert.deepEqual(unreadInPair({ tasks: results.tasks, pair: { runs: [one, other], marked: run('exp042').marked } }), { both: 1, one: 0 });
+  const zeros = results.tasks.filter(({ states }) => states[one] === 'zero' && states[other] === 'zero');
+  assert.deepEqual(zeros.map(({ scores }) => [scores[one], scores[other]]), [[0, 0]]);
+  const task = (id, scores, states) => ({ id, scores, states });
+  const made = { tasks: [task('a', [0, 60], ['zero', 'judged']), task('b', [0, null], ['zero', 'none']), task('c', [0, 0], ['zero', 'zero']), task('d', [0, 0], ['zero', 'zero'])], pair: { runs: [0, 1], marked: ['d'] } };
+  assert.deepEqual(unreadInPair(made), { both: 1, one: 1 });
+});
+
+test('models stand side by side only on tasks that the judge read for all of them', async () => {
   const shared = results.tasks.filter(({ states }) => states.every((state) => state === 'judged'));
   assert.equal(shared.length, results.shared.tasks);
   assert.equal(results.shared.sectors.reduce((sum, { tasks }) => sum + tasks, 0), shared.length);
   results.shared.averages.forEach((average, index) => near(shared.reduce((sum, { scores }) => sum + scores[index], 0) / shared.length, average, 0.01, results.runs[index].run));
-  // Rounded once, from the rows: 82.1496 is 82.1, and by way of 82.15 it would be 82.2.
-  assert.deepEqual(results.shared.averages.map((average) => average.toFixed(1)), ['65.4', '82.1', '87.7', '88.4']);
+  // Rounded once, from the rows: the 82.1496 of gpt-5.4 is 82.1, and by way of 82.15 it would be 82.2.
+  const ids = new Set(shared.map(({ id }) => id));
+  for (const { run_short_id: name, tasks } of (await readSources()).grades) {
+    const exact = tasks.filter(({ task_id }) => ids.has(task_id.slice(0, 8))).map(scoreOf);
+    assert.equal(results.shared.averages[placeOf(name)].toFixed(1), (exact.reduce((sum, score) => sum + score, 0) / exact.length).toFixed(1), name);
+  }
 });
 
 test('a cause that has no words, a row that is missing and an average that does not fit stop the build', async () => {
@@ -120,6 +158,9 @@ test('a cause that has no words, a row that is missing and an average that does 
   const lost = first.tasks.findIndex((task) => stateOf(task) !== 'judged');
   const odd = first.tasks.map((task, index) => (index === lost ? { ...task, outcome: 'something_new' } : task));
   assert.throws(() => buildResults({ ...changed(odd), causes: {} }), /no words for the cause "something_new"/);
+  // A program can only end with an error of its own, or not be read at all.
+  assert.deepEqual([{ error: 'KeyError: 1' }, { error: 'SyntaxError: x' }].map(causeOfProgram), ['inference_failed', 'SyntaxError']);
+  assert.throws(() => causeOfProgram({ task_id: 'aaaaaaaa', error_category: 'rate_limit' }), /not an error of the program/);
   assert.match(causeInOutcomes({ reason: 'new', message: null }), /^unknown:/);
   assert.equal(new Set(REASONS.flatMap(({ causes }) => Object.keys(causes))).size, REASONS.flatMap(({ causes }) => Object.keys(causes)).length);
 });
@@ -132,7 +173,7 @@ test('a score near 0 or 100 is the exact one, and an error is no score', () => {
 });
 
 test('the page says how each run was solved, from its report and its own files', () => {
-  assert.deepEqual(results.runs.map((one) => [one.run, one.thinking, one.again]), [['exp003', null, 37], ['exp035', null, 93], ['exp042', 'max', 10], ['exp059', 'max', 12]]);
+  assert.deepEqual(FOUR.map(run).map((one) => [one.run, one.thinking, one.again]), [['exp003', null, 37], ['exp035', null, 93], ['exp042', 'max', 10], ['exp059', 'max', 12]]);
   assert.equal(thinkingIn(['a:\n  reasoning_effort: null\n', 'reasoning_effort: null']), null);
   assert.equal(thinkingIn(['reasoning_effort: "max"', '  reasoning_effort: null\n  reasoning_effort: max']), 'max');
   assert.throws(() => thinkingIn(['reasoning_effort: "max"', 'reasoning_effort: "high"']), /different levels/);

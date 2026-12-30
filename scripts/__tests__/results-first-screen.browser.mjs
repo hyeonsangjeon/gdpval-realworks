@@ -11,6 +11,8 @@ import { lookAtPage } from './look-at-page.mjs'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const file = JSON.parse(await readFile(new URL('../../dist/generated/results.json', import.meta.url), 'utf8'))
 const newest = file.pair.runs.map((index) => file.runs[index].model)
+const TWO = `The same task, by ${newest[1]} and ${newest[0]}`
+const APART = `How far apart are ${newest[1]} and ${newest[0]}?`
 
 async function main() {
   // The browser first: if there is none, nothing is left running that would keep this from ending.
@@ -51,11 +53,11 @@ async function main() {
     assert.equal(squares.length, file.runs.length * 220)
     for (const state of ['judged', 'zero', 'none']) assert.equal(squares.filter((one) => one === state).length, file.runs.reduce((sum, run) => sum + run[state], 0), state)
     assert.equal(await page.locator('[data-shade]').count(), file.shared.sectors.length * file.runs.length)
-    const dots = page.getByRole('region', { name: 'The same task, two models' }).locator('[data-dot]')
+    const dots = page.getByRole('region', { name: TWO }).locator('[data-dot]')
     assert.equal(await dots.count(), file.pair.tasks)
     assert.equal(await dots.evaluateAll((nodes) => nodes.filter((node) => node.dataset.dot === 'marked').length), file.pair.marked.length)
     // The colours in the key are the dots that are drawn.
-    const key = await page.getByRole('region', { name: 'The same task, two models' }).locator('li').allInnerTexts()
+    const key = await page.getByRole('region', { name: TWO }).locator('li').allInnerTexts()
     const drawn = await dots.evaluateAll((nodes) => ['other', 'one', 'same'].map((who) => nodes.filter((node) => node.dataset.dot === who).length))
     assert.deepEqual(key.map((words) => Number(words.match(/: (\d+)$/)?.[1])), drawn)
     assert.deepEqual(await page.locator('[data-bar]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.bar))), file.pair.spread.map(({ tasks }) => tasks))
@@ -92,12 +94,33 @@ async function main() {
     const bars = await page.locator('[data-bar]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('fill')))
     file.pair.spread.forEach(({ from, to }, place) => assert.ok(from === -5 ? !bars[place].includes('--model-') : bars[place].startsWith(own(to <= -5 ? across : up)), `the colour of the bar from ${from}`))
     assert.deepEqual(await page.locator('[data-shade]').allInnerTexts(), file.shared.sectors.flatMap(({ averages }) => averages.map((average) => average.toFixed(0))))
-    const why = await page.getByRole('region', { name: 'Why do some tasks have no judged score?' }).locator('table').first().locator('tbody tr').evaluateAll((lines) => lines.slice(0, -1).map((line) => [line.cells[0].innerText, ...[...line.cells].slice(1).map((cell) => cell.querySelectorAll('[data-lost]').length)]))
-    assert.deepEqual(why, file.reasons.map(({ id, name }) => [name, ...file.runs.map((run) => run.reasons.find((reason) => reason.id === id)?.tasks ?? 0)]).filter(([, ...counts]) => counts.some(Boolean)))
+    const why = await page.getByRole('region', { name: 'Why do some tasks have no judged score?' }).locator('table').first().locator('tbody tr').evaluateAll((lines) => lines.slice(0, -1).map((line) => [line.cells[0].firstChild.textContent, ...[...line.cells].slice(1).map((cell) => cell.querySelectorAll('[data-lost]').length)]))
+    // The one reason whose name says nothing has its closer causes below it.
+    const other = [...new Set(file.runs.flatMap((run) => run.reasons.find(({ id }) => id === 'other')?.what.map(({ name }) => name) ?? []))]
+    if (other.length) assert.equal(await page.getByRole('rowheader', { name: /^Something else/ }).first().innerText(), `Something else\n${other.join(', ')}`)
+    assert.deepEqual(why, [...file.reasons].sort((a, b) => Number(a.zero) - Number(b.zero)).map(({ id, name }) => [name, ...file.runs.map((run) => run.reasons.find((reason) => reason.id === id)?.tasks ?? 0)]).filter(([, ...counts]) => counts.some(Boolean)))
 
     // 2. It says what a reader has to know before comparing.
     const words = await page.locator('main').innerText()
-    for (const said of [/This is not a ranking\./, /marked its own work too/, /so do not compare them/, /this decides nothing/, /a mistake of our own grader: the files fitted the task/]) assert.match(words, said)
+    for (const said of [/This is not a ranking\./, /This comparison does not say which model is better\./, /a mistake of our own grader: the files fitted the task/, /Our grader is the program that picks the files and hands them to the judge\./, /By chance alone two kinds of work of one model can lie about \d+ to \d+ points apart/]) assert.match(words, said)
+    if (file.runs.some(({ model, judge }) => model === judge)) assert.match(words, /marked its own work too/)
+    // Two runs without a crossed answer have no word on crosses.
+    assert.equal(/so do not compare (them|it)/.test(words), file.pair.marked.length > 0)
+    // A model that has not done all tasks is named, with the way to its runs.
+    const waiting = page.getByTestId('waiting')
+    assert.equal(await waiting.count(), file.waiting.length ? 1 : 0)
+    for (const model of file.waiting) assert.ok((await waiting.innerText()).includes(model), model)
+    if (file.waiting.length === 1) assert.ok((await waiting.getByRole('link').getAttribute('href')).endsWith(`/?tab=runs&model=${file.waiting[0]}`))
+    // One word for the kind of work and one for the score on the whole page.
+    assert.doesNotMatch(words, /\bsectors?\b/i)
+    // The first card leads to the last one, and the way back leads up again.
+    const pointer = page.getByRole('link', { name: 'the last card' })
+    await pointer.scrollIntoViewIfNeeded()
+    const from = await page.evaluate(() => window.scrollY)
+    await pointer.click()
+    await page.waitForFunction(() => { const { top } = document.querySelector('#apart').getBoundingClientRect(); return top >= 0 && top < innerHeight / 2 })
+    await page.goBack()
+    await page.waitForFunction((place) => Math.abs(window.scrollY - place) < 40, from)
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/)
     await page.getByText('What differs').click()
     const differs = await page.locator('main').innerText()
@@ -110,7 +133,7 @@ async function main() {
     assert.equal(await page.getByRole('region', { name: /^The numbers:/ }).count(), 6)
     const counted = await page.getByRole('region', { name: 'The numbers: All 220 tasks, one square each' }).locator('tbody tr').evaluateAll((lines) => lines.slice(0, -1).map((line) => [...line.cells].slice(1).map((cell) => Number(cell.innerText))))
     file.runs.forEach((run, index) => assert.equal(counted.reduce((sum, line) => sum + line[index], 0), run.judged, `${run.run}: the numbers under the squares`))
-    const drawing = page.getByRole('region', { name: 'How far apart are the two newest models?' }).locator('[data-plot]')
+    const drawing = page.getByRole('region', { name: APART }).locator('[data-plot]')
     await drawing.focus()
     await page.keyboard.press('ArrowRight')
     await drawing.getByRole('status').filter({ hasText: /^\d+ tasks?\. .+ points higher$/ }).waitFor({ state: 'attached' })

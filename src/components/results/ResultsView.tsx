@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useResults } from '../../hooks/useResults'
 import { howItWorked } from '../../lib/modeWords'
 import { answerKeyNote } from '../../lib/scoreBasis.js'
@@ -6,6 +7,7 @@ import GapBars from './GapBars'
 import NoScore from './NoScore'
 import ScoreDots from './ScoreDots'
 import SectorMap from './SectorMap'
+import { Unbroken } from './ResultCard'
 import TaskSquares from './TaskSquares'
 import TwoModels from './TwoModels'
 import { inWords, listed, monthOf, plural, type Results, type Run } from './readResults'
@@ -46,12 +48,13 @@ export default function ResultsView() {
 
 function Lead({ results }: { results: Results | null }) {
   if (!results) return <p className="mt-3 text-base text-dash-text-secondary">The full runs on the 220 tasks of the GDPval benchmark that an AI judge has scored.</p>
-  const { runs, tasks } = results
+  const { runs, tasks, waiting } = results
   const judge = runs[0].judge
   const own = runs.filter((run) => run.model === run.judge)
   return (
     <p className="mt-3 text-base text-dash-text-secondary">
-      {inWords(runs.length)} AI models were given the same {tasks.length} tasks from {JOBS} jobs, a set that OpenAI published as GDPval. An AI judge scored their files against a checklist, where 100 is full marks. {own.length > 0 ? `The judge, ${judge}, is one of the ${inWords(runs.length).toLowerCase()} and marked its own work too.` : `The judge is ${judge}.`} The models are listed by the date of their run, oldest first. <strong className="font-semibold text-dash-heading">This is not a ranking.</strong>
+      {inWords(runs.length)} AI models did all {tasks.length} tasks of GDPval, and an AI judge scored their files. The tasks come from {JOBS} jobs, and OpenAI published them. The judge worked with a checklist, where 100 is full marks. {own.length > 0 ? `The judge, ${judge}, is one of the ${inWords(runs.length).toLowerCase()} and marked its own work too.` : `The judge is ${judge}.`} The models are listed by the date of their run, oldest first. <strong className="font-semibold text-dash-heading">This is not a ranking.</strong>
+      {waiting.length > 0 && <span data-testid="waiting"> <Unbroken>{listed(waiting)}</Unbroken> {waiting.length === 1 ? 'has' : 'have'} been judged on only a part of the tasks so far. {waiting.length === 1 ? 'Its' : 'Their'} runs are in <Link to={`/?tab=runs${waiting.length === 1 ? `&model=${encodeURIComponent(waiting[0])}` : ''}`} className="text-dash-accent underline underline-offset-4">the list of runs</Link>.</span>}
     </p>
   )
 }

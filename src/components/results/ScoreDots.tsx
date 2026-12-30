@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
+import { APART } from './GapBars'
 import { Chip, Numbers } from './ResultCard'
 import { monthOf, plural, points, swarm, type Results, type Run } from './readResults'
 import { modelColour } from '../../lib/modelColour'
@@ -29,6 +30,7 @@ export default function ScoreDots({ results }: { results: Results }) {
         <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="10" height="10"><Lost x={0} y={0} size={10} zero /></svg>not read, counts as 0 in both averages</li>
         <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="10" height="10"><Lost x={0} y={0} size={10} /></svg>no score, left out of the published average</li>
       </ul>
+      <p className="mt-2 text-[13px] text-dash-text-muted">These averages do not say which model is better. How far the two newest full runs lie apart, task by task, stands in <a href={`#${APART}`} className="text-dash-accent underline underline-offset-4">the last card</a>.</p>
       <Numbers
         of="The full runs that were judged"
         table={{
@@ -61,7 +63,7 @@ function Row({ run, every, scores, names, read, last }: { run: Run; every: numbe
       height: HEIGHT + 18,
       marks: dots.map(({ index, x, y }) => {
         const task = names[places[index]]
-        return { x, y: y + 3, r: radius, value: `Score ${(scores[places[index]] as number).toFixed(1)}`, name: `${task.job}, ${task.sector} (task ${task.id})` }
+        return { x, y: y + 3, r: radius, value: `Judged score ${(scores[places[index]] as number).toFixed(1)}`, name: `${task.job}, ${task.sector} (task ${task.id})` }
       }),
       draw: () => (
         <>

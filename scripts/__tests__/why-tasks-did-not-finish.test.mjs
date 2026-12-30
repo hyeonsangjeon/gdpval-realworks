@@ -85,8 +85,8 @@ test('every word that our own runners write for a failure has a place and a plai
   assert.deepEqual([...words].filter((word) => !known.has(word)), [], 'these words need a place and a plain name in aggregate-errors.mjs');
   for (const word of ['turn_failed', 'unclassified_failure']) assert.deepEqual(known.get(word), { id: 'other', said: 'the Codex tool stopped with an error' });
   for (const [word, id] of Object.entries({ rate_limited: 'requests', transport_error: 'connection', content_filtered: 'filter', timeout: 'limit', out_of_memory: 'limit', syntax_error: 'unreadable', schema_error: 'program', usd_ceiling_reached: 'other' })) assert.equal(known.get(word).id, id, word);
-  // The causes that the first page knows for a run. The other three are about our grading, and "the program broke off" is sorted by the name of its error.
-  for (const { id, causes } of CAUSES) if (!['type', 'format', 'grader', 'run'].includes(id)) for (const cause of Object.keys(causes)) assert.ok(known.has(cause), `"${cause}" of the first page has no place on this one`);
+  // The causes that the first page knows for a run. The other three are about our grading, and "the program stopped" is sorted by the name of its error.
+  for (const { id, causes } of CAUSES) if (!['type', 'format', 'grader', 'program'].includes(id)) for (const cause of Object.keys(causes)) assert.ok(known.has(cause), `"${cause}" of the first page has no place on this one`);
 });
 
 test('the index keeps the word that a run recorded for a failed task', () => {
@@ -256,7 +256,8 @@ test('the full runs that were judged give the same reasons here as on the first 
     const here = Object.fromEntries(reasonsOf(one.failed, errors.reasons).map(({ id, tasks }) => [id, tasks]));
     for (const { id, tasks } of there) {
       if (id === 'service') assert.equal((here.requests ?? 0) + (here.connection ?? 0), tasks, judged.run);
-      if (id === 'filter' || id === 'limit') assert.equal(here[id], tasks, `${judged.run}: ${id}`);
+      else assert.equal(here[id], tasks, `${judged.run}: ${id}`);
+      if (id !== 'service') assert.equal(results.reasons.find((reason) => reason.id === id).name, REASONS.find((reason) => reason.id === id).name);
     }
   }
   const words = (id) => plain(wordsOf(run(id).failed));

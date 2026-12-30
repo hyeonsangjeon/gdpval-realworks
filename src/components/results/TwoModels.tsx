@@ -49,7 +49,7 @@ export default function TwoModels({ results: { runs, tasks, pair } }: { results:
   const count = (who: string) => both.filter(({ side, marked }) => side === who && !marked).length
   return (
     <ResultCard
-      title="The same task, two models"
+      title={`The same task, by ${listed([up, across])}`}
       lead={`One dot for each of the ${pair.tasks} tasks with a score for both.`}
       note={<>{crosses.length > 0 && `Crosses: ${plural(crosses.length, 'answer')} of ${across} that ${crosses.length === 1 ? 'holds' : 'hold'} content of the answer key, so do not compare them. `}{both.some(({ unknown }) => unknown) && 'Dashed ring: a task whose answers we do not open, so we never searched them for the key.'}</>}
       table={{ head: ['Task', across, up, 'Difference'], rows: both.map(({ task, x, y, marked, unknown }) => [`${task.job} (${task.id})${marked ? `. ${across}'s answer holds content of the answer key` : unknown ? '. Never searched for the answer key' : ''}`, x.toFixed(1), y.toFixed(1), marked ? 'do not compare' : points(y - x)]) }}
