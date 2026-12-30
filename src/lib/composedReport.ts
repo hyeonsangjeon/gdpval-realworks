@@ -83,7 +83,6 @@ export interface ComposedMetaLike {
 export interface PartDatasetLink {
   partId: string
   role: string
-  label: string
   href: string
   title: string
 }
@@ -147,7 +146,6 @@ export function partDatasetLinks(
   return (meta?.parts ?? []).map((part) => ({
     partId: part.experiment_id,
     role: part.role,
-    label: `🤗 ${shortPartId(part.experiment_id)}${part.role === 'retry' ? ' retry' : ''}`,
     href: `${hfBase}/${part.experiment_id}/tree/${part.revision}`,
     title: `${part.repo_id} @ ${part.revision.slice(0, 12)}`,
   }))
@@ -182,47 +180,6 @@ export function composedRunLabels(
     duration,
     title: `Combines ${parts.length} runs. The date is the range of their start dates, and the duration is the sum of the ${parts.length} runs' wall times, not one continuous run.`,
   }
-}
-
-/** The slice of a leaderboard row's `composed` block the labels below read. */
-export interface ComposedRowLike {
-  parts: number
-  first_date: string | null
-  last_date: string | null
-  retry_parts: string[]
-  retry_rows: number | null
-  retry_recovered: number | null
-  first_attempt_error_count: number | null
-  error_count: number | null
-}
-
-/** A composed row's date as the range of its parts' dates. */
-export function composedDateLabel(row: ComposedRowLike, fallback: string): string {
-  const { first_date: first, last_date: last } = row
-  if (!first || !last) return fallback
-  return first === last ? first : `${first} – ${last}`
-}
-
-/** A composed row's duration, labelled as a sum over its runs. */
-export function composedDurationLabel(row: ComposedRowLike, duration: string): string {
-  return `Σ ${row.parts} runs ${duration}`
-}
-
-/**
- * Why a composed row's Retried reads 0 while another run retried its failures.
- * `retried_count` counts retries inside one run; a composed entry's retries
- * were a separate run, so the count is said beside it rather than added to it.
- * Null when the row records no cross-run retry.
- */
-export function crossRunRetryNote(row: ComposedRowLike): string | null {
-  if (!row.retry_rows) return null
-  const by = row.retry_parts.map(shortPartId).join('·')
-  const recovered = row.retry_recovered == null ? '' : `, ${row.retry_recovered}/${row.retry_rows} recovered`
-  const errors = row.first_attempt_error_count != null && row.error_count != null
-    ? ` · first-attempt errors ${row.first_attempt_error_count} → ${row.error_count}`
-    : ''
-  const failures = `${row.retry_rows} first-attempt failure${row.retry_rows === 1 ? '' : 's'}`
-  return `Retried counts only retries inside one run. A separate run${by ? ` (${by})` : ''} re-solved ${failures}${recovered}${errors}.`
 }
 
 /** What the readout's code for a superseded attempt's cause means (scripts/sol_stage_readout.py). */
@@ -427,7 +384,7 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
     }, {
       id: 'judged-only', label: 'Judged tasks only',
       mine: `${points(only.this)} (${only.this_tasks})`, other: `${points(only.other)} (${only.other_tasks})`,
-      difference: '—',
+      difference: '–',
     }, {
       id: 'unjudged-as-zero', label: `All tasks, unjudged ones as 0${uneven ? ' (not even-handed, see above)' : ''}`,
       mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),
@@ -454,10 +411,21 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
   }
 }
 
-/** "solving USD 1,192.42 on astra_list_20261216, judging USD 641.81 on tenant_observed_20261126", or null. */
-export function bookedText(meta: ComposedMetaLike | null | undefined): string | null {
+/** What the runs booked, each amount with its price list: "USD 1,192.42 for solving". Null for an entry without booked amounts. */
+export function bookedAmounts(meta: ComposedMetaLike | null | undefined): { amount: string; basis: string }[] | null {
   const booked = meta?.composition?.booked
   if (!booked || booked.length === 0) return null
   const usd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  return booked.map((b) => `${b.what} USD ${usd(b.usd)} on ${b.basis}`).join(', ')
+  return booked.map((b) => ({ amount: `USD ${usd(b.usd)} for ${b.what}`, basis: b.basis }))
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** The recorded name of a price list in plain words. One that is new keeps its recorded name. The lists with a date are booked with 5 percent on top. */
+export function priceListName(basis: string): string {
+  if (basis === 'list_long_context') return "Azure's list prices for long requests"
+  const [, kind, year, month, day] = /(?:^|_)(list|observed)_(\d{4})(\d\d)(\d\d)$/.exec(basis) ?? []
+  const name = MONTHS[Number(month) - 1]
+  if (!name) return basis
+  const on = `${Number(day)} ${name} ${year}`
+  return `${kind === 'list' ? `Azure's list prices of ${on}` : `the prices that Azure charged us (read on ${on})`} plus 5%`
 }

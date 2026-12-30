@@ -246,6 +246,9 @@ test('a null denominator reads as "not recorded", not as 0% and not as none requ
   assert.equal(r.fraction, null);
   assert.equal(r.comparable, false);
   assert.notEqual(r.standing, 'none-required', 'no record is not a recorded zero');
+  // The sentence stands on the page of a run, for readers who divide nothing.
+  assert.match(r.caveat, /did not record how many tasks needed a file/);
+  assert.doesNotMatch(r.caveat, /denominator/);
 
   // The old rule turned this one into a rate as well: `null > 0` is false.
   assert.equal(oldRule(fg), '0%');
@@ -420,8 +423,8 @@ test('a figure that stands on nothing is not comparable to one that does', async
 
 test('no file under src/ computes a file-generation rate of its own', async () => {
   // The guard that fails on the code this replaces. Both surfaces carried the
-  // same expression: the detail page at `src/pages/ExperimentDetail.tsx` and
-  // the cross-run card at `src/components/dashboard/ErrorAnalysisView.tsx`.
+  // same expression: the page of a run, `src/pages/ExperimentDetail.tsx`, and
+  // a card of the Errors tab that has gone since.
   const offenders = [];
   const readers = [];
   for (const file of await sourceFiles()) {
@@ -444,9 +447,9 @@ test('no file under src/ computes a file-generation rate of its own', async () =
 
   assert.deepEqual(offenders, [], 'these surfaces read the denominator themselves');
   // Teeth again: if every reader were deleted or renamed, the loop above would
-  // find nothing and pass.
+  // find nothing and pass. The page of a run is the only one left.
   assert.ok(
-    readers.length >= 2,
+    readers.length >= 1,
     `only ${readers.length} surface(s) read file_generation; the scan found nothing to check`,
   );
 });

@@ -20,13 +20,14 @@ import { useTheme } from '../contexts/ThemeContext'
 import type { ExperimentGroup, TimelineEvent } from '../data/journal'
 import { NOTE_TOPICS } from '../data/journalLinks'
 import { chartsIn, type ListPlace } from '../notes/charts/define'
+import '../lib/noteFonts'
 import listCharts from '../notes/charts/list'
 import { NOTES_NAME, NotesProvider, useNoteTitle, useNotes } from '../notes/NotesProvider'
 
 const stateMeta: Record<ExperimentGroup['state'], { icon: typeof CheckCircle2; className: string }> = {
-  finding: { icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
-  open: { icon: CircleAlert, className: 'text-amber-600 dark:text-amber-400' },
-  caution: { icon: CircleAlert, className: 'text-rose-600 dark:text-rose-400' },
+  finding: { icon: CheckCircle2, className: 'text-dash-good' },
+  open: { icon: CircleAlert, className: 'text-dash-warn' },
+  caution: { icon: CircleAlert, className: 'text-dash-bad' },
 }
 
 const kindMeta: Record<TimelineEvent['kind'], { dot: string; text: string }> = {
@@ -145,7 +146,7 @@ function NoteList() {
           <div className="space-y-16 md:space-y-20">
             <section>
               <div className="mb-7">
-                <p className="text-[11px] text-dash-text-muted mb-2">{list.noteCount(entries.length)}</p>
+                <p className="text-[12px] text-dash-text-muted mb-2">{list.noteCount(entries.length)}</p>
                 <h3 className="font-journal-serif text-xl md:text-2xl text-pretty break-keep text-dash-heading">{list.notesHeading}</h3>
               </div>
               <div className="space-y-12 md:space-y-14">
@@ -170,7 +171,7 @@ function NoteList() {
                             <span className="block font-semibold">{list.keepInMind}</span>
                             <KeepTogether>{entry.limit}</KeepTogether>
                           </p>
-                          <div className="mt-auto pt-5 flex items-center justify-between gap-3 text-[11px] text-dash-text-muted">
+                          <div className="mt-auto pt-5 flex items-center justify-between gap-3 text-[12px] text-dash-text-muted">
                             <span className="break-keep">{entry.period}</span>
                             <span className="inline-flex items-center gap-1 whitespace-nowrap">{page.readingTime(entry.readingMinutes)} <ArrowRight className="w-3 h-3" /></span>
                           </div>
@@ -186,7 +187,7 @@ function NoteList() {
 
             <section>
               <div className="mb-7">
-                <p className="text-[11px] text-dash-text-muted mb-2">{list.questionCount(groups.length)}</p>
+                <p className="text-[12px] text-dash-text-muted mb-2">{list.questionCount(groups.length)}</p>
                 <h3 className="font-journal-serif text-xl md:text-2xl text-pretty break-keep text-dash-heading">{list.questionsHeading}</h3>
                 <p className="max-w-[760px] text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3">
                   {list.questionsIntro}
@@ -208,12 +209,12 @@ function NoteList() {
                   const content = (
                     <div className="grid md:grid-cols-[150px_1fr_270px] gap-4 md:gap-7 py-6 md:py-7 border-b border-dash-border group-hover:bg-dash-card/40 transition-colors">
                       <div>
-                        <div className={`inline-flex items-center gap-1.5 text-[11px] font-medium mb-2 ${meta.className}`}>
+                        <div className={`inline-flex items-center gap-1.5 text-[12px] font-medium mb-2 ${meta.className}`}>
                           <StateIcon className="w-3.5 h-3.5" /> {list.states[group.state]}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {group.experiments.map((experiment) => (
-                            <span key={experiment} className="font-mono text-[10px] text-dash-text-muted">{list.experiments(experiment)}</span>
+                            <span key={experiment} className="font-mono text-[12px] text-dash-text-muted">{list.experiments(experiment)}</span>
                           ))}
                         </div>
                       </div>
@@ -222,7 +223,7 @@ function NoteList() {
                         <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{group.finding}</KeepTogether></p>
                       </div>
                       <div className="md:border-l md:border-dash-border md:pl-5">
-                        <div className="text-[11px] font-semibold text-dash-text-muted mb-1">{list.keepInMind}</div>
+                        <div className="text-[12px] font-semibold text-dash-text-muted mb-1">{list.keepInMind}</div>
                         <p className="text-[12px]/[1.75] text-pretty break-keep text-dash-text-secondary"><KeepTogether>{group.caveat}</KeepTogether></p>
                         {group.articleSlug && (
                           <span className="mt-2 inline-flex items-center gap-1 text-[12px] text-emerald-700 dark:text-emerald-400 group-hover:underline">
@@ -250,7 +251,7 @@ function NoteList() {
         ) : (
           <section className="max-w-4xl">
             <div className="mb-10">
-              <p className="text-[11px] text-dash-text-muted mb-2">{list.eventCount(events.length)}</p>
+              <p className="text-[12px] text-dash-text-muted mb-2">{list.eventCount(events.length)}</p>
               <h3 className="font-journal-serif text-[28px] md:text-[32px] leading-[1.35] tracking-normal text-balance break-keep text-dash-heading">{list.timelineHeading}</h3>
               <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mt-3 max-w-2xl">
                 {list.timelineIntro}
@@ -263,15 +264,15 @@ function NoteList() {
                 return (
                   <div key={event.id} className="relative pl-6 md:pl-8 pb-12 last:pb-0">
                     <div className={`absolute -left-[5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-dash-page ${kind.dot}`} />
-                    <time className="block md:absolute md:right-[calc(100%+32px)] md:top-0 md:w-28 md:text-right font-mono text-[11px] text-dash-text-muted mb-2 md:mb-0">
+                    <time className="block md:absolute md:right-[calc(100%+32px)] md:top-0 md:w-28 md:text-right font-mono text-[12px] text-dash-text-muted mb-2 md:mb-0">
                       {event.date}
                     </time>
-                    <div className={`text-[11px] font-semibold mb-1.5 ${kind.text}`}>{list.kinds[event.kind]}</div>
+                    <div className={`text-[12px] font-semibold mb-1.5 ${kind.text}`}>{list.kinds[event.kind]}</div>
                     <h4 className="font-journal-serif text-[17px] md:text-[18px] leading-[1.5] md:leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading mb-3"><KeepTogether>{event.title}</KeepTogether></h4>
                     <p className="text-[13px]/[1.75] text-pretty break-keep text-dash-text-secondary mb-4"><KeepTogether>{event.description}</KeepTogether></p>
                     <div className="flex flex-wrap gap-2">
                       {event.experiments.map((experiment) => (
-                        <span key={experiment} className="font-mono text-[10px] text-dash-text-muted bg-dash-card border border-dash-border rounded px-1.5 py-0.5">
+                        <span key={experiment} className="font-mono text-[12px] text-dash-text-muted bg-dash-card border border-dash-border rounded px-1.5 py-0.5">
                           {list.experiments(experiment)}
                         </span>
                       ))}
@@ -285,7 +286,7 @@ function NoteList() {
                             <Link
                               key={slug}
                               to={linkTo(`/notes/${slug}`)}
-                              className="text-[11px] text-pretty break-keep text-emerald-700 dark:text-emerald-400 hover:underline"
+                              className="text-[12px] text-pretty break-keep text-emerald-700 dark:text-emerald-400 hover:underline"
                             >
                               {list.fullNote}: <KeepTogether>{article.title}</KeepTogether>
                             </Link>

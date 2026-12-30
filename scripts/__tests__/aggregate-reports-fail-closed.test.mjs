@@ -6,8 +6,8 @@
 //      as a console.warn, and dropped. `✓ Found N reports` then put a checkmark
 //      beside a number that had silently shrunk, the index was written, and the
 //      build exited 0. Only 7 of the 23 short_ids are pinned by a note
-//      benchmark; the other 16 could vanish from the leaderboard, the trend view
-//      and the sector matrix with nothing to show for it.
+//      benchmark; the other 16 could vanish from the list of runs and the page
+//      of the errors with nothing to show for it.
 //   2. A bare `catch {}` collapsed ENOENT with a parse error, so a local report
 //      that was PRESENT BUT CORRUPT was quietly replaced by whatever the remote
 //      copy said — and the log reported `local: not found` about a file that was
@@ -347,7 +347,7 @@ test('a report that cannot be loaded fails the build and writes no index', async
     assert.equal(code, 1, 'a report that vanished used to leave the build green');
     assert.match(stderr, /1 of 2 report\(s\) could not be loaded/);
     assert.match(stderr, /exp902_corrupt/);
-    assert.match(stderr, /leaderboard, the trend view/);
+    assert.match(stderr, /the list of runs and the page of the errors/);
     assert.equal(
       existsSync(join(root, ...INDEX_PATH)),
       false,

@@ -16,7 +16,7 @@ const theme = (selector) => {
   const block = blockOf(selector)
   return {
     ...Object.fromEntries([...block.matchAll(/--dash-([\w-]+): ([\d.]+) ([\d.]+)% ([\d.]+)%;/g)].map(([, name, ...rest]) => [name, hsl(rest.map(Number))])),
-    ...Object.fromEntries([...block.matchAll(/--(chart-[\w-]+): #([0-9a-f]{6});/g)].map(([, name, hex]) => [name, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)])),
+    ...Object.fromEntries([...block.matchAll(/--((?:chart|model|score|on-score)-[\w-]+): #([0-9a-f]{6});/g)].map(([, name, hex]) => [name, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)])),
   }
 }
 const THEMES = { light: theme(':root'), dark: theme('.dark') }
@@ -40,7 +40,7 @@ const apart = (one, other, eye) => 100 * Math.hypot(...oklab(seen(one, eye)).map
 const MEANINGS = ['success', 'failed', 'error', 'a', 'b', 'c']
 const PAGES = ['page', 'surface', 'card']
 /** What a large area of a colour looks like at `SOFT` strength on the page. */
-const SOFT = Number((await readFile(new URL('../../src/components/notes/charts/view.ts', import.meta.url), 'utf8')).match(/export const SOFT = ([\d.]+)/)[1])
+const SOFT = Number((await readFile(new URL('../../src/components/charts/view.ts', import.meta.url), 'utf8')).match(/export const SOFT = ([\d.]+)/)[1])
 const softOn = (colour, page, strength = SOFT) => colour.map((value, at) => value * strength + page[at] * (1 - strength))
 /** Success has a strength of its own in each theme, because the dark page nearly swallows it at `SOFT`. */
 const SOFT_SUCCESS = Object.fromEntries([['light', ':root'], ['dark', '.dark']].map(([name, selector]) => [name, Number(blockOf(selector).match(/--chart-soft-success: ([\d.]+);/)[1])]))
@@ -108,4 +108,57 @@ test('both themes name the same colours, and paper always gets the light ones', 
   const names = (colours) => Object.keys(colours).filter((name) => /^chart-(?!ink-|grid|tick)/.test(name)).sort()
   assert.deepEqual(names(THEMES.dark), names(THEMES.light))
   assert.match(css, /@media screen \{\s+\.dark \{/)
+})
+
+const MODELS = ['gpt-5-2-chat', 'gpt-5-4', 'gpt-5-4-mini', 'gpt-5-6-sol', 'gpt-6-astra', 'gpt-6-2-astra']
+
+test('every model has a colour of its own, seen on every page colour and told apart by every reader', () => {
+  for (const [name, colours] of Object.entries(THEMES)) for (const [index, one] of MODELS.entries()) {
+    for (const page of PAGES) assert.ok(contrast(colours[`model-${one}`], colours[page]) >= 3, `${name}: ${one} on ${page} is ${contrast(colours[`model-${one}`], colours[page]).toFixed(2)}`)
+    for (const other of MODELS.slice(index + 1)) {
+      const pair = [colours[`model-${one}`], colours[`model-${other}`]]
+      assert.ok(apart(...pair, 'all') >= 15, `${name}: ${one} and ${other} are ${apart(...pair, 'all').toFixed(1)} apart`)
+      for (const eye of ['no red', 'no green']) assert.ok(apart(...pair, eye) >= 8, `${name}, ${eye}: ${one} and ${other} are ${apart(...pair, eye).toFixed(1)} apart`)
+    }
+  }
+})
+
+test('a score in a field can be read, and a higher score is always further from the card', () => {
+  for (const [name, colours] of Object.entries(THEMES)) for (let step = 0; step < 6; step += 1) {
+    assert.ok(contrast(colours[`on-score-${step}`], colours[`score-${step}`]) >= 4.5, `${name}: on score-${step}`)
+    if (step) assert.ok(contrast(colours[`score-${step}`], colours.card) > contrast(colours[`score-${step - 1}`], colours.card) * 1.12, `${name}: score-${step}`)
+  }
+})
+
+test('text of every strength can be read on the page and on a card', () => {
+  for (const [name, colours] of Object.entries(THEMES)) for (const ink of ['heading', 'text', 'text-secondary', 'text-muted', 'text-faint', 'accent', 'good', 'warn', 'bad']) for (const page of PAGES) {
+    assert.ok(contrast(colours[ink], colours[page]) >= 4.5, `${name}: ${ink} on ${page} is ${contrast(colours[ink], colours[page]).toFixed(2)}`)
+  }
+})
+
+test('the outline of a finished task and of a pale bar is seen on the card', async () => {
+  const outline = Number((await readFile(new URL('../../src/components/errors/Reasons.tsx', import.meta.url), 'utf8')).match(/export const OUTLINE = ([\d.]+)/)[1])
+  for (const [name, colours] of Object.entries(THEMES)) {
+    const drawn = contrast(softOn(colours['text-muted'], colours.card, outline), colours.card)
+    assert.ok(drawn >= 3, `${name}: a finished task on the card is ${drawn.toFixed(2)}`)
+    assert.ok(contrast(colours['chart-success'], colours.card) >= 3, name)
+  }
+})
+
+test('every reason why a task did not finish has a colour that is seen on the card, told apart by every reader, and taken for no model', async () => {
+  const sheet = await readFile(new URL('../../src/components/errors/reasons.css', import.meta.url), 'utf8')
+  const { REASONS } = await import('../../src/lib/whyNotFinished.js')
+  const why = [...sheet.matchAll(/--why-([a-z]+): #([0-9a-f]{6});/g)].map(([, id, hex]) => [id, [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)])
+  const half = why.length / 2
+  // "No reason recorded" is drawn hollow, in the colour of the text.
+  for (const [at, name] of ['light', 'dark'].entries()) {
+    const own = why.slice(at * half, (at + 1) * half)
+    assert.deepEqual(own.map(([id]) => id), REASONS.map(({ id }) => id).filter((id) => id !== 'none'), name)
+    for (const [index, [one, colour]] of own.entries()) {
+      assert.ok(contrast(colour, THEMES[name].card) >= 3, `${name}: ${one} on the card is ${contrast(colour, THEMES[name].card).toFixed(2)}`)
+      for (const said of ['success', 'failed', 'error']) assert.ok(apart(colour, THEMES[name][`chart-${said}`], 'all') >= 10, `${name}: ${one} could be taken for ${said}`)
+      for (const model of MODELS) assert.ok(apart(colour, THEMES[name][`model-${model}`], 'all') >= 10, `${name}: ${one} could be taken for ${model}, they are ${apart(colour, THEMES[name][`model-${model}`], 'all').toFixed(1)} apart`)
+      for (const [other, beside] of own.slice(index + 1)) for (const [eye, least] of [['all', 15], ['no red', 8], ['no green', 8]]) assert.ok(apart(colour, beside, eye) >= least, `${name}, ${eye}: ${one} and ${other} are ${apart(colour, beside, eye).toFixed(1)} apart`)
+    }
+  }
 })

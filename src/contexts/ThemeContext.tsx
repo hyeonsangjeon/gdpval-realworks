@@ -11,30 +11,31 @@ const ThemeContext = createContext<ThemeContextType>({
   toggle: () => {},
 })
 
+/** What the reader chose with the button, or null. Until then the device decides. */
+const chosen = () => readStored('theme')
+const deviceIsDark = () => window.matchMedia('(prefers-color-scheme: dark)')
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const saved = readStored('theme')
-    if (saved) return saved === 'dark'
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-  })
+  const [isDark, setIsDark] = useState(() => (typeof window === 'undefined' ? true : chosen() ? chosen() === 'dark' : deviceIsDark().matches))
 
   useEffect(() => {
-    const root = document.documentElement
-    if (isDark) {
-      root.classList.add('dark')
-      writeStored('theme', 'dark')
-    } else {
-      root.classList.remove('dark')
-      writeStored('theme', 'light')
-    }
+    document.documentElement.classList.toggle('dark', isDark)
   }, [isDark])
 
-  return (
-    <ThemeContext.Provider value={{ isDark, toggle: () => setIsDark((p) => !p) }}>
-      {children}
-    </ThemeContext.Provider>
-  )
+  // Many devices turn dark in the evening and light in the morning.
+  useEffect(() => {
+    const device = deviceIsDark()
+    const follow = () => { if (!chosen()) setIsDark(device.matches) }
+    device.addEventListener('change', follow)
+    return () => device.removeEventListener('change', follow)
+  }, [])
+
+  const toggle = () => {
+    writeStored('theme', isDark ? 'light' : 'dark')
+    setIsDark(!isDark)
+  }
+
+  return <ThemeContext.Provider value={{ isDark, toggle }}>{children}</ThemeContext.Provider>
 }
 
 export const useTheme = () => useContext(ThemeContext)

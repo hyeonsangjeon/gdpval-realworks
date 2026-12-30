@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 import YAML from 'yaml'
 
-import { builtCharts, everyChartIsRecounted, gitShow, reportEntry, reportText, shownCharts } from '../note-charts-set.mjs'
+import { builtCharts, everyChartIsRecounted, gitShow, groupBy, reportEntry, reportText, shownCharts } from '../note-charts-set.mjs'
 import { readRepoFile } from '../note-text.mjs'
 
 everyChartIsRecounted('list', import.meta.url)
@@ -131,7 +131,7 @@ test('list-jobs-stuck: how often each task got stuck, and what stands behind the
   for (const task of allTasks) assert.deepEqual([data.times[placeOf.get(task.slice(0, 8))], data.errors[placeOf.get(task.slice(0, 8))]], [errors(task) + low(task), errors(task)], task)
   assert.deepEqual([total(data.times), total(data.errors)], [1118, 219])
 
-  const jobs = Map.groupBy([...timesOf], ([task]) => occupationOf.get(task))
+  const jobs = groupBy([...timesOf], ([task]) => occupationOf.get(task))
   const counts = [...jobs.values()].map((own) => own.map(([, times]) => times))
   assert.deepEqual([numbers.jobs, numbers.spring, numbers.each], [jobs.size, SPRING.length, 5])
   assert.ok(counts.every((own) => own.length === numbers.each))
@@ -240,7 +240,7 @@ test('list-why-stopped: 242 errors by cause, 58 of them ours', async () => {
     if (/^ValueError/.test(last) && /could not (?:parse|locate|find)|columns?\b.*\b(?:missing|not found)|missing .*columns?\b|columns? (?:were )?(?:not found|missing)/i.test(last)) return 'wrong-guess'
     return 'unsorted'
   }
-  const reasons = Map.groupBy([...texts], ([key, text]) => reasonOf(text, catalog[key.split(' ')[1]].reference_file_count > 0))
+  const reasons = groupBy([...texts], ([key, text]) => reasonOf(text, catalog[key.split(' ')[1]].reference_file_count > 0))
   for (const row of data.rows) assert.deepEqual(row.errors.map(([task, run]) => `${data.runs[run].id} ${task}`).sort(), (reasons.get(row.cause) ?? []).map(([key]) => key).sort(), row.cause)
   assert.deepEqual(data.rows.map((row) => [row.cause, row.side, row.errors.length]), [
     ['wrong-guess', 0, 120], ['code-cut', 1, 33], ['confidence', 1, 12], ['libreoffice', 1, 7], ['moviepy', 1, 5], ['memory', 2, 4], ['no-file', 2, 2], ['output', 1, 1], ['unsorted', 2, 58],

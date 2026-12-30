@@ -1,7 +1,7 @@
 // An error rate nobody measured is not an error rate of zero.
 //
 // `summary.wow.judge_error_rate` was the last of the five `wow` rates with no
-// reader, and the only one a surface *coloured*. `GradingAnalysisView` asked:
+// reader, and the only one a surface *coloured*. `GradingAnalysisView`, since deleted, asked:
 //
 //     className={(wow.judge_error_rate ?? 0) > 0.05 ? red : emerald}
 //
@@ -194,7 +194,7 @@ test('an absent rate is neither an alarm nor a clean bill of health', async () =
       reading.reassuring, false,
       'a run that published no error rate was shown as a run that had no errors',
     );
-    assert.match(reading.caveat, /unmeasured/);
+    assert.match(reading.caveat, /was not measured/);
   }
 });
 
@@ -205,7 +205,7 @@ test('a rate over an empty denominator is not a run the judge got through', asyn
   assert.equal(reading.value, '—');
   assert.equal(reading.alert, false);
   assert.equal(reading.reassuring, false, 'nothing was judged, and it was called clean');
-  assert.match(reading.caveat, /no item in this run/);
+  assert.match(reading.caveat, /no line in this run/);
 });
 
 test('alert and reassuring are never both true, and never both silent about why', async () => {
@@ -275,7 +275,7 @@ test('a rate published without its denominator is still shown, and said to be', 
   assert.equal(reading.value, '0.4%');
   assert.equal(reading.alert, false);
   assert.equal(reading.reassuring, true, 'a published low rate was withdrawn, not just caveated');
-  assert.match(reading.caveat, /[Dd]enominator not recorded/);
+  assert.match(reading.caveat, /number of lines is not recorded/);
 });
 
 // ── E. No surface reads the rate without the reader ───────────────────────
@@ -286,7 +286,8 @@ test('every src/ surface that reads judge_error_rate goes through readJudgeError
   const offenders = [];
   for (const file of await sourceFiles()) {
     const rel = relative(ROOT, file);
-    if (rel.endsWith('rateReading.ts') || rel.startsWith(join('src', 'types'))) continue;
+    // `overJudged.ts` prints nothing: it counts the shares again, each with its number of lines, for the readers of this rule.
+    if (rel.endsWith('rateReading.ts') || rel.endsWith('overJudged.ts') || rel.startsWith(join('src', 'types'))) continue;
     const text = await renderedText(file);
     if (text.includes('judge_error_rate') && !text.includes('readJudgeErrorRate')) {
       offenders.push(rel);

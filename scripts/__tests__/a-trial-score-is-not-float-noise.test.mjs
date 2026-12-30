@@ -84,7 +84,7 @@ test('every published trial score renders short and agrees with its row', async 
     for (const task of grade.tasks ?? []) {
       const single = (task.scores ?? []).length === 1
       if (single && typeof task.pct_exact === 'number') {
-        // Same arguments as the page: GradeDetail.tsx passes pct_exact on single-trial rows.
+        // Same arguments as the page: TaskTable.tsx passes pct_exact on single-trial rows.
         const title = trialScoreTitle(task.scores[0], task.pct_exact)
         assert.doesNotMatch(title, /\((?:100|0)%\)/, `${row.id} ${task.task_id}: ${title}`)
         assert.ok(title.includes(`graded ${Number(task.pct_exact.toFixed(2))}%`), `${row.id} ${task.task_id}: ${title}`)
@@ -120,8 +120,8 @@ test('every published trial score renders short and agrees with its row', async 
   assert.ok(snappedTitles >= 10, `only ${snappedTitles} snapped rows were checked`)
 })
 
-test('the grade page renders the badge through the formatter', async () => {
-  const page = await readFile(new URL('src/pages/GradeDetail.tsx', ROOT), 'utf8')
+test('the table of the grade page renders the badge through the formatter', async () => {
+  const page = await readFile(new URL('src/components/grade/TaskTable.tsx', ROOT), 'utf8')
   assert.match(page, /\{formatTrialScore\(score\)\}/, 'the badge must render formatTrialScore(score)')
   assert.match(page, /data-testid="trial-score"/, 'the browser test finds the badge by this id')
   assert.doesNotMatch(page, /\{score\}/, 'a raw {score} is the float noise this test exists for')

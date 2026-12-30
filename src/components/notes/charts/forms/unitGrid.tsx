@@ -135,10 +135,10 @@ export function unitGrid({ grids, states, taskName, mark, tableHead, columns = 5
         const notes = grids.map((grid, g) => (grid.note ? wrap(grid.note, rooms[g], TICK) : []))
         grids.forEach((_, g) => {
           names[g].forEach((text, index) => texts.push({ x: lefts[g], y: floor + 16 + index * 16, text, className: STRONG }))
-          notes[g].forEach((text, index) => texts.push({ x: lefts[g], y: floor + 16 + names[g].length * 16 + index * 14, text, className: TICK }))
+          notes[g].forEach((text, index) => texts.push({ x: lefts[g], y: floor + 16 + names[g].length * 16 + index * 15, text, className: TICK }))
           places.push({ x: lefts[g], y: top, pitch, at: (cell) => [cell % across[g], HIGH - 1 - Math.floor(cell / across[g])] })
         })
-        bottom = floor + (max(grids, (_, g) => names[g].length * 16 + notes[g].length * 14) ?? 0) + 8
+        bottom = floor + (max(grids, (_, g) => names[g].length * 16 + notes[g].length * 15) ?? 0) + 8
       }
 
       const boxOf = (g: number, cell: number): Box => {

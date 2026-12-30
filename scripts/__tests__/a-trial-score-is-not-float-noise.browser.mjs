@@ -1,10 +1,12 @@
 /**
- * Trial scores on every published grade page, checked in a browser.
+ * The scores of the tasks on every published grade page, checked in a browser.
  *
  * The node test proves the formatter and that the page calls it. This proves
  * the reader sees it: it opens every grade page the build publishes, with the
  * build's own data, and fails on any visible number with five or more
- * decimals. Before the fix 24 of the 31 pages showed one by default.
+ * decimals. Before the fix 24 of the 31 pages showed one by default. The table
+ * gives a task's score as a whole number, and the scores of the single judgements
+ * only where a task was judged more than once.
  *
  * Only requests to the local preview are served; everything else is aborted,
  * so no request leaves for HuggingFace and no model is called.
@@ -21,13 +23,12 @@ const indexPath = new URL('../../public/generated/grades-index.json', import.met
 const NOISE = /\d\.\d{5,}/g
 
 // exp044, task 2ea2e5b5: stored 0.9718, which the page used to print as
-// 0.9718000000000001.
+// 0.9718000000000001. It was judged once.
 const KNOWN = {
   grade:
     'exp044_ghcp_net5__judge_gpt-5_6-sol__exp044_v2_sol_max__cfg_170a652443e80824__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_b37fef6c29076a7a089a53b50a79c63da7584a9a__src_9bd512aba9b8b978__v2.2',
   task: '2ea2e5b5',
-  text: '0.97',
-  title: '0.9718 (97.18%)',
+  text: '97',
 }
 
 async function main() {
@@ -56,9 +57,8 @@ async function main() {
   })
   await context.route((url) => url.origin !== origin, (route) => route.abort())
 
-  let pagesWithBadges = 0
+  let scores = 0
   let badges = 0
-  let fractionalBadges = 0
   let knownChecked = false
   try {
     for (const id of ids) {
@@ -68,7 +68,7 @@ async function main() {
         const boundary = page.locator('[data-testid="error-boundary"]')
         const loadError = page.getByTestId('grade-load-error')
         const notFound = page.getByText('Grade result not found')
-        const header = page.getByRole('columnheader', { name: 'Scores', exact: true })
+        const header = page.locator('[data-testid="task-score"]').first()
         const quiet = (promise) => promise.catch(() => {})
         await Promise.race([
           quiet(header.waitFor({ timeout: 60_000 })),
@@ -81,21 +81,21 @@ async function main() {
         if (await notFound.count()) throw new Error('the page says the grade was not found')
         await header.waitFor({ timeout: 5_000 })
 
+        for (const more of await page.getByRole('button', { name: /^Show all \d+ tasks$/ }).all()) await more.click()
+        await page.locator('details').evaluateAll((folds) => folds.forEach((fold) => { fold.open = true }))
         const text = await page.locator('body').innerText()
         const noise = [...text.matchAll(NOISE)].map((m) => m[0])
         assert.deepEqual(noise, [], `${id}: float noise on the page`)
 
         const texts = await page.locator('[data-testid="trial-score"]').allInnerTexts()
-        if (texts.length) pagesWithBadges += 1
+        scores += await page.locator('[data-testid="task-score"]').count()
         badges += texts.length
-        fractionalBadges += texts.filter((t) => t.includes('.')).length
         for (const t of texts) assert.match(t.trim(), /^(?:0|1|0\.\d{2,4}|[<>][01])$/, `${id}: badge ${t}`)
 
         if (id === KNOWN.grade) {
-          const row = page.locator('tr', { hasText: `${KNOWN.task}…` })
-          const badge = row.locator('[data-testid="trial-score"]')
-          assert.equal((await badge.innerText()).trim(), KNOWN.text, 'the exp044 2ea2e5b5 badge text')
-          assert.equal(await badge.getAttribute('title'), KNOWN.title, 'the exp044 2ea2e5b5 badge title')
+          const row = page.locator(`[data-task="${KNOWN.task}"]`)
+          assert.equal((await row.locator('[data-testid="task-score"]').innerText()).trim(), KNOWN.text, 'the exp044 2ea2e5b5 score')
+          assert.equal(await row.locator('[data-testid="trial-score"]').count(), 0, 'one judgement needs no list of scores')
           knownChecked = true
         }
       } catch (error) {
@@ -111,10 +111,10 @@ async function main() {
     await server.close()
   }
 
-  assert.ok(knownChecked, 'the exp044 2ea2e5b5 badge was never checked')
-  assert.ok(pagesWithBadges >= 25, `only ${pagesWithBadges} grade pages showed a Scores badge`)
-  assert.ok(fractionalBadges >= 100, `only ${fractionalBadges} fractional badges were seen`)
-  console.log(`✓ trial scores on ${ids.length} grade pages: ${badges} badges, ${fractionalBadges} fractions, no float noise`)
+  assert.ok(knownChecked, 'the exp044 2ea2e5b5 score was never checked')
+  assert.ok(scores >= 2000, `only ${scores} scores were seen`)
+  assert.ok(badges >= 100, `only ${badges} scores of single judgements were seen`)
+  console.log(`✓ trial scores on ${ids.length} grade pages: ${scores} scores, ${badges} of single judgements, no float noise`)
 }
 
 main().catch((error) => {

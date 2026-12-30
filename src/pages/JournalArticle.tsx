@@ -18,6 +18,7 @@ import NoteHeroVisual from '../components/notes/NoteHeroVisual'
 import Prose from '../components/notes/Prose'
 import NoteChart from '../components/notes/charts/NoteChart'
 import { ChartPatterns } from '../components/notes/charts/forms'
+import '../lib/noteFonts'
 import { useNotePage } from '../notes/useNotePage'
 import { chartAtTop, chartsAt } from '../notes/charts/define'
 import { useReports } from '../hooks/useReports'
@@ -44,9 +45,9 @@ import {
 } from '../notes/resolve'
 
 const lensStyles: Record<JournalLens, string> = {
-  experiment: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20',
+  experiment: 'text-dash-good border-dash-good/40',
   engineering: 'text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/20',
-  task: 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/20',
+  task: 'text-dash-warn border-dash-warn/40',
   domain: 'text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/20',
 }
 
@@ -66,7 +67,7 @@ function InlineCitations({
   const { text } = useNotes()
   if (!evidenceIds?.length) return null
   return (
-    <sup className="ml-1 inline-flex gap-0.5 align-super font-mono text-[9px] leading-none">
+    <sup className="ml-1 inline-flex gap-0.5 align-super font-mono text-[12px] leading-none">
       {evidenceIds.map((evidenceId) => {
         const evidence = evidenceLookup.get(evidenceId)
         if (!evidence) return null
@@ -129,9 +130,9 @@ function SourceLink({ href, children }: { href: string; children: string }) {
 function DataSource({ links, experiments, paragraphs }: { links: ReactNode; experiments?: ReactNode; paragraphs: ReactNode[] }) {
   const { text } = useNotes()
   return (
-    <aside className="mb-12 border-y border-dash-border py-5 text-[11px]/[1.75] text-dash-text-secondary" aria-label={text.page.whereNumbersComeFrom}>
+    <aside className="mb-12 border-y border-dash-border py-5 text-[12px]/[1.75] text-dash-text-secondary" aria-label={text.page.whereNumbersComeFrom}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{text.page.whereNumbersComeFrom}</span>
+        <span className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">{text.page.whereNumbersComeFrom}</span>
         {links}
       </div>
       {experiments && <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2">{experiments}</div>}
@@ -494,14 +495,14 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         <header className="border-b border-dash-border bg-dash-surface">
           <div className="max-w-[860px] mx-auto px-4 md:px-6 py-12 md:py-20">
             <div className="flex flex-wrap items-center gap-3 mb-6">
-              <span className={`inline-flex border rounded px-2 py-1 text-[10px] font-medium ${lensStyles[article.lens]}`}>
+              <span className={`inline-flex border rounded px-2 py-1 text-[12px] font-medium ${lensStyles[article.lens]}`}>
                 {text.lensLabels[article.lens]}
               </span>
-              <span className="text-[11px] break-keep text-dash-text-muted">{text.page.ranIn(article.period)}</span>
+              <span className="text-[12px] break-keep text-dash-text-muted">{text.page.ranIn(article.period)}</span>
             </div>
             <h1 className="font-journal-serif text-[34px] md:text-[52px] leading-[1.13] tracking-normal text-balance break-keep text-dash-heading mb-6"><KeepTogether>{article.title}</KeepTogether></h1>
             <p className="max-w-[720px] text-[15px] md:text-[17px] text-dash-text-secondary leading-[1.8] text-pretty break-keep mb-7"><KeepTogether>{article.dek}</KeepTogether></p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-dash-border text-[11px] text-dash-text-muted">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-5 border-t border-dash-border text-[12px] text-dash-text-muted">
               <span>{text.page.dates(article.publishedAt, article.revisedAt)}</span>
               <span className="inline-flex items-center gap-1.5"><Clock3 className="w-3.5 h-3.5" /> {text.page.readingTime(article.readingMinutes)}</span>
               {article.relatedExperiments.length > 0 && <span className="inline-flex items-center gap-1.5"><FlaskConical className="w-3.5 h-3.5" /> {text.page.experimentCount(article.relatedExperiments.length)}</span>}
@@ -573,7 +574,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
         {citationsReady && charts && <div className="max-w-[760px] mx-auto px-4 md:px-6 py-12 md:py-16">
           <div className="mb-14 md:mb-16">
             <div className="flex items-center gap-3 mb-4" aria-hidden="true">
-              <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">{text.page.inShort}</span>
+              <span className="font-mono text-[12px] text-dash-good">{text.page.inShort}</span>
               <span className="h-px w-10 bg-emerald-500/40" />
             </div>
             <blockquote className="border-l-2 border-emerald-500 pl-4 md:pl-7 py-1 font-journal-serif text-[19px] md:text-[25px] leading-[1.75] md:leading-[1.65] tracking-normal text-pretty break-keep text-dash-heading">
@@ -587,8 +588,8 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               {displayedMetrics.map((metric, index) => (
                 <div key={index} className="py-6 md:py-7 px-2 md:px-4 text-center border-r border-dash-border last:border-r-0">
                   <div className="font-mono text-xl md:text-[28px] font-semibold text-dash-heading mb-2">{metric.value}</div>
-                  <div className="text-[10px] md:text-xs text-balance break-keep text-dash-text-muted leading-[1.5]">{metric.label}</div>
-                  {metric.note && <div className="text-[10px]/[1.5] text-balance break-keep text-dash-text-muted mt-1.5">{metric.note}</div>}
+                  <div className="text-[12px] text-balance break-keep text-dash-text-muted leading-[1.5]">{metric.label}</div>
+                  {metric.note && <div className="text-[12px]/[1.5] text-balance break-keep text-dash-text-muted mt-1.5">{metric.note}</div>}
                 </div>
               ))}
             </div>
@@ -599,12 +600,12 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               <section key={sectionIndex} className={isReflective ? 'scroll-mt-24' : undefined}>
                 <div className={isReflective ? 'mb-8 md:mb-10' : 'mb-6 md:mb-8'}>
                   <div className={isReflective ? 'flex items-center gap-3 mb-4' : 'flex items-center gap-3 mb-3'} aria-hidden="true">
-                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-[12px] text-dash-good">
                       {sectionNumber(sectionIndex)}
                     </span>
                     <span className="h-px w-8 bg-dash-border-active" />
                     {section.label && (
-                      <span className="font-mono text-[10px] text-dash-text-muted">{section.label}</span>
+                      <span className="font-mono text-[12px] text-dash-text-muted">{section.label}</span>
                     )}
                   </div>
                   <h2 className={isReflective
@@ -636,7 +637,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   <ul className="mt-7 border-y border-dash-border divide-y divide-dash-border">
                     {section.points.map((point, pointIndex) => (
                       <li key={pointIndex} className="flex gap-4 py-4 text-[15px] md:text-base leading-[1.75] text-pretty break-keep text-dash-text-secondary">
-                        <span className="font-mono text-[10px] text-emerald-500 pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
+                        <span className="font-mono text-[12px] text-dash-good pt-1.5">{String(pointIndex + 1).padStart(2, '0')}</span>
                         <span><Prose>{point}</Prose></span>
                       </li>
                     ))}
@@ -666,7 +667,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
             <div className="flex flex-wrap gap-2">
               {article.relatedExperiments.map((experiment) => {
                 const href = getExperimentHref(experiment)
-                const className = 'inline-flex items-center gap-1.5 font-mono text-[11px] text-dash-text-secondary bg-dash-card border border-dash-border rounded px-2.5 py-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-colors'
+                const className = 'inline-flex items-center gap-1.5 font-mono text-[12px] text-dash-text-secondary bg-dash-card border border-dash-border rounded px-2.5 py-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-colors'
                 return isExternalExperimentHref(href) ? (
                   <a key={experiment} href={href} target="_blank" rel="noopener noreferrer" className={className}>
                     {experiment} <ExternalLink className="w-3 h-3" />
@@ -678,7 +679,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                 )
               })}
               {records.map((id) => (
-                <a key={id} href={repositoryHref(id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-mono text-[11px] text-dash-text-secondary bg-dash-card border border-dash-border rounded px-2.5 py-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-colors">
+                <a key={id} href={repositoryHref(id)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-mono text-[12px] text-dash-text-secondary bg-dash-card border border-dash-border rounded px-2.5 py-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-500/30 transition-colors">
                   {id}@{repositories[id].slice(0, 7)} <ExternalLink className="w-3 h-3" />
                 </a>
               ))}
@@ -701,7 +702,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                   data-evidence-id={sourceId}
                   className="scroll-mt-24 grid grid-cols-[28px_1fr] gap-3 md:gap-4 py-5 border-b border-dash-border target:bg-emerald-500/5 transition-colors"
                 >
-                  <span className="font-mono text-[10px] font-semibold text-dash-text-secondary pt-0.5">{String(sourceIndex + 1).padStart(2, '0')}</span>
+                  <span className="font-mono text-[12px] font-semibold text-dash-text-secondary pt-0.5">{String(sourceIndex + 1).padStart(2, '0')}</span>
                   <div>
                     <a
                       href={source.href}
@@ -713,7 +714,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                       <ExternalLink className="w-3.5 h-3.5 text-dash-text-faint group-hover/source:text-emerald-500 flex-shrink-0 mt-0.5" />
                     </a>
                     <div className="text-xs text-pretty break-keep text-dash-text-secondary leading-[1.7]"><KeepTogether>{source.detail}</KeepTogether></div>
-                    {source.source && <div className="mt-2 font-mono text-[10px]/[1.6] text-dash-text-faint [overflow-wrap:anywhere]"><KeepTogether>{source.source}</KeepTogether></div>}
+                    {source.source && <div className="mt-2 font-mono text-[12px]/[1.6] text-dash-text-faint [&>span]:inline-block [&>span]:max-w-full [&>span]:whitespace-normal [overflow-wrap:anywhere]"><KeepTogether>{source.source}</KeepTogether></div>}
                     {backrefs.length > 0 && (
                       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label={text.page.citedIn}>
                         {backrefs.map(({ anchorId, place }) => (
@@ -721,7 +722,7 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
                             key={anchorId}
                             href={`#${anchorId}`}
                             aria-label={text.page.backTo(place, source.label)}
-                            className="inline-flex min-h-6 items-center gap-1 py-1 text-[10px] whitespace-nowrap text-dash-text-muted hover:text-emerald-600 dark:hover:text-emerald-400"
+                            className="inline-flex min-h-6 items-center gap-1 py-1 text-[12px] whitespace-nowrap text-dash-text-muted hover:text-emerald-600 dark:hover:text-emerald-400"
                           >
                             <ArrowLeft className="w-2.5 h-2.5" /> {place}
                           </a>
@@ -750,9 +751,9 @@ function JournalArticleContent({ slug }: { slug: string | undefined }) {
               <div className="grid md:grid-cols-2 gap-4">
                 {related.map((item) => (
                   <Link key={item.slug} to={linkTo(`/notes/${item.slug}`)} className="group bg-dash-card border border-dash-border rounded-lg p-5 hover:bg-dash-card-hover transition-colors">
-                    <div className="text-[10px] text-dash-text-muted mb-3">{text.lensLabels[item.lens]}</div>
+                    <div className="text-[12px] text-dash-text-muted mb-3">{text.lensLabels[item.lens]}</div>
                     <h3 className="font-journal-serif text-[19px] leading-[1.45] tracking-normal text-pretty break-keep text-dash-heading group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-4">{item.title}</h3>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-dash-text-muted">{text.page.read} <ArrowRight className="w-3 h-3" /></span>
+                    <span className="inline-flex items-center gap-1 text-[12px] text-dash-text-muted">{text.page.read} <ArrowRight className="w-3 h-3" /></span>
                   </Link>
                 ))}
               </div>

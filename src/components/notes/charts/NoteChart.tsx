@@ -50,7 +50,7 @@ export function ChartFrame({ chart, table, legend, legendTitle, control, childre
       {control && <div className="mt-4">{control}</div>}
       {legend && legend.length > 0 && <div className="mt-3"><Legend items={legend} title={legendTitle} /></div>}
       <div ref={body} className="mt-4">{asTable ? <Numbers name={words.title} table={table} tall={tall} /> : children}</div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-dash-text-secondary">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-dash-text-secondary">
         <button
           type="button"
           data-as-table={asTable}
