@@ -100,7 +100,7 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
     <ResultCard
       title="Why did tasks not finish?"
       lead={`One square for each task that ended without an answer, out of ${errors.full} in every full run, newest run first. The colour is the reason that the run recorded.${read.length ? ` For ${listed(read)}, we read the cause out of the record ourselves.` : ''}`}
-      note="Point at a square to see the task, the reason in more detail, and the same task in the other runs. The colour says how a task ended. It does not say whose fault it was."
+      note="Point at a square, or tap it, to see the task, the reason in more detail, and the same task in the other runs. The colour says how a task ended. It does not say whose fault it was."
       table={{
         head: ['Run', ...reasons.map(({ name }) => name), 'All', 'In more detail'],
         words: [reasons.length + 2],

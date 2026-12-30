@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import Plot from '../charts/Plot'
+import RunLinks from '../common/RunLinks'
 import { softOf, type Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { listed, plural } from '../results/readResults'
@@ -14,6 +15,11 @@ const PARTS: { id: keyof Outcome; name: string; fill: string; soft?: boolean }[]
   { id: 'own', name: "Finished, but failed the model's own check", fill: 'var(--chart-failed)' },
   { id: 'lost', name: 'Not finished', fill: 'var(--chart-error)' },
 ]
+
+/** A part of a bar. The pale one has an outline, or nothing would show where it ends. */
+const Bar = ({ x, y, w, h, fill, soft }: { x: number; y: number; w: number; h: number; fill: string; soft?: boolean }) => (soft
+  ? <rect x={x + 0.5} y={y + 0.5} width={w - 1} height={h - 1} rx={1.5} fill={fill} fillOpacity={softOf('success')} stroke={fill} />
+  : <rect x={x} y={y} width={w} height={h} rx={1.5} fill={fill} />)
 
 /** What became of the tasks of each full run, and how many of those that were tried again then finished. */
 export default function AgainChart({ errors, runs }: { errors: Errors; runs: readonly Run[] }) {
@@ -48,7 +54,7 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
               <g key={run.run} data-again={run.run} data-parts={parts.map(({ id, tasks }) => `${id} ${tasks}`).join(', ')}>
                 <text x={0} y={line} className="fill-dash-text text-[13px]">{run.model}</text>
                 <text x={92} y={line} className="fill-dash-text-secondary text-[13px]">{run.run}</text>
-                {parts.map((part) => <rect key={part.id} x={part.x} y={y} width={part.w} height={bar} rx={1.5} fill={part.fill} fillOpacity={part.soft ? softOf('success') : 1} />)}
+                {parts.map((part) => <Bar key={part.id} x={part.x} y={y} w={part.w} h={bar} fill={part.fill} soft={part.soft} />)}
                 <text x={width} y={line} textAnchor="end" className="fill-dash-text text-[13px]">{run.again ? <><tspan className="font-semibold">{run.again.finished}</tspan> of {run.again.tasks}</> : '–'}</text>
               </g>
             )
@@ -59,20 +65,21 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
   }, [errors, runs])
 
   const tries = runs.flatMap((run) => triedElsewhere(run) ?? neverTriedAgain(run) ?? [])
-  const checked = runs.filter(({ own }) => own > 0)
+  // The run tried each of them again: that is what the check was for.
+  const checked = runs.flatMap(({ run, own, again }) => (own > 0 && again ? [{ run, own, answers: `${again.finished + own} of the ${again.tasks}` }] : []))
   const shown = PARTS.filter(({ id }) => runs.some((run) => outcomeOf(run)[id] > 0))
   return (
     <ResultCard
       title="Did trying again help?"
       lead="What became of the tasks of each full run. The last column counts the tasks that were tried again, and how many of them finished in the end."
-      note={checked.length > 0 && `In ${listed(checked.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(checked.map(({ own }) => `${own}`))} answers still failed it at the end. An answer is there, so this page counts them as finished. Only the last column leaves them out.`}
+      note={checked.length > 0 && `In ${listed(checked.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(checked.map(({ own }) => `${own}`))} answers still failed it at the end. This page counts them as finished, because an answer is there. Only the last column leaves them out: with them it would say ${listed(checked.map(({ answers }) => answers))}.`}
       table={{
         head: ['Run', 'At once', 'After another try', 'Failed own check', 'Not finished', 'Tried again', 'Then finished'],
         rows: runs.map((run) => { const outcome = outcomeOf(run); return [together(`${run.run}, ${run.model}`), ...PARTS.map(({ id }) => outcome[id]), run.again?.tasks ?? '–', run.again?.finished ?? '–'] }),
       }}
     >
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]/[1.3] text-dash-text">
-        {shown.map(({ id, name, fill, soft }) => <li key={id} className="flex items-center gap-1.5"><svg aria-hidden="true" width="12" height="12" className="shrink-0"><rect width="12" height="12" rx="1.5" fill={fill} fillOpacity={soft ? softOf('success') : 1} /></svg>{name}</li>)}
+        {shown.map(({ id, name, fill, soft }) => <li key={id} className="flex items-center gap-1.5"><svg aria-hidden="true" width="12" height="12" className="shrink-0"><Bar x={0} y={0} w={12} h={12} fill={fill} soft={soft} /></svg>{name}</li>)}
       </ul>
       <Plot
         layout={layout}
@@ -81,7 +88,7 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
       />
       {tries.length > 0 && (
         <ul data-testid="errors-cross-run-retry" className="mt-3 space-y-1 text-sm text-dash-text-secondary">
-          {tries.map((said) => <li key={said}>{said}</li>)}
+          {tries.map((said) => <li key={said}><RunLinks>{said}</RunLinks></li>)}
         </ul>
       )}
     </ResultCard>

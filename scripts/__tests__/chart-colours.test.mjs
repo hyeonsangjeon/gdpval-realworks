@@ -136,6 +136,15 @@ test('text of every strength can be read on the page and on a card', () => {
   }
 })
 
+test('the outline of a finished task and of a pale bar is seen on the card', async () => {
+  const outline = Number((await readFile(new URL('../../src/components/errors/Reasons.tsx', import.meta.url), 'utf8')).match(/export const OUTLINE = ([\d.]+)/)[1])
+  for (const [name, colours] of Object.entries(THEMES)) {
+    const drawn = contrast(softOn(colours['text-muted'], colours.card, outline), colours.card)
+    assert.ok(drawn >= 3, `${name}: a finished task on the card is ${drawn.toFixed(2)}`)
+    assert.ok(contrast(colours['chart-success'], colours.card) >= 3, name)
+  }
+})
+
 test('every reason why a task did not finish has a colour that is seen on the card, told apart by every reader, and taken for no model', async () => {
   const sheet = await readFile(new URL('../../src/components/errors/reasons.css', import.meta.url), 'utf8')
   const { REASONS } = await import('../../src/lib/whyNotFinished.js')

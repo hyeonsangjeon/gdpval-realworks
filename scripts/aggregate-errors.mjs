@@ -5,49 +5,71 @@
 //
 // Reads the index of the reports, and for the full runs that were judged the same
 // recorded causes as the first page (aggregate-results.mjs), so that both pages say
-// the same. Writes one small file, public/generated/errors.json. The build stops
-// when the counts of a run do not add up.
+// the same. The list of runs (runs.json) says how many public runs have no report.
+// Writes one small file, public/generated/errors.json. The build stops when the
+// counts of a run do not add up. A reason that nobody has named yet does not stop
+// it: the page shows the recorded word, and the console says what is missing.
+//
+// The page of a run shows the same second tries: triesByTask, triedAgain and
+// tasksTriedAgain are for aggregate-run-files.mjs too.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isHiddenOfficialExperiment, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
-import { REASONS, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
+import { REASONS, isNewWord, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
 import { composedEntrySummary, withRecordedReasons } from './aggregate-reports.mjs'
 import { EXP035_OUTCOMES, SECTORS, readSources } from './aggregate-results.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GENERATED = join(ROOT, 'public', 'generated')
 
+const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const must = (condition, message) => { if (!condition) throw new Error(`errors: ${message}`) }
-
-/** Complete costs with one call of the model for each task: none was tried twice. */
-const triedOnce = ({ summary, cost_summary: costs }) => {
-  const { status, measured_tasks: measured, components = [] } = costs?.problem_solving_cost ?? {}
-  return status === 'complete' && measured === summary.total_tasks && components.reduce((total, { model_calls: calls }) => total + calls, 0) === summary.total_tasks
-}
+const warn = (message) => console.warn(`⚠️  errors: ${message}`)
 
 /**
  * How many tasks a run tried again and how many of those then finished, over all
- * rounds: `where` is the run that did it when it was another one. Null where the
- * run did not count it.
+ * rounds: `where` is the run that did it when it was another one, and `before` how
+ * many tasks had failed there first. `attempts` are the tries of each task where
+ * triesByTask has them for this run. Null where the run did not count its tries.
  */
 export function triedAgain(report, attempts) {
   const composed = composedEntrySummary(report.meta)
   if (composed) return { tasks: composed.retry_rows, finished: composed.retry_recovered, where: composed.retry_parts.map((id) => id.split('_')[0]), before: composed.first_attempt_error_count }
   if (attempts) return { tasks: attempts.filter((row) => row.attempts > 1).length, finished: attempts.filter((row) => row.attempts > 1 && row.status === 'success').length }
   const rounds = Object.values(report.recovery_stats?.resume_rounds?.per_round ?? {})
-  if (!rounds.length) return triedOnce(report) ? { tasks: 0, finished: 0 } : null
+  // The Codex runs repeat a call inside a task, and the summary does not count that. In all other runs its 0 means none.
+  if (!rounds.length) return report.meta.execution_mode !== 'codex_foundry' && report.summary.retried_count === 0 ? { tasks: 0, finished: 0 } : null
   const sum = (field) => rounds.reduce((total, round) => total + round[field], 0)
   must(sum('attempted') === report.summary.retried_count, `${report.short_id}: the rounds count ${sum('attempted')} tasks, the summary ${report.summary.retried_count}`)
   return { tasks: sum('attempted'), finished: sum('recovered') }
 }
 
-/** The tries of each task in a report that kept them only in its costs: one call of the model is one try. */
-export const triesIn = ({ task_results: rows }) => rows.map(({ status, problem_solving_cost: cost }) => ({ status, attempts: cost.model_calls }))
+/** The whole ids of the tasks that triedAgain counts. Null where the rows of the report say it themselves, with `retried`, or where nobody counted. */
+export function tasksTriedAgain(report, attempts) {
+  if (composedEntrySummary(report.meta)) return report.meta.composition.retry_replaces.map(({ task_id }) => task_id)
+  return attempts?.filter((row) => row.attempts > 1).map(({ task_id }) => task_id) ?? null
+}
 
-/** The file of the page. `causes` holds for each judged full run the cause of every task without a score, `attempts` the tries of a run that counted them by task. */
-export function buildErrors({ reports, jobs, causes, attempts }) {
+/** The tries of each task in a report that kept them only in its costs: one call of the model is one try. */
+export const triesIn = ({ task_results: rows }) => rows.map(({ task_id, status, problem_solving_cost: cost }) => ({ task_id, status, attempts: cost.model_calls }))
+
+/** The tries of each task, by the short id of the run, for the two runs that counted them by task and not in their summary: exp034 in its costs, exp035 in its own record. */
+export async function triesByTask(root = ROOT) {
+  const [exp034, exp035] = await Promise.all([json(join(root, 'public', 'generated', 'reports', 'exp034.json')), json(join(root, EXP035_OUTCOMES))])
+  return { exp034: triesIn(exp034), exp035 }
+}
+
+/** The public runs of the list that this page cannot have, because the site has their grading and no report of them: how many, and how many of them left how many tasks without an answer. */
+export function withoutReport(list) {
+  const missing = list.filter(({ page, hidden }) => !page && !hidden)
+  const lost = missing.map(({ tasks, finished }) => tasks - finished).filter((tasks) => tasks > 0)
+  return { runs: missing.length, lost: lost.length, tasks: lost.reduce((sum, tasks) => sum + tasks, 0) }
+}
+
+/** The file of the page. `causes` holds for each judged full run the cause of every task without a score, `attempts` what triesByTask gives, `list` the list of all runs. */
+export function buildErrors({ reports, jobs, causes, attempts, list }) {
   const sectors = Object.values(SECTORS)
   const words = []
   const placed = (word) => {
@@ -81,7 +103,10 @@ export function buildErrors({ reports, jobs, causes, attempts }) {
         const job = jobs.get(row.task_id)
         must(job && SECTORS[job.sector], `${run}: no sector for ${row.task_id.slice(0, 8)}`)
         failed.set(row.task_id, [row.task_id.slice(0, 8), sectors.indexOf(SECTORS[job.sector]), job.occupation])
-        return [row.task_id, placed(causeOf(row) ?? wordOf(row))]
+        const word = causeOf(row) ?? wordOf(row)
+        if (word === 'none') warn(`${run}: ${row.task_id.slice(0, 8)} has no recorded reason, and the page says so`)
+        else if (isNewWord(word)) warn(`${run}: "${word}" has no plain name in src/lib/whyNotFinished.js, so the page shows it as "${placeOf(word).said}"`)
+        return [row.task_id, placed(word)]
       }),
     }
   }).sort((a, b) => b.date.localeCompare(a.date, 'en') || b.run.localeCompare(a.run, 'en', { numeric: true }))
@@ -96,23 +121,16 @@ export function buildErrors({ reports, jobs, causes, attempts }) {
     words,
     tasks: order.map(([, task]) => task),
     runs: runs.map((run) => ({ ...run, failed: run.failed.map(([id, word]) => [at.get(id), word]) })),
+    withoutReport: withoutReport(list),
   }
 }
 
-const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
-
 async function readAll(root = ROOT) {
   const generated = join(root, 'public', 'generated')
-  const [{ reports }, { jobs, causes }, outcomes] = await Promise.all([json(join(generated, 'reports-index.json')), readSources(root), json(join(root, EXP035_OUTCOMES))])
-  const attempts = { exp035: outcomes }
-  // A report that only this site has keeps the recorded words in its own file. exp034 counted its tries there too, and not in its summary.
-  const whole = await Promise.all(reports.map(async (report) => {
-    if (!report.served_locally) return report
-    const own = await json(join(generated, 'reports', `${report.short_id}.json`))
-    if (report.short_id === 'exp034') attempts.exp034 = triesIn(own)
-    return { ...report, error_tasks: withRecordedReasons(own) }
-  }))
-  return { reports: whole, jobs, causes, attempts }
+  const [{ reports }, { jobs, causes }, attempts, { runs: list }] = await Promise.all([json(join(generated, 'reports-index.json')), readSources(root), triesByTask(root), json(join(generated, 'runs.json'))])
+  // A report that only this site has keeps the recorded words in its own file.
+  const whole = await Promise.all(reports.map(async (report) => (report.served_locally ? { ...report, error_tasks: withRecordedReasons(await json(join(generated, 'reports', `${report.short_id}.json`))) } : report)))
+  return { reports: whole, jobs, causes, attempts, list }
 }
 
 async function main() {
