@@ -174,6 +174,8 @@ The entire flow from experiment to dashboard is automated:
 
 > No manual deploy button needed. Merging the PR is the only human step after triggering the experiment.
 
+A new run should also get its line in `data/runDifferences.json`: one plain sentence on what was different about it. Without one the build warns, and the site says the set-up that the records of the run name.
+
 ---
 
 ## Design System

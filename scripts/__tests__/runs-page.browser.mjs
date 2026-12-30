@@ -284,8 +284,7 @@ async function main() {
         const words = document.createRange()
         words.selectNodeContents(one)
         const [text, box] = [words.getBoundingClientRect(), one.getBoundingClientRect()]
-        // One that only a screen reader gets is a single pixel wide.
-        return box.width > 1 && (text.left < box.left - 0.5 || text.right > box.right + 0.5)
+        return box.width > 0 && (text.left < box.left - 0.5 || text.right > box.right + 0.5)
       }).map((one) => one.textContent))
       assert.deepEqual(crossed, [], `${at}: words run out of their heading or their box`)
       await sized.context().close()
