@@ -42,7 +42,7 @@ export default function CostDetail({ report, grade }: { report: ReportIndexEntry
 
 function Side({ field, tasks, summary, derived, ledger, unit, one, judged = true, strict = false }: { field: CostField; tasks: number; summary: CostSummary | null; derived: DerivedCost | null; ledger: { path: string; sha256: string } | null; unit: string; one: (count: number) => string; judged?: boolean; strict?: boolean }) {
   // The cost record of the run holds only some of its calls. The later count read them all, so it says what it stands on.
-  const later = derived ? <Line name="Worked out later from the tokens" more={`${derived.calls_measured} of the ${derived.calls_total} calls have a price. They belong to ${derived.tasks_with_a_call === tasks ? 'all ' : ''}${derived.tasks_with_a_call} tasks.`} stat="derived" cell={derivedTotalCell(derived)} /> : null
+  const later = derived ? <Line name="Worked out later from the tokens" more={`${derived.calls_total} calls for ${derived.tasks_with_a_call === tasks ? 'all ' : ''}${derived.tasks_with_a_call} tasks. ${derived.calls_measured} of the calls have a price.`} stat="derived" cell={derivedTotalCell(derived)} /> : null
   return (
     <section data-cost-summary-field={field} className="min-w-0">
       <h3 className="mb-1.5 flex items-baseline justify-between gap-3 font-semibold text-dash-heading">{COST_FIELD_LABELS[field]}{summary && <span className="font-normal text-dash-text-muted">{summaryStatusLabel(summary.status)}</span>}</h3>

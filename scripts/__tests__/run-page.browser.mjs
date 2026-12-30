@@ -478,7 +478,7 @@ async function main() {
     await sol.locator('details[data-fold="cost"]').evaluate((node) => { node.open = true })
     const costs = await words(sol.locator('[data-cost-summary-field="problem_solving_cost"]'))
     const { derived_cost: later, cost_summary: { problem_solving_cost: solving } } = reports.find(({ short_id: id }) => id === 'exp035')
-    for (const part of [`${later.calls_measured} of the ${later.calls_total} calls have a price. They belong to all ${later.tasks_with_a_call} tasks.`, `Cost records that hold a call ${solving.receipt_tasks - solving.not_run_tasks} of 220`]) assert.ok(costs.includes(part), costs)
+    for (const part of [`${later.calls_total} calls for all ${later.tasks_with_a_call} tasks. ${later.calls_measured} of the calls have a price.`, `Cost records that hold a call ${solving.receipt_tasks - solving.not_run_tasks} of 220`]) assert.ok(costs.includes(part), costs)
     await sol.context().close()
 
     // 10. The tasks under a reason: two of the same job are told apart by their id, and a finger can hit each of them.

@@ -168,6 +168,9 @@ test('what happened to the task wins over a receipt that says otherwise', () => 
   const lost = cost.costCell(notRun, 'problem_solving_cost', { ran: true });
   assert.equal(lost.text, 'Not recorded');
   assert.equal(lost.isAmount, false);
+  // Tasks whose first call was refused have such a record too, so it does not say that work was done.
+  assert.equal(lost.why, 'The task was run, but its record holds no call. This is not $0; the amount is unknown.');
+  assert.match(cost.costCell(notRun, 'grading_cost', { ran: true }).why, /^The answer went to the judge, but its record holds no call\./);
   // Nobody says otherwise: the receipt is taken at its word.
   assert.equal(cost.costCell(notRun, 'problem_solving_cost').text, 'Not run');
   assert.equal(cost.costCell(free, 'grading_cost').text, '$0.0000');

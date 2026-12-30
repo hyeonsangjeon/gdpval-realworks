@@ -128,6 +128,12 @@ const NEVER_RAN_LABELS: Record<CostField, string> = {
   grading_cost: 'Not judged',
 }
 
+/** What is sure where a record holds no call. Not that work was done: a task can end because its first call was refused. */
+const STARTED: Record<CostField, string> = {
+  problem_solving_cost: 'The task was run',
+  grading_cost: 'The answer went to the judge',
+}
+
 /**
  * The closed vocabulary the producer publishes for `components[].name`: the
  * five stages plus `retry`. No aliases — the names are fixed at the producer
@@ -381,7 +387,7 @@ export function costCell(
 
   if ((ran === false && !amount) || (ran === undefined && receipt.status === 'not_run')) return neverRan()
 
-  if (receipt.status === 'not_run') return without('absent', 'Not recorded', 'The work was done, but its record holds no call. This is not $0; the amount is unknown.')
+  if (receipt.status === 'not_run') return without('absent', 'Not recorded', `${STARTED[field]}, but its record holds no call. This is not $0; the amount is unknown.`)
 
   if (receipt.status === 'complete' && amount !== null) {
     return {
