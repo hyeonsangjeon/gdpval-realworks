@@ -1,9 +1,9 @@
 // What stands around every page, as a reader uses it: the window "How to read
 // this" on a small phone and in a browser that keeps nothing, a line that drops,
 // where the keyboard goes on after a change of page, a head that covers neither
-// the link nor the mark in hand, two fingers and one on a chart, the small
-// explanations, light or dark as the device has it until the reader chooses, and
-// what the first pages load.
+// the link nor the mark in hand and moves nothing, two fingers and one on a
+// chart, the small explanations, light or dark as the device has it until the
+// reader chooses, and what the first pages load.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -28,7 +28,9 @@ async function hookAlone() {
     function Page() {
       const [name, setName] = useState('a.json')
       const { data, error } = useGenerated(name, read)
-      return el('main', null, ['a.json', 'b.json', 'gone.json'].map((one) => el('button', { key: one, onClick: () => setName(one) }, one)), el('output', null, name + ' holds ' + data + (error ? ', error' : '')))
+      const said = name + ' holds ' + data + (error ? ', error' : '')
+      ;(window.drawn ??= []).push(said)
+      return el('main', null, ['a.json', 'b.json', 'gone.json'].map((one) => el('button', { key: one, onClick: () => setName(one) }, one)), el('output', null, said))
     }
     createRoot(document.getElementById('root')).render(el(Page))`
   const { outputFiles: [{ text }] } = await require('esbuild').build({ stdin: { contents, resolveDir: ROOT, loader: 'js' }, bundle: true, write: false, format: 'iife', define: { 'import.meta.env.BASE_URL': '"/"', 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' })
@@ -95,6 +97,17 @@ async function main() {
         }
         await page.context().close()
       })))
+      // The way back closes it too: it belongs to the page that it was opened on.
+      const left = await open('/', PHONE)
+      await left.locator('[data-bottom-bar] a[href$="tab=runs"]').click()
+      await left.waitForURL('**/?tab=runs')
+      await help(left).click()
+      await about(left).waitFor()
+      await left.goBack()
+      await left.waitForURL((url) => !url.search)
+      await about(left).waitFor({ state: 'detached' })
+      await left.context().close()
+
       const page = await open('/', { ...PHONE, before: keepsNothing })
       await help(page).click()
       await about(page).getByRole('button', { name: 'Got it' }).click()
@@ -110,49 +123,101 @@ async function main() {
     // 2. The line drops: the frame stays, the way back works, and when the line is back so is the page.
     async line() {
       await Promise.all([
-        ['/', '[data-bottom-bar] a[href$="tab=runs"]', 'Every run, and what was different about it'],
-        ['/?tab=runs', 'a[href*="/experiments/exp042"]', /^gpt-5\.6-sol on all 220 tasks/],
-      ].map(async ([path, link, title]) => {
+        ['/', '[data-bottom-bar] a[href$="tab=runs"]', 'main tr[data-run]'],
+        ['/?tab=runs', 'main a[href*="/experiments/exp042"]', '#all-tasks'],
+        ['/', '[data-bottom-bar] a[href$="/notes"]', 'a[href*="/notes/"]'],
+      ].map(async ([path, link, drawn]) => {
         const page = await open(path, { ...PHONE, quiet: true })
         const lost = page.getByTestId('error-boundary')
+        const told = async () => {
+          await lost.getByRole('alert').getByText('The connection may have dropped.').waitFor()
+          assert.equal(await page.locator('[data-bottom-bar]').isVisible(), true, `${link}: the pages at the bottom are gone`)
+          assert.equal(await help(page).count(), 1, `${link}: the head is gone`)
+        }
         await page.context().setOffline(true)
         await page.locator(link).filter({ visible: true }).first().click()
-        await lost.getByRole('alert').getByText('The connection may have dropped.').waitFor()
-        assert.equal(await page.locator('[data-bottom-bar]').isVisible(), true, `${path}: the pages at the bottom are gone`)
-        assert.equal(await help(page).count(), 1, `${path}: the head is gone`)
+        await told()
         await lost.getByRole('button', { name: 'Try again' }).click()
         await lost.getByText('The server does not answer. Is this device online?').waitFor()
         await page.goBack()
         await page.locator(link).first().waitFor()
         assert.equal(await lost.count(), 0)
         await page.goForward()
-        await lost.waitFor()
+        await told()
         await page.context().setOffline(false)
         await lost.getByRole('button', { name: 'Try again' }).click()
-        await page.getByRole('heading', { name: title }).waitFor()
+        await page.locator(drawn).first().waitFor()
         assert.equal(await lost.count(), 0)
         await page.context().close()
       }))
+      // With the line back, the way that failed before leads there without a word.
+      const page = await open('/?tab=runs', { ...PHONE, quiet: true })
+      await page.context().setOffline(true)
+      await page.locator('main a[href*="/experiments/exp042"]').first().click()
+      await page.getByTestId('error-boundary').waitFor()
+      await page.goBack()
+      await page.locator('main tr[data-run]').first().waitFor()
+      await page.context().setOffline(false)
+      await page.goForward()
+      await page.locator('#all-tasks').waitFor()
+      await page.context().close()
     },
 
     // 3. After a change of page the keyboard goes on at its title, after the way back at the link that was used. The screen does not move for it.
     async focus() {
-      const page = await open('/?tab=runs')
-      const link = page.locator('main tr[data-run="exp042"] a[href*="/experiments/exp042"]').first()
-      await link.focus()
-      await bring(link, 400)
-      const place = await page.evaluate(() => Math.round(scrollY))
-      const used = await active(page)
-      await page.keyboard.press('Enter')
-      await page.waitForURL('**/experiments/exp042')
-      await page.waitForFunction(() => document.activeElement.matches('h1:not([data-site])'))
-      assert.match((await active(page))[1], /^gpt-5\.6-sol on all 220 tasks/)
-      assert.equal(await page.evaluate(() => scrollY), 0)
-      await page.goBack()
-      await page.waitForFunction((text) => document.activeElement.textContent.trim() === text, used[1])
-      assert.deepEqual(await active(page), used)
-      await page.waitForFunction((at) => Math.abs(scrollY - at) <= 8, place)
+      /** On a tab the first heading is the name of the site, and the title of the page comes after it. */
+      const title = (page) => page.evaluate(() => {
+        const shown = (names) => [...document.querySelectorAll(names)].find((node) => node.getClientRects().length)
+        const { tagName, textContent } = shown('h1:not([data-site])') ?? shown('main h2')
+        return [tagName, textContent.trim()]
+      })
+      // On a slow line the page before stays in the document for a while, unseen, and a page is drawn once without its numbers and once with them.
+      await Promise.all([
+        ['/?tab=runs', 'main tr[data-run="exp042"] a[href*="/experiments/exp042"]'],
+        ['/experiments/exp059', 'main a[href$="tab=runs"]'],
+        ['/experiments/exp059', '[data-testid="run-to-grade"]'],
+        // In a fold, which is closed again when the page is drawn anew.
+        ['/experiments/exp059', 'main details a[href*="/grades/"]'],
+        ['/experiments/exp999', '[data-testid="not-found"] a[href$="tab=runs"]'],
+        ['/', 'header nav a[href$="/notes"]'],
+        ['/notes?lang=en', 'a[href*="/notes/"]'],
+        ['/notes/what-does-success-mean?lang=en', 'article a[href*="/notes/"]:has(h3)'],
+        // A button leads on as well, but the way back leads to the title.
+        ['/notes/what-does-success-mean?lang=en', 'header button'],
+      ].map(async ([path, name]) => {
+        const page = await open(path)
+        let flying = 0
+        page.on('request', () => { flying += 1 })
+        for (const end of ['requestfinished', 'requestfailed']) page.on(end, () => { flying -= 1 })
+        await page.context().route((url) => url.origin === origin, async (route) => { await new Promise((ok) => { setTimeout(ok, 150) }); await route.fallback() })
+        /** Until nothing has been on its way for a while. */
+        const drawn = async () => { for (let calm = 0; calm < 8; calm = flying ? 0 : calm + 1) await page.waitForTimeout(50) }
+        const here = page.url()
+        const fold = page.locator(name).first().locator('xpath=ancestor::details[not(@open)]/summary')
+        if (await fold.count()) await fold.click()
+        const sign = page.locator(name).filter({ visible: true }).first()
+        await sign.focus()
+        const place = await sign.evaluate((node) => { window.scrollTo({ top: node.closest('header') ? 900 : scrollY + node.getBoundingClientRect().top - 400, behavior: 'instant' }); return scrollY })
+        const used = await active(page)
+        await page.waitForTimeout(150)
+        await page.keyboard.press('Enter')
+        await page.waitForURL((url) => url.href !== here)
+        await drawn()
+        assert.deepEqual(await active(page), await title(page), `${path}, ${name}: the focus is not on the title of the new page`)
+        assert.equal(await page.evaluate(() => scrollY), 0, `${path}, ${name}: the new page does not start at its top`)
+        await page.goBack()
+        await page.waitForURL(here)
+        await drawn()
+        assert.deepEqual(await active(page), used[0] === 'A' ? used : await title(page), `${path}, ${name}: the focus is lost on the way back`)
+        // What has the focus may be drawn once more. The focus stays with it, and the screen where it is.
+        await page.evaluate(() => { const node = document.activeElement; const anew = node.cloneNode(true); anew.removeAttribute('tabindex'); node.replaceWith(anew) })
+        await page.waitForTimeout(100)
+        assert.deepEqual(await active(page), used[0] === 'A' ? used : await title(page), `${path}, ${name}: the focus is lost when the page is drawn once more`)
+        assert.ok(Math.abs((await page.evaluate(() => scrollY)) - place) <= 8, `${path}, ${name}: the way back does not lead to the place`)
+        await page.context().close()
+      }))
       // A filter changes the address, and nothing else.
+      const page = await open('/?tab=runs')
       const words = page.getByRole('searchbox')
       await words.fill('astra')
       await page.waitForURL('**q=astra*')
@@ -162,18 +227,24 @@ async function main() {
       await choice.selectOption({ index: 1 })
       await page.waitForURL(/[?&]model=/)
       assert.equal(await choice.evaluate((node) => node === document.activeElement), true, 'the choice lost the focus')
-      // A link inside a page to another tab goes with its page.
-      await page.goto(`${base}/experiments/exp999`)
-      await page.getByTestId('not-found').getByRole('link', { name: 'list of all runs' }).click()
-      await page.waitForFunction(() => document.activeElement.tagName === 'H2')
-      assert.equal((await active(page))[1], 'Every run, and what was different about it')
       await page.context().close()
     },
 
-    // 4. The head of the page covers nothing that the keyboard stands on: neither a link on the way up, nor a mark in a chart.
+    // 4. The head of the page covers nothing that the keyboard stands on: neither a link on the way up, nor a mark in a chart. A step inside the head moves nothing.
     async head() {
-      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/experiments/exp059', '/notes/what-does-success-mean?lang=en'].map(async (path) => {
+      await Promise.all(['/', '/experiments/exp059', '/notes?lang=en', '/notes/what-does-success-mean?lang=en'].map(async (path) => {
         const page = await open(path)
+        await page.locator('header button').filter({ visible: true }).last().focus()
+        await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }))
+        for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab']) {
+          await page.keyboard.press(key)
+          await page.waitForTimeout(50)
+          assert.deepEqual(await page.evaluate(() => [document.querySelector('header').contains(document.activeElement), scrollY]), [true, 900], `${path}: the page runs away under its head`)
+        }
+        await page.context().close()
+      }))
+      await Promise.all([['/'], ['/?tab=runs'], ['/?tab=errors'], ['/experiments/exp059'], ['/notes/what-does-success-mean?lang=en'], ['/notes?lang=en', { width: 320, height: 568 }]].map(async ([path, size]) => {
+        const page = await open(path, size)
         await page.evaluate(() => { window.scrollTo(0, 1e6); const end = document.body.appendChild(document.createElement('button')); end.focus() })
         let stops = 0
         for (; stops < 220; stops += 1) {
@@ -256,6 +327,8 @@ async function main() {
       const sign = (page) => page.locator('main button[aria-label]:has(svg.lucide-info)').filter({ visible: true }).first()
       for (const width of [390, 820]) {
         const page = await open('/experiments/exp059', { width, height: 900, touch: true })
+        // Safari gives a button no focus when it is tapped, so there is none that a tap elsewhere could take away.
+        if (width === 390) await page.evaluate(() => document.addEventListener('mousedown', (event) => event.preventDefault()))
         const words = await sign(page).getAttribute('aria-label')
         await sign(page).tap()
         await page.waitForFunction(() => document.querySelector('[role="tooltip"]')?.getBoundingClientRect().left >= 0)
@@ -316,9 +389,10 @@ async function main() {
       await page.goto('http://hook.test/')
       for (const [name, says] of [['a', 'a.json holds a'], ['b', 'b.json holds b'], ['a', 'a.json holds a'], ['gone', 'gone.json holds null, error'], ['a', 'a.json holds a']]) {
         await page.getByRole('button', { name: `${name}.json` }).click()
-        await page.waitForTimeout(150)
-        assert.equal(await page.locator('output').innerText(), says)
+        await page.waitForFunction((text) => document.querySelector('output').textContent === text, says, { timeout: 5000 }).catch(async () => assert.equal(await page.locator('output').innerText(), says))
       }
+      const wrong = (await page.evaluate(() => window.drawn)).filter((text) => !/^(?:(a|b)\.json holds (?:null|\1)|gone\.json holds null(?:, error)?)$/.test(text))
+      assert.deepEqual(wrong, [], 'a file was drawn under the name of another')
       await page.context().close()
     },
 
@@ -335,8 +409,9 @@ async function main() {
   }
 
   try {
-    const ended = await Promise.allSettled(Object.values(parts).map((part) => part()))
-    const failed = ended.flatMap(({ reason }, index) => (reason ? [`${Object.keys(parts)[index]}: ${reason.message}`] : []))
+    // One after the other: a finger is a matter of time, and a busy machine would miss it.
+    const failed = []
+    for (const [name, part] of Object.entries(parts)) await part().catch((error) => failed.push(`${name}: ${error.message}`))
     assert.deepEqual(failed, [])
     assert.deepEqual(errors, [])
     console.log(`the frame: ${Object.keys(parts).join(', ')}`)
