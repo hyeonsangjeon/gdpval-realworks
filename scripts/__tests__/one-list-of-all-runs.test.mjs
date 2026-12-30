@@ -34,7 +34,12 @@ test('Node 20 can run every script and every test of the site', async () => {
   const alone = ['check-grading-analysis.mjs', '__tests__/grading-analysis-check.test.mjs'];
   const files = (await readdir(join(ROOT, 'scripts'), { recursive: true })).filter((name) => /\.m?js$/.test(name) && !alone.includes(name));
   assert.ok(files.length > 40);
-  for (const name of files) assert.doesNotMatch(await text(`scripts/${name}`), /(?:\bfrom|\bimport)\s*\(?\s*['"][^'"\n]+\.tsx?['"]/, `${name} imports a TypeScript file. scripts/load-official-filter.mjs shows how to read one`);
+  // esbuild says what a file really imports. Some tests hold the text of a page for the browser, and that one may import what it likes.
+  const imports = [];
+  const listen = { name: 'listen', setup: (one) => one.onResolve({ filter: /.*/ }, ({ kind, path, importer }) => { if (kind === 'entry-point') return null; imports.push([importer, path]); return { path, external: true }; }) };
+  await createRequire(join(ROOT, 'package.json'))('esbuild').build({ entryPoints: files.map((name) => join(ROOT, 'scripts', name)), bundle: true, write: false, outdir: ROOT, format: 'esm', platform: 'node', logLevel: 'silent', plugins: [listen] });
+  assert.ok(imports.some(([from, path]) => from.endsWith('aggregate-runs.mjs') && path === './load-official-filter.mjs'));
+  assert.deepEqual(imports.filter(([, path]) => /\.tsx?$/.test(path)), [], 'scripts/load-official-filter.mjs shows how to read a TypeScript file');
 });
 
 test('what a reader asks for stands in the address, and only what is not the default', () => {
