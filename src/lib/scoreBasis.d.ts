@@ -1,7 +1,8 @@
 export function scoreBasisNote(grade: {
 	summary?: { avg_score_pct?: number | null; graded_tasks?: number; total_tasks?: number } | null
-	tasks?: ReadonlyArray<{ error?: unknown; reached_judge?: boolean }> | null
+	tasks?: ReadonlyArray<{ error?: unknown; reached_judge?: boolean; outcome?: string }> | null
 }): string | null
+export function isUnreadZero(task: { error?: unknown; reached_judge?: boolean; outcome?: string }): boolean
 export function answerKeyNote(experimentId: string | null | undefined): {
 	tasks: string[]
 	card: string

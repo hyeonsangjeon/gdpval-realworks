@@ -14,11 +14,21 @@
  */
 
 /**
+ * Whether a task counts as 0 although no judge read an answer to it. In the two
+ * gradings of May the judge did mark the tasks called `unclassified`, line by
+ * line, so their points are its own. The build scripts ask here. readGrade.ts, which
+ * loads nothing, has the same rule, and gradings-data.test.mjs compares the two.
+ *
+ * @param {{ error?: unknown, reached_judge?: boolean, outcome?: string }} task
+ */
+export const isUnreadZero = (task) => !task.error && task.reached_judge === false && task.outcome !== 'unclassified'
+
+/**
  * One line on how the average was counted, or `null` when the grading has
  * no score or no tasks.
  *
  * @param {{ summary?: { avg_score_pct?: number | null, graded_tasks?: number, total_tasks?: number } | null,
- *           tasks?: ReadonlyArray<{ error?: unknown, reached_judge?: boolean }> | null }} grade
+ *           tasks?: ReadonlyArray<{ error?: unknown, reached_judge?: boolean, outcome?: string }> | null }} grade
  * @returns {string | null}
  */
 export function scoreBasisNote(grade) {
@@ -35,7 +45,7 @@ export function scoreBasisNote(grade) {
     ? `Average over all ${total} tasks. The ${left === 1 ? 'one without a score counts' : `${left} without a score count`} as 0.`
     : `Average over ${counted} of the ${total} tasks. The other ${left === 1 ? 'one has' : `${left} have`} no score and ${left === 1 ? 'is' : 'are'} left out.`
   const tasks = Array.isArray(grade.tasks) ? grade.tasks : []
-  const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false && t.outcome !== 'unclassified').length
+  const zeroUnjudged = tasks.filter(isUnreadZero).length
   if (zeroUnjudged === 0) return base
   return `${base} No judge saw an answer to ${zeroUnjudged} of the ${every ? 'other ' : ''}${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
 }

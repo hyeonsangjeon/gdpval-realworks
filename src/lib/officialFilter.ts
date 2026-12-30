@@ -42,12 +42,10 @@
  * `experimentGradeFor`, so it reads the card this filter leaves on screen.
  */
 import type { GradeResult } from '../hooks/useGrades'
-import type { ExperimentEntry } from '../types/report'
 import {
   COMPOSED_PART_GRADE_IDS,
   isComposedPartGradeId,
   isHiddenDiagnosticExperimentId,
-  isHiddenOfficialExperiment,
   isOfficialGradeId,
   isPartialCorpusGrade,
   isSmokeExperimentId,
@@ -175,7 +173,8 @@ export function isDerivedGrade(g: Pick<GradeResult, 'id'>): boolean {
 export function hiddenGradeReason(g: GradeResult): HiddenGradeReason | null {
   if (isOfficialGrade(g)) return null
   if (isDemoGrade(g)) return 'demo'
-  if (isSmokeId(g.experiment_id) || isSmokeId(g.id)) return 'smoke'
+  // A recount of a small test is a recount first: the page can then name its source.
+  if (isSmokeId(g.experiment_id) || isSmokeId(g.id)) return isDerivedGrade(g) ? 'derived' : 'smoke'
   if (isHiddenDiagnosticExperimentId(g.experiment_id) || isHiddenDiagnosticExperimentId(g.id)) {
     return 'diagnostic'
   }
@@ -238,15 +237,4 @@ export function experimentGradeFor<T extends GradeResult>(
     firstHidden ??= g
   }
   return firstHidden
-}
-
-/**
- * True when an experiment (inference report) should be hidden from the default
- * view: smoke/test runs and explicitly registered diagnostic reports.
- * `?debug=1` still exposes every underlying report.
- */
-export function isHiddenExperiment(
-  e: Pick<ExperimentEntry, 'short_id' | 'experiment_name' | 'total_tasks'>,
-): boolean {
-  return isHiddenOfficialExperiment(e)
 }

@@ -51,6 +51,7 @@ export function rowsOf(tasks: readonly GradedTask[], known: readonly KnownTask[]
     const id = task.task_id.slice(0, 8)
     const about = of.get(id)
     const score = exactScore(task)
+    // The rule of isUnreadZero in src/lib/scoreBasis.js.
     const state: State = score === null ? 'none' : task.reached_judge === false && task.outcome !== 'unclassified' ? 'zero' : 'judged'
     const beside = other === null || !about || state !== 'judged' || about.states[other] !== 'judged' ? null : about.scores[other]
     return {

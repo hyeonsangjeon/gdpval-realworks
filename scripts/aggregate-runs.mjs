@@ -133,7 +133,8 @@ function judgedAs(grade) {
   // The published average was rounded by another program, so the last digit may differ.
   must(scores.length === (counted ?? 0) && (average === null || Math.abs(average - published) < 0.011), `${runOf(grade)}: the rows give ${average} over ${scores.length}, the grade says ${published} over ${counted}`)
   const by = { grade: grade.id, judge: grade.judge_model }
-  if (average !== null) return { ...by, score: published, counted, read: grade.tasks.filter((task) => stateOf(task) === 'judged').length }
+  // Four decimals: the pages print one, and 87.6486 by way of 87.65 would be 87.7.
+  if (average !== null) return { ...by, score: round(scores.reduce((sum, score) => sum + score, 0) / scores.length, 4), counted, read: grade.tasks.filter((task) => stateOf(task) === 'judged').length }
   warn(`${runOf(grade)}: it was judged, and no task has a score`)
   return { ...by, score: null, counted: null, read: null }
 }

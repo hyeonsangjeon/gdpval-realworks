@@ -110,8 +110,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const parts = (date: string) => { const [year, month, day] = date.split('-').map(Number); return { year, month, day } }
 /** `2026-12-24` as `24 Dec`. */
 export const dayOf = (date: string) => { const { month, day } = parts(date); return `${day} ${MONTHS[month - 1].slice(0, 3)}` }
-/** The days of a run without the year: `24 Dec`, `5 to 7 Dec` or `30 Nov to 2 Dec`. */
-export const dates = ({ from, date }: Pick<Run, 'from' | 'date'>) => (from === date ? dayOf(date) : `${from.slice(0, 7) === date.slice(0, 7) ? parts(from).day : dayOf(from)} to ${dayOf(date)}`)
+/** The days of a run without the year of the last one: `24 Dec`, `5 to 7 Dec`, `30 Nov to 2 Dec` or `24 Dec 2026 to 4 Jan`. */
+export const dates = ({ from, date }: Pick<Run, 'from' | 'date'>) => (from === date ? dayOf(date) : `${from.slice(0, 7) === date.slice(0, 7) ? parts(from).day : dayOf(from)}${from.slice(0, 4) === date.slice(0, 4) ? '' : ` ${from.slice(0, 4)}`} to ${dayOf(date)}`)
 export const days = (run: Pick<Run, 'from' | 'date'>) => `${dates(run)} ${run.date.slice(0, 4)}`
 /** The last day with its year, in one piece, for a narrow column. */
 export const lastDay = ({ date }: Pick<Run, 'date'>) => days({ from: date, date }).replace(/ /g, '\u00a0')
