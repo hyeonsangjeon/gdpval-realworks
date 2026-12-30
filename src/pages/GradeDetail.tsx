@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { BookOpen, ExternalLink, EyeOff, Info, ShieldAlert } from 'lucide-react'
 import AnswerKeyNote from '../components/AnswerKeyNote'
 import NotFound from '../components/NotFound'
-import PageFrame, { tabAddress } from '../components/PageFrame'
+import PageFrame, { pageAddress, tabAddress, useDebug } from '../components/PageFrame'
 import InfoTooltip from '../components/common/InfoTooltip'
 import HowJudged from '../components/grade/HowJudged'
 import OwnScores from '../components/grade/OwnScores'
@@ -75,7 +75,7 @@ export default function GradeDetail() {
 }
 
 function Way({ here }: { here?: string }) {
-  const debug = useSearchParams()[0].get('debug') === '1'
+  const debug = useDebug()
   return (
     <nav aria-label="Where you are" className="text-sm text-dash-text-secondary">
       <Link to={tabAddress('grading', debug)} className={LINK}>All gradings</Link>
@@ -95,6 +95,7 @@ const titleOf = (grade: GradeResult) => (grade.grade_status === 'legacy_dummy' |
  * The names of the jobs and the other runs come with that one. Until then the page keeps their places free.
  */
 function Grade({ grade, gradings, coming, results, pending }: { grade: GradeResult; gradings: Gradings | null; coming: boolean; results: Results | null; pending: boolean }) {
+  const debug = useDebug()
   const [searchParams, setSearchParams] = useSearchParams()
   const s = grade.summary
   const runs = results?.runs ?? []
@@ -146,7 +147,7 @@ function Grade({ grade, gradings, coming, results, pending }: { grade: GradeResu
           {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} <span className="whitespace-nowrap">{listener}</span> listened to the sound for it.</span>}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          {grade.run_short_id && <Link to={`/experiments/${grade.run_short_id}`} data-testid="grade-to-run" className={LINK}>How the run was made: {grade.run_short_id}</Link>}
+          {grade.run_short_id && <Link to={pageAddress('experiments', grade.run_short_id, debug)} data-testid="grade-to-run" className={LINK}>How the run was made: {grade.run_short_id}</Link>}
           {/* The page of a run leads to its answers itself. */}
           {!grade.run_short_id && grade.dataset_url && <a href={grade.dataset_url} data-testid="grade-answers" target="_blank" rel="noopener noreferrer" className={`${LINK} inline-flex items-center gap-1`}>The answers on Hugging Face <ExternalLink aria-hidden="true" className="h-3 w-3" /></a>}
           <Link to="/notes/how-far-to-trust-an-ai-grade" className={LINK}>{relatedNoteTitle('how-far-to-trust-an-ai-grade')}</Link>
@@ -208,6 +209,7 @@ function Grade({ grade, gradings, coming, results, pending }: { grade: GradeResu
 
 /** What a reader must know before the first number. `other` is the grading that replaced this one, or the one that it was recomputed from. */
 function Notices({ grade, other }: { grade: GradeResult; other: string | undefined }) {
+  const debug = useDebug()
   const provenanceNotice = routeProvenanceNotice(
     grade.source_azure_ai_provenance_status,
     grade.experiment_id,
@@ -235,7 +237,7 @@ function Notices({ grade, other }: { grade: GradeResult; other: string | undefin
             <span className="font-semibold">Not in the list of gradings.</span>{' '}
             {hiddenReason === 'superseded' && (other ? (
               <>
-                A <Link to={`/grades/${encodeURIComponent(other)}`} title={other} className="underline">later grading</Link> of the same run, with the same judge and checklist, replaced this one.
+                A <Link to={pageAddress('grades', other, debug)} title={other} className="underline">later grading</Link> of the same run, with the same judge and checklist, replaced this one.
               </>
             ) : (
               <>A later grade replaced this one. It stays here as a record.</>
@@ -250,7 +252,7 @@ function Notices({ grade, other }: { grade: GradeResult; other: string | undefin
               <>
                 This grade was recomputed from{' '}
                 {other ? (
-                  <Link to={`/grades/${encodeURIComponent(other)}`} title={other} className="underline">the earlier grading</Link>
+                  <Link to={pageAddress('grades', other, debug)} title={other} className="underline">the earlier grading</Link>
                 ) : (
                   'an earlier grade'
                 )}{' '}
@@ -283,7 +285,7 @@ function Notices({ grade, other }: { grade: GradeResult; other: string | undefin
       {owner && (
         <div className="flex items-start gap-2 rounded-md border border-dash-accent/30 bg-dash-accent/10 px-3 py-1.5 text-sm text-dash-accent" data-testid="grade-part-of">
           <Info className="mt-0.5 h-4 w-4 flex-shrink-0" />
-          <span>This grading is one part of <Link to={`/grades/${owner}`} className="font-mono underline">{owner}</Link>. The score over all 220 tasks is there.</span>
+          <span>This grading is one part of <Link to={pageAddress('grades', owner, debug)} className="font-mono underline">{owner}</Link>. The score over all 220 tasks is there.</span>
         </div>
       )}
     </div>

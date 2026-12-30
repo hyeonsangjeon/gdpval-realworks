@@ -42,6 +42,14 @@ export function tabAddress(id: TabKey, debug: boolean) {
   return { pathname: '/', search: text && `?${text}` }
 }
 
+/** The address of the page of a run or of a grading. `?debug=1` stays on here too. `more` is what else belongs behind the question mark, such as the task to open. */
+export function pageAddress(page: 'experiments' | 'grades', id: string, debug: boolean, more: Record<string, string> = {}) {
+  const text = new URLSearchParams({ ...more, ...(debug ? { debug: '1' } : {}) }).toString()
+  return { pathname: `/${page}/${encodeURIComponent(id)}`, search: text && `?${text}` }
+}
+
+export const useDebug = () => useSearchParams()[0].get('debug') === '1'
+
 /**
  * What stands around every page of the dashboard: the name, the tabs, the theme,
  * the help and the build. `tab` is the tab that is open. A page below a tab
@@ -57,8 +65,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
     document.title = `${title} | ${SITE}`
     return () => { document.title = SITE }
   }, [title])
-  const [searchParams] = useSearchParams()
-  const debug = searchParams.get('debug') === '1'
+  const debug = useDebug()
   const { isDark, toggle: toggleTheme } = useTheme()
   /** Where the window "How to read this" was opened. It belongs to that place, so the way back closes it. */
   const [aboutAt, setAboutAt] = useState<Location | null>(null)

@@ -246,6 +246,9 @@ test('a null denominator reads as "not recorded", not as 0% and not as none requ
   assert.equal(r.fraction, null);
   assert.equal(r.comparable, false);
   assert.notEqual(r.standing, 'none-required', 'no record is not a recorded zero');
+  // The sentence stands on the page of a run, for readers who divide nothing.
+  assert.match(r.caveat, /did not record how many tasks needed a file/);
+  assert.doesNotMatch(r.caveat, /denominator/);
 
   // The old rule turned this one into a rate as well: `null > 0` is false.
   assert.equal(oldRule(fg), '0%');

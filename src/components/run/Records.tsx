@@ -11,10 +11,14 @@ const NOTE = 'mt-2 text-dash-text-secondary'
 const time = (ms: number | null | undefined) => (ms == null ? '–' : inTime(ms))
 const percent = (value: number) => `${value.toFixed(1)}%`
 
+const roundsOf = ({ recovery_stats: recovery }: ReportIndexEntry) => readRetryRounds(recovery?.resume_rounds?.per_round)
+/** Whether this part says anything about tries. A run that repeated its calls inside a task has no rounds, and "Tried again" at the top of the page counts them. */
+export const hasTries = (report: ReportIndexEntry) => roundsOf(report).length > 0 || Boolean(report.execution_metrics)
+
 /** What the run wrote down about its time, its files and its later rounds. */
 export default function Records({ report }: { report: ReportIndexEntry }) {
-  const { summary, recovery_stats: recovery, execution_metrics: work, agentic_metrics: loop } = report
-  const rounds = readRetryRounds(recovery?.resume_rounds?.per_round)
+  const { summary, execution_metrics: work, agentic_metrics: loop } = report
+  const rounds = roundsOf(report)
   return (
     <div className="grid gap-x-10 gap-y-7 text-sm md:grid-cols-2">
       <Part title="Time of the tasks">

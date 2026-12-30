@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
+import { pageAddress, useDebug } from '../PageFrame'
 import { day, mostFrequent, type Reason, type Run } from './readErrors'
 
 /** So many rows at first. All of them are one click away. */
@@ -15,6 +16,7 @@ let opened = false
 
 /** Every run in one line, with the way to its own page, where its long texts stand. */
 export default function RunTable({ runs, reasons, absent }: { runs: readonly Run[]; reasons: readonly Reason[]; absent: string | null }) {
+  const debug = useDebug()
   const [open, setOpen] = useState(opened)
   const body = useRef<HTMLTableSectionElement>(null)
   // The button goes away with the click. A reader with a keyboard goes on at the first of the new rows.
@@ -46,7 +48,7 @@ export default function RunTable({ runs, reasons, absent }: { runs: readonly Run
                   <span className="block text-[13px] text-dash-text-muted md:hidden">{day(run.date)}</span>
                   <span className="mt-1 block text-[13px]/[1.45] text-dash-text md:hidden">
                     {lost} of {run.tasks} tasks not finished{run.again ? `, ${again} tried again` : ''}.{lost > 0 && <> Most frequent: {why}.</>}
-                    <ToRun run={run} />
+                    <ToRun run={run} debug={debug} />
                   </span>
                 </th>
                 <td className={`${roomFor('Date')} whitespace-nowrap py-2 pr-4 text-dash-text-secondary`}>{day(run.date)}</td>
@@ -55,21 +57,21 @@ export default function RunTable({ runs, reasons, absent }: { runs: readonly Run
                 <td className={`${roomFor('Not finished')} ${RIGHT} font-semibold`}>{lost}</td>
                 <td className={`${roomFor('Tried again')} ${RIGHT}`}>{again}</td>
                 <td className="hidden py-2.5 pr-4 text-dash-text md:table-cell lg:py-2">{why}</td>
-                <td className="hidden py-2.5 md:table-cell md:whitespace-nowrap lg:py-2"><ToRun run={run} /></td>
+                <td className="hidden py-2.5 md:table-cell md:whitespace-nowrap lg:py-2"><ToRun run={run} debug={debug} /></td>
               </tr>
             )
           })}
         </tbody>
       </table>
       {!open && runs.length > FIRST && <button type="button" onClick={openAll} className="mt-3 w-full rounded-md border border-dash-border-active py-2.5 text-sm font-semibold text-dash-accent hover:bg-dash-card-hover">Show all {runs.length} runs</button>}
-      {absent && <p data-testid="no-report" className="mt-3 text-sm text-dash-text-secondary">{absent} <Link to="/?tab=runs&judged=1" className="text-dash-accent underline underline-offset-4">See the judged runs</Link></p>}
+      {absent && <p data-testid="no-report" className="mt-3 text-sm text-dash-text-secondary">{absent} <Link to={`/?tab=runs&judged=1${debug ? '&debug=1' : ''}`} className="text-dash-accent underline underline-offset-4">See the judged runs</Link></p>}
     </section>
   )
 }
 
 /** The way to the page of a run, and there to its AI text where it has one. On a tablet the last words are only for a screen reader. */
-const ToRun = ({ run }: { run: Run }) => (
-  <Link to={`/experiments/${run.run}${run.analysis ? '#ai-text' : ''}`} className="block w-fit py-1 text-dash-accent underline underline-offset-4 md:py-0">
+const ToRun = ({ run, debug }: { run: Run; debug: boolean }) => (
+  <Link to={{ ...pageAddress('experiments', run.run, debug), hash: run.analysis ? '#ai-text' : '' }} className="block w-fit py-1 text-dash-accent underline underline-offset-4 md:py-0">
     {run.analysis ? 'Read the AI analysis' : 'Open the page'}<span className="md:sr-only lg:not-sr-only lg:whitespace-nowrap"> of this run</span><span className="sr-only">: {run.run}</span>
   </Link>
 )

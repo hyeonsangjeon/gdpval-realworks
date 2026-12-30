@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import ComposedReading from '../ComposedReading'
+import { pageAddress, useDebug } from '../PageFrame'
 import { inWords, listed } from '../results/readResults'
 import type { CompositeGrade } from '../../hooks/useGrades'
 import { HF_BASE } from '../../hooks/useReports'
@@ -16,6 +17,7 @@ const number = (value: number | null | undefined) => (value == null ? '–' : va
 
 /** What an entry of several runs was read from, and on which tasks each of its figures stands. Every number is in the report. */
 export default function Composition({ meta, summary, composite }: { meta: ReportMeta; summary: ReportSummary; composite: CompositeGrade | null }) {
+  const debug = useDebug()
   const composition = meta.composition
   const parts = meta.parts ?? []
   if (!composition) return null
@@ -53,7 +55,7 @@ export default function Composition({ meta, summary, composite }: { meta: Report
                   <td className={CELL}>{part.date}</td>
                   <td className={`${CELL} font-mono text-[13px]`}>{part.runner_image ?? '–'}</td>
                   <td className={CELL}><a href={`${HF_BASE}/${part.experiment_id}/tree/${part.revision}`} title={`${part.repo_id} @ ${part.revision}`} target="_blank" rel="noopener noreferrer" className={LINK}>version {part.revision.slice(0, 8)}</a></td>
-                  <td className="py-2"><Link to={`/grades/${part.grade_id}`} data-testid="composition-grade-link" className={LINK}>its grading</Link></td>
+                  <td className="py-2"><Link to={pageAddress('grades', part.grade_id, debug)} data-testid="composition-grade-link" className={LINK}>its grading</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -126,12 +128,13 @@ function Change({ name, from, to }: { name: string; from: string; to: string }) 
  * before the runs. Nothing for an entry that was set beside no other.
  */
 function Comparison({ meta }: { meta: ReportMeta }) {
+  const debug = useDebug()
   const view = comparisonView(meta)
   if (!view) return null
   return (
     <Part title={`Beside ${view.otherModel}`}>
       <div className="space-y-3" data-testid="composition-comparison">
-        <p className="max-w-[880px]"><Link to={`/experiments/${view.otherShortId}`} className={LINK}>{view.otherShortId}</Link> did the same tasks with {view.otherModel}. The second tries of both count, and the differences were taken before rounding.</p>
+        <p className="max-w-[880px]"><Link to={pageAddress('experiments', view.otherShortId, debug)} className={LINK}>{view.otherShortId}</Link> did the same tasks with {view.otherModel}. The second tries of both count, and the differences were taken before rounding.</p>
         <div className="overflow-x-auto">
           <table className="text-left tabular-nums">
             <thead><tr><th scope="col" className={HEAD}>Average score</th><th scope="col" className={`${HEAD} text-right`}>{meta.model}</th><th scope="col" className={`${HEAD} text-right`}>{view.otherModel} ({view.otherShortId})</th><th scope="col" className={`${LAST_HEAD} text-right`}>Difference</th></tr></thead>

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigationType } from 'react-router-dom'
 import { AnswerKeyMark } from '../AnswerKeyNote'
+import { pageAddress, useDebug } from '../PageFrame'
 import type { TaskGrade } from '../../hooks/useGrades'
 import { shortPartId } from '../../lib/composedReport'
 import { formatTrialScore, trialScoreTitle } from '../../lib/trialScore.js'
@@ -50,12 +51,12 @@ export default function TaskTable({ rows, colour, beside, experimentId, grading,
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <input type="search" aria-label="Search by job or task id" placeholder="Job or task id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
             {known && (
-              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
+              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:flex-none`}>
                 <option value="">All kinds of work</option>
                 {sectors.map((name) => <option key={name}>{name}</option>)}
               </select>
             )}
-            <select aria-label="Judged score" value={choice.band} onChange={(event) => set({ band: event.target.value as Band })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
+            <select aria-label="Judged score" value={choice.band} onChange={(event) => set({ band: event.target.value as Band })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:flex-none`}>
               {bands.map(({ id, name, tasks }) => <option key={id} value={id}>{name} ({tasks})</option>)}
             </select>
           </div>
@@ -105,8 +106,9 @@ export default function TaskTable({ rows, colour, beside, experimentId, grading,
 
 /** The name of a job. Where the run has a page, it leads to the task there, with its files and its text. */
 export function JobLink({ run, task, title, className = '', children }: { run: string | null; task: string; title?: string; className?: string; children: string }) {
+  const debug = useDebug()
   if (!run) return <span title={title} className={className}>{children}</span>
-  return <Link to={`/experiments/${run}?task=${task}`} title={title} className={`${className} underline decoration-dash-border-active underline-offset-4 hover:decoration-dash-accent`}>{children}</Link>
+  return <Link to={pageAddress('experiments', run, debug, { task })} title={title} className={`${className} underline decoration-dash-border-active underline-offset-4 hover:decoration-dash-accent`}>{children}</Link>
 }
 
 /** The name of a column, which sorts by it: the lowest value on top, and with a second click the highest. */

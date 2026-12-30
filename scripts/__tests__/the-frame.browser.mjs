@@ -283,6 +283,19 @@ async function main() {
       })))
     },
 
+    // ?debug=1 shows what the site leaves out. No link to a run, a grading or a tab drops it, also not in a fold.
+    async debug() {
+      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/?tab=grading', '/experiments/exp059', '/experiments/exp035', '/experiments/exp061', '/experiments/exp053', '/grades/exp059', '/grades/exp042', '/grades/exp036', '/experiments/exp999'].map(async (path) => {
+        const page = await open(`${path}${path.includes('?') ? '&' : '?'}debug=1`)
+        await page.evaluate(() => document.querySelectorAll('details').forEach((one) => { one.open = true }))
+        await page.waitForLoadState('networkidle')
+        const links = await page.locator('a[href^="/gdpval-realworks/"]').evaluateAll((all) => all.map((one) => one.getAttribute('href').replace('/gdpval-realworks', '')).filter((to) => !to.startsWith('/notes')))
+        assert.ok(links.length >= 4, `${path}: ${links.length} links`)
+        assert.deepEqual([...new Set(links.filter((to) => !/[?&]debug=1(?:&|#|$)/.test(to)))], [], `${path}: these links drop ?debug=1`)
+        await page.context().close()
+      }))
+    },
+
     // 5. On a chart two fingers make the page larger, one finger scrolls it and leaves no box behind, and the box of a tap is not under the head.
     async fingers() {
       const small = await open('/?tab=errors', PHONE)

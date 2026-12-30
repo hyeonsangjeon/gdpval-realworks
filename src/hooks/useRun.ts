@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
+import type { Run } from '../components/runs/readRuns'
 import type { ReportIndexEntry } from '../types/report'
 import type { GradeIndexRow } from './useGrades'
+
+/** How many tasks were tried again and how many of them then finished, in which other run if it was one, and which tasks these are, by their first eight characters, where the rows of the report do not say it. Null where nobody counted. */
+export type Again = { tasks: number; finished: number; where?: string[]; before?: number; which?: string[] } | null
 
 /** What `scripts/aggregate-run-files.mjs` writes for one run. */
 export interface RunFile {
   run: string
-  /** What was different about this run, in one line of our own. Null for a run that is new. */
+  /** What was different about this run, in the words of the list of runs. */
   different: string | null
   /** The description in its settings file. */
   about: string | null
@@ -13,10 +17,13 @@ export interface RunFile {
   report: ReportIndexEntry | null
   /** The grading that this site shows for it, or null. */
   grade: GradeIndexRow | null
+  again?: Again
   /** Why its tasks did not finish, by the first eight characters of the task, where we read that out of the record ourselves. */
   why?: Record<string, { name: string; said: string }>
   /** Where the scores of a run without a report are. */
   scores?: { grade: string; model: string | null; tasks: number; judged: number; listed: boolean }
+  /** What the list of all runs knows about a run without a report. */
+  went?: Pick<Run, 'finished' | 'seconds' | 'from' | 'date' | 'dayOfJudging' | 'score' | 'counted' | 'read' | 'judge'> | null
   /** The entry that this run is a part of. */
   part_of?: string | null
 }

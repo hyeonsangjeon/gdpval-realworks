@@ -1,6 +1,8 @@
 import { ExternalLink } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { tabAddress } from '../PageFrame'
+import type { MouseEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { tabAddress, useDebug } from '../PageFrame'
+import RunLinks from '../common/RunLinks'
 import { inWords } from '../results/readResults'
 import { onDays } from './readRun'
 import { HF_BASE } from '../../hooks/useReports'
@@ -10,11 +12,15 @@ import type { ReportMeta } from '../../types/report'
 
 const LINK = 'text-dash-accent underline underline-offset-4'
 
+/** The way back. A link of the list of runs hands on the address of the list in its state, as `list`: then the way leads back to that list as the reader left it, with its filter and its place. */
 export function Way({ here }: { here?: string }) {
-  const debug = useSearchParams()[0].get('debug') === '1'
+  const debug = useDebug()
+  const list = (useLocation().state as { list?: string } | null)?.list
+  const navigate = useNavigate()
+  const back = (event: MouseEvent) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate(-1) }
   return (
     <nav aria-label="Where you are" className="text-sm text-dash-text-secondary">
-      <Link to={tabAddress('runs', debug)} className={LINK}>All runs</Link>
+      {list ? <Link to={list} onClick={back} data-testid="run-way-back" className={LINK}>Back to the list</Link> : <Link to={tabAddress('runs', debug)} data-testid="run-way-back" className={LINK}>All runs</Link>}
       {here && <><span aria-hidden="true" className="px-2 text-dash-text-muted">/</span>{here}</>}
     </nav>
   )
@@ -38,13 +44,12 @@ export default function RunHead({ id, meta, different, tasks, all }: { id: strin
     <header>
       <Way here={id} />
       <Title id={id}>{`${meta.model} on ${all ? 'all ' : ''}${tasks} ${tasks === 1 ? 'task' : 'tasks'}`}</Title>
-      {different && <p data-testid="run-different" className="mt-3 max-w-[760px] text-base text-dash-text">{different}</p>}
+      {different && <p data-testid="run-different" className="mt-3 max-w-[760px] text-base text-dash-text"><RunLinks>{different}</RunLinks></p>}
       <p className="mt-2 max-w-[880px] text-base text-dash-text-secondary">
         <span data-testid="run-dates" title={composed?.title}>
           {composed ? `${inWords(parts.length)} runs read as one, started ${onDays(first, last)}. ` : `Started ${onDays(first)}. `}
         </span>
         {!told && <span title={meta.execution_mode}>{worked}.</span>}
-        {!composed && !different && <> The setup on record: {meta.condition_name}.</>}
       </p>
       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dash-text-secondary">
         {composed ? (

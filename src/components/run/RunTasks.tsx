@@ -1,4 +1,4 @@
-import { Fragment, forwardRef, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, forwardRef, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnswerKeyMark } from '../AnswerKeyNote'
 import { whole } from '../grade/readGrade'
 import { Ended } from './WhatBecame'
@@ -12,16 +12,32 @@ export interface TaskRow extends RunRow { task: TaskResult; solving: number | nu
 
 /** So many rows at first. All of them are one click away. */
 const FIRST = 25
-const FIELD = 'h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text'
+const FIELD = 'dash-field'
 const UNSEEN_ZERO = 'Counted as 0. No judge saw this task.'
 const COSTS = [{ by: 'solving', field: 'problem_solving_cost' }, { by: 'grading', field: 'grading_cost' }] as const
 export const START: Choice = { sort: 'job', down: false, sector: '', view: 'all', words: '' }
+/** The orders that a phone offers in a list, because most columns and their names have no room there. */
+const ORDERS: { sort: Sort; down: boolean; name: string }[] = [
+  { sort: 'job', down: false, name: 'By job, A to Z' },
+  { sort: 'sector', down: false, name: 'By kind of work' },
+  { sort: 'score', down: false, name: 'Judged: low first' },
+  { sort: 'score', down: true, name: 'Judged: high first' },
+  { sort: 'own', down: false, name: 'Own score: low first' },
+  { sort: 'own', down: true, name: 'Own score: high first' },
+  { sort: 'ms', down: true, name: 'Longest first' },
+  { sort: 'ms', down: false, name: 'Shortest first' },
+  { sort: 'files', down: true, name: 'Most files first' },
+]
 
 interface Props { rows: readonly TaskRow[]; judged: boolean; colour: string; experimentId: string; choice: Choice; onChoice: (choice: Choice) => void; onOpen: (row: TaskRow) => void }
 
 /** Every task of the run in one table: to sort, to narrow down, to search, and to open. */
 export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, colour, experimentId, choice, onChoice, onOpen }, ref) {
   const [open, setOpen] = useState(false)
+  // The first row that the button brought takes the focus, so that a keyboard and a screen reader go on there.
+  const next = useRef<HTMLTableRowElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => { if (open) next.current?.focus({ preventScroll: true }) }, [open])
   const set = (change: Partial<Choice>) => onChoice({ ...choice, ...change })
   const shown = useMemo(() => arrange(rows, choice), [rows, choice])
   const views = useMemo(() => viewsOf(rows), [rows])
@@ -30,27 +46,34 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
   // A column of "not recorded" tells nobody anything. The window of a task says it, and the costs further down.
   const costs = COSTS.filter(({ field }) => rows.some(({ cells }) => cells[field].isAmount))
   const head = { choice, set }
+  const order = `${choice.down ? '-' : ''}${choice.sort}`
+  const orders = ORDERS.filter(({ sort }) => (sort === 'score' ? judged : sort === 'own' ? own : sort === 'sector' ? sectors.length > 1 : sort !== 'ms' || rows.some(({ ms }) => ms !== null)))
   return (
     <section ref={ref} aria-labelledby="all-tasks" className="scroll-mt-20 rounded-md border border-dash-border bg-dash-card px-4 pb-4 pt-4 md:px-6 md:pt-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h2 id="all-tasks" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">{rows.length === 1 ? 'The task' : `All ${rows.length} tasks`}</h2>
+          <h2 id="all-tasks" ref={heading} tabIndex={-1} className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">{rows.length === 1 ? 'The task' : `All ${rows.length} tasks`}</h2>
           <p role="status" className="mt-1 text-sm text-dash-text-secondary">{shown.length === rows.length ? 'Open a task to see its files, its text and why it ended as it did.' : `${shown.length} of ${rows.length} tasks shown.`}</p>
         </div>
         {rows.length > 12 && (
+          // On a phone the two choices stand below each other where "All kinds of work" would not fit into half a row.
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <input type="search" aria-label="Search by job or task id" placeholder="Job or task id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
             {sectors.length > 1 && (
-              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
+              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:flex-none`}>
                 <option value="">All kinds of work</option>
                 {sectors.map((name) => <option key={name}>{name}</option>)}
               </select>
             )}
-            <select aria-label="Which tasks" value={choice.view} onChange={(event) => set({ view: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:w-48 sm:flex-none`}>
+            <select aria-label="Which tasks" value={choice.view} onChange={(event) => set({ view: event.target.value })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:w-48 sm:flex-none`}>
               {views.map(({ group, views: some }) => {
                 const options = some.map(({ id, name, tasks }) => <option key={id} value={id}>{name} ({tasks})</option>)
                 return group ? <optgroup key={group} label={group}>{options}</optgroup> : options
               })}
+            </select>
+            <select aria-label="Order" value={order} onChange={(event) => { const to = ORDERS.find(({ sort, down }) => `${down ? '-' : ''}${sort}` === event.target.value); if (to) set({ sort: to.sort, down: to.down }) }} className={`${FIELD} w-full min-w-0 sm:w-auto md:hidden`}>
+              {orders.map(({ sort, down, name }) => <option key={name} value={`${down ? '-' : ''}${sort}`}>{name}</option>)}
+              {!orders.some(({ sort, down }) => sort === choice.sort && down === choice.down) && <option value={order}>By another column</option>}
             </select>
           </div>
         )}
@@ -61,7 +84,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
             <tr className="text-[13px] text-dash-text-secondary">
               <Head {...head} by="job">Job</Head>
               <Head {...head} by="sector" className="hidden md:table-cell">Kind of work</Head>
-              {judged ? <Head {...head} by="score" className="w-[60px] text-right sm:w-[30%] sm:text-left md:w-[24%]"><span className="sm:hidden">Score</span><span className="hidden sm:inline">Judge's score</span></Head> : <Head {...head} by="outcome" className="hidden sm:table-cell">Finished</Head>}
+              {judged ? <Head {...head} by="score" className="w-[60px] text-right sm:w-[30%] sm:text-left md:w-[24%]"><span className="sm:hidden">Score</span><span className="hidden sm:inline">Judged score</span></Head> : <Head {...head} by="outcome" className="hidden sm:table-cell">Finished</Head>}
               {own && <Head {...head} by="own" right className={judged ? 'hidden sm:table-cell' : ''}>Own score</Head>}
               <Head {...head} by="files" right className="hidden md:table-cell">Files</Head>
               <Head {...head} by="ms" right className="hidden md:table-cell">Time</Head>
@@ -71,8 +94,8 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
           </thead>
           <tbody>
             {/* A click anywhere on a row, its button included, leaves the focus on the button, and the window of the task gives it back there. */}
-            {(open ? shown : shown.slice(0, FIRST)).map((row) => (
-              <tr key={row.id} data-task={row.id} data-task-part={row.part ?? undefined} onClick={(event) => { event.currentTarget.querySelector('button')?.focus({ preventScroll: true }); onOpen(row) }} className="cursor-pointer border-b border-dash-border-subtle last:border-0 hover:bg-dash-card-hover">
+            {(open ? shown : shown.slice(0, FIRST)).map((row, index) => (
+              <tr key={row.id} {...(index === FIRST ? { ref: next, tabIndex: -1 } : {})} data-task={row.id} data-task-part={row.part ?? undefined} onClick={(event) => { event.currentTarget.querySelector('button')?.focus({ preventScroll: true }); onOpen(row) }} className="cursor-pointer border-b border-dash-border-subtle last:border-0 hover:bg-dash-card-hover">
                 <th scope="row" className="py-2.5 pr-4 align-top font-normal">
                   <span className="flex gap-2.5">
                     <svg role="img" aria-label={row.outcome === 'lost' ? 'Not finished' : row.outcome === 'again' ? 'Finished after another try' : 'Finished'} width="12" height="12" className="mt-1 shrink-0"><Ended outcome={row.outcome} x={0} y={0} size={12} colour={colour} /></svg>
@@ -102,7 +125,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
           </tbody>
         </table>
         {!open && shown.length > FIRST && <button type="button" onClick={() => setOpen(true)} className="mt-3 w-full rounded-md border border-dash-border-active py-2.5 text-sm font-semibold text-dash-accent hover:bg-dash-card-hover">Show all {shown.length} tasks</button>}
-        {!shown.length && <p className="py-8 text-center text-dash-text-secondary">No task fits. <button type="button" onClick={() => set({ sector: '', view: 'all', words: '' })} className="text-dash-accent underline underline-offset-4">Show all tasks</button></p>}
+        {!shown.length && <p className="py-8 text-center text-dash-text-secondary">No task fits. <button type="button" onClick={() => { set({ sector: '', view: 'all', words: '' }); heading.current?.focus({ preventScroll: true }) }} className="text-dash-accent underline underline-offset-4">Show all tasks</button></p>}
       </div>
     </section>
   )

@@ -159,7 +159,7 @@ test('the counts of the page on a made-up file', () => {
   assert.equal(plain(mostFrequent(all[1].failed, errors.reasons)), 'Python could not read the program and the program stopped with an error, 1 each');
   assert.equal(plain(mostFrequent(all.flatMap(({ failed }) => failed), errors.reasons)), 'The program stopped with an error, 2 of 4');
   assert.equal(mostFrequent([], errors.reasons), null);
-  assert.equal(plain(wordsOf(all[1].failed)), 'KeyError 1, SyntaxError 1');
+  assert.equal(plain(wordsOf(all[1].failed)), 'KeyError (1), SyntaxError (1)');
   assert.deepEqual(repeated([...all].reverse()).map(({ id, times, runs }) => [id, times, runs.map((one) => one?.word ?? null)]), [
     ['aaaaaaaa', 2, ['KeyError', 'SyntaxError', null]],
     ['cccccccc', 1, [null, 'KeyError', null]],
@@ -317,11 +317,11 @@ test('the full runs that were judged give the same reasons here as on the first 
     }
   }
   const words = (id) => plain(wordsOf(run(id).failed));
-  assert.equal(words('exp035'), "too many requests 41, the connection broke 15, the content filter 9, the model's own limit of length 3, invalid content 1, the server was busy 1");
-  assert.equal(words('exp042'), 'the content filter 5');
-  assert.equal(words('exp059'), 'more than our 30 minutes 5, the content filter 2, no usable file 1');
-  assert.equal(words('exp003'), 'KeyError 6, SyntaxError 2, TypeError 1');
-  assert.equal(words('exp034'), 'too many requests 5, the content filter 3');
+  assert.equal(words('exp035'), "too many requests (41), the connection broke (15), the content filter (9), the model's own limit of length (3), invalid content (1), the server was busy (1)");
+  assert.equal(words('exp042'), 'the content filter');
+  assert.equal(words('exp059'), 'more than our 30 minutes (5), the content filter (2), no usable file (1)');
+  assert.equal(words('exp003'), 'KeyError (6), SyntaxError (2), TypeError (1)');
+  assert.equal(words('exp034'), 'too many requests (5), the content filter (3)');
 });
 
 test('a published failure without a reason, or with a word that has no plain name, is reported', (t) => {

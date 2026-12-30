@@ -43,6 +43,7 @@ export default function TaskTimes({ rows, colour }: { rows: readonly RunRow[]; c
   const longest = timed.reduce((best, row) => ((row.ms as number) > (best.ms as number) ? row : best))
   return (
     <ResultCard
+      close
       title="How long did the tasks take?"
       lead={<>Tasks in steps of {inTime((steps[0].to as number) * 1000)}, the scale in {minutes ? 'minutes' : 'seconds'}. Half of them took less than <span className="font-semibold text-dash-text">{inTime(middle(timed.map(({ ms }) => ms)) as number)}</span>.</>}
       note={`The longest took ${inTime(longest.ms as number)}: ${longest.job}, ${longest.sector}. A task that was tried more than once has the time of the try that was kept.${timed.length < rows.length ? ` ${plural(rows.length - timed.length, 'task')} ${rows.length - timed.length === 1 ? 'has' : 'have'} no recorded time.` : ''}`}

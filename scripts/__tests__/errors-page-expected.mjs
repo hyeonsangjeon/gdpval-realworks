@@ -52,10 +52,10 @@ export function expected(file) {
     return { id, job, sector, places, times: places.filter(Boolean).length }
   }).sort((a, b) => b.times - a.times || a.job.localeCompare(b.job, 'en') || a.id.localeCompare(b.id, 'en'))
 
-  /** `KeyError 6, SyntaxError 2`, the most frequent first. */
+  /** `KeyError (6), SyntaxError (2)`, the most frequent first, and one word for all tasks without a count. */
   const inDetail = (failures) => {
     const found = [...new Set(failures.map(({ said }) => said))].map((said) => [said, failures.filter((one) => one.said === said).length])
-    return found.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en')).map(([said, times]) => `${said} ${times}`).join(', ') || '–'
+    return found.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en')).map(([said, times]) => (times < failures.length ? `${said} (${times})` : said)).join(', ') || '–'
   }
   /** The most frequent reason, or all that are equally frequent. */
   const mostFrequent = (failures) => {

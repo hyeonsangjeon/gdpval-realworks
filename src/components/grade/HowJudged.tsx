@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ComposedReading from '../ComposedReading'
+import { pageAddress, useDebug } from '../PageFrame'
 import Fold from '../common/Fold'
 import { readGraderConsistency } from '../grades/consistencyReading'
 import {
@@ -90,6 +91,7 @@ function Unread({ grade }: { grade: GradeResult }) {
  * the parts' rows, and the item-level diagnostics stay on each part's card.
  */
 function CompositeGradePanel({ composite, experimentId, opened }: { composite: CompositeGrade; experimentId: string; opened: boolean }) {
+  const debug = useDebug()
   // The reading notes are the composed report's. Asked for here, and only once the fold is opened, so no other grade
   // fetches the reports index and nothing but this panel renders again when it arrives.
   const { reports } = useReports(opened)
@@ -117,7 +119,7 @@ function CompositeGradePanel({ composite, experimentId, opened }: { composite: C
                 {composite.parts.map((p) => (
                   <tr key={p.grade_id} className="border-b border-dash-border-subtle last:border-0">
                     <td className="py-1.5 pr-3 font-mono text-xs">
-                      <Link to={`/grades/${p.grade_id}`} data-testid="grade-part-link" className="text-dash-accent underline underline-offset-4">
+                      <Link to={pageAddress('grades', p.grade_id, debug)} data-testid="grade-part-link" className="text-dash-accent underline underline-offset-4">
                         {p.experiment_id}
                       </Link>
                     </td>
@@ -157,7 +159,7 @@ function CompositeGradePanel({ composite, experimentId, opened }: { composite: C
                 The comparison with {shortPartId(report.meta.composition.comparison.with)} and the booked amounts are on
                 the{' '}
                 <Link
-                  to={`/experiments/${report.short_id}`}
+                  to={pageAddress('experiments', report.short_id, debug)}
                   className="text-dash-accent underline underline-offset-4"
                   data-testid="grade-composition-experiment"
                 >

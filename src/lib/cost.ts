@@ -12,6 +12,9 @@
  *                   never run (`Not run`). There is nothing to price.
  * - `$0.0000`       a real, recorded zero. Priced, complete, and free.
  *
+ * Beside them stands `Not shown here`, for the judging of a run whose scores
+ * this site does not show: whether it happened is not for this cell to say.
+ *
  * Every amount this module produces is derived from recorded usage against a
  * pinned price table. None of it is an Azure invoice figure, which is why
  * `COST_ESTIMATE_NOTE` rides along with each one.
@@ -95,6 +98,7 @@ export type CostCellState =
   | 'unpriced'
   | 'absent'
   | 'never_ran'
+  | 'not_shown'
   // Not a fifth flavour of `recorded`. A recorded amount is one the run
   // settled and stood behind; a derived one was worked out afterwards from
   // the tokens the run left behind, because its own dollar column came back
@@ -107,6 +111,8 @@ export interface CostCell {
   state: CostCellState
   /** What to render: an amount, or a state label (`Not recorded`, `Unpriced`, `Not run`, `Not judged`, …). */
   text: string
+  /** Of a task's cell without an amount: why there is none, as a sentence. */
+  why?: string
   /** Long-form explanation for `title=`; always carries the estimate note. */
   title: string
   /** True when `text` is money rather than a state word. */
@@ -120,6 +126,12 @@ export interface CostCell {
 const NEVER_RAN_LABELS: Record<CostField, string> = {
   problem_solving_cost: 'Not run',
   grading_cost: 'Not judged',
+}
+
+/** What is sure where a record holds no call. Not that work was done: a task can end because its first call was refused. */
+const STARTED: Record<CostField, string> = {
+  problem_solving_cost: 'The task was run',
+  grading_cost: 'The answer went to the judge',
 }
 
 /**
@@ -283,6 +295,11 @@ export function runtimeLineAmount(receipt: CostReceipt): number | null {
   return amount
 }
 
+/** Whether a line below the receipt's own amount shows money. */
+export function partsHoldAmount(receipt: CostReceipt): boolean {
+  return runtimeLineAmount(receipt) !== null || receiptComponents(receipt).some(({ known_cost_usd: amount }) => Boolean(readAmount(amount)))
+}
+
 function withNote(text: string): string {
   return `${text} · ${COST_ESTIMATE_NOTE}`
 }
@@ -334,6 +351,15 @@ function unpricedTitle(reasons: string[]): string {
   return text ? `Why unpriced: ${text}` : 'No price could be calculated'
 }
 
+/** The grading cost of a task where this site shows no judged score for the run. */
+export const NOT_SHOWN_HERE: CostCell = {
+  state: 'not_shown',
+  text: 'Not shown here',
+  why: 'This site shows no judged score for this run.',
+  title: 'Grading cost: This site shows no judged score for this run.',
+  isAmount: false,
+}
+
 /**
  * Turn one receipt into a cell.
  *
@@ -352,45 +378,16 @@ export function costCell(
   { ran }: { ran?: boolean } = {},
 ): CostCell {
   const label = COST_FIELD_LABELS[field]
+  const without = (state: CostCellState, text: string, why: string): CostCell => ({ state, text, why, title: `${label}: ${why}`, isAmount: false })
+  const neverRan = () => without('never_ran', NEVER_RAN_LABELS[field], 'The work never happened, so there is no cost.')
 
-  if (!receipt) {
-    if (ran === false) {
-      return {
-        state: 'never_ran',
-        text: NEVER_RAN_LABELS[field],
-        title: `${label}: the work never happened, so there is no cost.`,
-        isAmount: false,
-      }
-    }
-    return {
-      state: 'absent',
-      text: 'Not recorded',
-      title:
-        `${label}: this run has no cost record. ` +
-        'This is not $0; the amount is unknown.',
-      isAmount: false,
-    }
-  }
+  if (!receipt) return ran === false ? neverRan() : without('absent', 'Not recorded', 'There is no record of the cost. This is not $0; the amount is unknown.')
 
   const amount = receiptAmount(receipt)
 
-  if ((ran === false && !amount) || (ran === undefined && receipt.status === 'not_run')) {
-    return {
-      state: 'never_ran',
-      text: NEVER_RAN_LABELS[field],
-      title: `${label}: the work never happened, so there is no cost.`,
-      isAmount: false,
-    }
-  }
+  if ((ran === false && !amount) || (ran === undefined && receipt.status === 'not_run')) return neverRan()
 
-  if (receipt.status === 'not_run') {
-    return {
-      state: 'absent',
-      text: 'Not recorded',
-      title: `${label}: the task did run, but its receipt holds no call. This is not $0; the receipt does not say what it cost.`,
-      isAmount: false,
-    }
-  }
+  if (receipt.status === 'not_run') return without('absent', 'Not recorded', `${STARTED[field]}, but its record holds no call. This is not $0; the amount is unknown.`)
 
   if (receipt.status === 'complete' && amount !== null) {
     return {
@@ -414,12 +411,8 @@ export function costCell(
     }
   }
 
-  return {
-    state: 'unpriced',
-    text: 'Unpriced',
-    title: `${label}: unpriced. ${unpricedTitle(receipt.missing_reasons)}`,
-    isAmount: false,
-  }
+  const reasons = missingReasonText(receipt.missing_reasons)
+  return without('unpriced', 'Unpriced', reasons ? `Why there is no price: ${reasons}.` : 'No price could be calculated.')
 }
 
 /** The receipt, or null where it contradicts what happened to the task (see `costCell`). */

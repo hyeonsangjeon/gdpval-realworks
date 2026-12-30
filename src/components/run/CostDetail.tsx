@@ -33,15 +33,16 @@ export default function CostDetail({ report, grade }: { report: ReportIndexEntry
         </p>
       )}
       <div className="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-2">
-        <Side field="problem_solving_cost" summary={solving} derived={report.derived_cost ?? null} ledger={report.cost_ledger ?? null} unit={unit} one={one} strict={refusedByCheck(summary) > 0} />
-        <Side field="grading_cost" summary={grade?.cost_summary?.grading_cost ?? null} derived={null} ledger={grade?.cost_ledger ?? null} unit={unit} one={one} judged={grade !== null} />
+        <Side field="problem_solving_cost" tasks={summary.total_tasks} summary={solving} derived={report.derived_cost ?? null} ledger={report.cost_ledger ?? null} unit={unit} one={one} strict={refusedByCheck(summary) > 0} />
+        <Side field="grading_cost" tasks={summary.total_tasks} summary={grade?.cost_summary?.grading_cost ?? null} derived={null} ledger={grade?.cost_ledger ?? null} unit={unit} one={one} judged={grade !== null} />
       </div>
     </div>
   )
 }
 
-function Side({ field, summary, derived, ledger, unit, one, judged = true, strict = false }: { field: CostField; summary: CostSummary | null; derived: DerivedCost | null; ledger: { path: string; sha256: string } | null; unit: string; one: (count: number) => string; judged?: boolean; strict?: boolean }) {
-  const later = derived ? <Line name="Worked out later from the tokens" stat="derived" cell={derivedTotalCell(derived)} /> : null
+function Side({ field, tasks, summary, derived, ledger, unit, one, judged = true, strict = false }: { field: CostField; tasks: number; summary: CostSummary | null; derived: DerivedCost | null; ledger: { path: string; sha256: string } | null; unit: string; one: (count: number) => string; judged?: boolean; strict?: boolean }) {
+  // The cost record of the run holds only some of its calls. The later count read them all, so it says what it stands on.
+  const later = derived ? <Line name="Worked out later from the tokens" more={`${derived.calls_total} calls for ${derived.tasks_with_a_call === tasks ? 'all ' : ''}${derived.tasks_with_a_call} tasks. ${derived.calls_measured} of the calls have a price.`} stat="derived" cell={derivedTotalCell(derived)} /> : null
   return (
     <section data-cost-summary-field={field} className="min-w-0">
       <h3 className="mb-1.5 flex items-baseline justify-between gap-3 font-semibold text-dash-heading">{COST_FIELD_LABELS[field]}{summary && <span className="font-normal text-dash-text-muted">{summaryStatusLabel(summary.status)}</span>}</h3>
@@ -81,8 +82,8 @@ function Amounts({ field, summary, later, unit, one, strict }: { field: CostFiel
         )}
         <Line name={field === 'grading_cost' ? 'Of it for tasks that got no score' : strict ? 'Of it for tasks without a success' : 'Of it for tasks that did not finish'} stat="failed" cell={failed} before={`${summary.failed_task_count} ${one(summary.failed_task_count)}, `} />
         <div className="flex justify-between gap-4 py-1.5">
-          <dt className="text-dash-text-secondary">{field === 'grading_cost' ? 'With a record' : 'With a recorded call'}</dt>
-          <dd className="text-right tabular-nums text-dash-text">{receipts} of {summary.total_tasks} {one(summary.total_tasks)}</dd>
+          <dt className="text-dash-text-secondary">{field === 'grading_cost' ? 'With a record' : 'Cost records that hold a call'}</dt>
+          <dd className="text-right tabular-nums text-dash-text">{receipts} of {summary.total_tasks}{field === 'grading_cost' && ` ${one(summary.total_tasks)}`}</dd>
         </div>
       </dl>
       {reasons && <p className="mt-1 text-dash-text-secondary">Why there is no price: {reasons}</p>}
@@ -90,11 +91,11 @@ function Amounts({ field, summary, later, unit, one, strict }: { field: CostFiel
   )
 }
 
-function Line({ name, stat, cell, before }: { name: string; stat: string; cell: CostCell; before?: string }) {
+function Line({ name, more, stat, cell, before }: { name: string; more?: string; stat: string; cell: CostCell; before?: string }) {
   return (
     <div className="flex justify-between gap-4 border-b border-dash-border-subtle py-1.5">
-      <dt className="text-dash-text-secondary">{name}</dt>
-      <dd className={`text-right tabular-nums ${costCellClass(cell)}`} title={cell.title} data-cost-stat={stat} data-cost-state={cell.state}>{before}{cell.text}</dd>
+      <dt className="text-dash-text-secondary">{name}{more && <span className="block text-[13px] text-dash-text-muted">{more}</span>}</dt>
+      <dd className={`text-right tabular-nums ${costCellClass(cell)}`} title={cell.title} data-cost-stat={stat} data-cost-state={cell.state}>{before}<span className="whitespace-nowrap">{cell.text}</span></dd>
     </div>
   )
 }

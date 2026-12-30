@@ -69,8 +69,8 @@ export const reasonsOf = (failed: readonly Failure[], reasons: readonly Reason[]
 /** Keeps a short text on one line in a narrow column: no break at a space or after a hyphen. */
 export const together = (text: string) => text.replace(/ /g, '\u00a0').replace(/-/g, '-\u2060')
 
-/** The reasons in more detail, the most frequent first: `KeyError 6, SyntaxError 2, TypeError 1`. */
-export const wordsOf = (failed: readonly Failure[]) => counted(failed.map(({ word }) => word)).sort((a, b) => b.tasks - a.tasks || a.value.localeCompare(b.value, 'en')).map(({ value, tasks }) => together(`${value} ${tasks}`)).join(', ')
+/** The reasons in more detail, the most frequent first: `KeyError (6), SyntaxError (2), TypeError (1)`. One word for all tasks needs no count. */
+export const wordsOf = (failed: readonly Failure[]) => counted(failed.map(({ word }) => word)).sort((a, b) => b.tasks - a.tasks || a.value.localeCompare(b.value, 'en')).map(({ value, tasks }) => together(tasks < failed.length ? `${value} (${tasks})` : value)).join(', ')
 
 /** The most frequent reason of a run in words, or all of them where several are equally frequent. Null where every task finished. */
 export function mostFrequent(failed: readonly Failure[], reasons: readonly Reason[]): string | null {

@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import { pageAddress, useDebug } from '../PageFrame'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from './ResultCard'
@@ -20,6 +21,7 @@ const RECORDS: Record<string, { said: string; href: string }> = {
 
 /** How far the two newest full runs lie apart, task by task. */
 export default function GapBars({ results }: { results: Results }) {
+  const debug = useDebug()
   const { runs, pair } = results
   const [across, up] = pair.runs.map((index) => runs[index].model)
   const layout = useCallback((width: number): Drawing => {
@@ -69,7 +71,7 @@ export default function GapBars({ results }: { results: Results }) {
       note={<>
         The range covers only chance in the choice of the tasks.{marked.length > 0 && ` With the crossed answers ${up} is ${way(pair.mean)}.`} {zeros.join(' ')}
         {record && <> {record.said} <a className="text-dash-accent underline underline-offset-4" href={record.href} target="_blank" rel="noopener noreferrer">The record</a>.</>}
-        {runs.length > 2 && <> To set two other models side by side, open <Link className="text-dash-accent underline underline-offset-4" to={`/grades/${encodeURIComponent(runs[pair.runs[1]].grade)}`}>the grading of one</Link> and choose the other under &quot;Compare with&quot;.</>}
+        {runs.length > 2 && <> To set two other models side by side, open <Link className="text-dash-accent underline underline-offset-4" to={pageAddress('grades', runs[pair.runs[1]].grade, debug)}>the grading of one</Link> and choose the other under &quot;Compare with&quot;.</>}
       </>}
       table={{ head: [`${up} minus ${across}`, 'Tasks'], rows: pair.spread.map(({ from, to, tasks }) => [from === -5 ? 'within 5 points' : `${points(from, 0)} to ${points(to, 0)}`, tasks]) }}
     >

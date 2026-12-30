@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { pageAddress, useDebug } from '../PageFrame'
 import { Chip } from '../results/ResultCard'
 import { inWords, listed, plural } from '../results/readResults'
 import RunLinks from '../common/RunLinks'
-import { fmtLatency } from '../../lib/format'
+import { inTime } from '../run/readRun'
 import { modelColour } from '../../lib/modelColour'
 import { answerKeyOf } from './answerKey'
 import { START, dates, days, failedAtFirst, firstDown, modelsOf, mostUnread, share, unread, type Choice, type Run, type Sort } from './readRuns'
@@ -46,7 +47,7 @@ export default function RunList({ runs, shown, trials, all, choice, set }: Props
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="max-w-[560px]">
           <h3 id="all-runs" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">Run by run</h3>
-          <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run. Click its name for its tasks and files<span className="hidden lg:inline">, or a column name to sort by it</span>.</p>
+          <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run, and its name leads to the page of the run<span className="hidden lg:inline">, or a column name to sort by it</span>.</p>
         </div>
         <div role="group" aria-label="Which runs to show" className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
           <input type="search" aria-label="Search the runs" placeholder="Search, such as sound" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-52`} />
@@ -127,9 +128,11 @@ function Group({ name, count, more, runs }: { name: string; count: number; more?
 }
 
 /** Where a row leads: the run's own page, or the page of its grading where it has none. */
-const pageOf = ({ page, run, grade }: Run) => (page || !grade ? `/experiments/${run}` : `/grades/${encodeURIComponent(grade)}`)
+const pageOf = ({ page, run, grade }: Run, debug: boolean) => (page || !grade ? pageAddress('experiments', run, debug) : pageAddress('grades', grade, debug))
 
 function Row({ run }: { run: Run }) {
+  const debug = useDebug()
+  const { pathname, search } = useLocation()
   const colour = modelColour(run.model)
   const cell = 'lg:table-cell lg:py-3 lg:align-top'
   const zeros = unread(run)
@@ -142,7 +145,7 @@ function Row({ run }: { run: Run }) {
           <span className="pt-1"><Chip colour={colour} /></span>
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-2">
-              <Link to={pageOf(run)} className="group/run after:absolute after:inset-0"><span className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 group-hover/run:decoration-dash-accent">{run.model}</span> <span className="ml-1 text-[13px] text-dash-text-muted">{run.run}</span></Link>
+              <Link to={pageOf(run, debug)} state={{ list: `${pathname}${search}` }} className="group/run after:absolute after:inset-0"><span className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 group-hover/run:decoration-dash-accent">{run.model}</span> <span className="ml-1 text-[13px] text-dash-text-muted">{run.run}</span></Link>
               <span className="text-[13px] text-dash-text-muted lg:hidden">{days(run)}{run.dayOfJudging && ', the day of the judging'}</span>
               {run.hidden && <span className="text-[13px] text-dash-warn">not in the public list</span>}
             </span>
@@ -171,7 +174,7 @@ function Row({ run }: { run: Run }) {
         {run.own === null ? <None>none</None> : <><Name>Own score</Name>{run.own.toFixed(1)}<span className="text-dash-text-muted"> of 10</span></>}
       </td>
       <td role="cell" className={`${cell} ${run.seconds === null ? 'hidden' : ''} whitespace-nowrap tabular-nums text-dash-text lg:text-right`}>
-        {run.seconds === null ? <None>not recorded</None> : <><Name>Took</Name>{fmtLatency(run.seconds)}</>}
+        {run.seconds === null ? <None>not recorded</None> : <><Name>Took</Name>{inTime(run.seconds * 1000)}</>}
         {run.runs && <span data-testid="time-of-parts" className="text-[13px] text-dash-text-muted lg:block"><span className="lg:hidden">, </span>{run.runs} runs added up</span>}
       </td>
     </tr>

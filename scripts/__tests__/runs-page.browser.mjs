@@ -19,7 +19,7 @@ const ids = (runs) => runs.map(({ run }) => run)
 // What a reader should see, worked out from the file here and not with the code of the page.
 const day = (date, year = true) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).replace('Sept', 'Sep')
 const daysOf = ({ from, date }) => (from === date ? day(date) : `${from.slice(0, 7) === date.slice(0, 7) ? Number(from.slice(8)) : day(from, false)} to ${day(date)}`)
-const timeOf = ({ seconds }) => { if (seconds === null) return '–'; if (seconds < 60) return `${seconds} s`; const minutes = Math.round(seconds / 60); return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min` }
+const timeOf = ({ seconds }) => { if (seconds === null) return '–'; if (seconds < 60) return `${seconds} s`; const [large, small, units] = seconds < 3600 ? [Math.floor(seconds / 60), Math.round(seconds % 60), ['min', 's']] : [Math.floor(Math.round(seconds / 60) / 60), Math.round(seconds / 60) % 60, ['h', 'min']]; return `${large} ${units[0]}${small ? ` ${small} ${units[1]}` : ''}` }
 const failed = ({ tasks, finished, again }) => tasks - finished + again[2]
 const near = (one, other, within) => Math.abs(one - other) <= within
 
@@ -267,6 +267,20 @@ async function main() {
     await links.locator('[data-run="exp003"]').click({ position: { x: 300, y: 12 } })
     await links.waitForURL(/\/experiments\/exp003$/)
     await links.context().close()
+    // The page of a run leads back to the list as the reader left it, also after a task was opened there.
+    const narrow = await visit(`/?tab=runs&model=${full[0].model}`)
+    const before = await listed(narrow)
+    assert.ok(before.length < open.length)
+    await narrow.locator(`[data-run="${full[0].run}"]`).getByRole('link').first().click()
+    await narrow.locator('[data-task] button').first().click()
+    await narrow.getByRole('dialog').waitFor()
+    await narrow.keyboard.press('Escape')
+    await narrow.getByRole('dialog').waitFor({ state: 'detached' })
+    await narrow.getByRole('link', { name: 'Back to the list' }).click()
+    await narrow.locator('[data-run]').first().waitFor()
+    assert.equal(new URL(narrow.url()).search, `?tab=runs&model=${full[0].model}`)
+    assert.deepEqual(await listed(narrow), before)
+    await narrow.context().close()
 
     // 6. The old address of the Trends page opens the list, and `?debug=1` still shows the hidden runs.
     const old = await visit('/?tab=trends&debug=1')

@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { pageAddress, useDebug } from '../PageFrame'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import { APART } from './GapBars'
@@ -51,6 +52,7 @@ export default function ScoreDots({ results }: { results: Results }) {
 }
 
 function Row({ run, every, scores, names, read, last }: { run: Run; every: number[][]; scores: (number | null)[]; names: Results['tasks']; read: boolean[]; last: boolean }) {
+  const debug = useDebug()
   const colour = modelColour(run.model)
   const layout = useCallback((width: number): Drawing => {
     const places = scores.flatMap((score, index) => (score !== null && read[index] ? [index] : []))
@@ -81,7 +83,7 @@ function Row({ run, every, scores, names, read, last }: { run: Run; every: numbe
       <div className="col-span-2 flex gap-2.5 lg:col-span-1">
         <span className="pt-1.5"><Chip colour={colour} /></span>
         <span className="flex flex-wrap items-baseline gap-x-2 lg:block">
-          <Link to={`/grades/${encodeURIComponent(run.grade)}`} className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 hover:decoration-dash-accent">{run.model}</Link>
+          <Link to={pageAddress('grades', run.grade, debug)} className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 hover:decoration-dash-accent">{run.model}</Link>
           <span className="block text-[13px] text-dash-text-muted">{monthOf(run.date)}, {run.run}</span>
         </span>
       </div>

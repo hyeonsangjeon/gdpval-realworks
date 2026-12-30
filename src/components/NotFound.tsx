@@ -1,9 +1,9 @@
-import { Link, useSearchParams } from 'react-router-dom'
-import PageFrame, { tabAddress, type TabKey } from './PageFrame'
+import { Link } from 'react-router-dom'
+import PageFrame, { tabAddress, useDebug, type TabKey } from './PageFrame'
 
 /** For an address that leads nowhere. `what` says what was looked for. */
 export default function NotFound({ what = 'There is no page at this address.', under }: { what?: string; under?: TabKey }) {
-  const debug = useSearchParams()[0].get('debug') === '1'
+  const debug = useDebug()
   const link = 'text-dash-accent underline underline-offset-4'
   return (
     <PageFrame under={under} title="Page not found">
