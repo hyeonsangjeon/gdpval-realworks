@@ -403,7 +403,7 @@ test("the grading on a run's page is the one that experimentGradeFor picks", asy
   // of them with the rule.
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
   const read = (...path) => JSON.parse(readFileSync(join(root, 'public', 'generated', ...path), 'utf8'))
-  const { loadOfficialFilter } = await import('../aggregate-run-files.mjs')
+  const { loadOfficialFilter } = await import('../load-official-filter.mjs')
   const { experimentGradeFor } = await loadOfficialFilter()
   const grades = read('grades-index.json')
   let judged = 0

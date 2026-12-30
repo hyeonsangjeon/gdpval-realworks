@@ -16,11 +16,12 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parse } from 'yaml'
 import { composedEntryOfGradeId, isHiddenOfficialExperiment, isOfficialGradeId, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
-import { isHiddenGrade } from '../src/lib/officialFilter.ts'
 import { SECTORS, scoreOf, stateOf } from './aggregate-results.mjs'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const RECORDS = join('batch-runner', 'docs', 'run_records')
+const { isHiddenGrade } = await loadOfficialFilter()
 
 const must = (condition, message) => { if (!condition) throw new Error(`runs: ${message}`) }
 const warn = (message) => console.warn(`⚠️  runs: ${message}`)

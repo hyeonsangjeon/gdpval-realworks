@@ -10,8 +10,8 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildRuns, readSources, readStageReport, secondsOf } from '../aggregate-runs.mjs';
+import { loadOfficialFilter } from '../load-official-filter.mjs';
 import { composedEntryOfGradeId, filterDashboardExperiments } from '../../src/lib/officialExperimentScope.js';
-import { isHiddenGrade } from '../../src/lib/officialFilter.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -22,9 +22,18 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 const { START, addressOf, apart, arrange, averages, bases, besideDots, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
+const { isHiddenGrade } = await loadOfficialFilter();
 
 const run = (id, more = {}) => ({ run: id, model: 'model-a', from: '2026-03-01', date: '2026-03-01', seconds: 60, runs: null, again: null, tasks: 220, finished: 200, own: 6, sectors: [], page: true, hidden: false, grade: null, judge: null, score: null, counted: null, read: null, different: 'Plain instructions.', ...more });
 const ids = (runs) => runs.map(({ run: id }) => id);
+
+test('Node 20 can run every script and every test of the site', async () => {
+  // It cannot import a TypeScript file. This check alone may: its workflow has Node 24 and no installed package.
+  const alone = ['check-grading-analysis.mjs', '__tests__/grading-analysis-check.test.mjs'];
+  const files = (await readdir(join(ROOT, 'scripts'), { recursive: true })).filter((name) => /\.m?js$/.test(name) && !alone.includes(name));
+  assert.ok(files.length > 40);
+  for (const name of files) assert.doesNotMatch(await text(`scripts/${name}`), /(?:\bfrom|\bimport)\s*\(?\s*['"][^'"\n]+\.tsx?['"]/, `${name} imports a TypeScript file. scripts/load-official-filter.mjs shows how to read one`);
+});
 
 test('what a reader asks for stands in the address, and only what is not the default', () => {
   const start = new URLSearchParams('tab=runs&debug=1');

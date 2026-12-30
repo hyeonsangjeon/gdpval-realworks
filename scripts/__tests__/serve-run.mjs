@@ -3,7 +3,8 @@
  * gradings. The page asks for one small file of its run, so a test that changes
  * the index changes that file too: here it is made by the build's own rule.
  */
-import { loadOfficialFilter, runFiles } from '../aggregate-run-files.mjs'
+import { runFiles } from '../aggregate-run-files.mjs'
+import { loadOfficialFilter } from '../load-official-filter.mjs'
 import { composedEntryOfGradeId } from '../../src/lib/officialExperimentScope.js'
 
 const { experimentGradeFor, isHiddenGrade } = await loadOfficialFilter()
