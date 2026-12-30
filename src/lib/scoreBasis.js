@@ -172,17 +172,21 @@ const CARD_START =
   `${DATED}by our own mistake the rubrics and quotes from the expert answers lay where the model could read them, and nothing told it not to.`
 const TEXT_START =
   `${DATED}by a mistake in our own setup, the answer key (the rubrics that answers are marked by, and quotes from the expert answers that OpenAI published) lay on the machine that the model worked on. Its commands could read it, and nothing told it not to.`
+const SHORT_START = `${DATED}by a mistake in our own setup, the model could read the answer key while it worked.`
 const MORE = "The grade's page says more."
 
 /**
  * The note on a run with marked answers. It counts tasks, as the averages do: a
  * task can end without an answer. `more` is what else the page has to say.
+ * `short` stands on a page at first: what changes how its number is read. The
+ * whole `text` is one click away.
  */
 function marked(taskCount, tasks, averages, more = '') {
   const one = tasks.length === 1
   const list = listed(tasks)
   return {
     tasks,
+    short: `${SHORT_START} We found content of it in the model's answers to ${tasks.length} of these ${taskCount} tasks: ${list}. Do not compare ${one ? 'that score' : 'those scores'} with any other run's. Without ${one ? 'it' : 'them'} the average is ${averages}.`,
     card: `${CARD_START} The model's answer${one ? '' : 's'} to ${one ? 'task' : 'tasks'} ${list} hold${one ? 's' : ''} content of them. Do not compare ${one ? 'its score' : 'their scores'}. The average above still counts ${one ? 'it' : 'them'}. ${MORE}`,
     text: `${TEXT_START} We found content of it in the model's answers to ${tasks.length} of these ${taskCount} tasks: ${list}. That the model read it there is very likely, but we did not see it. Do not compare ${one ? 'that score' : 'those scores'} with any other run's, of this model or of another. No published score was changed. Without ${one ? 'it' : 'them'} the average is ${averages}.${more}`,
   }
@@ -192,6 +196,7 @@ function marked(taskCount, tasks, averages, more = '') {
 function unmarked(found, text, more = '') {
   return {
     tasks: [],
+    short: `${SHORT_START} We found none of its content in these answers, but ${found} it.`,
     card: `${CARD_START} We found none of their content in these answers, but ${found} it. ${MORE}`,
     text: `${TEXT_START} ${text} That gpt-5.6-sol read it there is very likely, but we did not see it.${more}`,
   }
@@ -213,6 +218,7 @@ function onceMore(dated, tasks, found) {
   const why = `${dated}we picked these six tasks because earlier answers of gpt-5.6-sol to them held content of the answer key (the rubrics, and quotes from the expert answers), which by our own mistake lay where the model could read it. Here it got them once more with our copy of the key closed.`
   return {
     tasks,
+    short: `${dated}the average here says nothing about the model, because of how the six tasks were picked: earlier answers of gpt-5.6-sol to them held content of the answer key. Here it got them once more with our copy of the key closed. Read the scores task by task.`,
     card: `${why} Because of how the tasks were picked, the average above says nothing about the model. Read the scores task by task. ${MORE}`,
     text: `${why} Their average says nothing about the model, because of how the tasks were picked. One solve says little about one task either: on 42 other tasks this model's score moved by up to 14.84 points between two solves, and a larger difference is no measure of the key. ${found} No published score was changed: the new ones stand beside them.`,
     link: { label: 'What was found and how it is read', href: SIX_MARKED_TASKS },
@@ -230,9 +236,10 @@ const OTHER_175_TASKS =
   'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_rest175_search_20261229.md'
 
 function half(dated, taskCount, tasks, found) {
-  const why = `${dated}this run covers ${taskCount} of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these ${taskCount} with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, it lay within their reach.`
+  const why = `${dated}this run covers ${taskCount} of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these ${taskCount} with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, the key lay within their reach.`
   return {
     tasks,
+    short: `${dated}this run covers ${taskCount} of the 220 tasks, and by our rules nothing is concluded from its average alone. gpt-6.2-astra worked with our copy of the answer key closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, the key lay within their reach.`,
     card: `${why} By our rules nothing is concluded from the average of one run alone. ${MORE}`,
     text: `${why} The closed key is more likely to have cost gpt-6.2-astra points than to have helped it. By our rules nothing is concluded from the average of one run alone: the 220 are read together, after one retry round for what Azure or our setup lost. ${found}`,
     link: { label: 'What was searched before the grade, and what was found', href: OTHER_175_TASKS },
@@ -268,8 +275,8 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
 
 /**
  * The dated note about the answer key for an experiment: `card` for its card,
- * `text` for its pages, and `tasks`, the marked answers by the first eight
- * characters of their task. `null` where there is nothing to say.
+ * `short` and `text` for its pages, and `tasks`, the marked answers by the first
+ * eight characters of their task. `null` where there is nothing to say.
  *
  * @param {string | null | undefined} experimentId
  */

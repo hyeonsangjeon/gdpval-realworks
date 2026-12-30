@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import { Info } from 'lucide-react'
 import { answerKeyNote } from '../lib/scoreBasis.js'
 
 /**
  * The dated note about the answer key, above everything else on the grade page
  * and the experiment page of a run it concerns. It needs only the experiment's
- * id, so it does not wait for another file. Renders nothing for other runs.
+ * id, so it does not wait for another file. At first it says what changes how the
+ * score is read. The whole note takes its place with a click. Renders nothing for
+ * other runs.
  */
 export default function AnswerKeyNote({ experimentId, className = 'mb-3' }: { experimentId?: string | null; className?: string }) {
+  const [whole, setWhole] = useState(false)
   const note = answerKeyNote(experimentId)
   if (!note) return null
   return (
@@ -16,8 +20,9 @@ export default function AnswerKeyNote({ experimentId, className = 'mb-3' }: { ex
     >
       <Info className="h-4 w-4 mt-1 flex-shrink-0 text-dash-warn" />
       <span>
-        {note.text}{' '}
-        <a href={note.link.href} target="_blank" rel="noopener noreferrer" className="underline">
+        {whole ? note.text : note.short}{' '}
+        <button type="button" aria-expanded={whole} onClick={() => setWhole(!whole)} className="mr-4 underline underline-offset-4">{whole ? 'Read less' : 'Read more'}</button>
+        <a href={note.link.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
           {note.link.label}
         </a>
       </span>

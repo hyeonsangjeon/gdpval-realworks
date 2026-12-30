@@ -22,6 +22,7 @@ export function foldedPartnerNotes(
 ): Map<string, string>
 export function answerKeyNote(experimentId: string | null | undefined): {
 	tasks: string[]
+	short: string
 	card: string
 	text: string
 	link: { label: string; href: string }

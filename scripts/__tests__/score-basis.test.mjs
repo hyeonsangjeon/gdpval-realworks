@@ -272,7 +272,7 @@ test('the note on a run that is one half of 175 tasks says what its record says'
   const path = link.href.split('/blob/main/')[1]
   assert.equal(path, 'batch-runner/docs/run_records/astra62_rest175_search_20261229.md')
   const flat = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ')
-  const start = 'Note of 2026-12-29: this run covers 88 of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these 88 with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, it lay within their reach.'
+  const start = 'Note of 2026-12-29: this run covers 88 of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these 88 with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, the key lay within their reach.'
   const alone = 'By our rules nothing is concluded from the average of one run alone'
   assert.equal(card, `${start} ${alone}. The grade's page says more.`)
   assert.ok(text.startsWith(`${start} The closed key is more likely to have cost gpt-6.2-astra points than to have helped it. ${alone}: the 220 are read together`), text)
@@ -311,6 +311,21 @@ test('the note on the other half says what its part of the record says', () => {
   assert.ok(text.includes("Three tasks have no answer. Azure's content filter stopped two. By our rules that is the model's loss, and they are not solved again. The third was lost when the connection to Azure broke and goes into the one retry round. What it scores there counts among the 220, not in the average here."), text)
 })
 
+test('what a page says at first about the answer key is short, and says nothing that the whole note does not say', () => {
+  const ids = [...SOL, 'exp059_astra_full220', 'exp063_sol_marked6', 'exp061_a62_rest88', 'exp062_a62_rest87']
+  for (const id of ids) {
+    const { short, text, tasks } = answerKeyNote(id)
+    assert.ok(short.length <= 420 && short.length < text.length * 0.7, `${id}: ${short.length} of ${text.length} characters`)
+    assert.equal(short.slice(0, 20), text.slice(0, 20), id)
+    // The marked answers, and what the average is without them, are what changes how the number is read.
+    for (const task of tasks) assert.ok(short.includes(task), `${id}: ${task}`)
+    for (const [figure] of short.matchAll(/\d+\.\d+(?= over|\.$)/g)) assert.ok(text.includes(figure), `${id}: ${figure}`)
+    if (tasks.length) assert.match(short, /Do not compare .+ Without .+ the average is \d+\.\d+/, id)
+  }
+  assert.match(answerKeyNote('exp063_sol_marked6').short, /the average here says nothing about the model/)
+  assert.match(answerKeyNote('exp061_a62_rest88').short, /nothing is concluded from its average alone/)
+})
+
 test('the cards, the grade page and the experiment page print the note about the answer key', () => {
   const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
   const card = source('components', 'dashboard', 'GradingAnalysisView.tsx')
@@ -320,6 +335,9 @@ test('the cards, the grade page and the experiment page print the note about the
   // By the id alone and at the top, so it stands on a composed entry's pages too, whatever else loads.
   assert.match(source('pages', 'GradeDetail.tsx'), /<AnswerKeyNote experimentId=\{grade\.experiment_id\}/)
   assert.match(source('components', 'run', 'Run.tsx'), /<AnswerKeyNote experimentId=\{[a-z.]*experiment_id\}/)
+  // The short note at first, and the whole one with a click.
+  assert.match(source('components', 'AnswerKeyNote.tsx'), /aria-expanded=\{whole\}/)
+  assert.match(source('components', 'AnswerKeyNote.tsx'), /whole \? note\.text : note\.short/)
   for (const table of [['components', 'grade', 'TaskTable.tsx'], ['components', 'run', 'RunTasks.tsx']]) assert.match(source(...table), /<AnswerKeyMark experimentId=/)
 })
 
