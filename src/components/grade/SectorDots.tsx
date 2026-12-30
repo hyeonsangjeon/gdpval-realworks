@@ -55,7 +55,7 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
   return (
     <ResultCard
       title="In which kinds of work?"
-      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${marked ? `, without the ${plural(marked, 'marked answer')}` : ''}${all > tasks ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
+      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${marked ? `, without the ${plural(marked, 'answer')} that ${marked === 1 ? 'holds' : 'hold'} content of the answer key` : ''}.${all > tasks ? ` Over all ${all} judged tasks the averages and their order can differ: choose "nothing" above.` : ''}` : `Average of the ${tasks} judged tasks.`}
       note={`Each kind of work has ${Math.min(...counts)} to ${Math.max(...counts)} tasks here.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two kinds of work can lie'} about ${Math.round(gap)} points apart${beside ? ' in one of them' : ''} by chance alone.`}`}
       table={{ head: ['Kind of work', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
     >

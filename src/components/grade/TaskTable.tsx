@@ -69,7 +69,7 @@ export default function TaskTable({ rows, colour, beside, experimentId, grading,
               <Head {...head} by="job">{known ? 'Job' : 'Task'}</Head>
               {known && <Head {...head} by="sector" className="hidden md:table-cell">Kind of work</Head>}
               <Head {...head} by="score" className="w-[92px] sm:w-[38%] md:w-[26%]"><span className="w-min whitespace-normal text-left sm:w-auto sm:whitespace-nowrap">Judged score</span></Head>
-              {beside && <Head {...head} by="gap" right><span className="hidden sm:inline">Against {beside.replace('gpt-', '')}</span><span className="sm:hidden">vs {beside.replace('gpt-', '')}</span></Head>}
+              {beside && <Head {...head} by="gap" right><span className="hidden sm:inline">Against {beside.replace('gpt-', '')}</span><span className="w-min whitespace-normal text-right sm:hidden">vs <span className="whitespace-nowrap">{beside.replace('gpt-', '')}</span></span></Head>}
               {own && <Head {...head} by="own" right className="hidden sm:table-cell">Own score</Head>}
               {several && <th scope="col" className="border-b border-dash-border-active py-2 pr-4 font-semibold">Scores</th>}
               <Head {...head} by="id" className="hidden md:table-cell">{rows.some(({ task }) => task.part) ? 'Task and its run' : 'Task'}</Head>
@@ -88,7 +88,7 @@ export default function TaskTable({ rows, colour, beside, experimentId, grading,
                 </th>
                 {known && <td className="hidden whitespace-nowrap py-2.5 pr-4 text-dash-text md:table-cell">{row.sector ?? '–'}</td>}
                 <td data-testid="task-score" className="py-2.5 pr-4"><Score row={row} colour={colour} /></td>
-                {beside && <td className="whitespace-nowrap py-2.5 pr-4 text-right tabular-nums text-dash-text">{row.marked ? <span className="text-dash-text-muted" title="One of the two answers holds content of the answer key">do not compare</span> : gapOf(row) === null ? '–' : points(gapOf(row) as number, 0, true)}</td>}
+                {beside && <td className="py-2.5 text-right tabular-nums text-dash-text sm:whitespace-nowrap sm:pr-4">{row.marked ? <span className="text-dash-text-muted" title="One of the two answers holds content of the answer key">do not compare</span> : gapOf(row) === null ? '–' : points(gapOf(row) as number, 0, true)}</td>}
                 {own && <td className="hidden whitespace-nowrap py-2.5 pr-4 text-right tabular-nums text-dash-text sm:table-cell">{row.own === null ? '–' : `${row.own} of 10`}</td>}
                 {several && <td className="py-2.5 pr-4"><Trials task={row.task} /></td>}
                 <td className="hidden whitespace-nowrap py-2.5 font-mono text-xs text-dash-text-secondary md:table-cell">{row.id}{row.task.part && <span className="ml-2 font-sans text-dash-text-muted">{shortPartId(row.task.part)}</span>}</td>
@@ -113,7 +113,7 @@ export function JobLink({ run, task, title, className = '', children }: { run: s
 function Head({ by, choice, set, right = false, className = '', children }: { by: Sort; choice: Choice; set: (change: Partial<Choice>) => void; right?: boolean; className?: string; children: ReactNode }) {
   const on = choice.sort === by
   return (
-    <th scope="col" aria-sort={on ? (choice.down ? 'descending' : 'ascending') : 'none'} className={`border-b border-dash-border-active pr-4 ${right ? 'text-right' : ''} ${className}`}>
+    <th scope="col" aria-sort={on ? (choice.down ? 'descending' : 'ascending') : 'none'} className={`border-b border-dash-border-active ${right ? 'text-right sm:pr-4' : 'pr-4'} ${className}`}>
       <button type="button" onClick={() => set({ sort: by, down: on ? !choice.down : false })} className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap font-semibold hover:text-dash-heading ${on ? 'text-dash-heading' : ''}`}>
         {!right && children}<span aria-hidden="true" className={`w-3 text-dash-accent ${on ? '' : 'opacity-0'}`}>{on && choice.down ? '↓' : '↑'}</span>{right && children}
       </button>
@@ -138,7 +138,7 @@ function Score({ row, colour }: { row: TaskRow; colour: string }) {
   return (
     <span className="flex items-center gap-3">
       <span aria-hidden="true" className="hidden h-[10px] min-w-0 flex-1 overflow-hidden rounded-[2px] bg-dash-border-subtle sm:block"><span className="block h-full" style={{ width: `${row.score}%`, backgroundColor: colour }} /></span>
-      <span className="min-w-[34px] whitespace-nowrap text-right font-semibold tabular-nums text-dash-heading">
+      <span className="min-w-[34px] text-right font-semibold tabular-nums text-dash-heading sm:whitespace-nowrap">
         <span title={`${Number(score.toFixed(2))} points`}>{text(score)}</span>
         {exclusion && (
           <span
