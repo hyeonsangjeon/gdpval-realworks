@@ -38,6 +38,8 @@
     "test:runs-page-browser": "npm run build && npm run test:runs-page-browser:dist",
     "test:errors-page-browser:dist": "node scripts/__tests__/errors-page.browser.mjs",
     "test:errors-page-browser": "npm run build && npm run test:errors-page-browser:dist",
+    "test:gradings-page-browser:dist": "node scripts/__tests__/gradings-page.browser.mjs",
+    "test:gradings-page-browser": "npm run build && npm run test:gradings-page-browser:dist",
     "test:one-run-browser:dist": "node scripts/__tests__/run-page.browser.mjs && node scripts/__tests__/every-page.browser.mjs",
     "test:one-run-browser": "npm run build && npm run test:one-run-browser:dist",
     "test:run-pages-browser:dist": "node scripts/__tests__/a-page-says-what-its-record-says.browser.mjs",

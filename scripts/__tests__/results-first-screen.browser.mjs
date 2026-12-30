@@ -116,7 +116,7 @@ async function main() {
     await drawing.getByRole('status').filter({ hasText: /^\d+ tasks?\. .+ points higher$/ }).waitFor({ state: 'attached' })
 
     // 4. Every page has an address, and the browser's way back works.
-    for (const [name, search, seen] of [['Runs', '?tab=runs', 'Each row is one run'], ['Errors', '?tab=errors', 'Tasks that ended without an answer'], ['Grading', '?tab=grading', 'An AI judge marks']]) {
+    for (const [name, search, seen] of [['Runs', '?tab=runs', 'Each row is one run'], ['Errors', '?tab=errors', 'Tasks that ended without an answer'], ['Grading', '?tab=grading', 'How the answers were judged']]) {
       const link = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name, exact: true })
       await link.click()
       await page.getByText(seen).first().waitFor()

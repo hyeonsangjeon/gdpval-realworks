@@ -421,30 +421,24 @@ async function composedEntry(browser, base) {
     await page.goto(`${base}/grades/no-such-grade`)
     await page.getByText('Grade result not found').waitFor()
 
-    // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
-    grades.list = [composite, ...partCards, ...exp036Cards]
-    const titles = async (url) => {
+    // 4. The list of all gradings: parts hidden by default, one ?debug=1 away; exp036 stays.
+    //     It reads its own small file, and each row leads to the page of its grading.
+    const listedGradings = async (url) => {
       await page.goto(url)
       await page.getByRole('link', { name: 'Grading', exact: true }).click()
-      await page.locator('h4', { hasText: composite.label }).first().waitFor()
-      return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
+      await page.locator(`[data-grading="${COMPOSED_ID}"] a[href$="/grades/${COMPOSED_ID}"]`).waitFor()
+      return page.locator('[data-grading]').evaluateAll((nodes) => nodes.map((node) => node.dataset.grading))
     }
-    const shown = await titles(`${base}/`)
+    const shown = await listedGradings(`${base}/`)
     await assertNoHangul(page, '/?tab=grading')
-    assert.ok(shown.includes(composite.label), 'the composed card is not on the grading tab')
-    assert.ok(shown.includes('exp036_sol_fixed5'), 'the exp036 pilot card left the grading tab')
+    assert.equal(shown.filter((id) => exp036Cards.some((card) => card.id === id)).length, 1, 'the exp036 pilot left the list, or stands in it twice')
     for (const card of partCards) {
-      assert.equal(shown.includes(card.experiment_id), false, `${card.experiment_id} is shown by default`)
+      assert.equal(shown.includes(card.id), false, `${card.experiment_id} is shown by default`)
     }
-    const cardParts = await page.locator('[data-testid="grade-card-parts"] a')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
-    assert.deepEqual(
-      cardParts.map((href) => href.replace(/^.*\/grades\//, '/grades/')),
-      composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
-    )
-    const debugShown = await titles(`${base}/?debug=1`)
+    const debugShown = await listedGradings(`${base}/?debug=1`)
     for (const card of partCards) {
-      assert.ok(debugShown.includes(card.experiment_id), `${card.experiment_id} is missing under ?debug=1`)
+      assert.ok(debugShown.includes(card.id), `${card.experiment_id} is missing under ?debug=1`)
+      assert.match(await page.locator(`[data-grading="${card.id}"]`).innerText(), /Part of exp042/)
     }
 
     // 5. The Runs and Errors pages: four runs, not one. The old address of the Trends page leads to Runs.
