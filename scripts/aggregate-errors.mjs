@@ -19,34 +19,43 @@ import { EXP035_OUTCOMES, SECTORS, readSources } from './aggregate-results.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GENERATED = join(ROOT, 'public', 'generated')
 
+const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const must = (condition, message) => { if (!condition) throw new Error(`errors: ${message}`) }
-
-/** Complete costs with one call of the model for each task: none was tried twice. */
-const triedOnce = ({ summary, cost_summary: costs }) => {
-  const { status, measured_tasks: measured, components = [] } = costs?.problem_solving_cost ?? {}
-  return status === 'complete' && measured === summary.total_tasks && components.reduce((total, { model_calls: calls }) => total + calls, 0) === summary.total_tasks
-}
 
 /**
  * How many tasks a run tried again and how many of those then finished, over all
- * rounds: `where` is the run that did it when it was another one. Null where the
- * run did not count it.
+ * rounds: `where` is the run that did it when it was another one, and `before` how
+ * many tasks had failed there first. `attempts` are the tries of each task where
+ * triesByTask has them for this run. Null where the run did not count its tries.
  */
 export function triedAgain(report, attempts) {
   const composed = composedEntrySummary(report.meta)
   if (composed) return { tasks: composed.retry_rows, finished: composed.retry_recovered, where: composed.retry_parts.map((id) => id.split('_')[0]), before: composed.first_attempt_error_count }
   if (attempts) return { tasks: attempts.filter((row) => row.attempts > 1).length, finished: attempts.filter((row) => row.attempts > 1 && row.status === 'success').length }
   const rounds = Object.values(report.recovery_stats?.resume_rounds?.per_round ?? {})
-  if (!rounds.length) return triedOnce(report) ? { tasks: 0, finished: 0 } : null
+  // The Codex runs repeat a call inside a task, and the summary does not count that. In all other runs its 0 means none.
+  if (!rounds.length) return report.meta.execution_mode !== 'codex_foundry' && report.summary.retried_count === 0 ? { tasks: 0, finished: 0 } : null
   const sum = (field) => rounds.reduce((total, round) => total + round[field], 0)
   must(sum('attempted') === report.summary.retried_count, `${report.short_id}: the rounds count ${sum('attempted')} tasks, the summary ${report.summary.retried_count}`)
   return { tasks: sum('attempted'), finished: sum('recovered') }
 }
 
-/** The tries of each task in a report that kept them only in its costs: one call of the model is one try. */
-export const triesIn = ({ task_results: rows }) => rows.map(({ status, problem_solving_cost: cost }) => ({ status, attempts: cost.model_calls }))
+/** The whole ids of the tasks that triedAgain counts. Null where the rows of the report say it themselves, with `retried`, or where nobody counted. */
+export function tasksTriedAgain(report, attempts) {
+  if (composedEntrySummary(report.meta)) return report.meta.composition.retry_replaces.map(({ task_id }) => task_id)
+  return attempts?.filter((row) => row.attempts > 1).map(({ task_id }) => task_id) ?? null
+}
 
-/** The file of the page. `causes` holds for each judged full run the cause of every task without a score, `attempts` the tries of a run that counted them by task. */
+/** The tries of each task in a report that kept them only in its costs: one call of the model is one try. */
+export const triesIn = ({ task_results: rows }) => rows.map(({ task_id, status, problem_solving_cost: cost }) => ({ task_id, status, attempts: cost.model_calls }))
+
+/** The tries of each task, by the short id of the run, for the two runs that counted them by task and not in their summary: exp034 in its costs, exp035 in its own record. */
+export async function triesByTask(root = ROOT) {
+  const [exp034, exp035] = await Promise.all([json(join(root, 'public', 'generated', 'reports', 'exp034.json')), json(join(root, EXP035_OUTCOMES))])
+  return { exp034: triesIn(exp034), exp035 }
+}
+
+/** The file of the page. `causes` holds for each judged full run the cause of every task without a score, `attempts` what triesByTask gives. */
 export function buildErrors({ reports, jobs, causes, attempts }) {
   const sectors = Object.values(SECTORS)
   const words = []
@@ -99,19 +108,11 @@ export function buildErrors({ reports, jobs, causes, attempts }) {
   }
 }
 
-const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
-
 async function readAll(root = ROOT) {
   const generated = join(root, 'public', 'generated')
-  const [{ reports }, { jobs, causes }, outcomes] = await Promise.all([json(join(generated, 'reports-index.json')), readSources(root), json(join(root, EXP035_OUTCOMES))])
-  const attempts = { exp035: outcomes }
-  // A report that only this site has keeps the recorded words in its own file. exp034 counted its tries there too, and not in its summary.
-  const whole = await Promise.all(reports.map(async (report) => {
-    if (!report.served_locally) return report
-    const own = await json(join(generated, 'reports', `${report.short_id}.json`))
-    if (report.short_id === 'exp034') attempts.exp034 = triesIn(own)
-    return { ...report, error_tasks: withRecordedReasons(own) }
-  }))
+  const [{ reports }, { jobs, causes }, attempts] = await Promise.all([json(join(generated, 'reports-index.json')), readSources(root), triesByTask(root)])
+  // A report that only this site has keeps the recorded words in its own file.
+  const whole = await Promise.all(reports.map(async (report) => (report.served_locally ? { ...report, error_tasks: withRecordedReasons(await json(join(generated, 'reports', `${report.short_id}.json`))) } : report)))
   return { reports: whole, jobs, causes, attempts }
 }
 

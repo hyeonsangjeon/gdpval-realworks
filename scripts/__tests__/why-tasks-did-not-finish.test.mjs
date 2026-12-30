@@ -116,13 +116,13 @@ const built = (reports, more = {}) => buildErrors({ reports, jobs, causes: {}, a
 test('all rounds are counted, a run that counted none says so, and a sum that does not fit stops the build', () => {
   const twice = report('exp901', '2026-02-01', { 1: { attempted: 1, recovered: 1, still_failed: 0 }, 2: { attempted: 2, recovered: 1, still_failed: 1 } }, [['a', 'KeyError: 1']]);
   assert.deepEqual(triedAgain(twice), { tasks: 3, finished: 2 });
-  assert.equal(triedAgain(report('exp902', '2026-02-01', null, [])), null);
-  // Without rounds, complete costs say it too: four calls of the model for four tasks are one try each.
-  const costs = (calls, status = 'complete') => ({ cost_summary: { problem_solving_cost: { status, measured_tasks: 4, components: [{ model_calls: 3 }, { model_calls: calls - 3 }] } } });
-  assert.deepEqual(triedAgain(report('exp902', '2026-02-01', null, [], costs(4))), { tasks: 0, finished: 0 });
-  for (const more of [costs(5), costs(4, 'partial')]) assert.equal(triedAgain(report('exp902', '2026-02-01', null, [], more)), null);
+  // A 0 in the summary means none, but not of a Codex run: that repeats inside a task and does not count it.
+  const none = report('exp902', '2026-02-01', null, []);
+  assert.deepEqual(triedAgain(none), { tasks: 0, finished: 0 });
+  assert.equal(triedAgain({ ...none, meta: { ...none.meta, execution_mode: 'codex_foundry' } }), null);
+  for (const count of [undefined, null, 3]) assert.equal(triedAgain({ ...none, summary: { ...none.summary, retried_count: count } }), null, `${count} without its rounds`);
   assert.deepEqual(triedAgain(report('exp903', '2026-02-01', null, []), [{ attempts: 1, status: 'success' }, { attempts: 3, status: 'success' }, { attempts: 2, status: 'error' }]), { tasks: 2, finished: 1 });
-  assert.deepEqual(triesIn({ task_results: [{ status: 'error', problem_solving_cost: { model_calls: 4 } }] }), [{ status: 'error', attempts: 4 }]);
+  assert.deepEqual(triesIn({ task_results: [{ task_id: ID('a'), status: 'error', problem_solving_cost: { model_calls: 4 }, error: 'KeyError: 1' }] }), [{ task_id: ID('a'), status: 'error', attempts: 4 }]);
   assert.throws(() => triedAgain({ ...twice, summary: { ...twice.summary, retried_count: 2 } }), /the rounds count 3 tasks, the summary 2/);
   assert.throws(() => built([{ ...twice, error_tasks: [] }]), /exp901: 0 rows for 1 tasks/);
   assert.throws(() => built([{ ...twice, error_tasks: [{ task_id: ID('z'), error: 'KeyError: 1' }] }]), /no sector for zzzzzzzz/);
