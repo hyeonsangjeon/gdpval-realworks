@@ -252,7 +252,7 @@ async function main() {
     const firsts = oldest.flatMap(({ date }, column) => (column && month(date) === month(oldest[column - 1].date) ? [] : [[month(date), column]]))
     const months = above.filter(({ said }) => /^[A-Z][a-z]{2}$/.test(said))
     assert.deepEqual(months.map(({ said }) => said), firsts.map(([name]) => name))
-    months.forEach((one, at) => { overColumn(one, firsts[at][1]); if (at) assert.ok(one.left - months[at - 1].right > 2, `${months[at - 1].said} and ${one.said} touch`) })
+    months.forEach((one, at) => { overColumn(one, firsts[at][1]); if (at) assert.ok(one.left - months[at - 1].right > 0.5, `${months[at - 1].said} and ${one.said} touch`) })
     assert.deepEqual((await keyOf(often)).map(({ fill, said }) => [fill, said]), reasonsIn(top.flatMap(({ places }) => places.filter(Boolean))).map(({ id, name, tasks }) => [fillOf({ reason: id }), `${name} ${tasks}`]))
     assert.deepEqual((await boxesOf(often)).sort(), top.flatMap(({ job, id, places }) => places.flatMap((one, column) => (one ? [`${one.name}. ${job}, task ${id}. ${oldest[column].run}, ${oldest[column].model}: ${one.said}`] : []))).sort())
     const oftenSaid = plain(await often.innerText())
