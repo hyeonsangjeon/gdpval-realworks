@@ -52,6 +52,22 @@ function barsAreRight(bars, what) {
   const [tall, most] = [Math.max(...bars.map(({ height }) => height)), Math.max(...bars.map(({ tasks }) => tasks))]
   for (const { tasks, height } of bars) assert.ok(Math.abs(height - (tasks && Math.max(2, (tasks / most) * tall))) < 0.5, `${what}: the bar of ${tasks} is ${height} high, and that of ${most} is ${tall}`)
 }
+/** Two cards beside each other can be of different height, and one more so with its numbers open. The numbers of the shorter one follow its drawing, and the free room is below them. */
+async function noHoles(page, what) {
+  const cards = page.getByTestId('run-charts').locator('[data-card]')
+  const unfold = (open) => cards.evaluateAll((all, chosen) => {
+    const numbers = all.map((one) => one.querySelector(':scope > div > details'))
+    numbers.forEach((one, index) => { one.open = index === chosen })
+    return numbers.map(({ parentElement: box }) => Math.round(box.getBoundingClientRect().top - box.previousElementSibling.getBoundingClientRect().bottom))
+  }, open)
+  const count = await cards.count()
+  assert.ok(count > 2, what)
+  for (let open = -1; open < count; open += 1) {
+    const holes = await unfold(open)
+    assert.ok(holes.every((hole) => hole < 20), `${what}: with card ${open} open, holes of ${holes} pixels above the numbers`)
+  }
+  await unfold(-1)
+}
 const wasJudged = (task) => !task.error && task.avg_score !== null && task.reached_judge !== false
 /** Near 0 and 100 the grading keeps a rounded score and the exact one beside it. */
 const scoreOf = (task) => task.pct_exact ?? task.avg_score * 100
@@ -159,12 +175,7 @@ async function main() {
         const recorded = await reasons.and(page.locator(`[data-why="${name}"]`)).locator('[data-failure-category]').count()
         assert.ok(closer.length > 0 || recorded > 0 || reason === 'none' || [...known].every((word) => name.toLowerCase().includes(word.toLowerCase())), `${id}: ${name} has no closer word, and could have ${[...known]}`)
       }
-      // Two cards beside each other can be of different height, and one more so with its numbers open. The numbers of the shorter one follow its drawing, and the free room is below them.
-      for (const unfolded of [false, true]) {
-        await page.getByTestId('run-charts').locator('[data-card] details').first().evaluate((node, open) => { node.open = open }, unfolded)
-        const gaps = await page.getByTestId('run-charts').locator('[data-card]').evaluateAll((cards) => cards.map((one) => { const numbers = one.querySelector(':scope > div > details').parentElement; return numbers.getBoundingClientRect().top - numbers.previousElementSibling.getBoundingClientRect().bottom }))
-        assert.ok(gaps.length > 2 && gaps.every((gap) => gap < 20), `${id}: a hole of ${gaps} pixels in a card`)
-      }
+      await noHoles(page, id)
       // The card that names its tasks has the whole width.
       const widths = await page.getByTestId('run-charts').evaluate((charts) => [charts.clientWidth, charts.querySelector('[data-testid="failure-breakdown"]').closest('[data-card]').offsetWidth])
       assert.equal(widths[0] === widths[1], lost.length <= 12, `${id}: ${widths}`)
@@ -416,6 +427,7 @@ async function main() {
 
     // 7. One task that took far longer than all others stands beside the scale of time, with its time.
     const long = await open('/experiments/exp003')
+    await noHoles(long, 'exp003')
     const time = card(long, 'Did longer work score better?')
     assert.equal(await time.locator('[data-beyond] text').last().textContent(), '5 min 57 s')
     assert.match(await words(time), /One task took much longer than the others and stands at the right edge\./)
@@ -457,6 +469,7 @@ async function main() {
 
     // 9. Every number beside a second try is that of the page of the errors, also for a full run whose tasks stand on Hugging Face.
     const sol = await open('/experiments/exp035')
+    await noHoles(sol, 'exp035')
     const { again: tries, failed: ended } = errorsFile.runs.find(({ run }) => run === 'exp035')
     assert.match(await words(sol.getByTestId('run-tried-again')), new RegExp(`^Tried again ${tries.tasks} .+ ${tries.finished} of them finished then\\.$`))
     const became35 = await words(card(sol, 'What became of the 220 tasks?'))
