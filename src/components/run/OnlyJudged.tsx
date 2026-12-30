@@ -5,6 +5,7 @@ import PageFrame, { pageAddress, useDebug } from '../PageFrame'
 import { plural } from '../results/readResults'
 import { Title, Way } from './RunHead'
 import { inTime, onDays } from './readRun'
+import { JUDGE_IS_SOLVER } from '../../data/tooltipTexts'
 import type { RunFile } from '../../hooks/useRun'
 
 const LINK = 'inline-flex items-center gap-1.5 text-dash-accent underline underline-offset-4'
@@ -20,7 +21,7 @@ export default function OnlyJudged({ file: { run, about, different, scores, went
       {different && <p data-testid="run-different" className="mt-3 max-w-[760px] text-base text-dash-text">{different}</p>}
       <div data-testid="only-judged" className="mt-6 max-w-[880px] space-y-4 rounded-md border border-dash-border bg-dash-card px-4 py-5 text-base text-dash-text md:px-6">
         {went && <Went went={went} tasks={scores.tasks} />}
-        <p>Its answers were judged: {scores.judged === scores.tasks ? (scores.tasks === 1 ? 'the task has a score' : `all ${scores.tasks} tasks have a score`) : `${scores.judged} of ${scores.tasks} tasks have a score`}.</p>
+        <p>Its answers were judged: {scores.judged === scores.tasks ? (scores.tasks === 1 ? 'the task has a score' : `all ${scores.tasks} tasks have a score`) : `${scores.judged} of ${scores.tasks} tasks have a score`}.{scores.model && scores.model === went?.judge && ` ${JUDGE_IS_SOLVER}`}</p>
         <p><Link to={pageAddress('grades', scores.grade, debug)} data-testid="run-to-grade" className={LINK}>See the scores <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link></p>
         {whole && <p>Its answers are also a part of <Link to={pageAddress('experiments', whole, debug)} data-testid="part-of" className="text-dash-accent underline underline-offset-4">{whole}</Link>, which reads several runs as one.</p>}
         {!scores.listed && <p className="text-sm text-dash-text-secondary">{whole ? `The list of gradings shows ${whole} as a whole, so this part has no line of its own there.` : 'The list of gradings leaves this run out.'}</p>}
@@ -44,7 +45,7 @@ function Went({ went: { finished, seconds, from, date, dayOfJudging, score, coun
   )
 }
 
-const Small = ({ children }: { children: ReactNode }) => <span className="text-[0.62em] font-normal text-dash-text-secondary">{children}</span>
+const Small = ({ children }: { children: ReactNode }) => <span className="text-[max(12px,0.62em)] font-normal text-dash-text-secondary">{children}</span>
 
 function Figure({ name, value, children }: { name: string; value: ReactNode; children: ReactNode }) {
   return (

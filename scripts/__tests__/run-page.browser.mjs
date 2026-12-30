@@ -545,8 +545,17 @@ async function main() {
       assert.ok(line.seconds === null ? time === '–' : Math.abs(spoken(time) - line.seconds * 1000) <= 30_000, `${id}: ${time}`)
       const page = await words(bare.getByTestId('only-judged'))
       assert.doesNotMatch(page, /cannot show how the run went/)
+      assert.equal(page.includes(JUDGE_IS_SOLVER), line.model === line.judge, `${id}: the judge is one of the models`)
       if (whole) assert.doesNotMatch(page, /settings file/, `${id}: notes of ours stand on the page`)
       assert.equal(await bare.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, id)
+    }
+    // It can be read at every size, like the page of a run with a report below.
+    for (const [width, theme] of [[320, 'dark'], [360, 'light'], [768, 'dark'], [1440, 'light']]) {
+      await bare.setViewportSize({ width, height: 800 })
+      await bare.evaluate((mode) => localStorage.setItem('theme', mode), theme)
+      await bare.goto(`${base}/experiments/exp061`)
+      await bare.getByTestId('run-went').waitFor()
+      assert.deepEqual(await bare.evaluate(lookAtPage), { sideways: 0, small: [], out: [], over: [], faint: [], dark: theme === 'dark' }, `exp061, ${width}`)
     }
     await only.close()
 
