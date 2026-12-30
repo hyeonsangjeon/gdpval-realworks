@@ -14,7 +14,7 @@ export default function RunFigures({ report, full }: { report: ReportIndexEntry;
   const { meta, summary: s } = report
   const lost = s.error_count
   const finished = s.total_tasks - lost
-  // Two runs called an answer a success only if the model's own check passed. Here it counts as finished, as in every other run.
+  // Some runs called an answer a success only if the model's own check passed. Here it counts as finished, as in every other run.
   const failedCheck = refusedByCheck(s)
   const composed = isComposedReport(meta)
   const total = clock(meta.duration)
@@ -30,7 +30,7 @@ export default function RunFigures({ report, full }: { report: ReportIndexEntry;
           {failedCheck > 0 && (finished === 1 ? " The answer did not pass the model's own check, and this run did not count it as a success." : ` ${failedCheck} of the ${finished} answers did not pass the model's own check, and this run did not count them as a success.`)}
         </Figure>
         <Figure name={composed ? 'Running time' : 'From start to end'} value={total === null ? '–' : inTime(total)} testid="run-time">
-          {composed && `Added up over ${inWords(meta.parts?.length ?? 0).toLowerCase()} runs. `}{s.avg_latency_ms == null ? 'The tasks were not timed.' : `A task took ${inTime(s.avg_latency_ms)} on average.`}
+          {composed && `Added up over ${inWords(meta.parts?.length ?? 0).toLowerCase()} runs. `}{s.avg_latency_ms == null ? 'The tasks were not timed.' : <>A task took <span className="whitespace-nowrap">{inTime(s.avg_latency_ms)}</span> on average.</>}
         </Figure>
         <Figure name="Tried again" value={tried.tasks ?? '–'} testid="run-tried-again">{tried.words}</Figure>
         <Figure name="Cost of solving" value={cost.value} testid="run-cost">{cost.words}</Figure>

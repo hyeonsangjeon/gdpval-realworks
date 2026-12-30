@@ -39,7 +39,7 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
         </div>
         {rows.length > 12 && (
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <input type="search" aria-label="Search by job or task id" placeholder="Search a job or an id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
+            <input type="search" aria-label="Search by job or task id" placeholder="Job or task id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
             {sectors.length > 1 && (
               <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
                 <option value="">All kinds of work</option>

@@ -220,7 +220,7 @@ test('a time and a date read as a person says them', () => {
   assert.deepEqual([850, 8200, 45_000, 482_000, 126_060_000, 3_600_000].map(inTime), ['0.8 s', '8.2 s', '45 s', '8 min 2 s', '35 h 1 min', '1 h']);
   assert.deepEqual(['2100m 36s', '12s', '5m', '', null, 'N/A'].map(clock), [126_036_000, 12_000, 300_000, null, null, null]);
   assert.deepEqual([onDays('2026-12-24'), onDays('2026-12-16', '2026-12-24'), onDays('2026-11-30', '2026-12-24'), onDays('2025-12-31', '2026-01-02')], ['24 Dec 2026', '16 to 24 Dec 2026', '30 Nov to 24 Dec 2026', '31 Dec 2025 to 2 Jan 2026']);
-  assert.deepEqual([middle([3, null, 1]), middle([4, 1, 2, 3]), middle([null])], [2, 2.5, null]);
+  assert.deepEqual([middle([9, null, 1, 2]), middle([4, 1, 2, 3]), middle([null])], [2, 2.5, null]);
   assert.deepEqual(ownScoresOf([{ own: 0 }, { own: 7.4 }, { own: 10 }, { own: null }]), [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]);
   // Every published run says its time in the form that the page can read.
   for (const { short_id: id, meta } of reports) if (meta.duration) assert.notEqual(clock(meta.duration), null, `${id}: ${meta.duration}`);

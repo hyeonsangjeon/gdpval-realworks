@@ -15,7 +15,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -209,15 +209,20 @@ test('each booked amount stands beside its basis, and no sum of the two is print
 });
 
 test('a price list has a name in plain words, and one that is new keeps its own', async () => {
-  assert.equal(lib.priceListName('astra_list_20261216'), "Azure's list prices of 16 Dec 2026");
-  assert.equal(lib.priceListName('astra62_list_20261222'), "Azure's list prices of 22 Dec 2026");
-  assert.equal(lib.priceListName('tenant_observed_20261126'), 'prices just above what Azure charged us (read on 26 Nov 2026)');
+  assert.equal(lib.priceListName('astra_list_20261216'), "Azure's list prices of 16 Dec 2026 plus 5%");
+  assert.equal(lib.priceListName('astra62_list_20261222'), "Azure's list prices of 22 Dec 2026 plus 5%");
+  assert.equal(lib.priceListName('tenant_observed_20261126'), 'the prices that Azure charged us (read on 26 Nov 2026) plus 5%');
   for (const other of ['made_up_list_prices', 'some_list_20261399']) assert.equal(lib.priceListName(other), other);
   // Every list that a run can book on: the gate of the runs names them all.
   const gate = await readFile(join(ROOT, 'batch-runner', 'sol_batch_controls.py'), 'utf8');
   const lists = [...gate.matchAll(/^BASIS_\w+ = "(\w+)"$/gm)].map(([, basis]) => basis);
   assert.ok(lists.length >= 4, String(lists));
   for (const basis of lists) assert.doesNotMatch(lib.priceListName(basis), /_/, basis);
+  // The files of the lists say what the runs book on top of a price.
+  const folder = join(ROOT, 'batch-runner', 'experiments', 'execution_envelope');
+  const files = readdirSync(folder).filter((name) => /_rates_\d{8}\.json$/.test(name)).map((name) => JSON.parse(readFileSync(join(folder, name), 'utf8')));
+  assert.ok(files.length >= 3);
+  for (const { basis, safety_margin: margin } of files) assert.ok(lib.priceListName(basis).endsWith(` plus ${Math.round((margin - 1) * 100)}%`), basis);
 });
 
 // ── exp042, and a run that is not composed ────────────────────────────────

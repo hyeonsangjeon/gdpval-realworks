@@ -34,8 +34,9 @@ entries land under a fresh dated heading the day they merge to `main`.
     to the grading, or says that this site shows no score for the run. Then come the finished tasks, the second tries,
     the time and the cost, and a chart for each question that the run has data for. The two charts that never had data
     are gone. All tasks stand in one list to sort, narrow down and search. A task opens in a window with its files, the
-    recorded reason, its cost and both scores, and has an address (`?task=…`). Notes, settings, instructions and the
-    texts that an AI wrote are folded below.
+    recorded reason, its cost and both scores, and has an address (`?task=…`). If its answer holds content of the
+    answer key, the window says so beside the score. Notes, settings, instructions and the texts that an AI wrote are
+    folded below.
   - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
     shown the template of the runs whose code ran in a process of ours, also the runs with the Codex tool, the code
     interpreter and the sandbox.
