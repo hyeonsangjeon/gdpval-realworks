@@ -230,7 +230,7 @@ async function main() {
       await page.context().close()
     },
 
-    // 4. The head of the page covers nothing that the keyboard stands on: neither a link on the way up, nor a mark in a chart. A step inside the head moves nothing.
+    // 4. The head of the page covers nothing that the keyboard stands on and that fits on the screen: neither a link on the way up, nor a mark in a chart. A step inside the head moves nothing.
     async head() {
       await Promise.all(['/', '/experiments/exp059', '/notes?lang=en', '/notes/what-does-success-mean?lang=en'].map(async (path) => {
         const page = await open(path)
@@ -253,8 +253,10 @@ async function main() {
           const covered = await page.evaluate(() => {
             const [here, head] = [document.activeElement, document.querySelector('header')]
             if (here === document.body || head.contains(here)) return 'end'
-            const over = (document.querySelector('[data-ring]') ?? here).getBoundingClientRect().top < head.getBoundingClientRect().bottom - 1
-            return over ? here.getAttribute('aria-label') ?? here.textContent.trim() : null
+            const [ring, under] = [(document.querySelector('[data-ring]') ?? here).getBoundingClientRect(), head.getBoundingClientRect().bottom]
+            // A card of a note can be higher than a small screen has room for. Then its lower end is what the browser shows.
+            const fits = ring.height <= innerHeight - under - 8
+            return fits && ring.top < under - 1 ? here.getAttribute('aria-label') ?? here.textContent.trim() : null
           })
           if (covered === 'end') break
           assert.equal(covered, null, `${path}: the head covers a stop of the keyboard`)
