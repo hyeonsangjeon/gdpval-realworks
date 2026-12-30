@@ -450,7 +450,7 @@ async function composedEntry(browser, base) {
     await page.goto(`${base}/?tab=trends`)
     const listed = page.locator('[data-run="exp042"]')
     assert.equal(await listed.getByTestId('time-of-parts').innerText(), '4 runs added up')
-    assert.ok((await listed.innerText()).includes('35 h 1 min'), 'the 2100 minutes and 36 seconds of the four runs')
+    assert.ok((await listed.innerText()).replace(/\s+/g, ' ').includes('35 h 1 min'), 'the 2100 minutes and 36 seconds of the four runs')
     assert.equal((await listed.getByTestId('tried-again').innerText()).trim(), 'exp041 tried 10 of the 15 failed tasks again: 10 finished.')
     await assertNoHangul(page, '/?tab=runs')
     await page.getByRole('link', { name: 'Errors', exact: true }).click()

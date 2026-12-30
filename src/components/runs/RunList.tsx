@@ -47,7 +47,7 @@ export default function RunList({ runs, shown, trials, all, choice, set }: Props
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="max-w-[560px]">
           <h3 id="all-runs" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">Run by run</h3>
-          <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run, and its name leads to the page of the run<span className="hidden lg:inline">, or a column name to sort by it</span>.</p>
+          <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run. Its name leads to its own page.<span className="hidden lg:inline"> The name of a column sorts the list.</span></p>
         </div>
         <div role="group" aria-label="Which runs to show" className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
           <input type="search" aria-label="Search the runs" placeholder="Search, such as sound" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-52`} />

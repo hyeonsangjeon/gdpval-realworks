@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { pageAddress, useDebug } from '../PageFrame'
+import { pageAddress, tabAddress, useDebug } from '../PageFrame'
 import { day, mostFrequent, type Reason, type Run } from './readErrors'
 
 /** So many rows at first. All of them are one click away. */
@@ -64,7 +64,7 @@ export default function RunTable({ runs, reasons, absent }: { runs: readonly Run
         </tbody>
       </table>
       {!open && runs.length > FIRST && <button type="button" onClick={openAll} className="mt-3 w-full rounded-md border border-dash-border-active py-2.5 text-sm font-semibold text-dash-accent hover:bg-dash-card-hover">Show all {runs.length} runs</button>}
-      {absent && <p data-testid="no-report" className="mt-3 text-sm text-dash-text-secondary">{absent} <Link to={`/?tab=runs&judged=1${debug ? '&debug=1' : ''}`} className="text-dash-accent underline underline-offset-4">See the judged runs</Link></p>}
+      {absent && <p data-testid="no-report" className="mt-3 text-sm text-dash-text-secondary">{absent} <Link to={tabAddress('runs', debug, { judged: '1' })} className="text-dash-accent underline underline-offset-4">See the judged runs</Link></p>}
     </section>
   )
 }

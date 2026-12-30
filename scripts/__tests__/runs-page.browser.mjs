@@ -307,7 +307,7 @@ async function main() {
       const cells = await sized.locator('[data-sectors]').first().locator('[role="rowheader"], [role="cell"]').count()
       assert.equal(await sized.getByRole('table', { name: /^By kind of work/ }).getByRole('columnheader').count(), cells, `${at}: the headings of the map`)
       const took = await sized.locator('[data-run="exp035"]').innerText()
-      assert.equal(/Took\s*24 h/.test(took), width < 1024, `${at}: a time without a heading above it says what it is: ${took}`)
+      assert.equal(/Took\s*24\sh/.test(took), width < 1024, `${at}: a time without a heading above it says what it is: ${took}`)
       if (width < 1024) {
         await sized.getByLabel('Order').selectOption({ label: 'Judged: high first' })
         await sized.waitForURL((url) => url.searchParams.get('sort') === '-score')

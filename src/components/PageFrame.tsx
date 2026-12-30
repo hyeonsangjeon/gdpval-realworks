@@ -33,10 +33,9 @@ const BUILD_PROVENANCE = resolveBuildProvenance({
   repository: import.meta.env.VITE_BUILD_REPOSITORY,
 })
 
-/** The address of a tab. `?debug=1` stays on while a reader goes from page to page. */
-export function tabAddress(id: TabKey, debug: boolean) {
-  const search = new URLSearchParams()
-  if (id !== 'results') search.set('tab', id)
+/** The address of a tab. `?debug=1` stays on while a reader goes from page to page. `more` is a choice that the tab then opens with, such as a model. */
+export function tabAddress(id: TabKey, debug: boolean, more: Record<string, string> = {}) {
+  const search = new URLSearchParams(id === 'results' ? more : { tab: id, ...more })
   if (debug) search.set('debug', '1')
   const text = search.toString()
   return { pathname: '/', search: text && `?${text}` }

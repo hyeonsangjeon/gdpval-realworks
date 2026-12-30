@@ -13,23 +13,29 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
-- 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the last
-  of four steps of the new dashboard. **No published score changes.**
+- 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the
+  fourth step of the new dashboard. A fifth, the page Grading, comes after it. **No published score changes.**
   - **Runs** lists every public run, also the small ones that were only judged and had no line here before. Each row
     says in plain words what was different about the run, and gives its days, the tasks it finished, its judged score
     with the number of tasks behind it, the score the model gave itself, and its time. Runs over all 220 tasks and runs
     over fewer tasks stand in two groups. Sort, filters and search stay in the address. Charts by date show the
-    finished tasks and the judged scores, another one shows six runs over the same five tasks, and a map shows the runs
-    by sector. The cards say which runs have answers that hold content of the answer key (see 25 December).
+    finished tasks and the judged scores, another one shows six runs over the same five tasks, and a table shows the
+    runs by kind of work. The page says which runs have answers that hold content of the answer key (see 25 December)
+    and which runs it does not list.
+  - In the comparison of six runs over the same five tasks, the answer that holds content of the answer key is a cross,
+    and no average there counts it: exp036 has 89.7 over 3 tasks there, not the published 90.8 over 4.
   - Finished tasks are counted the same way for all runs. exp025 and exp026 had stored a stricter count, in which an
     answer also had to pass the model's own check, so they now show 203 and 214 of 220. The page of a run says which
     answers did not pass that check.
-  - **Errors** starts with its charts. It was 28,500 pixels long on a desktop and is now about 2,900. "Why did tasks not
+  - The average that a model gave itself in a kind of work is worked out from its tasks and no longer rounded twice
+    (exp004, Retail: 6.4).
+  - **Errors** starts with its charts. It was 28,500 pixels long on a desktop and is now about 3,000. "Why did tasks not
     finish?" has a line for each run and a square for each task without an answer, in the colour of one of seven
     reasons. All errors that stopped a program are one of them, because the name of a Python error does not say what
     went wrong. One failure of exp024 is not among them: our own runner could not read what the program had printed.
     The other charts show the tasks that were tried again, the share in each kind of work, and the 14 tasks that ended
-    without an answer in six or more of the 24 full runs.
+    without an answer in six or more of the 24 full runs. The page also says how many public runs are
+    missing there because the site has no report of them, and how many tasks those left without an answer.
   - **The page of a run** (`/experiments/exp059`) starts with the judged score, the number of tasks behind it and the way
     to the grading, or says that this site shows no score for the run. Then come the finished tasks, the second tries,
     the time and the cost, and a chart for each question that the run has data for. The two charts that never had data
@@ -37,24 +43,47 @@ entries land under a fresh dated heading the day they merge to `main`.
     recorded reason, its cost and both scores, and has an address (`?task=…`). If its answer holds content of the
     answer key, the window says so beside the score. Notes, settings, instructions and the texts that an AI wrote are
     folded below.
+  - The page of a run and the page of the errors give the same numbers for tasks that were tried again or did not
+    finish. The pages of exp034 and exp035 had said that nobody counted the tries. On exp034 one line corrects a text
+    by an AI which says that no task was tried again.
+  - "Did longer work score better?" says whether the gap between the quick and the slow tasks can be chance.
+  - The window of a task says when it shows only the beginning of a text, and links to the whole task in OpenAI's
+    dataset. It lists only the costs that are known, with the reason for one that is not.
+  - A run without a report on this site shows its finished tasks, its score, its time and its date. It says when the
+    judge is the same model that did the tasks.
   - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
     shown the template of the runs whose code ran in a process of ours, also the runs with the Codex tool, the code
     interpreter and the sandbox.
+  - **Results** says which model has been judged on only a part of the tasks so far, and leads to its runs. The card on
+    the two newest models begins with "This comparison does not say which model is better." The gaps that chance
+    allows are worked out from the scores, on Results as on the pages of the gradings.
+  - The page of a grading says which run it is: its number, what was different about it, its days, how many tasks it
+    finished and in what time. A job leads to its task on the page of the run. `/grades/exp059` leads to the listed
+    grading of that run.
+  - All pages use the same words: "Kind of work", "Judged score", and one set of reasons for a task without an answer.
   - What was different about a run is one line in `src/data/runDifferences.json`, for the list and for the page of the
-    run. A new run without a line does not stop the build: the list names the set-up that its records name. Why a task
-    did not finish is one table, `src/lib/whyNotFinished.js`, for the errors and for the page of a run. For exp035,
-    exp042 and exp059 we read the causes out of the record ourselves, and both pages say so.
+    run. A new run without a line does not stop the build: the site names the set-up that its records name. Nor does a
+    new word for a failure, or a run without a time. Why a task did not finish is one table, `src/lib/whyNotFinished.js`,
+    for the errors and for the page of a run. For exp035, exp042 and exp059 we read the causes out of the record
+    ourselves, and both pages say so.
   - The Trends page and the four number tiles are gone. The old address `/?tab=trends` opens Runs.
-  - On a phone the pages stand in a bar at the bottom of the screen. The way back leads to the place in the list that a
-    reader left. An address that leads nowhere has a page that says so.
-  - The first page needs 276 kB instead of 457, the page of exp059 563 kB instead of 1,296, and Runs and Errors no
-    longer load the index of all reports (1.1 MB). Each page has a small file of its own (`runs.json`, `errors.json`,
-    `runs/<run>.json`), made by `scripts/aggregate-runs.mjs`, `scripts/aggregate-errors.mjs` and
-    `scripts/aggregate-run-files.mjs`. The build stops where two sources contradict each other, where the counts of a
-    run do not add up, or where no source says when a run ran or was judged. Only the Notes ask Google for their Korean fonts. No word of the Notes changed, and none of their
-    text is smaller than 12 pixels.
-  - New tests in `scripts/__tests__/`: `one-list-of-all-runs`, `why-tasks-did-not-finish` and `reading-a-run` for the
-    rules and the facts, and `runs-page`, `errors-page`, `run-page` and `every-page` in a browser.
+  - On a phone the pages stand in a bar at the bottom of the screen. Two fingers on a chart make the page larger. The
+    window "How to read this" fits every screen, and explains a run, an average and the judge.
+  - The way back leads to the place in the list that a reader left, and the keyboard goes on at the link that was used.
+    An address that leads nowhere has a page that says so. When the connection drops, the head and the bar of the pages
+    stay, and "Try again" loads the page. The site follows the light or dark setting of the device until the reader
+    chooses one. `?debug=1` stays on from page to page.
+  - The first page needs 245 kB instead of 461 on a first visit, and the page of exp059 538 kB instead of 1,298. Runs and
+    Errors no longer load the index of all reports (1.1 MB), and the page of a grading no longer loads the index of all
+    gradings (5 MB). Each page has a small file of its own (`runs.json`, `errors.json`, `gradings.json`,
+    `runs/<run>.json`), made by `scripts/aggregate-runs.mjs`, `scripts/aggregate-errors.mjs`,
+    `scripts/aggregate-gradings.mjs` and `scripts/aggregate-run-files.mjs`. The build stops where two sources
+    contradict each other, where the counts of a run do not add up, or where no source says when a run ran or was
+    judged. Only the Notes ask Google for their Korean fonts. No word of the Notes changed, and none of their text is
+    smaller than 12 pixels.
+  - New tests in `scripts/__tests__/`: `one-list-of-all-runs`, `why-tasks-did-not-finish`, `reading-a-run`,
+    `the-words-about-a-judged-run` and `the-frame` for the rules and the facts, and `runs-page`, `errors-page`,
+    `run-page`, `every-page` and `the-frame` in a browser.
 - 2026-12-30: the page of a grading is new. This is the third of four steps of the new dashboard. **No published score
   changes.**
   - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
