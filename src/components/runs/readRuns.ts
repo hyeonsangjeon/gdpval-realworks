@@ -104,7 +104,7 @@ export function arrange(runs: readonly Run[], { sort, down, model, judged, full,
 }
 
 /** The models in the order of their first run. */
-export const modelsOf = (runs: readonly Run[]) => [...new Set([...runs].sort((a, b) => a.from.localeCompare(b.from, 'en') || a.run.localeCompare(b.run, 'en')).map(({ model }) => model))]
+export const modelsOf = (runs: readonly Pick<Run, 'model' | 'run' | 'from'>[]) => [...new Set([...runs].sort((a, b) => a.from.localeCompare(b.from, 'en') || a.run.localeCompare(b.run, 'en')).map(({ model }) => model))]
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const parts = (date: string) => { const [year, month, day] = date.split('-').map(Number); return { year, month, day } }
