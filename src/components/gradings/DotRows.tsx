@@ -23,7 +23,19 @@ interface Layout {
   words: (row: number, top: number) => ReactNode
 }
 
-/** Rows of dots on one scale. All dots have the same size: the one that the fullest row has room for. */
+/** A ring around every dot of one answer, and the lines from ring to ring. */
+function wayOf(dots: readonly { x: number; y: number }[], r: number) {
+  const rings = dots.map(({ x, y }) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`)
+  const lines = dots.slice(1).map((to, at) => {
+    const from = dots[at]
+    const long = Math.hypot(to.x - from.x, to.y - from.y)
+    const [x, y] = [(r * (to.x - from.x)) / long, (r * (to.y - from.y)) / long]
+    return `M${from.x + x} ${from.y + y}L${to.x - x} ${to.y - y}`
+  })
+  return [...rings, ...lines].join('')
+}
+
+/** Rows of dots on one scale. All dots have the same size: the one that the fullest row has room for. Dots of the same thing are joined through the rows once one of them is in hand. */
 export function dotRows({ rows, ticks, unit, colour, left, right, height, above, gap, words }: Layout): Drawing {
   const most = ticks[ticks.length - 1]
   const part = (value: number) => (100 * value) / most
@@ -37,9 +49,14 @@ export function dotRows({ rows, ticks, unit, colour, left, right, height, above,
     return { top, dots: place(row, radius).dots.map((dot) => ({ ...dot, x: left + dot.x, y: top + 2 + dot.y })) }
   })
   bottom -= gap
+  const marks = rows.flatMap(({ dots }, row) => lines[row].dots.map(({ index, x: across, y }) => ({ x: across, y, r: radius, row, value: dots[index].value, name: dots[index].name, same: dots[index].same })))
+  const ways = new Map<string, { x: number; y: number }[]>()
+  for (const { same, x: across, y } of marks) if (same) ways.set(same, [...(ways.get(same) ?? []), { x: across, y }])
+  const traces = new Map([...ways].map(([same, dots]) => [same, wayOf(dots, radius + 2.5)]))
   return {
     height: bottom + 20,
-    marks: rows.flatMap(({ dots }, row) => lines[row].dots.map(({ index, x: across, y }) => ({ x: across, y, r: radius, row, value: dots[index].value, name: dots[index].name, same: dots[index].same }))),
+    follow: true,
+    marks: marks.map((mark) => (mark.same ? { ...mark, trace: `${traces.get(mark.same)}${wayOf([mark], radius + 5)}` } : mark)),
     draw: () => (
       <>
         {lines.map(({ top, dots }, row) => (

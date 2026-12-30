@@ -13,6 +13,8 @@ import { LINK, pageOf } from './words'
 const [WORDS, AIR] = [22, 18]
 /** Below this width the sentence at the end needs the whole line. */
 const NARROW = 380
+/** From this width of the window on, this card stands beside another one, and the narrower the two are, the taller is the other drawing. */
+const BESIDE = 1024
 
 /** One real checklist with a score near 80: a box for each line, as wide as its points and filled as far as points were given. */
 export default function OneAnswer({ example }: { example: Example }) {
@@ -21,8 +23,7 @@ export default function OneAnswer({ example }: { example: Example }) {
   const [worth, given] = [groups.reduce((sum, group) => sum + group.worth, 0), groups.reduce((sum, group) => sum + group.given, 0)]
   const result = `${plain(given)} of ${worth} points make a score of ${example.score.toFixed(1)}`
   const layout = useMemo(() => (width: number): Drawing => {
-    // In a wide card the drawing beside this one is taller.
-    const box = width < PHONE ? 28 : 42
+    const box = window.innerWidth >= BESIDE ? (width < PHONE ? 74 : 58) : width < PHONE ? 28 : 42
     const step = width / Math.max(...groups.map((group) => group.worth))
     const rows = groups.map((group, row) => {
       let x = 0

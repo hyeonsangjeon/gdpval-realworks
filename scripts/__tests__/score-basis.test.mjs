@@ -241,7 +241,9 @@ test('the list of all gradings, the grade page and the experiment page print the
   const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
   const list = readFileSync(join(ROOT, 'scripts', 'aggregate-judging.mjs'), 'utf8')
   // A replaced grade leaves before the marks: exp036's older one has no score for the marked answer.
-  assert.ok(list.indexOf('if (why) return') < list.indexOf('const marks = marksOf(') && list.indexOf('if (why) return') > 0)
+  const [leaves, marks] = ['  if (why) {\n', '  const marks = marksOf('].map((line) => list.indexOf(line))
+  assert.ok(leaves > 0 && leaves < marks)
+  assert.match(list.slice(leaves, marks), /\n {4}return \{ \.\.\.row,/)
   assert.match(list, /answerKeyNote\(grade\.experiment_id\)\?\.tasks\.length/)
   assert.match(source('components', 'gradings', 'GradingList.tsx'), /answerKeyNote\(key\.grade[^?]*\?\.link/)
   // By the id alone and at the top, so it stands on a composed entry's pages too, whatever else loads.

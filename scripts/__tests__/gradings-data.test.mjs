@@ -11,7 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { AGAIN, EXAMPLE, NOT_ALONE, buildJudging, readSources } from '../aggregate-judging.mjs';
-import { answerKeyNote } from '../../src/lib/scoreBasis.js';
+import { answerKeyNote, scoreBasisNote } from '../../src/lib/scoreBasis.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -23,8 +23,10 @@ async function load(path) {
 }
 const page = await load('src/components/gradings/readJudging.ts');
 const words = await load('src/components/gradings/words.ts');
+const { rowsOf: rowsOfPage } = await load('src/components/grade/readGrade.ts');
 
 const file = await json('public/generated/judging.json');
+const facts = parse(await text('data/notes/charts/how-far-to-trust-an-ai-grade.yaml'));
 const open = file.gradings.filter(({ why }) => !why);
 const hidden = file.gradings.filter(({ why }) => why);
 const rowOf = (run) => open.find((one) => one.run === run);
@@ -65,11 +67,15 @@ test('the marks of one checklist, the steps between averages and the numbers of 
   const groups = page.byMark([[1, 1], [5, 5], [2, 0], [2, 1.5], [3, 0.5]]);
   assert.deepEqual(groups.map(({ name, lines, worth, given }) => [name, lines, worth, given]), [['Met', [[5, 5], [1, 1]], 6, 6], ['Partly met', [[3, 0.5], [2, 1.5]], 5, 2], ['Not met', [[2, 0]], 2, 0]]);
   // Whole points, worked out before rounding: 52.07 and 62.15 are 10 apart, although 52.1 and 62.1 stand on the page.
-  assert.deepEqual([page.stepOf(48.88, undefined), page.stepOf(62.15, 52.07), page.stepOf(60.75, 62.15), page.stepOf(63.97, 64.02)], ['on average', '10 more', '1 less', 'the same']);
+  assert.deepEqual([page.stepOf(48.88, undefined), page.stepOf(62.15, 52.07), page.stepOf(60.75, 62.15), page.stepOf(63.97, 64.02)], ['on average', '10 points more', '1 point less', 'the same']);
   assert.deepEqual([47, 41.5, 13.42, 0].map(page.plain), ['47', '41.5', '13.4', '0']);
   assert.deepEqual(page.ends([5, 1, 9, 3]), { least: 1, middle: 4, most: 9 });
   assert.deepEqual(page.shareOfMarks({ met: 72, partly: 11, not: 17, open: 50, taking: 50 }), { met: 72, partly: 11 }, 'lines without a mark and lines that take points away are not in it');
   assert.deepEqual(page.wrapped('The same judge, after small repairs', 12), ['The same', 'judge, after', 'small', 'repairs']);
+  assert.deepEqual(page.partsOf({ near: [23, 28, 29], answers: 30 }), [23, 5, 1, 1]);
+  assert.equal(page.MOVES.length, 4);
+  assert.equal(page.ofHundred({}), null, 'no record of the lines is no share, and not 0');
+  assert.deepEqual([page.zerosOf({ read: 192, zero: 23, none: 5, base: 220 }), page.zerosOf({ read: 192, zero: 23, none: 5, base: 215 })], [{ zeros: 28, unscored: 5 }, { zeros: 23, unscored: 0 }]);
   assert.deepEqual(page.PAIRS.flatMap(({ pairs }) => pairs.map(({ pair }) => pair)).sort(), file.changes.map(({ pair }) => pair).sort(), 'every pair has a bar, and every bar a pair');
 });
 
@@ -88,10 +94,19 @@ test('counts are put into words with one, with some and with none', () => {
   assert.equal(judges(['b', 'b'], ['a', 'a'], ['a', 'c'], ['b', 'c'], ['a', 'c']), '3 gradings have a as the judge and 2 have b. In 2 of them the judge marked the work of its own model.');
   assert.equal(judges(['a', 'c'], ['a', 'c'], ['b', 'c']), '2 gradings have a as the judge and 1 has b.');
 
-  assert.deepEqual([['key', 1], ['key', 4], ['open', 27, 92], ['origin']].map(words.markWords), ['1 answer holds content of the answer key', '4 answers hold content of the answer key', '27 of 92 checklist lines have no mark', 'Origin of the answers not verified']);
+  assert.deepEqual([['key', 1], ['key', 4], ['open', 27, 92], ['origin'], ['same', 5, 5], ['same', 3, 1]].map(words.markWords), ['1 answer holds content of the answer key', '4 answers hold content of the answer key', '27 of 92 checklist lines have no mark', 'Origin of the answers not verified', 'The same 5 tasks as 5 other gradings, but their averages do not all count the same ones', 'The same 3 tasks as another grading, but their averages do not all count the same ones']);
   assert.equal(words.daysOf(grading('exp1', { from: '', date: '' })), '–');
   assert.equal(words.daysOf(grading('exp1', { from: '2026-12-19', date: '2026-12-24' })), '19 to 24 Dec');
+  assert.equal(words.daysOf(grading('exp1', { from: '2026-12-24', date: '2027-01-04' })), '24 Dec 2026 to 4 Jan', 'the list writes the last year behind it');
   assert.equal(words.longDay('2026-08-31'), '31 August');
+  const both = (...days) => words.daysOfBoth(days.map((day) => (Array.isArray(day) ? day : [day, day])));
+  assert.deepEqual([both('2026-08-28', '2026-08-28'), both('2026-06-04', '2026-06-10'), both('2026-05-29', '2026-06-04'), both(['2026-11-13', '2026-11-27'], ['2026-12-18', '2026-12-19'])], ['both on 28 August', '4 and 10 June', '29 May and 4 June', '13 to 27 November and 18 to 19 December']);
+  // Two old averages are over all tasks and count those without a score as 0 as well.
+  const zeros = (more) => [false, true].map((short) => words.zeroWords(grading('exp1', more), short).replace(/\u00a0/g, ' '));
+  assert.deepEqual(zeros({ read: 192, zero: 23, none: 5, base: 220 }), ['23 of them counted as 0, the other 5 too', '28 of them counted as 0']);
+  assert.deepEqual(zeros({ read: 219, zero: 0, none: 1, base: 220 }), ['The other one counted as 0', '1 of them counted as 0']);
+  assert.deepEqual([zeros({ read: 192, zero: 23, none: 5, base: 215 }), zeros({})], [['23 of them counted as 0', '23 of them counted as 0'], ['', '']]);
+  assert.deepEqual([words.alsoWords({}), words.alsoWords({ also: ['exp9', 'model-b'] })], ['', 'model-b did these tasks too, as a part of exp9']);
   assert.deepEqual(page.totalsOf([grading('exp1'), grading('exp2', { read: 3, zero: 1 })]), { tasks: 10, read: 7, zero: 1, none: 2, most: grading('exp2', { read: 3, zero: 1 }) });
   assert.equal(page.totalsOf([grading('exp1')]).most, null);
 });
@@ -121,8 +136,55 @@ test('the list has every public grading once, and each average stands on the tas
     // The grade files round each score to two digits.
     near(row.average, add(scores) / scores.length, 0.006, row.run);
   }
-  for (const row of hidden) assert.ok(row.average === null || row.base > 0, `${row.run}: an average without its base`);
   assert.deepEqual(file.gradings.map(({ date }) => date), file.gradings.map(({ date }) => date).sort().reverse(), 'the newest first');
+});
+
+test('every row, also a hidden one, says the same as the page of its grading', async () => {
+  const index = await json('public/generated/grades-index.json');
+  for (const row of file.gradings) {
+    const { tasks, summary, ...entry } = index.find(({ id }) => id === row.grade);
+    const own = rowsOfPage(tasks, [], -1, null, new Set());
+    const states = own.map(({ state }) => state);
+    assert.deepEqual([row.read, row.zero, row.none], ['judged', 'zero', 'none'].map((state) => states.filter((one) => one === state).length), row.grade);
+    // The sentence at the head of that page.
+    const note = scoreBasisNote({ ...entry, tasks, summary });
+    const said = (pattern) => Number(pattern.exec(note)?.[1].replace('one', '1') ?? 0);
+    assert.equal(row.base, said(/^Average over (?:all )?(\d+)/), `${row.grade}: ${note}`);
+    assert.equal(row.zero, said(/No judge saw an answer to (\d+)/), `${row.grade}: ${note}`);
+    assert.equal(page.zerosOf(row).unscored, said(/The (one|\d+) without a score counts? as 0/), `${row.grade}: ${note}`);
+    const scores = own.flatMap(({ score }) => (score === null ? [] : [score]));
+    // The page shows one digit. An average that was rounded twice can be off by one there.
+    assert.equal(row.average.toFixed(1), (add(scores) / row.base).toFixed(1), row.grade);
+  }
+  const twins = file.gradings.map(({ run, date, why, judge, average, tasks }) => [run, date, why, judge, average, tasks].join());
+  assert.equal(new Set(twins).size, twins.length, 'two rows say the same in every word');
+  // The first grading of exp003 has one name in the chart and in the list.
+  assert.deepEqual([...new Set(file.gradings.filter(({ grade }) => grade.startsWith(AGAIN[0].grade)).map(({ judge }) => judge))], [file.again.gradings[0].judge]);
+});
+
+test('gradings of the same few tasks say so, and which other model did them', async () => {
+  const index = await json('public/generated/grades-index.json');
+  const setOf = (tasks) => tasks.map(eight).sort().join();
+  const entries = new Map(open.map((row) => [row.run, index.find(({ id }) => id === row.grade).tasks]));
+  const small = open.filter(({ tasks }) => tasks < 220);
+  for (const row of small) {
+    const twins = small.filter(({ run }) => setOf(entries.get(run)) === setOf(entries.get(row.run)));
+    const counted = new Set(twins.map(({ run }) => setOf(entries.get(run).filter(({ error }) => !error))));
+    assert.deepEqual(row.marks.filter(([kind]) => kind === 'same'), counted.size > 1 ? [['same', row.tasks, twins.length - 1]] : [], row.run);
+  }
+  // The card on Runs that the list leads to.
+  const { repeat } = await json('public/generated/runs.json');
+  const most = Math.max(...small.flatMap(({ marks }) => marks.filter(([kind]) => kind === 'same').map(([, , others]) => others + 1)));
+  const shared = small.filter(({ marks }) => marks.some(([kind, , others]) => kind === 'same' && others + 1 === most));
+  assert.deepEqual([runs(shared).sort(), shared[0].tasks], [[...repeat.runs].sort(), repeat.tasks.length]);
+  // gpt-6-astra did the tasks of these runs as parts of its full run, and the list does not show those parts.
+  assert.deepEqual(Object.fromEntries(['exp049', 'exp051', 'exp060'].map((run) => [run, rowOf(run)?.also])), Object.fromEntries(['exp049', 'exp051', 'exp060'].map((run) => [run, rowOf(run) && ['exp059', 'gpt-6-astra']])));
+  for (const row of open.filter(({ also }) => also)) {
+    const parts = index.find(({ id }) => id === rowOf(row.also[0]).grade).composite.parts.map(({ grade_id: grade }) => new Set(index.find(({ id }) => id === grade).tasks.map(eight)));
+    const own = new Set(entries.get(row.run).map(eight));
+    assert.equal(add(parts.filter((part) => [...part].every((task) => own.has(task))), ({ size }) => size) >= own.size, true, row.run);
+    assert.ok(row.tasks < 220 && row.also[1] !== row.model, row.run);
+  }
 });
 
 test('what stands beside an average is said by our own records', async () => {
@@ -142,6 +204,8 @@ test('what stands beside an average is said by our own records', async () => {
   const ids = (await readdir(join(ROOT, 'batch-runner', 'experiments'))).map((name) => name.replace(/\.yaml$/, ''));
   for (const [run, kind] of Object.entries(NOT_ALONE)) {
     const id = ids.find((one) => one.startsWith(`${run}_`));
+    // The retry round of the gpt-6.2-astra tasks is named before its set-up is written.
+    if (!id && run === 'exp064') continue;
     assert.match(answerKeyNote(id)?.text ?? '', NOTES[kind], `${run}: its note does not say that it is "${kind}"`);
   }
   for (const id of ids) {
@@ -219,17 +283,53 @@ test('the same answers in six gradings, on the lines that a model marked every t
   }
   assert.deepEqual(file.again.lines, [used, all]);
   file.again.gradings.forEach((one, at) => near(one.average, sums[at] / answers.size, 0.0001, one.day));
-  assert.deepEqual(file.again.left, { noFile: 23, gap: 5, aside: 1 });
+  assert.deepEqual(file.again.left, { notRead: 23, gap: 5, aside: 1 });
   assert.equal(answers.size + 23 + 5 + 1, file.all);
   assert.deepEqual(file.again.gradings.map(({ day, average, moved }) => [day, average.toFixed(1), moved]), [['2026-05-28', '48.9', null], ['2026-05-29', '52.1', 21], ['2026-06-04', '62.1', 99], ['2026-06-10', '60.7', 16], ['2026-08-19', '64.0', 13], ['2026-08-23', '64.0', 0]]);
   // The list gives the same answers another average. The tasks that count as 0 there explain it.
   const listed = rowOf('exp003');
-  assert.equal(listed.zero, file.again.left.noFile);
+  assert.equal(listed.zero, file.again.left.notRead);
   near((listed.average * listed.base) / listed.read, file.again.gradings.at(-1).average, 0.1, 'without its zeros exp003 has nearly the average of the last row');
+});
+
+test('the tasks that count as 0 have the reasons that Results gives, and the page blames no answer for a mistake of our program', async () => {
+  const { runs: full, reasons, causes, tasks } = await json('public/generated/results.json');
+  const at = full.findIndex(({ run }) => run === 'exp003');
+  const why = new Map(tasks.filter((task) => task[5][at] !== '-').map((task) => [task[0], causes[parseInt(task[5][at], 36)]]));
+  const named = (id) => reasons.find((reason) => reason.id === id).name;
+  const of = (id) => [...why].filter(([, cause]) => cause.startsWith(named(id))).map(([task]) => task);
+  assert.equal(why.size, file.again.left.notRead);
+  assert.deepEqual(full[at].reasons.map(({ id, tasks: count }) => [id, count]), [['run', 9], ['type', 8], ['format', 6]], 'only 6 of them lack a file of the right type');
+  const fitted = of('type');
+  assert.equal(file.again.fitted.answers, fitted.length);
+  const files = await Promise.all(AGAIN.map(({ grade }) => gradeFile(grade)));
+  const given = files.map(({ tasks: rows }) => rows.filter((task) => fitted.includes(eight(task))).map((task) => (task.judge_call_count > 0 ? task.pct : null)));
+  assert.deepEqual(files.filter((_, one) => given[one].every((score) => score !== null)).map(({ graded_at: day }) => day.slice(0, 10)), file.again.fitted.days, 'the judge read them on these days only');
+  assert.ok(given.slice(2).flat().every((score) => score === null), 'and never since');
+  const scores = given.slice(0, 2).flat();
+  near(file.again.fitted.least, Math.min(...scores), 0.06);
+  near(file.again.fitted.most, Math.max(...scores), 0.06);
 });
 
 test('what had changed between the six gradings is what the settings and the records say', async () => {
   const files = await Promise.all(AGAIN.map(({ grade }) => gradeFile(grade)));
+  assert.deepEqual(file.again.gradings.map(({ day, judge, changed }) => [day, judge, changed]), [
+    ['2026-05-28', 'gpt-5.4 with two others', 'The judge got the first 1,500 characters of every file.'],
+    ['2026-05-29', 'gpt-5.4-mini', 'Only the judge changed.'],
+    ['2026-06-04', 'gpt-5.4-mini', "The same judge. Our program now picks the answer's files, the judge opens them itself, and it has new instructions."],
+    ['2026-06-10', 'gpt-5.4', 'Only the judge changed.'],
+    ['2026-08-19', 'gpt-5.6-sol', 'The judge changed, and so did much of our program.'],
+    ['2026-08-23', 'gpt-5.6-sol', 'The same judge, after small repairs to our program.'],
+  ]);
+  // The largest step is the one of 4 June, and three things had changed for it.
+  const step = file.again.gradings.map(({ average }, at) => (at ? Math.abs(average - file.again.gradings[at - 1].average) : 0));
+  assert.equal(step.indexOf(Math.max(...step)), 2);
+  assert.deepEqual(files.map(({ tasks }) => tasks.some((task) => task.selection_status)), [false, false, true, true, true, true], 'since June our program picks the files of the answer');
+  const first = parse(await text(`batch-runner/grading_configs/_archive_v1/${files[0].judge.config_name}.yaml`));
+  assert.equal(file.again.gradings[0].with, 'gpt-5.4-pro for the lines worth 4 points or more, and gpt-5.4-mini for some simple ones');
+  assert.deepEqual(file.again.gradings.filter((one) => 'with' in one).length, 1);
+  assert.match(JSON.stringify(first), /"model":"gpt-5\.4-pro"/);
+  assert.match(JSON.stringify(first), /"model":"gpt-5\.4-mini"/);
   const settings = async (name) => { const { config_name: _, description, judge: { model, deployment, ...judge }, ...rest } = parse(await text(`batch-runner/grading_configs/${name}.yaml`)); return { ...rest, judge }; };
   assert.deepEqual(files.slice(2, 4).map(({ judge }) => judge.config_name), ['default_v2_mini', 'default_v2']);
   assert.deepEqual(await settings('default_v2_mini'), await settings('default_v2'), 'in June only the model of the judge changed');
@@ -240,7 +340,7 @@ test('what had changed between the six gradings is what the settings and the rec
   file.again.gradings.forEach(({ judge, day }, at) => assert.ok(judge.startsWith(files[at].judge.model) && files[at].graded_at.startsWith(day), day));
 });
 
-test('four of the six pairs of gradings, counted again line by line', () => {
+test('four of the nine pairs of gradings, counted again line by line', () => {
   const compare = (pair, [one, other]) => {
     let [lines, changed] = [0, 0];
     const moves = [];
@@ -263,13 +363,44 @@ test('four of the six pairs of gradings, counted again line by line', () => {
   compare('mini-larger', [2, 3]);
   compare('larger-sol', [3, 5]);
   compare('four-days', [4, 5]);
-  assert.deepEqual(page.PAIRS.flatMap(({ pairs }) => pairs).map(({ pair, of }) => { const change = file.changes.find((one) => one.pair === pair); return [pair, page.ofHundred(change).toFixed(1), of(change.answers)]; }), [
-    ['same-day', '4.5', '30 answers of experts'], ['four-days', '5.2', '191 answers of gpt-5.2-chat'], ['weeks', '5.3', '20 answers of gpt-5.6-sol'],
-    ['mini-larger', '13.5', 'the same 191 answers'], ['larger-sol', '12.3', 'the same 191, and a changed program'], ['excerpt-files', '28.1', 'the same 191, and new instructions'],
+});
+
+test('every pair has its days, its judge and whose answers it compared, and its moves are those of the facts file', () => {
+  const change = (pair) => file.changes.find((one) => one.pair === pair);
+  assert.deepEqual(page.PAIRS.map(({ name, pairs }) => [name, pairs.map(({ pair, name: what, whose }) => [pair, what, words.daysOfBoth(change(pair).days), whose(change(pair).answers), page.ofHundred(change(pair))?.toFixed(1) ?? null])]), [
+    ['The same judge again, gpt-5.6-sol', [
+      ['same-day', 'Nothing had changed', 'both on 28 August', '30 answers of experts', '4.5'],
+      ['four-days', 'After small repairs to our program', '19 and 23 August', '191 answers of gpt-5.2-chat', '5.2'],
+      ['weeks', 'Some weeks later, after small changes', '13 to 27 November and 18 to 19 December', '20 answers of gpt-5.6-sol', '5.3'],
+    ]],
+    ['The same judge, a changed program', [
+      ['repaired', 'gpt-5.6-sol, with a repaired reading tool', 'both on 28 August', '30 answers of experts', '9.1'],
+      ['program-changed', 'gpt-5.6-sol, after several changes', '29 and 31 August', '30 answers of experts', '6.3'],
+      ['excerpt-files', 'gpt-5.4-mini, picked files, new instructions', '29 May and 4 June', '191 answers of gpt-5.2-chat', '28.1'],
+    ]],
+    ['Another judge', [
+      ['mini-larger', 'gpt-5.4-mini, then gpt-5.4', '4 and 10 June', '191 answers of gpt-5.2-chat', '13.5'],
+      ['larger-sol', 'gpt-5.4, then gpt-5.6-sol', '10 June and 23 August', '191 answers of gpt-5.2-chat, and a changed program', '12.3'],
+      ['second-judge', 'gpt-5.6-sol, then gpt-6.3-astra', 'both on 19 December', '23 answers of gpt-5.6-sol and gpt-6-astra', null],
+    ]],
   ]);
-  // What the note under the bars says of the first three.
-  const again = page.PAIRS[0].pairs.map(({ pair }) => file.changes.find((change) => change.pair === pair));
-  assert.ok(again.every(({ average, middle }) => Math.abs(average) < 1 && middle >= 0.5 && middle < 1.5));
+  for (const { pair, answers: count, average, middle, largest, near: within, lines, changed } of file.changes) {
+    const moves = (pair === 'second-judge' ? facts.second_grader : facts.moved[pair]).map(([, one, other]) => other - one);
+    const sizes = moves.map((move) => Math.round(Math.abs(move) * 100) / 100);
+    assert.deepEqual([count, within, sizes.length], [moves.length, [2, 5, 10].map((most) => sizes.filter((size) => size <= most).length), page.partsOf({ near: within, answers: count }).reduce((sum, part) => sum + part)], pair);
+    near(average, add(moves) / moves.length, 0.006, pair);
+    near(middle, page.middle(sizes), 0.006, pair);
+    near(largest, Math.max(...sizes), 0.001, pair);
+    assert.deepEqual([lines, changed], pair === 'second-judge' ? [undefined, undefined] : facts.verdicts[pair].slice(0, 2), pair);
+  }
+  // On the same tasks the days of exp003 are those of the six rows above the bars.
+  const [, may, june, tenth, nineteenth, last] = file.again.gradings.map(({ day }) => [day, day]);
+  assert.deepEqual(['excerpt-files', 'mini-larger', 'larger-sol', 'four-days'].map((pair) => change(pair).days), [[may, june], [june, tenth], [tenth, last], [nineteenth, last]]);
+
+  // The answer at the head of the charts.
+  const steady = page.steadiness(file.changes);
+  assert.deepEqual([steady.near, steady.again, steady.other], [77, { average: 0.62, one: 7.22 }, { average: 10.06, one: 78.12 }]);
+  assert.equal(steady.near, Math.round((100 * (23 + 148 + 15)) / (30 + 191 + 20)));
 });
 
 test('the facts that come from the note keep the form in which the page says them', () => {
@@ -279,8 +410,13 @@ test('the facts that come from the note keep the form in which the page says the
   assert.deepEqual([page.mean(scores).toFixed(1), page.middle(scores).toFixed(1), scores.filter((score) => score === 0).length], ['79.5', '84.2', 1]);
   const known = new Set(file.checklists.map(([id]) => id));
   assert.ok(file.experts.scores.every(([id]) => known.has(id)));
+  const own = (whose) => facts.second_grader.filter((row) => row[3] === whose);
+  assert.deepEqual([own(1).length, own(0).length, ...[1, 0].map((whose) => (add(own(whose), ([, first, second]) => first - second) / own(whose).length).toFixed(1))], [12, 11, '3.2', '2.5'], 'the first number is for the answers of the judge\'s own model');
   assert.deepEqual(file.second, { judge: 'gpt-6.3-astra', own: { answers: 12, less: 3.24 }, other: { answers: 11, less: 2.54 } });
-  assert.deepEqual(file.setAside, [26, 804]);
+  assert.deepEqual(file.setAside, { files: 26, answers: 804, from: '2026-08-31', to: '2026-12-23' });
+  const gaps = facts.done_twice.map(([, one, other]) => Math.abs(other - one));
+  assert.deepEqual([file.redone.model, file.redone.tasks, file.redone.middle.toFixed(1), file.redone.far], ['gpt-5.6-sol', gaps.length, page.middle(gaps).toFixed(1), gaps.filter((gap) => gap > 10).length]);
+  assert.deepEqual([gaps.length, file.redone.far], [44, 4]);
 });
 
 // ── A grading of another kind ──
@@ -302,10 +438,11 @@ function withFull(more = {}) {
   return { index: [...sources.index, next], runs: [{ ...run, run: 'exp906', grade: LATER, model: 'gpt-6.2-astra', judge: next.judge_model, different: 'The Codex command-line tool.' }, ...sources.runs] };
 }
 
-test('the published file is what the sources give, and it says nothing new on the console', () => {
+test('the published file is what the sources give', () => {
   const { file: again, said } = build();
   assert.deepEqual(JSON.parse(JSON.stringify(again)), file);
-  assert.equal(said, '');
+  // A new grading may bring something that the page does not know yet. That must not stop a deploy, but whoever reads the log should see it.
+  if (said) console.log(said);
 });
 
 test('a grading that brings something new never stops the build', () => {
@@ -317,7 +454,10 @@ test('a grading that brings something new never stops the build', () => {
 
   const second = build(withFull({ judge_model: 'gpt-6.3-astra' }));
   assert.match(second.said, /more than one judge: .*gpt-6\.3-astra/);
-  assert.match(words.judgeWords(page.inList(second.file.gradings)), new RegExp(`^${open.length} gradings have gpt-5\\.6-sol as the judge and 1 has gpt-6\\.3-astra\\.`));
+  const { judges } = page.judgesOf(open);
+  const by = (name) => (judges.find(({ judge }) => judge === name)?.gradings ?? 0) + (name === 'gpt-6.3-astra' ? 1 : 0);
+  const sentence = words.judgeWords(page.inList(second.file.gradings));
+  for (const name of new Set([...judges.map(({ judge }) => judge), 'gpt-6.3-astra'])) assert.ok(new RegExp(`(^|\\D)${by(name)} (gradings? )?ha(s|ve) ${name.replaceAll('.', '\\.')}[ .,]`).test(sentence), `${name}: ${sentence}`);
 
   const other = build(withFull({ rubric: { ...sources.index[0].rubric, commit_sha: 'another' } }));
   assert.equal(other.file.oneChecklist, false);
@@ -328,6 +468,18 @@ test('a grading that brings something new never stops the build', () => {
   const moved = build({ fileOf: unmarked });
   assert.equal(moved.file.example, null);
   assert.match(moved.said, /no longer a whole checklist with a score near 80/);
+
+  // A mark that nobody has explained yet is no mark, and the marks still add up.
+  const strange = build({ fileOf: (id) => new Map([...sources.fileOf(id)].map(([task, row]) => [task, id === rowOf('exp049').grade ? { ...row, items: row.items.map((line, at) => (at ? line : { ...line, verdict: 'mostly' })) } : row])) });
+  assert.match(strange.said, /marks that nobody has explained yet: mostly/);
+  const { lines, ...parts } = strange.file.marks;
+  assert.deepEqual([Object.keys(strange.file.marks), add(Object.values(parts))], [Object.keys(file.marks), lines]);
+  assert.ok(parts.open > file.marks.open);
+
+  // The retry round, judged before the runs are put together.
+  const retry = { ...sources.index.find(({ id }) => id === rowOf('exp049').grade), id: 'exp064_x__later', experiment_id: 'exp064_x' };
+  const round = build({ index: [...sources.index, retry], runs: [{ ...sources.runs.find(({ run }) => run === 'exp049'), run: 'exp064', grade: retry.id }, ...sources.runs], fileOf: (id) => sources.fileOf(id === retry.id ? rowOf('exp049').grade : id) });
+  assert.ok(round.file.gradings.find(({ run }) => run === 'exp064').marks.some(([kind]) => kind === 'part'));
 
   const later = build({ index: sources.index.map((grade) => (grade.id === AGAIN[0].grade ? { ...grade, id: `${grade.id}-later`, graded_at: '2027-01-02T00:00:00Z' } : grade)).concat(sources.index.find(({ id }) => id === AGAIN[0].grade)) });
   assert.match(later.said, /the answers of exp003 were judged again/);

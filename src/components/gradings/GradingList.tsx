@@ -4,25 +4,22 @@ import KeepTogether from '../charts/KeepTogether'
 import { written } from '../charts/view'
 import { tabAddress } from '../PageFrame'
 import { Chip } from '../results/ResultCard'
-import { plural } from '../results/readResults'
+import { inWords, plural } from '../results/readResults'
 import { modelsOf } from '../runs/readRuns'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { modelColour } from '../../lib/modelColour'
 import { answerKeyNote } from '../../lib/scoreBasis.js'
-import { addressOf, arrange, choiceIn, inList, judgesOf, totalsOf, type Choice, type Grading } from './readJudging'
-import { LINK, daysOf, hiddenWords, markWords, pageOf, reasonWords } from './words'
-
-/** Where the head of the page leads to. */
-export const LIST = 'all-gradings'
+import { LIST, addressOf, arrange, choiceIn, inList, judgesOf, totalsOf, zerosOf, type Choice, type Grading } from './readJudging'
+import { LINK, NOTE, alsoWords, daysOf, hiddenWords, markWords, pageOf, reasonWords, zeroWords } from './words'
 
 const FIELD = 'h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text'
 const COLUMNS = [['Run', ''], ['Judged', 'lg:w-[168px]'], ['Tasks with a score', 'lg:w-[178px]'], ['Average', 'lg:w-[118px]']]
 
 /** Everything that a row says, for the search. */
-const textOf = (one: Grading) => [one.model, one.run, one.different, `${daysOf(one)} ${one.date.slice(0, 4)}`, `by ${judgeOf(one)}`, ...(one.marks ?? []).map(markWords), one.why ? reasonWords(one) : ''].join(' ')
+const textOf = (one: Grading) => [one.model, one.run, one.different, `${daysOf(one)} ${one.date.slice(0, 4)}`, `by ${judgeOf(one)}`, ...(one.marks ?? []).map(markWords), alsoWords(one), one.why ? reasonWords(one) : ''].join(' ')
 const judgeOf = ({ judge, model }: Grading) => (judge === model ? `itself (${judge})` : judge)
 
-/** Every grading in one list, the newest first. It cannot be sorted by the average: that would look like a ranking, and the gradings cover different tasks. */
+/** Every grading in one list, the newest first. It cannot be sorted by the average: that would look like a ranking, and most gradings cover different tasks. */
 export default function GradingList({ gradings: every, all, debug }: { gradings: readonly Grading[]; all: number; debug: boolean }) {
   const [search, setSearch] = useSearchParams()
   const choice = choiceIn(search)
@@ -36,7 +33,7 @@ export default function GradingList({ gradings: every, all, debug }: { gradings:
   // The list stands at the end of the page: a click in it must neither scroll nor fill the way back.
   const set = (change: Partial<Choice>) => setSearch((now) => addressOf(now, { ...choiceIn(now), ...change }), { replace: true, preventScrollReset: true })
   const again = <button type="button" onClick={() => set({ model: '', words: '' })} className={LINK}>Show all gradings</button>
-  const many = judgesOf(listed).judges.length > 1
+  const many = judgesOf(gradings).judges.length > 1
   const rows = (some: readonly Grading[]) => some.map((one) => <Row key={one.grade} grading={one} many={many} />)
   return (
     <section aria-labelledby={LIST} className="rounded-md border border-dash-border bg-dash-card px-4 pb-4 pt-4 md:px-6 md:pt-5">
@@ -70,8 +67,8 @@ export default function GradingList({ gradings: every, all, debug }: { gradings:
           {hidden.length > 0 && <Group id="hidden" name="Not in the public list" count={hidden.length} more="Each has the reason in its row.">{rows(hidden)}</Group>}
         </table>
       )}
-      <Missing listed={listed} hidden={every.filter(({ why }) => why)} all={all} debug={debug} />
-      <Meanings listed={listed} />
+      <Missing listed={listed} hidden={every.filter(({ why }) => why)} debug={debug} />
+      <Meanings listed={listed} debug={debug} />
     </section>
   )
 }
@@ -92,10 +89,10 @@ function Group({ id, name, count, more, children }: { id: string; name: string; 
 
 /** `many` says that the list has more than one judge, so that a narrow row has to name its own. */
 function Row({ grading, many }: { grading: Grading; many: boolean }) {
-  const { grade, run, model, judge, date, tasks, read, zero, average, base, different, marks = [], why } = grading
+  const { grade, run, model, judge, date, tasks, read, zero, average, base, different, also, marks = [], why } = grading
   const colour = modelColour(model)
   const cell = 'hidden lg:table-cell lg:py-3 lg:pr-5 lg:align-top'
-  const zeros = zero > 0 && `${zero} of them counted as\u00a00`
+  const { zeros } = zerosOf(grading)
   const itself = judge === model
   return (
     <tr role="row" data-grading={grade} className="relative block border-b border-dash-border-subtle py-3 pl-[22px] text-[13px]/[20px] last:border-0 hover:bg-dash-card-hover lg:table-row lg:py-0 lg:text-sm">
@@ -109,6 +106,7 @@ function Row({ grading, many }: { grading: Grading; many: boolean }) {
             </span>
             {different && <span className="mt-0.5 block text-pretty text-dash-text-secondary"><KeepTogether>{different}</KeepTogether></span>}
             {marks.map((mark) => <span key={mark[0]} data-note={mark[0]} className="mt-0.5 block text-[13px] text-dash-warn">{markWords(mark)}</span>)}
+            {also && <span data-also className="mt-0.5 block text-[13px] text-dash-text-muted"><KeepTogether>{alsoWords(grading)}</KeepTogether></span>}
             {why && <span data-why={why} className="mt-0.5 block text-dash-text-secondary">{reasonWords(grading)}</span>}
           </span>
         </span>
@@ -117,16 +115,16 @@ function Row({ grading, many }: { grading: Grading; many: boolean }) {
       <td role="cell" className={`${cell} tabular-nums text-dash-text`}>
         <span className="font-semibold text-dash-heading">{read + zero}</span> of {tasks}
         <span aria-hidden="true" data-parts className="mt-1.5 flex h-[6px] w-full overflow-hidden rounded-[2px] bg-dash-border-subtle">
-          <span className="block h-full" style={{ width: `${(100 * read) / tasks}%`, backgroundColor: colour }} /><span className="block h-full bg-[var(--chart-error)]" style={{ width: `${(100 * zero) / tasks}%` }} />
+          <span className="block h-full" style={{ width: `${(100 * read) / tasks}%`, backgroundColor: colour }} /><span className="block h-full bg-[var(--chart-error)]" style={{ width: `${(100 * zeros) / tasks}%` }} />
         </span>
-        {zeros && <span className="mt-1 block text-[13px] text-dash-text-muted">{zeros}</span>}
+        {zeros > 0 && <span className="mt-1 block text-[13px] text-dash-text-muted">{zeroWords(grading)}</span>}
       </td>
       <td role="cell" className="mt-0.5 block tabular-nums text-dash-text lg:mt-0 lg:table-cell lg:py-3 lg:align-top">
         {average === null ? <span className="text-dash-text-muted">No task has a score</span> : (
           <>
-            <span className="font-semibold text-dash-heading lg:text-base/[20px]">{average.toFixed(1)}</span>
+            <span className="lg:hidden">Average </span><span className="font-semibold text-dash-heading lg:text-base/[20px]">{average.toFixed(1)}</span>
             <span className="hidden text-[13px] text-dash-text-muted lg:block">over {plural(base, 'task')}</span>
-            <span className="lg:hidden"> over {base < tasks ? `${base} of ` : tasks > 1 && 'all '}{plural(tasks, 'task')}{zeros && `, ${zeros}`}{judge && (itself || many) && `, judged by ${itself ? 'itself' : judge}`}</span>
+            <span className="lg:hidden"> over {base < tasks ? `${base} of ` : tasks > 1 && 'all '}{plural(tasks, 'task')}{zeros > 0 && `, ${zeroWords(grading, true)}`}{judge && (itself || many) && <>, judged by {itself ? 'itself' : <KeepTogether>{judge}</KeepTogether>}</>}</span>
           </>
         )}
       </td>
@@ -135,30 +133,33 @@ function Row({ grading, many }: { grading: Grading; many: boolean }) {
 }
 
 /** What a reader could look for in the list and not find: tasks without a score, and gradings that are left out. */
-function Missing({ listed, hidden, all, debug }: { listed: readonly Grading[]; hidden: readonly Grading[]; all: number; debug: boolean }) {
+function Missing({ listed, hidden, debug }: { listed: readonly Grading[]; hidden: readonly Grading[]; debug: boolean }) {
   const [search] = useSearchParams()
   const { tasks, zero, none, most } = totalsOf(listed)
   const other = new URLSearchParams(search)
   if (debug) other.delete('debug'); else other.set('debug', '1')
   return (
     <div className="mt-4 max-w-[880px] space-y-2 text-sm text-dash-text-secondary">
-      <p data-testid="no-score">Of the {written(tasks)} tasks in these {listed.length} gradings, {none || 'none'} {none > 1 || !none ? 'have' : 'has'} no score{zero > 0 && <>, and {zero} {zero === 1 ? 'counts' : 'count'} as 0 although the judge read no answer{most && most.zero < zero && `, ${most.zero} of them in ${most.run}`}</>}. {listed.some((one) => one.tasks === all) && <><Link to={tabAddress('results', debug)} className={LINK}>Results</Link> says why for the full runs, and the page of a grading for each of the others.</>}</p>
-      {hidden.length > 0 && <p data-testid="not-listed">{debug ? `${plural(hidden.length, 'grading')} above ${hidden.length === 1 ? 'is' : 'are'} not in the public list` : `${plural(hidden.length, 'more grading')} ${hidden.length === 1 ? 'is' : 'are'} not in this list`}: {hiddenWords(hidden)}. <Link to={{ search: other.toString() }} replace preventScrollReset className={LINK}>{debug ? 'Hide them again' : 'Show them too'}</Link></p>}
+      <p data-testid="no-score">Of the {written(tasks)} tasks in these {listed.length} gradings, {none || 'none'} {none > 1 || !none ? 'have' : 'has'} no score{zero > 0 && <>, and {zero} {zero === 1 ? 'counts' : 'count'} as 0 although the judge read no answer{most && most.zero < zero && `, ${most.zero} of them in ${most.run}`}</>}. <Link to={tabAddress('results', debug)} className={LINK}>Results</Link> says why for the full runs. The page of a grading names the tasks of the others, and the reason where the record has it.</p>
+      <p data-testid="kept-apart">The gradings of the experts&apos; answers and the repeats that the charts above compare are kept apart from this list. <Link to={`/notes/${NOTE}`} className={LINK}>Our note on them</Link> leads to their files.</p>
+      {hidden.length > 0 && <p data-testid="not-listed">{debug ? `${plural(hidden.length, 'grading')} ${hidden.length === 1 ? 'is' : 'are'} not in the public list` : `${plural(hidden.length, 'more grading')} ${hidden.length === 1 ? 'is' : 'are'} not in this list`}: <KeepTogether>{hiddenWords(hidden)}</KeepTogether>. <Link to={{ search: other.toString() }} replace preventScrollReset className={LINK}>{debug ? 'Hide them again' : 'Show them too'}</Link></p>}
     </div>
   )
 }
 
 /** What the words of the list mean, once, under it. On a phone they are folded. */
-function Meanings({ listed }: { listed: readonly Grading[] }) {
+function Meanings({ listed, debug }: { listed: readonly Grading[]; debug: boolean }) {
   const folded = useIsMobile()
   const has = (kind: string) => listed.filter(({ marks }) => marks?.some(([one]) => one === kind))
   const [key] = has('key')
+  const same = listed.flatMap(({ marks = [] }) => marks.filter((mark) => mark[0] === 'same')).sort((a, b) => b[2] - a[2])[0]
   const link = key && answerKeyNote(key.grade.split('__')[0])?.link
   // The run that would lose the most if its lines without a mark counted as not met.
   const open = has('open').filter(({ unmarkedAsZero }) => unmarkedAsZero !== undefined).sort((a, b) => (b.average as number) - (b.unmarkedAsZero as number) - (a.average as number) + (a.unmarkedAsZero as number))[0]
   const words = (
-    <dl className="grid gap-x-8 gap-y-3 text-sm text-dash-text-secondary sm:grid-cols-2 lg:grid-cols-4">
-      <Meaning name="Average">The average of the tasks with a score. The gradings cover different tasks, so this list is not a ranking. To set two full runs side by side, open one of them and use Compare with.</Meaning>
+    <dl className="grid gap-x-8 gap-y-3 text-sm text-dash-text-secondary sm:grid-cols-2 lg:grid-cols-3">
+      <Meaning name="Average">The average of the tasks with a score. Most of these gradings cover different tasks, so this list is not a ranking. To set two full runs side by side, open one of them and use Compare with.</Meaning>
+      {same && <Meaning name="The same tasks">Where two gradings have the same tasks, compare them task by task and not by their averages. The last chart on <Link to={tabAddress('runs', debug)} className={LINK}>Runs</Link> does this for the {inWords(same[2] + 1).toLowerCase()} runs over the same {inWords(same[1]).toLowerCase()} tasks.</Meaning>}
       {key && <Meaning name="Content of the answer key">The answer key is the checklists and quotes from the expert answers. By our own mistake it lay where some models could read it. These answers hold content of it, and the averages still count them. {link && <a className={LINK} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>}</Meaning>}
       {open && <Meaning name="Lines without a mark">There is no usable mark for these lines of the checklist, so they are left out of the score. Counted as not met, they would take {open.run} from {open.average?.toFixed(1)} to {open.unmarkedAsZero?.toFixed(1)}.</Meaning>}
       {has('origin').length > 0 && <Meaning name="Origin not verified">The run is older than our record of which copy of the model gave each answer. The scores are complete.</Meaning>}

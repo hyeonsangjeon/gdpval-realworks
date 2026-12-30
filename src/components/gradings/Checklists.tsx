@@ -23,7 +23,7 @@ export default function Checklists({ judging: { checklists, sectors } }: { judgi
     <ResultCard
       title="How long is a checklist?"
       lead={`Each dot is one of the ${checklists.length} tasks, at the number of lines on its checklist. The upright line is the middle one of its row.`}
-      note={`On a short checklist each line counts for more. One point on the checklist is worth ${plain(worth.middle)} points of the score in the middle task, and from ${plain(worth.least)} to ${plain(worth.most)} at the ends. The length does not say how hard a task is.`}
+      note={`On a short checklist each line counts for more. One point on the checklist moves the score by ${plain(worth.middle)} in the middle task, and by ${plain(worth.least)} to ${plain(worth.most)} at the ends. The length does not say how hard a task is.`}
       table={{ head: ['Kind of work', 'Tasks', 'Fewest lines', 'Middle', 'Most lines', 'Points in the middle'], rows: rows.map(({ name, tasks, lines, points }) => [name, tasks, lines.least, plain(lines.middle), written(lines.most), plain(points.middle)]) }}
     >
       <WorkRows rows={rows} ticks={TICKS} unit="lines" alt={`One dot for each of ${checklists.length} checklists, in a row for each kind of work. They have ${all.least} to ${all.most} lines, ${plain(all.middle)} in the middle.`} keys="The checklists by kind of work and length. Use the arrow keys to go from dot to dot." />

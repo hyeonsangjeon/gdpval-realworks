@@ -22,7 +22,7 @@ const FIRST_30 = `${GRADES}/_diagnostic/82d14ac9bf9c3ad37920fb781ee961f5e20805c5
 const gold30 = (source) => solGrade('exp_gold_baseline', 'gold_ceiling_30_v2_sol_max', 'd1bfc8217c9981d2', '11e7900cdcac61bc4daf59e65feb238acda98fbf', source)
 
 /** The expert's answers: 30 of them before a repair of our reading tool, then three times in a row, and all 185 on August 31. */
-const EXPERTS = {
+export const EXPERTS = {
   before: `${FIRST_30}/_superseded/${gold30('8513975c188f31a6')}`,
   first: `${FIRST_30}/${gold30('c33d9d55703fbf5d')}`,
   second: `${FIRST_30}/_repeats/run-002/${gold30('c33d9d55703fbf5d')}`,
@@ -31,7 +31,7 @@ const EXPERTS = {
 }
 /** The answers of exp003, five times. */
 const [REGRADE, REGRADE_CFG, EXP003_ANSWERS] = ['regrade_exp003_v2_sol_max_score_excluded', '71c325eee0e48c13', '9c639f506b8dfd5c0bb8675cb1e0c2a938a3905f']
-const AGAIN = {
+export const AGAIN = {
   excerpt: `${GRADES}/${EXP003}__gpt-5_4-mini__11e7900__v1.json`,
   mini: `${GRADES}/${EXP003}__judge_gpt-5_4-mini__rubric_v2_tools_mini.json`,
   larger: `${GRADES}/${EXP003}__judge_gpt-5_4__rubric_v2_tools.json`,
@@ -39,7 +39,7 @@ const AGAIN = {
   solAgain: `${GRADES}/${solGrade(EXP003, REGRADE, REGRADE_CFG, EXP003_ANSWERS, '595c7254caf8fbd7')}`,
 }
 /** One grading by GPT-5.6 Sol for each set of answers since August 31, after the expert's: the last one published, without repeats and small checks. */
-const RUNS = Object.fromEntries([
+export const RUNS = Object.fromEntries([
   ['exp035_codex_foundry_full220', 'exp035_codex_foundry_full220_v2_sol_max', '89820de9d9c4e2e3', 'dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0', 'fd0db9d9d78d6d54'],
   ['exp036_sol_fixed5', 'exp036_v2_sol_max', '1794403983325602', '8708d9206ce4c9c9ba96f8bfba0745e12e597777', '6f8811acb9de0b81'],
   ['exp037_sol_first25', 'exp037_v2_sol_max', '762dc4040b4b5ba8', 'a996421bd618fbc3ccb200b9486423c6be91de4f', '87edec6c804a433a'],
@@ -62,13 +62,13 @@ const RUNS = Object.fromEntries([
   ['exp058_sol_notes3', 'exp058_v2_sol_max', '44daba37ed12d466', '2138ad89665bfe9bd134934c54664b5c7ec18444', 'a5baae6b2623f531'],
 ].map(([run, ...rest]) => [run.slice(0, 6), `${GRADES}/${solGrade(run, ...rest)}`]))
 /** 20 answers of November, graded a second time on December 18 and 19. */
-const LATER = Object.fromEntries([
+export const LATER = Object.fromEntries([
   ['0da865d6d10ce9c3e2a505d9a221f3d609cf4bfb4e5a1fe4d9f99fcf45f7c27e', 'exp037_sol_first25', 'exp037_panel_r2', 'be367c3034f1ee1e', 'a996421bd618fbc3ccb200b9486423c6be91de4f', '9bb5203acfdd2fb9'],
   ['fd9233db152d2fa31ad6a6cb75454b9c97b72b4fa8259dbae1a1b1f590498cb8', 'exp039_sol_next98', 'exp039_panel_r2', 'f0befeaabf995c71', 'ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06', '4e5e964e7f7f2ec1'],
   ['705397470d3e2c673e83a3dca6caa28baaba0565011372b5134b4291cad20aea', 'exp040_sol_last97', 'exp040_panel_r2', '33b9fdb2a5f96d1f', 'e8048ec75f0c582bce29c0f7263c76e6926bbbc9', 'd27baf230a97e3b7'],
   ['f81b7bc2b0268c1d015aa5859f4478fe9dfae63073b9c710c86703063ce91c75', 'exp041_sol_retry10', 'exp041_panel_r2', 'a6f4951656c981ba', '08ac4b300b78c0c7f56a20a23d3e6746adacf377', '0c2dcb3e83c436f1'],
 ].map(([folder, run, ...rest]) => [run.slice(0, 6), `${GRADES}/_diagnostic/${folder}/_repeats/run-002/${solGrade(run, ...rest)}`]))
-const SECOND_GRADER = 'batch-runner/docs/run_records/astra_p2_readout_20261219/p2_readout_both_judges.json'
+export const SECOND_GRADER = 'batch-runner/docs/run_records/astra_p2_readout_20261219/p2_readout_both_judges.json'
 const OWNER = 'docs/human-in-the-loop/overall-style-gold.json'
 
 export const reads = { 'gdpval-realworks': [...Object.values(EXPERTS), ...Object.values(AGAIN), ...Object.values(RUNS), ...Object.values(LATER), SECOND_GRADER, OWNER] }

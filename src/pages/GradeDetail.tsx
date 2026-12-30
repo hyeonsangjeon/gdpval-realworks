@@ -13,6 +13,7 @@ import TaskTable from '../components/grade/TaskTable'
 import Weakest from '../components/grade/Weakest'
 import WhyNoScore from '../components/grade/WhyNoScore'
 import { heardBy, rowsOf } from '../components/grade/readGrade'
+import { LIST } from '../components/gradings/readJudging'
 import { monthOf, type Results } from '../components/results/readResults'
 import { NEAR_PERFECT_MIN_PCT, NEAR_ZERO_MAX_PCT } from '../data/scoreBands'
 import { relatedNoteTitle } from '../data/relatedNoteLabels'
@@ -63,7 +64,7 @@ function Way({ here }: { here?: string }) {
   const [searchParams] = useSearchParams()
   return (
     <nav aria-label="Where you are" className="text-sm text-dash-text-secondary">
-      <Link to={tabAddress('grading', searchParams.get('debug') === '1')} className="text-dash-accent underline underline-offset-4">All gradings</Link>
+      <Link to={{ ...tabAddress('grading', searchParams.get('debug') === '1'), hash: `#${LIST}` }} className="text-dash-accent underline underline-offset-4">All gradings</Link>
       {here && <><span aria-hidden="true" className="px-2 text-dash-text-muted">/</span>{here}</>}
     </nav>
   )

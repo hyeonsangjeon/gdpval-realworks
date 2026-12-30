@@ -58,6 +58,8 @@ export interface Mark {
 export interface Drawing {
   height: number
   marks: readonly Mark[]
+  /** The up and down keys go to the same thing in the next row, and only without one to the nearest mark. */
+  follow?: boolean
   /** For marks that are no boxes: the index of the one nearest to a point within reach, or -1. */
   find?: (x: number, y: number, reach: number) => number
   draw: () => ReactNode

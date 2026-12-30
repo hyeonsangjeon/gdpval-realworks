@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import KeepTogether from '../charts/KeepTogether'
 import { plural } from './readResults'
 
 /** `words` names the columns that hold words. They stand to the left, and all others after the first are numbers. `whole` keeps the short name of a row on one line, and `about` says above the table what is counted in it. */
@@ -18,13 +19,16 @@ export default function ResultCard({ title, lead, note, table, close = false, ch
   )
 }
 
+/** A table of up to so many rows stands at full height. A longer one scrolls in a window of its own. */
+const SHORT = 12
+
 /** The same numbers as the drawing, for a reader who wants to look one up or cannot see the drawing. */
 export function Numbers({ table, of }: { table: Table; of: string }) {
   return (
     <details className="group mt-3 border-t border-dash-border-subtle pt-2 text-sm">
       <summary className="w-fit cursor-pointer rounded-sm py-1 text-dash-text-secondary underline-offset-4 hover:text-dash-heading hover:underline">Show the numbers <span className="text-dash-text-muted">({plural(table.rows.length, 'row')})</span><span className="sr-only">: {of}</span></summary>
-      {table.about && <p className="mt-1 max-w-[880px] text-dash-text-secondary">{table.about}</p>}
-      <div data-numbers className="mt-2 max-h-[440px] overflow-auto" tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
+      {table.about && <p className="mt-1 max-w-[880px] text-dash-text-secondary"><KeepTogether>{table.about}</KeepTogether></p>}
+      <div data-numbers className={`mt-2 overflow-auto ${table.rows.length > SHORT ? 'max-h-[440px]' : ''}`} tabIndex={0} role="region" aria-label={`The numbers: ${of}`}>
         <table className="w-full border-collapse text-left text-[13px] tabular-nums sm:text-sm">
           <thead className="sticky top-0 bg-dash-card">
             <tr>{table.head.map((name, index) => <th key={name} scope="col" className={`border-b border-dash-border py-1.5 pr-2 sm:pr-4 font-semibold text-dash-text-secondary ${index && !table.words?.includes(index) ? 'text-right' : ''}`}>{name}</th>)}</tr>
