@@ -14,6 +14,7 @@ import TaskTable from '../components/grade/TaskTable'
 import Weakest from '../components/grade/Weakest'
 import WhyNoScore from '../components/grade/WhyNoScore'
 import { headOf, heardBy, ranAs, readGradings, rowsOf, type Gradings } from '../components/grade/readGrade'
+import { LIST } from '../components/gradings/readJudging'
 import type { Results } from '../components/results/readResults'
 import { Title } from '../components/run/RunHead'
 import { inTime } from '../components/run/readRun'
@@ -78,7 +79,7 @@ function Way({ here }: { here?: string }) {
   const debug = useDebug()
   return (
     <nav aria-label="Where you are" className="text-sm text-dash-text-secondary">
-      <Link to={tabAddress('grading', debug)} className={LINK}>All gradings</Link>
+      <Link to={{ ...tabAddress('grading', debug), hash: `#${LIST}` }} className={LINK}>All gradings</Link>
       <span aria-hidden="true" className="px-2 text-dash-text-muted">·</span>
       <Link to={tabAddress('runs', debug)} className={LINK}>All runs</Link>
       {here && <><span aria-hidden="true" className="px-2 text-dash-text-muted">/</span>{here}</>}

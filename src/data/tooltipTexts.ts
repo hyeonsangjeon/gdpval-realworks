@@ -1,10 +1,3 @@
-import {
-  NEAR_PERFECT_DEF,
-  NEAR_ZERO_DEF,
-  PARTIAL_DEF,
-  SCORE_BANDS_HINT,
-} from './scoreBands'
-
 export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 
 /** Said wherever the judge and the model that did the tasks have one name. */
@@ -12,13 +5,6 @@ export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 
 export const tooltipTexts = {
   grading: {
-    perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
-    partial: `${PARTIAL_DEF}`,
-    zero: `${NEAR_ZERO_DEF} Rubric-based, automated.`,
-    graderDisagreement:
-      'Cases where multiple judges scored the same task differently. Visible only in multi-judge mode (Phase B). High rates may indicate ambiguous rubric criteria.',
-    ci:
-      'These tasks are only a sample. With other tasks of this kind the average would probably (95%) stay within this many points. It is 1.96 × the standard deviation of the task scores ÷ the square root of their number. Mistakes of the judge are not in it. Below 20 tasks no ± is shown.',
     judgeVsInference:
       'The AI model that marked the files. It goes through the checklist of a task line by line and gives the points of each line that is met. The score of the task is the share of the points that the files got.',
   },
@@ -36,16 +22,6 @@ export const tooltipTexts = {
     judgeLatency:
       'The time of all these calls added up. Many ran side by side.',
   },
-  calibration: {
-    selfQa:
-      'Self-rated quality score during inference (0-10). The inference model evaluates its own output. Distinct from the rubric grade.',
-    rubric:
-      'Score by a judge model against the rubric. On some pages the judge is the same model.',
-    gap:
-      'Rubric − Self-QA (percentage points). Negative = model overconfident (risk). Positive = model underconfident. |Δ| ≤ 10pp is well-calibrated.',
-    status:
-      'Aligned (|Δ|≤10): well-calibrated. Overconfident (Δ<-10): model overestimates its own work. Underconfident (Δ>10): model underestimates.',
-  },
   wow: {
     rubricCoverage:
       "The judge goes through the checklist of a task line by line. This is the share of the lines with a mark that were met, over all tasks that it read. A line met only in part counts as not met here, although it earned some of its points. For a line with a minus, met means that no points were taken.",
@@ -60,11 +36,6 @@ export const tooltipTexts = {
     routeExposure:
       "The share of the points of all scored lines that a listening model decided for the judge. 'not recorded' means that the run did not record how its lines were read, which is not the same as none.",
   },
-} as const
-
-export const sectionHintTexts = {
-  grading:
-    `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const
 
 /** The window "How to read this". It explains the words that the pages print, by the same names. */
@@ -97,7 +68,7 @@ export const aboutContent = {
         ['Results', 'the runs over all tasks that an AI judge has scored, side by side.'],
         ['Runs', 'one list of the full runs and the small tests, with what was different about each. Above it: how many tasks they finished and how they were scored, by date.'],
         ['Errors', 'why tasks did not finish.'],
-        ['Grading', 'the judged scores, also of small runs.'],
+        ['Grading', 'how the answers are judged, how far a score can be trusted, and every grading in one list.'],
         ['Notes', 'what we learned, written to be read.'],
       ],
     },

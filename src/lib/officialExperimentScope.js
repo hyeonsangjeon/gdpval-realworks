@@ -162,16 +162,7 @@ export function composedEntryOfGradeId(id) {
   return isComposedPartGradeId(id) ? COMPOSED_PART_GRADE_IDS.get(id) : null
 }
 
-/** The visible grades an aggregate may count: a part leaves when the composed card holding it is also listed. */
-export function gradesForAggregate(grades) {
-  const present = new Set(grades.map((g) => g?.id))
-  return grades.filter((g) => {
-    const owner = composedEntryOfGradeId(g?.id)
-    return owner === null || !present.has(owner)
-  })
-}
-
-/** Curated official baseline: badged, and exempt from every hide rule. */
+/** Curated official baseline: exempt from every hide rule. */
 export function isOfficialGradeId(id) {
   return typeof id === 'string' && OFFICIAL_GRADE_IDS.has(id)
 }

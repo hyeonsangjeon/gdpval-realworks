@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { loadOfficialFilter } from './load-official-filter.mjs'
 import { OFFICIAL_GRADE_IDS, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
-import { answerKeyNote } from '../src/lib/scoreBasis.js'
+import { answerKeyNote, isUnreadZero } from '../src/lib/scoreBasis.js'
 import { REASONS as ENDED, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -82,7 +82,7 @@ const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.
 export const scoreOf = (task) => (task.avg_score === null || task.avg_score === undefined || task.error ? null : task.pct_exact ?? task.avg_score * 100)
 
 /** What became of a task: read by the judge, 0 without the judge, or no score at all. */
-export const stateOf = (task) => (scoreOf(task) === null ? 'none' : task.reached_judge ? 'judged' : 'zero')
+export const stateOf = (task) => (scoreOf(task) === null ? 'none' : isUnreadZero(task) ? 'zero' : 'judged')
 
 /** The word of the exp035 record for how a task ended. */
 export function causeInOutcomes({ reason, message }) {

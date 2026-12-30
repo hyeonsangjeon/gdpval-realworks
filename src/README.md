@@ -71,7 +71,7 @@ flowchart LR
 | **Charts by date** | Runs | How many tasks each full run finished, what the judged runs scored, and how far a test of five tasks moves from run to run |
 | **By kind of work** | Runs, folded | The runs of the list down, 9 sectors across: finished tasks, or the score the model gave itself |
 | **Tasks without an answer** | Errors (`/?tab=errors`) | Why tasks did not finish (one square for each, one colour for each of seven reasons), whether another try helped, in which kinds of work, which tasks fail again and again, and a line for each run |
-| **Grading** | Grading (`/?tab=grading`) | The scores that an AI judge gave the files of a run |
+| **Grading** | Grading (`/?tab=grading`) | How the answers are judged, step by step, with one real checklist. How far a score can be trusted: the same answers in six gradings, how far one score moves when the same or another judge marks it again, what the answers of experts score. Every grading in one list with its judge, days, average and base. Search and model stand in the address (`&model=…&q=…`) |
 | **The page of a run** | `/experiments/:id` | The judged score first, with its base and the way to the grading. Then finished tasks, second tries, time and cost, a square for every task, the recorded reasons, the times, time against score, and all tasks in a list to sort, filter and search. A task opens with its files, reason, cost and both scores (`?task=…`). Notes, settings and the texts that an AI wrote are folded |
 | **What the model was told** | `/experiments/:id`, folded | The instructions of the run word for word: the system message, the frame around the task, the question about its own answer, the settings |
 | **On a phone** | every page | The pages stand in a bar at the bottom of the screen |
@@ -83,7 +83,7 @@ flowchart LR
 ## Tech Stack
 
 ```
-React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · Framer Motion
+React 18 · TypeScript · Vite · Tailwind CSS · D3 · three.js · Framer Motion
 ```
 
 - **Build-time** aggregate scripts turn YAML + JSON into static data
@@ -111,18 +111,17 @@ src/
 │   ├── common/
 │   │   └── RunLinks.tsx           # A sentence in which the id of every run leads to the page of that run
 │   ├── charts/                    # Drawing kit, shared with the Notes
-│   ├── dashboard/
-│   │   └── GradingAnalysisView.tsx# Grading results
+│   ├── gradings/                  # The page Grading: how answers are judged, how far a score can be trusted, all gradings. readJudging.ts holds the rules
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
 │   ├── useRuns.ts                 # Fetch runs.json
-│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json
+│   ├── useGenerated.ts            # Fetch one small file of a page, such as errors.json or judging.json
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useRun.ts                  # Fetch the one small file of a run (generated/runs/<id>.json)
 │   ├── useKeptPlace.ts            # The way back leads to the place in the list
 │   ├── useKeptFocus.ts            # Where the keyboard goes on after a change of page
-│   ├── useGrades.ts               # Fetch grades-index.json
+│   ├── useGrades.ts               # What a grading looks like in the files (types only)
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # Fetch prompt-architecture.json
 │   └── useIsMobile.ts             # Responsive breakpoint
@@ -134,15 +133,16 @@ src/
 │   ├── tooltipTexts.ts            # UI tooltip strings
 │   └── runDifferences.json        # What was different about each run, one line per run
 ├── lib/
+│   ├── numbers.js                 # Sum, mean and middle, for the build scripts and the pages
+│   ├── scoreBasis.js              # What an average counts, and which tasks count as 0 without the judge
 │   └── whyNotFinished.js          # Why a task did not finish: one table of reasons for the errors and for the page of a run
-├── notes/
-│   ├── language.ts                # Which language a reader of the Field Notes gets
-│   ├── text.ts                    # What the pages say and what the list needs of every note, once per language
-│   ├── pages/                     # What each note's page fetches when it is opened: its charts, and its text if it has files of its own
-│   ├── charts/                    # Where each chart of the notes hangs and how it is drawn; its numbers come from scripts/note-charts/
-│   ├── ko/                        # Korean. The first six articles are in data/journal.ts, every later one is a file here, with its card in cards/
-│   └── en/                        # English, typed from the Korean: one file per note
-└── utils/
+└── notes/
+    ├── language.ts                # Which language a reader of the Field Notes gets
+    ├── text.ts                    # What the pages say and what the list needs of every note, once per language
+    ├── pages/                     # What each note's page fetches when it is opened: its charts, and its text if it has files of its own
+    ├── charts/                    # Where each chart of the notes hangs and how it is drawn; its numbers come from scripts/note-charts/
+    ├── ko/                        # Korean. The first six articles are in data/journal.ts, every later one is a file here, with its card in cards/
+    └── en/                        # English, typed from the Korean: one file per note
 ```
 
 ---
@@ -197,5 +197,7 @@ For contributors working on dashboard UI:
 | One colour, one meaning | Every model has its own colour and every reason for a missing answer has one. `chart-colours.test.mjs` checks that they can be told apart, also with a colour vision deficiency |
 | Card | `components/results/ResultCard.tsx`: a question as the title, the drawing, what it does not show, and the numbers as a table |
 | Chart | `components/charts/Plot.tsx`: own SVG drawings that work with the mouse, a finger and the arrow keys. The charts of the Notes are in `components/notes/charts/` |
-| Text | 12 pixels or larger. Plain words, one word for one thing |
 | Theme | `ThemeContext.tsx`, class-based. It follows the device until a reader chooses |
+| Text | 12 pixels or larger. Plain words, one word for one thing |
+| Type | Headings in Source Serif 4 (`font-serif`), the rest in IBM Plex Sans, numbers in columns with `tabular-nums`. No text below 12 px |
+| Rules and counts of a page | In a `.ts` file beside its parts, such as `gradings/readJudging.ts`, with a test in `scripts/__tests__/` |

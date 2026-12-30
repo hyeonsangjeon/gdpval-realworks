@@ -104,14 +104,14 @@ export function arrange(runs: readonly Run[], { sort, down, model, judged, full,
 }
 
 /** The models in the order of their first run. */
-export const modelsOf = (runs: readonly Run[]) => [...new Set([...runs].sort((a, b) => a.from.localeCompare(b.from, 'en') || a.run.localeCompare(b.run, 'en')).map(({ model }) => model))]
+export const modelsOf = (runs: readonly Pick<Run, 'model' | 'run' | 'from'>[]) => [...new Set([...runs].sort((a, b) => a.from.localeCompare(b.from, 'en') || a.run.localeCompare(b.run, 'en')).map(({ model }) => model))]
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const parts = (date: string) => { const [year, month, day] = date.split('-').map(Number); return { year, month, day } }
 /** `2026-12-24` as `24 Dec`. */
 export const dayOf = (date: string) => { const { month, day } = parts(date); return `${day} ${MONTHS[month - 1].slice(0, 3)}` }
-/** The days of a run without the year: `24 Dec`, `5 to 7 Dec` or `30 Nov to 2 Dec`. */
-export const dates = ({ from, date }: Pick<Run, 'from' | 'date'>) => (from === date ? dayOf(date) : `${from.slice(0, 7) === date.slice(0, 7) ? parts(from).day : dayOf(from)} to ${dayOf(date)}`)
+/** The days of a run without the year of the last one: `24 Dec`, `5 to 7 Dec`, `30 Nov to 2 Dec` or `24 Dec 2026 to 4 Jan`. */
+export const dates = ({ from, date }: Pick<Run, 'from' | 'date'>) => (from === date ? dayOf(date) : `${from.slice(0, 7) === date.slice(0, 7) ? parts(from).day : dayOf(from)}${from.slice(0, 4) === date.slice(0, 4) ? '' : ` ${from.slice(0, 4)}`} to ${dayOf(date)}`)
 export const days = (run: Pick<Run, 'from' | 'date'>) => `${dates(run)} ${run.date.slice(0, 4)}`
 /** The day at which the dot of a run stands, with its year and in one piece, for a narrow column. */
 export const dotDay = ({ date }: Pick<Run, 'date'>) => days({ from: date, date }).replace(/ /g, '\u00a0')

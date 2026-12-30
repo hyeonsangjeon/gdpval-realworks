@@ -7,7 +7,7 @@ import { orReload } from '../lib/reloadOnce'
 
 const RunsView = lazy(() => orReload(import('../components/runs/RunsView')))
 const ErrorsView = lazy(() => orReload(import('../components/errors/ErrorsView')))
-const GradingAnalysisView = lazy(() => orReload(import('../components/dashboard/GradingAnalysisView')))
+const GradingsView = lazy(() => orReload(import('../components/gradings/GradingsView')))
 
 /** The first page and its tabs. Each tab reads a small file of its own. */
 export default function Dashboard() {
@@ -30,7 +30,7 @@ export default function Dashboard() {
       {tab === 'results' ? <ResultsView />
         : tab === 'runs' ? <RunsView list={list} error={error} debug={debug} />
           : tab === 'errors' ? <ErrorsView debug={debug} />
-            : <GradingAnalysisView debug={debug} />}
+            : <GradingsView debug={debug} />}
     </PageFrame>
   )
 }

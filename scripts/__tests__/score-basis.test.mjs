@@ -4,15 +4,12 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { answerKeyNote, averageOverAll, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
-import { isComposedPartGradeId } from '../../src/lib/officialExperimentScope.js'
+import { answerKeyNote, averageOverAll, scoreBasisNote } from '../../src/lib/scoreBasis.js'
 
-// The Grading Analysis cards print `summary.avg_score_pct`, which averages the
-// rows without an error. exp003's 57.30 counts all 220 rows, 23 of them at 0
-// because the judge never saw them; exp035's 81.07 counts 142 rows and leaves
-// 78 out. On one base the order reverses (52.32 vs 57.30). The cards now say
-// how each score was counted, and which cards grade the same tasks but count
-// different ones.
+// The pages print `summary.avg_score_pct`, which averages the rows without an
+// error. exp003's 57.30 counts all 220 rows, 23 of them at 0 because the judge
+// never saw them; exp035's 81.07 counts 142 rows and leaves 78 out. On one base
+// the order reverses (52.32 vs 57.30). So every average says how it was counted.
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -64,77 +61,6 @@ test('no score, no note', () => {
   assert.equal(scoreBasisNote({ summary: { avg_score_pct: null, graded_tasks: 0, total_tasks: 5 } }), null)
   assert.equal(scoreBasisNote({ summary: { avg_score_pct: 10, graded_tasks: 0, total_tasks: 0 } }), null)
   assert.equal(scoreBasisNote({}), null)
-})
-
-test('cards over the same tasks that count different ones are marked; others are not', () => {
-  const five = ['t1', 't2', 't3', 't4', 't5']
-  const dropping = (id, dropped) => ({
-    id,
-    tasks: five.map((t) => row(t, t === dropped ? { error: 'no_deliverable' } : {})),
-  })
-  const grades = [
-    dropping('exp036', 't5'),
-    dropping('exp043', 't1'),
-    dropping('exp044', 't1'),
-    { id: 'exp003', tasks: ['x', 'y'].map((t) => row(t)) },
-    { id: 'exp003-twin', tasks: ['y', 'x'].map((t) => row(t)) },
-    { id: 'summary-only' },
-  ]
-  const notes = sharedTaskSetNotes(grades)
-  assert.deepEqual([...notes.keys()].sort(), ['exp036', 'exp043', 'exp044'])
-  assert.equal(
-    notes.get('exp043'),
-    'Same 5 tasks as 2 other cards here, but they do not all count the same ones: compare task by task, not as a ranking.',
-  )
-})
-
-test('beside a marked answer the cards say which tasks to leave out', () => {
-  const grades = JSON.parse(readFileSync(join(ROOT, 'public', 'generated', 'grades-index.json'), 'utf8'))
-  const visible = grades.filter((g) => !isComposedPartGradeId(g.id))
-  const notes = sharedTaskSetNotes(visible)
-  const five = ' Leave out 02aa1805: exp036\'s answer to it holds content of the answer key.'
-  const all = ' Leave out 0353ee0c, 02aa1805, 1d4672c8 and f2986c1f: exp042\'s answers to them hold content of the answer key.'
-  // Said once, although exp036 has two cards, and on no card whose tasks no marked run shares.
-  for (const { id, experiment_id: run } of visible.filter((g) => notes.has(g.id))) {
-    const size = Number(notes.get(id).match(/^Same (\d+) tasks/)[1])
-    assert.equal(notes.get(id).split('not as a ranking.')[1], { 5: five, 220: all }[size] ?? '', run)
-  }
-  const runs = new Set(visible.filter((g) => notes.has(g.id)).map((g) => g.experiment_id.split('_')[0]))
-  for (const run of ['exp003', 'exp035', 'exp036', 'exp042', 'exp043', 'exp044', 'exp045', 'exp046', 'exp047', 'exp059']) assert.ok(runs.has(run), run)
-})
-
-test('a card whose partner is folded into a composed card names it', () => {
-  const card = (id, tasks, over = {}) => ({
-    id, experiment_id: `${id}_x`, inference_model: 'model-a', tasks: tasks.map((t) => row(t)), ...over,
-  })
-  const part = card('exp048', ['t1', 't2'])
-  const owner = card('exp059', ['t1', 't2', 't3'], { composite: { parts: [{ grade_id: 'exp048' }, { grade_id: 'gone' }] } })
-  const control = card('exp049', ['t2', 't1'], { inference_model: 'model-b' })
-  const other = card('exp051', ['t1', 't3'])
-  assert.deepEqual([...foldedPartnerNotes([owner, control, other], [part, owner, control, other])], [
-    ['exp049', "Same 2 tasks as model-a's exp048, now part of that model's 3-task card. Compare task by task, not the two averages."],
-  ])
-  // A card over the tasks of two folded runs names both; a third run that overlaps them is no partner of it.
-  const wide = card('exp059', ['t1', 't2', 't3', 't4'], {
-    composite: { parts: [{ grade_id: 'exp048' }, { grade_id: 'exp050' }, { grade_id: 'exp056' }] },
-  })
-  const both = card('exp060', ['t3', 't1', 't2'], { inference_model: 'model-c' })
-  const folded = [part, card('exp050', ['t3']), card('exp056', ['t1', 't4'])]
-  assert.deepEqual([...foldedPartnerNotes([wide, both, other], [...folded, wide, both, other])], [
-    ['exp060', "Same 3 tasks as model-a's exp048 and exp050, now part of that model's 4-task card. Compare task by task, not the two averages."],
-  ])
-  // With the folded card on screen (`?debug=1`) the reader sees the partner itself.
-  assert.equal(foldedPartnerNotes([part, owner, control], [part, owner, control]).size, 0)
-})
-
-test('on the published cards, exp049, exp051 and exp060 name the runs on the same tasks', () => {
-  const grades = JSON.parse(readFileSync(join(ROOT, 'public', 'generated', 'grades-index.json'), 'utf8'))
-  const visible = grades.filter((g) => !isComposedPartGradeId(g.id))
-  const notes = new Map([...foldedPartnerNotes(visible, grades)].map(([id, note]) => [id.split('__')[0], note]))
-  const end = "now part of that model's 220-task card. Compare task by task, not the two averages."
-  assert.equal(notes.get('exp049_sol_ctl20'), `Same 20 tasks as gpt-6-astra's exp048, ${end}`)
-  assert.equal(notes.get('exp051_sol_ctl25'), `Same 25 tasks as gpt-6-astra's exp050, ${end}`)
-  assert.equal(notes.get('exp060_a62_head45'), `Same 45 tasks as gpt-6-astra's exp048 and exp050, ${end}`)
 })
 
 // ── the answer key (batch-runner/docs/run_records/answer_key_on_runner_20261225.md) ──
@@ -326,12 +252,15 @@ test('what a page says at first about the answer key is short, and says nothing 
   assert.match(answerKeyNote('exp061_a62_rest88').short, /nothing is concluded from its average alone/)
 })
 
-test('the cards, the grade page and the experiment page print the note about the answer key', () => {
+test('the list of all gradings, the grade page and the experiment page print the note about the answer key', () => {
   const source = (...path) => readFileSync(join(ROOT, 'src', ...path), 'utf8')
-  const card = source('components', 'dashboard', 'GradingAnalysisView.tsx')
-  // Not on a replaced grade: exp036's older one has no score for the marked answer.
-  assert.match(card, /isSupersededGrade\(grade\) \? null : answerKeyNote\(grade\.experiment_id\)/)
-  assert.match(card, /data-testid="grade-card-answer-key">\{answerKey\.card\}/)
+  const list = readFileSync(join(ROOT, 'scripts', 'aggregate-judging.mjs'), 'utf8')
+  // A replaced grade leaves before the marks: exp036's older one has no score for the marked answer.
+  const [leaves, marks] = ['  if (why) {\n', '  const marks = marksOf('].map((line) => list.indexOf(line))
+  assert.ok(leaves > 0 && leaves < marks)
+  assert.match(list.slice(leaves, marks), /\n {4}return \{ \.\.\.row,/)
+  assert.match(list, /answerKeyNote\(grade\.experiment_id\)\?\.tasks\.length/)
+  assert.match(source('components', 'gradings', 'GradingList.tsx'), /answerKeyNote\(key\.grade[^?]*\?\.link/)
   // By the id alone and at the top, so it stands on a composed entry's pages too, whatever else loads.
   assert.match(source('pages', 'GradeDetail.tsx'), /<AnswerKeyNote experimentId=\{grade\.experiment_id\}/)
   assert.match(source('components', 'run', 'Run.tsx'), /<AnswerKeyNote experimentId=\{[a-z.]*experiment_id\}/)
@@ -339,15 +268,6 @@ test('the cards, the grade page and the experiment page print the note about the
   assert.match(source('components', 'AnswerKeyNote.tsx'), /aria-expanded=\{whole\}/)
   assert.match(source('components', 'AnswerKeyNote.tsx'), /whole \? note\.text : note\.short/)
   for (const table of [['components', 'grade', 'TaskTable.tsx'], ['components', 'run', 'RunTasks.tsx']]) assert.match(source(...table), /<AnswerKeyMark experimentId=/)
-})
-
-test('the Grading Analysis cards print the notes', () => {
-  const view = readFileSync(join(ROOT, 'src', 'components', 'dashboard', 'GradingAnalysisView.tsx'), 'utf8')
-  assert.match(view, /scoreBasisNote\(grade\)/)
-  assert.match(view, /sharedTaskSetNotes\(grades\)/)
-  assert.match(view, /foldedPartnerNotes\(grades, allGrades\)/)
-  assert.match(view, /data-testid="grade-card-score-basis"/)
-  assert.match(view, /data-testid="grade-card-subset-note"/)
 })
 
 test('this test runs in the deploy gate', () => {

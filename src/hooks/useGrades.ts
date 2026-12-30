@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import type {
   GradeSummaryV1,
   TaskGradeV1,
@@ -213,34 +212,3 @@ export interface GradeResult {
  * nothing can quietly depend on a field the index no longer carries.
  */
 export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>
-
-/** Kept until the page is loaded again, so that the way back to the list of gradings finds it as tall as it was. */
-let kept: GradeIndexRow[] | null = null
-
-export function useGrades() {
-  const [grades, setGrades] = useState<GradeIndexRow[]>(kept ?? [])
-  const [loading, setLoading] = useState(kept === null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (kept) return
-    fetch(`${import.meta.env.BASE_URL}generated/grades-index.json`, { cache: 'no-cache' })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch grades: ${res.status}`)
-        return res.json() as Promise<GradeIndexRow[]>
-      })
-      .then((data) => {
-        kept = data
-        setGrades(data)
-        setLoading(false)
-      })
-      .catch((err: unknown) => {
-        // A file that did not load says nothing about the runs: the pages must not read it as "not judged".
-        setGrades([])
-        setError(err instanceof Error ? err.message : String(err))
-        setLoading(false)
-      })
-  }, [])
-
-  return { grades, loading, error }
-}

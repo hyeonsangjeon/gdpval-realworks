@@ -11,8 +11,8 @@ const REACH = { mouse: 14, pen: 20, touch: 30 }
 
 const middle = (mark: Mark) => [mark.x + (mark.w ?? 0) / 2, mark.y + (mark.h ?? 0) / 2] as const
 
-/** The mark a key leads to. Left and right go along the list, up and down to the nearest mark of the next row. */
-function step(marks: readonly Mark[], from: number, key: string): number | null {
+/** The mark a key leads to. Left and right go along the list, up and down to the nearest mark of the next row, or to the same thing there. */
+function step({ marks, follow }: Drawing, from: number, key: string): number | null {
   if (key === 'Home') return 0
   if (key === 'End') return marks.length - 1
   if (key === 'ArrowRight') return Math.min(marks.length - 1, from + 1)
@@ -22,6 +22,8 @@ function step(marks: readonly Mark[], from: number, key: string): number | null 
   const rows = [...new Set(marks.map((mark) => mark.row ?? 0))].sort((a, b) => a - b)
   const row = rows[rows.indexOf(here.row ?? 0) + (key === 'ArrowDown' ? 1 : -1)]
   if (row === undefined) return from
+  const same = follow && here.same !== undefined ? marks.findIndex((mark) => mark.same === here.same && (mark.row ?? 0) === row) : -1
+  if (same >= 0) return same
   const [x] = middle(here)
   return marks.reduce((best, mark, index) => (
     (mark.row ?? 0) === row && (best < 0 || Math.abs(middle(mark)[0] - x) < Math.abs(middle(marks[best])[0] - x)) ? index : best
@@ -73,7 +75,7 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
   }
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') { setActive(null); return }
-    const next = step(marks, active?.index ?? 0, event.key)
+    const next = step(drawing, active?.index ?? 0, event.key)
     if (next === null || !marks.length) return
     event.preventDefault()
     setActive({ index: active ? next : 0, by: 'keys' })

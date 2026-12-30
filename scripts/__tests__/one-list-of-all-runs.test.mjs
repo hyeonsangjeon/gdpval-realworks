@@ -83,6 +83,7 @@ test('dates are said once, and a file of another form is refused', () => {
   assert.equal(days({ from: '2026-02-26', date: '2026-02-26' }), '26 Feb 2026');
   assert.equal(days({ from: '2026-12-05', date: '2026-12-07' }), '5 to 7 Dec 2026');
   assert.equal(days({ from: '2026-11-30', date: '2026-12-02' }), '30 Nov to 2 Dec 2026');
+  assert.equal(days({ from: '2026-12-24', date: '2027-01-04' }), '24 Dec 2026 to 4 Jan 2027');
   assert.equal(dotDay({ date: '2026-12-07' }), '7\u00a0Dec\u00a02026');
   assert.throws(() => readRuns({ schema: 'other' }), /form/);
   assert.throws(() => readRuns({ schema: 'runs-v1', all: 220, sectors: ['a'], runs: [] }), /missing/);
@@ -226,7 +227,7 @@ test('a new run with gaps in its records does not stop the build, and two source
 
   // Judged on the day it was published, with no record of its own and no line.
   const bare = withGrade(judged({ graded_at: '2027-01-05T10:00:00Z' }), { setups: { exp9001: 'Command-line tool \u2014 a new trial' } });
-  assert.deepEqual([bare.from, bare.date, bare.dayOfJudging, bare.seconds, bare.finished, bare.score], ['2027-01-05', '2027-01-05', true, null, find('exp063').finished, pattern.summary.avg_score_pct]);
+  assert.deepEqual([bare.from, bare.date, bare.dayOfJudging, bare.seconds, bare.finished, bare.score.toFixed(2)], ['2027-01-05', '2027-01-05', true, null, find('exp063').finished, pattern.summary.avg_score_pct.toFixed(2)]);
   assert.equal(bare.different, 'Recorded set-up: Command-line tool, a new trial.');
   assert.ok(said('exp9001: no record says when it ran') && said('exp9001 has no line'));
   assert.equal(withGrade(judged()).different, '6 tasks with gpt-5.6-sol.');

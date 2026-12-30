@@ -20,7 +20,6 @@ export function isSupersededGradeId(id: string | null | undefined): boolean
 export const COMPOSED_PART_GRADE_IDS: ReadonlyMap<string, string>
 export function isComposedPartGradeId(id: string | null | undefined): boolean
 export function composedEntryOfGradeId(id: string | null | undefined): string | null
-export function gradesForAggregate<T extends { id: string }>(grades: T[]): T[]
 
 interface DashboardExperimentScope {
 	short_id: string

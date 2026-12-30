@@ -71,7 +71,7 @@ flowchart LR
 | **날짜별 차트** | Runs | 전체 실험이 끝낸 태스크 수, 채점한 실험의 점수, 다섯 문제짜리 실험의 평균이 실험마다 얼마나 흔들리는지 |
 | **업무 분야별** | Runs (접혀 있음) | 목록에 보이는 실험 × 9개 섹터: 끝낸 태스크 수 또는 모델이 스스로 매긴 점수 |
 | **답 없이 끝난 태스크** | Errors (`/?tab=errors`) | 끝내지 못한 이유 (태스크마다 사각형 하나, 일곱 가지 이유마다 색 하나), 다시 시도한 결과, 섹터별 비율, 거듭 실패하는 태스크, 실험마다 한 줄인 표 |
-| **채점** | Grading (`/?tab=grading`) | AI 채점자가 실험 결과물에 매긴 점수 |
+| **채점** | Grading (`/?tab=grading`) | 답을 채점하는 순서를 실제 체크리스트 하나와 함께 보여 준다. 점수를 얼마나 믿을 수 있는지: 같은 답을 여섯 번 채점한 결과, 같은 모델이나 다른 모델이 다시 채점하면 점수 하나가 얼마나 움직이는지, 전문가가 쓴 답의 점수. 모든 채점 목록: 채점한 모델, 날짜, 평균과 그 기준 문제 수. 검색어와 모델은 주소에 남음 (`&model=…&q=…`) |
 | **실험 한 건의 페이지** | `/experiments/:id` | 채점한 실험은 채점 점수가 맨 위에 기준·채점 페이지 링크와 함께 나온다. 이어서 끝낸 태스크, 다시 시도한 태스크, 시간과 비용, 태스크마다 네모 하나, 기록된 이유, 걸린 시간, 시간과 점수, 그리고 정렬·필터·검색이 되는 전체 태스크 목록. 태스크를 열면 파일, 이유, 비용, 두 가지 점수가 나온다(`?task=…`). 메모, 설정, AI가 쓴 글은 접혀 있다 |
 | **모델이 받은 지시문** | `/experiments/:id`, 접힘 | 실험의 지시문을 글자 그대로: 시스템 메시지, 과제를 감싼 글, 자기 답을 점검하는 질문, 설정 |
 | **휴대폰에서** | 모든 페이지 | 화면 아래쪽 막대에서 페이지를 고른다 |
@@ -83,7 +83,7 @@ flowchart LR
 ## 기술 스택
 
 ```
-React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · Framer Motion
+React 18 · TypeScript · Vite · Tailwind CSS · D3 · three.js · Framer Motion
 ```
 
 - **빌드 시점**: aggregate 스크립트가 YAML + JSON을 정적 데이터로 변환
@@ -111,18 +111,17 @@ src/
 │   ├── PageFrame.tsx              # 모든 페이지의 틀: 머리글, 휴대폰 아래쪽 막대, 뒤로 가는 길
 │   ├── Boundary.tsx               # 페이지나 그 일부를 보여 주지 못할 때 나오는 안내
 │   ├── NotFound.tsx               # 없는 주소
-│   ├── dashboard/
-│   │   └── GradingAnalysisView.tsx# 채점 결과
+│   ├── gradings/                  # 채점 화면: 답을 채점하는 순서, 점수를 얼마나 믿을 수 있는지, 모든 채점 목록. 규칙은 readJudging.ts
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
 │   ├── useRuns.ts                 # runs.json 패치
-│   ├── useGenerated.ts            # errors.json처럼 화면 하나가 쓰는 작은 파일 패치
+│   ├── useGenerated.ts            # errors.json, judging.json처럼 화면 하나가 쓰는 작은 파일 패치
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useRun.ts                  # 실험 한 건의 작은 파일 패치 (generated/runs/<id>.json)
 │   ├── useKeptPlace.ts            # 뒤로 가면 목록의 보던 자리로
 │   ├── useKeptFocus.ts            # 페이지가 바뀐 뒤 키보드가 이어지는 자리
-│   ├── useGrades.ts               # grades-index.json 패치
+│   ├── useGrades.ts               # 채점 파일의 모양 (타입만)
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # prompt-architecture.json 패치
 │   └── useIsMobile.ts             # 반응형 브레이크포인트
@@ -134,15 +133,16 @@ src/
 │   ├── tooltipTexts.ts            # UI 툴팁 텍스트
 │   └── runDifferences.json        # 실험마다 무엇이 달랐는지 한 줄씩
 ├── lib/
+│   ├── numbers.js                 # 합계, 평균, 가운데 값. 빌드 스크립트와 화면이 함께 쓴다
+│   ├── scoreBasis.js              # 평균이 무엇을 세는지, 채점 없이 0점이 된 태스크가 어느 것인지
 │   └── whyNotFinished.js          # 태스크를 끝내지 못한 이유 표. 오류 화면과 실험 페이지가 함께 읽는다
-├── notes/
-│   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
-│   ├── text.ts                    # 페이지에 나오는 말과 목록에 필요한 글 정보를 언어별로 모은 곳
-│   ├── pages/                     # 글 페이지를 열 때 가져오는 것. 그 글의 차트와, 따로 파일이 있는 글이면 본문
-│   ├── charts/                    # 글에 들어가는 차트의 자리와 그리는 방법. 숫자는 scripts/note-charts/에서 만듦
-│   ├── ko/                        # 한국어. 처음 여섯 글의 본문은 data/journal.ts, 그 뒤의 글은 여기에 파일 하나씩, 목록의 카드는 cards/
-│   └── en/                        # 영어. 한국어에서 타입을 받아 빠진 문장은 컴파일되지 않음
-└── utils/
+└── notes/
+    ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
+    ├── text.ts                    # 페이지에 나오는 말과 목록에 필요한 글 정보를 언어별로 모은 곳
+    ├── pages/                     # 글 페이지를 열 때 가져오는 것. 그 글의 차트와, 따로 파일이 있는 글이면 본문
+    ├── charts/                    # 글에 들어가는 차트의 자리와 그리는 방법. 숫자는 scripts/note-charts/에서 만듦
+    ├── ko/                        # 한국어. 처음 여섯 글의 본문은 data/journal.ts, 그 뒤의 글은 여기에 파일 하나씩, 목록의 카드는 cards/
+    └── en/                        # 영어. 한국어에서 타입을 받아 빠진 문장은 컴파일되지 않음
 ```
 
 ---
@@ -197,5 +197,7 @@ npm run preview
 | 색 하나에 뜻 하나 | 모델마다, 답이 없는 이유마다 색이 하나씩 있습니다. 색각 이상이 있어도 구별되는지 `chart-colours.test.mjs`가 확인합니다 |
 | 카드 | `components/results/ResultCard.tsx`: 질문으로 된 제목, 그림, 그림이 보여 주지 않는 것, 숫자 표 |
 | 차트 | `components/charts/Plot.tsx`: 마우스, 손가락, 방향키로 쓰는 자체 SVG 그림. 노트의 차트는 `components/notes/charts/`에 있습니다 |
-| 글자 | 12픽셀 이상. 쉬운 말로, 한 가지를 부르는 말은 하나만 씁니다 |
 | 테마 | `ThemeContext.tsx`, 클래스 기반. 독자가 고르기 전에는 기기 설정을 따릅니다 |
+| 글자 | 12픽셀 이상. 쉬운 말로, 한 가지를 부르는 말은 하나만 씁니다 |
+| 글꼴 | 제목은 Source Serif 4 (`font-serif`), 나머지는 IBM Plex Sans, 세로로 늘어선 숫자는 `tabular-nums`. 12 px보다 작은 글자는 쓰지 않는다 |
+| 화면의 규칙과 계산 | 컴포넌트 옆의 `.ts` 파일 (예: `gradings/readJudging.ts`)에 두고, 테스트는 `scripts/__tests__/`에 둔다 |
