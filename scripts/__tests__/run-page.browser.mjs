@@ -382,6 +382,10 @@ async function main() {
     const kept = reports.find(({ short_id: id }) => id === 'exp025').summary
     assert.ok((await words(old.getByTestId('run-finished'))).startsWith(`Finished ${kept.total_tasks - kept.error_count} of ${kept.total_tasks} ${kept.error_count} tasks ended without an answer. ${kept.total_tasks - kept.error_count - kept.success_count} of the ${kept.total_tasks - kept.error_count} answers did not pass the model's own check`), await words(old.getByTestId('run-finished')))
     assert.equal(await words(old.getByTestId('run-cost')), 'Cost of solving – It was not recorded, so nobody knows it.')
+    // A word has a count only where its reason has others too, and the count never goes to the next line without its word.
+    const why = await card(old, 'Why did tasks not finish?').textContent()
+    assert.match(why, /ModuleNotFoundError\u00a0\(1\)/)
+    assert.doesNotMatch(why, / \(\d+\)|SyntaxError\u00a0/)
     // An answer that the model's own check refused was tried again too. The row, the choice and the window say which ones these are.
     const refused = kept.total_tasks - kept.success_count - kept.error_count
     assert.equal(refused, 22)
@@ -501,6 +505,12 @@ async function main() {
     await runDrawn(guest)
     const wayBack = guest.getByTestId('run-way-back')
     assert.deepEqual([await words(wayBack), await wayBack.getAttribute('href')], ['Back to the list', '/gdpval-realworks/?tab=runs&model=gpt-5.2-chat'])
+    // It says the same behind an open task.
+    await guest.locator('[data-task] button').first().click()
+    await guest.getByTestId('task-window').waitFor()
+    assert.equal(await words(wayBack), 'Back to the list')
+    await guest.keyboard.press('Escape')
+    await guest.getByTestId('task-window').waitFor({ state: 'detached' })
     await wayBack.click()
     await guest.waitForURL('**/?tab=runs&model=gpt-5.2-chat')
     await guest.context().close()

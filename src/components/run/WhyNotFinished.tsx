@@ -19,8 +19,8 @@ interface Props {
 }
 
 type Words = readonly { word: string; tasks: number }[]
-/** How often a word stands there, unless it is the one word for all tasks of the reason. */
-const times = (words: Words, tasks: number, index: number) => (words.length > 1 || words[index].tasks < tasks ? ` (${words[index].tasks})` : '')
+/** How often a word stands there, unless it is the one word for all tasks of the reason. The space keeps the count on the line of its word. */
+const times = (words: Words, tasks: number, index: number) => (words.length > 1 || words[index].tasks < tasks ? `\u00a0(${words[index].tasks})` : '')
 const listed = (words: Words, tasks: number) => words.map(({ word }, index) => word + times(words, tasks, index)).join(', ') || '–'
 const colourOf = (name: string) => REASONS.find((reason) => reason.name === name)?.id ?? 'other'
 

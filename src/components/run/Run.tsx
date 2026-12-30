@@ -87,7 +87,7 @@ export default function Run({ id, report, grade, about, different, why, again }:
   const open = rows?.find(({ id: task }) => task === params.get('task')) ?? null
   const address = (task: string | null) => { const next = new URLSearchParams(params); if (task) next.set('task', task); else next.delete('task'); return { search: next.toString() } }
 
-  const openTask = ({ id: task }: { id: string }) => navigate(address(task), { state: { stays: true } })
+  const openTask = ({ id: task }: { id: string }) => navigate(address(task), { state: { ...state, stays: true } })
 
   // A link to the texts of the AI waits for the tasks: they stand above the texts and would push them away.
   const drawn = rows !== null || Boolean(error)
