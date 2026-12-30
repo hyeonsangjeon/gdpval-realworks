@@ -23,8 +23,22 @@ export function reloadOnce(): boolean {
   return true
 }
 
+/** A part of the site that did not come. */
+export class NotLoaded extends Error {}
+
 /** For the pages that are fetched when they are opened. */
-export const orReload = <Module>(fetched: Promise<Module>): Promise<Module> => fetched.catch((error) => {
-  if (!reloadOnce()) throw error
+export const orReload = <Module>(fetched: Promise<Module>): Promise<Module> => fetched.catch((error: Error) => {
+  if (!reloadOnce()) throw new NotLoaded(error.message)
   return new Promise<never>(() => {}) // Nothing more is said until the page is there again.
 })
+
+/** Loads the page again when a reader asks for it. False if the server does not answer: then the page stays, for the same reason as above. */
+export async function loadAgain(): Promise<boolean> {
+  try {
+    await fetch(import.meta.env.BASE_URL, { method: 'HEAD', cache: 'no-store' })
+  } catch {
+    return false
+  }
+  window.location.reload()
+  return true
+}

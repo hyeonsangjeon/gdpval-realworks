@@ -2,6 +2,7 @@ import { useReducedMotion } from 'framer-motion'
 import { Box } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTheme } from '../../../contexts/ThemeContext'
+import { useTouchAction } from '../../charts/useTouchAction'
 import { STAND_NAMES, blocks, sameBlocks, stands, type StandName } from '../../../notes/charts/blocks'
 import { chartText } from '../../../notes/charts/text'
 import { useNotes } from '../../../notes/NotesProvider'
@@ -95,6 +96,7 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
   onFail: () => void
 }) {
   const { isDark } = useTheme()
+  const touchAction = useTouchAction()
   const { language } = useNotes()
   const { labels } = sameBlocks.words[language]
   const still = useReducedMotion() ?? false
@@ -200,10 +202,11 @@ function Depth({ stand, alt, flat, onReady, onFail }: {
         aria-label={labels.stage}
         tabIndex={scene ? 0 : -1}
         className="relative min-h-0 flex-1 cursor-grab select-none active:cursor-grabbing"
-        style={{ touchAction: 'pan-y' }}
+        style={{ touchAction }}
         onPointerDown={(event) => { drag.current = event.clientX; down.current = { x: event.clientX, y: event.clientY }; if (event.pointerType === 'mouse') move(event) }}
         onPointerMove={move}
         onPointerUp={(event) => { drag.current = null; const from = down.current; if (event.pointerType !== 'mouse' && from && Math.hypot(event.clientX - from.x, event.clientY - from.y) < 8) move(event) }}
+        onPointerCancel={() => { drag.current = null; down.current = null; setHand(null) }}
         onPointerLeave={(event) => { drag.current = null; if (event.pointerType === 'mouse') setHand(null) }}
         onKeyDown={keys}
       >

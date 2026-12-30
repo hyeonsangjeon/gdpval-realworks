@@ -67,6 +67,7 @@ export const sectionHintTexts = {
     `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
 } as const
 
+/** The window "How to read this". It explains the words that the pages print, by the same names. */
 export const aboutContent = {
   title: 'How to read this dashboard',
   sections: [
@@ -75,23 +76,34 @@ export const aboutContent = {
       body: `GDPval is a set of ${TASK_TOTAL_PLACEHOLDER} tasks from real office work: 44 jobs in 9 sectors. AI models did these tasks here and handed in files, such as a report, a table or a drawing.`,
     },
     {
-      heading: 'The pages',
-      bullets: [
-        'Results: the runs over all tasks that an AI judge has scored, side by side.',
-        'Runs: the runs in one list, the full ones and the small tests, with what was different about each. Above the list: how many tasks they finished and how they were scored, by date.',
-        'Errors: why tasks did not finish.',
-        'Grading: the judged scores, also of small runs.',
-        'Notes: what we learned, written to be read.',
+      heading: 'A run and its number',
+      body: `In a run, one AI model works through all ${TASK_TOTAL_PLACEHOLDER} tasks, or through a few of them as a test. Its number, such as exp059, is only a name. Two runs of one model can differ in the tools, the instructions or the time that the model had. The list of the runs says how.`,
+    },
+    {
+      heading: 'The words on the pages',
+      words: [
+        ['Finished', "the run recorded no error for the task and left an answer. That does not say whether the answer is good. The success rate in the Notes asks for more: since 17 May 2026, where a model scored its own answer, that score also had to be at least 5."],
+        ['Own score (0 to 10)', 'what the model thought of its own answer. A high one does not mean a high judged score.'],
+        ['Grader', 'our program. It picks the files that the model left and hands them to the judge. When it finds none that it can use, a finished task counts as 0 or has no judged score.'],
+        ['Judge', 'the AI model that marks the files against the checklist of the task. In some runs it is the same model that did the work.'],
+        ['Judged score (0 to 100)', 'the share of the points on the checklist that the judge gave to the files of a task.'],
+        ['Published average', 'the average of the judged scores of a run. The number beside it says over how many tasks, such as 213 of 220. Tasks without a score are left out, but some tasks count as 0 although no judge read them.'],
+        ['Missing scores as 0', 'the average over all tasks of the run, with 0 for every task that has no judged score. A fault of the service or of our grader then counts as 0 too.'],
       ],
     },
     {
-      heading: 'Three numbers that are easy to mix up',
-      bullets: [
-        'Judged score (0 to 100): an AI judge marks the files against the checklist of the task. In some runs the judge is the same model that did the work.',
-        'Own score (0 to 10), also called QA score: what the model thought of its own answer. A high one does not mean a high judged score.',
-        'Success rate: the share of tasks that finished with an answer. It does not say whether the answer is good.',
+      heading: 'The pages',
+      words: [
+        ['Results', 'the runs over all tasks that an AI judge has scored, side by side.'],
+        ['Runs', 'one list of the full runs and the small tests, with what was different about each. Above it: how many tasks they finished and how they were scored, by date.'],
+        ['Errors', 'why tasks did not finish.'],
+        ['Grading', 'the judged scores, also of small runs.'],
+        ['Notes', 'what we learned, written to be read.'],
       ],
     },
+    {
+      heading: 'The charts',
+      body: 'Point at a mark, or tap it, to read its number. The keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark. Under most charts, "Show the numbers" opens them as a table. An i in a small circle beside a word explains the word.',
+    },
   ],
-  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. On the Results page, on the page of a grading and in the Notes the keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
 } as const

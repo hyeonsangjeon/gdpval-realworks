@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams, type Location } from 'react-router-dom'
 import { AlertTriangle, BookOpen, ClipboardCheck, LayoutGrid, List, Moon, Sun, type LucideIcon } from 'lucide-react'
+import Boundary from './Boundary'
 import AboutModal from './common/AboutModal'
 import { useTheme } from '../contexts/ThemeContext'
 import { useKeptPlace } from '../hooks/useKeptPlace'
@@ -48,8 +49,9 @@ export function tabAddress(id: TabKey, debug: boolean) {
  * `under` which tab it belongs to. On a phone the tabs are at the bottom of the
  * screen, in reach of a thumb.
  */
-export default function PageFrame({ tab, under, title, generated, children }: { tab?: TabKey; under?: TabKey; title?: string; generated?: string | null; children: ReactNode }) {
+export default function PageFrame({ tab, under, title, generated, children }: { tab?: TabKey; under?: TabKey | 'notes'; title?: string; generated?: string | null; children: ReactNode }) {
   useKeptPlace()
+  const location = useLocation()
   useEffect(() => {
     if (!title) return undefined
     document.title = `${title} | ${SITE}`
@@ -58,7 +60,8 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
   const [searchParams] = useSearchParams()
   const debug = searchParams.get('debug') === '1'
   const { isDark, toggle: toggleTheme } = useTheme()
-  const [aboutOpen, setAboutOpen] = useState(false)
+  /** Where the window "How to read this" was opened. It belongs to that place, so the way back closes it. */
+  const [aboutAt, setAboutAt] = useState<Location | null>(null)
   const address = (id: TabKey) => tabAddress(id, debug)
   const Site = tab ? 'h1' : 'p'
   const pages = [...TABS.map(({ id, label }) => ({ id: id as string, label, to: address(id) })), { id: 'notes', label: 'Notes', to: { pathname: '/notes', search: '' } }]
@@ -69,12 +72,12 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
       <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card print:static">
         <div className="mx-auto flex max-w-[1240px] items-center gap-x-1 px-4 md:gap-x-5 md:px-6 lg:gap-x-7">
-          <Site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
+          <Site data-site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
           <nav aria-label="Pages" className="hidden gap-x-4 md:flex lg:gap-x-6">
             {pages.map(({ id, label, to }) => <Link key={id} to={to} aria-current={mark(id)} className={`whitespace-nowrap border-b-[3px] pb-[15px] pt-[18px] text-[15px] ${mark(id) ? 'border-dash-accent font-semibold text-dash-accent' : 'border-transparent text-dash-text-secondary hover:text-dash-heading'}`}>{label}</Link>)}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-dash-text-secondary">
-            <button type="button" onClick={() => setAboutOpen(true)} className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline"><span className="hidden lg:inline">How to read this</span><span className="lg:hidden">Help</span></button>
+            <button type="button" onClick={() => setAboutAt(location)} className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline"><span className="hidden lg:inline">How to read this</span><span className="lg:hidden">Help</span></button>
             <a href="https://github.com/hyeonsangjeon/gdpval-realworks" target="_blank" rel="noopener noreferrer" className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline">GitHub</a>
             <button type="button" onClick={toggleTheme} aria-label={isDark ? 'Use the light theme' : 'Use the dark theme'} title={isDark ? 'Light theme' : 'Dark theme'} className="rounded-md p-2 hover:bg-dash-surface hover:text-dash-heading">
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -84,7 +87,9 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
       </header>
 
       <main id="content" tabIndex={-1} className="mx-auto scroll-mt-16 w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
-        <Suspense fallback={ON_ITS_WAY}>{children}</Suspense>
+        <Boundary at={location} heading={tab ? 'h2' : 'h1'} frame={(message) => message}>
+          <Suspense fallback={ON_ITS_WAY}>{children}</Suspense>
+        </Boundary>
       </main>
 
       <footer className="mt-10 border-t border-dash-border bg-dash-card">
@@ -128,7 +133,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
         })}
       </nav>
 
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} totalTasks={OFFICIAL_TASK_COUNT} />
+      {aboutAt === location && <AboutModal onClose={() => setAboutAt(null)} totalTasks={OFFICIAL_TASK_COUNT} />}
     </div>
   )
 }

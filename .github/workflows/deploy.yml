@@ -173,6 +173,10 @@ jobs:
         timeout-minutes: 10
         run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
 
+      - name: Verify what stands around every page in browser
+        timeout-minutes: 8
+        run: npm run test:frame-browser:dist
+
       - name: Verify the first screen in browser
         timeout-minutes: 8
         run: npm run test:results-browser:dist

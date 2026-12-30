@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import KeepTogether from './KeepTogether'
+import { useTouchAction } from './useTouchAction'
 import { pointed, type Drawing, type Mark } from './view'
 
 /** The column of an article, before it has been measured. */
@@ -36,6 +37,7 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(articleColumn)
   const [active, setActive] = useState<{ index: number; by: 'pointer' | 'keys' } | null>(null)
+  const touchAction = useTouchAction()
 
   useLayoutEffect(() => {
     const element = box.current
@@ -52,7 +54,7 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
   const { height, marks } = drawing
   const mark = active ? marks[active.index] : undefined
 
-  // A finger leaves nothing behind: a tap anywhere else closes the box.
+  // A finger leaves nothing behind: a tap anywhere else closes the box, and so does a touch that turns out to scroll or zoom the page.
   const open = mark !== undefined
   useEffect(() => {
     if (!open) return undefined
@@ -85,9 +87,10 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
       tabIndex={0}
       aria-label={keys}
       className="relative w-full select-none"
-      style={{ height, touchAction: 'pan-y' }}
+      style={{ height, touchAction }}
       onPointerDown={point}
       onPointerMove={point}
+      onPointerCancel={() => setActive(null)}
       onPointerLeave={(event) => { if (event.pointerType === 'mouse') setActive(null) }}
       onKeyDown={press}
       onFocus={(event) => { if (event.currentTarget.matches(':focus-visible') && marks.length) setActive((now) => now ?? { index: 0, by: 'keys' }) }}
@@ -97,7 +100,7 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
         {drawn}
         {mark?.trace && <path data-trace d={mark.trace} transform={`translate(0 ${mark.down ?? 0})`} fill="none" strokeWidth={mark.wide === undefined ? 1.5 : mark.wide + 1.5} strokeLinejoin="round" className="stroke-dash-heading" />}
         {mark?.same !== undefined && marks.map((other, index) => (other.same === mark.same && other !== mark ? <Ring key={index} mark={other} thin /> : null))}
-        {mark && <Ring mark={mark} />}
+        {mark && <Ring mark={mark} inView={active?.by === 'keys'} />}
       </svg>
       {mark && <Tip mark={mark} width={width} />}
       <span className="sr-only" role="status">{mark && active?.by === 'keys' ? `${mark.value}. ${mark.name}` : ''}</span>
@@ -105,9 +108,11 @@ export default function Plot({ alt, keys, layout }: { alt: string; keys: string;
   )
 }
 
-/** The frame around the mark in hand. `thin` is for the same thing somewhere else in the drawing. A mark with a trace is lit by that, and its frame only says where it is. */
-function Ring({ mark, thin = false }: { mark: Mark; thin?: boolean }) {
-  const look = { fill: 'none', strokeWidth: mark.trace ? 0 : thin ? 1 : 1.5, className: 'stroke-dash-heading', ...(thin ? { 'data-same': true } : { 'data-ring': true }) }
+/** The frame around the mark in hand. `thin` is for the same thing somewhere else in the drawing. A mark with a trace is lit by that, and its frame only says where it is. With `inView` the page follows it, before the box looks for a place beside it. */
+function Ring({ mark, thin = false, inView = false }: { mark: Mark; thin?: boolean; inView?: boolean }) {
+  const ring = useRef<SVGCircleElement & SVGRectElement>(null)
+  useLayoutEffect(() => { if (inView) ring.current?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }) }, [mark, inView])
+  const look = { ref: ring, fill: 'none', strokeWidth: mark.trace ? 0 : thin ? 1 : 1.5, className: 'stroke-dash-heading', ...(thin ? { 'data-same': true } : { 'data-ring': true }) }
   return mark.w === undefined
     ? <circle cx={mark.x} cy={mark.y} r={(mark.r ?? 4) + (thin ? 2 : 3)} {...look} />
     : <rect x={mark.x - 2} y={mark.y - 2} width={mark.w + 4} height={(mark.h ?? 0) + 4} rx="3" {...look} />
@@ -123,9 +128,15 @@ export function Tip({ mark, width }: { mark: Mark; width: number }) {
     const [x] = middle(mark)
     const top = mark.y - (mark.w === undefined ? mark.r ?? 0 : 0)
     const bottom = mark.y + (mark.w === undefined ? mark.r ?? 0 : mark.h ?? 0)
-    const above = top - offsetHeight - 10
-    // Above the mark, or below it when the sticky header or the top of the drawing would cover it.
-    setPlace({ left: Math.max(0, Math.min(width - offsetWidth, x - offsetWidth / 2)), top: above < -28 ? bottom + 10 : above })
+    const [above, below] = [top - offsetHeight - 10, bottom + 10]
+    // Above the mark. Below it where the head of the page would cover it, or where it would reach far over the top of
+    // the drawing. A mark that leaves no room on either side has it inside.
+    const drawn = box.current.offsetParent?.getBoundingClientRect().top ?? 0
+    const edge = (name: string) => document.querySelector(name)?.getBoundingClientRect()
+    const head = edge('header')?.bottom ?? 0
+    const room = drawn + below + offsetHeight <= (edge('[data-bottom-bar]')?.top || window.innerHeight)
+    const covered = drawn + above < head
+    setPlace({ left: Math.max(0, Math.min(width - offsetWidth, x - offsetWidth / 2)), top: room && (covered || above < -28) ? below : covered ? head - drawn + 8 : above })
   }, [mark, width])
   return (
     <div

@@ -260,6 +260,17 @@
   html:has([data-bottom-bar]) {
     scroll-padding-bottom: 5rem;
   }
+  /*
+   * Nor may the head of a page or of a window. What is in a head asks for no
+   * room itself: it stays on the screen, so the page would run away under it.
+   */
+  :is(:focus-visible, [data-ring]):not(header.sticky *) {
+    scroll-margin-top: 5rem;
+  }
+  /* The Notes have no such bar, and on a phone a head with up to three rows. */
+  html:not(:has([data-bottom-bar])) :is(:focus-visible, [data-ring]):not(header.sticky *) {
+    @apply max-sm:scroll-mt-[8.5rem];
+  }
 
   html:has(dialog[open]) {
     overflow: hidden;
@@ -300,6 +311,22 @@
   *:focus-visible {
     outline: 2px solid hsl(var(--primary));
     outline-offset: 2px;
+  }
+
+  /* A title only says where a reader has arrived. There is nothing to do with it. */
+  :is(h1, h2):focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  /*
+   * A field for a search or a choice. On a phone its text has 16 pixels: below
+   * that, Safari zooms the page in when the field is touched, and leaves it so.
+   * So the size of the text holds, whatever class stands beside this one.
+   */
+  .dash-field {
+    @apply h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 !text-base text-dash-text md:!text-sm;
   }
 }
 
