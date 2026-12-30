@@ -35,7 +35,7 @@ const ORDERS: { sort: Sort; down: boolean; name: string }[] = [
 /** `runs` are all that the list can show, `shown` those that the reader asked for, and `trials` have a page of their own and stand only on that. */
 interface Props { runs: readonly Run[]; shown: readonly Run[]; trials: readonly Run[]; all: number; choice: Choice; set: (change: Partial<Choice>) => void }
 
-/** Every run in one list, the runs over all tasks apart from the smaller ones. */
+/** The runs in one list, those over all tasks apart from the smaller ones. */
 export default function RunList({ runs, shown, trials, all, choice, set }: Props) {
   const full = shown.filter(({ tasks }) => tasks === all)
   const small = shown.filter(({ tasks }) => tasks !== all)
@@ -45,7 +45,7 @@ export default function RunList({ runs, shown, trials, all, choice, set }: Props
     <section aria-labelledby="all-runs" className="rounded-md border border-dash-border bg-dash-card px-4 pb-4 pt-4 md:px-6 md:pt-5">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="max-w-[560px]">
-          <h3 id="all-runs" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">All runs</h3>
+          <h3 id="all-runs" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">Run by run</h3>
           <p className="mt-1 text-sm text-dash-text-secondary">Each row is one run. Click its name for its tasks and files<span className="hidden lg:inline">, or a column name to sort by it</span>.</p>
         </div>
         <div role="group" aria-label="Which runs to show" className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
@@ -67,7 +67,7 @@ export default function RunList({ runs, shown, trials, all, choice, set }: Props
         {(choice.sort === 'score' || choice.sort === 'own') && <strong className="font-semibold text-dash-heading"> This is not a ranking: {choice.sort === 'score' ? 'each average covers other tasks, and the runs differ in more than the model.' : 'here every model marked its own work.'}</strong>}
         {shown.length < runs.length && <> <button type="button" onClick={clear} className="text-dash-accent underline underline-offset-4">Show all runs</button></>}
       </p>
-      <table role="table" aria-label="All runs" className="mt-3 block w-full border-collapse text-left text-sm lg:table lg:table-fixed">
+      <table role="table" aria-label="Run by run" className="mt-3 block w-full border-collapse text-left text-sm lg:table lg:table-fixed">
         <thead role="rowgroup" className="hidden lg:table-header-group">
           <tr role="row" className="text-[13px] text-dash-text-secondary">
             {COLUMNS.map((column) => <Head key={column.by} {...column} choice={choice} set={set} />)}

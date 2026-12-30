@@ -141,6 +141,8 @@ async function main() {
     const words = await page.locator('main').innerText()
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u2014!]/)
     assert.match(words, /exp025 and exp026 also wanted it to pass the model's own check/)
+    // It never promises every run, because some have a page of their own and are not in this list.
+    assert.doesNotMatch(words, /\b(every|all) runs?\b/i)
     assert.equal(await page.locator('dt', { hasText: /^Answer key$/ }).count(), judged.some((run) => marked(run).length) ? 1 : 0, 'the mark of an answer with content of the answer key is explained')
 
     // 2. The drawings have one dot for each run, at its value and its day, and their numbers are one click away.
