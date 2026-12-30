@@ -11,6 +11,7 @@ import {
 import { useGrades, GradeResult } from '../../hooks/useGrades'
 import { modelColour } from '../../lib/modelColour'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { pageAddress, useDebug } from '../PageFrame'
 import InfoTooltip from '../common/InfoTooltip'
 import SectionHint from '../common/SectionHint'
 import { tooltipTexts, sectionHintTexts } from '../../data/tooltipTexts'
@@ -222,7 +223,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
       {/* ─── 0. Summary Cards per experiment ─── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {grades.map((g) => (
-          <GradeOverviewCard key={g.id} grade={g} color={modelColour(g.inference_model ?? '')} subsetNote={subsetNotes.get(g.id)} onNavigate={() => navigate(`/grades/${g.id}`)} />
+          <GradeOverviewCard key={g.id} grade={g} color={modelColour(g.inference_model ?? '')} subsetNote={subsetNotes.get(g.id)} onNavigate={() => navigate(pageAddress('grades', g.id, debug))} />
         ))}
       </div>
 
@@ -351,7 +352,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
           {grades.map((g) => (
             <button
               key={g.id}
-              onClick={() => navigate(`/grades/${g.id}`)}
+              onClick={() => navigate(pageAddress('grades', g.id, debug))}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dash-border bg-dash-card hover:bg-dash-card-hover text-dash-text-secondary hover:text-dash-heading transition-all text-xs"
             >
               <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: modelColour(g.inference_model ?? '') }} />
@@ -368,6 +369,7 @@ export default function GradingAnalysisView({ debug = false }: { debug?: boolean
 
 /* ─── GradeOverviewCard ─── */
 function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: GradeResult; color: string; subsetNote?: string; onNavigate: () => void }) {
+  const debug = useDebug()
   const s = grade.summary
   const range = scoreRange(s)
   const basisNote = scoreBasisNote(grade)
@@ -477,7 +479,7 @@ function GradeOverviewCard({ grade, color, subsetNote, onNavigate }: { grade: Gr
                     <span key={p.grade_id} className="inline-flex items-center gap-1">
                       {i > 0 && <span aria-hidden>·</span>}
                       <Link
-                        to={`/grades/${p.grade_id}`}
+                        to={pageAddress('grades', p.grade_id, debug)}
                         onClick={(e) => e.stopPropagation()}
                         className="font-mono text-dash-text hover:underline"
                         title={p.experiment_id}
