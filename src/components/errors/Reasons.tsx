@@ -11,7 +11,8 @@ export const whyColour = (reason: string) => `var(--why-${reason})`
  * is a thick outline with a dot. A part too thin for a shape is filled as a whole.
  */
 export function Square({ x, y, w, h = w, reason }: { x: number; y: number; w: number; h?: number; reason: string }) {
-  const shaped = w >= 5
+  // Parts of one width look alike, whatever the last digit of the division says.
+  const shaped = w >= 5 - 1e-9
   if (reason === 'none') {
     return shaped
       ? <g data-square="none"><rect x={x + 0.75} y={y + 0.75} width={w - 1.5} height={h - 1.5} rx={1.5} fill="none" strokeWidth={1.5} className="stroke-dash-text" /><circle cx={x + w / 2} cy={y + h / 2} r={Math.min(w, h) / 7} className="fill-dash-text" /></g>

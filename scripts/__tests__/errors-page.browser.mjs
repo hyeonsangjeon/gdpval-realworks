@@ -362,6 +362,14 @@ async function main() {
       const [wide, room] = await card(sized, 'Which tasks fail again and again?').locator('[data-numbers]').evaluate((box) => [box.querySelector('table').offsetWidth, box.clientWidth])
       if (width >= 768) assert.ok(wide <= room, `${at}: the table of the tasks is ${wide} wide in ${room}`)
       assert.equal(await sized.getByRole('link', { name: LINK }).count(), 1, `${at}: the whole name of the link`)
+      // Whether a part of a bar has room for the shape of its reason: parts of one width have one look.
+      const looks = new Map()
+      for (const { shape, width: wide, parts: drawnParts } of (await drawingOf(card(sized, 'In which kinds of work?').locator('[data-sector]'))).flatMap(({ rects }) => rects)) {
+        if (shape !== 'other' && shape !== 'none') continue
+        const key = `${shape}, ${wide.toFixed(1)} wide`
+        assert.equal(drawnParts, looks.get(key) ?? drawnParts, `${at}: a part of a bar (${key}) has two looks`)
+        looks.set(key, drawnParts)
+      }
       const turned = await sized.locator('[data-row] a:visible').evaluateAll((nodes) => nodes.filter((node) => node.offsetHeight > 32).length)
       assert.equal(turned, 0, `${at}: a link in the table of the runs takes more than one line`)
       await sized.context().close()

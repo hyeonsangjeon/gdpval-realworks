@@ -59,8 +59,9 @@ test('every word has one place, and a new word is shown as it is', () => {
   assert.deepEqual(placeOf('SomethingNewError'), { reason: REASONS.findIndex(({ id }) => id === 'program'), said: 'SomethingNewError' });
   assert.deepEqual(placeOf('a_new_word'), { reason: REASONS.findIndex(({ id }) => id === 'other'), said: 'a new word' });
   assert.deepEqual(['a_new_word', 'SomethingNewError', 'rate_limit', 'none'].map(isNewWord), [true, false, false, false]);
-  // Only a name may stand on the page. A whole message could hold words of a task.
-  for (const text of ['it stopped: see the log', 'a'.repeat(41)]) assert.equal(placeOf(text).said, 'a reason without a short name');
+  // Only a name may stand on the page. A whole message could hold words of a task, also one that ends like the name of an error.
+  for (const text of ['it stopped: see the log', 'a'.repeat(41), 'The service said: Internal Error', 'row 3 of the list raised an Exception']) assert.deepEqual([placeOf(text).said, idOf(text), isNewWord(text)], ['a reason without a short name', 'other', true]);
+  assert.deepEqual(['json.decoder.JSONDecodeError', 'struct.error', 'sqlite3.Error', 'RateLimitError'].map((word) => [placeOf(word).said, isNewWord(word)]), [['json.decoder.JSONDecodeError', false], ['struct.error', false], ['sqlite3.Error', false], ['RateLimitError', false]]);
 });
 
 test('the words that our own runners write for a failure have a place, and one without a plain name is reported', async (t) => {
@@ -320,7 +321,7 @@ test('a published failure without a reason, or with a word that has no plain nam
   const known = new Set(REASONS.flatMap(({ words }) => Object.values(words)));
   const wanting = errors.runs.flatMap((one) => one.failed.flatMap(({ reason, word, id }) => {
     if (reason === 'none') return [{ ...one, said: `${id} has no recorded reason, and the page says so` }];
-    return known.has(word) || /(Error|Exception|\.error)$/.test(word) ? [] : [{ ...one, said: `${id}: "${word}" has no plain name in src/lib/whyNotFinished.js` }];
+    return known.has(word) || /^[\w.]*(Error|Exception|\.error)$/.test(word) ? [] : [{ ...one, said: `${id}: "${word}" has no plain name in src/lib/whyNotFinished.js` }];
   }));
   for (const { run: id, said } of wanting) t.diagnostic(`${id}: ${said}`);
   assert.deepEqual(wanting.filter(({ date }) => date <= '2026-12-24'), [], 'the runs of 2026 have all their reasons');
