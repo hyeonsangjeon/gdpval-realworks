@@ -10,6 +10,9 @@
  *   `Not judged`    the work never happened, so there is nothing to price. The
  *                  solve side spells the same state `Not run`.
  *
+ * A run without a score on this site says `Not shown here` for its judging: it
+ * may have been judged all the same.
+ *
  * The first two are one state in the code and two different claims on the
  * page, so both are asserted: "it was free" and "it cost this much" are not
  * interchangeable, and neither may drift into `Not recorded`.
@@ -246,6 +249,17 @@ const tableCell = (page, taskId, field) =>
 
 /** The cost in the window of a task, for a column that the table leaves out because no task has an amount in it. */
 const windowCell = async (page, taskId, field) => (await openTask(page, taskId)).locator(`dd[data-cost-field="${field}"]`)
+
+/**
+ * A window without one amount has the two lines and a reason for each, and nothing that
+ * reads as a sum: no parts, no `Together`, no word about an estimate.
+ */
+async function assertNothingPriced(page, taskId, reasons) {
+  const modal = await openTask(page, taskId)
+  assert.deepEqual(await modal.locator('[data-cost-why]').evaluateAll((nodes) => nodes.map((node) => [node.dataset.costWhy, node.textContent])), Object.entries(reasons), taskId)
+  for (const more of ['[data-cost-components]', '[data-cost-runtime]', '[data-cost-field="combined"]']) assert.equal(await modal.locator(more).count(), 0, `${taskId}: ${more} without an amount`)
+  assert.doesNotMatch(await modal.innerText(), /Estimated|\$[\d.]*[1-9]/, taskId)
+}
 
 const hasColumn = async (page, field) => (await page.locator(`td[data-cost-field="${field}"]`).count()) > 0
 
@@ -655,6 +669,9 @@ async function assertMixed(page, solveSummary) {
   const combined = await readCell(modal.locator('[data-cost-field="combined"]'))
   assert.equal(combined.text, '≥ $0.1200')
   assert.equal(combined.state, 'floor')
+
+  // Solving that nobody could price, in a run whose judge wrote no cost for the task.
+  await assertNothingPriced(page, 't-unpriced', { problem_solving_cost: 'Why there is no price: model not in the price table.', grading_cost: 'There is no record of the cost. This is not $0; the amount is unknown.' })
 }
 
 async function assertRanButUnpriced(page, solveSummary) {
@@ -673,6 +690,9 @@ async function assertRanButUnpriced(page, solveSummary) {
   const never = await readCell(await windowCell(page, 't-never-started', 'problem_solving_cost'))
   assert.equal(never.text, 'Not run')
   assert.equal(never.state, 'never_ran')
+  const unseen = 'This site shows no judged score for this run.'
+  await assertNothingPriced(page, 't-paid-unpriced', { problem_solving_cost: 'Why there is no price: model not in the price table.', grading_cost: unseen })
+  await assertNothingPriced(page, 't-never-started', { problem_solving_cost: 'The work never happened, so there is no cost.', grading_cost: unseen })
 
   // The regression this scenario exists for. Every amount here is null, so a
   // summariser that reads the run's state off the amounts rather than off the
@@ -722,8 +742,9 @@ async function assertLegacy(page) {
     assert.equal(solve.text, 'Not recorded')
     assert.equal(solve.state, 'absent')
     const grade = await readCell(await windowCell(page, taskId, 'grading_cost'))
-    assert.equal(grade.text, 'Not judged')
-    assert.equal(grade.state, 'never_ran')
+    assert.equal(grade.text, 'Not shown here')
+    assert.equal(grade.state, 'not_shown')
+    await assertNothingPriced(page, taskId, { problem_solving_cost: 'There is no record of the cost. This is not $0; the amount is unknown.', grading_cost: 'This site shows no judged score for this run.' })
   }
 
   for (const field of ['problem_solving_cost', 'grading_cost']) {
