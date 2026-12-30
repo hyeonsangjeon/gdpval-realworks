@@ -7,7 +7,7 @@ import { ownScores, type Row } from './readGrade'
 
 const [ROW, LEFT] = [44, 74]
 
-/** Does a model know how good its work is? A row for every score it gave itself, a dot for every task, at the score of the judge. */
+/** Does a model know how good its work is? A row for every score it gave itself, a dot for every task, at its judged score. */
 export default function OwnScores({ rows, model, colour }: { rows: readonly Row[]; model: string; colour: string }) {
   const groups = useMemo(() => ownScores(rows), [rows])
   const layout = useCallback((width: number): Drawing => {
@@ -43,9 +43,9 @@ export default function OwnScores({ rows, model, colour }: { rows: readonly Row[
   return (
     <ResultCard
       title="Does the model know how good its work is?"
-      lead={`After each task ${model} gave its own work a score from 0 to 10. Each dot is a task at the score of the judge, the line is the average.`}
+      lead={`After each task ${model} gave its own work a score from 0 to 10. Each dot is a task at its judged score, the line is the average.`}
       note={`Where it gave itself ${first.own}, the judge gave ${first.average.toFixed(0)} on average. Where it gave itself ${last.own}, the judge gave ${last.average.toFixed(0)}.`}
-      table={{ head: ['Own score', 'Tasks', 'Average of the judge'], rows: groups.map(({ own, judged, average }) => [`${own} of 10`, judged.length, average.toFixed(1)]) }}
+      table={{ head: ['Own score', 'Tasks', 'Average judged score'], rows: groups.map(({ own, judged, average }) => [`${own} of 10`, judged.length, average.toFixed(1)]) }}
     >
       <Plot layout={layout} alt={`The average of the judge for each score that the model gave itself: ${groups.map(({ own, average }) => `${own} of 10: ${average.toFixed(0)}`).join(', ')}.`} keys="A row for each score the model gave itself. Use the up and down keys." />
     </ResultCard>

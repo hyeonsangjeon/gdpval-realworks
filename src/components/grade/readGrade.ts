@@ -26,10 +26,27 @@ export interface Row {
   own: number | null
 }
 
-/** Why a task has no judged score, for a grading without a record of its own that says more. */
+/** What the page of a grading knows about its run, and which grading replaced it or was its source, as `scripts/aggregate-gradings.mjs` writes it. */
+export interface JudgedRun { run: string; grade: string; different: string; from: string; date: string; dayOfJudging?: true; seconds: number | null; tasks: number; finished: number }
+export interface Gradings { schema: string; runs: JudgedRun[]; links: Record<string, string> }
+export function readGradings(file: Gradings): Gradings {
+  if (file?.schema !== 'gradings-v1' || !file.runs?.length || !file.links) throw new Error('the list of gradings has a form that this page does not know')
+  return file
+}
+
+/** The heading of a grading. The page of a full run is called after its tasks, so its grading is called after the judging. */
+export const headOf = (model: string, tasks: number, full: boolean) => (full ? `How ${model} was judged` : `${model} on ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`)
+
+/** When the run was and how much of it finished. `days` and `time` are the words for them. */
+export function ranAs({ tasks, finished, dayOfJudging }: JudgedRun, days: string, time: string | null) {
+  const all = finished < tasks ? `${finished} of ${tasks} tasks` : tasks === 1 ? 'its one task' : `all ${tasks} tasks`
+  return `The run${dayOfJudging ? `, judged on ${days},` : ` of ${days}`} finished ${all}${time ? ` in ${time}` : ''}.`
+}
+
+/** Why a task has no judged score, for a grading without a record of its own that says more. The words for a program that broke off are those of `lib/whyNotFinished.js`. */
 const WHY: Record<string, string> = {
   no_deliverable: 'No file was left',
-  inference_failed: "The model's program broke off",
+  inference_failed: 'The program stopped with an error',
   format_unmet: 'Our grader found no file of the type that it looked for',
   not_selected: 'Our grader could not choose the file',
   grading_error: 'The grading ended with an error',
@@ -100,6 +117,18 @@ export function chanceGap(rows: readonly Row[], compare: boolean): number | null
   const spread = Math.sqrt(all.reduce((sum, some) => { const middle = mean(some) as number; return sum + some.reduce((more, value) => more + (value - middle) ** 2, 0) }, 0) / free)
   const size = all.length / all.reduce((sum, some) => sum + 1 / some.length, 0)
   return 1.96 * spread * Math.sqrt((compare ? 1 : 2) / size)
+}
+
+/** The smallest and the largest `chanceGap` between two sectors of one of these runs, and between two of the runs within a sector. Only tasks that the judge read for every run count. */
+export function chanceGaps(tasks: readonly KnownTask[], runs: number): { sectors: [number, number]; models: [number, number] } | null {
+  const shared = tasks.filter(({ states }) => states.every((state) => state === 'judged'))
+  const gaps = (pairs: readonly (readonly [number, number | null])[]) => {
+    const found = pairs.map(([one, other]) => chanceGap(shared.map(({ id, sector, job, scores }) => ({ id, job, sector, score: scores[one], state: 'judged', why: null, other: other === null ? null : scores[other], marked: false, own: null })), other !== null)).filter((gap): gap is number => gap !== null)
+    return found.length ? [Math.min(...found), Math.max(...found)] as [number, number] : null
+  }
+  const each = Array.from({ length: runs }, (_, run) => run)
+  const [sectors, models] = [gaps(each.map((run) => [run, null])), gaps(each.flatMap((run) => each.slice(run + 1).map((other) => [run, other] as const)))]
+  return sectors && models && { sectors, models }
 }
 
 /** A score as a whole number. One just under 100 or just over 0 is not rounded to the end that it did not reach. */

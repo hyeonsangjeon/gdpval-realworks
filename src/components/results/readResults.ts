@@ -18,10 +18,13 @@ export interface Side { tasks: number; mean: number; range: [number, number] }
 export interface ResultsFile {
   schema: string
   sectors: string[]
-  reasons: { id: string; name: string }[]
+  /** `zero` where every task of the reason counts as 0. */
+  reasons: { id: string; name: string; zero: boolean }[]
   runs: Run[]
   shared: { tasks: number; averages: number[]; sectors: { sector: number; tasks: number; averages: (number | null)[] }[] }
   pair: Side & { runs: [number, number]; higher: number; lower: number; without: Side; spread: { from: number; to: number; tasks: number }[]; marked: string[]; neverSearched: string[] }
+  /** The models that were judged, but in no run over all tasks yet. */
+  waiting: string[]
   causes: string[]
   tasks: [string, number, string, (number | null)[], string, string][]
 }
@@ -35,6 +38,20 @@ export function readResults(file: ResultsFile): Results {
   if (file?.schema !== 'results-v1') throw new Error('the results have a form that this page does not know')
   if (![file.runs, file.tasks, file.sectors, file.reasons].every((list) => list?.length) || !file.shared || !file.pair) throw new Error('a part of the results is missing')
   return { ...file, tasks: file.tasks.map(([id, sector, job, scores, states, causes]) => ({ id, sector: file.sectors[sector], job, scores, states: [...states].map((state) => STATES[state]), why: [...causes].map((cause) => (cause === '-' ? null : file.causes[parseInt(cause, 36)])) })) }
+}
+
+/** For every page that names a fault of our grader beside the judge. */
+export const OUR_GRADER = 'Our grader is the program that picks the files and hands them to the judge.'
+
+/**
+ * How many tasks of the comparison of two runs count as 0 without the judge: for both runs, and for one of them.
+ * They have a score, so they stand in the average gap, and a chart of judged tasks leaves them out.
+ */
+export function unreadInPair({ tasks, pair }: Pick<Results, 'tasks' | 'pair'>): { both: number; one: number } {
+  const zeros = tasks
+    .filter(({ id, scores }) => pair.runs.every((run) => scores[run] !== null) && !pair.marked.includes(id))
+    .map(({ states }) => pair.runs.filter((run) => states[run] === 'zero').length)
+  return { both: zeros.filter((count) => count === 2).length, one: zeros.filter((count) => count === 1).length }
 }
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']

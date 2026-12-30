@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { BookOpen, ExternalLink, EyeOff, Info, ShieldAlert } from 'lucide-react'
 import AnswerKeyNote from '../components/AnswerKeyNote'
+import NotFound from '../components/NotFound'
 import PageFrame, { tabAddress } from '../components/PageFrame'
 import InfoTooltip from '../components/common/InfoTooltip'
 import HowJudged from '../components/grade/HowJudged'
@@ -12,39 +13,53 @@ import Spread from '../components/grade/Spread'
 import TaskTable from '../components/grade/TaskTable'
 import Weakest from '../components/grade/Weakest'
 import WhyNoScore from '../components/grade/WhyNoScore'
-import { heardBy, rowsOf } from '../components/grade/readGrade'
-import { monthOf, type Results } from '../components/results/readResults'
+import { headOf, heardBy, ranAs, readGradings, rowsOf, type Gradings } from '../components/grade/readGrade'
+import type { Results } from '../components/results/readResults'
+import { Title } from '../components/run/RunHead'
+import { inTime } from '../components/run/readRun'
+import { days } from '../components/runs/readRuns'
 import { NEAR_PERFECT_MIN_PCT, NEAR_ZERO_MAX_PCT } from '../data/scoreBands'
 import { relatedNoteTitle } from '../data/relatedNoteLabels'
 import { JUDGE_IS_SOLVER, tooltipTexts } from '../data/tooltipTexts'
+import { useGenerated } from '../hooks/useGenerated'
 import { useGradeDetail } from '../hooks/useGradeDetail'
-import { useGrades, type GradeIndexRow, type GradeResult } from '../hooks/useGrades'
+import type { GradeResult } from '../hooks/useGrades'
 import { useResults } from '../hooks/useResults'
 import {
   GHCP_ROUTE_PROVENANCE_HEADLINE,
   routeProvenanceNotice,
 } from '../lib/gradeProvenance.js'
 import { modelColour } from '../lib/modelColour'
-import { composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
-import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../lib/officialFilter'
+import { OFFICIAL_GRADE_IDS, composedEntryOfGradeId } from '../lib/officialExperimentScope.js'
+import { hiddenGradeReason } from '../lib/officialFilter'
 import { averageOverAll, countsEveryTask, scoreBasisNote } from '../lib/scoreBasis.js'
 import { scoreRange } from '../lib/scoreRange'
 
 const BOX = 'rounded-md border border-dash-border bg-dash-card'
+const LINK = 'text-dash-accent underline underline-offset-4'
 
-/** One grading: the score first, then where the points went, then every task, then how it was judged. */
+/** The short name of a run, which leads to its listed grading. */
+const RUN = /^exp\d+[a-z]*$/
+
+/**
+ * One grading: the score first, then where the points went, then every task, then how it was judged.
+ * Its own file says all about the score, so the page waits for nothing else before it shows that.
+ */
 export default function GradeDetail() {
-  const { gradeId } = useParams()
-  const { grades, loading, error: gradesError } = useGrades()
-  // The index says whether the grade exists; its own file carries the item
-  // rows (`tasks_v1`) the index leaves out. Asking the index first keeps "not
-  // found" meaning what it meant before: no such grade on this dashboard.
-  const indexed = grades.some((g) => g.id === gradeId)
-  const detail = useGradeDetail(indexed ? gradeId : undefined)
+  const { gradeId = '' } = useParams()
+  const [searchParams] = useSearchParams()
+  const run = RUN.test(gradeId)
+  const detail = useGradeDetail(run ? undefined : gradeId)
+  const { data: gradings, error } = useGenerated('gradings.json', readGradings)
   const { results, error: resultsError } = useResults()
-  const waiting = loading || (indexed && (detail.status === 'idle' || detail.status === 'loading')) || (!results && !resultsError)
 
-  if (detail.status === 'error' || gradesError !== null) {
+  if (detail.status === 'ready') {
+    const { grade } = detail
+    return <PageFrame under="grading" title={`${titleOf(grade)} (${shortName(grade)})`}><Grade key={grade.id} grade={grade} gradings={gradings} coming={!gradings && error === null} results={results} pending={!results && !resultsError} /></PageFrame>
+  }
+  const listed = run && gradings?.runs.find((one) => one.run === gradeId)?.grade
+  if (listed) return <PageFrame under="grading"><Navigate replace to={{ pathname: `/grades/${encodeURIComponent(listed)}`, search: searchParams.toString() }} /></PageFrame>
+  if (detail.status === 'error' || (run && error !== null)) {
     return (
       <PageFrame under="grading">
         <Way />
@@ -54,22 +69,32 @@ export default function GradeDetail() {
       </PageFrame>
     )
   }
-  if (waiting) return <PageFrame under="grading"><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
-  if (detail.status !== 'ready') return <PageFrame under="grading"><Way /><h1 className="mt-8 font-serif text-2xl font-semibold text-dash-heading">Grade result not found</h1></PageFrame>
-  return <PageFrame under="grading"><Grade key={detail.grade.id} grade={detail.grade} grades={grades} results={results} /></PageFrame>
+  // The full address of a grading has up to 300 characters.
+  if (detail.status === 'not_found' || (run && gradings)) return <NotFound under="grading" what={`Grade result not found. This site has no grading with the name ${gradeId.length > 24 ? `${gradeId.slice(0, 24)}…` : `${gradeId}.`}`} />
+  return <PageFrame under="grading"><Way /><p role="status" className="mt-8 h-[60vh] text-dash-text-secondary">Loading the grading</p></PageFrame>
 }
 
 function Way({ here }: { here?: string }) {
-  const [searchParams] = useSearchParams()
+  const debug = useSearchParams()[0].get('debug') === '1'
   return (
     <nav aria-label="Where you are" className="text-sm text-dash-text-secondary">
-      <Link to={tabAddress('grading', searchParams.get('debug') === '1')} className="text-dash-accent underline underline-offset-4">All gradings</Link>
+      <Link to={tabAddress('grading', debug)} className={LINK}>All gradings</Link>
+      <span aria-hidden="true" className="px-2 text-dash-text-muted">·</span>
+      <Link to={tabAddress('runs', debug)} className={LINK}>All runs</Link>
       {here && <><span aria-hidden="true" className="px-2 text-dash-text-muted">/</span>{here}</>}
     </nav>
   )
 }
 
-function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIndexRow[]; results: Results | null }) {
+/** What a grading without a page of its run is called: the start of its name. */
+const shortName = (grade: GradeResult) => grade.run_short_id ?? (grade.grade_status === 'legacy_dummy' ? 'demo' : grade.experiment_id.split('_')[0])
+const titleOf = (grade: GradeResult) => (grade.grade_status === 'legacy_dummy' || !grade.inference_model ? grade.label : headOf(grade.inference_model, grade.summary.total_tasks, OFFICIAL_GRADE_IDS.has(grade.id)))
+
+/**
+ * `coming` as long as the words about the run are on their way, and `pending` as long as the file of the full runs is.
+ * The names of the jobs and the other runs come with that one. Until then the page keeps their places free.
+ */
+function Grade({ grade, gradings, coming, results, pending }: { grade: GradeResult; gradings: Gradings | null; coming: boolean; results: Results | null; pending: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const s = grade.summary
   const runs = results?.runs ?? []
@@ -104,35 +129,31 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
   const listener = grade.judge?.perception?.audio?.model
   const heard = listener ? heardBy(grade.tasks, listener) : 0
   const known = rows.some(({ sector }) => sector)
-  const title = grade.grade_status === 'legacy_dummy' || !grade.inference_model ? grade.label : `${grade.inference_model} on ${place >= 0 ? 'all ' : ''}${s.total_tasks} ${s.total_tasks === 1 ? 'task' : 'tasks'}`
-
-  // Every grading has an address, so it has a name of its own in the history, in the bookmarks and for a screen reader.
-  useEffect(() => {
-    const name = 'GDPVal RealWorks Dashboard'
-    document.title = `${title} (${grade.run_short_id ?? shortName(grade)}) | ${name}`
-    return () => { document.title = name }
-  }, [title, grade])
+  const full = OFFICIAL_GRADE_IDS.has(grade.id)
+  const run = gradings?.runs.find((one) => one.run === shortName(grade))
 
   const aboutJudge = <InfoTooltip content={tooltipTexts.grading.judgeVsInference} />
   return (
     <div className="flex flex-col space-y-5">
       <header className="max-md:order-first">
-        <Way here={grade.run_short_id ?? shortName(grade)} />
-        <h1 className="mt-3 font-serif text-[28px]/[1.15] font-semibold tracking-[-0.3px] text-dash-heading text-balance md:text-[40px]/[1.12]">{title}</h1>
-        <p className="mt-2 text-base text-dash-text-secondary">
-          {place >= 0 && `Answers finished in ${monthOf(runs[place].date)}. `}
+        <Way here={shortName(grade)} />
+        <Title id={shortName(grade)}>{titleOf(grade)}</Title>
+        {(run || coming) && <p data-testid="grade-run-different" className="mt-3 min-h-6 max-w-[880px] text-base text-dash-text">{run?.different}</p>}
+        <p className="mt-2 max-w-[880px] text-base text-dash-text-secondary">
+          {run && <span data-testid="grade-run-ran">{ranAs(run, days(run), run.seconds === null ? null : inTime(run.seconds * 1000))} </span>}
           {grade.judge_model ? <>The judge, <span className="whitespace-nowrap">{grade.judge_model}</span>, marked {grade.tasks.some(({ scores }) => scores.length > 1) ? 'the answers' : 'each answer once'} against a checklist, where 100 is full <span className="whitespace-nowrap">marks. {aboutJudge}</span> </> : 'The judge was not recorded. '}
           {grade.judge_model && grade.judge_model === grade.inference_model && <span data-testid="judge-is-solver">{JUDGE_IS_SOLVER} </span>}
           {heard > 0 && <span data-testid="heard-by">On {heard} {heard === 1 ? 'task' : 'tasks'} <span className="whitespace-nowrap">{listener}</span> listened to the sound for it.</span>}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          {grade.run_short_id && <Link to={`/experiments/${grade.run_short_id}`} data-testid="grade-to-run" className="text-dash-accent underline underline-offset-4">How the run was made: {grade.run_short_id}</Link>}
-          {grade.dataset_url && <a href={grade.dataset_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-dash-accent underline underline-offset-4">The answers on Hugging Face <ExternalLink aria-hidden="true" className="h-3 w-3" /></a>}
-          <Link to="/notes/how-far-to-trust-an-ai-grade" className="text-dash-accent underline underline-offset-4">{relatedNoteTitle('how-far-to-trust-an-ai-grade')}</Link>
+          {grade.run_short_id && <Link to={`/experiments/${grade.run_short_id}`} data-testid="grade-to-run" className={LINK}>How the run was made: {grade.run_short_id}</Link>}
+          {/* The page of a run leads to its answers itself. */}
+          {!grade.run_short_id && grade.dataset_url && <a href={grade.dataset_url} data-testid="grade-answers" target="_blank" rel="noopener noreferrer" className={`${LINK} inline-flex items-center gap-1`}>The answers on Hugging Face <ExternalLink aria-hidden="true" className="h-3 w-3" /></a>}
+          <Link to="/notes/how-far-to-trust-an-ai-grade" className={LINK}>{relatedNoteTitle('how-far-to-trust-an-ai-grade')}</Link>
         </p>
       </header>
 
-      <Notices grade={grade} grades={grades} />
+      <Notices grade={grade} other={gradings?.links[grade.id]} />
       <AnswerKeyNote experimentId={grade.experiment_id} className="" />
 
       <section aria-label="The score" data-testid="grade-score" className={`${BOX} max-md:order-first px-4 pb-4 pt-5 md:px-6`}>
@@ -149,12 +170,13 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
           )}
           <p className="col-span-2 max-w-[520px] self-end text-sm text-dash-text-secondary empty:hidden md:col-span-1">
             {(s.graded_tasks < s.total_tasks || rows.some(({ state }) => state === 'zero')) && (scoreBasisNote(grade) ?? 'No task has a score.')}
-            {others.length > 0 && ' The triangles are the published averages of the other full runs. All got the same 220 tasks, but the averages do not cover the same ones, and some count a task that no judge saw as 0. So this is not a ranking.'}
+            {(others.length > 0 || (full && pending)) && ' The triangles are the published averages of the other full runs. All got the same 220 tasks, but the averages do not cover the same ones, and some count a task that no judge saw as 0. So this is not a ranking.'}
           </p>
         </div>
-        {s.avg_score_pct != null && <div className="mt-5"><ScoreLine own={own} range={range?.isRange ? s.ci_pct : null} all={all} others={others} /></div>}
+        {s.avg_score_pct != null && <div className={`mt-5 ${full && pending ? 'min-h-[112px] sm:min-h-[95px]' : ''}`}><ScoreLine own={own} range={range?.isRange ? s.ci_pct : null} all={all} others={others} /></div>}
       </section>
 
+      {pending && <p role="status" style={{ height: Math.min(1600, 300 + 50 * s.total_tasks) }} className={`${BOX} px-4 py-5 text-sm text-dash-text-secondary md:px-6`}>Loading the tasks</p>}
       {besides.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-dash-text">
           <label htmlFor="beside">Compare with</label>
@@ -166,29 +188,26 @@ function Grade({ grade, grades, results }: { grade: GradeResult; grades: GradeIn
         </p>
       )}
 
-      {(judged > 12 || rows.some(({ state }) => state !== 'judged')) && (
+      {!pending && (judged > 12 || rows.some(({ state }) => state !== 'judged')) && (
         <>
           <h2 className="sr-only">Where the points went</h2>
           <div className="grid gap-5 lg:grid-cols-2 lg:[&>:first-child:nth-last-child(odd)]:col-span-2">
             {judged > 12 && <Spread rows={rows} colour={colour} note={`${top || 'None'} of the judged tasks ${top === 1 ? 'has' : 'have'} ${NEAR_PERFECT_MIN_PCT} or more, and ${low || 'none'} ${low === 1 ? 'has' : 'have'} ${NEAR_ZERO_MAX_PCT} or less.`} />}
             {judged >= 60 && known && <SectorDots rows={rows} model={own.name} colour={colour} beside={other} />}
-            {judged > 12 && <Weakest rows={rows} colour={colour} beside={other} />}
+            {judged > 12 && <Weakest rows={rows} colour={colour} beside={other} run={grade.run_short_id ?? null} />}
             <WhyNoScore rows={rows} />
           </div>
         </>
       )}
-      <OwnScores rows={rows} model={own.name} colour={colour} />
-      <TaskTable rows={rows} colour={colour} beside={other?.model ?? null} experimentId={grade.experiment_id} />
+      {!pending && <OwnScores rows={rows} model={own.name} colour={colour} />}
+      {!pending && <TaskTable rows={rows} colour={colour} beside={other?.model ?? null} experimentId={grade.experiment_id} grading={grade.id} run={grade.run_short_id ?? null} />}
       <HowJudged grade={grade} />
     </div>
   )
 }
 
-/** What a grading without a page of its run is called on the way back: the start of its name. */
-const shortName = (grade: GradeResult) => (grade.grade_status === 'legacy_dummy' ? 'demo' : grade.experiment_id.split('_')[0])
-
-/** What a reader must know before the first number. */
-function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[] }) {
+/** What a reader must know before the first number. `other` is the grading that replaced this one, or the one that it was recomputed from. */
+function Notices({ grade, other }: { grade: GradeResult; other: string | undefined }) {
   const provenanceNotice = routeProvenanceNotice(
     grade.source_azure_ai_provenance_status,
     grade.experiment_id,
@@ -196,8 +215,6 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
   const owner = composedEntryOfGradeId(grade.id)
   // Why the list of gradings leaves this one out. The demo and the parts have their own lines.
   const hiddenReason = hiddenGradeReason(grade)
-  const successor = hiddenReason === 'superseded' ? successorGradeFor(grade, grades) : undefined
-  const derivedSource = hiddenReason === 'derived' ? derivedSourceFor(grade, grades) : undefined
   if (!(grade.grade_status === 'legacy_dummy' || hiddenReason || provenanceNotice || owner)) return null
   return (
     <div className="space-y-2 max-md:order-first">
@@ -216,9 +233,9 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
           <EyeOff className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <span>
             <span className="font-semibold">Not in the list of gradings.</span>{' '}
-            {hiddenReason === 'superseded' && (successor ? (
+            {hiddenReason === 'superseded' && (other ? (
               <>
-                A <Link to={`/grades/${successor.id}`} title={successor.id} className="underline">later grading</Link> of the same run, with the same judge and checklist, replaced this one.
+                A <Link to={`/grades/${encodeURIComponent(other)}`} title={other} className="underline">later grading</Link> of the same run, with the same judge and checklist, replaced this one.
               </>
             ) : (
               <>A later grade replaced this one. It stays here as a record.</>
@@ -232,8 +249,8 @@ function Notices({ grade, grades }: { grade: GradeResult; grades: GradeIndexRow[
             {hiddenReason === 'derived' && (
               <>
                 This grade was recomputed from{' '}
-                {derivedSource ? (
-                  <Link to={`/grades/${derivedSource.id}`} title={derivedSource.id} className="underline">the earlier grading</Link>
+                {other ? (
+                  <Link to={`/grades/${encodeURIComponent(other)}`} title={other} className="underline">the earlier grading</Link>
                 ) : (
                   'an earlier grade'
                 )}{' '}

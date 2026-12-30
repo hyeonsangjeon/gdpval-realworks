@@ -1,22 +1,26 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from './ResultCard'
-import { plural, points, span, way, type Results } from './readResults'
+import { plural, points, span, unreadInPair, way, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
 
+/** Where the first card leads. */
+export const APART = 'apart'
 const [TOP, FLOOR, HEIGHT] = [20, 316, 356]
 
 /** What the record of a comparison says about its gap, by the two runs. A new pair says only what its numbers say. */
 const RECORDS: Record<string, { said: string; href: string }> = {
   'exp042 exp059': {
-    said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web. As far as our records show, neither model could reach it, so web access is very likely not the difference. An earlier test on 42 tasks went the other way. We had set no threshold beforehand, so this decides nothing.',
+    said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web. As far as our records show, neither model could reach it, so web access is very likely not the difference. An earlier test on 42 tasks went the other way. And we had set no threshold beforehand.',
     href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra220_readout_20261224.md',
   },
 }
 
 /** How far the two newest full runs lie apart, task by task. */
-export default function GapBars({ results: { runs, pair } }: { results: Results }) {
+export default function GapBars({ results }: { results: Results }) {
+  const { runs, pair } = results
   const [across, up] = pair.runs.map((index) => runs[index].model)
   const layout = useCallback((width: number): Drawing => {
     const step = width / (pair.spread.length + 0.6)
@@ -52,13 +56,20 @@ export default function GapBars({ results: { runs, pair } }: { results: Results 
   const { without, marked } = pair
   const record = RECORDS[pair.runs.map((index) => runs[index].run).join(' ')]
   const middle = pair.spread.find(({ from }) => from === -5)?.tasks ?? 0
+  const unread = unreadInPair(results)
+  const zeros = [
+    ...(unread.both ? [`${unread.both} of the ${without.tasks} ${unread.both === 1 ? 'counts' : 'count'} as 0 for both, because the judge read neither answer.`] : []),
+    ...(unread.one ? [`${unread.one} of the ${without.tasks} ${unread.one === 1 ? 'counts' : 'count'} as 0 for one of them, because the judge did not read that answer.`] : []),
+  ]
   return (
     <ResultCard
-      title="How far apart are the two newest models?"
-      lead={`On average ${up} is ${way(without.mean)} over ${without.tasks} tasks${marked.length > 0 ? `, without the ${plural(marked.length, 'crossed answer')}` : ''}. On ${middle} of them the two lie within 5 points.`}
+      id={APART}
+      title={`How far apart are ${up} and ${across}?`}
+      lead={<><strong className="font-semibold text-dash-heading">This comparison does not say which model is better.</strong> On average {up} is {way(without.mean)} over {without.tasks} tasks{marked.length > 0 && `, without the ${plural(marked.length, 'crossed answer')}`}. The 95% range is {span(without.range)}. On {middle} of the tasks the two lie within 5 points.</>}
       note={<>
-        The 95% range is {span(without.range)}. It covers only chance in the choice of the tasks.{marked.length > 0 && ` With the crossed answers it is ${way(pair.mean)}.`}
-        {record && <> {record.said} <a className="text-dash-accent underline underline-offset-4" href={record.href} target="_blank" rel="noopener noreferrer">The record</a></>}
+        The range covers only chance in the choice of the tasks.{marked.length > 0 && ` With the crossed answers ${up} is ${way(pair.mean)}.`} {zeros.join(' ')}
+        {record && <> {record.said} <a className="text-dash-accent underline underline-offset-4" href={record.href} target="_blank" rel="noopener noreferrer">The record</a>.</>}
+        {runs.length > 2 && <> To set two other models side by side, open <Link className="text-dash-accent underline underline-offset-4" to={`/grades/${encodeURIComponent(runs[pair.runs[1]].grade)}`}>the grading of one</Link> and choose the other under &quot;Compare with&quot;.</>}
       </>}
       table={{ head: [`${up} minus ${across}`, 'Tasks'], rows: pair.spread.map(({ from, to, tasks }) => [from === -5 ? 'within 5 points' : `${points(from, 0)} to ${points(to, 0)}`, tasks]) }}
     >

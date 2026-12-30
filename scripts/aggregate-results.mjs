@@ -13,11 +13,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 import { OFFICIAL_GRADE_IDS, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
 import { answerKeyNote } from '../src/lib/scoreBasis.js'
+import { REASONS as ENDED, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GENERATED = join(ROOT, 'public', 'generated')
+const { isHiddenGrade } = await loadOfficialFilter()
 
 /** The nine sectors of the benchmark, by the names the page has room for. */
 export const SECTORS = {
@@ -45,28 +48,35 @@ export const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779
  */
 const FILES_FITTED = ['11593a50', '15d37511', '1e5a1d7f', '552b7dd0', '6074bba3', 'a69be28f', 'a95a5829', 'd4525420']
 
+const must = (condition, message) => { if (!condition) throw new Error(`results: ${message}`) }
+
+/** A reason of the errors page by its id. Where a run itself lost a task, this page says it in the words of that one. */
+const ended = (id) => ENDED.find((reason) => reason.id === id)
+const saidOf = new Map(ENDED.flatMap(({ words }) => Object.entries(words)))
+const inTheirWords = (...causes) => Object.fromEntries(causes.map((cause) => { must(saidOf.has(cause), `src/lib/whyNotFinished.js has no words for "${cause}"`); return [cause, saidOf.get(cause)] }))
+
 /**
  * Why a task has no judged score, in the words of the page. `cause` is the word of
  * the record. A cause that is not listed here stops the build: a new one needs a
  * sentence, not a guess.
  */
 export const REASONS = [
-  { id: 'service', name: 'Lost on the service side', causes: { rate_limit: 'too many requests', connection: 'the connection broke', server_503: 'the server was busy', infrastructure: 'a fault of the service', azure_timeout: 'the service was too slow' } },
-  { id: 'filter', name: 'Stopped by the content filter', causes: { content_filter: 'by Azure' } },
-  { id: 'limit', name: 'Hit a limit of time or length', causes: { turn_timeout: 'more than our 30 minutes', output_limit: "a reply reached the model's own limit of length" } },
+  { id: 'service', name: 'Lost on the service side', causes: inTheirWords('rate_limit', 'connection', 'server_503', 'infrastructure', 'azure_timeout') },
+  { id: 'filter', name: ended('filter').name, causes: inTheirWords('content_filter') },
+  { id: 'limit', name: ended('limit').name, causes: inTheirWords('turn_timeout', 'output_limit') },
   { id: 'grader', name: 'Our grader gave up', causes: { grader_refusal: 'it could not choose the file', not_selected: 'it could not choose the file', grader_other: 'every line of the checklist was left out' } },
-  { id: 'model', name: 'The model left no usable file', causes: { model_other: 'no file', no_deliverable: 'no file', invalid_content: 'invalid content' } },
-  { id: 'run', name: "The model's program broke off", causes: { inference_failed: 'it stopped with an error' } },
+  { id: 'other', name: ended('other').name, causes: inTheirWords('model_other', 'no_deliverable', 'invalid_content') },
+  { id: 'program', name: ended('program').name, causes: { inference_failed: 'an error of its own' } },
+  { id: 'unreadable', name: ended('unreadable').name, causes: inTheirWords('SyntaxError', 'IndentationError') },
   { id: 'type', name: 'Our grader looked for the wrong file type', causes: { files_fitted: 'the files fitted the task' } },
   { id: 'format', name: 'The file type asked for is missing', causes: { format_unmet: 'other files were handed in' } },
 ]
 const REASON_OF = new Map(REASONS.flatMap(({ id, causes }) => Object.keys(causes).map((cause) => [cause, id])))
 /** Every cause with its reason, in one list, so that a row of the file can name one with a single character. */
-const CAUSES = REASONS.flatMap(({ id, name, causes }) => Object.entries(causes).map(([cause, words]) => ({ cause, said: ['filter', 'run', 'format'].includes(id) || words === 'no file' ? name : `${name}: ${words}` })))
+const CAUSES = REASONS.flatMap(({ id, name, causes }) => Object.entries(causes).map(([cause, words]) => ({ cause, said: ['filter', 'program', 'unreadable', 'format'].includes(id) ? name : `${name}: ${words}` })))
 
 const round = (value, digits = 2) => Number(value.toFixed(digits))
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
-const must = (condition, message) => { if (!condition) throw new Error(`results: ${message}`) }
 
 /** The exact score of a row in percent, or null. `avg_score` is snapped near 0 and 100, and `pct_exact` stands beside it there. */
 export const scoreOf = (task) => (task.avg_score === null || task.avg_score === undefined || task.error ? null : task.pct_exact ?? task.avg_score * 100)
@@ -83,6 +93,14 @@ export function causeInOutcomes({ reason, message }) {
   if (text.includes('max_output_tokens')) return 'output_limit'
   if (text.includes('invalid content')) return 'invalid_content'
   return `unknown:${reason}`
+}
+
+/** The cause of a task whose own program ended with an error: Python could not read it, or it broke off while it ran. */
+export function causeOfProgram(task) {
+  const word = wordOf(task)
+  const { id } = ENDED[placeOf(word).reason]
+  must(['program', 'unreadable'].includes(id), `${task.task_id?.slice(0, 8)}: "${word}" is not an error of the program`)
+  return id === 'program' ? 'inference_failed' : word
 }
 
 /** A small random generator with a fixed start, so that every build gives the same range. */
@@ -141,7 +159,7 @@ export function gap(tasks, one, other, marked) {
 }
 
 /** The file of the page, from the grades of the full runs, the report rows that name sector and job, and the recorded causes. */
-export function buildResults({ grades, jobs, dates, causes, solving }) {
+export function buildResults({ grades, jobs, dates, causes, programs = {}, solving, judged = [] }) {
   const runs = [...grades].sort((a, b) => dates[a.run_short_id].localeCompare(dates[b.run_short_id]))
   must(runs.length >= 2, 'fewer than two full runs')
   must(new Set(runs.map((grade) => grade.judge_model)).size === 1, 'the full runs have different judges, and the page names one')
@@ -164,7 +182,7 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
       causes: rows.map((run, index) => {
         const row = run.get(id)
         if (stateOf(row) === 'judged') return null
-        const cause = row.outcome === 'format_unmet' && FILES_FITTED.includes(id.slice(0, 8)) ? 'files_fitted' : ['format_unmet', 'inference_failed', 'not_selected'].includes(row.outcome) ? row.outcome : causes[runs[index].run_short_id]?.get(id) ?? row.outcome
+        const cause = row.outcome === 'format_unmet' && FILES_FITTED.includes(id.slice(0, 8)) ? 'files_fitted' : ['format_unmet', 'not_selected'].includes(row.outcome) ? row.outcome : programs[runs[index].run_short_id]?.get(id) ?? causes[runs[index].run_short_id]?.get(id) ?? row.outcome
         must(REASON_OF.has(cause), `${runs[index].run_short_id}, ${id.slice(0, 8)}: no words for the cause "${cause}"`)
         return cause
       }),
@@ -176,8 +194,8 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
   const out = runs.map((grade, index) => {
     const scores = tasks.map((task) => task.scores[index]).filter((score) => score !== null)
     const states = tasks.map((task) => task.states[index])
-    const average = round(mean(scores))
-    must(average === grade.summary.avg_score_pct, `${grade.run_short_id}: the rows give ${average}, the grade says ${grade.summary.avg_score_pct}`)
+    const average = mean(scores)
+    must(round(average) === grade.summary.avg_score_pct, `${grade.run_short_id}: the rows give ${round(average)}, the grade says ${grade.summary.avg_score_pct}`)
     const count = (state) => states.filter((one) => one === state).length
     const reasons = REASONS.map(({ id, causes: words }) => {
       const found = tasks.map((task) => task.causes[index]).filter((cause) => cause && REASON_OF.get(cause) === id)
@@ -189,10 +207,11 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
       model: grade.inference_model,
       judge: grade.judge_model,
       date: dates[grade.run_short_id],
-      average,
+      // Four decimals here and in `all`: the pages print one, and 83.6464 by way of 83.65 would be 83.7.
+      average: round(average, 4),
       counted: scores.length,
       range: grade.summary.ci_pct,
-      all: round(scores.reduce((sum, score) => sum + score, 0) / tasks.length),
+      all: round(scores.reduce((sum, score) => sum + score, 0) / tasks.length, 4),
       judged: count('judged'),
       zero: count('zero'),
       none: count('none'),
@@ -211,7 +230,11 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
   return {
     schema: 'results-v1',
     sectors,
-    reasons: REASONS.map(({ id, name }) => ({ id, name })),
+    // `zero` where every task of a reason counts as 0. The others are left out of the published average.
+    reasons: REASONS.map(({ id, name }) => {
+      const states = tasks.flatMap((task) => task.causes.flatMap((cause, index) => (cause && REASON_OF.get(cause) === id ? [task.states[index]] : [])))
+      return { id, name, zero: states.length > 0 && states.every((state) => state === 'zero') }
+    }),
     runs: out,
     shared: {
       tasks: shared.length,
@@ -219,6 +242,8 @@ export function buildResults({ grades, jobs, dates, causes, solving }) {
       sectors: sectors.map((_, sector) => { const some = shared.filter((task) => task.sector === sector); return { sector, tasks: some.length, averages: averages(some) } }),
     },
     pair: { runs: [one, other], ...gap(tasks, one, other, new Set([...marked[one], ...marked[other]])), marked: [...marked[one], ...marked[other]], neverSearched: [NEVER_SEARCHED] },
+    // The models that were judged, but in no run over all tasks yet.
+    waiting: [...new Set(judged)].filter((model) => model && !runs.some((grade) => grade.inference_model === model)).sort(),
     causes: CAUSES.map(({ said }) => said),
     // One line for each task: id, sector, job, then for each run a score, a state, and the place of the cause in the list above.
     tasks: tasks.map((task) => [task.id, task.sector, task.job, task.scores.map((score) => (score === null ? null : round(score))), task.states.map((state) => state[0]).join(''), task.causes.map((cause) => (cause ? CAUSES.findIndex((one) => one.cause === cause).toString(36) : '-')).join('')]),
@@ -260,6 +285,8 @@ export async function readSources(root = ROOT) {
     exp003: new Map(report('exp003').error_tasks.map(({ task_id }) => [task_id, 'inference_failed'])),
     exp035: new Map(outcomes.map((row) => [row.task_id, causeInOutcomes(row)])),
   }
+  // Which of these programs Python could not even read. The errors page works that out itself.
+  const programs = { exp003: new Map(report('exp003').error_tasks.map((task) => [task.task_id, causeOfProgram(task)])) }
   // A composed run has a record of its own that names the cause of every task without a score.
   for (const { run_short_id: run, composite } of grades) {
     if (!composite) continue
@@ -267,7 +294,7 @@ export async function readSources(root = ROOT) {
     const { tasks } = await json(join(root, composite.readout.replace(/\.md$/, ''), 'with_retry.json'))
     causes[run] = new Map(tasks.map((task) => [task.task_id, task.cause]))
   }
-  return { grades, jobs, dates, causes, solving }
+  return { grades, jobs, dates, causes, programs, solving, judged: index.filter((grade) => !isHiddenGrade(grade)).map((grade) => grade.inference_model) }
 }
 
 async function main() {
@@ -276,7 +303,7 @@ async function main() {
   await mkdir(dirname(path), { recursive: true })
   const text = `${JSON.stringify(results)}\n`
   await writeFile(path, text)
-  console.log(`✅ results.json: ${results.runs.map(({ run, average, counted }) => `${run} ${average} over ${counted}`).join(', ')} (${Math.round(text.length / 1024)} KB)`)
+  console.log(`✅ results.json: ${results.runs.map(({ run, average, counted }) => `${run} ${average.toFixed(2)} over ${counted}`).join(', ')} (${Math.round(text.length / 1024)} KB)`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

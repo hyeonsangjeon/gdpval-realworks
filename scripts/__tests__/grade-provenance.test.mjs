@@ -79,6 +79,8 @@ test('proven, local, and absent provenance render nothing', () => {
 test('badge copy is non-empty and names the gap it warns about', () => {
   assert.match(UNVERIFIED_PROVENANCE_LABEL, /\S/);
   assert.match(UNVERIFIED_PROVENANCE_DESCRIPTION, /provenance/i);
+  // Two gradings of exp003 say it, and in the older one five tasks have no score.
+  assert.doesNotMatch(UNVERIFIED_PROVENANCE_DESCRIPTION, /every task|complete/i);
 });
 
 test('a published legacy-provenance grade reaches the badge through the aggregator', () => {

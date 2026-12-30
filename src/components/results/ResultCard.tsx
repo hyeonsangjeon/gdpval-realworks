@@ -4,18 +4,23 @@ import { plural } from './readResults'
 /** `words` names the columns that hold words. They stand to the left, and all others after the first are numbers. `whole` keeps the short name of a row on one line. */
 export interface Table { head: readonly string[]; rows: readonly (readonly (string | number)[])[]; words?: readonly number[]; whole?: boolean }
 
-/** One chart with its question above it, what to keep in mind below it, and its numbers one click away. A card that already spells out all of its numbers has no table. The tables of two cards beside each other stand on one line; `close` keeps a table right below its drawing, for two cards of very different height. */
-export default function ResultCard({ title, lead, note, table, close = false, children }: { title: string; lead: ReactNode; note?: ReactNode; table?: Table; close?: boolean; children: ReactNode }) {
+/** One chart with its question above it, what to keep in mind below it, and its numbers one click away. A card that already spells out all of its numbers has no table. The tables of two cards beside each other stand on one line; `close` keeps a table right below its drawing, for two cards of very different height. A link can lead to the `id` of a card. */
+export default function ResultCard({ id: place, title, lead, note, table, close = false, children }: { id?: string; title: string; lead: ReactNode; note?: ReactNode; table?: Table; close?: boolean; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} data-card className="flex min-w-0 flex-col rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
-      <h3 id={id} className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading text-balance">{title}</h3>
+    <section id={place} aria-labelledby={id} data-card className="scroll-mt-20 flex min-w-0 flex-col rounded-md border border-dash-border bg-dash-card px-4 pb-3 pt-4 md:px-6 md:pt-5">
+      <h3 id={id} className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading text-balance"><Unbroken>{title}</Unbroken></h3>
       <p className="mt-1 text-sm text-dash-text-secondary">{lead}</p>
       <div className="mt-4 min-w-0">{children}</div>
       {note && <p className="mt-3 text-sm text-dash-text-muted">{note}</p>}
       {table && <div className={close ? '' : 'mt-auto'}><Numbers table={table} of={title} /></div>}
     </section>
   )
+}
+
+/** A text whose names with a hyphen, such as gpt-6-astra, stay on one line. */
+export function Unbroken({ children }: { children: string }) {
+  return <>{children.split(/(\S+-\S+)/).map((part, index) => (index % 2 ? <span key={index} className="whitespace-nowrap">{part}</span> : part))}</>
 }
 
 /** The same numbers as the drawing, for a reader who wants to look one up or cannot see the drawing. */

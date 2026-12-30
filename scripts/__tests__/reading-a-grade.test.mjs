@@ -11,6 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { SECTORS as NAMES } from '../aggregate-results.mjs';
 import { countsEveryTask, scoreBasisNote } from '../../src/lib/scoreBasis.js';
+import { REASONS } from '../../src/lib/whyNotFinished.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (path) => readFile(join(ROOT, path), 'utf8');
@@ -19,7 +20,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { arrange, bandOf, chanceGap, exactScore, gapOf, heardBy, lost, lowest, median, ownScores, rowsOf, sectorsOf, settle, steps, whole, whyNoScore } = await load('src/components/grade/readGrade.ts');
+const { arrange, bandOf, chanceGap, exactScore, gapOf, headOf, heardBy, lost, lowest, median, ownScores, ranAs, rowsOf, sectorsOf, settle, steps, whole, whyNoScore } = await load('src/components/grade/readGrade.ts');
 const { overJudged, routesOverJudged } = await load('src/components/wow/overJudged.ts');
 const { readResults } = await load('src/components/results/readResults.ts');
 const { modelColour } = await load('src/lib/modelColour.ts');
@@ -76,6 +77,18 @@ test('the steps, the middle and the reasons count every task once', () => {
   assert.deepEqual(lowest(rows, 2).map(({ id }) => id), ['a', 'b']);
   assert.deepEqual(rows.map(bandOf), ['low', 'low', 'low', 'high', 'high', 'none', 'none', 'none', 'none', 'middle', 'none']);
   assert.deepEqual(ownScores([row('a', 40, { own: 9 }), row('b', 80, { own: 9 }), row('c', 20, { own: 3 }), row('d', null, { own: 5 })]), [{ own: 9, judged: [40, 80], average: 60 }, { own: 3, judged: [20], average: 20 }]);
+});
+
+test('a program that broke off is called the same here as on the errors page', () => {
+  assert.equal(whyNoScore('inference_failed'), REASONS.find(({ id }) => id === 'program').name);
+});
+
+test('the head of a grading says which run it was, and how much of it finished', () => {
+  assert.deepEqual([headOf('gpt-6-astra', 220, true), headOf('gpt-5.6-sol', 5, false), headOf('gpt-5.6-sol', 1, false)], ['How gpt-6-astra was judged', 'gpt-5.6-sol on 5 tasks', 'gpt-5.6-sol on 1 task']);
+  const run = { tasks: 5, finished: 4 };
+  assert.equal(ranAs(run, '14 Dec 2026', '1 h 3 min'), 'The run of 14 Dec 2026 finished 4 of 5 tasks in 1 h 3 min.');
+  assert.equal(ranAs({ ...run, finished: 5 }, '14 Dec 2026', null), 'The run of 14 Dec 2026 finished all 5 tasks.');
+  assert.equal(ranAs({ tasks: 1, finished: 1, dayOfJudging: true }, '3 Dec 2026', null), 'The run, judged on 3 Dec 2026, finished its one task.');
 });
 
 test('a whole number never says 0 or 100 for a score that is not', () => {
