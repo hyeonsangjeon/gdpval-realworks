@@ -45,7 +45,6 @@ import type { GradeResult } from '../hooks/useGrades'
 import type { ExperimentEntry } from '../types/report'
 import {
   COMPOSED_PART_GRADE_IDS,
-  gradesForAggregate,
   isComposedPartGradeId,
   isHiddenDiagnosticExperimentId,
   isHiddenOfficialExperiment,
@@ -60,7 +59,6 @@ import {
 
 export {
   COMPOSED_PART_GRADE_IDS,
-  gradesForAggregate,
   OFFICIAL_GRADE_IDS,
   OFFICIAL_TASK_COUNT,
   SUPERSEDED_GRADE_IDS,
@@ -88,10 +86,10 @@ export function isDemoGrade(
  * hand-picked status, NOT a pattern — when a new official run is promoted, add
  * its id to `OFFICIAL_GRADE_IDS` in `officialExperimentScope.js`, where it sits
  * next to the retirement list and is covered by the node test suite.
- * These are pinned visible (badged) and never hidden by any rule.
+ * These are never hidden by any rule.
  */
 
-/** Curated official baseline (gets the OFFICIAL badge; never hidden). */
+/** Curated official baseline, never hidden. */
 export function isOfficialGrade(g: Pick<GradeResult, 'id'>): boolean {
   return isOfficialGradeId(g.id)
 }
@@ -225,7 +223,7 @@ export function derivedSourceFor<T extends GradeResult>(
  * Index order is file order, and one experiment can have many grades: exp003
  * has twelve, eleven of them hidden calibrations and retired runs. Taking the
  * first match put a hidden `gpt-5.4` calibration grade behind the exp003 page
- * while the Grading Analysis tab showed the `gpt-5.6-sol` result. Matching is on
+ * while the page "Grading" showed the `gpt-5.6-sol` result. Matching is on
  * the exact experiment_id, never a prefix.
  */
 export function experimentGradeFor<T extends GradeResult>(

@@ -143,7 +143,7 @@ test('the reader looks up the keys _wow_item_counts actually publishes', async (
 
   // And the three the cards pass to `readWowRate`, named where they are used.
   const users = ['components/wow/StructureVsReasoning.tsx', 'components/wow/HealthStrip.tsx',
-    'components/wow/RubricCoverageCard.tsx', 'components/dashboard/GradingAnalysisView.tsx'];
+    'components/wow/RubricCoverageCard.tsx'];
   for (const rel of users) {
     const text = await renderedText(join(SRC_DIR, ...rel.split('/')));
     assert.ok(
@@ -313,7 +313,7 @@ test('the absence is stated as a finding, not as a glitch', async () => {
 test('every src/ surface that reads one of these rates goes through readWowRate', async () => {
   // The guard that fails on the code this replaced: `HealthStrip`,
   // `StructureVsReasoning`, `SectorHeatmap`, `RubricCoverageCard` and
-  // `GradingAnalysisView` all formatted these rates straight into the page.
+  // `GradingAnalysisView` (since deleted) all formatted these rates straight into the page.
   // Comments are stripped first, so a file may still explain the hazard.
   const offenders = [];
   for (const file of await sourceFiles()) {

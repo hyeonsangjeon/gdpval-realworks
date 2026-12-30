@@ -1,10 +1,3 @@
-import {
-  NEAR_PERFECT_DEF,
-  NEAR_ZERO_DEF,
-  PARTIAL_DEF,
-  SCORE_BANDS_HINT,
-} from './scoreBands'
-
 export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 
 /** Said wherever the judge and the model that did the tasks have one name. */
@@ -12,13 +5,6 @@ export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 
 export const tooltipTexts = {
   grading: {
-    perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
-    partial: `${PARTIAL_DEF}`,
-    zero: `${NEAR_ZERO_DEF} Rubric-based, automated.`,
-    graderDisagreement:
-      'Cases where multiple judges scored the same task differently. Visible only in multi-judge mode (Phase B). High rates may indicate ambiguous rubric criteria.',
-    ci:
-      'These tasks are only a sample. With other tasks of this kind the average would probably (95%) stay within this many points. It is 1.96 × the standard deviation of the task scores ÷ the square root of their number. Mistakes of the judge are not in it. Below 20 tasks no ± is shown.',
     judgeVsInference:
       'The AI model that marked the files. It goes through the checklist of a task line by line and gives the points of each line that is met. The score of the task is the share of the points that the files got.',
   },
@@ -62,11 +48,6 @@ export const tooltipTexts = {
   },
 } as const
 
-export const sectionHintTexts = {
-  grading:
-    `An AI judge marks the files of a run against the checklist of each task. ${SCORE_BANDS_HINT}`,
-} as const
-
 export const aboutContent = {
   title: 'How to read this dashboard',
   sections: [
@@ -80,7 +61,7 @@ export const aboutContent = {
         'Results: the runs over all tasks that an AI judge has scored, side by side.',
         'Runs: every run in one list, the full ones and the small tests, with what was different about each. Above the list: how many tasks they finished and how they were scored, by date.',
         'Errors: why tasks did not finish.',
-        'Grading: the judged scores, also of small runs.',
+        'Grading: how the answers are judged, how far a score can be trusted, and every grading in one list.',
         'Notes: what we learned, written to be read.',
       ],
     },
@@ -93,5 +74,5 @@ export const aboutContent = {
       ],
     },
   ],
-  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. On the Results page, on the page of a grading and in the Notes the keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
+  footer: 'An (i) beside a word explains it. Point at a mark in a chart to read its number. The keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark.',
 } as const

@@ -34,12 +34,10 @@ changed ``>= 99.0`` to ``>= 100.0`` and left the wording alone.
 
 **Backend only, and deliberately.** The dashboard renames these to
 ``perfect_score``/``zero_score`` in ``scripts/aggregate-grades.mjs`` and
-captions them in ``GradingAnalysisView.tsx``, ``GradesSummary.tsx`` and
-``GradeDetail.tsx``; ``src/data/tooltipTexts.ts`` states the defect outright,
-in prose, as "Tasks scored 100% ... fully met all rubric criteria". All of that
-is still wrong and is owned elsewhere. A green run of this file means the
-grade file, its schema and the report prose are honest -- not the screen. Do
-not read the name of the test below as wider than it is.
+puts them into words in ``src/pages/GradeDetail.tsx``; those words are held by
+``scripts/__tests__/near-perfect-labels.test.mjs``. A green run of this file
+means the grade file, its schema and the report prose are honest -- not the
+screen. Do not read the name of the test below as wider than it is.
 """
 
 from __future__ import annotations

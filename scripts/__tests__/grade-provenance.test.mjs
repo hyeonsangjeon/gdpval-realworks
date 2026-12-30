@@ -106,22 +106,18 @@ test('a sidecar-backed grade reaches the dashboard unbadged', () => {
   );
 });
 
-test('every grade render site reads the shared predicate, not a bare literal', async () => {
-  // Two components surface `legacy_dummy` today (a third, GradesSummary.tsx,
-  // was deleted as unused on 2026-12-15); each must surface this too, and none
-  // may re-spell the status string, or a future rename to the enum would
-  // silently stop badging one of them.
-  const sites = [
-    'src/pages/GradeDetail.tsx',
-    'src/components/dashboard/GradingAnalysisView.tsx',
-  ];
+test('every place that says it reads the shared predicate, not a bare literal', async () => {
+  // The page of a grading says it, and so does the list of all gradings, whose
+  // marks the build works out. Neither may re-spell the status string, or a
+  // future rename to the enum would silently stop marking one of them.
+  const sites = ['src/pages/GradeDetail.tsx', 'scripts/aggregate-judging.mjs'];
 
   for (const site of sites) {
     const source = await readFile(new URL(`../../${site}`, import.meta.url), 'utf8');
     assert.match(
       source,
-      /source_azure_ai_provenance_status/,
-      `${site} does not read the provenance status`,
+      /routeProvenanceNotice\(\s*grade\.source_azure_ai_provenance_status,\s*grade\.experiment_id,?\s*\)/,
+      `${site} does not resolve the notice from the status and the experiment id`,
     );
     assert.doesNotMatch(
       source,
@@ -253,36 +249,11 @@ test('a published GHCP grade reaches the GHCP notice through the aggregator', ()
   );
 });
 
-test('every grade render site passes the experiment id to the notice', async () => {
-  // The badge picks the GHCP copy from the experiment id; a site that forgets
-  // to pass it would show the Azure AI copy on a GitHub Copilot row.
-  const badgeSites = [
-    'src/components/dashboard/GradingAnalysisView.tsx',
-  ];
-  for (const site of badgeSites) {
-    const source = await readFile(new URL(`../../${site}`, import.meta.url), 'utf8');
-    assert.match(
-      source,
-      /<ProvenanceBadge[^>]*experimentId=\{grade\.experiment_id\}/s,
-      `${site} does not pass experimentId to ProvenanceBadge`,
-    );
-  }
-
+test('the page of a grading heads a GitHub Copilot run with its own words', async () => {
   const detail = await readFile(
     new URL('../../src/pages/GradeDetail.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(
-    detail,
-    /routeProvenanceNotice\(\s*grade\.source_azure_ai_provenance_status,\s*grade\.experiment_id,?\s*\)/,
-    'GradeDetail.tsx does not resolve the notice from the experiment id',
-  );
   assert.match(detail, /\{GHCP_ROUTE_PROVENANCE_HEADLINE\}/);
   assert.doesNotMatch(detail, /\{provenanceNotice\.label\}\./);
-
-  const badge = await readFile(
-    new URL('../../src/components/ProvenanceBadge.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(badge, /routeProvenanceNotice\(status, experimentId\)/);
 });

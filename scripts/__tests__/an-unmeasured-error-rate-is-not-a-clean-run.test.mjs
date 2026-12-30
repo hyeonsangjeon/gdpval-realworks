@@ -1,7 +1,7 @@
 // An error rate nobody measured is not an error rate of zero.
 //
 // `summary.wow.judge_error_rate` was the last of the five `wow` rates with no
-// reader, and the only one a surface *coloured*. `GradingAnalysisView` asked:
+// reader, and the only one a surface *coloured*. `GradingAnalysisView`, since deleted, asked:
 //
 //     className={(wow.judge_error_rate ?? 0) > 0.05 ? red : emerald}
 //

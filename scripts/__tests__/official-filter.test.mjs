@@ -8,7 +8,6 @@ import {
   COMPOSED_PART_GRADE_IDS,
   composedEntryOfGradeId,
   filterDashboardExperiments,
-  gradesForAggregate,
   HIDDEN_DIAGNOSTIC_EXPERIMENT_IDS,
   isHiddenDiagnosticExperimentId,
   isComposedPartGradeId,
@@ -316,18 +315,6 @@ test('no id is both a composed part and official or superseded', () => {
     assert.equal(OFFICIAL_GRADE_IDS.has(id), false, `${id} is also official`)
     assert.equal(SUPERSEDED_GRADE_IDS.has(id), false, `${id} is also superseded`)
   }
-})
-
-test('a part is counted once when its composed card is on screen', () => {
-  const parts = SOL_STAGE_PARTS.map((id) => ({ id }))
-  const other = { id: EXP036_REGRADE }
-  const composite = { id: SOL_COMPOSED }
-  assert.deepEqual(
-    gradesForAggregate([...parts, other, composite]).map((g) => g.id),
-    [EXP036_REGRADE, SOL_COMPOSED],
-  )
-  // Without the composed card nothing holds their rows, so all four stay.
-  assert.deepEqual(gradesForAggregate([...parts, other]).map((g) => g.id), [...SOL_STAGE_PARTS, EXP036_REGRADE])
 })
 
 test('isHiddenGrade applies the composed-part list', () => {

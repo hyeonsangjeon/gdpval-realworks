@@ -202,8 +202,8 @@ export interface ErrorRateReading {
  * Read `summary.wow.judge_error_rate` the way its four siblings are read.
  *
  * It was the last of the five `wow` rates with no reader, and the only one a
- * surface *coloured*: `GradingAnalysisView` asked `(rate ?? 0) > 0.05`, so a run
- * that published no rate scored `0`, failed the comparison, and was painted the
+ * surface *coloured*: `GradingAnalysisView`, since deleted, asked `(rate ?? 0) > 0.05`,
+ * so a run that published no rate scored `0`, failed the comparison, and was painted the
  * emerald this dashboard uses for a healthy run — beside two neighbours that
  * correctly printed `—`. The aggregator does emit that state: schema 1.0–1.2 is
  * checked by `validateHistoricalHeadline`, which reads six `openai_compat` keys
