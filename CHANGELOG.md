@@ -15,27 +15,38 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 - 2026-12-30: the page "Grading" is new. It says how the answers are judged and how far a score can be trusted, and it
   lists every grading. This is the fifth and last step of the new dashboard. **No published score changes.**
-  - It starts with the way of one task from its files to its score, in four steps, each with a number counted over all
-    gradings of the list. Then come one real checklist whose lines make a score of 80, and the length of all 220
-    checklists.
-  - "How far can you trust a score?" draws the same 191 answers of gpt-5.2-chat in all six gradings that they had. On
-    the same lines of the checklists their average went from 48.9 to 64.0, and the largest step came when the same
-    judge could open the files itself and got new instructions. Beside it: how many lines get another mark when the
-    same answers are judged twice (4.5 of 100 when nothing has changed), and what the published answers of experts
-    score. Most of these facts were only in a Note before.
+  - It starts with the way of one task from its files to its score, in four steps, each with a number. Then come one
+    real checklist whose lines make a score of 80, and the length of all 220 checklists.
+  - "How far can you trust a score?" begins with the answer. When the same judge marked the same answers again, 77 of
+    100 scores moved by 2 points or less, and none by more than 7.2. With another judge, or after a larger change in
+    our program, an average moved by up to 10 points and a single score by up to 78. Two charts show it. One draws the
+    same 191 answers of gpt-5.2-chat in all six gradings that they had, and follows an answer through the rows. On the
+    same lines of the checklists their average went from 48.9 to 64.0. The largest step came with the same judge, when
+    three things changed at once: our program picked the files of the answer, the judge opened them itself, and it had
+    new instructions. The other chart shows for nine pairs of gradings how many scores stayed near and how many went
+    far. Beside them stand the scores of the published answers of experts, and what these scores cannot tell. Most of
+    these facts were only in a Note before.
+  - 23 tasks of exp003 count as 0 there because the judge read no answer to them. For 8 of them the files fitted the
+    task: the judge had read them in May, and since June our program has put them aside by mistake. The page says so,
+    as Results does.
   - The list has a row for each grading, the newest first, with its judge, its days, the tasks with a score and the
     average over them. It says where the judge marked the work of its own model, which answers hold content of the
-    answer key, which gradings have many lines without a mark and which averages must not be read alone. It can be
-    searched and narrowed down to a model, and the address keeps both (`?tab=grading&model=…&q=…`). It cannot be
-    sorted by the average: the gradings cover different tasks. `?debug=1` still shows the gradings that the public
-    list leaves out, now each with its reason.
+    answer key, which gradings have many lines without a mark, which have the same few tasks and which averages must
+    not be read alone. It can be searched and narrowed down to a model, and the address keeps both
+    (`?tab=grading&model=…&q=…`). It cannot be sorted by the average: most gradings cover different tasks. `?debug=1`
+    still shows the gradings that the public list leaves out, now each with its reason. The page of a grading leads
+    back to this list.
   - Gone are the cards with bars for near-perfect, partial and near-zero answers, the comparison of all cards in one
     chart, the shares marked "judge" and "precheck", and the red boxes with the codes of tasks. The shares and the tasks
     without a score stand on the page of each grading.
-  - The page has a small file of its own, `judging.json` (46 kB), made by `scripts/aggregate-judging.mjs`. It no longer
+  - The page has a small file of its own, `judging.json` (47 kB), made by `scripts/aggregate-judging.mjs`. It no longer
     loads the index of all gradings (5.1 MB). The build stops where two of our own files contradict each other: an
     average that its tasks do not give, a grading that is listed twice, or a checklist that changed without a new
     version. What is only new, such as another judge, is named on the console, and the page says it or says less.
+  - The list and the page of a grading now follow the same rule for the tasks that count as 0 without the judge
+    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. Before, four old gradings said one
+    thing in the list and another on their page. `runs.json` has the averages with four digits, so that no page rounds
+    a rounded number.
   - New tests in `scripts/__tests__/`: `gradings-data` counts the numbers of the page again from the grade files, and
     `gradings-page` compares every dot, box, bar and row with the file, at five widths and in both themes.
 - 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the

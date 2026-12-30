@@ -14,8 +14,10 @@ reaches the dashboard.
   `scripts/backfill_summary_wow.py` refuses to rewrite a sealed file.
 - A replaced grade is hidden, not removed. Add its id to `SUPERSEDED_GRADE_IDS` in
   `src/lib/officialExperimentScope.js`. The JSON stays as it is.
-- Hidden grades can still be seen. Add `?debug=1` to the Grading Analysis tab, or open
+- Hidden grades can still be seen. Add `?debug=1` to the Grading tab, or open
   `/grades/<grade id>`. The grade page says which rule hides it.
+- The Grading tab compares six gradings of exp003 by name (`AGAIN` in `scripts/aggregate-judging.mjs`), five of them
+  retired. It also reads the days of some gradings under `_diagnostic/`. The build of the site stops if one is missing.
 - Some tests skip, rather than fail, when their evidence is missing. Check E of
   `scripts/check-grading-analysis.mjs` (`PINNED_EVIDENCE`) warns about those files.
 
@@ -25,7 +27,7 @@ The grade id is the file name without `.json`.
 
 | File | Written by | Read by |
 | --- | --- | --- |
-| `<grade id>.json` | `batch-runner/step8_grade.py`, or `batch-runner/step9_merge_shards.py` for a sharded run. `.github/workflows/grade-run.yml` commits it. | `scripts/aggregate-grades.mjs` (dashboard), and the tests that count files here. |
+| `<grade id>.json` | `batch-runner/step8_grade.py`, or `batch-runner/step9_merge_shards.py` for a sharded run. `.github/workflows/grade-run.yml` commits it. | `scripts/aggregate-grades.mjs` (dashboard), `scripts/aggregate-judging.mjs` (the Grading tab), and the tests that count files here. |
 | `<grade id>.analysis.md` | `scripts/analyze_grade_run.py --auto-out`, run and committed by `grade-run.yml` (step "Commit analysis"). | People. Check C of `scripts/check-grading-analysis.mjs` ties it to its grade. |
 | `<grade id>.cost_ledger.jsonl` | `step8_grade.py` exports its call ledger beside the grade (line 2900). | `batch-runner/scripts/verify_cost_ledger.py`; `aggregate-grades.mjs` through the grade's `cost_ledger` pointer; `batch-runner/tests/test_every_published_receipt_bundle_is_accounted_for.py`. |
 | `dummy_gpt5_baseline.json` | Added with the project on 2026-02-25. | See [the section below](#dummy_gpt5_baselinejson-source-and-licence). |

@@ -62,7 +62,7 @@
 | **날짜별 차트** | Runs | 전체 실험이 끝낸 태스크 수, 채점한 실험의 점수, 다섯 문제짜리 실험의 평균이 실험마다 얼마나 흔들리는지 |
 | **업무 분야별** | Runs (접혀 있음) | 목록에 보이는 실험 × 9개 섹터: 끝낸 태스크 수 또는 모델이 스스로 매긴 점수 |
 | **답 없이 끝난 태스크** | Errors (`/?tab=errors`) | 끝내지 못한 이유 (태스크마다 사각형 하나, 일곱 가지 이유마다 색 하나), 다시 시도한 결과, 섹터별 비율, 거듭 실패하는 태스크, 실험마다 한 줄인 표 |
-| **채점** | Grading (`/?tab=grading`) | 답을 채점하는 순서를 실제 체크리스트 하나와 함께 보여 준다. 점수를 얼마나 믿을 수 있는지: 같은 답을 여섯 번 채점한 결과, 체크리스트 한 줄의 판정이 얼마나 자주 바뀌는지, 전문가가 쓴 답의 점수. 모든 채점 목록: 채점한 모델, 날짜, 평균과 그 기준 문제 수. 검색어와 모델은 주소에 남음 (`&model=…&q=…`) |
+| **채점** | Grading (`/?tab=grading`) | 답을 채점하는 순서를 실제 체크리스트 하나와 함께 보여 준다. 점수를 얼마나 믿을 수 있는지: 같은 답을 여섯 번 채점한 결과, 같은 모델이나 다른 모델이 다시 채점하면 점수 하나가 얼마나 움직이는지, 전문가가 쓴 답의 점수. 모든 채점 목록: 채점한 모델, 날짜, 평균과 그 기준 문제 수. 검색어와 모델은 주소에 남음 (`&model=…&q=…`) |
 | **실험 한 건의 페이지** | `/experiments/:id` | 채점한 실험은 채점 점수가 맨 위에 기준·채점 페이지 링크와 함께 나온다. 이어서 끝낸 태스크, 다시 시도한 태스크, 시간과 비용, 태스크마다 네모 하나, 기록된 이유, 걸린 시간, 시간과 점수, 그리고 정렬·필터·검색이 되는 전체 태스크 목록. 태스크를 열면 파일, 이유, 비용, 두 가지 점수가 나온다(`?task=…`). 메모, 설정, AI가 쓴 글은 접혀 있다 |
 | **모델이 받은 지시문** | `/experiments/:id`, 접힘 | 실험의 지시문을 글자 그대로: 시스템 메시지, 과제를 감싼 글, 자기 답을 점검하는 질문, 설정 |
 | **휴대폰에서** | 모든 페이지 | 화면 아래쪽 막대에서 페이지를 고른다 |
@@ -74,7 +74,7 @@
 ## 기술 스택
 
 ```
-React 18 · TypeScript · Vite · Tailwind CSS · Recharts · D3 · three.js · Framer Motion
+React 18 · TypeScript · Vite · Tailwind CSS · D3 · three.js · Framer Motion
 ```
 
 - **빌드 시점**: aggregate 스크립트가 YAML + JSON을 정적 데이터로 변환
@@ -122,6 +122,8 @@ src/
 │   ├── tooltipTexts.ts            # UI 툴팁 텍스트
 │   └── runDifferences.json        # 실험마다 무엇이 달랐는지 한 줄씩
 ├── lib/
+│   ├── numbers.js                 # 합계, 평균, 가운데 값. 빌드 스크립트와 화면이 함께 쓴다
+│   ├── scoreBasis.js              # 평균이 무엇을 세는지, 채점 없이 0점이 된 태스크가 어느 것인지
 │   └── whyNotFinished.js          # 태스크를 끝내지 못한 이유 표. 오류 화면과 실험 페이지가 함께 읽는다
 ├── notes/
 │   ├── language.ts                # Field Notes 독자가 볼 언어를 정하는 규칙
@@ -179,11 +181,12 @@ npm run preview
 
 | 요소 | 값 |
 |------|-----|
-| 페이지 배경 | `bg-[#0a0a1a]` (다크) · `bg-gray-50` (라이트) |
-| 카드 테두리 | `rgba(255,255,255,0.06)` |
-| 숫자/메트릭 | `font-mono` |
-| 성공률 색상 | ≥96% `emerald` · ≥90% `amber` · <90% `red` |
-| 차트 | Recharts, 다크 툴팁 `bg: #1a1a2e` |
+| 색 | 이름으로만 쓴다. 예: `bg-dash-page`, `bg-dash-card`, `border-dash-border`, `text-dash-text-secondary`. 두 테마의 값은 `index.css`에 있다. 글자는 배경과 명암비가 4.5 대 1 이상이어야 한다 |
+| 모델의 색 | `lib/modelColour.ts`의 `modelColour()`. 모델 하나는 모든 화면에서 같은 색이고, 모델이 아닌 것은 회색 |
+| 글꼴 | 제목은 Source Serif 4 (`font-serif`), 나머지는 IBM Plex Sans, 세로로 늘어선 숫자는 `tabular-nums`. 12 px보다 작은 글자는 쓰지 않는다 |
+| 차트 | `components/charts/Plot.tsx`로 그리는 자체 SVG. 마우스, 손가락, 키보드 어느 쪽으로 가리켜도 같은 상자에 숫자가 나온다 |
+| 차트 카드 | `components/results/ResultCard.tsx`: 질문, 무엇을 그렸는지, 차트, 주의할 점, 그리고 같은 숫자의 표 |
+| 화면의 규칙과 계산 | 컴포넌트 옆의 `.ts` 파일 (예: `gradings/readJudging.ts`)에 두고, 테스트는 `scripts/__tests__/`에 둔다 |
 | Field Notes의 차트 | `components/notes/charts/`의 자체 SVG 도형. 색은 뜻에 따라 정함 (`index.css`의 `--chart-*`) |
 | 애니메이션 | Framer Motion — 페이드인 + 슬라이드업 |
 | 테마 토글 | `ThemeContext.tsx` · 클래스 기반 다크 모드 |

@@ -22,16 +22,6 @@ export const tooltipTexts = {
     judgeLatency:
       'The time of all these calls added up. Many ran side by side.',
   },
-  calibration: {
-    selfQa:
-      'Self-rated quality score during inference (0-10). The inference model evaluates its own output. Distinct from the rubric grade.',
-    rubric:
-      'Score by a judge model against the rubric. On some pages the judge is the same model.',
-    gap:
-      'Rubric − Self-QA (percentage points). Negative = model overconfident (risk). Positive = model underconfident. |Δ| ≤ 10pp is well-calibrated.',
-    status:
-      'Aligned (|Δ|≤10): well-calibrated. Overconfident (Δ<-10): model overestimates its own work. Underconfident (Δ>10): model underestimates.',
-  },
   wow: {
     rubricCoverage:
       "The judge goes through the checklist of a task line by line. This is the share of the lines with a mark that were met, over all tasks that it read. A line met only in part counts as not met here, although it earned some of its points. For a line with a minus, met means that no points were taken.",
