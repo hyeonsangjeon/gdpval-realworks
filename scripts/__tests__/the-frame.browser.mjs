@@ -291,7 +291,8 @@ async function main() {
         const page = await open(`${path}${path.includes('?') ? '&' : '?'}debug=1`)
         await page.evaluate(() => document.querySelectorAll('details').forEach((one) => { one.open = true }))
         await page.waitForLoadState('networkidle')
-        const links = await page.locator('a[href^="/gdpval-realworks/"]').evaluateAll((all) => all.map((one) => one.getAttribute('href').replace('/gdpval-realworks', '')).filter((to) => !to.startsWith('/notes')))
+        // One link turns it off, and says so.
+        const links = await page.locator('a[href^="/gdpval-realworks/"]').evaluateAll((all) => all.filter(({ textContent }) => textContent !== 'Hide them again').map((one) => one.getAttribute('href').replace('/gdpval-realworks', '')).filter((to) => !to.startsWith('/notes')))
         assert.ok(links.length >= 4, `${path}: ${links.length} links`)
         assert.deepEqual([...new Set(links.filter((to) => !/[?&]debug=1(?:&|#|$)/.test(to)))], [], `${path}: these links drop ?debug=1`)
         await page.context().close()

@@ -424,7 +424,7 @@ async function main() {
     await page.evaluate(() => window.scrollTo(0, 900))
     await page.waitForTimeout(150)
     await page.locator('main header').getByRole('link', { name: 'Runs' }).evaluate((link) => link.click())
-    await page.getByRole('heading', { name: 'All runs' }).waitFor()
+    await page.getByRole('heading', { name: 'Run by run' }).waitFor()
     await page.goBack()
     await page.locator('[data-grading]').first().waitFor()
     await page.waitForTimeout(700)

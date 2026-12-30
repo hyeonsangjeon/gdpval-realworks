@@ -425,7 +425,7 @@ async function composedEntry(browser, base) {
     const listedGradings = async (url) => {
       await page.goto(url)
       await page.getByRole('link', { name: 'Grading', exact: true }).click()
-      await page.locator(`[data-grading="${COMPOSED_ID}"] a[href$="/grades/${COMPOSED_ID}"]`).waitFor()
+      await page.locator(`[data-grading="${COMPOSED_ID}"] a[href$="/grades/${COMPOSED_ID}${url.includes('debug=1') ? '?debug=1' : ''}"]`).waitFor()
       return page.locator('[data-grading]').evaluateAll((nodes) => nodes.map((node) => node.dataset.grading))
     }
     const shown = await listedGradings(`${base}/`)
