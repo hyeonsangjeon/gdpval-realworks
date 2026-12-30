@@ -7,6 +7,9 @@
 const NO_FILE = 'no usable file'
 const NO_START = 'the Codex tool did not start'
 const SETUP = 'stopped by a check of the setup'
+const STOPPED = 'the Codex tool stopped with an error'
+const SPENT = 'our spending limit was reached'
+const UNREAD = "the program's output could not be read"
 /**
  * The reasons as the page draws them, with every word that a record may hold and
  * how the page says it. All errors of the program are one reason: the name of a
@@ -19,13 +22,14 @@ export const REASONS = [
   { id: 'filter', name: 'Stopped by the content filter', words: { content_filter: 'the content filter', content_filtered: 'the content filter' } },
   { id: 'limit', name: 'Hit a limit of time, length or memory', words: { turn_timeout: 'more than our 30 minutes', timeout: 'a time limit', task_deadline_exhausted: 'a time limit', time_budget_observation_deadline_exhausted: 'a time limit', output_limit: "the model's own limit of length", out_of_memory: 'not enough memory', _ArrayMemoryError: 'not enough memory', MemoryError: 'not enough memory' } },
   { id: 'unreadable', name: 'Python could not read the program', words: { SyntaxError: 'SyntaxError', IndentationError: 'IndentationError', syntax_error: 'SyntaxError' } },
-  { id: 'program', name: 'The program stopped with an error', words: { schema_error: 'KeyError', api_compatibility: 'AttributeError', file_not_found: 'FileNotFoundError', import_error: 'ImportError', type_error: 'TypeError', value_error: 'ValueError', binary_decode_error: 'UnicodeDecodeError', permission_error: 'PermissionError', StopIteration: 'StopIteration', execution_error: 'an error without a name' } },
+  { id: 'program', name: 'The program stopped with an error', words: { schema_error: 'KeyError', api_compatibility: 'AttributeError', file_not_found: 'FileNotFoundError', import_error: 'ImportError', type_error: 'TypeError', value_error: 'ValueError', permission_error: 'PermissionError', StopIteration: 'StopIteration', execution_error: 'an error without a name' } },
   { id: 'other', name: 'Something else', words: {
     no_file: NO_FILE, model_other: NO_FILE, no_deliverable: NO_FILE, deliverable_contract: NO_FILE, output_verification: NO_FILE, output_validation: NO_FILE, artifact_verification_failed: NO_FILE, artifact_finalization_failed: NO_FILE,
-    no_program: 'no program in the reply', no_code: 'no program in the reply', invalid_content: 'invalid content',
-    turn_failed: 'the Codex tool stopped with an error', runtime_unavailable: NO_START, runtime_start_failed: NO_START, session_start_failed: NO_START, turn_start_failed: NO_START,
+    no_program: 'no program in the reply', no_code: 'no program in the reply', invalid_content: 'invalid content', binary_decode_error: UNREAD,
+    turn_failed: STOPPED, unclassified_failure: STOPPED, runtime_unavailable: NO_START, runtime_start_failed: NO_START, session_start_failed: NO_START, turn_start_failed: NO_START,
     backend_unavailable: 'the program could not be started', workspace_error: 'the work folder could not be made', reference_error: "the task's files could not be copied", task_attempt_budget_exhausted: 'no more tries were allowed',
     model_mismatch: SETUP, task_deadline_state_refused: SETUP, time_budget_observation_admission_refused: SETUP, time_budget_observation_cleanup_unconfirmed: SETUP, execution_environment_refused: SETUP, execution_environment_changed: SETUP,
+    sol_batch_context_window_mismatch: SETUP, sol_batch_gate_unverified: SETUP, sol_batch_listening_note_missing: SETUP, sol_gate: SETUP, usd_ceiling_reached: SPENT, usd_gate: SPENT,
   } },
   { id: 'none', name: 'No reason recorded', words: { none: 'no reason recorded' } },
 ]
@@ -45,11 +49,12 @@ export function wordOf({ error: text, error_category: category, error_type: type
   if (error.startsWith('memory_error:')) return 'out_of_memory'
   if (error.startsWith('needs_files=True but no deliverable')) return 'no_file'
   if (error.startsWith('No Python code found')) return 'no_program'
-  if (error.startsWith("Execution error: 'utf-8' codec can't decode")) return 'UnicodeDecodeError'
+  // Not an error of the program: our runner could not read as text what the program had printed.
+  if (error.startsWith("Execution error: 'utf-8' codec can't decode")) return 'binary_decode_error'
   const last = lastError(error)
   // The category of a runner says less than the name of an error in the program, but more where it names another reason.
   const known = PLACE.get(category)
-  if (last && (!known || PROGRAM.includes(REASONS[known.reason].id))) return last
+  if (last && (!known || PROGRAM.includes(REASONS[known.reason].id) || category === 'binary_decode_error')) return last
   if (category) return category
   return error.trim() ? 'execution_error' : (type && type !== 'TaskExecutionError' ? type : 'none')
 }

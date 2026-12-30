@@ -43,10 +43,10 @@ function checkChart({ lines, frames, months, dots }, runs, value, name) {
     const frame = frames.find(({ left, right }) => dot.x >= left && dot.x <= right)
     assert.ok(frame && dot.x - dot.r >= frame.left - 0.1 && dot.x + dot.r <= frame.right + 0.1, `${name}, ${run.run}: its dot crosses the frame`)
     if (at) assert.ok(dot.x >= dots[at - 1].x - 0.01, `${name}: ${run.run} stands left of the earlier ${runs[at - 1].run}`)
-    // The scale of the days, from two months of the same frame.
+    // The place of its day, from two months of the same frame. Dots that would cover each other stand beside it.
     const [one, other] = months.filter(({ x }) => x >= frame.left && x <= frame.right)
-    const shown = one.day + ((dot.x - one.x) / (other.x - one.x)) * (other.day - one.day)
-    assert.ok(near(shown, Date.parse(run.date) / 86_400_000, 10), `${name}, ${run.run}: drawn ${(shown - Date.parse(run.date) / 86_400_000).toFixed(1)} days beside its day`)
+    const day = one.x + ((Date.parse(run.date) / 86_400_000 - one.day) / (other.day - one.day)) * (other.x - one.x)
+    assert.ok(near(dot.x, day, 6 * dot.r), `${name}, ${run.run}: drawn ${(dot.x - day).toFixed(1)} beside its day`)
   })
 }
 

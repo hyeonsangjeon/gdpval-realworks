@@ -107,6 +107,12 @@ export function triedElsewhere({ run, again, failed }: Run): string | null {
   ].join(' ')
 }
 
+/** How many of the tasks that a run did not finish were never tried again. Null where all of them were, and where another run tried them: `triedElsewhere` tells that. */
+export function neverTriedAgain({ run, again, own, failed }: Run): string | null {
+  const left = again && !again.where?.length ? failed.length + own - (again.tasks - again.finished) : 0
+  return left > 0 ? `${run}: ${left} of the ${failed.length} tasks that did not finish ${left === 1 ? 'was' : 'were'} not tried again.` : null
+}
+
 /** Where the parts of a bar stand, side by side from 0 to `width`. A part that would be thinner than `least` gets that much, and the widest part gives it. */
 export function sideBySide(counts: readonly number[], width: number, least: number): { from: number; to: number }[] {
   const all = counts.reduce((sum, count) => sum + count, 0)

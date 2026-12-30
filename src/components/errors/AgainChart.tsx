@@ -3,7 +3,7 @@ import Plot from '../charts/Plot'
 import { softOf, type Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { listed, plural } from '../results/readResults'
-import { outcomeOf, percent, sideBySide, together, triedElsewhere, type Errors, type Outcome, type Run } from './readErrors'
+import { neverTriedAgain, outcomeOf, percent, sideBySide, together, triedElsewhere, type Errors, type Outcome, type Run } from './readErrors'
 
 const BESIDE = 400
 /** One task out of 220 would be a hair. Every part is at least so wide, with the gap of 1 before it. */
@@ -58,14 +58,14 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
     }
   }, [errors, runs])
 
-  const elsewhere = runs.flatMap((run) => triedElsewhere(run) ?? [])
+  const tries = runs.flatMap((run) => triedElsewhere(run) ?? neverTriedAgain(run) ?? [])
   const checked = runs.filter(({ own }) => own > 0)
   const shown = PARTS.filter(({ id }) => runs.some((run) => outcomeOf(run)[id] > 0))
   return (
     <ResultCard
       title="Did trying again help?"
-      lead="What became of the tasks of each full run. The last column says how many of the tasks that were tried again then finished, over all rounds."
-      note={checked.length > 0 && `In ${listed(checked.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(checked.map(({ own }) => `${own}`))} answers still failed it at the end. They count as finished here, because an answer is there.`}
+      lead="What became of the tasks of each full run. The last column counts the tasks that were tried again, and how many of them finished in the end."
+      note={checked.length > 0 && `In ${listed(checked.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(checked.map(({ own }) => `${own}`))} answers still failed it at the end. An answer is there, so this page counts them as finished. Only the last column leaves them out.`}
       table={{
         head: ['Run', 'At once', 'After another try', 'Failed own check', 'Not finished', 'Tried again', 'Then finished'],
         rows: runs.map((run) => { const outcome = outcomeOf(run); return [together(`${run.run}, ${run.model}`), ...PARTS.map(({ id }) => outcome[id]), run.again?.tasks ?? '–', run.again?.finished ?? '–'] }),
@@ -79,9 +79,9 @@ export default function AgainChart({ errors, runs }: { errors: Errors; runs: rea
         alt={`Tasks that were tried again and then finished: ${runs.map(({ run, again }) => `${run} ${again ? `${again.finished} of ${again.tasks}` : 'not counted'}`).join(', ')}.`}
         keys="What became of the tasks of each run. Left and right go along the bars, up and down from run to run."
       />
-      {elsewhere.length > 0 && (
+      {tries.length > 0 && (
         <ul data-testid="errors-cross-run-retry" className="mt-3 space-y-1 text-sm text-dash-text-secondary">
-          {elsewhere.map((said) => <li key={said}>{said}</li>)}
+          {tries.map((said) => <li key={said}>{said}</li>)}
         </ul>
       )}
     </ResultCard>

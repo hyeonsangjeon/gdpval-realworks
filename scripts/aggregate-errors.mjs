@@ -21,6 +21,12 @@ const GENERATED = join(ROOT, 'public', 'generated')
 
 const must = (condition, message) => { if (!condition) throw new Error(`errors: ${message}`) }
 
+/** Complete costs with one call of the model for each task: none was tried twice. */
+const triedOnce = ({ summary, cost_summary: costs }) => {
+  const { status, measured_tasks: measured, components = [] } = costs?.problem_solving_cost ?? {}
+  return status === 'complete' && measured === summary.total_tasks && components.reduce((total, { model_calls: calls }) => total + calls, 0) === summary.total_tasks
+}
+
 /**
  * How many tasks a run tried again and how many of those then finished, over all
  * rounds: `where` is the run that did it when it was another one. Null where the
@@ -31,7 +37,7 @@ export function triedAgain(report, attempts) {
   if (composed) return { tasks: composed.retry_rows, finished: composed.retry_recovered, where: composed.retry_parts.map((id) => id.split('_')[0]), before: composed.first_attempt_error_count }
   if (attempts) return { tasks: attempts.filter((row) => row.attempts > 1).length, finished: attempts.filter((row) => row.attempts > 1 && row.status === 'success').length }
   const rounds = Object.values(report.recovery_stats?.resume_rounds?.per_round ?? {})
-  if (!rounds.length) return null
+  if (!rounds.length) return triedOnce(report) ? { tasks: 0, finished: 0 } : null
   const sum = (field) => rounds.reduce((total, round) => total + round[field], 0)
   must(sum('attempted') === report.summary.retried_count, `${report.short_id}: the rounds count ${sum('attempted')} tasks, the summary ${report.summary.retried_count}`)
   return { tasks: sum('attempted'), finished: sum('recovered') }

@@ -152,7 +152,7 @@ function Row({ run }: { run: Run }) {
         <Bar part={share(run)} />
       </td>
       <td role="cell" className={`${cell} ${run.score === null ? 'hidden' : ''} tabular-nums text-dash-text lg:pr-4`}>
-        {run.score === null ? <None>{run.grade ? 'judged, without a score' : 'not judged'}</None> : (
+        {run.score === null ? (run.grade ? <span className="text-dash-text-muted">judged, no score</span> : <None>not judged</None>) : (
           <>
             <Name>Judged</Name><span className="font-semibold text-dash-heading">{run.score.toFixed(1)}</span> over {of}
             <Bar part={run.score / 100} colour={colour} />

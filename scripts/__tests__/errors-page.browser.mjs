@@ -27,8 +27,8 @@ const same = (one, other, words, room = 1.5) => assert.ok(Math.abs(one - other) 
 /** The rows of a drawing with the box and the fill of each of their rectangles, and with their texts. */
 const drawingOf = (rows) => rows.evaluateAll((groups) => groups.map((group) => ({
   data: { ...group.dataset },
-  rects: [...group.querySelectorAll('rect')].map((rect) => { const { left, right, top, width } = rect.getBoundingClientRect(); return { left, right, top, width, fill: rect.getAttribute('fill'), strength: rect.getAttribute('fill-opacity') } }),
-  texts: [...group.querySelectorAll('text')].map((text) => { const { left, right, top } = text.getBoundingClientRect(); return { said: [...text.childNodes].filter((node) => node.nodeName !== 'title').map((node) => node.textContent).join(''), whole: text.querySelector('title')?.textContent, left, right, top } }),
+  rects: [...group.querySelectorAll('rect')].map((rect) => { const { left, right, top, bottom, width } = rect.getBoundingClientRect(); return { left, right, top, bottom, width, fill: rect.getAttribute('fill'), strength: rect.getAttribute('fill-opacity') } }),
+  texts: [...group.querySelectorAll('text')].map((text) => { const { left, right, top, bottom } = text.getBoundingClientRect(); return { said: [...text.childNodes].filter((node) => node.nodeName !== 'title').map((node) => node.textContent).join(''), whole: text.querySelector('title')?.textContent, left, right, top, bottom } }),
 })))
 /** What the box says about every mark of a drawing, read with the keys, from the first mark to the last. */
 const boxesOf = (card) => card.locator('[data-plot]').evaluate(async (plot) => {
@@ -39,6 +39,12 @@ const boxesOf = (card) => card.locator('[data-plot]').evaluate(async (plot) => {
   await press('Escape')
   return said
 })
+/** The words that stand in a drawing beside its rows, with their places. */
+const wordsIn = (card) => card.locator('[data-plot] svg > text').evaluateAll((texts) => texts.map((text) => { const { left, right, top } = text.getBoundingClientRect(); return { said: text.textContent, left, right, middle: (left + right) / 2, top } }))
+/** Squares are read like words: each one stands to the right of the one before it, or in the next line. */
+const inLines = (rects, words) => rects.forEach(({ left, top }, at) => { if (at) assert.ok(top > rects[at - 1].top + 5 || (Math.abs(top - rects[at - 1].top) < 1 && left > rects[at - 1].left + 5), `${words}: square ${at + 1} comes after the one before it`) })
+/** No mark of a row lies on the words of that row. */
+const apart = ({ rects, texts }, words) => rects.forEach((rect) => texts.forEach((text) => assert.ok(rect.right < text.left + 1 || rect.left > text.right - 1 || rect.bottom < text.top + 2 || rect.top > text.bottom - 2, `${words}: a mark lies on "${text.said}"`)))
 /** The table under "Show the numbers", its head first. */
 const numbersOf = async (card) => (await card.locator('[data-numbers] tr').evaluateAll((rows) => rows.map((row) => [...row.cells].map((cell) => cell.textContent)))).map((row) => row.map(plain))
 
@@ -75,17 +81,28 @@ async function main() {
 
     // 1. One row for each run, newest first, with a square for each task without an answer in the colour of its reason. A small test also shows the others.
     const why = card(page, 'Why did tasks not finish?')
-    const rows = await drawingOf(why.locator('[data-run]'))
-    assert.deepEqual(rows.map(({ data }) => data.run), drawn.map(({ run }) => run))
-    for (const [index, { data, rects, texts }] of rows.entries()) {
-      const { run, model, date, tasks, failures } = drawn[index]
-      assert.equal(failures.length, reports.find(({ short_id }) => short_id === run).summary.error_count, `${run}: the report says another number`)
-      assert.equal(Number(data.failed), failures.length, run)
-      assert.deepEqual(rects.map(({ fill }) => fill), Array.from({ length: tasks === file.full ? failures.length : tasks }, (_, at) => fillOf(failures[at])), `${run}: the colours of the squares`)
-      assert.deepEqual(texts.map(({ said }) => plain(said)), [model, run, `${month(date)} ${date.slice(0, 4)}`, `${failures.length} of ${tasks}, ${percent(failures.length, tasks)}`])
-      if (index) assert.ok(texts[0].top > rows[index - 1].texts[0].top, `${run} stands under the row before it`)
-      rects.forEach(({ left, top }, at) => { if (at) assert.ok(left > rects[at - 1].left + 5 && Math.abs(top - rects[0].top) < 1, `${run}: square ${at + 1} stands beside the one before it`) })
+    const checkRuns = async (place, titles) => {
+      const rows = await drawingOf(place.locator('[data-run]'))
+      assert.deepEqual(rows.map(({ data }) => data.run), drawn.map(({ run }) => run))
+      for (const [index, { data, rects, texts }] of rows.entries()) {
+        const { run, model, date, tasks, failures } = drawn[index]
+        assert.equal(failures.length, reports.find(({ short_id }) => short_id === run).summary.error_count, `${run}: the report says another number`)
+        assert.equal(Number(data.failed), failures.length, run)
+        assert.deepEqual(rects.map(({ fill }) => fill), Array.from({ length: tasks === file.full ? failures.length : tasks }, (_, at) => fillOf(failures[at])), `${run}: the colours of the squares`)
+        assert.deepEqual(texts.map(({ said }) => plain(said)), [model, run, `${month(date)} ${date.slice(0, 4)}`, `${failures.length} of ${tasks}, ${percent(failures.length, tasks)}`])
+        if (index) assert.ok(texts[0].top > rows[index - 1].texts[0].top, `${run} stands under the row before it`)
+        inLines(rects, run)
+        apart(rows[index], run)
+      }
+      // The title of a group of runs stands above the first of them and under the group before it.
+      const groups = [commands, full.filter((run) => !commands.includes(run)), small]
+      const above = await wordsIn(place)
+      assert.deepEqual(above.map(({ said }) => said), titles.filter((_, at) => groups[at].length))
+      groups.filter((runs) => runs.length).forEach(([{ run }], at) => { const first = rows.findIndex(({ data }) => data.run === run); assert.ok(above[at].top < rows[first].texts[0].top && (!first || above[at].top > rows[first - 1].texts[0].top), `"${above[at].said}" stands above ${run}`) })
+      return rows
     }
+    const rows = await checkRuns(why, ['All 220 tasks, worked with commands (the Codex tool)', 'All 220 tasks, wrote a Python program that was then run', 'Small tests, hollow squares for the tasks that finished'])
+    rows.forEach(({ data, rects }) => assert.ok(rects.every(({ top }) => Math.abs(top - rects[0].top) < 1), `${data.run}: all squares stand in one line`))
     // The lines for 10, 20 and 30 of 100: a tenth of a full run is 22 squares.
     const longest = rows.filter((_, index) => drawn[index].tasks === file.full).reduce((most, row) => (row.rects.length > most.rects.length ? row : most)).rects
     const pitch = longest[1].left - longest[0].left
@@ -110,6 +127,13 @@ async function main() {
     const square = await why.locator('[data-run="exp035"] rect').first().boundingBox()
     await page.mouse.move(square.x + square.width / 2, square.y + square.height / 2)
     await drawing.locator('[data-tip]').filter({ hasText: /^Too many requests.+, task [0-9a-f]{8}\. exp035: too many requests$/s }).waitFor()
+    // The same task gets a frame in all other runs that did not finish it.
+    const [{ id: frequent }] = repeated
+    const having = drawn.filter(({ failures }) => failures.some(({ id }) => id === frequent))
+    const one = await why.locator(`[data-run="${having[0].run}"] rect`).nth(having[0].failures.findIndex(({ id }) => id === frequent)).boundingBox()
+    await page.mouse.move(one.x + one.width / 2, one.y + one.height / 2)
+    await drawing.locator('[data-tip]').filter({ hasText: `task ${frequent}. ${having[0].run}: ` }).waitFor()
+    assert.equal(await drawing.locator('[data-same]').count(), having.length - 1, `the frames for ${frequent}`)
     await page.mouse.move(0, 0)
     await drawing.focus()
     await page.keyboard.press('ArrowDown')
@@ -117,41 +141,51 @@ async function main() {
 
     // 3. What became of the tasks: a bar is all tasks of the run, each part as long as its share, and the tries are counted over all rounds.
     const again = card(page, 'Did trying again help?')
-    const bars = await drawingOf(again.locator('[data-again]'))
-    assert.deepEqual(bars.map(({ data }) => data.again), full.map(({ run }) => run))
-    const [left, right] = [bars[0].rects[0].left, bars[0].rects.at(-1).right]
-    const room = await again.locator('[data-plot]').evaluate((plot) => { const { left: from, right: to } = plot.getBoundingClientRect(); return { from, to } })
-    assert.ok(left - room.from < 150 && room.to - right < 70, 'a bar fills the room between the name of its run and the last column')
-    for (const [index, { data, rects, texts }] of bars.entries()) {
-      const run = full[index]
-      const own = parts(run)
-      assert.equal(sum(own.map(({ tasks }) => tasks)), file.full, run.run)
-      assert.equal(data.parts, own.map(({ id, tasks }) => `${id} ${tasks}`).join(', '))
-      assert.deepEqual(rects.map(({ fill, strength }) => [fill, strength !== '1']), own.map(({ fill, soft }) => [fill, soft === true]), `${run.run}: the colours of the parts`)
-      same(rects[0].left, left, `${run.run}: the start of the bar`, 0.5)
-      same(rects.at(-1).right, right, `${run.run}: the end of the bar`, 0.5)
-      // One or two tasks get three pixels, so that they can be seen. The longest part gives them.
-      const given = sum(own.map(({ tasks }) => Math.max(0, 4 - (tasks / file.full) * (right - left))))
-      const widest = Math.max(...own.map(({ tasks }) => tasks))
-      rects.forEach(({ left: from, width }, at) => {
-        assert.ok(width >= 2.9, `${run.run}: ${own[at].id} can be seen`)
-        if (at) assert.ok(from >= rects[at - 1].right, `${run.run}: ${own[at].id} begins after the part before it`)
-        const share = (own[at].tasks / file.full) * (right - left)
-        if (share >= 4) same(width, share, `${run.run}: the length of ${own[at].id}`, own[at].tasks === widest ? 1.5 + given : 1.5)
-      })
-      assert.deepEqual(texts.map(({ said }) => said), [run.model, run.run, run.again ? `${run.again.finished} of ${run.again.tasks}` : '–'])
+    const checkTries = async (place, words) => {
+      const bars = await drawingOf(place.locator('[data-again]'))
+      assert.deepEqual(bars.map(({ data }) => data.again), full.map(({ run }) => run))
+      assert.deepEqual((await wordsIn(place)).map(({ said }) => said), words)
+      const [left, right] = [bars[0].rects[0].left, bars[0].rects.at(-1).right]
+      const room = await place.locator('[data-plot]').evaluate((plot) => { const { left: from, right: to } = plot.getBoundingClientRect(); return { from, to } })
+      assert.ok(left - room.from < 150 && room.to - right < 70, 'a bar fills the room between the name of its run and the last column')
+      for (const [index, { data, rects, texts }] of bars.entries()) {
+        const run = full[index]
+        const own = parts(run)
+        assert.equal(sum(own.map(({ tasks }) => tasks)), file.full, run.run)
+        assert.equal(data.parts, own.map(({ id, tasks }) => `${id} ${tasks}`).join(', '))
+        assert.deepEqual(rects.map(({ fill, strength }) => [fill, strength !== '1']), own.map(({ fill, soft }) => [fill, soft === true]), `${run.run}: the colours of the parts`)
+        same(rects[0].left, left, `${run.run}: the start of the bar`, 0.5)
+        same(rects.at(-1).right, right, `${run.run}: the end of the bar`, 0.5)
+        // One or two tasks get three pixels, so that they can be seen. The longest part gives them.
+        const given = sum(own.map(({ tasks }) => Math.max(0, 4 - (tasks / file.full) * (right - left))))
+        const widest = Math.max(...own.map(({ tasks }) => tasks))
+        rects.forEach(({ left: from, width }, at) => {
+          assert.ok(width >= 2.9, `${run.run}: ${own[at].id} can be seen`)
+          if (at) assert.ok(from >= rects[at - 1].right, `${run.run}: ${own[at].id} begins after the part before it`)
+          const share = (own[at].tasks / file.full) * (right - left)
+          if (share >= 4) same(width, share, `${run.run}: the length of ${own[at].id}`, own[at].tasks === widest ? 1.5 + given : 1.5)
+        })
+        assert.deepEqual(texts.map(({ said }) => said), [run.model, run.run, run.again ? `${run.again.finished} of ${run.again.tasks}` : '–'])
+        apart(bars[index], run.run)
+      }
     }
+    await checkTries(again, ['220 tasks', 'then finished'])
     assert.deepEqual(await boxesOf(again), full.flatMap((run) => parts(run).map(({ name, tasks }) => `${tasksIn(tasks)}, ${percent(tasks, run.tasks)}. ${name}. ${run.run}, ${run.model}`)))
     const meanings = await again.locator('ul').first().locator('li').evaluateAll((nodes) => nodes.map((node) => { const rect = node.querySelector('rect'); return [node.textContent, rect.getAttribute('fill'), rect.getAttribute('fill-opacity') !== '1'] }))
     const wanted = new Map(full.flatMap(parts).map(({ name, fill, soft }) => [name === 'Finished' ? 'Finished at once' : name, [fill, soft === true]]))
     assert.deepEqual(new Map(meanings.map(([name, ...look]) => [name, look])), wanted)
     const refused = full.filter(({ own }) => own > 0)
-    if (refused.length) assert.ok(plain(await again.innerText()).includes(`In ${listed(refused.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(refused.map(({ own }) => own))} answers still failed it at the end.`))
-    // Another run tried some of the tasks again: how many, and how many were left alone.
-    const elsewhere = await page.getByTestId('errors-cross-run-retry').locator('li').allInnerTexts()
-    const joined = full.filter((run) => run.again?.where)
-    assert.equal(elsewhere.length, joined.length)
-    joined.forEach(({ run, again: { before, tasks, where } }, at) => assert.ok(elsewhere[at].startsWith(`${run}: ${before} tasks did not finish at first. ${tasks} of them w`) && elsewhere[at].includes(where.join(' and ')) && (before === tasks || elsewhere[at].endsWith(` ${before - tasks} were not tried again.`) || before - tasks === 1), elsewhere[at]))
+    if (refused.length) assert.ok(plain(await again.innerText()).includes(`In ${listed(refused.map(({ run }) => run))} a task was also tried again when its answer failed the model's own check. ${listed(refused.map(({ own }) => own))} answers still failed it at the end. An answer is there, so this page counts them as finished. Only the last column leaves them out.`))
+    // Another run tried some of the tasks again, or a run left some of its tasks alone: how many.
+    const tries = await page.getByTestId('errors-cross-run-retry').locator('li').allInnerTexts()
+    const alone = ({ own, failures, again: count }) => failures.length + own - (count.tasks - count.finished)
+    const told = full.filter((run) => run.again && (run.again.where || alone(run) > 0))
+    assert.equal(tries.length, told.length)
+    told.forEach((run, at) => {
+      const { before, tasks, where } = run.again
+      if (where) assert.ok(tries[at].startsWith(`${run.run}: ${before} tasks did not finish at first. ${tasks} of them w`) && tries[at].includes(where.join(' and ')) && (before === tasks || tries[at].endsWith(` ${before - tasks} were not tried again.`) || before - tasks === 1), tries[at])
+      else assert.equal(tries[at], `${run.run}: ${alone(run)} of the ${run.failures.length} tasks that did not finish ${alone(run) === 1 ? 'was' : 'were'} not tried again.`)
+    })
 
     // 4. The kinds of work, over all full runs and then over those of one model: the bars are as long as the shares.
     const kinds = card(page, 'In which kinds of work?')
@@ -178,6 +212,8 @@ async function main() {
       ], words)
     }
     await checkKinds(full, 'all models')
+    const [[, usual], retail] = [file.sectors.find(([name]) => name !== 'Retail'), file.sectors.find(([name]) => name === 'Retail')[1]]
+    assert.ok(plain(await kinds.innerText()).includes(`A full run has ${usual} tasks in a sector, and ${retail} in Retail.`))
     const choice = kinds.getByLabel('Runs of')
     const models = [...new Set(full.map(({ model }) => model))]
     assert.equal(await choice.locator('option').count(), models.length + 1)
@@ -192,23 +228,31 @@ async function main() {
     const often = card(page, 'Which tasks fail again and again?')
     const least = Math.ceil(full.length / 4)
     const top = repeated.filter(({ times }) => times >= least)
-    const grid = await drawingOf(often.locator('[data-repeated]'))
-    assert.deepEqual(grid.map(({ data }) => [data.repeated, Number(data.times)]), top.map(({ id, times }) => [id, times]))
-    grid.forEach(({ rects, texts }, at) => {
-      const { id, job, places, times } = top[at]
-      assert.deepEqual(rects.map(({ fill }) => fill), places.map(fillOf), `${id}: the colours of the squares`)
-      rects.forEach((rect, column) => same(rect.left, grid[0].rects[column].left, `${id}: square ${column + 1}`, 0.5))
-      assert.deepEqual([texts[0].whole ?? texts[0].said, texts[1].said, texts[2].said], [job, id, `${times} of ${full.length}`])
-      if (texts[0].whole) assert.ok(job.length > 55 && job.startsWith(texts[0].said.replace(/…$/, '')), `${job} is cut although there is room`)
-    })
-    // Above each column stands its run, and above the first run of a month the month.
-    const above = await often.locator('[data-plot] svg > text').evaluateAll((texts) => texts.map((text) => { const { left: from, right: to } = text.getBoundingClientRect(); return { said: text.textContent, left: from, middle: (from + to) / 2 } }))
+    const checkGrid = async (place, of) => {
+      const grid = await drawingOf(place.locator('[data-repeated]'))
+      assert.deepEqual(grid.map(({ data }) => [data.repeated, Number(data.times)]), top.map(({ id, times }) => [id, times]))
+      grid.forEach(({ rects, texts }, at) => {
+        const { id, job, places, times } = top[at]
+        assert.deepEqual(rects.map(({ fill }) => fill), places.map(fillOf), `${id}: the colours of the squares`)
+        inLines(rects, id)
+        apart(grid[at], id)
+        rects.forEach((rect, column) => same(rect.left, grid[0].rects[column].left, `${id}: square ${column + 1}`, 0.5))
+        assert.deepEqual([texts[0].whole ?? texts[0].said, texts[1].said, texts[2].said], [job, id, `${times}${of}`])
+        if (texts[0].whole) assert.ok(job.length > (of ? 55 : 38) && job.startsWith(texts[0].said.replace(/…$/, '')), `${job} is cut although there is room`)
+      })
+      return grid
+    }
+    const grid = await checkGrid(often, ` of ${full.length}`)
+    // Above each column stands its run, and above the first run of a month the month, with room between two of them.
+    const above = await wordsIn(often)
+    const overColumn = ({ said, middle }, column) => { const { left, right } = grid[0].rects[column]; same(middle, (left + right) / 2, `${said} above its column`) }
     const numbers = above.filter(({ said }) => /^\d/.test(said))
     assert.deepEqual(numbers.map(({ said }) => `exp${said}`), oldest.map(({ run }) => run))
-    numbers.forEach(({ said, middle }, column) => { const { left: from, right: to } = grid[0].rects[column]; same(middle, (from + to) / 2, `the number ${said} above its column`) })
+    numbers.forEach(overColumn)
     const firsts = oldest.flatMap(({ date }, column) => (column && month(date) === month(oldest[column - 1].date) ? [] : [[month(date), column]]))
-    assert.deepEqual(above.filter(({ said }) => /^[A-Z][a-z]{2}$/.test(said)).map(({ said }) => said), firsts.map(([name]) => name))
-    for (const [name, column] of firsts) assert.ok(above.some(({ said, left: from }) => said === name && Math.abs(from - grid[0].rects[column].left) < 3), `${name} above its first run`)
+    const months = above.filter(({ said }) => /^[A-Z][a-z]{2}$/.test(said))
+    assert.deepEqual(months.map(({ said }) => said), firsts.map(([name]) => name))
+    months.forEach((one, at) => { overColumn(one, firsts[at][1]); if (at) assert.ok(one.left - months[at - 1].right > 0.5, `${months[at - 1].said} and ${one.said} touch`) })
     assert.deepEqual((await keyOf(often)).map(({ fill, said }) => [fill, said]), reasonsIn(top.flatMap(({ places }) => places.filter(Boolean))).map(({ id, name, tasks }) => [fillOf({ reason: id }), `${name} ${tasks}`]))
     assert.deepEqual((await boxesOf(often)).sort(), top.flatMap(({ job, id, places }) => places.flatMap((one, column) => (one ? [`${one.name}. ${job}, task ${id}. ${oldest[column].run}, ${oldest[column].model}: ${one.said}`] : []))).sort())
     const oftenSaid = plain(await often.innerText())
@@ -229,12 +273,13 @@ async function main() {
       ...full.map((run) => { const own = new Map(parts(run).map(({ id, tasks }) => [id, tasks])); return [`${run.run}, ${run.model}`, ...['atOnce', 'after', 'own', 'lost'].map((id) => own.get(id) ?? 0), run.again?.tasks ?? '–', run.again?.finished ?? '–'].map(String) }),
     ])
     assert.deepEqual(await numbersOf(often), [
-      ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp)'],
+      ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp), oldest first'],
       ...repeated.map(({ job, id, sector, times, places }) => [job, id, sector, `${times} of ${full.length}`, oldest.filter((_, column) => places[column]).map(({ run }) => run.replace('exp', '')).join(', ')]),
     ])
 
     // 7. A line for each run, with the way to its page, where the texts of the AI stand. After the button a keyboard goes on in the first new line.
     const table = card(page, 'Run by run')
+    assert.equal((await table.locator('p').innerText()).includes('A dash: there is no count of tries for this run.'), seen.some((run) => !run.again), 'a dash is explained where there is one, and only there')
     assert.equal(await table.locator('[data-row]').count(), 5)
     await table.getByRole('button', { name: `Show all ${seen.length} runs` }).focus()
     await page.keyboard.press('Enter')
@@ -270,7 +315,23 @@ async function main() {
     assert.equal(await hidden.locator('[data-run]').count(), file.runs.length)
     await hidden.context().close()
 
-    // 10. It can be read at every size, in both themes, with everything unfolded, and a table under a drawing stays in the width of its card on a tablet.
+    // 10. A phone gets drawings of its own: the same squares and bars in the same order, and in words what a desktop has in columns.
+    const phone = await open({ width: 390 })
+    await phone.getByRole('button', { name: /^Show all/ }).click()
+    await checkRuns(card(phone, 'Why did tasks not finish?'), ['Full runs, worked with commands', 'Full runs, wrote a Python program', 'Small tests, hollow: finished'])
+    await checkTries(card(phone, 'Did trying again help?'), ['finished of those tried again'])
+    await checkGrid(card(phone, 'Which tasks fail again and again?'), '')
+    const ends = await wordsIn(card(phone, 'Which tasks fail again and again?'))
+    assert.deepEqual(ends.map(({ said }) => said), [oldest[0], oldest.at(-1)].map(({ run, date }) => `${run}, ${month(date)}`))
+    assert.ok(ends[0].right < ends[1].left, 'the first run on the left, the last on the right')
+    const said = (await card(phone, 'Run by run').locator('[data-row] th').allInnerTexts()).map(plain)
+    seen.forEach(({ run, model, date, tasks, failures, again: count }, at) => {
+      const [link] = links[2 * at]
+      assert.equal(said[at].replace(' : ', ': '), `${model} ${run} ${Number(date.slice(8))} ${month(date)} ${date.slice(0, 4)} ${failures.length} of ${tasks} tasks not finished${count ? `, ${count.tasks} tried again` : ''}.${failures.length ? ` Most frequent: ${mostFrequent(failures)}.` : ''} ${link}`)
+    })
+    await phone.context().close()
+
+    // 11. It can be read at every size, in both themes, with everything unfolded, and a table under a drawing stays in the width of its card on a tablet.
     const wrong = (await Promise.all([[320, 'dark', ''], [360, 'light', '&debug=1'], [390, 'dark', ''], [768, 'light', '&debug=1'], [1024, 'dark', ''], [1440, 'light', ''], [1440, 'dark', '&debug=1']].map(async ([width, theme, more]) => {
       const sized = await open({ search: `?tab=errors${more}`, width, theme })
       await sized.waitForLoadState('networkidle')
@@ -292,7 +353,7 @@ async function main() {
     }))).flat()
     assert.equal(wrong.length, 0, `\n${wrong.join('\n')}`)
 
-    // 11. Without its file the page says so, and with small tests alone it draws those. Nothing else breaks.
+    // 12. Without its file the page says so, and with small tests alone it draws those. Nothing else breaks.
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await context.route('**/generated/errors.json*', (route) => route.fulfill({ status: 404, body: '' }))
     const missing = await context.newPage()

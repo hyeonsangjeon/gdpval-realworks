@@ -22,7 +22,7 @@ export function Key({ reasons, children }: { reasons: readonly Counted[]; childr
       {reasons.map((reason) => (
         <li key={reason.id} data-reason={reason.id} className="flex items-start gap-1.5 text-[13px]/[1.3] text-dash-text">
           <svg aria-hidden="true" width="12" height="12" className="mt-[2.5px] shrink-0"><Square x={0} y={0} w={12} reason={reason.id} /></svg>
-          {children ? children(reason) : <span>{reason.name} <span className="tabular-nums text-dash-text-muted">{reason.tasks}</span></span>}
+          {children ? children(reason) : <span>{reason.name}{'\u00a0'}<span className="tabular-nums text-dash-text-muted">{reason.tasks}</span></span>}
         </li>
       ))}
     </ul>

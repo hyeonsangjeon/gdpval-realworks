@@ -347,6 +347,13 @@
     linear-gradient(to right, hsl(var(--dash-text-muted) / 0.45), transparent) 0 0 / 14px 100% no-repeat scroll,
     linear-gradient(to left, hsl(var(--dash-text-muted) / 0.45), transparent) 100% 0 / 14px 100% no-repeat scroll;
 }
+.dark [data-numbers] {
+  background:
+    linear-gradient(to right, hsl(var(--dash-card)) 40%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(to left, hsl(var(--dash-card)) 40%, transparent) 100% 0 / 32px 100% no-repeat local,
+    linear-gradient(to right, hsl(0 0% 0% / 0.55), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, hsl(0 0% 0% / 0.55), transparent) 100% 0 / 14px 100% no-repeat scroll;
+}
 
 /* A pattern over a state's colour, for paper and for forced colours, where the colour alone would not tell. */
 .chart-hatch {

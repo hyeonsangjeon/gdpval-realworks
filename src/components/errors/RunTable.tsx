@@ -27,7 +27,7 @@ export default function RunTable({ runs, reasons }: { runs: readonly Run[]; reas
   return (
     <section aria-labelledby="all-runs" className="rounded-md border border-dash-border bg-dash-card px-4 pb-4 pt-4 md:px-6 md:pt-5">
       <h3 id="all-runs" className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">Run by run</h3>
-      <p className="mt-1 text-sm text-dash-text-secondary">Newest first. For most of the runs an AI wrote down what went wrong and what to try next. Its text stands on the page of the run. A dash: there is no count of tries for this run.</p>
+      <p className="mt-1 text-sm text-dash-text-secondary">Newest first. For most of the runs an AI wrote down what went wrong and what to try next. Its text stands on the page of the run.{runs.some(({ again }) => !again) && <span className="hidden md:inline"> A dash: there is no count of tries for this run.</span>}</p>
       <table className="mt-3 w-full border-collapse text-left text-sm">
         <thead className="hidden md:table-header-group">
           <tr className="text-[13px] text-dash-text-secondary">

@@ -103,6 +103,7 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
       note="Point at a square to see the task, the reason in more detail, and the same task in the other runs. The colour says how a task ended. It does not say whose fault it was."
       table={{
         head: ['Run', ...reasons.map(({ name }) => name), 'All', 'In more detail'],
+        words: [reasons.length + 2],
         rows: [...all, ...tests].map((run) => {
           const own = new Map(reasonsOf(run.failed, errors.reasons).map(({ id, tasks }) => [id, tasks]))
           return [together(`${run.run}, ${run.model}`), ...reasons.map(({ id }) => own.get(id) ?? 0), together(`${run.failed.length} of ${run.tasks}`), wordsOf(run.failed) || '–']
@@ -116,7 +117,7 @@ export default function WhyChart({ errors, all, tests }: { errors: Errors; all: 
           <Key reasons={reasons}>
             {({ id, name, tasks }) => (
               <>
-                <span className="min-w-0 xl:w-[318px] xl:flex-none">{name} <span className="tabular-nums text-dash-text-secondary xl:hidden">{tasks}</span></span>
+                <span className="min-w-0 xl:w-[318px] xl:flex-none">{name}{'\u00a0'}<span className="tabular-nums text-dash-text-secondary xl:hidden">{tasks}</span></span>
                 <span aria-hidden="true" className="mt-[2.5px] hidden h-3 flex-none rounded-[1.5px] xl:block" style={{ width: `${(tasks / most) * 104}px`, backgroundColor: whyColour(id) }} />
                 <span className="hidden font-semibold tabular-nums xl:block">{tasks}</span>
               </>

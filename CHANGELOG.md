@@ -27,8 +27,9 @@ entries land under a fresh dated heading the day they merge to `main`.
   - **Errors** starts with its charts. It was 28,500 pixels long on a desktop and is now about 2,900. "Why did tasks not
     finish?" has a line for each run and a square for each task without an answer, in the colour of one of seven
     reasons. All errors that stopped a program are one of them, because the name of a Python error does not say what
-    went wrong. The other charts show the tasks that were tried again, the share in each kind of work, and the 14 tasks
-    that ended without an answer in six or more of the 24 full runs.
+    went wrong. One failure of exp024 is not among them: our own runner could not read what the program had printed.
+    The other charts show the tasks that were tried again, the share in each kind of work, and the 14 tasks that ended
+    without an answer in six or more of the 24 full runs.
   - **The page of a run** (`/experiments/exp059`) starts with the judged score, the number of tasks behind it and the way
     to the grading, or says that this site shows no score for the run. Then come the finished tasks, the second tries,
     the time and the cost, and a chart for each question that the run has data for. The two charts that never had data

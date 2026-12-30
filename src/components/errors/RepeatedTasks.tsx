@@ -43,7 +43,7 @@ export default function RepeatedTasks({ errors, runs }: { errors: Errors; runs: 
         <>
           {beside
             ? <>
-                {months.map((one) => <text key={one.index} x={left + one.index * step} y={12} className="fill-dash-text-secondary text-[12px] font-semibold">{one.name}</text>)}
+                {months.map((one) => <text key={one.index} x={left + one.index * step + size.w / 2} y={12} textAnchor="middle" className="fill-dash-text-secondary text-[12px] font-semibold">{one.name}</text>)}
                 <text x={left - 12} y={29} textAnchor="end" className="fill-dash-text-muted text-[12px]">Run (exp)</text>
                 {inOrder.map(({ run }, index) => <text key={run} x={left + index * step + size.w / 2} y={29} textAnchor="middle" className="fill-dash-text-muted text-[12px]">{run.replace('exp', '')}</text>)}
               </>
@@ -77,7 +77,7 @@ export default function RepeatedTasks({ errors, runs }: { errors: Errors; runs: 
       title="Which tasks fail again and again?"
       lead={`The ${shown.length} tasks that ended without an answer in ${least} or more of the ${runs.length} full runs, by the job they belong to. One square for each run, the oldest on the left. Hollow: the task was finished.`}
       note={`${tasks.length} of the ${errors.full} tasks ended without an answer in at least one full run, ${once} of them in only one. The table lists them all.${withCommands.length ? ` ${listed(withCommands.map((index) => inOrder[index].run))}, which worked with commands, ${withCommands.length === 1 ? 'has' : 'have'} ${there || 'none'} of the coloured squares above.` : ''}`}
-      table={{ head: ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp)'], rows: tasks.map((task) => [task.job, task.id, together(task.sector), together(`${task.times} of ${runs.length}`), inFours(task.runs.flatMap((one, index) => (one ? [inOrder[index].run.replace('exp', '')] : [])))]) }}
+      table={{ head: ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp), oldest first'], words: [1, 2, 4], rows: tasks.map((task) => [task.job, task.id, together(task.sector), together(`${task.times} of ${runs.length}`), inFours(task.runs.flatMap((one, index) => (one ? [inOrder[index].run.replace('exp', '')] : [])))]) }}
     >
       <Key reasons={reasonsOf(shown.flatMap((task) => task.runs.flatMap((one) => one ?? [])), errors.reasons)} />
       <Plot

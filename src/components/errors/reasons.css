@@ -6,13 +6,13 @@
  * measures all of it on the card. There is little room left: change one, and run it.
  */
 :root {
-  --why-requests: #4c0033;
-  --why-connection: #d66f99;
-  --why-filter: #2d6f87;
-  --why-limit: #07080a;
-  --why-unreadable: #523189;
-  --why-program: #868ada;
-  --why-other: #3a413b;
+  --why-requests: #40002e;
+  --why-connection: #bf55b4;
+  --why-filter: #003c5f;
+  --why-limit: #020704;
+  --why-unreadable: #61259b;
+  --why-program: #6a81f7;
+  --why-other: #606367;
 }
 
 @media screen {
