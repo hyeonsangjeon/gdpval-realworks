@@ -144,7 +144,7 @@ async function main() {
     await page.mouse.move(0, 0)
     await drawing.focus()
     await page.keyboard.press('ArrowDown')
-    await drawing.getByRole('status').filter({ hasText: `. ${drawn[1].run}: ` }).waitFor({ state: 'attached' })
+    await drawing.getByRole('status').filter({ hasText: `. ${drawn.filter(({ failures }) => failures.length)[1].run}: ` }).waitFor({ state: 'attached' })
 
     // 3. What became of the tasks: a bar is all tasks of the run, each part as long as its share, and the tries are counted over all rounds.
     const again = card(page, 'Did trying again help?')
@@ -390,10 +390,12 @@ async function main() {
     await only.context().close()
 
     // 13. A run may write a word that nobody has given a plain name, or no reason at all. The page shows both, each with a shape of its own.
+    // One made-up failure of each kind, whatever the published runs hold: a failure of theirs without a reason gets another one here.
     const strange = structuredClone(file)
     const at = (id) => strange.reasons.findIndex((reason) => reason.id === id)
+    strange.words = strange.words.map(([said, reason]) => (reason === at('none') ? ['the content filter', at('filter')] : [said, reason]))
     strange.words.push(['quota frozen', at('other')], ['no reason recorded', at('none')])
-    const latest = strange.runs.find(({ run }) => run === full[0].run)
+    const latest = strange.runs.find(({ run, failed }) => full.some((one) => one.run === run) && failed.length > 1)
     latest.failed[0][1] = strange.words.length - 2
     latest.failed[1][1] = strange.words.length - 1
     for (const width of [390, 1440]) {

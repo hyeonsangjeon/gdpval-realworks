@@ -32,15 +32,19 @@ const readChart = (svg) => {
   const words = [...svg.querySelectorAll('[data-beside]')].map((one) => { const { x, y, width, height } = one.getBBox(); return { run: one.dataset.beside, said: [...(one.matches('text') ? [one] : one.querySelectorAll('text'))].map((line) => line.textContent), left: x, right: x + width, top: y, bottom: y + height } })
   return { lines, frames, months, dots, words }
 }
-/** Every dot stands at its value, near its day, inside a frame, and never left of an earlier run. The words beside a dot are those of its run, and the newest run has some. */
-function checkChart({ lines, frames, months, dots, words }, runs, value, name, saysOf) {
+/** The words beside a dot are those of its run and stand at it, on any side, and the newest run has some. */
+function checkWords({ dots, words }, runs, name, saysOf) {
   assert.ok(words.some(({ run }) => run === runs.findLast((one) => saysOf(one))?.run), `${name}: the newest run stands without its number`)
   for (const { run, said, left, right, top, bottom } of words) {
     const dot = dots.find((one) => one.run === run)
     assert.deepEqual(said, saysOf(runs.find((one) => one.run === run)), `${name}: the words beside ${run}`)
     const [across, down] = [Math.max(0, left - dot.x, dot.x - right), Math.max(0, top - dot.y, dot.y - bottom)]
-    assert.ok(across <= dot.r + 3 && down <= dot.r + 9, `${name}: the words of ${run} stand ${across.toFixed(1)} beside its dot and ${down.toFixed(1)} above or below it`)
+    assert.ok(across <= dot.r + 12 && down <= dot.r + 9, `${name}: the words of ${run} stand ${across.toFixed(1)} beside its dot and ${down.toFixed(1)} above or below it`)
   }
+}
+/** Every dot stands at its value, near its day, inside a frame, and never left of an earlier run. */
+function checkChart({ lines, frames, months, dots, words }, runs, value, name, saysOf) {
+  checkWords({ dots, words }, runs, name, saysOf)
   assert.deepEqual(dots.map(({ run }) => run), ids(runs), `${name}: one dot for each run, the first one first`)
   const [low, high] = [lines[0], lines.reduce((top, line) => (line.tick > top.tick ? line : top))]
   assert.ok(high.y < low.y, `${name}: more stands higher`)
@@ -57,9 +61,21 @@ function checkChart({ lines, frames, months, dots, words }, runs, value, name, s
     assert.ok(near(dot.x, day, 6 * dot.r), `${name}, ${run.run}: drawn ${(dot.x - day).toFixed(1)} beside its day`)
   })
 }
+/** The oldest first, and the run that finished the fewest tasks, the older one of two. */
+const byDay = (runs) => [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.run.localeCompare(b.run))
+const fewestOf = (runs) => byDay(runs).reduce((least, run) => (run.finished < least.finished ? run : least))
 /** What stands beside a dot: the finished tasks, for the first and the last of the busy weeks and every run after them, and the average with its base for a full run. */
-const finishedBeside = (runs) => { const least = Math.min(...runs.map(({ finished }) => finished)); return (run) => (run.finished === least && runs.filter(({ finished }) => finished === least).at(-1) === run ? [`${run.run}: ${run.finished}`] : [String(run.finished)]) }
+const finishedBeside = (runs) => { const fewest = fewestOf(runs); return (run) => [run === fewest ? `${run.run}: ${run.finished}` : String(run.finished)] }
 const scoreBeside = (run) => (run.tasks === file.all ? [run.score.toFixed(1), `${run.counted} tasks`] : null)
+
+/** What the box says about every dot of a drawing, read with the keys from the first one to the last. */
+const readBoxes = async (plot) => {
+  const said = []
+  const press = async (key) => { plot.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); await new Promise((done) => { setTimeout(done) }); return plot.querySelector('[role="status"]').textContent }
+  for (let now = await press('Home'), last = null; now !== last && said.length < 500; last = now, now = await press('ArrowRight')) said.push(now)
+  await press('Escape')
+  return said
+}
 
 /** The tasks that several runs shared: where a drawing has each score, read from the numbers of its scale. */
 const readShared = (svg) => {
@@ -125,14 +141,14 @@ async function main() {
     const words = await page.locator('main').innerText()
     assert.doesNotMatch(words, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u2014!]/)
     assert.match(words, /exp025 and exp026 also wanted it to pass the model's own check/)
+    assert.equal(await page.locator('dt', { hasText: /^Answer key$/ }).count(), judged.some((run) => marked(run).length) ? 1 : 0, 'the mark of an answer with content of the answer key is explained')
 
     // 2. The drawings have one dot for each run, at its value and its day, and their numbers are one click away.
-    const byDay = (runs) => [...runs].sort((a, b) => a.date.localeCompare(b.date) || a.run.localeCompare(b.run))
     const scores = card(page, 'What did the judged runs score?')
-    checkChart(await card(page, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(full), ({ finished }) => finished, 'finished', finishedBeside(byDay(full)))
+    checkChart(await card(page, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(full), ({ finished }) => finished, 'finished', finishedBeside(full))
     checkChart(await scores.locator('[data-plot] svg').evaluate(readChart), byDay(judged), ({ score }) => score, 'judged', scoreBeside)
     const span = (values, digits = 0) => [Math.min(...values), Math.max(...values)].map((value) => value.toFixed(digits))
-    const [fewest] = [...full].sort((a, b) => a.finished - b.finished)
+    const fewest = fewestOf(full)
     const finished = await card(page, 'How many tasks did each run finish?').innerText()
     assert.ok(finished.includes(`${fewest.run} finished ${fewest.finished}, every other run ${span(full.filter((run) => run !== fewest).map((run) => run.finished)).join(' to ')}.`), finished)
     assert.ok(finished.includes('by the day it started, or for a run of several parts the day its last part started'))
@@ -177,10 +193,11 @@ async function main() {
     const table = page.getByRole('region', { name: /^The numbers: How far apart/ })
     assert.equal((await table.innerText()).match(/\d+\.\d, do not compare/g)?.length ?? 0, file.repeat.tasks.flatMap(({ id, scores: some }) => file.repeat.runs.filter((run, at) => some[at] !== null && crossed(run, id))).length)
     for (const name of ['How many tasks did each run finish?', 'What did the judged runs score?']) assert.ok((await page.getByRole('region', { name: `The numbers: ${name}` }).locator('thead').innerText()).includes('Date'), `${name}: a date that is not the last day of a run`)
-    const drawing = scores.locator('[data-plot]')
-    await drawing.focus()
-    await page.keyboard.press('ArrowRight')
-    await drawing.getByRole('status').filter({ hasText: /average of \d+ tasks?/ }).waitFor({ state: 'attached' })
+    // The box of every dot says the same as its row, and it counts the tasks without a score.
+    const tasksIn = (count) => `${count} ${count === 1 ? 'task' : 'tasks'}`
+    const unscored = ({ tasks, counted }) => (counted < tasks ? `. ${tasks - counted} of its ${tasks} tasks ${tasks - counted === 1 ? 'has' : 'have'} no score` : '')
+    assert.deepEqual((await scores.locator('[data-plot]').evaluate(readBoxes)).sort(), judged.map((run) => `${run.score.toFixed(1)}, average of ${tasksIn(run.counted)}. ${run.model}, ${run.run}, ${daysOf(run)}${unscored(run)}`).sort())
+    assert.deepEqual((await card(page, 'How many tasks did each run finish?').locator('[data-plot]').evaluate(readBoxes)).sort(), full.map((run) => `${run.finished} of ${tasksIn(run.tasks)}. ${run.model}, ${run.run}, ${daysOf(run)}`).sort())
 
     // 3. A column name sorts both ways, a sort by score says that it is no ranking, and the address keeps it.
     const head = (name) => page.getByRole('columnheader', { name, exact: true })
@@ -291,11 +308,12 @@ async function main() {
     }))
 
     // 8. A list with other runs than today's is drawn too: one between the busy weeks and May, one of next year, none of
-    // the four with the same set-up, no small test with a score, and one that was judged without any score.
+    // the four with the same set-up, no small test with a score, and one that was judged without any score. The one of
+    // next year finished as few tasks as an older run, which then keeps its name in the drawing.
     const odd = structuredClone(file)
     const pattern = odd.runs.find(({ run }) => run === 'exp020')
     odd.runs = [
-      { ...pattern, run: 'exp902', from: '2027-02-03', date: '2027-02-03', seconds: null },
+      { ...pattern, run: 'exp902', from: '2027-02-03', date: '2027-02-03', seconds: null, finished: fewest.finished },
       { ...pattern, run: 'exp901', from: '2026-04-20', date: '2026-04-20', dayOfJudging: true, grade: 'a-grade', judge: 'gpt-5.6-sol' },
       ...odd.runs.filter(({ run, tasks }) => !['exp017', 'exp018', 'exp019', 'exp020'].includes(run) && tasks === odd.all),
     ]
@@ -307,27 +325,31 @@ async function main() {
     await drawn.goto(`${base}/?tab=runs`)
     await drawn.locator('[data-run="exp901"]').waitFor()
     assert.deepEqual((await listed(drawn)).sort(), ids(odd.runs).sort())
-    checkChart(await card(drawn, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(odd.runs), ({ finished }) => finished, 'another list', finishedBeside(byDay(odd.runs)))
+    checkChart(await card(drawn, 'How many tasks did each run finish?').locator('[data-plot] svg').evaluate(readChart), byDay(odd.runs), ({ finished }) => finished, 'another list', finishedBeside(odd.runs))
     assert.match(await drawn.locator('[data-run="exp901"]').innerText(), /day of the judging/)
     assert.doesNotMatch(await drawn.locator('main').innerText(), /NaN|null|undefined|Infinity/)
     await later.close()
 
-    // Full runs of the weeks to come stand close together. No number may lie on another one, and the newest run has its two.
+    // Full runs of the weeks to come stand close together. No number may lie on another one, each stands at its own dot,
+    // and the newest run has its two. A single later run has them beside its dot, because older ones take the room below.
     const after = (days) => new Date(Date.parse(byDay(open).at(-1).date) + days * 86_400_000).toISOString().slice(0, 10)
     const last = full.find(({ score }) => score !== null)
-    const more = structuredClone(file)
-    more.runs.unshift(...[['exp905', after(24), 86.7, 217], ['exp904', after(12), 84.2, 216], ['exp903', after(7), 87.2, 213]].map(([run, date, score, finished]) => ({ ...last, run, from: date, date, score, finished, again: null })))
-    await Promise.all([360, 768, 1024, 1280].map(async (width) => {
+    const lists = [[['exp903', after(7), 83.3, 214]], [['exp905', after(24), 86.7, 217], ['exp904', after(12), 84.2, 216], ['exp903', after(7), 87.2, 213]]]
+    await Promise.all(lists.flatMap((made) => [360, 768, 1024, 1280].map(async (width) => {
+      const more = [...made.map(([run, date, score, finished]) => ({ ...last, run, from: date, date, score, finished, again: null })), ...open]
       const crowd = await browser.newContext({ viewport: { width, height: 900 } })
       const crowded = await crowd.newPage()
-      await crowded.route('**/generated/runs.json', (route) => route.fulfill({ json: more }))
+      await crowded.route('**/generated/runs.json', (route) => route.fulfill({ json: { ...file, runs: more } }))
       await crowded.goto(`${base}/?tab=runs`)
-      await crowded.locator('[data-run="exp905"]').waitFor()
+      await crowded.locator(`[data-run="${made[0][0]}"]`).waitFor()
       await crowded.evaluate(() => document.fonts.ready)
-      assert.deepEqual((await crowded.evaluate(lookAtPage)).over, [], `${width}: words on other words`)
-      for (const [name, number] of [['How many tasks did each run finish?', '217'], ['What did the judged runs score?', '86.7']]) assert.ok((await card(crowded, name).locator('[data-plot] svg text').allTextContents()).includes(number), `${width}: the newest run stands without its number under "${name}"`)
+      const at = `${width}, ${made.length} more`
+      assert.deepEqual((await crowded.evaluate(lookAtPage)).over, [], `${at}: words on other words`)
+      const chartOf = (name) => card(crowded, name).locator('[data-plot] svg').evaluate(readChart)
+      checkWords(await chartOf('How many tasks did each run finish?'), byDay(more.filter(({ tasks }) => tasks === file.all)), `${at}, finished`, finishedBeside(more.filter(({ tasks }) => tasks === file.all)))
+      checkWords(await chartOf('What did the judged runs score?'), byDay(more.filter(({ score }) => score !== null)), `${at}, judged`, scoreBeside)
       await crowd.close()
-    }))
+    })))
 
     // 9. Without its data the page says so.
     const context = await browser.newContext()

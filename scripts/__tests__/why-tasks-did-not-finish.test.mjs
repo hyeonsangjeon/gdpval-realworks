@@ -293,7 +293,13 @@ test('the runs without a report are those that the list of runs has and this pag
   const absent = list.filter(({ run: id, hidden }) => !hidden && !errors.runs.some((one) => one.run === id));
   const left = absent.map(({ tasks, finished }) => tasks - finished).filter(Boolean);
   assert.deepEqual(errors.withoutReport, { runs: absent.length, lost: left.length, tasks: left.reduce((sum, tasks) => sum + tasks, 0) });
-  if (absent.every(({ date }) => date <= '2026-12-27')) assert.deepEqual(errors.withoutReport, { runs: 14, lost: 10, tasks: 12 });
+  // Counted by hand on 30 December 2026: 10 of these 14 runs left 12 tasks without an answer. A run that becomes a part of a composed one leaves the page, and its number stays.
+  const counted = { exp036: 1, exp043: 1, exp044: 1, exp045: 1, exp046: 1, exp047: 1, exp049: 0, exp051: 1, exp054: 0, exp057: 0, exp058: 0, exp060: 2, exp061: 2, exp063: 1 };
+  for (const [id, lost] of Object.entries(counted)) {
+    const { tasks, finished, hidden, page } = list.find((one) => one.run === id);
+    assert.equal(tasks - finished, lost, id);
+    assert.equal(absent.some((one) => one.run === id), !hidden && !page, id);
+  }
 });
 
 test('the full runs that were judged give the same reasons here as on the first page', () => {
