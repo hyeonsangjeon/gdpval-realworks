@@ -13,13 +13,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 import { OFFICIAL_GRADE_IDS, OFFICIAL_TASK_COUNT } from '../src/lib/officialExperimentScope.js'
-import { isHiddenGrade } from '../src/lib/officialFilter.ts'
 import { answerKeyNote } from '../src/lib/scoreBasis.js'
 import { REASONS as ENDED, placeOf, wordOf } from '../src/lib/whyNotFinished.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GENERATED = join(ROOT, 'public', 'generated')
+const { isHiddenGrade } = await loadOfficialFilter()
 
 /** The nine sectors of the benchmark, by the names the page has room for. */
 export const SECTORS = {

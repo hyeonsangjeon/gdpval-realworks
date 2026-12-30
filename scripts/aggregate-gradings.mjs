@@ -16,9 +16,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { derivedSourceFor, hiddenGradeReason, successorGradeFor } from '../src/lib/officialFilter.ts'
+import { loadOfficialFilter } from './load-official-filter.mjs'
 
 const GENERATED = join(fileURLToPath(new URL('..', import.meta.url)), 'public', 'generated')
+const { derivedSourceFor, hiddenGradeReason, successorGradeFor } = await loadOfficialFilter()
 
 /** The grading that a line on the page leads to, for one that the list of gradings leaves out. */
 const OTHER = { superseded: successorGradeFor, derived: derivedSourceFor }

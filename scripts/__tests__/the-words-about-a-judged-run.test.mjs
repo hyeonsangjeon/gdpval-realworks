@@ -11,14 +11,20 @@ import { fileURLToPath } from 'node:url';
 
 import { answersUrl } from '../aggregate-grades.mjs';
 import { buildGradings } from '../aggregate-gradings.mjs';
-import { hiddenGradeReason, isHiddenGrade } from '../../src/lib/officialFilter.ts';
+import { loadOfficialFilter } from '../load-official-filter.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const { hiddenGradeReason, isHiddenGrade } = await loadOfficialFilter();
 const read = async (path) => JSON.parse(await readFile(join(ROOT, path), 'utf8'));
 const [file, { runs }, grades, sentences] = await Promise.all(['public/generated/gradings.json', 'public/generated/runs.json', 'public/generated/grades-index.json', 'src/data/runDifferences.json'].map(read));
 
 test('the file is the one that these sources give', () => {
   assert.deepEqual(buildGradings({ runs, grades }), file);
+});
+
+test('Node 20 can build the data of Results and of the gradings', async () => {
+  // It cannot import a TypeScript file, so scripts/load-official-filter.mjs reads one for them.
+  for (const script of ['aggregate-results', 'aggregate-gradings']) assert.doesNotMatch(await readFile(join(ROOT, 'scripts', `${script}.mjs`), 'utf8'), /\b(?:from|import)\s*\(?\s*['"][^'"\n]+\.tsx?['"]/, script);
 });
 
 test('the short name of every judged run leads to its one listed grading', () => {
