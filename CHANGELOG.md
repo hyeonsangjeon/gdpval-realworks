@@ -44,8 +44,8 @@ entries land under a fresh dated heading the day they merge to `main`.
     average that its tasks do not give, a grading that is listed twice, or a checklist that changed without a new
     version. What is only new, such as another judge, is named on the console, and the page says it or says less.
   - The list and the page of a grading now follow the same rule for the tasks that count as 0 without the judge
-    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. `runs.json` has the averages with four
-    digits, so that no page rounds a rounded number.
+    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. The library Recharts is gone from the
+    site: every chart is a drawing of our own now.
   - New tests in `scripts/__tests__/`: `gradings-data` counts the numbers of the page again from the grade files, and
     `gradings-page` compares every dot, box, bar and row with the file, at five widths and in both themes.
 - 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the
