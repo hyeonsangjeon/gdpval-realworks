@@ -256,9 +256,13 @@
     }
   }
 
-  /* The bar at the bottom of a phone must not lie over what the keyboard has just reached. */
+  /* The head of the page and the bar at the bottom of a phone must not lie over what the keyboard or a link has just reached. */
   html:has([data-bottom-bar]) {
-    scroll-padding-bottom: 5rem;
+    scroll-padding-block: 5rem;
+  }
+  /* The Notes have a head too, but their own places for the links to a part of a note. */
+  html:not(:has([data-bottom-bar])) :is(:focus-visible, [data-ring]) {
+    scroll-margin-block: 5rem;
   }
 
   html:has(dialog[open]) {
@@ -300,6 +304,21 @@
   *:focus-visible {
     outline: 2px solid hsl(var(--primary));
     outline-offset: 2px;
+  }
+
+  /* A title only says where a reader has arrived. There is nothing to do with it. */
+  :is(h1, h2):focus-visible {
+    outline: none;
+  }
+}
+
+@layer components {
+  /*
+   * A field for a search or a choice. On a phone its text has 16 pixels: below
+   * that, Safari zooms the page in when the field is touched, and leaves it so.
+   */
+  .dash-field {
+    @apply h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-base text-dash-text md:text-sm;
   }
 }
 
