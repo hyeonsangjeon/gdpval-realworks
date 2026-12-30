@@ -54,7 +54,7 @@ export const tooltipTexts = {
     structureVsReasoning:
       "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others. The bar shows how many of those lines were met.",
     sectorHeatmap:
-      "The share of the checklist lines that were met in each sector. The more a cell stands out, the higher its share.",
+      "The share of the checklist lines that were met in each kind of work. The more a cell stands out, the higher its share.",
     rubricSeverity:
       "OpenAI gave every line of a checklist a number of points. Lines with a minus take points away: there, met means that none were taken.",
     routeExposure:
@@ -73,7 +73,7 @@ export const aboutContent = {
   sections: [
     {
       heading: 'What was tested',
-      body: `GDPval is a set of ${TASK_TOTAL_PLACEHOLDER} tasks from real office work: 44 jobs in 9 sectors. AI models did these tasks here and handed in files, such as a report, a table or a drawing.`,
+      body: `GDPval is a set of ${TASK_TOTAL_PLACEHOLDER} tasks from real office work: 44 jobs from 9 kinds of work. AI models did these tasks here and handed in files, such as a report, a table or a drawing.`,
     },
     {
       heading: 'A run and its number',

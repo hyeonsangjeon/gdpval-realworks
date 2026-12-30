@@ -139,11 +139,11 @@ function fromGrade(grade, record, line, sectorOf) {
 function judgedAs(grade) {
   const { avg_score_pct: published, graded_tasks: counted } = grade.summary
   const scores = grade.tasks.map(scoreOf).filter((score) => score !== null)
-  const average = scores.length ? round(mean(scores)) : null
-  // The published average was rounded by another program, so the last digit may differ.
+  const average = scores.length ? round(mean(scores), 4) : null
+  // The published average was rounded to two digits by another program. The pages print one digit, so they get the average before it was rounded.
   must(scores.length === (counted ?? 0) && (average === null || Math.abs(average - published) < 0.011), `${runOf(grade)}: the rows give ${average} over ${scores.length}, the grade says ${published} over ${counted}`)
   const by = { grade: grade.id, judge: grade.judge_model }
-  if (average !== null) return { ...by, score: published, counted, read: grade.tasks.filter((task) => stateOf(task) === 'judged').length }
+  if (average !== null) return { ...by, score: average, counted, read: grade.tasks.filter((task) => stateOf(task) === 'judged').length }
   warn(`${runOf(grade)}: it was judged, and no task has a score`)
   return { ...by, score: null, counted: null, read: null }
 }

@@ -289,11 +289,19 @@ test('the average of a sector is worked out from its tasks, so the page does not
 
 test('a judged run shows the published average and its base', () => {
   const judged = open.filter(({ score }) => score !== null);
-  for (const one of judged) {
+  const twice = [];
+  for (const one of file.runs.filter(({ score }) => score !== null)) {
     const grade = grades.find(({ id }) => id === one.grade);
-    assert.deepEqual([one.score, one.counted, one.tasks, one.judge, one.model], [grade.summary.avg_score_pct, grade.summary.graded_tasks, grade.tasks.length, grade.judge_model, grade.inference_model], one.run);
+    assert.deepEqual([one.counted, one.tasks, one.judge, one.model], [grade.summary.graded_tasks, grade.tasks.length, grade.judge_model, grade.inference_model], one.run);
+    // The average before it was rounded to two digits, so that one digit of it is the same here and on the page of the grading.
+    const scores = grade.tasks.filter((task) => !task.error && typeof task.avg_score === 'number').map((task) => task.pct_exact ?? task.avg_score * 100);
+    const exact = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+    assert.ok(Math.abs(one.score - exact) < 0.0001, `${one.run}: the list has ${one.score}, and the average of its tasks is ${exact}`);
+    assert.ok(Math.abs(one.score - grade.summary.avg_score_pct) < 0.011, `${one.run}: the grade says ${grade.summary.avg_score_pct}`);
+    if (one.score.toFixed(1) !== grade.summary.avg_score_pct.toFixed(1)) twice.push(one.run);
     assert.ok(one.read <= one.counted, one.run);
   }
+  assert.ok(twice.length > 0, 'at least one average was wrong when it was rounded twice');
   const zeros = judged.map((one) => [one.run, one.counted - one.read]).sort((a, b) => b[1] - a[1]);
   assert.equal(zeros[0][0], 'exp003');
   assert.ok(judged.some(({ judge, model }) => judge === model), 'the page says that the judge marked its own runs');

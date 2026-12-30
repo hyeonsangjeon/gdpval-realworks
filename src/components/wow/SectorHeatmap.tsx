@@ -85,7 +85,7 @@ function highMagnitudeCaveat(m: SectorWowMetric): string | undefined {
     return 'The number of lines is not recorded by this run.'
   }
   if (counted === 0) {
-    return `The judge marked no line worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more in this sector, so this does not mean 0%.`
+    return `The judge marked no line worth ${HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more in this kind of work, so this does not mean 0%.`
   }
   if (counted < MIN_READABLE_HIGH_MAGNITUDE_ITEMS) {
     return `Only ${counted} ${counted === 1 ? 'line' : 'lines'}: fewer than ${MIN_READABLE_HIGH_MAGNITUDE_ITEMS} are too few for a share.`
@@ -165,7 +165,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
             <div className="flex items-center gap-2">
               <Grid3x3 className="w-4 h-4 text-dash-good" />
               <span className="text-sm font-semibold text-foreground">
-                Share of the lines met, by sector
+                Share of the lines met, by kind of work
               </span>
               <InfoTooltip content={tooltipTexts.wow.sectorHeatmap} position="top" />
             </div>
@@ -177,7 +177,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
                 Data not available
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                This grading did not record the shares by sector.
+                This grading did not record the shares by kind of work.
               </p>
             </div>
           ) : (
@@ -185,7 +185,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               <table className="w-full text-xs">
                 <thead>
                   <tr>
-                    <th className="text-left text-muted-foreground font-normal pb-2">Sector</th>
+                    <th className="text-left text-muted-foreground font-normal pb-2">Kind of work</th>
                     {header.map((h) => (
                       <th key={h} className="px-1 text-center text-muted-foreground font-normal pb-2">
                         {h}
@@ -230,7 +230,7 @@ export default function SectorHeatmap({ wow, delay = 0 }: Props) {
               {hasUnreadable && (
                 <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
                   * A dashed frame means: do not read this share as a result. The judge
-                  marked no such line in the sector (shown as a dash), fewer than{' '}
+                  marked no such line in that kind of work (shown as a dash), fewer than{' '}
                   {MIN_READABLE_HIGH_MAGNITUDE_ITEMS} of them, or their number is not
                   recorded.
                 </p>

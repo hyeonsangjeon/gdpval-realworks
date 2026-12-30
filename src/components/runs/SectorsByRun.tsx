@@ -25,7 +25,7 @@ export default function SectorsByRun({ runs, sectors, all }: { runs: readonly Ru
   const whole = groups[0][0]
   return (
     <details className="group rounded-md border border-dash-border bg-dash-card px-4 py-3 md:px-6">
-      <summary className="cursor-pointer rounded-sm text-sm text-dash-text"><span className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">By kind of work</span><span className="mt-1 block text-dash-text-secondary sm:ml-3 sm:mt-0 sm:inline">The same runs in each of the nine sectors. <span className="text-dash-accent underline underline-offset-4 group-open:hidden">Open the table</span></span></summary>
+      <summary className="cursor-pointer rounded-sm text-sm text-dash-text"><span className="font-serif text-[21px]/[1.25] font-semibold text-dash-heading">By kind of work</span><span className="mt-1 block text-dash-text-secondary sm:ml-3 sm:mt-0 sm:inline">The same runs in each of the nine kinds. <span className="text-dash-accent underline underline-offset-4 group-open:hidden">Open the table</span></span></summary>
       <div className="mt-4">
         <fieldset className="flex flex-wrap gap-2 text-sm">
           <legend className="sr-only">What each field shows</legend>
@@ -37,8 +37,8 @@ export default function SectorsByRun({ runs, sectors, all }: { runs: readonly Ru
         </fieldset>
         <p className="mt-3 text-sm text-dash-text-secondary">
           {shown === 'finished'
-            ? 'How many tasks of a sector ended with an answer. That says nothing about how good it was. The more a field stands out, the more of its tasks are missing.'
-            : 'The average score from 0 to 10 that the model gave its own answers in a sector. It is no judged score.'}
+            ? 'How many tasks of each kind ended with an answer. That says nothing about how good it was. The more a field stands out, the more of its tasks are missing.'
+            : 'The average score from 0 to 10 that the model gave its own answers to the tasks of each kind. It is no judged score.'}
           {shown === 'own' && with_.length < runs.length && ` ${plural(runs.length - with_.length, 'run')} without such a score ${runs.length - with_.length === 1 ? 'is' : 'are'} left out.`}
         </p>
         {with_.length === 0 ? <p className="py-6 text-center text-sm text-dash-text-secondary">None of the runs shown gave itself a score.</p> : (

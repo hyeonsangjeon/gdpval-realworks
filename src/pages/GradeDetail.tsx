@@ -180,7 +180,7 @@ function Grade({ grade, gradings, coming, results, pending }: { grade: GradeResu
       {besides.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-dash-text">
           <label htmlFor="beside">Compare with</label>
-          <select id="beside" value={beside?.run.run ?? 'none'} onChange={(event) => { const next = new URLSearchParams(searchParams); next.set('with', event.target.value); setSearchParams(next, { replace: true, preventScrollReset: true }) }} className="h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text">
+          <select id="beside" value={beside?.run.run ?? 'none'} onChange={(event) => { const next = new URLSearchParams(searchParams); next.set('with', event.target.value); setSearchParams(next, { replace: true, preventScrollReset: true }) }} className="dash-field">
             {besides.map(({ run }) => <option key={run.run} value={run.run}>{run.model} ({run.run})</option>)}
             <option value="none">nothing</option>
           </select>

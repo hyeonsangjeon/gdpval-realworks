@@ -8,7 +8,7 @@ import { modelColour } from '../../lib/modelColour'
 import { answerKeyOf } from './answerKey'
 import { START, dates, days, failedAtFirst, firstDown, modelsOf, mostUnread, share, unread, type Choice, type Run, type Sort } from './readRuns'
 
-const FIELD = 'h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text'
+const FIELD = 'dash-field'
 const COLUMNS: { by: Sort; name: string; width: string; right?: boolean }[] = [
   { by: 'model', name: 'Run', width: '' },
   { by: 'date', name: 'Date', width: 'lg:w-[112px]' },

@@ -11,7 +11,7 @@ export interface TaskRow extends Row { task: TaskGrade }
 
 /** So many rows at first. All of them are one click away. */
 const FIRST = 25
-const FIELD = 'h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text'
+const FIELD = 'dash-field'
 
 const START = { choice: { sort: 'score', down: false, sector: '', band: 'all', words: '' } as Choice, open: false }
 /** How a reader left the table of a grading. A job leads to another page, and the way back leads to the same rows. */

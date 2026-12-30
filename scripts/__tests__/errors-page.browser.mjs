@@ -214,13 +214,13 @@ async function main() {
       assert.deepEqual((await keyOf(kinds)).map(({ fill, said }) => [fill, said]), together.map(({ id, name, tasks }) => [fillOf({ reason: id }), `${name} ${tasks}`]), words)
       assert.deepEqual(await boxesOf(kinds), should.flatMap(({ name, reasons }) => reasons.map((reason) => `${reason.name}. ${tasksIn(reason.tasks)} in ${name}`)), words)
       assert.deepEqual(await numbersOf(kinds), [
-        ['Sector', 'Not finished', 'Out of', 'Share', ...together.map(({ name }) => name)],
+        ['Kind of work', 'Not finished', 'Out of', 'Share', ...together.map(({ name }) => name)],
         ...should.map(({ name, base: out, failures }) => [name, `${failures.length}`, `${out}`, percent(failures.length, out), ...together.map(({ id }) => `${count(failures, id)}`)]),
       ], words)
     }
     await checkKinds(full, 'all models')
     const [[, usual], retail] = [file.sectors.find(([name]) => name !== 'Retail'), file.sectors.find(([name]) => name === 'Retail')[1]]
-    assert.ok(plain(await kinds.innerText()).includes(`A full run has ${usual} tasks in a sector, and ${retail} in Retail.`))
+    assert.ok(plain(await kinds.innerText()).includes(`A full run has ${usual} tasks of each kind, and ${retail} in Retail.`))
     const choice = kinds.getByLabel('Runs of')
     const models = [...new Set(full.map(({ model }) => model))]
     assert.equal(await choice.locator('option').count(), models.length + 1)
@@ -280,7 +280,7 @@ async function main() {
       ...full.map((run) => { const own = new Map(parts(run).map(({ id, tasks }) => [id, tasks])); return [`${run.run}, ${run.model}`, ...['atOnce', 'after', 'own', 'lost'].map((id) => own.get(id) ?? 0), run.again?.tasks ?? '–', run.again?.finished ?? '–'].map(String) }),
     ])
     assert.deepEqual(await numbersOf(often), [
-      ['Job', 'Task', 'Sector', 'Runs without an answer', 'Which runs (exp), oldest first'],
+      ['Job', 'Task', 'Kind of work', 'Runs without an answer', 'Which runs (exp), oldest first'],
       ...repeated.map(({ job, id, sector, times, places }) => [job, id, sector, `${times} of ${full.length}`, oldest.filter((_, column) => places[column]).map(({ run }) => run.replace('exp', '')).join(', ')]),
     ])
 

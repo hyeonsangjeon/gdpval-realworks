@@ -56,13 +56,13 @@ export default function SectorBars({ errors, runs }: { errors: Errors; runs: rea
   return (
     <ResultCard
       title="In which kinds of work?"
-      lead={`Share of the tasks of a sector that ended without an answer in ${chosen.length === 1 ? 'one full run' : `${chosen.length} full runs`}, the largest share on top.`}
-      note={`A full run has 25 tasks in a sector, and 20 in Retail.${chosen.length === 1 ? ' With so few, one task more or less moves a bar by 4 or 5 points.' : ' A few tasks that failed in many runs make up much of a bar, as the chart below shows.'}`}
-      table={{ head: ['Sector', 'Not finished', 'Out of', 'Share', ...reasonsOf(lost, errors.reasons).map(({ name }) => name)], rows: sectors.map(({ name, base, failed }) => [name, failed.length, base, percent(failed.length, base), ...reasonsOf(lost, errors.reasons).map(({ id }) => failed.filter(({ reason }) => reason === id).length)]) }}
+      lead={`Share of the tasks of one kind of work that ended without an answer in ${chosen.length === 1 ? 'one full run' : `${chosen.length} full runs`}, the largest share on top.`}
+      note={`A full run has 25 tasks of each kind, and 20 in Retail.${chosen.length === 1 ? ' With so few, one task more or less moves a bar by 4 or 5 points.' : ' A few tasks that failed in many runs make up much of a bar, as the chart below shows.'}`}
+      table={{ head: ['Kind of work', 'Not finished', 'Out of', 'Share', ...reasonsOf(lost, errors.reasons).map(({ name }) => name)], rows: sectors.map(({ name, base, failed }) => [name, failed.length, base, percent(failed.length, base), ...reasonsOf(lost, errors.reasons).map(({ id }) => failed.filter(({ reason }) => reason === id).length)]) }}
     >
       <label className="mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-dash-text-secondary">
         Runs of
-        <select value={model} onChange={(event) => { picked = event.target.value; setChoice(picked) }} className="h-9 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-sm text-dash-text">
+        <select value={model} onChange={(event) => { picked = event.target.value; setChoice(picked) }} className="dash-field">
           <option value="">all models ({runs.length} runs)</option>
           {modelsOf(runs).map((one) => <option key={one.model} value={one.model}>{one.model} ({plural(one.runs, 'run')})</option>)}
         </select>
@@ -70,8 +70,8 @@ export default function SectorBars({ errors, runs }: { errors: Errors; runs: rea
       <Key reasons={reasonsOf(lost, errors.reasons)} />
       <Plot
         layout={layout}
-        alt={`Tasks without an answer by sector: ${sectors.map(({ name, failed, base }) => `${name} ${failed.length} of ${base}`).join(', ')}.`}
-        keys="Reasons by sector. Left and right go along the bars, up and down from sector to sector."
+        alt={`Tasks without an answer by kind of work: ${sectors.map(({ name, failed, base }) => `${name} ${failed.length} of ${base}`).join(', ')}.`}
+        keys="Reasons by kind of work. Left and right go along the bars, up and down from one kind to the next."
       />
     </ResultCard>
   )

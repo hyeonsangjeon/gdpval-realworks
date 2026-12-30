@@ -259,7 +259,7 @@ static React application backed by generated repository data.
 | View | What you can inspect |
 |---|---|
 | Results (first page) | The judged scores of the runs over all 220 tasks: every task as a dot, two models on the same tasks, 9 sectors, and the tasks without a score |
-| Runs | Every run in one list: what was different, how many tasks it finished, its judged score, by sector and over time |
+| Runs | The runs in one list, apart from three trials and the runs without published results: what was different, how many tasks it finished, its judged score, by sector and over time |
 | Experiment detail | All 220 task states, files, prompts, retries, and errors |
 | Grading | Evidence-linked rubric results and judge metadata |
 | [RealWorks Field Notes](https://hyeonsangjeon.github.io/gdpval-realworks/notes) | Chronological engineering decisions with explicit evidence caveats |

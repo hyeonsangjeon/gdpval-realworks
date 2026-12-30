@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 import YAML from 'yaml'
 
-import { builtCharts, everyChartIsRecounted, gitShow, reportEntry, reportText, shownCharts } from '../note-charts-set.mjs'
+import { builtCharts, everyChartIsRecounted, gitShow, groupBy, reportEntry, reportText, shownCharts } from '../note-charts-set.mjs'
 import { readRepoFile } from '../note-text.mjs'
 
 const SLUG = 'what-does-success-mean'
@@ -64,7 +64,7 @@ test('success-scores-of-220: every task stands on its score, and most successes 
 test('success-44-jobs: five tasks for each job, 29 jobs without a failure, and the three errors of the software developers are code that broke off', async () => {
   const { numbers, data } = (await builtCharts(SLUG))['success-44-jobs']
   const scores = new Map(july.map((row) => [row.task, row]))
-  const jobs = Map.groupBy(catalog, (task) => `${task.sector}: ${task.occupation}`)
+  const jobs = groupBy(catalog, (task) => `${task.sector}: ${task.occupation}`)
   assert.equal(numbers.jobs, jobs.size)
   assert.ok([...jobs.values()].every((own) => own.length === 5))
   // The report prints the first letters of the job beside each score: the scores stand at the right jobs.

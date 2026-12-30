@@ -8,7 +8,7 @@
   "exp009": { "different": "As exp008, with the instructions cut to about 25 lines." },
   "exp010": { "different": "As exp008, but the programs ran in Azure's code interpreter, not on our server, and the model was not asked for a confidence number." },
   "exp011": { "different": "As exp008, with about 80 more Python packages and a list of them in the instructions. Our program had also changed: more memory, and it kept sound and video files." },
-  "exp012": { "different": "Only the information sector. As exp011, but a second model listened to the sound files first and wrote notes." },
+  "exp012": { "different": "Only the tasks of one kind of work, Information. As exp011, but a second model listened to the sound files first and wrote notes." },
   "exp013": { "different": "The set-up of exp012 on all tasks. The settings ask for high reasoning effort, but our program never passed that on." },
   "exp014": { "different": "In effect the same as exp013: its reasoning setting (medium) was never passed on either." },
   "exp017": { "different": "The set-up of exp012 on all tasks. The settings ask for high reasoning effort, but our program never passed that on." },
