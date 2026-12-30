@@ -8,7 +8,7 @@ import Composition from './Composition'
 import CostDetail from './CostDetail'
 import OwnOpinion from './OwnOpinion'
 import Prompts from './Prompts'
-import Records from './Records'
+import Records, { hasTries } from './Records'
 import RunFigures from './RunFigures'
 import RunHead from './RunHead'
 import RunScore from './RunScore'
@@ -132,7 +132,7 @@ export default function Run({ id, report, grade, about, different, why, again }:
         </div>
       </Fold>
       <Fold title="What it cost" more="solving and judging" open="cost"><CostDetail report={report} grade={grade} /></Fold>
-      <Fold title="Time, files and tries" more="as the run recorded them" open="records"><Records report={report} /></Fold>
+      <Fold title={hasTries(report) ? 'Time, files and tries' : 'Time and files'} more="as the run recorded them" open="records"><Records report={report} /></Fold>
       {notes.length > 0 && (
         <Fold title="Notes that use this run" more={String(notes.length)} open="notes">
           <ul className="space-y-3 text-sm">{notes.map(({ slug, lens }) => <li key={slug}><Link to={`/notes/${slug}`} className={LINK}>{relatedNoteTitle(slug)}</Link><span className="block text-dash-text-muted">{relatedNoteLensLabels[lens]}</span></li>)}</ul>

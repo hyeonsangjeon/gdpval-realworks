@@ -419,6 +419,7 @@ async function main() {
     await old.locator('[data-task]').first().click()
     assert.equal(await words(old.getByTestId('failed-own-check')), "The answer did not pass the model's own check, so this run did not count it as a success.")
     assert.match(await words(old.getByTestId('external-grade')), /This site shows no judged score for this run\.$/)
+    assert.equal(await old.locator('details[data-fold="records"] h2').textContent(), 'Time, files and tries')
     await old.context().close()
     // In most runs every answer counted, so only a failure led to a second try. Their page says nothing about a check.
     const plain = reports.find(({ short_id: id, summary: s }) => s.retried_count > 1 && s.success_count + s.error_count === s.total_tasks && !results.runs.some(({ run }) => run === id)).short_id
@@ -492,6 +493,8 @@ async function main() {
     for (const part of [`Finished at once: ${220 - tries.finished - ended.length}`, `Finished after another try: ${tries.finished}`, `Not finished: ${ended.length}`]) assert.ok(became35.includes(part), became35)
     assert.equal(await sol.getByRole('link', { name: 'The answers on Hugging Face' }).getAttribute('href'), `https://huggingface.co/datasets/HyeonSang/${whole.meta.experiment_id}`)
     assert.equal(thirdsAreRight(await words(card(sol, 'Did longer work score better?')), GIVEN.filter(wasJudged), standIn(whole).task_results, 'exp035'), false, 'a gap beyond chance')
+    // Its record has no rounds, so the part on time and files does not promise tries.
+    assert.equal(await sol.locator('details[data-fold="records"] h2').textContent(), 'Time and files')
     // The record of its cost holds few calls, and the later count says on how many it stands.
     await sol.locator('details[data-fold="cost"]').evaluate((node) => { node.open = true })
     const costs = await words(sol.locator('[data-cost-summary-field="problem_solving_cost"]'))
