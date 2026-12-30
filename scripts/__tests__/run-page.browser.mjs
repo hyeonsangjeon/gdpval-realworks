@@ -24,10 +24,13 @@ const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
 /** All 220 tasks with their jobs. Every run did some of them. */
 const { task_results: ALL } = await read('reports/exp042.json')
 const jobs = new Map(ALL.map(({ task_id: id, sector, occupation }) => [id, { sector, occupation }]))
+/** What the judge gave in exp035. In its made-up report the good answers are the quick ones, so that the gap between its thirds is no chance. */
+const { grade: { tasks: GIVEN } } = await read('runs/exp035.json')
+const given = new Map(GIVEN.map((task) => [task.task_id, task.avg_score]))
 
 /** A report that a page can read: the tasks, the failed ones with their messages and the number that the model's own check refused are the published ones. The rest is made up. One task takes far longer than all others. */
 function standIn({ short_id: id, meta, summary, error_tasks: lost }) {
-  const task = (task_id, index, more) => ({ task_id, ...jobs.get(task_id), status: 'success', retried: meta.execution_mode !== 'codex_foundry' && index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 14_000 + (index % 36) * 1000, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
+  const task = (task_id, index, more) => ({ task_id, ...jobs.get(task_id), status: 'success', retried: meta.execution_mode !== 'codex_foundry' && index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 14_000 + (id === 'exp035' ? Math.round(100 - 100 * given.get(task_id)) : index % 36) * 1000 + index, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
   const ended = new Set(lost.map(({ task_id }) => task_id))
   const refused = summary.total_tasks - summary.success_count - summary.error_count
   const others = ALL.filter(({ task_id }) => !ended.has(task_id)).slice(0, summary.total_tasks - lost.length)
@@ -71,6 +74,21 @@ async function noHoles(page, what) {
 const wasJudged = (task) => !task.error && task.avg_score !== null && task.reached_judge !== false
 /** Near 0 and 100 the grading keeps a rounded score and the exact one beside it. */
 const scoreOf = (task) => task.pct_exact ?? task.avg_score * 100
+/** The sentence about the quickest and the slowest third, worked out once more from the times and the scores. Says whether their gap can be chance. */
+function thirdsAreRight(sentence, judged, tasks, id) {
+  const byTime = judged.map((one) => ({ score: scoreOf(one), ms: tasks.find(({ task_id: task }) => task === one.task_id).latency_ms })).sort((a, b) => a.ms - b.ms)
+  const size = Math.floor(byTime.length / 3)
+  const [quick, slow] = [byTime.slice(0, size), byTime.slice(-size)]
+  const [low, high] = [quick, slow].map((some) => averageOf(some.map(({ score }) => score)))
+  const gap = Math.abs(high - low)
+  const reach = 1.96 * Math.sqrt([[quick, low], [slow, high]].reduce((sum, [some, average]) => sum + some.reduce((all, { score }) => all + (score - average) ** 2, 0) / (size - 1) / size, 0))
+  const way = high < low ? 'lower' : 'higher'
+  const [, first, one, start, two, points, rest] = /The quickest third \(up to (.+?)\) has ([\d.]+) on average, the slowest third \((.+?) or more\) has ([\d.]+): ([\d.]+ points \w+)\. (.+?) A task that takes long may also be a hard one/.exec(sentence)
+  assert.deepEqual([one, two, points], [low.toFixed(1), high.toFixed(1), `${gap.toFixed(1)} points ${way}`], id)
+  assert.ok(Math.abs(spoken(first) - quick.at(-1).ms) <= 30_000 && Math.abs(spoken(start) - slow[0].ms) <= 30_000, `${id}: ${first}, ${start}`)
+  assert.equal(rest, gap <= reach ? 'A gap of this size can be chance.' : `The 95% range is ${(gap - reach).toFixed(1)} to ${(gap + reach).toFixed(1)} points ${way}. It covers only chance in the choice of the tasks.`, id)
+  return gap <= reach
+}
 
 async function main() {
   const browser = await chromium.launch({ headless: true })
@@ -175,6 +193,9 @@ async function main() {
         const recorded = await reasons.and(page.locator(`[data-why="${name}"]`)).locator('[data-failure-category]').count()
         assert.ok(closer.length > 0 || recorded > 0 || reason === 'none' || [...known].every((word) => name.toLowerCase().includes(word.toLowerCase())), `${id}: ${name} has no closer word, and could have ${[...known]}`)
       }
+      // Each task that the card names stands beside its kind of work.
+      const listed = await page.getByTestId('failure-breakdown').locator('li li').evaluateAll((nodes) => nodes.map((node) => [node.querySelector('button').title.replace('Task ', ''), node.lastElementChild.textContent]))
+      assert.deepEqual(new Map(listed), new Map(failed.map(([task]) => errorsFile.tasks[task]).map(([short, sector]) => [short, errorsFile.sectors[sector][0]])), id)
       await noHoles(page, id)
       // The card that names its tasks has the whole width.
       const widths = await page.getByTestId('run-charts').evaluate((charts) => [charts.clientWidth, charts.querySelector('[data-testid="failure-breakdown"]').closest('[data-card]').offsetWidth])
@@ -200,17 +221,7 @@ async function main() {
         const [[from, left], [to, right]] = [ticks[0], ticks[ticks.length - 1]]
         const judged = grade.tasks.filter(wasJudged)
         assert.equal(dots.length, judged.length, id)
-        // The two thirds, worked out once more from the report and the grading.
-        const byTime = judged.map((one) => ({ score: scoreOf(one), ms: tasks.find(({ task_id: task }) => task === one.task_id).latency_ms })).sort((a, b) => a.ms - b.ms)
-        const size = Math.floor(byTime.length / 3)
-        const [quick, slow] = [byTime.slice(0, size), byTime.slice(-size)]
-        const [low, high] = [quick, slow].map((some) => averageOf(some.map(({ score }) => score)))
-        const reach = 1.96 * Math.sqrt([[quick, low], [slow, high]].reduce((sum, [some, average]) => sum + some.reduce((all, { score }) => all + (score - average) ** 2, 0) / (size - 1) / size, 0))
-        const sentence = await words(card(page, 'Did longer work score better?'))
-        const [, first, one, start, two, gap, way, rest] = /The quickest third \(up to (.+?)\) has ([\d.]+) on average, the slowest third \((.+?) or more\) has ([\d.]+): ([\d.]+) points (lower|higher)\. (A gap of this size can be chance\.|The 95% range is )/.exec(sentence)
-        assert.deepEqual([one, two, gap, way], [low.toFixed(1), high.toFixed(1), Math.abs(high - low).toFixed(1), high < low ? 'lower' : 'higher'], id)
-        assert.ok(Math.abs(spoken(first) - quick.at(-1).ms) <= 30_000 && Math.abs(spoken(start) - slow[0].ms) <= 30_000, `${id}: ${first}, ${start}`)
-        assert.equal(rest.startsWith('A gap'), Math.abs(high - low) <= reach, `${id}: ${high - low} with a reach of ${reach}`)
+        thirdsAreRight(await words(card(page, 'Did longer work score better?')), judged, tasks, id)
         for (const one of judged) {
           const x = left + ((Math.log(tasks.find(({ task_id: task }) => task === one.task_id).latency_ms) - from) / (to - from)) * (right - left)
           const y = level(0) - 4 + (scoreOf(one) / 100) * (level(100) - level(0))
@@ -473,15 +484,18 @@ async function main() {
 
     // 9. Every number beside a second try is that of the page of the errors, also for a full run whose tasks stand on Hugging Face.
     const sol = await open('/experiments/exp035')
+    const whole = reports.find(({ short_id: id }) => id === 'exp035')
     await noHoles(sol, 'exp035')
     const { again: tries, failed: ended } = errorsFile.runs.find(({ run }) => run === 'exp035')
     assert.match(await words(sol.getByTestId('run-tried-again')), new RegExp(`^Tried again ${tries.tasks} .+ ${tries.finished} of them finished then\\.$`))
     const became35 = await words(card(sol, 'What became of the 220 tasks?'))
     for (const part of [`Finished at once: ${220 - tries.finished - ended.length}`, `Finished after another try: ${tries.finished}`, `Not finished: ${ended.length}`]) assert.ok(became35.includes(part), became35)
+    assert.equal(await sol.getByRole('link', { name: 'The answers on Hugging Face' }).getAttribute('href'), `https://huggingface.co/datasets/HyeonSang/${whole.meta.experiment_id}`)
+    assert.equal(thirdsAreRight(await words(card(sol, 'Did longer work score better?')), GIVEN.filter(wasJudged), standIn(whole).task_results, 'exp035'), false, 'a gap beyond chance')
     // The record of its cost holds few calls, and the later count says on how many it stands.
     await sol.locator('details[data-fold="cost"]').evaluate((node) => { node.open = true })
     const costs = await words(sol.locator('[data-cost-summary-field="problem_solving_cost"]'))
-    const { derived_cost: later, cost_summary: { problem_solving_cost: solving } } = reports.find(({ short_id: id }) => id === 'exp035')
+    const { derived_cost: later, cost_summary: { problem_solving_cost: solving } } = whole
     for (const part of [`${later.calls_total} calls for all ${later.tasks_with_a_call} tasks. ${later.calls_measured} of the calls have a price.`, `Cost records that hold a call ${solving.receipt_tasks - solving.not_run_tasks} of 220`]) assert.ok(costs.includes(part), costs)
     await sol.context().close()
 
