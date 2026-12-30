@@ -564,6 +564,19 @@ async function main() {
       const cramped = await sized.locator('[aria-labelledby="run-figures"] dl p').evaluateAll((figures) => figures.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent))
       const [list, frame] = await sized.locator('section[aria-labelledby="all-tasks"] .overflow-x-auto').evaluate((node) => [node.scrollWidth, node.clientWidth])
       if (list > frame) cramped.push(`the list of tasks, ${list} in ${frame} pixels`)
+      // On a phone a field has text of 16 pixels, or Safari zooms in on it. At that size too there is room for its first choice.
+      cramped.push(...await sized.locator('section[aria-labelledby="all-tasks"] select').evaluateAll((fields) => {
+        if (innerWidth < 768) for (const field of fields) field.style.setProperty('font-size', '16px', 'important')
+        return fields.filter((field) => {
+          const alone = field.cloneNode()
+          alone.append(field.options[0].cloneNode(true))
+          alone.style.cssText += '; position: absolute; flex: none; width: auto'
+          field.after(alone)
+          const needs = alone.offsetWidth
+          alone.remove()
+          return field.offsetWidth < needs
+        }).map((field) => `the choice "${field.options[0].text}"`)
+      }))
       await sized.context().close()
       wrong.push(...cramped.map((text) => `${at}: wider than its place: ${text}`), ...(found.sideways > 0 ? [`${at}: ${found.sideways} pixels too wide`] : []), ...['small', 'out', 'over', 'faint'].flatMap((kind) => found[kind].map((text) => `${at}: ${kind}: ${text}`)))
     }

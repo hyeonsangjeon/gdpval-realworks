@@ -42,15 +42,16 @@ export default forwardRef<HTMLElement, Props>(function RunTasks({ rows, judged, 
           <p role="status" className="mt-1 text-sm text-dash-text-secondary">{shown.length === rows.length ? 'Open a task to see its files, its text and why it ended as it did.' : `${shown.length} of ${rows.length} tasks shown.`}</p>
         </div>
         {rows.length > 12 && (
+          // On a phone the two choices stand below each other where "All kinds of work" would not fit into half a row.
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <input type="search" aria-label="Search by job or task id" placeholder="Job or task id" value={choice.words} onChange={(event) => set({ words: event.target.value })} className={`${FIELD} w-full placeholder:text-dash-text-muted sm:w-44`} />
             {sectors.length > 1 && (
-              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:flex-none`}>
+              <select aria-label="Kind of work" value={choice.sector} onChange={(event) => set({ sector: event.target.value })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:flex-none`}>
                 <option value="">All kinds of work</option>
                 {sectors.map((name) => <option key={name}>{name}</option>)}
               </select>
             )}
-            <select aria-label="Which tasks" value={choice.view} onChange={(event) => set({ view: event.target.value })} className={`${FIELD} min-w-0 flex-1 sm:w-48 sm:flex-none`}>
+            <select aria-label="Which tasks" value={choice.view} onChange={(event) => set({ view: event.target.value })} className={`${FIELD} min-w-0 flex-[1_1_10.2em] sm:w-48 sm:flex-none`}>
               {views.map(({ group, views: some }) => {
                 const options = some.map(({ id, name, tasks }) => <option key={id} value={id}>{name} ({tasks})</option>)
                 return group ? <optgroup key={group} label={group}>{options}</optgroup> : options
