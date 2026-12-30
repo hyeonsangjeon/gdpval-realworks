@@ -86,7 +86,8 @@ test('the grade page reads its own file, and waits for no index', async () => {
 
   const grades = await readFile(join(ROOT, 'src', 'hooks', 'useGrades.ts'), 'utf8');
   assert.match(grades, /export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>/);
-  assert.match(grades, /useState<GradeIndexRow\[\]>/);
+  // No page of the dashboard loads the index any more. Each has a small file of its own.
+  assert.doesNotMatch(grades, /fetch\(|useState/);
 
   const aggregator = await readFile(join(ROOT, 'scripts', 'aggregate-grades.mjs'), 'utf8');
   assert.match(aggregator, /JSON\.stringify\(index\.map\(indexRowOf\), null, 2\)/);

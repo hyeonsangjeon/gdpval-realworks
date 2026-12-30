@@ -1,4 +1,3 @@
-import { pageAddress } from '../PageFrame'
 import { inWords, listed, plural } from '../results/readResults'
 import { dates, monthName } from '../runs/readRuns'
 import { judgesOf, kindOf, zerosOf, type Change, type Grading, type Kind, type Mark } from './readJudging'
@@ -18,7 +17,6 @@ export function daysOfBoth([one, other]: Change['days']): string {
   if (one[0] === other[1]) return `both on ${longDay(one[0])}`
   return one[0] === one[1] && other[0] === other[1] && one[0].slice(0, 7) === other[0].slice(0, 7) ? `${Number(one[0].slice(8))} and ${longDay(other[0])}` : `${span(one)} and ${span(other)}`
 }
-export const pageOf = ({ grade }: Pick<Grading, 'grade'>, debug: boolean) => pageAddress('grades', grade, debug)
 
 /** What to know before reading the average of a row. */
 export function markWords(mark: Mark): string {

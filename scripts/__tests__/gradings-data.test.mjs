@@ -299,7 +299,7 @@ test('the tasks that count as 0 have the reasons that Results gives, and the pag
   const named = (id) => reasons.find((reason) => reason.id === id).name;
   const of = (id) => [...why].filter(([, cause]) => cause.startsWith(named(id))).map(([task]) => task);
   assert.equal(why.size, file.again.left.notRead);
-  assert.deepEqual(full[at].reasons.map(({ id, tasks: count }) => [id, count]), [['run', 9], ['type', 8], ['format', 6]], 'only 6 of them lack a file of the right type');
+  assert.deepEqual(full[at].reasons.map(({ id, tasks: count }) => [id, count]), [['program', 7], ['unreadable', 2], ['type', 8], ['format', 6]], 'only 6 of them lack a file of the right type');
   const fitted = of('type');
   assert.equal(file.again.fitted.answers, fitted.length);
   const files = await Promise.all(AGAIN.map(({ grade }) => gradeFile(grade)));

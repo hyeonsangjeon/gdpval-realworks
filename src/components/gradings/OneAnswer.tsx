@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import KeepTogether from '../charts/KeepTogether'
 import Plot from '../charts/Plot'
 import { PHONE, type Drawing } from '../charts/view'
+import { pageAddress } from '../PageFrame'
 import ResultCard from '../results/ResultCard'
 import { plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
 import { byMark, plain, type Example } from './readJudging'
-import { LINK, pageOf } from './words'
+import { LINK } from './words'
 
 /** The words above a row of boxes, and the air below it. */
 const [WORDS, AIR] = [22, 18]
@@ -58,7 +59,7 @@ export default function OneAnswer({ example, debug }: { example: Example; debug:
   return (
     <ResultCard
       title="What does a score of 80 look like?"
-      lead={<>One real answer to a task for {example.job.toLowerCase()}, by <KeepTogether>{example.model}</KeepTogether> in <Link to={pageOf(example, debug)} className={LINK}>{example.run}</Link>. Each box is one line of the checklist. It is as wide as the points that the line is worth, and filled as far as points were given.</>}
+      lead={<>One real answer to a task for {example.job.toLowerCase()}, by <KeepTogether>{example.model}</KeepTogether> in <Link to={pageAddress('grades', example.grade, debug)} className={LINK}>{example.run}</Link>. Each box is one line of the checklist. It is as wide as the points that the line is worth, and filled as far as points were given.</>}
       note="We picked this answer because its score is close to 80. Another answer can reach 80 in another way, with more lines met and more lines not met."
       table={{ head: ['Mark', 'Lines', 'Points they are worth', 'Points given'], rows: [...groups.map((group) => [group.name, group.lines.length, group.worth, plain(group.given)]), ['Together', lines, worth, plain(given)]] }}
     >

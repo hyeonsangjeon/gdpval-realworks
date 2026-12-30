@@ -243,7 +243,7 @@ async function main() {
         }
         await page.context().close()
       }))
-      await Promise.all([['/'], ['/?tab=runs'], ['/?tab=errors'], ['/experiments/exp059'], ['/notes/what-does-success-mean?lang=en'], ['/notes?lang=en', { width: 320, height: 568 }]].map(async ([path, size]) => {
+      await Promise.all([['/'], ['/?tab=runs'], ['/?tab=errors'], ['/?tab=grading'], ['/experiments/exp059'], ['/notes/what-does-success-mean?lang=en'], ['/notes?lang=en', { width: 320, height: 568 }]].map(async ([path, size]) => {
         const page = await open(path, size)
         await page.evaluate(() => { window.scrollTo(0, 1e6); const end = document.body.appendChild(document.createElement('button')); end.focus() })
         let stops = 0
@@ -262,7 +262,7 @@ async function main() {
         assert.ok(stops > 10, `${path}: ${stops} stops`)
         await page.context().close()
       }))
-      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/experiments/exp059'].flatMap((path) => [[720, 450], [390, 664]].map(async ([width, height]) => {
+      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/?tab=grading', '/experiments/exp059'].flatMap((path) => [[720, 450], [390, 664]].map(async ([width, height]) => {
         const page = await open(path, { width, height })
         const plots = page.locator('[data-plot]')
         for (let index = 0; index < await plots.count(); index += 1) {
@@ -309,7 +309,7 @@ async function main() {
       await small.waitForFunction(() => getComputedStyle(document.querySelector('[data-plot]')).touchAction === 'auto')
       await small.context().close()
 
-      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/experiments/exp059'].map(async (path) => {
+      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/?tab=grading', '/experiments/exp059'].map(async (path) => {
         const page = await open(path, PHONE)
         const chart = page.locator('[data-plot]').nth(1)
         await bring(chart, 350)
@@ -411,7 +411,7 @@ async function main() {
 
     // 9. The first pages do not ask for the library that moves things. Only the pages that use it do.
     async weight() {
-      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/experiments/exp059'].map(async (path) => {
+      await Promise.all(['/', '/?tab=runs', '/?tab=errors', '/?tab=grading', '/experiments/exp059'].map(async (path) => {
         const page = await open(path)
         const scripts = await page.evaluate(async () => Promise.all(performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.js')).map(async ({ name }) => [name, await (await fetch(name)).text()])))
         assert.ok(scripts.length > 0)

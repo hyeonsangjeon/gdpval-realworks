@@ -10,7 +10,7 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { modelColour } from '../../lib/modelColour'
 import { dotRows } from './DotRows'
 import { inList, stepOf, wrapped, type Judging } from './readJudging'
-import { LINK, longDay, pageOf } from './words'
+import { LINK, longDay } from './words'
 
 const TICKS = [0, 25, 50, 75, 100]
 /** Up to this width the words stand above their row. Beside it they need more room than the short names of other charts. */
@@ -82,7 +82,7 @@ export default function JudgedAgain({ judging: { again, checklists, gradings, al
           `${missing} of the ${all} tasks are not drawn: ${listed(reasons)}.`,
           ...(fitted ? [`For ${fitted.answers} of the ${left.notRead} the files fitted the task. The judge read them on ${listed(fitted.days.map(longDay))} and gave ${Math.round(fitted.least)} to ${Math.round(fitted.most)} points. Since then our program has put them aside by mistake.`] : []),
         ].join(' '),
-        rows: rows.map((row) => [<><Link to={pageOf(row, debug)} className={`whitespace-nowrap ${LINK}`}>{longDay(row.day)}</Link><span className="block text-dash-text-muted">{row.judge}</span></>, ...(phone ? [] : [row.changed]), row.average.toFixed(1), row.middle.toFixed(1), row.moved ?? '–']),
+        rows: rows.map((row) => [<><Link to={pageAddress('grades', row.grade, debug)} className={`whitespace-nowrap ${LINK}`}>{longDay(row.day)}</Link><span className="block text-dash-text-muted">{row.judge}</span></>, ...(phone ? [] : [row.changed]), row.average.toFixed(1), row.middle.toFixed(1), row.moved ?? '–']),
       }}
     >
       <Plot layout={layout} alt={`${inWords(times)} rows of ${answers.length} dots, one row for each grading of the same answers. The averages are ${listed(rows.map(({ average, day }) => `${average.toFixed(1)} on ${longDay(day)}`))}.`} keys="The same answers in each grading. The left and right keys go from answer to answer, and up and down to the same answer in another grading." />

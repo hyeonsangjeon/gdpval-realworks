@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import KeepTogether from '../charts/KeepTogether'
 import { written } from '../charts/view'
-import { tabAddress } from '../PageFrame'
+import { pageAddress, tabAddress } from '../PageFrame'
 import { Chip } from '../results/ResultCard'
 import { inWords, plural } from '../results/readResults'
 import { modelsOf } from '../runs/readRuns'
@@ -10,7 +10,7 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { modelColour } from '../../lib/modelColour'
 import { answerKeyNote } from '../../lib/scoreBasis.js'
 import { LIST, addressOf, arrange, choiceIn, inList, judgesOf, totalsOf, zerosOf, type Choice, type Grading } from './readJudging'
-import { LINK, NOTE, alsoWords, daysOf, hiddenWords, markWords, pageOf, reasonWords, zeroWords } from './words'
+import { LINK, NOTE, alsoWords, daysOf, hiddenWords, markWords, reasonWords, zeroWords } from './words'
 
 const FIELD = 'dash-field'
 const COLUMNS = [['Run', ''], ['Judged', 'lg:w-[168px]'], ['Tasks with a score', 'lg:w-[178px]'], ['Average', 'lg:w-[118px]']]
@@ -101,7 +101,7 @@ function Row({ grading, many, debug }: { grading: Grading; many: boolean; debug:
           <span className="pt-1"><Chip colour={colour} /></span>
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-2">
-              <Link to={pageOf(grading, debug)} className="group/run after:absolute after:inset-0"><span className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 group-hover/run:decoration-dash-accent">{model}</span> <span className="ml-1 text-[13px] text-dash-text-muted">{run}</span></Link>
+              <Link to={pageAddress('grades', grade, debug)} className="group/run after:absolute after:inset-0"><span className="font-semibold text-dash-heading underline decoration-dash-border-active underline-offset-4 group-hover/run:decoration-dash-accent">{model}</span> <span className="ml-1 text-[13px] text-dash-text-muted">{run}</span></Link>
               {date && <span className="text-[13px] text-dash-text-muted lg:hidden">{daysOf(grading)} {date.slice(0, 4)}</span>}
             </span>
             {different && <span className="mt-0.5 block text-pretty text-dash-text-secondary"><KeepTogether>{different}</KeepTogether></span>}
