@@ -183,16 +183,18 @@ export function ownScoresOf(rows: readonly RunRow[]): number[] {
   return counts
 }
 
-const unit = (count: number, one: string) => `${count} ${one}`
+/** A time never breaks in two at the end of a line. */
+const HOLD = '\u00a0'
+const unit = (count: number, one: string) => count + HOLD + one
 
 /** A time as a person says it: `8.2 s`, `45 s`, `8 min 2 s`, `35 h 1 min`. */
 export function inTime(ms: number): string {
   if (ms < 10 * SECOND) return unit(Number((ms / SECOND).toFixed(1)), 's')
   const seconds = Math.round(ms / SECOND)
   if (seconds < 60) return unit(seconds, 's')
-  if (seconds < 3600) return [unit(Math.floor(seconds / 60), 'min'), ...(seconds % 60 ? [unit(seconds % 60, 's')] : [])].join(' ')
+  if (seconds < 3600) return [unit(Math.floor(seconds / 60), 'min'), ...(seconds % 60 ? [unit(seconds % 60, 's')] : [])].join(HOLD)
   const minutes = Math.round(seconds / 60)
-  return [unit(Math.floor(minutes / 60), 'h'), ...(minutes % 60 ? [unit(minutes % 60, 'min')] : [])].join(' ')
+  return [unit(Math.floor(minutes / 60), 'h'), ...(minutes % 60 ? [unit(minutes % 60, 'min')] : [])].join(HOLD)
 }
 
 /** `2100m 36s`, as a report writes the time from start to end, in milliseconds. */

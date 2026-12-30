@@ -54,7 +54,7 @@ export default function WhatBecame({ rows, colour, note }: { rows: readonly RunR
       note={note}
       table={{
         head: ['Kind of work', 'Tasks', ...(again ? ['Finished at once', 'After another try'] : ['Finished']), 'Not finished', ...(own ? ['Own score'] : []), 'Average time'],
-        rows: sectors.map((sector) => [sector.name, sector.rows.length, ...(again ? [sector.once, sector.again] : [sector.once]), sector.lost, ...(own ? [sector.own === null ? '–' : sector.own.toFixed(1)] : []), sector.ms === null ? '–' : inTime(sector.ms).split(' ').join('\u00a0')]),
+        rows: sectors.map((sector) => [sector.name, sector.rows.length, ...(again ? [sector.once, sector.again] : [sector.once]), sector.lost, ...(own ? [sector.own === null ? '–' : sector.own.toFixed(1)] : []), sector.ms === null ? '–' : inTime(sector.ms)]),
       }}
     >
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-dash-text">

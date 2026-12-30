@@ -30,7 +30,7 @@ export default function RunFigures({ report, full, again }: { report: ReportInde
           {failedCheck > 0 && (finished === 1 ? " The answer did not pass the model's own check, and this run did not count it as a success." : ` ${failedCheck} of the ${finished} answers did not pass the model's own check, and this run did not count them as a success.`)}
         </Figure>
         <Figure name={composed ? 'Running time' : 'From start to end'} value={total === null ? '–' : inTime(total)} testid="run-time">
-          {composed && `Added up over ${inWords(meta.parts?.length ?? 0).toLowerCase()} runs. `}{s.avg_latency_ms == null ? 'The tasks were not timed.' : <>A task took <span className="whitespace-nowrap">{inTime(s.avg_latency_ms)}</span> on average.</>}
+          {composed && `Added up over ${inWords(meta.parts?.length ?? 0).toLowerCase()} runs. `}{s.avg_latency_ms == null ? 'The tasks were not timed.' : `A task took ${inTime(s.avg_latency_ms)} on average.`}
         </Figure>
         <Figure name="Tried again" value={tried.tasks ?? '–'} testid="run-tried-again">{tried.words}</Figure>
         <Figure name="Cost of solving" value={cost.value} testid="run-cost">{cost.words}</Figure>

@@ -302,7 +302,8 @@ test('the table: a row without the value comes last both ways, and the search re
 });
 
 test('a time and a date read as a person says them', () => {
-  assert.deepEqual([850, 8200, 45_000, 482_000, 126_060_000, 3_600_000].map(inTime), ['0.8 s', '8.2 s', '45 s', '8 min 2 s', '35 h 1 min', '1 h']);
+  // With no-break spaces, so that no line ends between "3 min 15" and "s".
+  assert.deepEqual([850, 8200, 45_000, 482_000, 126_060_000, 3_600_000].map(inTime), ['0.8 s', '8.2 s', '45 s', '8 min 2 s', '35 h 1 min', '1 h'].map((time) => time.replaceAll(' ', '\u00a0')));
   assert.deepEqual(['2100m 36s', '12s', '5m', '', null, 'N/A'].map(clock), [126_036_000, 12_000, 300_000, null, null, null]);
   assert.deepEqual([onDays('2026-12-24'), onDays('2026-12-16', '2026-12-24'), onDays('2026-11-30', '2026-12-24'), onDays('2025-12-31', '2026-01-02')], ['24 Dec 2026', '16 to 24 Dec 2026', '30 Nov to 24 Dec 2026', '31 Dec 2025 to 2 Jan 2026']);
   assert.deepEqual([middle([9, null, 1, 2]), middle([4, 1, 2, 3]), middle([null])], [2, 2.5, null]);

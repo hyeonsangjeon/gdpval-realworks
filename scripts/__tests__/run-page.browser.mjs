@@ -49,7 +49,7 @@ const spokenDays = (dates) => {
 const averageOf = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 /** A time as the page writes it, in milliseconds. */
-const spoken = (text) => [...text.matchAll(/([\d.]+) (s|min|h)\b/g)].reduce((sum, [, count, unit]) => sum + count * { s: 1000, min: 60_000, h: 3_600_000 }[unit], 0)
+const spoken = (text) => [...text.matchAll(/([\d.]+)\s(s|min|h)\b/g)].reduce((sum, [, count, unit]) => sum + count * { s: 1000, min: 60_000, h: 3_600_000 }[unit], 0)
 /** Every bar is as high as its number asks, measured against the tallest one. Not one that counts something is lower than 2 pixels. */
 function barsAreRight(bars, what) {
   const [tall, most] = [Math.max(...bars.map(({ height }) => height)), Math.max(...bars.map(({ tasks }) => tasks))]
@@ -444,7 +444,7 @@ async function main() {
     const long = await open('/experiments/exp003')
     await noHoles(long, 'exp003')
     const time = card(long, 'Did longer work score better?')
-    assert.equal(await time.locator('[data-beyond] text').last().textContent(), '5 min 57 s')
+    assert.equal(spoken(await time.locator('[data-beyond] text').last().textContent()), 357_000)
     assert.match(await words(time), /One task took much longer than the others and stands at the right edge\./)
     const [wall, ...ends] = await time.locator('[data-beyond] line, [data-third]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x2'))))
     assert.ok(ends.length === 2 && ends.every((end) => end < wall), `the averages end at ${ends}, the scale at ${wall}`)
