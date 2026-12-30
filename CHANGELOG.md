@@ -13,6 +13,37 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the dashboard said several things that its records do not say. This is the first of four steps of a new
+  dashboard, and it only corrects them. **No published score changes.**
+  - The site header carried the badge "Awaiting LLM-Judge Grade", copied from the newest run, although that run was
+    judged. The badge now stands on the page of each run and follows the grades: "Judged by an AI" or "Not judged".
+    The first card was called "Best Self-QA". It now says that this is the score a model gave its own answers.
+  - The page of a judged run starts with the judge's average, the tasks it was averaged over, the name of the judge, and
+    a link to the score of every task. It says when the judge is the model that did the tasks. The grade's page links
+    back to the run where the run has a page (`run_short_id`).
+  - Retried tasks are counted over all retry rounds. The Execution Errors tab read only the first, and so said
+    "Recovered 100%" for 19 runs in which 1 to 39 retried tasks did not succeed in the end. The table of the rounds on
+    the page of a run now counts a task in every round that ran it: for exp003, 37 tasks in round 1, not 23.
+  - An average of fewer than 20 tasks shows no "±". The help text now gives the formula. It was not a bootstrap.
+  - exp030 and exp031 never scored themselves. The site shows a dash for them, not a red 0.00 (the published reports
+    keep their 0).
+  - Costs: a task that no judge saw reads "Not judged", not "$0.0000", and a task that did run without a recorded cost
+    reads "Not recorded", not "Not run". A total whose priced part is $0 reads "Unpriced". The line about the receipts
+    counts only those that hold a call: 34 of 220 for exp035, not 100%.
+  - A score of 0 that stands for a task no judge saw says so (25 tasks on the pages of three runs).
+  - The line under an average says how many tasks it covers, how many are left out and what it is with a 0 for each of
+    those: 81.07% over 142 tasks and 52.32% over all 220 for exp035, which printed only the first.
+  - The Grading Analysis tab gives the reason in words for a task without a score. It printed codes.
+  - When the file with the grades does not load, a run's page says so. It said "Not judged" about a judged run.
+  - The small help icons are buttons: they can be reached and opened with the keyboard, and a screen reader reads them.
+  - A new browser test opens the pages of the runs and compares them with the records
+    (`scripts/__tests__/a-page-says-what-its-record-says.browser.mjs`). It fails on the old pages in all eight places.
+  - The texts that an AI wrote about a run now say so, and what "LLM-evaluated quality" means in them: the score the
+    model gave its own answers. Those of exp030 and exp031 read the missing own scores as 0, and that is said as well.
+  - exp012 ran 25 tasks, and its record counts 185 that needed a file. The page now says that no rate can be read
+    from this. For exp013, exp014, exp025 and exp026, whose records count no such task, it shows a dash and says why.
+  - The help texts no longer say that all runs use one model, that a finished task passed the model's own check, or that
+    a reader should start one of our workflows.
 - 2026-12-29: gpt-6.2-astra worked on the other 87 of its last 175 tasks with our copy of the answer key closed
   (`exp062_a62_rest87`). It gave 84 answers. 83 were searched before they are judged; by a standing rule neither a
   person nor Claude Code opens the one to 0818571f, which is judged like the others. None is marked. One, the list of

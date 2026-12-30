@@ -271,6 +271,31 @@ function checkMeasuredOrNull(problems, where, holder, field) {
   problems.push(`${where}.${field} must be a number, or null for never measured, not ${shown(value)}`);
 }
 
+/**
+ * A run in which no task has an own score (`qa_score`) has no average of them.
+ *
+ * exp030 and exp031 published 0 there, for the run and for every sector, while
+ * all five task rows say null. The dashboard drew that as a red 0.00, the worst
+ * score on the board, for runs nobody had scored. The published report is left
+ * as it is; the index says null, which every reader already shows as a dash.
+ */
+export function withoutUnmeasuredScores(report) {
+  const rows = report?.task_results;
+  if (!Array.isArray(rows) || rows.length === 0 || rows.some((row) => row?.qa_score != null)) return report;
+  if (!isRecord(report.summary)) return report;
+  return {
+    ...report,
+    summary: { ...report.summary, avg_qa_score: null, min_qa_score: null, max_qa_score: null },
+    ...(Array.isArray(report.sector_breakdown)
+      ? {
+          sector_breakdown: report.sector_breakdown.map((row) => (
+            isRecord(row) ? { ...row, avg_qa_score: null } : row
+          )),
+        }
+      : {}),
+  };
+}
+
 export function validateReportSummary(report) {
   const summary = report?.summary;
   if (!isRecord(summary)) {
@@ -556,6 +581,7 @@ async function loadAllReports(deps = {}) {
       // the directory. Outside it, a throw here would take down the build
       // without saying which of the twenty-six reports caused it.
       data = withProjectedCost(data);
+      data = withoutUnmeasuredScores(data);
       // Same reasoning, same place: a payload whose counts and scores do not
       // match the contract the dashboard renders them under is a report that
       // could not be loaded, not one to publish and hope about.

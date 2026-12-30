@@ -1478,6 +1478,14 @@ function buildCorpusByExperiment(rawIndex) {
   return map;
 }
 
+// Build Map<experiment_id, short_id> for the runs that have a page. Most judged
+// runs have none, so a grade links to its run only when this names one.
+function buildRunPages(rawIndex) {
+  return new Map((rawIndex?.reports ?? [])
+    .filter((report) => report?.meta?.experiment_id && report.short_id)
+    .map((report) => [report.meta.experiment_id, report.short_id]));
+}
+
 // ── Composed cards (data/grades/_composite/) ───────────────────────────────
 //
 // A composed card reads several published grade files as one measurement:
@@ -1890,7 +1898,10 @@ async function main() {
     corpusByExperiment,
     await readAzureTimeouts(),
   );
-  const index = [...results, ...composites];
+  const runPages = buildRunPages(reportsIndex);
+  const index = [...results, ...composites].map((r) => (
+    runPages.has(r.experiment_id) ? { ...r, run_short_id: runPages.get(r.experiment_id) } : r
+  ));
 
   await mkdir(OUTPUT_DIR, { recursive: true });
   await mkdir(PER_GRADE_DIR, { recursive: true });

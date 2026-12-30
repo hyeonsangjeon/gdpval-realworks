@@ -170,6 +170,8 @@ export interface GradeResult {
    *  produced before the field existed. See `src/lib/gradeProvenance.js`. */
   source_azure_ai_provenance_status?: string | null
 
+  /** The run's `short_id` when it has a page at `/experiments/<short_id>`; absent when it has none. */
+  run_short_id?: string
   /** How much of the inference corpus this grading run covered, measured in
    *  aggregate-grades.mjs against the inference run's own published task count.
    *  `corpus_tasks` is null when the source experiment has no report, in which
@@ -229,10 +231,10 @@ export function useGrades() {
         setGrades(data)
         setLoading(false)
       })
-      .catch(() => {
-        // grades-index.json이 없으면 조용히 빈 배열
+      .catch((err: unknown) => {
+        // A file that did not load says nothing about the runs: the pages must not read it as "not judged".
         setGrades([])
-        setError(null)
+        setError(err instanceof Error ? err.message : String(err))
         setLoading(false)
       })
   }, [])

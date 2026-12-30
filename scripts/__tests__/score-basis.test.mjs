@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { answerKeyNote, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
+import { answerKeyNote, averageOverAll, foldedPartnerNotes, scoreBasisNote, sharedTaskSetNotes } from '../../src/lib/scoreBasis.js'
 import { isComposedPartGradeId } from '../../src/lib/officialExperimentScope.js'
 
 // The Grading Analysis cards print `summary.avg_score_pct`, which averages the
@@ -26,14 +26,14 @@ test('a score over every row says so, with the rows the judge never saw', () => 
     row('d', { reached_judge: false }),
   ]
   const note = scoreBasisNote({ summary: { avg_score_pct: 40, graded_tasks: 4, total_tasks: 4 }, tasks })
-  assert.equal(note, 'Average over all 4 tasks; 2 the judge never saw counted as 0.')
+  assert.equal(note, 'Average over all 4 tasks. No judge saw 2 of the 4: they count as 0.')
 })
 
 test('a score over the scored rows only says how many were left out', () => {
   const tasks = [row('a'), row('b'), row('c', { error: 'no_deliverable' })]
   assert.equal(
     scoreBasisNote({ summary: { avg_score_pct: 90, graded_tasks: 2, total_tasks: 3 }, tasks }),
-    'Average over 2 of 3 tasks; 1 with no scored result left out.',
+    'Average over 2 of the 3 tasks. The other one has no score and is left out.',
   )
 })
 
@@ -41,12 +41,23 @@ test('both clauses together, and a summary-only row still gets the count', () =>
   const tasks = [row('a'), row('b', { reached_judge: false }), row('c', { error: 'grading_error' })]
   assert.equal(
     scoreBasisNote({ summary: { avg_score_pct: 50, graded_tasks: 2, total_tasks: 3 }, tasks }),
-    'Average over 2 of 3 tasks; 1 with no scored result left out; 1 the judge never saw counted as 0.',
+    'Average over 2 of the 3 tasks. The other one has no score and is left out. No judge saw 1 of the 2: it counts as 0.',
   )
   assert.equal(
     scoreBasisNote({ summary: { avg_score_pct: 50, graded_tasks: 2, total_tasks: 3 } }),
-    'Average over 2 of 3 tasks; 1 with no scored result left out.',
+    'Average over 2 of the 3 tasks. The other one has no score and is left out.',
   )
+})
+
+test('the average over every task is the published one where a grade publishes it', () => {
+  const index = JSON.parse(readFileSync(join(ROOT, 'public', 'generated', 'grades-index.json'), 'utf8'))
+  const composed = index.filter((g) => g.composite?.with_retry?.avg_score_pct_fixed_denominator != null)
+  assert.ok(composed.length >= 2)
+  for (const g of composed) assert.equal(averageOverAll(g).toFixed(2), g.composite.with_retry.avg_score_pct_fixed_denominator.toFixed(2), g.id)
+  assert.equal(averageOverAll(index.find((g) => g.experiment_id === 'exp035_codex_foundry_full220')).toFixed(2), '52.32')
+  // Every task counts already, or the rows are missing: nothing to add.
+  assert.equal(averageOverAll({ summary: { avg_score_pct: 40, graded_tasks: 2, total_tasks: 2 }, tasks: [] }), null)
+  assert.equal(averageOverAll({ summary: { avg_score_pct: 40, graded_tasks: 2, total_tasks: 3 }, tasks: [row('a')] }), null)
 })
 
 test('no score, no note', () => {
