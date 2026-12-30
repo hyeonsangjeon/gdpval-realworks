@@ -38,7 +38,7 @@ export default function SectorMap({ results: { runs, sectors, shared, pair, task
               <th scope="row" className="pr-2 text-left font-normal text-dash-text">{sectors[row.sector]} <span className="text-[13px] text-dash-text-muted">{row.tasks}</span></th>
               {row.averages.map((average, index) => (average === null
                 ? <td key={index} className="text-center text-dash-text-muted">–</td>
-                : <td key={index} data-shade={shade(average)} className="h-[34px] rounded-[2px] lg:h-[40px] text-center tabular-nums" style={{ backgroundColor: `var(--score-${shade(average)})`, color: `var(--on-score-${shade(average)})` }}>{average.toFixed(0)}</td>))}
+                : <td key={index} data-shade={shade(average)} className="h-[34px] rounded-[2px] lg:h-[50px] text-center tabular-nums" style={{ backgroundColor: `var(--score-${shade(average)})`, color: `var(--on-score-${shade(average)})` }}>{average.toFixed(0)}</td>))}
             </tr>
           ))}
           <tr>

@@ -194,8 +194,8 @@ export function buildResults({ grades, jobs, dates, causes, programs = {}, solvi
   const out = runs.map((grade, index) => {
     const scores = tasks.map((task) => task.scores[index]).filter((score) => score !== null)
     const states = tasks.map((task) => task.states[index])
-    const average = round(mean(scores))
-    must(average === grade.summary.avg_score_pct, `${grade.run_short_id}: the rows give ${average}, the grade says ${grade.summary.avg_score_pct}`)
+    const average = mean(scores)
+    must(round(average) === grade.summary.avg_score_pct, `${grade.run_short_id}: the rows give ${round(average)}, the grade says ${grade.summary.avg_score_pct}`)
     const count = (state) => states.filter((one) => one === state).length
     const reasons = REASONS.map(({ id, causes: words }) => {
       const found = tasks.map((task) => task.causes[index]).filter((cause) => cause && REASON_OF.get(cause) === id)
@@ -207,10 +207,11 @@ export function buildResults({ grades, jobs, dates, causes, programs = {}, solvi
       model: grade.inference_model,
       judge: grade.judge_model,
       date: dates[grade.run_short_id],
-      average,
+      // Four decimals here and in `all`: the pages print one, and 83.6464 by way of 83.65 would be 83.7.
+      average: round(average, 4),
       counted: scores.length,
       range: grade.summary.ci_pct,
-      all: round(scores.reduce((sum, score) => sum + score, 0) / tasks.length),
+      all: round(scores.reduce((sum, score) => sum + score, 0) / tasks.length, 4),
       judged: count('judged'),
       zero: count('zero'),
       none: count('none'),
@@ -302,7 +303,7 @@ async function main() {
   await mkdir(dirname(path), { recursive: true })
   const text = `${JSON.stringify(results)}\n`
   await writeFile(path, text)
-  console.log(`✅ results.json: ${results.runs.map(({ run, average, counted }) => `${run} ${average} over ${counted}`).join(', ')} (${Math.round(text.length / 1024)} KB)`)
+  console.log(`✅ results.json: ${results.runs.map(({ run, average, counted }) => `${run} ${average.toFixed(2)} over ${counted}`).join(', ')} (${Math.round(text.length / 1024)} KB)`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

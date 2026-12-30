@@ -5,11 +5,14 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { transform } from 'esbuild'
 import { preview } from 'vite'
 import { lookAtPage } from './look-at-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const file = JSON.parse(await readFile(new URL('../../dist/generated/results.json', import.meta.url), 'utf8'))
+const load = async (name) => import(`data:text/javascript;base64,${Buffer.from((await transform(await readFile(new URL(`../../src/components/${name}.ts`, import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' })).code).toString('base64')}`)
+const [{ chanceGaps }, { readResults }] = await Promise.all(['grade/readGrade', 'results/readResults'].map(load))
 const newest = file.pair.runs.map((index) => file.runs[index].model)
 const TWO = `The same task, by ${newest[1]} and ${newest[0]}`
 const APART = `How far apart are ${newest[1]} and ${newest[0]}?`
@@ -102,7 +105,25 @@ async function main() {
 
     // 2. It says what a reader has to know before comparing.
     const words = await page.locator('main').innerText()
-    for (const said of [/This is not a ranking\./, /This comparison does not say which model is better\./, /a mistake of our own grader: the files fitted the task/, /Our grader is the program that picks the files and hands them to the judge\./, /By chance alone two kinds of work of one model can lie about \d+ to \d+ points apart/]) assert.match(words, said)
+    // Not that they did all of them: gpt-5.4 finished 150.
+    assert.ok(words.includes(` AI models worked on all ${file.tasks.length} tasks of GDPval, and an AI judge scored their files.`))
+    for (const said of [/This is not a ranking\./, /This comparison does not say which model is better\./, /a mistake of our own grader: the files fitted the task/, /Our grader is the program that picks the files and hands them to the judge\./]) assert.match(words, said)
+    // The gaps that chance allows are those of the runs on the page, and not of two of them.
+    const [apart, between] = Object.values(chanceGaps(readResults(file).tasks, file.runs.length)).map((ends) => `about ${[...new Set(ends.map((end) => end.toFixed(0)))].join(' to ')}`)
+    assert.ok(words.includes(`By chance alone two kinds of work of one model can lie ${apart} points apart, and two models in one kind of work ${between}.`), `${apart}, ${between}`)
+    // The gap holds tasks that the judge did not read for both, and the page says how many.
+    const { runs: [first, second], marked, without } = file.pair
+    const unread = file.tasks.filter(([id, , , scores]) => scores[first] !== null && scores[second] !== null && !marked.includes(id)).map(([, , , , states]) => [states[first], states[second]].filter((state) => state === 'z').length)
+    for (const [zeros, whom] of [[2, 'for both, because the judge read neither answer'], [1, 'for one of them, because the judge did not read that answer']]) {
+      const some = unread.filter((count) => count === zeros).length
+      assert.equal(words.includes(` of the ${without.tasks} ${some === 1 ? 'counts' : 'count'} as 0 ${whom}.`), some > 0, whom)
+      if (some) assert.ok(words.includes(`${some} of the ${without.tasks} `), whom)
+    }
+    // Any other two models can be set side by side on the page of a grading.
+    if (file.runs.length > 2) {
+      assert.match(await page.getByRole('region', { name: APART }).innerText(), /\. To set two other models side by side, open the grading of one and choose the other under "Compare with"\.$/m)
+      assert.ok((await page.getByRole('link', { name: 'the grading of one' }).getAttribute('href')).endsWith(`/grades/${file.runs[second].grade}`))
+    }
     if (file.runs.some(({ model, judge }) => model === judge)) assert.match(words, /marked its own work too/)
     // Two runs without a crossed answer have no word on crosses.
     assert.equal(/so do not compare (them|it)/.test(words), file.pair.marked.length > 0)

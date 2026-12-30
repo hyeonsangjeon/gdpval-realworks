@@ -38,11 +38,24 @@ test('the page shows every official grade once, in order of the dates', () => {
 });
 
 test('both averages are the ones that the run records state', async () => {
-  const stated = { exp003: [57.3, 57.3], exp035: [81.07, 52.32], exp042: [86.46, 83.71], exp059: [84.49, 78.73] };
-  for (const [name, [average, all]] of Object.entries(stated)) assert.deepEqual([run(name).average, run(name).all], [average, all], name);
+  const stated = { exp003: ['57.30', '57.30'], exp035: ['81.07', '52.32'], exp042: ['86.46', '83.71'], exp059: ['84.49', '78.73'] };
+  for (const [name, both] of Object.entries(stated)) assert.deepEqual([run(name).average, run(name).all].map((value) => value.toFixed(2)), both, name);
   assert.match(await text('batch-runner/docs/run_records/exp035_grading_coverage_220.md'), /52\.32/);
   const readout = await text('batch-runner/docs/run_records/astra220_readout_20261224.md');
   for (const figure of ['84.49', '78.73', '83.71', '86.46']) assert.ok(readout.includes(figure), figure);
+});
+
+test('an average is rounded once, from the rows, as on the page of its grading', async () => {
+  const sources = await readSources();
+  const [first, ...rest] = sources.grades;
+  const scores = first.tasks.map(scoreOf).filter((score) => score !== null);
+  // 57.2464 is 57.2, and by way of the published 57.25 it would be 57.3.
+  const less = scores.reduce((sum, score) => sum + score, 0) - 57.2464 * scores.length;
+  const at = first.tasks.findIndex((task) => scoreOf(task) > 50 && scoreOf(task) < 90);
+  const tasks = first.tasks.map((task, index) => (index === at ? { ...task, pct_exact: scoreOf(task) - less } : task));
+  const { runs } = buildResults({ ...sources, grades: [{ ...first, tasks, summary: { ...first.summary, avg_score_pct: 57.25 } }, ...rest] });
+  const { average, all } = runs.find(({ run: name }) => name === first.run_short_id);
+  assert.deepEqual([average, all].map((value) => value.toFixed(1)), ['57.2', '57.2']);
 });
 
 test('the gap between gpt-5.6-sol and gpt-6-astra is the one in the readout', async () => {
@@ -196,7 +209,8 @@ test('every dot of a swarm lies at its score, inside the drawing, and on no othe
     const scores = results.tasks.filter(({ states }) => states[index] === 'judged').map((task) => task.scores[index]);
     const { radius, dots } = swarm(scores, width, 78);
     assert.equal(dots.length, scores.length);
-    assert.ok(radius >= 1.4, `${one.run} at ${width}: a dot of ${radius}`);
+    // The next run may need smaller dots than these four, whose smallest have a radius of 1.7. Two pixels across can still be seen.
+    assert.ok(radius > 1, `${one.run} at ${width}: a dot of ${radius}`);
     for (const { index: at, x, y } of dots) {
       near(x, radius + (scores[at] / 100) * (width - 2 * radius), radius + 0.3, 'a dot and its score');
       assert.ok(x >= 0 && x <= width + 0.5 && y - radius >= -0.5 && y + radius <= 78.5, `${one.run} at ${width}: ${x}, ${y}`);
