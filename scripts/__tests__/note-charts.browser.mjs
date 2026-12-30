@@ -144,7 +144,7 @@ async function main() {
           await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 1, `${at}: a tap says nothing`))
           await page.locator('h1').first().tap()
           await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 0, `${at}: a tap elsewhere leaves the box open`))
-          assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y', `${at}: a finger could not scroll the page from it`)
+          assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y pinch-zoom', `${at}: one finger could not scroll the page from it, or two not make it larger`)
         }
       }
       await page.context().close()

@@ -97,6 +97,7 @@ src/
 │   ├── errors/                    # The page of the tasks that ended without an answer
 │   ├── run/                       # The page of a run: figures, charts, the list of tasks, the window of a task, records. readRun.ts holds the rules
 │   ├── PageFrame.tsx              # The frame of every page: header, bar at the bottom of a phone, the way back
+│   ├── Boundary.tsx               # What a reader sees where a page or a part of it cannot be shown
 │   ├── NotFound.tsx               # An address that leads nowhere
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
@@ -110,6 +111,7 @@ src/
 │   ├── useReports.ts              # Fetch reports-index.json
 │   ├── useRun.ts                  # Fetch the one small file of a run (generated/runs/<id>.json)
 │   ├── useKeptPlace.ts            # The way back leads to the place in the list
+│   ├── useKeptFocus.ts            # Where the keyboard goes on after a change of page
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # Fetch prompt-architecture.json

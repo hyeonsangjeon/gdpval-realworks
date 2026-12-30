@@ -98,6 +98,7 @@ src/
 │   ├── charts/                    # 차트 도구 (노트와 함께 사용)
 │   ├── run/                       # 실험 한 건의 페이지: 숫자, 차트, 태스크 목록, 태스크 창, 기록. 규칙은 readRun.ts
 │   ├── PageFrame.tsx              # 모든 페이지의 틀: 머리글, 휴대폰 아래쪽 막대, 뒤로 가는 길
+│   ├── Boundary.tsx               # 페이지나 그 일부를 보여 주지 못할 때 나오는 안내
 │   ├── NotFound.tsx               # 없는 주소
 │   ├── dashboard/
 │   │   └── GradingAnalysisView.tsx# 채점 결과
@@ -110,6 +111,7 @@ src/
 │   ├── useReports.ts              # reports-index.json 패치
 │   ├── useRun.ts                  # 실험 한 건의 작은 파일 패치 (generated/runs/<id>.json)
 │   ├── useKeptPlace.ts            # 뒤로 가면 목록의 보던 자리로
+│   ├── useKeptFocus.ts            # 페이지가 바뀐 뒤 키보드가 이어지는 자리
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # prompt-architecture.json 패치
