@@ -323,9 +323,10 @@
   /*
    * A field for a search or a choice. On a phone its text has 16 pixels: below
    * that, Safari zooms the page in when the field is touched, and leaves it so.
+   * So the size of the text holds, whatever class stands beside this one.
    */
   .dash-field {
-    @apply h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 text-base text-dash-text md:text-sm;
+    @apply h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 !text-base text-dash-text md:!text-sm;
   }
 }
 

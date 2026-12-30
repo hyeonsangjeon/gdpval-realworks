@@ -41,11 +41,12 @@ test('the window has no emoji, no long dash and no exclamation mark', () => {
   assert.doesNotMatch(said, /\p{Extended_Pictographic}|\p{Emoji_Presentation}|\u2014|!/u)
 })
 
-test('a field has 16 pixel text on a phone, so that Safari does not zoom in, and 14 on a wider screen', async () => {
+test('a field has 16 pixel text on a phone, so that Safari does not zoom in, and 14 on a wider screen, whatever stands beside its class', async () => {
   const css = await readFile(join(ROOT, 'src', 'index.css'), 'utf8')
   const config = require('tailwindcss/loadConfig')(join(ROOT, 'tailwind.config.js'))
   const { root } = await require('postcss')([require('tailwindcss')({ ...config, content: [{ raw: '<input class="dash-field">', extension: 'html' }] })]).process(css, { from: undefined })
   const sizes = {}
-  root.walkRules('.dash-field', (rule) => rule.walkDecls('font-size', ({ value }) => { sizes[rule.parent.type === 'atrule' && rule.parent.name === 'media' ? rule.parent.params : 'phone'] = value }))
-  assert.deepEqual(sizes, { phone: '1rem', '(min-width: 768px)': '0.875rem' })
+  root.walkRules('.dash-field', (rule) => rule.walkDecls('font-size', ({ value, important }) => { sizes[rule.parent.type === 'atrule' && rule.parent.name === 'media' ? rule.parent.params : 'phone'] = `${value}${important ? ' holds' : ''}` }))
+  // A text-sm beside it would win otherwise, because the small classes come later in the file.
+  assert.deepEqual(sizes, { phone: '1rem holds', '(min-width: 768px)': '0.875rem holds' })
 })
