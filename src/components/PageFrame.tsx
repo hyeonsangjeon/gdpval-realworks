@@ -77,12 +77,12 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
     <div className="flex min-h-screen flex-col bg-dash-page pb-[calc(49px+env(safe-area-inset-bottom))] md:pb-0 print:pb-0">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-dash-card focus:px-3 focus:py-2 focus:text-sm focus:text-dash-heading">Skip to the content</a>
       <header className="sticky top-0 z-40 border-b border-dash-border bg-dash-card print:static">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-x-1 px-4 md:gap-x-5 md:px-6 lg:gap-x-7">
-          <Site data-site className="shrink-0 py-3 font-serif text-lg font-semibold text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
+        <div className="mx-auto flex max-w-[1240px] items-center px-4 min-[360px]:gap-x-1 md:gap-x-5 md:px-6 lg:gap-x-7">
+          <Site data-site className="shrink-0 py-3 font-serif text-[17px]/7 font-semibold min-[360px]:text-lg text-dash-heading md:text-[21px] md:leading-9">{tab ? 'GDPVal RealWorks' : <Link to={address('results')}>GDPVal RealWorks</Link>}</Site>
           <nav aria-label="Pages" className="hidden gap-x-4 md:flex lg:gap-x-6">
             {pages.map(({ id, label, to }) => <Link key={id} to={to} aria-current={mark(id)} className={`whitespace-nowrap border-b-[3px] pb-[15px] pt-[18px] text-[15px] ${mark(id) ? 'border-dash-accent font-semibold text-dash-accent' : 'border-transparent text-dash-text-secondary hover:text-dash-heading'}`}>{label}</Link>)}
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-dash-text-secondary">
+          <div className="ml-auto flex shrink-0 items-center text-sm min-[360px]:gap-1 text-dash-text-secondary">
             <button type="button" onClick={() => setAboutAt(location)} className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline"><span className="hidden lg:inline">How to read this</span><span className="lg:hidden">Help</span></button>
             <a href="https://github.com/hyeonsangjeon/gdpval-realworks" target="_blank" rel="noopener noreferrer" className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline">GitHub</a>
             <button type="button" onClick={toggleTheme} aria-label={isDark ? 'Use the light theme' : 'Use the dark theme'} title={isDark ? 'Light theme' : 'Dark theme'} className="rounded-md p-2 hover:bg-dash-surface hover:text-dash-heading">
