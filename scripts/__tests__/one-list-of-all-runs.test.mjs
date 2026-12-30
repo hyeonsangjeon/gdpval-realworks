@@ -21,7 +21,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { START, addressOf, apart, arrange, averages, bases, besideDot, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
+const { START, addressOf, apart, arrange, averages, bases, besideDots, choiceIn, dayNumber, days, ends, failedAtFirst, firstDown, lastDay, later, modelsOf, monthEnd, monthsIn, mostUnread, panels, placeOf, readRuns, sameBase, shadeMissing, shadeOwn, sideBySide, widest } = await load('src/components/runs/readRuns.ts');
 
 const run = (id, more = {}) => ({ run: id, model: 'model-a', from: '2026-03-01', date: '2026-03-01', seconds: 60, runs: null, again: null, tasks: 220, finished: 200, own: 6, sectors: [], page: true, hidden: false, grade: null, judge: null, score: null, counted: null, read: null, different: 'Plain instructions.', ...more });
 const ids = (runs) => runs.map(({ run: id }) => id);
@@ -72,6 +72,9 @@ test('dates are said once, and a file of another form is refused', () => {
   assert.throws(() => readRuns({ schema: 'runs-v1', all: 220, sectors: ['a'], runs: [] }), /missing/);
   assert.equal(secondsOf('2100m 36s'), 126036);
   assert.deepEqual([secondsOf('N/A'), secondsOf(null)], [null, null], 'a run without a time has none');
+  const report = '| Date | 2026-01-01 |\n| Duration | 2m 5s |\n| Total Tasks | 3 |\n| Errors | 1 |\n| 1 | `0353ee0c…` | Information | A job | ❌ error | - | 0 | - | 5ms |\n| 2 | `02aa1805…` | Information | A job | ✅ success | - | 1 | - | 9ms |';
+  assert.deepEqual(readStageReport(report), { date: '2026-01-01', seconds: 125, tasks: 3, failed: ['0353ee0c'] });
+  assert.equal(readStageReport(report.replace('Errors | 1', 'Errors | 2')).failed, null, 'its listing does not fit its count');
   assert.equal(readStageReport('| Date | 2026-01-01 |'), null);
 });
 
@@ -89,7 +92,7 @@ test('inside a stretch of the axis every day is as wide as the next one', () => 
   assert.deepEqual(monthsIn({ from: dayNumber('2026-11-15'), to: dayNumber('2027-01-03') }), ['2026-12-01', '2027-01-01']);
 });
 
-test('dots do not cover each other and keep their value, and words keep off dots and other words', () => {
+test('dots do not cover each other and keep their value', () => {
   const clear = (moved) => { for (const [at, one] of moved.entries()) for (const two of moved.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) >= one.r + two.r); };
   const row = [{ x: 10, y: 50, r: 5 }, { x: 11, y: 50, r: 5 }, { x: 12, y: 52, r: 9 }, { x: 80, y: 50, r: 5 }];
   const upright = apart(row);
@@ -105,13 +108,35 @@ test('dots do not cover each other and keep their value, and words keep off dots
   const crowd = Array.from({ length: 12 }, (_, at) => ({ x: 40 + at * 2, y: 40 + (at * 7) % 13, r: 4 + (at % 3) }));
   const order = places(crowd);
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'no run stands left of an earlier one');
+});
+
+test('the words of a dot keep off other dots and other words, and the latest run always has its words', () => {
+  const size = { width: 40, height: 20 };
   const frame = { left: 0, top: 0, width: 200, height: 100 };
   const dot = { x: 100, y: 50, r: 5 };
-  const size = { width: 40, height: 20 };
-  assert.deepEqual(besideDot(dot, size, [dot], [], frame), { left: 80, top: 58, ...size });
-  assert.equal(besideDot(dot, size, [dot, { x: 100, y: 66, r: 5 }], [], frame).top, 22, 'above, where another dot lies below');
-  assert.equal(besideDot(dot, size, [dot, { x: 100, y: 66, r: 5 }], [{ left: 70, top: 20, width: 60, height: 20 }], frame).left, 108, 'right of it, where words stand above');
-  assert.equal(besideDot({ ...dot, x: 5 }, size, [], [], frame).left, 0, 'inside the frame');
+  const words = (one, more = {}) => ({ dot: one, ...size, frame, ...more });
+  assert.deepEqual(besideDots([words(dot)], [dot]), [{ left: 80, top: 58, ...size }]);
+  assert.equal(besideDots([words(dot, { above: true })], [dot])[0].top, 22);
+  assert.equal(besideDots([words(dot)], [dot, { x: 100, y: 66, r: 5 }])[0].top, 22, 'above, where another dot lies below');
+  assert.equal(besideDots([words({ ...dot, x: 5 })], [])[0].left, 0, 'inside the frame');
+  const twin = { x: 111, y: 50, r: 5 };
+  assert.deepEqual(besideDots([words(dot), words(twin)], [dot, twin]).map(({ left, top }) => [left, top]), [[80, 58], [91, 22]], 'above, where the words of an earlier dot stand below');
+  // Later lists put more and more runs close together. The browser test wants no words on other words, so a list must not be able to bring them there.
+  let seed = 3;
+  const next = (below) => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed / 2147483648) * below; };
+  let without = 0;
+  for (let list = 0; list < 400; list += 1) {
+    const dots = Array.from({ length: 2 + Math.floor(next(9)) }, () => ({ x: 8 + next(184), y: 8 + next(84), r: 3 + next(6) })).sort((a, b) => a.x - b.x);
+    const places = besideDots(dots.map((one, at) => words(one, { above: at % 3 === 0 })), dots);
+    assert.ok(places.at(-1), 'the latest run has its words');
+    without += places.filter((place) => !place).length;
+    const drawn = places.filter(Boolean);
+    for (const [at, one] of drawn.entries()) {
+      assert.ok(one.left >= 0 && one.top >= 0 && one.left + one.width <= 200 && one.top + one.height <= 100);
+      for (const two of drawn.slice(at + 1)) assert.ok(one.left + one.width <= two.left || two.left + two.width <= one.left || one.top + one.height <= two.top || two.top + two.height <= one.top, `list ${list}: words on other words`);
+    }
+  }
+  assert.ok(without > 0, 'some of these lists have no room for all words');
 });
 
 test('averages leave out a missing score, and a shade stands for the number that is printed', () => {
@@ -176,6 +201,8 @@ test('a new run with gaps in its records does not stop the build, and two source
   const judged = (change = {}) => ({ ...structuredClone(pattern), id, experiment_id: id, ...change });
   const build = (change) => { warned.length = 0; return buildRuns({ ...real, ...change }).runs.find((one) => one.run === 'exp9001'); };
   const withGrade = (grade, more) => build({ grades: [...real.grades, grade], ...more });
+  const record = real.records[pattern.experiment_id];
+  const withRecord = (change, grade = judged()) => withGrade(grade, { records: { ...real.records, [id]: { ...record, ...change } }, lines: { ...real.lines, exp9001: { different: 'A line.' } } });
 
   // Judged on the day it was published, with no record of its own and no line.
   const bare = withGrade(judged({ graded_at: '2027-01-05T10:00:00Z' }), { setups: { exp9001: 'Command-line tool \u2014 a new trial' } });
@@ -183,8 +210,13 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.equal(bare.different, 'Recorded set-up: Command-line tool, a new trial.');
   assert.ok(said('exp9001: no record says when it ran') && said('exp9001 has no line'));
   assert.equal(withGrade(judged()).different, '6 tasks with gpt-5.6-sol.');
-  const stated = withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], seconds: null } }, lines: { ...real.lines, exp9001: { different: 'A line.' } } });
+  const stated = withRecord({ seconds: null });
   assert.deepEqual([stated.date, 'dayOfJudging' in stated, stated.seconds, stated.different], [find('exp063').date, false, null, 'A line.']);
+  // A finished task can leave its answer without a file. The record says which tasks failed, and only without its listing the files do.
+  const bareAnswers = judged({ tasks: pattern.tasks.map((task) => ({ ...task, outcome: 'no_deliverable', reached_judge: false })) });
+  assert.equal(withRecord({}, bareAnswers).finished, 6 - record.failed.length);
+  assert.equal(withRecord({ failed: null }, bareAnswers).finished, 0);
+  assert.ok(said('exp9001: its record does not list as many errors as it counts'));
   // Judged without any score.
   const empty = withGrade(judged({ tasks: pattern.tasks.map((task) => ({ ...task, avg_score: null, pct_exact: null })), summary: { ...pattern.summary, avg_score_pct: null, graded_tasks: 0 } }));
   assert.deepEqual([empty.score, empty.counted, empty.read, empty.grade], [null, null, null, id]);
@@ -196,11 +228,8 @@ test('a new run with gaps in its records does not stop the build, and two source
   assert.equal(buildRuns({ ...real, index: { ...real.index, reports } }).runs.find((one) => one.run === 'exp035').seconds, null);
 
   assert.throws(() => withGrade(judged({ summary: { ...pattern.summary, avg_score_pct: 12 } })), /the rows give .* the grade says 12/);
-  // A task that ended without an error and left no file is not finished. A record with fewer finished tasks than files contradicts the grade.
-  const without = structuredClone(pattern.tasks);
-  without.find(({ outcome }) => !['no_deliverable', 'inference_failed'].includes(outcome)).outcome = 'no_deliverable';
-  assert.equal(buildRuns({ ...real, grades: [...real.grades, judged({ tasks: without })], records: { ...real.records, [id]: real.records[pattern.experiment_id] } }).runs.find((one) => one.run === 'exp9001').finished, find('exp063').finished - 1);
-  assert.throws(() => withGrade(judged(), { records: { ...real.records, [id]: { ...real.records[pattern.experiment_id], finished: 1 } } }), /its record says 1 of 6/);
+  assert.throws(() => withRecord({ tasks: 7 }), /6 tasks in its grade, and its record says 7/);
+  assert.throws(() => withRecord({ failed: pattern.tasks.map(({ task_id: task }) => task.slice(0, 8)) }), /with an error, and the judge read an answer to it/);
   assert.throws(() => buildRuns({ ...real, index: { ...real.index, reports: real.index.reports.map((report) => ({ ...report, summary: { ...report.summary, error_count: 219 } })) } }), /the report says 219/);
 });
 
@@ -240,9 +269,11 @@ test('the counts in the sentences are those of the runs', () => {
   assert.ok(checked >= 12, `${checked} sentences checked`);
   for (const { short_id: id, meta } of index.reports.filter((report) => report.meta.publication_plan === 'composed_from_parts')) {
     const counts = meta.parts.filter(({ role }) => role === 'first_attempt').map(({ task_count: count }) => count);
-    assert.ok(lines[id].different.includes(`${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} tasks`), id);
+    if (lines[id]) assert.ok(lines[id].different.includes(`${counts.slice(0, -1).join(', ')} and ${counts.at(-1)} tasks`), id);
     const again = meta.parts.filter(({ role }) => role === 'retry').map((part) => [shortId(part.experiment_id), part.task_count, part.success_count]);
-    assert.deepEqual([find(id).again], again, id);
+    // The list has room for one such run, and names none where there are more.
+    assert.deepEqual(find(id).again, again.length === 1 ? again[0] : null, id);
+    if (again.length > 1) continue;
     const failed = meta.parts.filter(({ role }) => role === 'first_attempt').reduce((sum, part) => sum + part.task_count - part.success_count, 0);
     assert.equal(failedAtFirst(find(id)), failed, `${id}: how many tasks had failed at first`);
   }

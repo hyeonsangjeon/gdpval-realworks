@@ -162,7 +162,7 @@ function Row({ run }: { run: Run }) {
         )}
       </td>
       <td role="cell" className={`${cell} ${run.own === null ? 'hidden' : ''} tabular-nums text-dash-text lg:pr-5 lg:text-right`}>
-        {run.own === null ? <None>none</None> : <><Name>Own score</Name>{run.own.toFixed(1)}<span className="hidden text-dash-text-muted lg:inline"> of 10</span></>}
+        {run.own === null ? <None>none</None> : <><Name>Own score</Name>{run.own.toFixed(1)}<span className="text-dash-text-muted"> of 10</span></>}
       </td>
       <td role="cell" className={`${cell} ${run.seconds === null ? 'hidden' : ''} whitespace-nowrap tabular-nums text-dash-text lg:text-right`}>
         {run.seconds === null ? <None>not recorded</None> : fmtLatency(run.seconds)}

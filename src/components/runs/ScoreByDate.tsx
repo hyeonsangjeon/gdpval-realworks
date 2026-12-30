@@ -2,11 +2,12 @@ import { useCallback, useMemo } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
-import { inWords, plural } from '../results/readResults'
+import { inWords, listed, plural } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 import DateAxis from './DateAxis'
 import { Models } from './FinishedByDate'
-import { besideDot, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Box, type Run } from './readRuns'
+import { besideDots, byDate, dayNumber, days, ends, lastDay, monthEnd, monthName, panels, placeOf, sideBySide, type Run } from './readRuns'
 
 const INSET = { left: 32, right: 6, top: 22, height: 268 }
 type Judged = Run & { score: number; counted: number }
@@ -28,13 +29,12 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
     const y = (value: number) => bottom - ((value - floor) / (100 - floor)) * INSET.height
     const dots = sideBySide(judged.map((run) => ({ x: placeOf(run.date, axis), y: y(run.score), r: radius(run.counted / all, phone) })), axis)
     const ticks = Array.from({ length: (100 - floor) / 10 + 1 }, (_, index) => floor + index * 10)
-    const words: (Box & { run: Judged })[] = []
-    judged.forEach((run, index) => {
-      if (run.tasks !== all) return
+    const words = judged.flatMap((run, index) => {
+      if (run.tasks !== all) return []
       const panel = axis.find(({ to }) => dayNumber(run.date) <= to) ?? axis[axis.length - 1]
-      const frame = { left: panel.x + 1, top: INSET.top, width: panel.width - 2, height: INSET.height - 2 }
-      words.push({ run, ...besideDot(dots[index], { width: 56, height: 30 }, dots, words, frame) })
+      return [{ run, dot: dots[index], width: Math.min(56, panel.width - 2), height: 30, frame: { left: panel.x + 1, top: INSET.top, width: panel.width - 2, height: INSET.height - 2 } }]
     })
+    const places = besideDots(words, dots)
     return {
       height: bottom + 24,
       marks: judged.map((run, index) => ({ ...dots[index], value: `${run.score.toFixed(1)}, average of ${plural(run.counted, 'task')}`, name: `${run.model}, ${run.run}, ${days(run)}${run.counted < run.tasks ? `. ${run.tasks - run.counted} of its ${run.tasks} tasks have no score` : ''}` })),
@@ -48,12 +48,15 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
               ? <circle key={run.run} data-dot="full" data-of={run.run} {...place} fill={colour} />
               : <circle key={run.run} data-dot="small" data-of={run.run} {...place} r={place.r - 1} strokeWidth={2} stroke={colour} className="fill-dash-card" />
           })}
-          {words.map(({ run, left, top, width: wide }) => (
-            <g key={run.run} textAnchor="middle">
-              <text x={left + wide / 2} y={top + 12} className="fill-dash-heading text-[13px] font-semibold">{run.score.toFixed(1)}</text>
-              <text x={left + wide / 2} y={top + 27} className="fill-dash-text-muted text-[12px]">{run.counted} tasks</text>
-            </g>
-          ))}
+          {words.map(({ run, width: wide }, at) => {
+            const place = places[at]
+            return place && (
+              <g key={run.run} textAnchor="middle">
+                <text x={place.left + wide / 2} y={place.top + 12} className="fill-dash-heading text-[13px] font-semibold">{run.score.toFixed(1)}</text>
+                <text x={place.left + wide / 2} y={place.top + 27} className="fill-dash-text-muted text-[12px]">{run.counted} tasks</text>
+              </g>
+            )
+          })}
         </>
       ),
     }
@@ -61,11 +64,12 @@ export default function ScoreByDate({ runs, all }: { runs: readonly Run[]; all: 
   const range = ends(small, (run) => run.score)?.map((run) => run.score.toFixed(1))
   const judges = [...new Set(judged.map(({ judge }) => judge))]
   const [judge] = judges
+  const keys = judged.flatMap((run) => { const key = answerKeyNote(run.grade?.split('__')[0]); return key?.tasks.length ? [{ run: run.run, link: key.link }] : [] })
   return (
     <ResultCard
       title="What did the judged runs score?"
       lead={`${judged.length} of the ${runs.length} runs were read by an AI judge. Filled: the ${inWords(full.length).toLowerCase()} over all ${all} tasks. Hollow: the ${small.length} over fewer, and the smaller the dot, the fewer tasks. Dots that would cover each other stand side by side.`}
-      note={`This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too.${range ? ` The averages of the smaller tests lie far apart, from ${range[0]} to ${range[1]}.` : ''} ${judges.length > 1 ? 'Not all runs had the same judge.' : `The judge is ${judge}${judged.some(({ model }) => model === judge) ? ', which judged its own runs too' : ''}.`}`}
+      note={<>This is not a ranking. The averages cover different tasks, and from run to run the tools, the instructions and our grader changed too.{range && ` The averages of the smaller tests lie far apart, from ${range[0]} to ${range[1]}.`} {judges.length > 1 ? 'Not all runs had the same judge.' : `The judge is ${judge}${judged.some(({ model }) => model === judge) ? ', which judged its own runs too' : ''}.`}{keys.length > 0 && <> By our own mistake a model with the command-line tool could open the answer key (the checklists and quotes from the expert answers) until 25 December 2026. Some answers of {listed(keys.map(({ run }) => run))} hold content of it. <a className="text-dash-accent underline underline-offset-4" href={keys[0].link.href} target="_blank" rel="noopener noreferrer">{keys[0].link.label}</a></>}</>}
       table={{ head: ['Run', 'Average', 'Over tasks', 'Judge read', 'Last day'], whole: true, rows: judged.map((run) => [`${run.run}, ${run.model}`, run.score.toFixed(2), `${run.counted}\u00a0of\u00a0${run.tasks}`, run.read ?? '–', lastDay(run)]) }}
     >
       <Models runs={judged} />

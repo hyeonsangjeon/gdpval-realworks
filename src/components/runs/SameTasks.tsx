@@ -4,6 +4,7 @@ import { PHONE, type Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
 import { inWords, listed } from '../results/readResults'
 import { modelColour } from '../../lib/modelColour'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 import { Models } from './FinishedByDate'
 import { apart, averages, bases, sameBase, widest, type Repeat, type Run } from './readRuns'
 
@@ -72,11 +73,12 @@ export default function SameTasks({ repeat, runs }: { repeat: Repeat; runs: read
   const [base, rest] = [bases(repeat), bases(repeat, jumpy.id)]
   const missing = repeat.noFile ? 'a file' : 'a score'
   const row = (name: string, scores: readonly (number | null)[]) => [name, ...scores.map((score) => score?.toFixed(1) ?? '–')]
+  const keys = repeat.tasks.flatMap(({ id, job, scores }) => scores.flatMap((score, at) => (score !== null && answerKeyNote(of[at].grade?.split('__')[0])?.tasks.includes(id) ? [`${of[at].run}'s answer for ${job} (${score.toFixed(1)})`] : [])))
   return (
     <ResultCard
       title={`How far apart are ${low(of.length)} runs over the same ${low(count)} tasks?`}
       lead={`${inWords(of.length)} runs were given the same ${low(count)} tasks. ${model.runs === of.length ? `All of them were with ${model.name}, and their` : `${inWords(model.runs)} of the runs were with ${model.name}, and their`} averages go from ${range(all)}. ${base.every((tasks) => tasks === count) ? 'Every average covers all of the tasks.' : `${base.every((tasks) => tasks === base[0]) ? `Each run left ${low(count - base[0])} ${count - base[0] === 1 ? 'task' : 'tasks'} without ${missing}` : `Some runs left tasks without ${missing}`}, so an average covers ${over(base, low)} tasks${sameBase(repeat) ? '' : ', and not always the same ones'}.`}`}
-      note={`${spread(without) * 2 < spread(all) ? `One task makes most of the difference: it scored ${range(some(jumpy.scores))}. Without it, the averages of these ${low(model.runs)} runs lie between ${range(without, 'and')}, each over ${over(rest, low)} tasks. ` : ''}The runs also differ in their tools and settings, as the list above says, so we cannot tell how much of this is chance. One average of a small test says little about a model.`}
+      note={`${spread(without) * 2 < spread(all) ? `One task makes most of the difference: it scored ${range(some(jumpy.scores))}. Without it, the averages of these ${low(model.runs)} runs lie between ${range(without, 'and')}, each over ${over(rest, low)} tasks. ` : ''}The runs also differ in their tools and settings, as the list above says, so we cannot tell how much of this is chance.${keys.length ? ` Do not compare ${listed(keys)}: ${keys.length === 1 ? 'it holds' : 'they hold'} content of the answer key.` : ''} One average of a small test says little about a model.`}
       table={{ head: ['Task', ...of.map((run) => run.run)], rows: [...repeat.tasks.map(({ job, id, scores }) => row(`${job} (${id})`, scores)), row(average, averages(repeat)), row(`The same without ${jumpy.id} (${over(rest)} tasks)`, averages(repeat, jumpy.id))] }}
     >
       <Models runs={of} />

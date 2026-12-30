@@ -20,7 +20,7 @@ entries land under a fresh dated heading the day they merge to `main`.
     with the number of tasks behind it, the score the model gave itself, and its time. Runs over all 220 tasks and runs
     over fewer tasks stand in two groups. Sort, filters and search stay in the address. Charts by date show the
     finished tasks and the judged scores, another one shows six runs over the same five tasks, and a map shows the runs
-    by sector.
+    by sector. The cards say which runs have answers that hold content of the answer key (see 25 December).
   - Finished tasks are counted the same way for all runs. exp025 and exp026 had stored a stricter count, in which an
     answer also had to pass the model's own check, so they now show 203 and 214 of 220. The page of a run says which
     answers did not pass that check.
@@ -48,8 +48,8 @@ entries land under a fresh dated heading the day they merge to `main`.
   - The first page needs 276 kB instead of 457, the page of exp059 563 kB instead of 1,296, and Runs and Errors no
     longer load the index of all reports (1.1 MB). Each page has a small file of its own (`runs.json`, `errors.json`,
     `runs/<run>.json`), made by `scripts/aggregate-runs.mjs`, `scripts/aggregate-errors.mjs` and
-    `scripts/aggregate-run-files.mjs`. The build stops where two sources contradict each other or the counts of a run
-    do not add up. Only the Notes ask Google for their Korean fonts. No word of the Notes changed, and none of their
+    `scripts/aggregate-run-files.mjs`. The build stops where two sources contradict each other, where the counts of a
+    run do not add up, or where no source says when a run ran or was judged. Only the Notes ask Google for their Korean fonts. No word of the Notes changed, and none of their
     text is smaller than 12 pixels.
   - New tests in `scripts/__tests__/`: `one-list-of-all-runs`, `why-tasks-did-not-finish` and `reading-a-run` for the
     rules and the facts, and `runs-page`, `errors-page`, `run-page` and `every-page` in a browser.
