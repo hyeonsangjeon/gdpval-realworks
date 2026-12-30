@@ -1,5 +1,6 @@
 import ResultCard from '../results/ResultCard'
 import { Lost } from '../results/ScoreDots'
+import { OUR_GRADER } from '../results/readResults'
 import { lost, whyNoScore, type Row } from './readGrade'
 
 const [SIZE, STEP, ACROSS] = [11, 14, 10]
@@ -14,7 +15,7 @@ export default function WhyNoScore({ rows }: { rows: readonly Row[] }) {
     <ResultCard
       title="Why do some tasks have no judged score?"
       lead={count === 1 ? 'One square for the one task that the judge gave no score.' : `One square for each of the ${count} tasks that the judge gave no score.`}
-      note={`${zero === count ? `${count === 1 ? 'It counts' : 'All of them count'} as 0 in the average.` : zero ? `Empty squares were left out of the average. ${zero === 1 ? 'The crossed one counts' : `The ${zero} crossed ones count`} as 0.` : `${count === 1 ? 'It was' : 'They were'} left out of the average.`}${groups.some(({ why }) => why === whyNoScore('no_deliverable')) ? ' A run can leave no file for many reasons, such as a time limit, a content filter or a broken connection. The rows of this grading do not say which.' : ''}`}
+      note={`${zero === count ? `${count === 1 ? 'It counts' : 'All of them count'} as 0 in the average.` : zero ? `Empty squares were left out of the average. ${zero === 1 ? 'The crossed one counts' : `The ${zero} crossed ones count`} as 0.` : `${count === 1 ? 'It was' : 'They were'} left out of the average.`}${groups.some(({ why }) => why === whyNoScore('no_deliverable')) ? ' A run can leave no file for many reasons, such as a time limit, a content filter or a broken connection. The rows of this grading do not say which.' : ''}${groups.some(({ why }) => why.startsWith('Our grader')) ? ` ${OUR_GRADER}` : ''}`}
       table={{ head: ['Task', 'Why', 'In the average'], words: [1, 2], rows: groups.flatMap(({ why, zero: counts, rows: some }) => some.map((row) => [`${row.job ?? 'Task'} (${row.id})`, why, counts ? 'counts as 0' : 'left out'])) }}
     >
       <ul className="max-w-[620px] divide-y divide-dash-border-subtle text-sm">

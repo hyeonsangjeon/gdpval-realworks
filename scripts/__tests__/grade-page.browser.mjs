@@ -11,6 +11,7 @@ import { lookAtPage } from './look-at-page.mjs'
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const read = async (path) => JSON.parse(await readFile(new URL(`../../dist/generated/${path}`, import.meta.url), 'utf8'))
 const file = await read('results.json')
+const { runs: judgedRuns } = await read('gradings.json')
 const index = await read('grades-index.json')
 const idOf = (experiment) => index.find((row) => row.experiment_id === experiment && row.judge_model === 'gpt-5.6-sol').id
 const exact = (task) => (task.error || task.avg_score === null ? null : task.pct_exact ?? task.avg_score * 100)
@@ -23,7 +24,7 @@ async function main() {
   if (!address || typeof address === 'string') throw new Error('Vite preview did not expose a TCP port')
   const base = `http://127.0.0.1:${address.port}/gdpval-realworks`
   const errors = []
-  const open = async (path, { theme = 'light', width = 1280, height = 900, shown = '[data-testid="grade-score"]' } = {}) => {
+  const open = async (path, { theme = 'light', width = 1280, height = 900, shown = '[data-task]' } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: 'reduce', locale: 'ko-KR' })
     await context.addInitScript((mode) => localStorage.setItem('theme', mode), theme)
     const page = await context.newPage()
@@ -73,7 +74,9 @@ async function main() {
     assert.equal(await page.getByLabel('Compare with').inputValue(), one.run)
     const kinds = card(page, 'In which kinds of work?')
     const compared = file.pair.tasks - file.pair.marked.length
-    assert.ok((await kinds.innerText()).includes(' tasks that the judge read for both'))
+    // The page leaves the marked answers out, and says so with their number.
+    const [lead, crossed] = [await kinds.innerText(), file.pair.marked.length]
+    assert.ok(lead.includes(` tasks that the judge read for both${crossed ? `, without the ${crossed} marked answer${crossed === 1 ? '' : 's'}` : ''}`), lead)
     await kinds.getByText('Show the numbers').click()
     const counted = await kinds.locator('tbody tr').evaluateAll((rows) => rows.map((row) => Number(row.children[1].textContent)))
     // The first page also counts a 0 that no judge gave: it needs an answer from both, this needs a judge for both.
@@ -94,22 +97,22 @@ async function main() {
     assert.equal(new URL(page.url()).search, '?with=none')
     assert.equal(await page.getByRole('columnheader', { name: /^Against/ }).count(), 0)
     await page.reload()
-    await page.getByTestId('grade-score').waitFor()
+    await page.getByLabel('Compare with').waitFor()
     assert.equal(await page.getByLabel('Compare with').inputValue(), 'none', 'the address keeps the choice')
 
     // 3. The table: sort by a column, narrow down, search, and back to all of it.
     const scores = async () => (await page.getByTestId('task-score').allInnerTexts()).map((text) => Number.parseFloat(text.split('\n').at(-1)))
     const up = await scores()
     assert.deepEqual(up, [...up].sort((a, b) => a - b))
-    const header = page.getByRole('columnheader', { name: 'Score', exact: true })
+    const header = page.getByRole('columnheader', { name: 'Judged score', exact: true })
     assert.equal(await header.getAttribute('aria-sort'), 'ascending')
     await header.getByRole('button').click()
     assert.equal(await header.getAttribute('aria-sort'), 'descending')
     const down = await scores()
     assert.deepEqual(down, [...down].sort((a, b) => b - a))
     assert.ok(down[0] > 95)
-    const sector = await page.getByLabel('Sector', { exact: true }).locator('option').nth(1).textContent()
-    await page.getByLabel('Sector', { exact: true }).selectOption({ label: sector })
+    const sector = await page.getByLabel('Kind of work', { exact: true }).locator('option').nth(1).textContent()
+    await page.getByLabel('Kind of work', { exact: true }).selectOption({ label: sector })
     const status = page.getByRole('region', { name: 'All 220 tasks' }).getByRole('status')
     await status.filter({ hasText: /^\d+ of 220 tasks fit\.$/ }).waitFor()
     assert.ok((await page.locator('[data-task]').allInnerTexts()).every((text) => text.includes(sector)))
@@ -117,6 +120,19 @@ async function main() {
     await page.getByText('No task fits.').waitFor()
     await page.getByRole('button', { name: 'Show all tasks' }).click()
     await status.filter({ hasText: 'Click a column name to sort by it.' }).waitFor()
+    assert.doesNotMatch(await page.locator('main').innerText(), /\bsectors?\b/i, 'the page has one word for the kind of work')
+
+    // 3b. A job leads to its task on the page of the run, and the way back leads to the same rows.
+    await page.getByLabel('Search by job or task id').fill('editors')
+    await status.filter({ hasText: /^\d+ of 220 tasks fit\.$/ }).waitFor()
+    const left = await page.locator('[data-task]').evaluateAll((rows) => rows.map((row) => row.dataset.task))
+    await page.locator(`[data-task="${left[0]}"]`).getByRole('link').first().click()
+    await page.getByRole('dialog').waitFor()
+    assert.ok(page.url().endsWith(`/experiments/${two.run}?task=${left[0]}`), page.url())
+    await page.goBack()
+    await page.waitForFunction((count) => document.querySelectorAll('[data-task]').length === count, left.length)
+    assert.equal(await page.getByLabel('Search by job or task id').inputValue(), 'editors')
+    await page.getByLabel('Search by job or task id').fill('')
 
     // 4. The keyboard reads a drawing.
     const drawing = card(page, 'How are the scores spread?').locator('[data-plot]')
@@ -148,7 +164,46 @@ async function main() {
     assert.equal(await few.getByLabel('Compare with').count(), 0)
     assert.equal(await few.locator('[data-step], [data-sector]').count(), 0)
     assert.equal(await few.locator('[data-weak]').count(), 0)
+    // Its run has no page of its own: the grading leads to the answers, and no job looks like a link.
+    assert.match(await few.getByTestId('grade-answers').getAttribute('href'), /^https:\/\/huggingface\.co\/datasets\/HyeonSang\/exp063_sol_marked6/)
+    assert.equal(await few.locator('[data-task] a').count(), 0)
     await few.context().close()
+
+    // 5b. Every grading of a part of the tasks says at the top which run it is: its sentence, its days and what it finished.
+    const heads = []
+    for (const run of judgedRuns.filter(({ tasks }) => tasks < 220)) {
+      const one = await open(`/grades/${run.grade}`)
+      await one.getByTestId('grade-run-ran').waitFor()
+      assert.equal(await one.getByTestId('grade-run-different').innerText(), run.different, run.run)
+      const finished = run.finished < run.tasks ? `${run.finished} of ${run.tasks} tasks` : `all ${run.tasks} tasks`
+      assert.match(await one.getByTestId('grade-run-ran').innerText(), new RegExp(`^The run.* \\d{4},? finished ${finished}${run.seconds === null ? '' : ' in .+'}\\.`), run.run)
+      heads.push((await one.locator('header h1').locator('..').innerText()))
+      await one.context().close()
+    }
+    assert.equal(new Set(heads).size, heads.length, 'two gradings have the same head')
+
+    // 5c. The short name of a run leads to its listed grading, and a name that does not exist to a page with a way out.
+    const short = await open(`/grades/${two.run}?debug=1`)
+    assert.ok(decodeURIComponent(short.url()).endsWith(`/grades/${two.grade}?debug=1`), short.url())
+    await short.context().close()
+    for (const name of ['exp777', 'no-such-grade', `${two.grade}__${'x'.repeat(200)}`]) {
+      const nowhere = await open(`/grades/${name}`, { shown: '[data-testid="not-found"]', width: 360 })
+      assert.match(await nowhere.locator('main').innerText(), /Grade result not found/)
+      assert.ok(await nowhere.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the page is too wide`)
+      await nowhere.getByRole('link', { name: 'list of all runs' }).waitFor()
+      await nowhere.context().close()
+    }
+
+    // 5d. The score needs only the grading's own file: not the index, and it waits for neither of the other two files.
+    const slow = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const early = await slow.newPage()
+    const asked = []
+    early.on('request', (request) => asked.push(request.url()))
+    for (const name of ['results.json', 'gradings.json']) await early.route(`**/generated/${name}`, () => {})
+    await early.goto(`${base}/grades/${two.grade}`)
+    assert.ok((await early.getByTestId('grade-score').innerText()).includes(two.average.toFixed(1)))
+    assert.deepEqual(asked.filter((url) => url.includes('grades-index')), [], 'the page asked for the whole index')
+    await slow.close()
 
     // 6. It can be read at every size, in both themes, with everything unfolded.
     const kindsOfPage = [file.runs.at(-1).grade, file.runs[0].grade, idOf('exp063_sol_marked6'), 'dummy_gpt5_baseline']
@@ -176,7 +231,7 @@ async function main() {
     const bare = await lone.newPage()
     await bare.route('**/generated/results.json', (route) => route.fulfill({ status: 503, body: '' }))
     await bare.goto(`${base}/grades/${two.grade}`)
-    await bare.getByTestId('grade-score').waitFor()
+    await bare.locator('[data-task]').first().waitFor()
     assert.equal(await bare.locator('[data-task]').count(), 25)
     assert.equal(await bare.getByLabel('Compare with').count(), 0)
     await lone.close()

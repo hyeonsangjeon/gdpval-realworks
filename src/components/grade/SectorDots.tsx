@@ -50,13 +50,14 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
   const tasks = sectors.reduce((sum, sector) => sum + sector.tasks, 0)
   const counts = sectors.map((sector) => sector.tasks)
   const all = rows.filter(({ sector, state }) => sector && state === 'judged').length
+  const marked = rows.filter((row) => row.marked).length
   const gap = chanceGap(rows, beside !== null)
   return (
     <ResultCard
       title="In which kinds of work?"
-      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${all > tasks ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
-      note={`A sector has ${Math.min(...counts)} to ${Math.max(...counts)} tasks here.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two sectors can lie'} about ${Math.round(gap)} points apart${beside ? ' in a sector' : ''} by chance alone.`}`}
-      table={{ head: ['Sector', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
+      lead={beside ? `Average on the ${tasks} tasks that the judge read for both${marked ? `, without the ${plural(marked, 'marked answer')}` : ''}${all > tasks ? `, out of ${all} here. Over all ${all} the averages and their order can differ: choose "nothing" above` : ''}.` : `Average of the ${tasks} judged tasks.`}
+      note={`Each kind of work has ${Math.min(...counts)} to ${Math.max(...counts)} tasks here.${gap === null ? '' : ` With so few, ${beside ? 'the two models can lie' : 'two kinds of work can lie'} about ${Math.round(gap)} points apart${beside ? ' in one of them' : ''} by chance alone.`}`}
+      table={{ head: ['Kind of work', 'Tasks', model, ...(beside ? [beside.model === model ? `${beside.model}, other run` : beside.model] : [])], rows: sectors.map(({ name, tasks: count, own, other }) => [name, count, own.toFixed(2), ...(beside ? [other?.toFixed(2) ?? '–'] : [])]) }}
     >
       {beside && (
         <ul className="mb-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-dash-text-secondary">
@@ -64,7 +65,7 @@ export default function SectorDots({ rows, model, colour, beside }: { rows: read
           <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2" style={{ borderColor: beside.colour }} />{beside.model}</li>
         </ul>
       )}
-      <Plot layout={layout} alt={`The average in each sector, best first: ${sectors.map(({ name, own, other }) => `${name} ${own.toFixed(1)}${other === null ? '' : ` against ${other.toFixed(1)}`}`).join(', ')}.`} keys="Averages by sector. Left and right go along the list, up and down from sector to sector." />
+      <Plot layout={layout} alt={`The average in each kind of work, best first: ${sectors.map(({ name, own, other }) => `${name} ${own.toFixed(1)}${other === null ? '' : ` against ${other.toFixed(1)}`}`).join(', ')}.`} keys="Averages by kind of work. Left and right go along the list, up and down from one kind to the next." />
     </ResultCard>
   )
 }

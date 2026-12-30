@@ -38,7 +38,7 @@ export default function HowJudged({ grade }: { grade: GradeResult }) {
         </Fold>
       )}
       {items && (
-        <Fold title="How the judge worked" more="calls, lines met by sector and by points, how the lines were read">
+        <Fold title="How the judge worked" more="calls, lines met by kind of work and by points, how the lines were read">
           <div className="space-y-6">
             <HealthStrip summaryV1={items} />
             <WowSection summary={items} read={items.wow !== grade.summary_v1?.wow} />

@@ -71,11 +71,12 @@ test('the index stays small (C9)', async () => {
   );
 });
 
-test('the grade page reads its own file, and only the index says a grade exists', async () => {
+test('the grade page reads its own file, and waits for no index', async () => {
   const page = await readFile(join(ROOT, 'src', 'pages', 'GradeDetail.tsx'), 'utf8');
   assert.match(page, /useGradeDetail\(/);
   assert.doesNotMatch(page, /grades\.find\(\(g\) => g\.id === gradeId\)/);
-  assert.match(page, /grades\.some\(\(g\) => g\.id === gradeId\)/);
+  // The index has 5 MB. A phone that opens a grading waited for it, and the page showed nothing until then.
+  assert.doesNotMatch(page, /useGrades\(|grades-index/);
   assert.match(page, /data-testid="grade-load-error"/);
 
   const hook = await readFile(join(ROOT, 'src', 'hooks', 'useGradeDetail.ts'), 'utf8');
