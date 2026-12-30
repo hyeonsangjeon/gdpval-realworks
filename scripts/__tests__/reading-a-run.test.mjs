@@ -11,7 +11,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { REASONS, placeOf, reasonFor, recordedWord } from '../../src/lib/whyNotFinished.js';
 import { TEMPLATES } from '../aggregate-experiments.mjs';
-import { SECTORS } from '../aggregate-results.mjs';
+import { EXP035_OUTCOMES, SECTORS } from '../aggregate-results.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const text = (...path) => readFile(join(ROOT, ...path), 'utf8');
@@ -21,7 +21,7 @@ async function load(path) {
   const { code } = await transform(await text(path), { loader: 'ts', format: 'esm' });
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
-const { NO_REASON, REFUSED, arrange, becauseOf, clock, closer, endOfScale, inSentence, inTime, middle, onDays, ownScoresOf, plainText, reasonAlone, reasonsOfRun, refusedByCheck, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
+const { KEPT, NO_REASON, REFUSED, arrange, becauseOf, beginning, clock, closer, deniesSecondTries, endOfScale, gapOfThirds, inSentence, inTime, middle, onDays, ownScoresOf, plainText, reasonAlone, reasonsOfRun, refusedByCheck, rowsOfRun, sectorsOfRun, thirds, timeSteps, viewsOf, withoutFolders } = await load('src/components/run/readRun.ts');
 const { rowsOf } = await load('src/components/grade/readGrade.ts');
 const { sectorOf } = await load('src/lib/sectorName.ts');
 
@@ -34,12 +34,11 @@ const reasonOf = ({ error, observability, error_category: category = observabili
 const LOCAL = reports.filter((report) => report.served_locally).map(({ short_id: id }) => id);
 const locals = new Map(await Promise.all(LOCAL.map(async (id) => [id, { whole: await data('reports', `${id}.json`), ...(await data('runs', `${id}.json`)) }])));
 /** The rows as the page builds them. */
-function rowsOfPage({ whole, report, grade, why }) {
+function rowsOfPage({ whole, report, grade, why, again }) {
   const place = grade ? results.runs.findIndex((run) => run.grade === grade.id) : -1;
   const judged = grade ? rowsOf(grade.tasks, results.tasks, place, null, new Set()) : null;
-  const elsewhere = new Set(report.meta.composition?.retry_replaces.map(({ task_id: task }) => task));
   const types = new Map(report.error_tasks.map(({ task_id: task, error_type: type }) => [task, type]));
-  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, elsewhere, (task) => ({ ...reasonOf(task), ...why?.[task.task_id.slice(0, 8)] }), sectorOf);
+  return rowsOfRun(whole.task_results.map((task) => ({ ...task, error_type: types.get(task.task_id) })), judged, new Set(again?.which), (task) => ({ ...reasonOf(task), ...why?.[task.task_id.slice(0, 8)] }), sectorOf);
 }
 
 const task = (id, more = {}) => ({ task_id: `${id}-1111-2222-3333-444444444444`, sector: 'Retail Trade', occupation: 'Pharmacists', status: 'success', files_count: 1, latency_ms: 60_000, ...more });
@@ -176,8 +175,94 @@ test('the quickest and the slowest third hold only tasks that the judge read', (
   const id = (index) => `aaaaaa${String(index).padStart(2, '0')}`;
   const all = Array.from({ length: 22 }, (_, index) => index);
   const rows = rowsOfRun(all.map((index) => task(id(index), { latency_ms: (index + 1) * 1000 })), all.map((index) => ({ id: id(index), score: index * 4, state: index === 21 ? 'zero' : 'judged', why: null })), new Set(), reasonOf);
-  assert.deepEqual(thirds(rows), [{ tasks: 7, from: 1000, to: 7000, average: 12 }, { tasks: 7, from: 15_000, to: 21_000, average: 68 }]);
+  const unsure = 448 / 6 / 7;
+  const close = thirds(rows);
+  assert.deepEqual(close.map(({ unsure: _, ...third }) => third), [{ tasks: 7, from: 1000, to: 7000, average: 12 }, { tasks: 7, from: 15_000, to: 21_000, average: 68 }]);
+  for (const third of close) assert.ok(Math.abs(third.unsure - unsure) < 1e-9);
   assert.equal(thirds(rows.slice(0, 19)), null, 'a few tasks make no comparison');
+});
+
+test('a gap between the two thirds is called chance as long as its 95% range holds zero', () => {
+  const third = (average, unsure) => ({ tasks: 50, from: 0, to: 1, average, unsure });
+  const near = (one, other) => one.forEach((value, index) => assert.ok(Math.abs(value - other[index]) < 1e-9, `${one} and ${other}`));
+  const small = gapOfThirds([third(80, 9), third(78, 16)]);
+  near([small.gap, ...small.range], [-2, -11.8, 7.8]);
+  assert.equal(small.chance, true);
+  const large = gapOfThirds([third(80, 9), third(65, 16)]);
+  near([large.gap, ...large.range], [-15, -24.8, -5.2]);
+  assert.equal(large.chance, false);
+  // The same as the usual sum over the scores, for the runs whose times and scores lie here.
+  let read = 0;
+  for (const [id, run] of locals) {
+    const rows = run.grade ? rowsOfPage(run).filter(({ state, ms }) => state === 'judged' && ms !== null).sort((a, b) => a.ms - b.ms) : [];
+    if (rows.length < 20) continue;
+    const size = Math.floor(rows.length / 3);
+    const [quick, slow] = [rows.slice(0, size), rows.slice(-size)].map((some) => {
+      const [sum, squares] = [some.reduce((all, { score }) => all + score, 0), some.reduce((all, { score }) => all + score * score, 0)];
+      return { average: sum / size, unsure: (squares - sum ** 2 / size) / (size - 1) / size };
+    });
+    const { gap, range, chance } = gapOfThirds(thirds(rows));
+    const reach = 1.96 * Math.sqrt(quick.unsure + slow.unsure);
+    assert.ok(Math.abs(gap - (slow.average - quick.average)) < 1e-6 && Math.abs(range[1] - gap - reach) < 1e-6, id);
+    assert.equal(chance, range[0] <= 0 && range[1] >= 0, id);
+    read += 1;
+  }
+  assert.ok(read >= 2);
+});
+
+test('a text that the report cut says so and ends with a whole word', async () => {
+  const code = await text('batch-runner', 'step6_report.py');
+  for (const [field, kept] of [['deliverable_summary', KEPT.answer], ['instruction', KEPT.task]]) assert.match(code, new RegExp(`"${field}":[^\\n]*\\[:${kept}\\]`), field);
+  const answer = 'I made a plan. '.repeat(30);
+  assert.deepEqual(beginning('Short.', 300), { text: 'Short.', cut: false });
+  assert.deepEqual(beginning(answer.slice(0, 300), 300), { text: `${'I made a plan. '.repeat(19)}I made a plan. ...`, cut: true });
+  assert.deepEqual(beginning(answer.slice(0, 299), 300).cut, false);
+  assert.deepEqual(beginning('One two thr', 11), { text: 'One two ...', cut: true });
+  assert.deepEqual(beginning('See [the plan](/tmp/work/pl', 27), { text: 'See the plan ...', cut: true }, 'a link that was cut keeps its words');
+  const cuts = { answer: [0, 0], task: [0, 0] };
+  for (const [id, { whole }] of locals) for (const { deliverable_summary: words, instruction, task_id: task } of whole.task_results) {
+    for (const [kind, said] of [['answer', words ?? ''], ['task', instruction ?? '']]) {
+      const length = [...said].length;
+      assert.ok(length <= KEPT[kind], `${id}, ${task}: longer than the report keeps`);
+      const read = beginning(said, KEPT[kind]);
+      assert.equal(read.cut, length === KEPT[kind], `${id}, ${task}`);
+      if (read.cut) assert.match(read.text, /\S \.\.\.$/, `${id}, ${task}`);
+      else assert.equal(read.text, said);
+      cuts[kind][Number(read.cut)] += 1;
+    }
+  }
+  for (const counts of Object.values(cuts)) assert.ok(counts.every((tasks) => tasks > 50), JSON.stringify(cuts));
+});
+
+/** What a published run left about every one of its tasks: whether it finished, and whether it was tried again where the record says it. */
+async function tasksOf({ short_id: id, meta }) {
+  if (locals.has(id)) return locals.get(id).whole.task_results;
+  if (id === 'exp035') return JSON.parse(await text(EXP035_OUTCOMES));
+  const lines = (await text('batch-runner', 'results', meta.experiment_id, 'report', 'report.md')).split('\n');
+  return lines.map((line) => /^\| \d+ \| `([0-9a-f]{8})[^|]*\|.*\| \S+ (success|error|qa_failed) \| ([^|]+) \|/.exec(line)).filter(Boolean).map(([, task, status, retry]) => ({ task_id: task, status, retried: retry.trim() === 'Yes' }));
+}
+
+test('the page of a run and the page of the errors count the same tasks as tried again, finished then and not finished', async () => {
+  assert.deepEqual(errors.runs.map(({ run }) => run).sort(), reports.map(({ short_id: id }) => id).sort());
+  const denied = [];
+  for (const { run: id, failed, own, again } of errors.runs) {
+    const file = await data('runs', `${id}.json`);
+    const { report } = file;
+    // The figure at the top of the page.
+    assert.deepEqual(file.again && [file.again.tasks, file.again.finished], again && [again.tasks, again.finished], id);
+    // The squares and the list below it, which the page counts from the rows of the report.
+    const tasks = await tasksOf(report);
+    assert.equal(tasks.length, report.summary.total_tasks, id);
+    const second = new Set(file.again?.which);
+    const rows = rowsOfRun(tasks.map((row) => ({ occupation: 'a job', sector: 'a sector', files_count: 0, ...row })), null, second, reasonOf);
+    const count = (outcome) => rows.filter((row) => row.outcome === outcome).length;
+    assert.equal(count('lost'), failed.length, `${id}: not finished`);
+    assert.equal(count('again'), (again?.finished ?? 0) + (again?.tasks ? own : 0), `${id}: finished after another try`);
+    assert.equal(tasks.filter((row) => row.retried || second.has(row.task_id.slice(0, 8))).length, again?.tasks ?? 0, `${id}: tried again`);
+    if (Object.values(report.narrative ?? {}).some((words) => typeof words === 'string' && deniesSecondTries(words)) && again?.tasks) denied.push(id);
+  }
+  // The AI that wrote about this run did not see its second tries. The page corrects it in one line.
+  assert.deepEqual(denied, ['exp034']);
 });
 
 test('one time far longer than all others stands beside the scale, and the averages end inside it', () => {
@@ -232,8 +317,13 @@ test('a sector has one short name on every page', () => {
 
 test('every run has one small file, and one without a report leads to its scores', async () => {
   const grades = await data('grades-index.json');
+  const { runs: list } = await data('runs.json');
+  const settings = new Map((await data('prompt-architecture.json')).experiments.map(({ exp_id: experiment, description }) => [experiment, description?.trim() || null]));
   const names = (await readdir(join(ROOT, 'public', 'generated', 'runs'))).map((name) => name.replace(/\.json$/, ''));
-  for (const { short_id: id } of reports) assert.ok(names.includes(id), id);
+  for (const { short_id: id, meta } of reports) {
+    assert.ok(names.includes(id), id);
+    assert.equal((await data('runs', `${id}.json`)).about, settings.get(meta.experiment_id) ?? null, `${id}: the words of its own settings file`);
+  }
   const only = names.filter((name) => !reports.some(({ short_id: id }) => id === name));
   assert.ok(only.includes('exp060'));
   for (const id of only) {
@@ -241,6 +331,10 @@ test('every run has one small file, and one without a report leads to its scores
     const grade = grades.find((row) => row.id === file.scores.grade);
     assert.ok(grade && grade.experiment_id.startsWith(`${id}_`), id);
     assert.deepEqual([file.report, file.grade, file.scores.tasks, file.scores.judged], [null, null, grade.summary.total_tasks, grade.summary.graded_tasks], id);
+    const line = list.find(({ run }) => run === id);
+    assert.deepEqual(file.went, Object.fromEntries(Object.keys(file.went).map((field) => [field, line[field]])), `${id}: the page says the same as the list`);
+    assert.ok(file.went.finished >= file.scores.judged && file.went.finished <= file.scores.tasks, id);
+    assert.equal(file.about, settings.get(grade.experiment_id) ?? null, id);
     if (file.part_of) {
       const whole = reports.find((report) => report.short_id === file.part_of);
       assert.ok(whole.meta.parts.some((part) => part.experiment_id === grade.experiment_id), `${id} is no part of ${file.part_of}`);

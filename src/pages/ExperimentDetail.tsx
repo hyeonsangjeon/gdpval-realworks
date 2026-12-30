@@ -22,5 +22,5 @@ export default function ExperimentDetail() {
     )
   }
   if (!file.report) return <OnlyJudged file={file} />
-  return <PageFrame under="runs" title={`${file.report.meta.model}, ${id}`}><Run key={id} id={id} report={file.report} grade={file.grade} about={file.about} different={file.different} why={file.why} /></PageFrame>
+  return <PageFrame under="runs" title={`${file.report.meta.model}, ${id}`}><Run key={id} id={id} report={file.report} grade={file.grade} about={file.about} different={file.different} why={file.why} again={file.again ?? null} /></PageFrame>
 }

@@ -39,6 +39,7 @@ export default function OwnOpinion({ rows, model, colour }: { rows: readonly Run
   const [best, worst] = [sectors[0], sectors[sectors.length - 1]]
   return (
     <ResultCard
+      close
       title="What did the model think of its own answers?"
       lead={`After each answer ${model} gave itself a score from 0 to 10. The bars are numbers of tasks.`}
       note={`This is the model's opinion, not a judged score.${rated < rows.length ? ` ${plural(rows.length - rated, 'task')} ${rows.length - rated === 1 ? 'has' : 'have'} no own score.` : ''}${sectors.length > 1 ? ` By kind of work its average goes from ${(worst.own as number).toFixed(1)} (${worst.name}) to ${(best.own as number).toFixed(1)} (${best.name}).` : ''}`}

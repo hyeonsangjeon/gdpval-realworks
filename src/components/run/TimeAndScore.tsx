@@ -2,8 +2,8 @@ import { useCallback, useMemo } from 'react'
 import Plot from '../charts/Plot'
 import type { Drawing } from '../charts/view'
 import ResultCard from '../results/ResultCard'
-import { points } from '../results/readResults'
-import { endOfScale, inTime, thirds, type RunRow } from './readRun'
+import { points, span, way } from '../results/readResults'
+import { endOfScale, gapOfThirds, inTime, thirds, type RunRow } from './readRun'
 
 const [LEFT, TOP, FLOOR, HEIGHT] = [30, 12, 244, 268]
 /** The room beside the scale for the few tasks that took much longer than all others: a dot and its time. */
@@ -53,12 +53,13 @@ export default function TimeAndScore({ rows, colour }: { rows: readonly RunRow[]
   }, [some, both, end, colour])
   if (!both) return null
   const [quick, slow] = both
-  const gap = slow.average - quick.average
+  const { gap, range, chance } = gapOfThirds(both)
   return (
     <ResultCard
+      close
       title="Did longer work score better?"
       lead={`Each dot is a judged task: further right took longer, further up scored higher. The two lines are the averages of the quickest and the slowest third.${beyond.length ? ` ${beyond.length === 1 ? 'One task took' : `${beyond.length} tasks took`} much longer than the others and ${beyond.length === 1 ? 'stands' : 'stand'} at the right edge.` : ''}`}
-      note={`The quickest third (up to ${inTime(quick.to)}) has ${quick.average.toFixed(1)} on average, the slowest third (${inTime(slow.from)} or more) has ${slow.average.toFixed(1)}: ${Number(Math.abs(gap).toFixed(1)) === 0 ? 'no difference' : `${points(Math.abs(gap))} points ${gap > 0 ? 'more' : 'less'}`}. A task that takes long may also be a hard one, so this does not say that time makes a better answer.`}
+      note={`The quickest third (up to ${inTime(quick.to)}) has ${quick.average.toFixed(1)} on average, the slowest third (${inTime(slow.from)} or more) has ${slow.average.toFixed(1)}: ${Number(points(gap)) === 0 ? 'no difference' : way(gap)}. ${chance ? 'A gap of this size can be chance.' : `The 95% range is ${span(range)}. It covers only chance in the choice of the tasks.`} A task that takes long may also be a hard one, so this does not say that time makes a better answer.`}
       table={{ head: ['Judged tasks', 'Tasks', 'Time', 'Average score'], rows: [['The quickest third', quick.tasks, `${inTime(quick.from)} to ${inTime(quick.to)}`, quick.average.toFixed(1)], ['The slowest third', slow.tasks, `${inTime(slow.from)} to ${inTime(slow.to)}`, slow.average.toFixed(1)]] }}
     >
       <Plot layout={layout} alt={`${some.length} judged tasks by time and score. The quickest third averages ${quick.average.toFixed(1)}, the slowest third ${slow.average.toFixed(1)}.`} keys="The judged tasks from the quickest to the slowest. Use the arrow keys to go from one to the next." />

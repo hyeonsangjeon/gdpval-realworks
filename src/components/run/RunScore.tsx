@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import InfoTooltip from '../common/InfoTooltip'
 import ScoreLine from '../grade/ScoreLine'
+import { pageAddress, useDebug } from '../PageFrame'
 import { JUDGE_IS_SOLVER } from '../../data/tooltipTexts'
 import type { GradeIndexRow } from '../../hooks/useGrades'
 import { modelColour } from '../../lib/modelColour'
@@ -17,10 +18,11 @@ export default function RunScore({ grade }: { grade: GradeIndexRow }) {
   const s = grade.summary
   const average = s.avg_score_pct
   const model = grade.inference_model ?? 'This run'
+  const debug = useDebug()
   const own = useMemo(() => ({ name: model, value: average ?? 0, colour: modelColour(model) }), [model, average])
   const range = scoreRange(s)
   const all = averageOverAll(grade)
-  const toGrade = <Link to={`/grades/${encodeURIComponent(grade.id)}`} data-testid="run-to-grade" className="inline-flex items-center gap-1.5 text-dash-accent underline underline-offset-4">See how each task was judged <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
+  const toGrade = <Link to={pageAddress('grades', grade.id, debug)} data-testid="run-to-grade" className="inline-flex items-center gap-1.5 text-dash-accent underline underline-offset-4">See how each task was judged <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
   if (average == null || isHiddenGrade(grade)) {
     return <p data-testid="run-judged-in-part" className="text-sm text-dash-text-secondary">A judge read {s.graded_tasks} of the {s.total_tasks} answers in a trial that is not in the list of gradings. {toGrade}</p>
   }

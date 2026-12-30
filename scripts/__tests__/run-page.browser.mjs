@@ -27,13 +27,23 @@ const jobs = new Map(ALL.map(({ task_id: id, sector, occupation }) => [id, { sec
 
 /** A report that a page can read: the tasks, the failed ones with their messages and the number that the model's own check refused are the published ones. The rest is made up. One task takes far longer than all others. */
 function standIn({ short_id: id, meta, summary, error_tasks: lost }) {
-  const task = (task_id, index, more) => ({ task_id, ...jobs.get(task_id), status: 'success', retried: index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 14_000 + (index % 36) * 1000, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
+  const task = (task_id, index, more) => ({ task_id, ...jobs.get(task_id), status: 'success', retried: meta.execution_mode !== 'codex_foundry' && index % 7 === 0, files_count: 2, qa_score: summary.avg_qa_score === null ? null : 2 + (index % 9), qa_passed: null, qa_issues: ['A total does not match.'], qa_suggestion: 'Add a summary.', latency_ms: 14_000 + (index % 36) * 1000, instruction: 'x', deliverable_files: ['deliverable_files/a/A report with a long name for a phone.docx'], ...more })
   const ended = new Set(lost.map(({ task_id }) => task_id))
   const refused = summary.total_tasks - summary.success_count - summary.error_count
   const others = ALL.filter(({ task_id }) => !ended.has(task_id)).slice(0, summary.total_tasks - lost.length)
     .map(({ task_id }, index) => task(task_id, index, { ...(index < refused ? { status: 'qa_failed', retried: true } : {}), ...(task_id === LONGEST ? { latency_ms: 357_000 } : {}) }))
   return { short_id: id, meta, summary, task_results: [...lost.map((one, index) => task(one.task_id, index, { ...one, status: 'error', retried: false, files_count: 0, qa_score: null, deliverable_files: [] })), ...others] }
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** `2026-11-10` and `2026-11-27` as the page writes them. */
+const spokenDays = (dates) => {
+  const [[year, month, day], [endYear, endMonth, end]] = [dates[0], dates.at(-1)].map((date) => date.split('-').map(Number))
+  const last = `${end} ${MONTHS[endMonth - 1]} ${endYear}`
+  if (dates[0] === dates.at(-1)) return last
+  return `${day}${year === endYear && month === endMonth ? '' : ` ${MONTHS[month - 1]}`}${year === endYear ? '' : ` ${year}`} to ${last}`
+}
+const averageOf = (values) => values.reduce((sum, value) => sum + value, 0) / values.length
 
 /** A time as the page writes it, in milliseconds. */
 const spoken = (text) => [...text.matchAll(/([\d.]+) (s|min|h)\b/g)].reduce((sum, [, count, unit]) => sum + count * { s: 1000, min: 60_000, h: 3_600_000 }[unit], 0)
@@ -80,7 +90,7 @@ async function main() {
     assert.ok(local.length >= 3)
     await Promise.all(local.map(async ({ short_id: id, meta, summary }) => {
       const { task_results: tasks } = await read(`reports/${id}.json`)
-      const { grade, different, about } = await read(`runs/${id}.json`)
+      const { grade, different, about, again } = await read(`runs/${id}.json`)
       const page = await open(`/experiments/${id}`)
       const lost = tasks.filter(({ status }) => status === 'error')
       const all = summary.total_tasks === 220
@@ -93,12 +103,22 @@ async function main() {
       if (about) assert.match(await words(settings), /^Its settings file says: .+ What reached the model can differ from that\. The line under the title of this page says what was different\.$/, id)
       else assert.equal(await settings.count(), 0, id)
       assert.ok((await words(page.getByTestId('run-time'))).startsWith(meta.composition ? 'Running time ' : 'From start to end '), id)
+      const dates = (meta.parts?.map(({ date }) => date) ?? [meta.date]).sort()
+      assert.ok((await words(page.getByTestId('run-dates'))).endsWith(`tarted ${spokenDays(dates)}.`), `${id}: ${await words(page.getByTestId('run-dates'))}, not ${dates}`)
+      const answers = await page.locator('header a[href^="https://huggingface.co/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+      const from = meta.parts ?? (meta.publication_plan === 'dry_run_no_step7' ? [] : [meta])
+      assert.equal(answers.length, from.length, id)
+      from.forEach(({ experiment_id: one }, index) => assert.match(answers[index], new RegExp(`^https://huggingface\\.co/datasets/HyeonSang/${one}(/|$)`), id))
       const full = results.runs.find((run) => run.run === id)
+      // The tries, as the page of the errors counts them.
+      const tries = errorsFile.runs.find(({ run }) => run === id).again
+      const said = await words(page.getByTestId('run-tried-again'))
+      assert.ok(said.startsWith(`Tried again ${tries.tasks} `) && said.endsWith(`${tries.finished === tries.tasks ? `All ${tries.finished}` : tries.finished} of them finished then.`), `${id}: ${said}`)
       if (full) {
         const score = await words(page.getByTestId('run-judged-score'))
-        for (const part of [`${grade.summary.avg_score_pct.toFixed(1)} published average of ${full.counted} of 220 tasks`, `${full.all.toFixed(1)} with 0 for every task that has no score`]) assert.ok(score.includes(part), `${id} does not say "${part}": ${score}`)
+        for (const part of [`${grade.summary.avg_score_pct.toFixed(1)} published average of ${full.counted} of 220 tasks`, `${full.all.toFixed(1)} with 0 for every task that has no score`, `± ${grade.summary.ci_pct}`]) assert.ok(score.includes(part), `${id} does not say "${part}": ${score}`)
         assert.equal(score.includes(JUDGE_IS_SOLVER), meta.model === grade.judge_model, `${id}: the judge is one of the models`)
-        assert.ok((await words(page.getByTestId('run-tried-again'))).startsWith(`Tried again ${full.again} `), id)
+        assert.equal(full.again, tries.tasks, id)
         const spent = meta.composition.booked?.find(({ what }) => what === 'solving')
         if (spent) assert.ok((await words(page.getByTestId('run-cost'))).includes(spent.usd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })), id)
         assert.doesNotMatch(await words(page.getByTestId('composition-money')), /_/, `${id}: the name of a price list as it stands in the records`)
@@ -113,17 +133,41 @@ async function main() {
       const ended = await page.locator('[data-ended]').evaluateAll((nodes) => nodes.map((node) => node.dataset.ended))
       assert.equal(ended.length, tasks.length, id)
       assert.equal(ended.filter((one) => one === 'lost').length, lost.length, id)
-      const forms = await page.locator('[data-ended]').evaluateAll((nodes) => [...new Set(nodes.map((node) => `${node.dataset.ended} ${node.querySelector('path') ? 'crossed out' : node.querySelector('[stroke]') ? 'a frame' : 'full'}`))])
-      assert.ok(forms.every((form) => ['once full', 'again a frame', 'lost crossed out'].includes(form)), `${id}: ${forms}`)
+      // A stroke through a square means "counts as 0" on the first page, so no square has one here.
+      const forms = await page.locator('[data-ended]').evaluateAll((nodes) => [...new Set(nodes.map((node) => `${node.dataset.ended} ${node.querySelector('path') ? 'crossed out' : node.querySelector('[fill="none"]') ? 'an empty frame' : node.querySelector('[stroke]') ? 'a frame' : 'full'}`))])
+      assert.ok(forms.every((form) => ['once full', 'again a frame', 'lost an empty frame'].includes(form)), `${id}: ${forms}`)
+      // The key counts the squares, and a task that a run did a second time is one of the tasks of the page of the errors.
+      const key = Object.fromEntries((await card(page, `What became of the ${tasks.length} tasks?`).locator('ul').first().locator('li').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim().split(': ')).map(([name, some]) => [name, Number(some)]))
+      const second = new Set(again.which)
+      const finishedLater = tasks.filter((task) => task.status !== 'error' && (task.retried || second.has(task.task_id.slice(0, 8)))).length
+      assert.equal(finishedLater, tries.finished, id)
+      assert.deepEqual(key, { 'Finished at once': tasks.length - lost.length - finishedLater, 'Finished after another try': finishedLater, 'Not finished': lost.length }, id)
+      assert.equal(ended.filter((one) => one === 'again').length, finishedLater, id)
       const reasons = page.getByTestId('failure-breakdown').locator('[data-why]')
       const { failed } = errorsFile.runs.find(({ run }) => run === id)
       const counted = {}
       for (const [, word] of failed) { const { name } = errorsFile.reasons[errorsFile.words[word][1]]; counted[name] = (counted[name] ?? 0) + 1 }
       assert.deepEqual(Object.fromEntries(await reasons.evaluateAll((nodes) => nodes.map((node) => [node.dataset.why, node.querySelectorAll('svg > *').length]))), counted, `${id}: the reasons of the page of the errors`)
       assert.equal((await reasons.locator('svg > *').count()), lost.length, id)
-      // The first two cards can be of very different height. The numbers of the shorter one follow its drawing, and the free room is below them.
-      const gaps = await page.getByTestId('run-charts').evaluate((charts) => [...charts.querySelectorAll('[data-card]')].filter((one) => /^(What became of|Why did tasks not)/.test(one.querySelector('h3').textContent)).map((one) => { const numbers = one.querySelector(':scope > div > details').parentElement; return numbers.getBoundingClientRect().top - numbers.previousElementSibling.getBoundingClientRect().bottom }))
-      assert.ok(gaps.length > 0 && gaps.every((gap) => gap < 20), `${id}: a hole of ${gaps} pixels in a card`)
+      // In the colours of that page, and with its closer words.
+      const drawn = await reasons.evaluateAll((nodes) => nodes.map((node) => [node.dataset.why, [...node.querySelectorAll('svg > *')].map((one) => one.outerHTML), [...node.querySelectorAll('[data-closer]')].map((one) => one.dataset.closer)]))
+      for (const [name, squares, closer] of drawn) {
+        const { id: reason } = errorsFile.reasons.find((one) => one.name === name)
+        assert.ok(reason === 'none' || squares.every((one) => one.includes(`--why-${reason}`)), `${id}: ${name} has another colour than on the page of the errors`)
+        const known = new Set(failed.filter(([, word]) => errorsFile.reasons[errorsFile.words[word][1]].name === name).map(([, word]) => errorsFile.words[word][0]))
+        assert.ok(closer.every((word) => known.has(word)), `${id}: ${name}: ${closer}`)
+        const recorded = await reasons.and(page.locator(`[data-why="${name}"]`)).locator('[data-failure-category]').count()
+        assert.ok(closer.length > 0 || recorded > 0 || reason === 'none' || [...known].every((word) => name.toLowerCase().includes(word.toLowerCase())), `${id}: ${name} has no closer word, and could have ${[...known]}`)
+      }
+      // Two cards beside each other can be of different height, and one more so with its numbers open. The numbers of the shorter one follow its drawing, and the free room is below them.
+      for (const unfolded of [false, true]) {
+        await page.getByTestId('run-charts').locator('[data-card] details').first().evaluate((node, open) => { node.open = open }, unfolded)
+        const gaps = await page.getByTestId('run-charts').locator('[data-card]').evaluateAll((cards) => cards.map((one) => { const numbers = one.querySelector(':scope > div > details').parentElement; return numbers.getBoundingClientRect().top - numbers.previousElementSibling.getBoundingClientRect().bottom }))
+        assert.ok(gaps.length > 2 && gaps.every((gap) => gap < 20), `${id}: a hole of ${gaps} pixels in a card`)
+      }
+      // The card that names its tasks has the whole width.
+      const widths = await page.getByTestId('run-charts').evaluate((charts) => [charts.clientWidth, charts.querySelector('[data-testid="failure-breakdown"]').closest('[data-card]').offsetWidth])
+      assert.equal(widths[0] === widths[1], lost.length <= 12, `${id}: ${widths}`)
       const steps = await page.locator('[data-step]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.step)))
       assert.equal(steps.reduce((sum, some) => sum + some, 0), tasks.filter(({ latency_ms: ms }) => ms).length, id)
       barsAreRight(await page.locator('[data-step]').evaluateAll((nodes) => nodes.map((node) => ({ tasks: Number(node.dataset.step), height: Number(node.querySelector('rect').getAttribute('height')) }))), id)
@@ -131,6 +175,8 @@ async function main() {
       const half = (took[Math.floor((took.length - 1) / 2)] + took[Math.ceil((took.length - 1) / 2)]) / 2
       const [, named] = /Half of them took less than (.+?)\. /.exec(await words(card(page, 'How long did the tasks take?')))
       assert.ok(Math.abs(spoken(named) - half) <= 500, `${id}: half of the tasks took less than ${half} ms, not ${named}`)
+      const [, most] = /The longest took (.+?): /.exec(await words(card(page, 'How long did the tasks take?')))
+      assert.ok(Math.abs(spoken(most) - took.at(-1)) <= 30_000, `${id}: the longest took ${took.at(-1)} ms, not ${most}`)
       if (full) {
         // Every dot stands at its time and its score, read off the drawing's own scale. A time beyond the scale stands beside it.
         const { dots, texts, wall } = await card(page, 'Did longer work score better?').locator('[data-plot] svg').evaluate((svg) => ({
@@ -143,6 +189,17 @@ async function main() {
         const [[from, left], [to, right]] = [ticks[0], ticks[ticks.length - 1]]
         const judged = grade.tasks.filter(wasJudged)
         assert.equal(dots.length, judged.length, id)
+        // The two thirds, worked out once more from the report and the grading.
+        const byTime = judged.map((one) => ({ score: scoreOf(one), ms: tasks.find(({ task_id: task }) => task === one.task_id).latency_ms })).sort((a, b) => a.ms - b.ms)
+        const size = Math.floor(byTime.length / 3)
+        const [quick, slow] = [byTime.slice(0, size), byTime.slice(-size)]
+        const [low, high] = [quick, slow].map((some) => averageOf(some.map(({ score }) => score)))
+        const reach = 1.96 * Math.sqrt([[quick, low], [slow, high]].reduce((sum, [some, average]) => sum + some.reduce((all, { score }) => all + (score - average) ** 2, 0) / (size - 1) / size, 0))
+        const sentence = await words(card(page, 'Did longer work score better?'))
+        const [, first, one, start, two, gap, way, rest] = /The quickest third \(up to (.+?)\) has ([\d.]+) on average, the slowest third \((.+?) or more\) has ([\d.]+): ([\d.]+) points (lower|higher)\. (A gap of this size can be chance\.|The 95% range is )/.exec(sentence)
+        assert.deepEqual([one, two, gap, way], [low.toFixed(1), high.toFixed(1), Math.abs(high - low).toFixed(1), high < low ? 'lower' : 'higher'], id)
+        assert.ok(Math.abs(spoken(first) - quick.at(-1).ms) <= 30_000 && Math.abs(spoken(start) - slow[0].ms) <= 30_000, `${id}: ${first}, ${start}`)
+        assert.equal(rest.startsWith('A gap'), Math.abs(high - low) <= reach, `${id}: ${high - low} with a reach of ${reach}`)
         for (const one of judged) {
           const x = left + ((Math.log(tasks.find(({ task_id: task }) => task === one.task_id).latency_ms) - from) / (to - from)) * (right - left)
           const y = level(0) - 4 + (scoreOf(one) / 100) * (level(100) - level(0))
@@ -154,25 +211,49 @@ async function main() {
       assert.equal((await ids(page)).length, 25, id)
       assert.equal(await page.locator('[data-task]').first().evaluate((row) => new Set([...row.children].map((cell) => getComputedStyle(cell).verticalAlign)).size), 1, `${id}: the cells of a row do not start on one line`)
       await page.getByRole('button', { name: `Show all ${tasks.length} tasks` }).click()
+      // The keyboard goes on at the first row that this brought.
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('[data-task]')].indexOf(document.activeElement)), 25, `${id}: the focus after "Show all"`)
       assert.deepEqual((await ids(page)).sort(), tasks.map(({ task_id: task }) => task.slice(0, 8)).sort(), id)
       const cells = await page.locator('section[aria-labelledby="all-tasks"] table').evaluate((table) => {
-        const files = [...table.tHead.rows[0].cells].findIndex(({ textContent }) => textContent.startsWith('Files'))
-        return [...table.tBodies[0].rows].map((row) => ({ id: row.dataset.task, files: row.cells[files].textContent, mark: row.querySelector('[data-task-grade]')?.textContent, bar: parseFloat(row.querySelector('[data-task-grade] [style]')?.style.width) }))
+        const [files, time] = ['Files', 'Time'].map((name) => [...table.tHead.rows[0].cells].findIndex(({ textContent }) => textContent.startsWith(name)))
+        return [...table.tBodies[0].rows].map((row) => ({ id: row.dataset.task, files: row.cells[files].textContent, time: row.cells[time].textContent, mark: row.querySelector('[data-task-grade]')?.textContent, bar: parseFloat(row.querySelector('[data-task-grade] [style]')?.style.width) }))
       })
-      for (const { id: short, files, mark, bar } of cells) {
+      for (const { id: short, files, time, mark, bar } of cells) {
         const is = ({ task_id: task }) => task.startsWith(short)
         assert.equal(files, String(tasks.find(is).files_count), `${id}, ${short}: its files`)
+        const ms = tasks.find(is).latency_ms
+        assert.ok(ms ? Math.abs(spoken(time) - ms) <= (ms < 3_600_000 ? 500 : 30_000) : time === '–', `${id}, ${short}: it took ${ms} ms, and the page says ${time}`)
         const one = full && grade.tasks.filter(wasJudged).find(is)
         if (one) assert.ok(Math.abs(mark - scoreOf(one)) <= 0.51 && Math.abs(bar - scoreOf(one)) < 0.1, `${id}, ${short}: the score is ${scoreOf(one)}, the page writes ${mark} and draws ${bar}`)
+      }
+
+      // The window of a task: its files, its time, and a text that the report cut says that it is only the beginning.
+      const texts = (field, length) => [false, true].map((whole) => ({ whole, one: tasks.find((task) => task[field] && ([...task[field]].length < length) === whole) })).filter(({ one }) => one)
+      for (const [field, length, testid, name] of [['deliverable_summary', 300, 'answer-text', 'what the model wrote about its answer'], ['instruction', 2000, 'task-text', 'the task, word for word']]) for (const { whole, one } of texts(field, length)) {
+        await page.locator(`[data-task="${one.task_id.slice(0, 8)}"] button`).click()
+        const inside = page.getByTestId('task-window')
+        const facts = Object.fromEntries((await inside.locator('dl').first().locator('> div').evaluateAll((nodes) => nodes.map((node) => [node.querySelector('dt').textContent, node.querySelector('dd').textContent]))))
+        assert.equal(facts.Files, String(one.files_count), `${id}, ${one.task_id}`)
+        assert.ok(one.latency_ms ? Math.abs(spoken(facts.Time) - one.latency_ms) <= 30_000 : facts.Time === '–', `${id}, ${one.task_id}: ${facts.Time}`)
+        const part = inside.getByTestId(testid)
+        await part.evaluate((node) => { if (node.tagName === 'DETAILS') node.open = true })
+        assert.equal(await part.locator('h3, summary').textContent(), whole ? name[0].toUpperCase() + name.slice(1) : `The beginning of ${name}`, `${id}, ${one.task_id}`)
+        assert.equal((await part.locator('p').first().textContent()).endsWith(' ...'), !whole, `${id}, ${one.task_id}`)
+        if (field === 'instruction') assert.equal(await part.locator('a[href="https://huggingface.co/datasets/openai/gdpval"]').count(), whole ? 0 : 1, `${id}, ${one.task_id}`)
+        await page.keyboard.press('Escape')
+        await inside.waitFor({ state: 'detached' })
       }
 
       // The run's page asks for nothing that it does not show: not the lists of all runs and gradings, not Hugging Face.
       const asked = page.asked.filter((url) => /grades-index|reports-index/.test(url) || !url.startsWith(origin))
       assert.deepEqual(asked, [], id)
-      const said = await page.locator('main').innerText()
-      assert.doesNotMatch(said, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/, id)
-      assert.doesNotMatch(said, /\*\*|(?:^|[\s"'(])\/(?:home|tmp|Users|workspace|opt|mnt)\//m, `${id}: stars or a folder of a build machine`)
-      assert.doesNotMatch(said, /[\u{1F300}-\u{1FAFF}]/u, id)
+      // The AI that wrote the texts did not see the second tries of exp034.
+      assert.equal(await page.getByTestId('tries-denied').count(), id === 'exp034' ? 1 : 0, id)
+      if (id === 'exp034') assert.match(await words(page.getByTestId('tries-denied')), new RegExp(`it is wrong: ${tries.tasks} tasks were tried again inside the run, and ${tries.finished} of them finished then\\.$`))
+      const main = await page.locator('main').innerText()
+      assert.doesNotMatch(main, /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/, id)
+      assert.doesNotMatch(main, /\*\*|(?:^|[\s"'(])\/(?:home|tmp|Users|workspace|opt|mnt)\//m, `${id}: stars or a folder of a build machine`)
+      assert.doesNotMatch(main, /[\u{1F300}-\u{1FAFF}]/u, id)
       await page.context().close()
     }))
 
@@ -197,6 +278,8 @@ async function main() {
     await list.getByText('No task fits.').waitFor()
     await list.getByRole('button', { name: 'Show all tasks' }).click()
     await list.getByRole('status').filter({ hasText: 'Open a task to see' }).waitFor()
+    const holder = () => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label'))
+    assert.equal(await holder(), 'all-tasks', 'the focus after "Show all tasks"')
     // The window of a task and the published files show its whole id, and the whole name of its kind of work.
     const [some] = ALL
     await page.getByLabel('Search by job or task id').fill(some.task_id)
@@ -214,10 +297,19 @@ async function main() {
     await page.getByLabel('Which tasks').selectOption('all')
 
     // 3. A number under a reason leads to its tasks in the list.
+    // The keyboard goes along with the screen: from the heading of the list, and not back up.
     const reason = page.getByTestId('failure-breakdown').locator('[data-why]').first()
-    const count = await reason.getByRole('button').first().textContent()
-    await reason.getByRole('button').first().click()
+    const number = reason.getByRole('button').first()
+    const count = await number.textContent()
+    assert.equal(await number.getAttribute('aria-label'), `${count} tasks: ${await reason.getAttribute('data-why')}. Show them`)
+    await number.focus()
+    await page.keyboard.press('Enter')
     await list.getByRole('status').filter({ hasText: `${count} of 220 tasks shown.` }).waitFor()
+    assert.equal(await holder(), 'all-tasks', 'the focus after a number under a reason')
+    const above = () => list.evaluate((node) => Math.round(node.getBoundingClientRect().top))
+    assert.ok(await above() >= 0 && await above() < 200, `the list stands at ${await above()}`)
+    await page.keyboard.press('Tab')
+    assert.equal(await holder(), 'Search by job or task id')
 
     // 4. A task opens on a click and closes with the way back, and the page stays where it was.
     await page.getByLabel('Which tasks').selectOption('all')
@@ -287,7 +379,7 @@ async function main() {
     assert.match(await words(old.getByTestId('retry-rounds').locator('xpath=..')), /tasks that had failed and those whose answer had not passed the model's own check\./)
     assert.match(await words(card(old, 'What became of the 220 tasks?')), new RegExp(`${refused} of the \\d+ tasks that finished after another try still did not pass the model's own check\\.`))
     const own = standIn(reports.find(({ short_id: id }) => id === 'exp025')).task_results.map(({ qa_score: score }) => score)
-    barsAreRight(await card(old, 'What did the model think of its own answers?').locator('[data-own]').evaluateAll((nodes) => nodes.map((node) => ({ own: Number(node.dataset.own), height: Number(node.querySelector('rect').getAttribute('height')) }))).then((bars) => bars.map(({ own: score, height }) => ({ height, tasks: own.filter((one) => one === score).length }))), 'the own scores of exp025')
+    barsAreRight(await card(old, 'What did the model think of its own answers?').locator('[data-own]').evaluateAll((nodes) => nodes.map((node) => ({ own: Number([...node.querySelectorAll('text')].at(-1).textContent), at: Number(node.querySelector('rect').getAttribute('x')), height: Number(node.querySelector('rect').getAttribute('height')) }))).then((bars) => bars.sort((a, b) => a.at - b.at).map((bar, index) => { assert.equal(bar.own, index, 'the scores do not stand in their order'); return bar }).map(({ own: score, height }) => ({ height, tasks: own.filter((one) => one === score).length }))), 'the own scores of exp025')
     assert.ok((await words(old.getByTestId('run-own-score'))).startsWith(`The model's own score ${kept.avg_qa_score.toFixed(1)} of 10 `))
     const squares = card(old, 'What became of the 220 tasks?').locator('[data-plot]')
     await squares.focus()
@@ -363,7 +455,62 @@ async function main() {
       await texts.context().close()
     }
 
-    // 9. It can be read at every size, in both themes, with everything unfolded, and so can the window of a task.
+    // 9. Every number beside a second try is that of the page of the errors, also for a full run whose tasks stand on Hugging Face.
+    const sol = await open('/experiments/exp035')
+    const { again: tries, failed: ended } = errorsFile.runs.find(({ run }) => run === 'exp035')
+    assert.match(await words(sol.getByTestId('run-tried-again')), new RegExp(`^Tried again ${tries.tasks} .+ ${tries.finished} of them finished then\\.$`))
+    const became35 = await words(card(sol, 'What became of the 220 tasks?'))
+    for (const part of [`Finished at once: ${220 - tries.finished - ended.length}`, `Finished after another try: ${tries.finished}`, `Not finished: ${ended.length}`]) assert.ok(became35.includes(part), became35)
+    // The record of its cost holds few calls, and the later count says on how many it stands.
+    await sol.locator('details[data-fold="cost"]').evaluate((node) => { node.open = true })
+    const costs = await words(sol.locator('[data-cost-summary-field="problem_solving_cost"]'))
+    const { derived_cost: later, cost_summary: { problem_solving_cost: solving } } = reports.find(({ short_id: id }) => id === 'exp035')
+    for (const part of [`${later.calls_measured} of the ${later.calls_total} calls have a price. They belong to all ${later.tasks_with_a_call} tasks.`, `Cost records that hold a call ${solving.receipt_tasks - solving.not_run_tasks} of 220`]) assert.ok(costs.includes(part), costs)
+    await sol.context().close()
+
+    // 10. The tasks under a reason: two of the same job are told apart by their id, and a finger can hit each of them.
+    const twins = await open('/experiments/exp026', { width: 360, height: 740 })
+    const names = await twins.getByTestId('failure-breakdown').locator('li li button').evaluateAll((links) => links.map((link) => ({ said: link.textContent, height: link.getBoundingClientRect().height })))
+    assert.equal(names.length, 6)
+    assert.equal(new Set(names.map(({ said }) => said)).size, names.length, names.map(({ said }) => said).join(', '))
+    assert.equal(names.filter(({ said }) => /^Software Developers [0-9a-f]{8}$/.test(said)).length, 3)
+    assert.ok(names.every(({ height }) => height >= 28), names.map(({ height }) => height).join())
+    await twins.context().close()
+
+    // 11. The way back leads to the list as the reader left it, if the list hands on its address. ?debug=1 goes along.
+    const guest = await open('/experiments/exp042?debug=1')
+    for (const testid of ['run-to-grade', 'run-way-back']) assert.match(await guest.getByTestId(testid).getAttribute('href'), /[?&]debug=1$/, testid)
+    assert.equal(await words(guest.getByTestId('run-way-back')), 'All runs')
+    await guest.goto(`${base}/?tab=runs&model=gpt-5.2-chat`)
+    await guest.locator('[data-run]').first().waitFor()
+    await guest.evaluate((path) => { history.pushState({ usr: { list: '/?tab=runs&model=gpt-5.2-chat' }, key: 'fromlist', idx: 9 }, '', path) }, '/gdpval-realworks/experiments/exp010')
+    await guest.reload()
+    await runDrawn(guest)
+    const wayBack = guest.getByTestId('run-way-back')
+    assert.deepEqual([await words(wayBack), await wayBack.getAttribute('href')], ['Back to the list', '/gdpval-realworks/?tab=runs&model=gpt-5.2-chat'])
+    await wayBack.click()
+    await guest.waitForURL('**/?tab=runs&model=gpt-5.2-chat')
+    await guest.context().close()
+
+    // 12. A run without a report says what the list of all runs knows about it, and a part of a full run shows no notes of its settings file.
+    const only = await browser.newContext({ viewport: { width: 390, height: 800 } })
+    const bare = await only.newPage()
+    for (const id of ['exp061', 'exp044', 'exp048', 'exp063']) {
+      const line = runs.runs.find(({ run }) => run === id)
+      const { part_of: whole } = await read(`runs/${id}.json`)
+      await bare.goto(`${base}/experiments/${id}`)
+      const went = await words(bare.getByTestId('run-went'))
+      for (const part of [`Finished ${line.finished} of ${line.tasks} `, `The judge's score ${line.score.toFixed(1)} of 100 The average of ${line.counted === line.tasks ? 'all' : `${line.counted} of`} ${line.tasks} tasks`, `Date ${spokenDays([line.date])} `]) assert.ok(went.includes(part), `${id}: "${part}" is not in: ${went}`)
+      const [, time] = /Time (.+?) (?:From start|It was)/.exec(went)
+      assert.ok(line.seconds === null ? time === '–' : Math.abs(spoken(time) - line.seconds * 1000) <= 30_000, `${id}: ${time}`)
+      const page = await words(bare.getByTestId('only-judged'))
+      assert.doesNotMatch(page, /cannot show how the run went/)
+      if (whole) assert.doesNotMatch(page, /settings file/, `${id}: notes of ours stand on the page`)
+      assert.equal(await bare.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, id)
+    }
+    await only.close()
+
+    // 13. It can be read at every size, in both themes, with everything unfolded, and so can the window of a task.
     const lost = (await read('reports/exp059.json')).task_results.find(({ status }) => status === 'error').task_id.slice(0, 8)
     const views = [['exp059', ''], ['exp034', ''], ['exp003', ''], ['exp025', ''], ['exp030', ''], ['exp059', `?task=${lost}`], ['exp042', `?task=${task}`]]
     const wrong = []

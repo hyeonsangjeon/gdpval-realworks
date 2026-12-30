@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import TaskCost from './TaskCost'
-import { NO_REASON, closer, inSentence, inTime, plainText, reasonAlone, withoutFolders, type Reason, type RunRow } from './readRun'
+import { KEPT, NO_REASON, beginning, closer, inSentence, inTime, plainText, reasonAlone, withoutFolders, type Reason, type RunRow } from './readRun'
 import type { TaskRow } from './RunTasks'
 import { HF_BASE } from '../../hooks/useReports'
 import { deliverableBase, partFor, roleLabel } from '../../lib/composedReport'
@@ -11,6 +11,7 @@ import type { CostReceipt } from '../../types/cost'
 import type { ReportMeta, TaskResult } from '../../types/report'
 
 const LINK = 'text-dash-accent underline underline-offset-4'
+const DATASET = 'https://huggingface.co/datasets/openai/gdpval'
 const nameOf = (path: string) => { const name = path.split('/').pop() || path; try { return decodeURIComponent(name) } catch { return name } }
 
 /** All that the run and the judge left about one task. On a phone it takes the whole screen. */
@@ -28,6 +29,8 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
   const base = meta.publication_plan === 'dry_run_no_step7' ? null : deliverableBase(HF_BASE, meta, task)
   const files = task.deliverable_files ?? []
   const given = task.reference_file_urls ?? []
+  const answer = beginning(task.deliverable_summary ?? '', KEPT.answer)
+  const words = beginning(task.instruction ?? '', KEPT.task)
   return (
     <dialog
       ref={window}
@@ -57,7 +60,7 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
 
         {row.unchecked && <p data-testid="failed-own-check" className="rounded-md border border-dash-border border-l-[3px] border-l-dash-warn px-4 py-3">The answer did not pass the model's own check, so this run did not count it as a success.</p>}
 
-        {task.deliverable_summary && <Part title="What the model wrote about its answer"><p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{plainText(task.deliverable_summary)}</p></Part>}
+        {answer.text && <Part title={answer.cut ? 'The beginning of what the model wrote about its answer' : 'What the model wrote about its answer'} testid="answer-text"><p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{plainText(answer.text)}</p></Part>}
 
         {(task.qa_issues?.length > 0 || task.qa_suggestion) && (
           <Part title="What the model criticised in its own answer">
@@ -75,7 +78,12 @@ export default function TaskWindow({ row, meta, judged, rated, gradingCost, onCl
 
         {given.length > 0 && <Part title={`${given.length === 1 ? 'The file' : `The ${given.length} files`} that the task came with`}><ul className="space-y-1.5">{given.map((url) => <li key={url} className="[overflow-wrap:anywhere]"><a href={url} target="_blank" rel="noopener noreferrer" className={LINK}>{nameOf(url)}</a></li>)}</ul></Part>}
 
-        {task.instruction && <More title="The task, word for word"><p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{task.instruction}</p></More>}
+        {words.text && (
+          <More title={words.cut ? 'The beginning of the task, word for word' : 'The task, word for word'} testid="task-text">
+            <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">{words.text}</p>
+            {words.cut && <p className="mt-2 text-dash-text-secondary">This site has only the beginning. The whole task is in <a href={DATASET} target="_blank" rel="noopener noreferrer" className={LINK}>OpenAI's dataset</a>.</p>}
+          </More>
+        )}
 
         <Part title="Cost"><TaskCost row={row} grading={gradingCost} /></Part>
 
@@ -133,8 +141,8 @@ function Part({ title, testid, children }: { title: string; testid?: string; chi
   return <section data-testid={testid}><h3 className="mb-1.5 font-semibold text-dash-heading">{title}</h3>{children}</section>
 }
 
-function More({ title, children }: { title: string; children: ReactNode }) {
-  return <details><summary className="w-fit cursor-pointer rounded-sm font-semibold text-dash-heading">{title}</summary><div className="mt-2">{children}</div></details>
+function More({ title, testid, children }: { title: string; testid?: string; children: ReactNode }) {
+  return <details data-testid={testid}><summary className="w-fit cursor-pointer rounded-sm font-semibold text-dash-heading">{title}</summary><div className="mt-2">{children}</div></details>
 }
 
 /** The clock and the counters that some runs keep for every task. */

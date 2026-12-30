@@ -15,10 +15,10 @@
  * What it holds:
  *   - a failed task always shows a reason panel, even when the run recorded no
  *     category — "not recorded" is a state, and silence is not;
- *   - `content_filtered` is marked as a benchmark result, because the model was
- *     asked a real question and what it produced was refused;
- *   - `rate_limited` is not marked that way, because nothing about the model was
- *     learned from a call that never landed;
+ *   - `content_filtered` says in a sentence what the provider did, and not whose
+ *     fault it was, because the word alone does not tell a reader that an answer
+ *     was there and was refused;
+ *   - `rate_limited` has no such sentence: its limit says what happened;
  *   - a refusal that recorded which of the two limits it hit says so, and one
  *     that did not stays blank rather than borrowing an answer;
  *   - a successful task grows no panel;
@@ -42,7 +42,7 @@ const reportsPath = new URL('../../public/generated/reports-index.json', import.
 
 /** All three must match src/lib/failureReason.ts. */
 const CONTENT_FILTERED_NOTE =
-  "The provider blocked the model's answer because of its content. This is a benchmark result, not a defect in the run environment."
+  "The provider blocked the model's answer because of its content, so the task counts as not finished."
 const NO_REASON_RECORDED = 'This run did not record a failure reason'
 const REASON_IS_VERBATIM_NOTE = 'Exactly as the run recorded it'
 
@@ -150,7 +150,7 @@ async function assertReason(page, taskId, { category, benchmarkOutcome, kind = n
   assert.equal(
     await benchmarkNote.count(),
     benchmarkOutcome ? 1 : 0,
-    `${taskId}: benchmark-result note should${benchmarkOutcome ? '' : ' not'} be there`,
+    `${taskId}: the note about the content should${benchmarkOutcome ? '' : ' not'} be there`,
   )
   if (benchmarkOutcome) {
     assert.equal((await benchmarkNote.innerText()).trim(), CONTENT_FILTERED_NOTE, `${taskId}: note`)
@@ -193,7 +193,7 @@ async function assertBreakdown(page) {
   assert.ok((await unrecorded.innerText()).includes(NO_REASON_RECORDED))
 
   // The number leads to its tasks in the list.
-  await chart.getByRole('button', { name: 'Show the tasks: Too many requests' }).click()
+  await chart.getByRole('button', { name: '2 tasks: Too many requests. Show them', exact: true }).click()
   await page.getByText('2 of 14 tasks shown.').waitFor()
   assert.deepEqual(await page.locator('[data-task]').evaluateAll((rows) => rows.map((row) => row.dataset.task).sort()), ['t-rate-o', 't-rate-t'])
   await page.getByLabel('Which tasks').selectOption('all')

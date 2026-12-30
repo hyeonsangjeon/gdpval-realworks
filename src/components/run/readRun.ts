@@ -52,11 +52,11 @@ export const closer = ({ name, said, recorded }: Reason) => (said === recorded |
 
 /**
  * The rows of the page. `judged` are the rows of the run's grading, or null for
- * a run that no judge read. `elsewhere` are the tasks that another run of a
- * composed entry solved again, and `why` finds the reason of a task that did
- * not finish.
+ * a run that no judge read. `second` are the tasks that were tried again where
+ * the rows do not say it themselves, by their short id, and `why` finds the
+ * reason of a task that did not finish.
  */
-export function rowsOfRun<Task extends ReportedTask>(tasks: readonly Task[], judged: readonly JudgedTask[] | null, elsewhere: ReadonlySet<string>, why: (task: Task) => Reason, inShort: (sector: string) => string = (sector) => sector): RunRow[] {
+export function rowsOfRun<Task extends ReportedTask>(tasks: readonly Task[], judged: readonly JudgedTask[] | null, second: ReadonlySet<string>, why: (task: Task) => Reason, inShort: (sector: string) => string = (sector) => sector): RunRow[] {
   const of = new Map((judged ?? []).map((row) => [row.id, row]))
   return tasks.map((task) => {
     const id = task.task_id.slice(0, 8)
@@ -65,7 +65,7 @@ export function rowsOfRun<Task extends ReportedTask>(tasks: readonly Task[], jud
     const reason = lost ? why(task) : null
     return {
       id, job: task.occupation, sector: inShort(task.sector), reason,
-      outcome: lost ? 'lost' : task.retried || elsewhere.has(task.task_id) ? 'again' : 'once',
+      outcome: lost ? 'lost' : task.retried || second.has(id) ? 'again' : 'once',
       unchecked: task.status === 'qa_failed',
       files: task.files_count, ms: task.latency_ms || null, own: task.qa_score ?? null,
       score: read?.score ?? null, state: read?.state ?? null,
@@ -75,8 +75,15 @@ export function rowsOfRun<Task extends ReportedTask>(tasks: readonly Task[], jud
   })
 }
 
+const OUTCOMES: Record<Outcome, string> = { once: 'Finished at once', again: 'Finished after another try', lost: 'Not finished' }
+/** What became of a task, in words. "At once" says something only in a run that also has tasks which finished later. */
+export const outcomeName = (outcome: Outcome, rows: readonly RunRow[]) => (outcome === 'once' && !rows.some((row) => row.outcome === 'again') ? 'Finished' : OUTCOMES[outcome])
+
 /** How many answers a run did not count as a success because they did not pass the model's own check. Only a few runs had that rule. */
 export const refusedByCheck = (summary: { total_tasks: number; success_count: number; error_count: number }) => summary.total_tasks - summary.error_count - summary.success_count
+
+/** Whether a text says that nothing was tried again. The AI that wrote it saw only the later rounds of a run, not the tries inside a task. */
+export const deniesSecondTries = (text: string) => /\bno (?:retries were|tasks? (?:was|were) retried)\b|\bunrecovered first-attempt\b/i.test(text)
 
 const mean = (values: readonly number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null)
 const known = (values: readonly (number | null)[]) => values.filter((value): value is number => value !== null)
@@ -138,7 +145,8 @@ export function middle(values: readonly (number | null)[]): number | null {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2
 }
 
-export interface Third { tasks: number; from: number; to: number; average: number }
+/** `unsure` is the variance of the average: how far other tasks of this kind could have moved it. */
+export interface Third { tasks: number; from: number; to: number; average: number; unsure: number }
 
 /** Fewer judged tasks than this say nothing about time and score. */
 const JUDGED = 20
@@ -147,8 +155,19 @@ export function thirds(rows: readonly RunRow[]): [Third, Third] | null {
   const some = rows.filter(({ state, ms }) => state === 'judged' && ms !== null).sort((a, b) => (a.ms as number) - (b.ms as number) || a.id.localeCompare(b.id, 'en'))
   if (some.length < JUDGED) return null
   const size = Math.floor(some.length / 3)
-  const third = (part: readonly RunRow[]): Third => ({ tasks: part.length, from: part[0].ms as number, to: part[part.length - 1].ms as number, average: mean(part.map(({ score }) => score as number)) as number })
+  const third = (part: readonly RunRow[]): Third => {
+    const scores = part.map(({ score }) => score as number)
+    const average = mean(scores) as number
+    return { tasks: part.length, from: part[0].ms as number, to: part[part.length - 1].ms as number, average, unsure: scores.reduce((sum, score) => sum + (score - average) ** 2, 0) / (scores.length - 1) / scores.length }
+  }
   return [third(some.slice(0, size)), third(some.slice(-size))]
+}
+
+/** The slowest third minus the quickest third, with its 95% range, and whether a gap of this size can be chance: then the range holds zero. */
+export function gapOfThirds([quick, slow]: readonly [Third, Third]): { gap: number; range: [number, number]; chance: boolean } {
+  const gap = slow.average - quick.average
+  const reach = 1.96 * Math.sqrt(quick.unsure + slow.unsure)
+  return { gap, range: [gap - reach, gap + reach], chance: Math.abs(gap) <= reach }
 }
 
 /** Where the scale of time ends: at the longest time that is not more than three times as long as 98 of 100. A longer one would press all others together, so it stands beside the scale. `times` go from short to long. */
@@ -215,6 +234,17 @@ export function plainText(text: string): string {
     .trim()
 }
 
+/** A report keeps only so many characters of what a model wrote about its answer, and of the task (batch-runner/step6_report.py). */
+export const KEPT = { answer: 300, task: 2000 }
+
+/** A text of the report, and whether it is only the beginning. Then it ends with its last whole word and three dots, and a link that was cut keeps its words. */
+export function beginning(text: string, kept: number): { text: string; cut: boolean } {
+  if ([...text].length < kept) return { text, cut: false }
+  const link = /\[([^\]\n]+)\]\((?:<[^>\n]*|[^\s)]*)$/
+  const whole = link.test(text) ? text.replace(link, '$1') : text.replace(/\S+$/, '').replace(/\[([^\]\n]*)$/, '$1')
+  return { text: `${whole.trimEnd()} ...`, cut: true }
+}
+
 export type Sort = 'job' | 'sector' | 'outcome' | 'score' | 'own' | 'files' | 'ms' | 'solving' | 'grading' | 'id'
 export interface Choice { sort: Sort; down: boolean; sector: string; view: string; words: string }
 
@@ -235,7 +265,7 @@ export function viewsOf(rows: readonly RunRow[]): { group: string; views: View[]
   const judged = rows.some(({ state }) => state === 'judged')
   return [
     { group: '', views: [some('all', 'All tasks', () => true)] },
-    { group: 'What became of it', views: [some('once', 'Finished at once', ({ outcome }) => outcome === 'once'), some('again', 'Finished after another try', ({ outcome }) => outcome === 'again'), some('lost', 'Not finished', ({ outcome }) => outcome === 'lost'), some('unchecked', REFUSED, ({ unchecked }) => unchecked)] },
+    { group: 'What became of it', views: [some('once', outcomeName('once', rows), ({ outcome }) => outcome === 'once'), some('again', outcomeName('again', rows), ({ outcome }) => outcome === 'again'), some('lost', outcomeName('lost', rows), ({ outcome }) => outcome === 'lost'), some('unchecked', REFUSED, ({ unchecked }) => unchecked)] },
     { group: 'Not finished, why', views: reasonsOfRun(rows).map(({ name }) => some(becauseOf(name), name, ({ reason }) => reason?.name === name)) },
     { group: "Judge's score", views: judged ? [...BANDS.map(({ id, name, test }) => some(id, name, ({ state, score }) => state === 'judged' && test(score as number))), some('none', 'No judged score', ({ state }) => state !== 'judged')] : [] },
     { group: 'Own score', views: [some('own', `${LOW_OWN} of 10 or less`, ({ own }) => own !== null && own <= LOW_OWN)] },
