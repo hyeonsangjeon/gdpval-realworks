@@ -1,8 +1,8 @@
 // The numbers in a report are checked before the dashboard renders them.
 //
 // `scripts/aggregate-reports.mjs` writes `public/generated/reports-index.json`,
-// which is where the leaderboard, the trend view and the sector matrix get every
-// figure they draw. On a real build all 26 of those reports arrive over an
+// which is where the list of runs, the page of the errors and the page of a run
+// get the figures they draw. On a real build all 26 of those reports arrive over an
 // unauthenticated HuggingFace fetch, are spread into the index verbatim, and are
 // rendered as percentages, scores and task counts.
 //

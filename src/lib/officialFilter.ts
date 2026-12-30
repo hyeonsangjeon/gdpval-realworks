@@ -42,13 +42,11 @@
  * `experimentGradeFor`, so it reads the card this filter leaves on screen.
  */
 import type { GradeResult } from '../hooks/useGrades'
-import type { ExperimentEntry } from '../types/report'
 import {
   COMPOSED_PART_GRADE_IDS,
   gradesForAggregate,
   isComposedPartGradeId,
   isHiddenDiagnosticExperimentId,
-  isHiddenOfficialExperiment,
   isOfficialGradeId,
   isPartialCorpusGrade,
   isSmokeExperimentId,
@@ -240,15 +238,4 @@ export function experimentGradeFor<T extends GradeResult>(
     firstHidden ??= g
   }
   return firstHidden
-}
-
-/**
- * True when an experiment (inference report) should be hidden from the default
- * view: smoke/test runs and explicitly registered diagnostic reports.
- * `?debug=1` still exposes every underlying report.
- */
-export function isHiddenExperiment(
-  e: Pick<ExperimentEntry, 'short_id' | 'experiment_name' | 'total_tasks'>,
-): boolean {
-  return isHiddenOfficialExperiment(e)
 }

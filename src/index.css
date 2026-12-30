@@ -34,7 +34,6 @@
     --dash-border: 120 8.7% 82.0%;
     --dash-border-subtle: 111 11.9% 88.4%;
     --dash-border-active: 125 7.7% 72.0%;
-    --dash-sticky: 0 0.0% 100.0%;
     --dash-modal: 0 0.0% 100.0%;
     --dash-heading: 155 23.1% 10.2%;
     --dash-text: 154 13.7% 20.0%;
@@ -160,7 +159,6 @@
       --dash-border: 148 8.8% 28.8%;
       --dash-border-subtle: 147 9.7% 22.2%;
       --dash-border-active: 148 7.8% 37.8%;
-      --dash-sticky: 150 13.2% 14.9%;
       --dash-modal: 147 11.6% 18.6%;
       --dash-heading: 120 14.3% 95.9%;
       --dash-text: 137 9.1% 84.9%;
@@ -327,42 +325,6 @@
    */
   .dash-field {
     @apply h-10 rounded-md border border-dash-border-active bg-dash-card px-2.5 !text-base text-dash-text md:!text-sm;
-  }
-}
-
-@layer utilities {
-  /* Smooth transitions */
-  .transition-smooth {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  /* Glassmorphism effect */
-  .glass {
-    background: hsl(var(--card) / 0.5);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-
-  /* Glow effect */
-  .glow-primary {
-    box-shadow: 0 0 20px hsl(var(--primary) / 0.3);
-  }
-
-  .glow-success {
-    box-shadow: 0 0 20px hsl(142 71% 45% / 0.3);
-  }
-
-  .glow-destructive {
-    box-shadow: 0 0 20px hsl(0 84% 60% / 0.3);
-  }
-
-  /* Hide scrollbar but allow scrolling */
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
   }
 }
 

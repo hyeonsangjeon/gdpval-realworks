@@ -651,14 +651,14 @@ async function loadAllReports(deps = {}) {
   // experiment short, `✓ Found N reports` printed a checkmark beside a number
   // that had quietly shrunk, and the build exited 0. Only seven of the
   // twenty-three short_ids are pinned by a note benchmark, so sixteen of them
-  // could disappear from the leaderboard, the trend view and the sector matrix
+  // could disappear from the list of runs and the page of the errors
   // without a single reader being told.
   if (failures.length > 0) {
     throw new Error(
       `${failures.length} of ${candidates.length} report(s) could not be loaded:\n`
         + `${failures.join('\n')}\n`
-        + 'Publishing the rest would drop them from the leaderboard, the trend view '
-        + 'and the sector matrix without saying so. If HuggingFace rate-limited this '
+        + 'Publishing the rest would drop them from the list of runs '
+        + 'and the page of the errors without saying so. If HuggingFace rate-limited this '
         + 'build, re-run it; otherwise fix or remove the directory.',
     );
   }
@@ -676,7 +676,7 @@ async function loadAllReports(deps = {}) {
 // What a cross-experiment row says about a composed report, or null for an
 // ordinary one. The leaderboard row carries `meta.date` (the last part's) and
 // `meta.duration` (the sum of the parts' wall times), and `retried_count`
-// counts in-run retries only; read bare, the Trends and Errors pages
+// counts in-run retries only; read bare, the pages of the runs and of the errors
 // would show one run on one day that retried nothing. This is what they need
 // to label those figures, read from `meta.parts` and `meta.composition`.
 export function composedEntrySummary(meta) {

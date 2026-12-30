@@ -67,7 +67,6 @@ export default {
           border: "hsl(var(--dash-border))",
           "border-subtle": "hsl(var(--dash-border-subtle))",
           "border-active": "hsl(var(--dash-border-active))",
-          sticky: "hsl(var(--dash-sticky))",
           modal: "hsl(var(--dash-modal))",
           heading: "hsl(var(--dash-heading))",
           text: "hsl(var(--dash-text))",

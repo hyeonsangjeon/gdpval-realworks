@@ -17,11 +17,20 @@
 
 ## 데이터 흐름
 
-<p align="center">
-  <img src="https://mermaid.ink/img/Zmxvd2NoYXJ0IFRECiAgICBzdWJncmFwaCBTMV9bIlNvdXJjZXMiXQogICAgICAgIFJbInJlc3VsdHMvcmVwb3J0X2RhdGEuanNvbiJdCiAgICAgICAgRVsiZXhwZXJpbWVudHMvKi55YW1sIl0KICAgICAgICBQWyJwcm9tcHRzLyoueWFtbCJdCiAgICAgICAgR1siZGF0YS9ncmFkZXMvKi5qc29uIl0KICAgIGVuZAogICAgc3ViZ3JhcGggUzJfWyJucG0gcnVuIGFnZ3JlZ2F0ZSJdCiAgICAgICAgQTFbImFnZ3JlZ2F0ZS1yZXBvcnRzLm1qcyJdCiAgICAgICAgQTJbImFnZ3JlZ2F0ZS1ncmFkZXMubWpzIl0KICAgICAgICBBM1siYWdncmVnYXRlLWV4cGVyaW1lbnRzLm1qcyJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFMzX1sicHVibGljL2dlbmVyYXRlZC8iXQogICAgICAgIEoxWyJyZXBvcnRzLWluZGV4Lmpzb24iXQogICAgICAgIEoyWyJncmFkZXMtaW5kZXguanNvbiJdCiAgICAgICAgSjNbInByb21wdC1hcmNoaXRlY3R1cmUuanNvbiJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFM0X1siUmVhY3QgSG9va3MiXQogICAgICAgIEgxWyJ1c2VSZXBvcnRzIl0KICAgICAgICBIMlsidXNlR3JhZGVzIl0KICAgICAgICBIM1sidXNlRXhwZXJpbWVudFByb21wdCJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFM1X1siRGFzaGJvYXJkIl0KICAgICAgICBEWyJEYXNoYm9hcmQudHN4Il0KICAgICAgICBYWyJFeHBlcmltZW50RGV0YWlsLnRzeCJdCiAgICBlbmQKICAgIFIgJiBFIC0tPiBBMSAtLT4gSjEKICAgIEcgLS0-IEEyIC0tPiBKMgogICAgRSAmIFAgLS0-IEEzIC0tPiBKMwogICAgSjEgLS0-IEgxIC0tPiBEICYgWAogICAgSjIgLS0-IEgyIC0tPiBECiAgICBKMyAtLT4gSDMgLS0-IFg=" alt="데이터 흐름" width="700" />
-</p>
+```mermaid
+flowchart LR
+  R["실험 보고서<br/>(Hugging Face, batch-runner/results)"] --> A["npm run aggregate"]
+  G["data/grades/*.json"] --> A
+  E["설정과 지시문<br/>(experiments/, prompts/)"] --> A
+  D["src/data/runDifferences.json"] --> A
+  A --> F1["results.json"] --> P1["Results"]
+  A --> F2["runs.json"] --> P2["Runs"]
+  A --> F3["errors.json"] --> P3["Errors"]
+  A --> F4["runs/&lt;run&gt;.json"] --> P4["실험 한 건의 페이지"]
+  A --> F5["grades/&lt;grading&gt;.json<br/>gradings.json"] --> P5["채점 하나의 페이지"]
+```
 
-> 태스크별 상세 데이터(실험당 220행)는 번들에 **포함되지 않습니다** — 실험 상세 페이지를 열 때 HuggingFace에서 온디맨드로 가져옵니다.
+> 실험 페이지를 열면 그 실험의 태스크를 Hugging Face에서 가져옵니다. exp034, exp042, exp059의 보고서는 사이트가 직접 제공합니다.
 
 ---
 
@@ -104,7 +113,6 @@ src/
 │   ├── NotFound.tsx               # 없는 주소
 │   ├── dashboard/
 │   │   └── GradingAnalysisView.tsx# 채점 결과
-│   ├── ExperimentCard.tsx         # 실험 요약 카드
 │   └── ui/                        # shadcn/ui 기본 컴포넌트
 ├── hooks/
 │   ├── useResults.ts              # results.json 패치
@@ -117,7 +125,6 @@ src/
 │   ├── useGrades.ts               # grades-index.json 패치
 │   ├── useGradeDetail.ts          # 채점 하나의 전체 기록 패치 (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # prompt-architecture.json 패치
-│   ├── useExperiments.ts          # experiments-index.json 패치
 │   └── useIsMobile.ts             # 반응형 브레이크포인트
 ├── types/
 │   └── report.ts                  # TypeScript 인터페이스
@@ -174,9 +181,9 @@ npm run preview
 5. 다음 페이지 로드 시 대시보드에 새 실험 반영
 ```
 
-> 수동 배포 버튼 불필요. 실험 트리거 후 유일한 수동 작업은 PR 머지뿐입니다.
+> 수동 배포 버튼은 필요 없습니다. 실험을 시작한 뒤 사람이 할 일은 두 가지, PR 머지와 실험 설명 한 줄입니다.
 
-새 실험에는 `data/runDifferences.json`에 무엇이 달랐는지 쉬운 영어 문장으로 한 줄을 적어 주세요. 줄이 없으면 빌드가 경고하고, 사이트는 그 실험의 기록에 적힌 설정 이름을 대신 보여 줍니다.
+설명은 `data/runDifferences.json`에 적습니다. 무엇이 달랐는지 쉬운 영어 문장 하나면 됩니다. 줄이 없으면 빌드가 경고하고, 사이트는 그 실험의 기록에 적힌 설정 이름을 대신 보여 줍니다.
 
 ---
 
@@ -184,13 +191,11 @@ npm run preview
 
 대시보드 UI 작업을 위한 참고 가이드:
 
-| 요소 | 값 |
+| 요소 | 위치 |
 |------|-----|
-| 페이지 배경 | `bg-[#0a0a1a]` (다크) · `bg-gray-50` (라이트) |
-| 카드 테두리 | `rgba(255,255,255,0.06)` |
-| 숫자/메트릭 | `font-mono` |
-| 성공률 색상 | ≥96% `emerald` · ≥90% `amber` · <90% `red` |
-| 차트 | Recharts, 다크 툴팁 `bg: #1a1a2e` |
-| Field Notes의 차트 | `components/notes/charts/`의 자체 SVG 도형. 색은 뜻에 따라 정함 (`index.css`의 `--chart-*`) |
-| 애니메이션 | Framer Motion — 페이드인 + 슬라이드업 |
-| 테마 토글 | `ThemeContext.tsx` · 클래스 기반 다크 모드 |
+| 색 | 이름으로만 씁니다: Tailwind의 `dash-*`, `index.css`의 `--dash-*`, `--model-*`, `--why-*`, `--chart-*`. 라이트와 다크 값이 각각 있습니다. Tailwind 고정 색은 쓰지 않습니다 |
+| 색 하나에 뜻 하나 | 모델마다, 답이 없는 이유마다 색이 하나씩 있습니다. 색각 이상이 있어도 구별되는지 `chart-colours.test.mjs`가 확인합니다 |
+| 카드 | `components/results/ResultCard.tsx`: 질문으로 된 제목, 그림, 그림이 보여 주지 않는 것, 숫자 표 |
+| 차트 | `components/charts/Plot.tsx`: 마우스, 손가락, 방향키로 쓰는 자체 SVG 그림. 노트의 차트는 `components/notes/charts/`에 있습니다 |
+| 글자 | 12픽셀 이상. 쉬운 말로, 한 가지를 부르는 말은 하나만 씁니다 |
+| 테마 | `ThemeContext.tsx`, 클래스 기반. 독자가 고르기 전에는 기기 설정을 따릅니다 |

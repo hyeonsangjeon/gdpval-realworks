@@ -17,11 +17,20 @@ A React dashboard that visualizes LLM experiment results on **220 real-world exp
 
 ## Data Flow
 
-<p align="center">
-  <img src="https://mermaid.ink/img/Zmxvd2NoYXJ0IFRECiAgICBzdWJncmFwaCBTMV9bIlNvdXJjZXMiXQogICAgICAgIFJbInJlc3VsdHMvcmVwb3J0X2RhdGEuanNvbiJdCiAgICAgICAgRVsiZXhwZXJpbWVudHMvKi55YW1sIl0KICAgICAgICBQWyJwcm9tcHRzLyoueWFtbCJdCiAgICAgICAgR1siZGF0YS9ncmFkZXMvKi5qc29uIl0KICAgIGVuZAogICAgc3ViZ3JhcGggUzJfWyJucG0gcnVuIGFnZ3JlZ2F0ZSJdCiAgICAgICAgQTFbImFnZ3JlZ2F0ZS1yZXBvcnRzLm1qcyJdCiAgICAgICAgQTJbImFnZ3JlZ2F0ZS1ncmFkZXMubWpzIl0KICAgICAgICBBM1siYWdncmVnYXRlLWV4cGVyaW1lbnRzLm1qcyJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFMzX1sicHVibGljL2dlbmVyYXRlZC8iXQogICAgICAgIEoxWyJyZXBvcnRzLWluZGV4Lmpzb24iXQogICAgICAgIEoyWyJncmFkZXMtaW5kZXguanNvbiJdCiAgICAgICAgSjNbInByb21wdC1hcmNoaXRlY3R1cmUuanNvbiJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFM0X1siUmVhY3QgSG9va3MiXQogICAgICAgIEgxWyJ1c2VSZXBvcnRzIl0KICAgICAgICBIMlsidXNlR3JhZGVzIl0KICAgICAgICBIM1sidXNlRXhwZXJpbWVudFByb21wdCJdCiAgICBlbmQKICAgIHN1YmdyYXBoIFM1X1siRGFzaGJvYXJkIl0KICAgICAgICBEWyJEYXNoYm9hcmQudHN4Il0KICAgICAgICBYWyJFeHBlcmltZW50RGV0YWlsLnRzeCJdCiAgICBlbmQKICAgIFIgJiBFIC0tPiBBMSAtLT4gSjEKICAgIEcgLS0-IEEyIC0tPiBKMgogICAgRSAmIFAgLS0-IEEzIC0tPiBKMwogICAgSjEgLS0-IEgxIC0tPiBEICYgWAogICAgSjIgLS0-IEgyIC0tPiBECiAgICBKMyAtLT4gSDMgLS0-IFg=" alt="Data Flow" width="700" />
-</p>
+```mermaid
+flowchart LR
+  R["reports of the runs<br/>(Hugging Face, batch-runner/results)"] --> A["npm run aggregate"]
+  G["data/grades/*.json"] --> A
+  E["settings and instructions<br/>(experiments/, prompts/)"] --> A
+  D["src/data/runDifferences.json"] --> A
+  A --> F1["results.json"] --> P1["Results"]
+  A --> F2["runs.json"] --> P2["Runs"]
+  A --> F3["errors.json"] --> P3["Errors"]
+  A --> F4["runs/&lt;run&gt;.json"] --> P4["the page of a run"]
+  A --> F5["grades/&lt;grading&gt;.json<br/>gradings.json"] --> P5["the page of a grading"]
+```
 
-> Task-level data (220 rows per experiment) is **not** bundled — it is fetched from HuggingFace on demand when you open an experiment detail page.
+> The tasks of a run are fetched from Hugging Face when you open its page. The site serves the reports of exp034, exp042 and exp059 itself.
 
 ---
 
@@ -104,7 +113,6 @@ src/
 │   ├── charts/                    # Drawing kit, shared with the Notes
 │   ├── dashboard/
 │   │   └── GradingAnalysisView.tsx# Grading results
-│   ├── ExperimentCard.tsx         # Experiment summary card
 │   └── ui/                        # shadcn/ui primitives
 ├── hooks/
 │   ├── useResults.ts              # Fetch results.json
@@ -117,7 +125,6 @@ src/
 │   ├── useGrades.ts               # Fetch grades-index.json
 │   ├── useGradeDetail.ts          # Fetch one grade's whole record (generated/grades/<id>.json)
 │   ├── useExperimentPrompt.ts     # Fetch prompt-architecture.json
-│   ├── useExperiments.ts          # Fetch experiments-index.json
 │   └── useIsMobile.ts             # Responsive breakpoint
 ├── types/
 │   └── report.ts                  # TypeScript interfaces
@@ -174,9 +181,9 @@ The entire flow from experiment to dashboard is automated:
 5. Dashboard shows new experiment on next page load
 ```
 
-> No manual deploy button needed. Merging the PR is the only human step after triggering the experiment.
+> No manual deploy button needed. After starting the experiment there are two steps for a person: merging the PR, and one line about the run.
 
-A new run should also get its line in `data/runDifferences.json`: one plain sentence on what was different about it. Without one the build warns, and the site says the set-up that the records of the run name.
+That line belongs in `data/runDifferences.json`: one plain sentence on what was different about it. Without one the build warns, and the site says the set-up that the records of the run name.
 
 ---
 
@@ -184,13 +191,11 @@ A new run should also get its line in `data/runDifferences.json`: one plain sent
 
 For contributors working on dashboard UI:
 
-| Element | Value |
+| Element | Where |
 |---------|-------|
-| Page background | `bg-[#0a0a1a]` (dark) · `bg-gray-50` (light) |
-| Card border | `rgba(255,255,255,0.06)` |
-| Numbers / metrics | `font-mono` |
-| Success rate colors | ≥96% `emerald` · ≥90% `amber` · <90% `red` |
-| Charts | Recharts with dark tooltip `bg: #1a1a2e` |
-| Charts in the Field Notes | Own SVG forms in `components/notes/charts/`; colours go by meaning (`--chart-*` in `index.css`) |
-| Animations | Framer Motion — fade-in + slide-up |
-| Theme toggle | `ThemeContext.tsx` · class-based dark mode |
+| Colours | Only by name: `dash-*` in Tailwind, `--dash-*`, `--model-*`, `--why-*` and `--chart-*` in `index.css`, each for light and dark. No fixed Tailwind colours |
+| One colour, one meaning | Every model has its own colour and every reason for a missing answer has one. `chart-colours.test.mjs` checks that they can be told apart, also with a colour vision deficiency |
+| Card | `components/results/ResultCard.tsx`: a question as the title, the drawing, what it does not show, and the numbers as a table |
+| Chart | `components/charts/Plot.tsx`: own SVG drawings that work with the mouse, a finger and the arrow keys. The charts of the Notes are in `components/notes/charts/` |
+| Text | 12 pixels or larger. Plain words, one word for one thing |
+| Theme | `ThemeContext.tsx`, class-based. It follows the device until a reader chooses |
