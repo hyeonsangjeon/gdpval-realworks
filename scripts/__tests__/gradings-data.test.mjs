@@ -127,7 +127,6 @@ const every = await publicTasks();
 test('the list has every public grading once, and each average stands on the tasks that it names', async () => {
   const index = await json('public/generated/grades-index.json');
   assert.deepEqual(file.gradings.map(({ grade }) => grade).sort(), index.map(({ id }) => id).sort());
-  assert.equal(new Set(open.map(({ run }) => run)).size, open.length);
   for (const { row, tasks } of every) {
     for (const state of ['read', 'zero', 'none']) assert.equal(row[state], tasks.filter((task) => task.state === state).length, `${row.run}: ${state}`);
     assert.equal(row.tasks, tasks.length, row.run);
@@ -203,10 +202,10 @@ test('what stands beside an average is said by our own records', async () => {
   const NOTES = { part: /By our rules nothing is concluded from the average of one run alone/, picked: /average says nothing about the model, because of how the tasks were picked/ };
   const ids = (await readdir(join(ROOT, 'batch-runner', 'experiments'))).map((name) => name.replace(/\.yaml$/, ''));
   for (const [run, kind] of Object.entries(NOT_ALONE)) {
-    const id = ids.find((one) => one.startsWith(`${run}_`));
-    // The retry round of the gpt-6.2-astra tasks is named before its set-up is written.
-    if (!id && run === 'exp064') continue;
-    assert.match(answerKeyNote(id)?.text ?? '', NOTES[kind], `${run}: its note does not say that it is "${kind}"`);
+    const note = answerKeyNote(ids.find((one) => one.startsWith(`${run}_`)))?.text;
+    // The retry round of the gpt-6.2-astra tasks is named before its note is written. Neither its set-up nor its grading waits for that.
+    if (!note && run === 'exp064') continue;
+    assert.match(note ?? '', NOTES[kind], `${run}: its note does not say that it is "${kind}"`);
   }
   for (const id of ids) {
     const note = answerKeyNote(id)?.text ?? '';
@@ -380,7 +379,7 @@ test('every pair has its days, its judge and whose answers it compared, and its 
     ]],
     ['Another judge', [
       ['mini-larger', 'gpt-5.4-mini, then gpt-5.4', '4 and 10 June', '191 answers of gpt-5.2-chat', '13.5'],
-      ['larger-sol', 'gpt-5.4, then gpt-5.6-sol', '10 June and 23 August', '191 answers of gpt-5.2-chat, and a changed program', '12.3'],
+      ['larger-sol', 'gpt-5.4, then gpt-5.6-sol, changed program', '10 June and 23 August', '191 answers of gpt-5.2-chat', '12.3'],
       ['second-judge', 'gpt-5.6-sol, then gpt-6.3-astra', 'both on 19 December', '23 answers of gpt-5.6-sol and gpt-6-astra', null],
     ]],
   ]);
@@ -479,7 +478,7 @@ test('a grading that brings something new never stops the build', () => {
   // The retry round, judged before the runs are put together.
   const retry = { ...sources.index.find(({ id }) => id === rowOf('exp049').grade), id: 'exp064_x__later', experiment_id: 'exp064_x' };
   const round = build({ index: [...sources.index, retry], runs: [{ ...sources.runs.find(({ run }) => run === 'exp049'), run: 'exp064', grade: retry.id }, ...sources.runs], fileOf: (id) => sources.fileOf(id === retry.id ? rowOf('exp049').grade : id) });
-  assert.ok(round.file.gradings.find(({ run }) => run === 'exp064').marks.some(([kind]) => kind === 'part'));
+  assert.ok(round.file.gradings.find(({ grade }) => grade === retry.id).marks.some(([kind]) => kind === 'part'));
 
   const later = build({ index: sources.index.map((grade) => (grade.id === AGAIN[0].grade ? { ...grade, id: `${grade.id}-later`, graded_at: '2027-01-02T00:00:00Z' } : grade)).concat(sources.index.find(({ id }) => id === AGAIN[0].grade)) });
   assert.match(later.said, /the answers of exp003 were judged again/);

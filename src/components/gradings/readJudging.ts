@@ -189,7 +189,7 @@ export const PAIRS: { name: string; pairs: { pair: string; name: string; whose: 
   ] },
   { name: 'Another judge', pairs: [
     { pair: 'mini-larger', name: 'gpt-5.4-mini, then gpt-5.4', whose: (answers) => `${answers} answers of gpt-5.2-chat` },
-    { pair: 'larger-sol', name: 'gpt-5.4, then gpt-5.6-sol', whose: (answers) => `${answers} answers of gpt-5.2-chat, and a changed program` },
+    { pair: 'larger-sol', name: 'gpt-5.4, then gpt-5.6-sol, changed program', whose: (answers) => `${answers} answers of gpt-5.2-chat` },
     { pair: 'second-judge', name: 'gpt-5.6-sol, then gpt-6.3-astra', whose: (answers) => `${answers} answers of gpt-5.6-sol and gpt-6-astra` },
   ] },
 ]

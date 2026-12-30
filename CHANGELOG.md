@@ -26,9 +26,9 @@ entries land under a fresh dated heading the day they merge to `main`.
     new instructions. The other chart shows for nine pairs of gradings how many scores stayed near and how many went
     far. Beside them stand the scores of the published answers of experts, and what these scores cannot tell. Most of
     these facts were only in a Note before.
-  - 23 tasks of exp003 count as 0 there because the judge read no answer to them. For 8 of them the files fitted the
-    task: the judge had read them in May, and since June our program has put them aside by mistake. The page says so,
-    as Results does.
+  - 23 tasks of exp003 count as 0 because the judge read no answer to them. For 8 of them the files fitted the task:
+    the judge had read them in May, and since June our program has put them aside by mistake. The page says so, as
+    Results does.
   - The list has a row for each grading, the newest first, with its judge, its days, the tasks with a score and the
     average over them. It says where the judge marked the work of its own model, which answers hold content of the
     answer key, which gradings have many lines without a mark, which have the same few tasks and which averages must
@@ -44,9 +44,8 @@ entries land under a fresh dated heading the day they merge to `main`.
     average that its tasks do not give, a grading that is listed twice, or a checklist that changed without a new
     version. What is only new, such as another judge, is named on the console, and the page says it or says less.
   - The list and the page of a grading now follow the same rule for the tasks that count as 0 without the judge
-    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. Before, four old gradings said one
-    thing in the list and another on their page. `runs.json` has the averages with four digits, so that no page rounds
-    a rounded number.
+    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. `runs.json` has the averages with four
+    digits, so that no page rounds a rounded number.
   - New tests in `scripts/__tests__/`: `gradings-data` counts the numbers of the page again from the grade files, and
     `gradings-page` compares every dot, box, bar and row with the file, at five widths and in both themes.
 - 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the

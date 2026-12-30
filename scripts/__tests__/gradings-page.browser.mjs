@@ -41,10 +41,19 @@ const PAIRS = [
   ['', 'program-changed', 'gpt-5.6-sol, after several changes', '29 and 31 August', '30 answers of experts'],
   ['', 'excerpt-files', 'gpt-5.4-mini, picked files, new instructions', '29 May and 4 June', '191 answers of gpt-5.2-chat'],
   ['Another judge', 'mini-larger', 'gpt-5.4-mini, then gpt-5.4', '4 and 10 June', '191 answers of gpt-5.2-chat'],
-  ['', 'larger-sol', 'gpt-5.4, then gpt-5.6-sol', '10 June and 23 August', '191 answers of gpt-5.2-chat, and a changed program'],
+  ['', 'larger-sol', 'gpt-5.4, then gpt-5.6-sol, changed program', '10 June and 23 August', '191 answers of gpt-5.2-chat'],
   ['', 'second-judge', 'gpt-5.6-sol, then gpt-6.3-astra', 'both on 19 December', '23 answers of gpt-5.6-sol and gpt-6-astra'],
 ]
 const MOVES = ['2 points or less', '2 to 5 points', '5 to 10 points', 'more than 10 points']
+/** The heads of the five tables, typed by hand, and what they leave out on a phone so that they fit. */
+const HEADS = [
+  ['Mark', 'Lines', 'Points they are worth', 'Points given'],
+  ['Kind of work', 'Tasks', 'Fewest lines', 'Middle', 'Most lines', 'Points in the middle'],
+  ['Judged', 'What changed', 'Average', 'Middle', 'Moved by over 10'],
+  ['What was compared', 'Answers', '2 or less', '2 to 5', '5 to 10', 'Over 10', 'Average', 'Other marks', 'Of 100'],
+  ['Kind of work', 'Answers', 'Low', 'Middle', 'High', 'Average'],
+]
+const TOO_WIDE = ['Tasks', 'What changed', 'Answers', '2 or less', '2 to 5', '5 to 10', 'Over 10']
 const partsOf = ({ near: [two, five, ten], answers }) => [two, five - two, ten - five, answers - ten]
 /** The tasks that count as 0. An average over all tasks counts those without a score as 0 as well. */
 const zerosOf = ({ read, zero, none, base }) => zero + (base > read + zero ? none : 0)
@@ -122,6 +131,7 @@ async function main() {
     const most = (list, key) => Math.max(...list.map((change) => Math.abs(change[key])))
     const { redone } = file
     const says = async (part, ...sentences) => { const all = plain(await part.innerText()); for (const sentence of sentences) assert.ok(all.includes(sentence), `${sentence}\n is not in \n${all}`) }
+    await says(page.locator('main header'), 'A score of 80 means 80 of every 100 points on that checklist. It does not mean that 80% of the job was done.')
     await says(page.locator('main'),
       `When the same judge marked the same answers again, ${Math.round((100 * add(same, ({ near: [two] }) => two)) / add(same, ({ answers: count }) => count))} of 100 scores moved by 2 points or less, the others by up to ${most(same, 'largest').toFixed(1)}, and the averages by less than ${Math.ceil(most(same, 'average'))}. With another judge, or after a larger change in our program, an average moved by up to ${Math.round(most(rest, 'average'))} points and a single score by up to ${Math.round(most(rest, 'largest'))}.`,
       `${redone.model} did the same ${redone.tasks} tasks twice, and its two scores were ${redone.middle.toFixed(1)} points apart in the middle, and more than 10 points for ${redone.far} tasks`)
@@ -162,7 +172,7 @@ async function main() {
     assert.ok((await answer.locator('[data-plot] svg').innerHTML()).includes(`${one(given)} of ${worth} points make a score of ${file.example.score.toFixed(1)}`))
     assert.deepEqual((await boxesOf(answer)).sort(), kinds.flatMap(({ name, lines: list }) => list.map(([all, got]) => `Worth ${some(all, 'point')}, ${got === all ? 'all' : got ? one(got) : 'none'} given. A line that was ${name.toLowerCase()}`)).sort())
 
-    await says(answer, `One real answer to a task for ${file.example.job.toLowerCase()}, by ${file.example.model} in ${file.example.run}.`)
+    await says(answer, `One real answer to a task for ${file.example.job.toLowerCase()}, by ${file.example.model} in ${file.example.run}. Each box is one line of the checklist. It is as wide as the points that the line is worth, and filled as far as points were given.`)
 
     // 4. The checklists and the answers of the experts, by kind of work.
     const taskOf = new Map(file.checklists.map((task) => [task[0], task]))
@@ -181,7 +191,7 @@ async function main() {
     const worths = file.checklists.map((task) => 100 / task[4])
     await says(card(page, TITLES[1]), `One point on the checklist moves the score by ${one(middle(worths))} in the middle task, and by ${one(Math.min(...worths))} to ${one(Math.max(...worths))} at the ends.`)
     assert.equal(scores.filter((score) => score === 0).length, 1)
-    await says(card(page, TITLES[4]), `the answer of an expert to ${scores.length} of the ${file.all} tasks. On ${long(file.experts.day)} the judge marked them`, `All ${scores.length} together got ${mean(scores).toFixed(1)} on average and ${middle(scores).toFixed(1)} in the middle. The 0 is a ZIP file that cannot be opened, not even in the copy of OpenAI. Our program has changed since, so do not set these scores beside those of a model`)
+    await says(card(page, TITLES[4]), `the answer of an expert to ${scores.length} of the ${file.all} tasks. On ${long(file.experts.day)} the judge marked them against the same checklists.`, `All ${scores.length} together got ${mean(scores).toFixed(1)} on average and ${middle(scores).toFixed(1)} in the middle. The 0 is a ZIP file that cannot be opened, not even in the copy of OpenAI. Our program has changed since, so do not set these scores beside those of a model: a higher average does not show better work than an expert's.`)
 
     // 5. The same answers in every grading that they had. The one in hand is followed through all the rows.
     const again = card(page, TITLES[2])
@@ -237,6 +247,8 @@ async function main() {
       `On 28 May two more models marked: ${gradings[0].with}.`,
       `${file.all - answers.length} of the ${file.all} tasks are not drawn: ${left.notRead} that count as 0 in the last grading, because the judge read no answer to them, ${left.gap} that the judge read only in May and in the last grading and ${left.aside} that we set aside before we counted anything.`,
       `For ${fitted.answers} of the ${left.notRead} the files fitted the task. The judge read them on 28 May and 29 May and gave ${Math.round(fitted.least)} to ${Math.round(fitted.most)} points. Since then our program has put them aside by mistake.`)
+    const further = Number(/The last column is how many answers moved by more than (\d+) points from the row above\./.exec(plain(await again.innerText()))?.[1])
+    assert.deepEqual(gradings.map((_, at) => (at ? answers.filter((scoresOf) => Math.abs(scoresOf[at + 1] - scoresOf[at]) > further).length : null)), gradings.map(({ moved }) => moved))
     await again.locator('summary').click()
 
     // One colour for one model, on the whole page. The experts and the checklists are no model.
@@ -248,7 +260,10 @@ async function main() {
     assert.deepEqual(await fills(card(page, TITLES[4]).locator('[data-dot]')), greys)
     const shades = await fills(card(page, TITLES[3]).locator('[data-part]'))
     assert.equal(shades.length, 4)
-    for (const { run } of open) assert.ok(![...greys, ...shades].includes(await chip(run)), run)
+    // A model that has no colour yet is grey as well, by src/lib/modelColour.ts.
+    const coloured = await page.evaluate((models) => models.filter((model) => getComputedStyle(document.documentElement).getPropertyValue(`--model-${model.replace(/[^\w-]/g, '-')}`)), [...new Set(open.map(({ model }) => model))])
+    assert.ok(coloured.includes(file.again.model) && coloured.includes(file.example.model), 'the charts show models in their own colours')
+    for (const { run } of open.filter(({ model }) => coloured.includes(model))) assert.ok(![...greys, ...shades].includes(await chip(run)), run)
 
     // 6. The bars, each cut into four by how far the scores moved, and the numbers of every card one click away.
     const other = card(page, TITLES[3])
@@ -280,12 +295,17 @@ async function main() {
     await says(other, `when nothing had changed, ${share('same-day')} of 100 checklist lines still got another mark. We measured this only for gpt-5.6-sol, on answers of experts.`, `The largest move, by ${most(file.changes, 'largest').toFixed(1)} points, was for slides`)
     assert.equal(most(file.changes, 'largest'), changeOf('repaired').largest, 'the sentence about the largest move is about the repaired reading tool')
     await says(card(page, 'What these scores cannot tell you'),
+      'There is no list of the right marks.', 'That is too few to say either way.', 'The judge counted it as missing.', 'In the official measure of OpenAI people put two results side by side and choose one.',
       `We asked a second judge, ${file.second.judge}. To ${file.second.own.answers} answers of gpt-5.6-sol it gave ${file.second.own.less.toFixed(1)} points less than gpt-5.6-sol had given, and ${file.second.other.less.toFixed(1)} less to ${file.second.other.answers} answers of gpt-6-astra.`,
       `Of ${file.setAside.answers} answers that it graded between ${long(file.setAside.from)} and ${long(file.setAside.to)}, those of the experts included, at least ${file.setAside.files} had a file that the task asked for but that our program had put aside.`)
     for (const summary of await page.locator('summary', { hasText: 'Show the numbers' }).all()) await summary.click()
     const three = (values) => [Math.min(...values), middle(values), Math.max(...values)]
     assert.deepEqual((await numbersOf(answer)).slice(1), [...kinds.map(({ name: kind, lines: list }) => [kind, String(list.length), String(add(list, ([all]) => all)), one(add(list, ([, got]) => got))]), ['Together', String(file.example.lines.length), String(worth), one(given)]])
-    assert.deepEqual((await numbersOf(card(page, TITLES[1]))).slice(1).map((cells) => cells.slice(0, 5)), lengths.map(({ name: kind, values }) => [kind, String(values.length), ...three(values).map(one)]))
+    const tables = []
+    for (const title of TITLES) tables.push(await numbersOf(card(page, title)))
+    assert.deepEqual(tables.map(([head]) => head), HEADS)
+    const points = bySector(file.checklists, (task) => task[4])
+    assert.deepEqual((await numbersOf(card(page, TITLES[1]))).slice(1), lengths.map(({ name: kind, values }, at) => [kind, String(values.length), ...three(values).map(one), one(points[at].at)]))
     assert.deepEqual((await numbersOf(card(page, TITLES[4]))).slice(1), [...experts, { name: 'All', values: scores }].map(({ name: kind, values }) => [kind, String(values.length), ...[...three(values), mean(values)].map((number) => number.toFixed(1))]))
     assert.deepEqual((await numbersOf(again)).slice(1), gradings.map(({ day, judge, changed, average, middle: half, moved }) => [`${long(day)}${judge}`, changed, average.toFixed(1), half.toFixed(1), moved === null ? '–' : String(moved)]))
     assert.deepEqual((await numbersOf(other)).slice(1), PAIRS.map(([, pair, bar, days, whose]) => {
@@ -322,7 +342,7 @@ async function main() {
     await says(page.getByTestId('kept-apart'), "The gradings of the experts' answers and the repeats that the charts above compare are kept apart from this list.")
     assert.ok(plain(await page.getByTestId('not-listed').innerText()).startsWith(`${hidden.length} more gradings are not in this list: `))
     const meanings = plain(await card(page, 'All gradings').locator('dl').innerText())
-    assert.match(meanings, /Most of these gradings cover different tasks, so this list is not a ranking/)
+    for (const words of ['The average of the tasks with a score. Most of these gradings cover different tasks, so this list is not a ranking. To set two full runs side by side, open one of them and pick the other under "Compare with".', 'These answers hold content of it, and the averages still count them.', 'so they are left out of the score.', 'The scores are complete.']) assert.ok(meanings.includes(words), `${words}\n is not in \n${meanings}`)
     const five = open.filter(({ marks: notes }) => notes.some(([kind, , others]) => kind === 'same' && others === 5))
     if (five.length) assert.match(meanings, /The last chart on Runs does this for the six runs over the same five tasks\./)
     const [least] = open.filter(({ unmarkedAsZero }) => unmarkedAsZero !== undefined).sort((a, b) => b.average - b.unmarkedAsZero - a.average + a.unmarkedAsZero)
@@ -369,7 +389,7 @@ async function main() {
     await page.getByRole('link', { name: 'Show them too' }).click()
     await page.waitForURL((url) => url.searchParams.get('debug') === '1')
     assert.deepEqual(await listed(page), [...ids(full), ...ids(small), ...ids(hidden)])
-    const WHY = { composed_part: ({ part }) => `Part of ${part}`, superseded: () => 'Judged again later', legacy: () => 'Judged again later', derived: () => 'The same marks, counted in another way', partial: () => 'A test of our own program', smoke: () => 'A test of our own program', demo: () => 'A made-up example' }
+    const WHY = { composed_part: ({ part }) => `Part of ${part}`, superseded: () => 'Judged again later', legacy: () => 'Judged again later', derived: () => 'The same marks, counted in another way', partial: () => 'A test of our own program', smoke: () => 'A test of our own program', diagnostic: () => 'A test of our own program', demo: () => 'A made-up example' }
     const reasons = Object.fromEntries(await page.locator('[data-grading]:has([data-why])').evaluateAll((rows) => rows.map((node) => [node.dataset.grading, node.querySelector('[data-why]').textContent])))
     assert.deepEqual(reasons, Object.fromEntries(hidden.map((grading) => [grading.grade, WHY[grading.why](grading)])))
     // An old average can also count the tasks without a score as 0, and the row says how many.
@@ -389,6 +409,7 @@ async function main() {
     await page.locator(`[data-grading="${exp003.grade}"] a`).focus()
     await page.keyboard.press('Enter')
     await page.getByTestId('grade-score').waitFor()
+    await page.getByLabel('Compare with', { exact: true }).waitFor()
     await page.goBack()
     await page.locator(`[data-grading="${exp003.grade}"]`).click({ position: { x: 500, y: 12 } })
     await page.waitForURL(`**/grades/${encodeURIComponent(exp003.grade)}`)
@@ -423,6 +444,13 @@ async function main() {
         assert.ok(found.sideways <= 0, `${at}, ${state}: the page is ${found.sideways} pixels too wide`)
         for (const kind of ['small', 'out', 'over', 'faint']) assert.deepEqual(found[kind], [], `${at}, ${state}: ${kind}`)
       }
+      // On a phone a table leaves out some columns, and the others keep their numbers.
+      for (const [index, title] of TITLES.entries()) {
+        const kept = HEADS[index].flatMap((name, column) => (wide >= 700 || !TOO_WIDE.includes(name) ? [column] : []))
+        const cells = (table) => table.map((row, line) => (line ? row.slice(1) : row))
+        assert.deepEqual(cells(await numbersOf(card(sized, title))), cells(tables[index].map((row) => kept.map((column) => row[column]))), `${at}: the table of ${title}`)
+      }
+      assert.deepEqual(await sized.locator('[data-numbers]').evaluateAll((boxes) => boxes.map((box) => box.scrollWidth - box.clientWidth)), TITLES.map(() => 0), `${at}: a table of numbers is wider than its card`)
       for (const title of TITLES) {
         const drawing = card(sized, title).locator('[data-plot] svg')
         // Neither a line nor a word of a drawing crosses its edge.
