@@ -256,13 +256,20 @@
     }
   }
 
-  /* The head of the page and the bar at the bottom of a phone must not lie over what the keyboard or a link has just reached. */
+  /* The bar at the bottom of a phone must not lie over what the keyboard has just reached. */
   html:has([data-bottom-bar]) {
-    scroll-padding-block: 5rem;
+    scroll-padding-bottom: 5rem;
   }
-  /* The Notes have a head too, but their own places for the links to a part of a note. */
-  html:not(:has([data-bottom-bar])) :is(:focus-visible, [data-ring]) {
-    scroll-margin-block: 5rem;
+  /*
+   * Nor may the head of a page or of a window. What is in a head asks for no
+   * room itself: it stays on the screen, so the page would run away under it.
+   */
+  :is(:focus-visible, [data-ring]):not(header.sticky *) {
+    scroll-margin-top: 5rem;
+  }
+  /* The Notes have no such bar, and on a phone a head with up to three rows. */
+  html:not(:has([data-bottom-bar])) :is(:focus-visible, [data-ring]):not(header.sticky *) {
+    @apply max-sm:scroll-mt-[8.5rem];
   }
 
   html:has(dialog[open]) {

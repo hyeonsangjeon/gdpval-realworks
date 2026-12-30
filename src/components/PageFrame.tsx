@@ -85,7 +85,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
         </div>
       </header>
 
-      <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
+      <main id="content" tabIndex={-1} className="mx-auto scroll-mt-16 w-full max-w-[1240px] flex-1 px-4 py-6 outline-none md:px-6 md:py-9">
         <Boundary at={location} heading={tab ? 'h2' : 'h1'} frame={(message) => message}>
           <Suspense fallback={ON_ITS_WAY}>{children}</Suspense>
         </Boundary>
