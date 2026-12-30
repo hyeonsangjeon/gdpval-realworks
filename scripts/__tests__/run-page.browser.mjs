@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { answerKeyNote } from '../../src/lib/scoreBasis.js'
 import { lookAtPage } from './look-at-page.mjs'
 import { openFolds, runDrawn } from './serve-run.mjs'
 
@@ -33,6 +34,17 @@ function standIn({ short_id: id, meta, summary, error_tasks: lost }) {
     .map(({ task_id }, index) => task(task_id, index, { ...(index < refused ? { status: 'qa_failed', retried: true } : {}), ...(task_id === LONGEST ? { latency_ms: 357_000 } : {}) }))
   return { short_id: id, meta, summary, task_results: [...lost.map((one, index) => task(one.task_id, index, { ...one, status: 'error', retried: false, files_count: 0, qa_score: null, deliverable_files: [] })), ...others] }
 }
+
+/** A time as the page writes it, in milliseconds. */
+const spoken = (text) => [...text.matchAll(/([\d.]+) (s|min|h)\b/g)].reduce((sum, [, count, unit]) => sum + count * { s: 1000, min: 60_000, h: 3_600_000 }[unit], 0)
+/** Every bar is as high as its number asks, measured against the tallest one. Not one that counts something is lower than 2 pixels. */
+function barsAreRight(bars, what) {
+  const [tall, most] = [Math.max(...bars.map(({ height }) => height)), Math.max(...bars.map(({ tasks }) => tasks))]
+  for (const { tasks, height } of bars) assert.ok(Math.abs(height - (tasks && Math.max(2, (tasks / most) * tall))) < 0.5, `${what}: the bar of ${tasks} is ${height} high, and that of ${most} is ${tall}`)
+}
+const wasJudged = (task) => !task.error && task.avg_score !== null && task.reached_judge !== false
+/** Near 0 and 100 the grading keeps a rounded score and the exact one beside it. */
+const scoreOf = (task) => task.pct_exact ?? task.avg_score * 100
 
 async function main() {
   const browser = await chromium.launch({ headless: true })
@@ -74,6 +86,7 @@ async function main() {
       const all = summary.total_tasks === 220
       assert.equal(await words(page.getByRole('heading', { level: 1 })), `${meta.model} on ${all ? 'all ' : ''}${summary.total_tasks} tasks ${id}`)
       assert.ok((await words(page.getByTestId('run-finished'))).startsWith(`Finished ${tasks.length - lost.length} of ${tasks.length} ${lost.length} tasks ended without an answer.`), id)
+      assert.ok((await words(page.getByTestId('run-time'))).startsWith(meta.composition ? 'Running time ' : 'From start to end '), id)
       const full = results.runs.find((run) => run.run === id)
       if (full) {
         const score = await words(page.getByTestId('run-judged-score'))
@@ -82,24 +95,66 @@ async function main() {
         assert.ok((await words(page.getByTestId('run-tried-again'))).startsWith(`Tried again ${full.again} `), id)
         const spent = meta.composition.booked?.find(({ what }) => what === 'solving')
         if (spent) assert.ok((await words(page.getByTestId('run-cost'))).includes(spent.usd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })), id)
+        assert.doesNotMatch(await words(page.getByTestId('composition-money')), /_/, `${id}: the name of a price list as it stands in the records`)
         const ways = await page.getByTestId('run-to-grade').getAttribute('href')
         assert.ok(ways.endsWith(`/grades/${full.grade}`), ways)
       } else await page.getByTestId('run-not-judged').waitFor()
+
+      // The way of running stands in plain words, with the recorded word behind them.
+      await page.locator('details[data-fold="made"] dd').filter({ hasText: /^[A-Z][^()]+ \(\w+\)$/ }).waitFor()
 
       // A square for each task, and one for each that did not finish by its reason.
       const ended = await page.locator('[data-ended]').evaluateAll((nodes) => nodes.map((node) => node.dataset.ended))
       assert.equal(ended.length, tasks.length, id)
       assert.equal(ended.filter((one) => one === 'lost').length, lost.length, id)
+      const forms = await page.locator('[data-ended]').evaluateAll((nodes) => [...new Set(nodes.map((node) => `${node.dataset.ended} ${node.querySelector('path') ? 'crossed out' : node.querySelector('[stroke]') ? 'a frame' : 'full'}`))])
+      assert.ok(forms.every((form) => ['once full', 'again a frame', 'lost crossed out'].includes(form)), `${id}: ${forms}`)
       const reasons = page.getByTestId('failure-breakdown').locator('[data-why]')
       assert.equal((await reasons.locator('svg > *').count()), lost.length, id)
+      // The first two cards can be of very different height. The numbers of the shorter one follow its drawing, and the free room is below them.
+      const gaps = await page.getByTestId('run-charts').evaluate((charts) => [...charts.querySelectorAll('[data-card]')].filter((one) => /^(What became of|Why did tasks not)/.test(one.querySelector('h3').textContent)).map((one) => { const numbers = one.querySelector(':scope > div > details').parentElement; return numbers.getBoundingClientRect().top - numbers.previousElementSibling.getBoundingClientRect().bottom }))
+      assert.ok(gaps.length > 0 && gaps.every((gap) => gap < 20), `${id}: a hole of ${gaps} pixels in a card`)
       const steps = await page.locator('[data-step]').evaluateAll((nodes) => nodes.map((node) => Number(node.dataset.step)))
       assert.equal(steps.reduce((sum, some) => sum + some, 0), tasks.filter(({ latency_ms: ms }) => ms).length, id)
-      if (full) assert.equal(await page.locator('[data-dot]').count(), grade.tasks.filter((task) => !task.error && task.avg_score !== null && task.reached_judge !== false).length, id)
+      barsAreRight(await page.locator('[data-step]').evaluateAll((nodes) => nodes.map((node) => ({ tasks: Number(node.dataset.step), height: Number(node.querySelector('rect').getAttribute('height')) }))), id)
+      const took = tasks.map(({ latency_ms: ms }) => ms).filter(Boolean).sort((a, b) => a - b)
+      const half = (took[Math.floor((took.length - 1) / 2)] + took[Math.ceil((took.length - 1) / 2)]) / 2
+      const [, named] = /Half of them took less than (.+?)\. /.exec(await words(card(page, 'How long did the tasks take?')))
+      assert.ok(Math.abs(spoken(named) - half) <= 500, `${id}: half of the tasks took less than ${half} ms, not ${named}`)
+      if (full) {
+        // Every dot stands at its time and its score, read off the drawing's own scale. A time beyond the scale stands beside it.
+        const { dots, texts, wall } = await card(page, 'Did longer work score better?').locator('[data-plot] svg').evaluate((svg) => ({
+          dots: [...svg.querySelectorAll('[data-dot]')].map((dot) => [Number(dot.getAttribute('cx')), Number(dot.getAttribute('cy'))]),
+          texts: [...svg.querySelectorAll('text')].map((text) => ({ said: text.textContent, middle: text.getAttribute('text-anchor') === 'middle', x: Number(text.getAttribute('x')), y: Number(text.getAttribute('y')) })),
+          wall: Number(svg.querySelector('[data-beyond] line')?.getAttribute('x1') ?? Infinity),
+        }))
+        const level = (score) => texts.find(({ said }) => said === String(score)).y
+        const ticks = texts.filter(({ middle }) => middle).map(({ said, x }) => [Math.log(spoken(said)), x])
+        const [[from, left], [to, right]] = [ticks[0], ticks[ticks.length - 1]]
+        const judged = grade.tasks.filter(wasJudged)
+        assert.equal(dots.length, judged.length, id)
+        for (const one of judged) {
+          const x = left + ((Math.log(tasks.find(({ task_id: task }) => task === one.task_id).latency_ms) - from) / (to - from)) * (right - left)
+          const y = level(0) - 4 + (scoreOf(one) / 100) * (level(100) - level(0))
+          assert.ok(dots.some(([cx, cy]) => Math.abs(cy - y) < 0.6 && (Math.abs(cx - x) < 0.6 || (cx > wall && x > wall))), `${id}: no dot at the time and the score of ${one.task_id}`)
+        }
+      }
 
       // Every task is in the list, 25 of them at first.
       assert.equal((await ids(page)).length, 25, id)
+      assert.equal(await page.locator('[data-task]').first().evaluate((row) => new Set([...row.children].map((cell) => getComputedStyle(cell).verticalAlign)).size), 1, `${id}: the cells of a row do not start on one line`)
       await page.getByRole('button', { name: `Show all ${tasks.length} tasks` }).click()
       assert.deepEqual((await ids(page)).sort(), tasks.map(({ task_id: task }) => task.slice(0, 8)).sort(), id)
+      const cells = await page.locator('section[aria-labelledby="all-tasks"] table').evaluate((table) => {
+        const files = [...table.tHead.rows[0].cells].findIndex(({ textContent }) => textContent.startsWith('Files'))
+        return [...table.tBodies[0].rows].map((row) => ({ id: row.dataset.task, files: row.cells[files].textContent, mark: row.querySelector('[data-task-grade]')?.textContent, bar: parseFloat(row.querySelector('[data-task-grade] [style]')?.style.width) }))
+      })
+      for (const { id: short, files, mark, bar } of cells) {
+        const is = ({ task_id: task }) => task.startsWith(short)
+        assert.equal(files, String(tasks.find(is).files_count), `${id}, ${short}: its files`)
+        const one = full && grade.tasks.filter(wasJudged).find(is)
+        if (one) assert.ok(Math.abs(mark - scoreOf(one)) <= 0.51 && Math.abs(bar - scoreOf(one)) < 0.1, `${id}, ${short}: the score is ${scoreOf(one)}, the page writes ${mark} and draws ${bar}`)
+      }
 
       // The run's page asks for nothing that it does not show: not the lists of all runs and gradings, not Hugging Face.
       const asked = page.asked.filter((url) => /grades-index|reports-index/.test(url) || !url.startsWith(origin))
@@ -190,6 +245,15 @@ async function main() {
       assert.equal(await holds(), true, `${way}: the focus is lost`)
     }
 
+    // An answer that holds content of the answer key says so beside its score: a link can lead straight to its window.
+    const [marked] = answerKeyNote('exp042_sol_full220').tasks
+    const held = await open(`/experiments/exp042?task=${marked}`)
+    assert.match(await words(held.getByTestId('task-window')), /This answer holds content of the answer key\. Do not compare its score with any other run's\./)
+    await held.goto(`${base}/experiments/exp042?task=${ALL.find(({ status, task_id: id }) => status === 'success' && !answerKeyNote('exp042_sol_full220').tasks.includes(id.slice(0, 8))).task_id.slice(0, 8)}`)
+    await held.getByTestId('task-window').waitFor()
+    assert.equal(await held.getByTestId('holds-answer-key').count(), 0)
+    await held.context().close()
+
     // 5. The keyboard reads a drawing, and the numbers behind it are one click away.
     const became = card(page, 'What became of the 220 tasks?')
     await became.locator('[data-plot]').focus()
@@ -212,6 +276,13 @@ async function main() {
     assert.ok((await words(old.getByTestId('run-tried-again'))).startsWith(`Tried again ${kept.retried_count} In a later round, because they had failed or their answer had not passed the model's own check.`), await words(old.getByTestId('run-tried-again')))
     assert.match(await words(old.getByTestId('retry-rounds').locator('xpath=..')), /tasks that had failed and those whose answer had not passed the model's own check\./)
     assert.match(await words(card(old, 'What became of the 220 tasks?')), new RegExp(`${refused} of the \\d+ tasks that finished after another try still did not pass the model's own check\\.`))
+    const own = standIn(reports.find(({ short_id: id }) => id === 'exp025')).task_results.map(({ qa_score: score }) => score)
+    barsAreRight(await card(old, 'What did the model think of its own answers?').locator('[data-own]').evaluateAll((nodes) => nodes.map((node) => ({ own: Number(node.dataset.own), height: Number(node.querySelector('rect').getAttribute('height')) }))).then((bars) => bars.map(({ own: score, height }) => ({ height, tasks: own.filter((one) => one === score).length }))), 'the own scores of exp025')
+    assert.ok((await words(old.getByTestId('run-own-score'))).startsWith(`The model's own score ${kept.avg_qa_score.toFixed(1)} of 10 `))
+    const squares = card(old, 'What became of the 220 tasks?').locator('[data-plot]')
+    await squares.focus()
+    for (let step = 0; step < 220 && !/did not pass/.test(await squares.getByRole('status').textContent()); step += 1) await old.keyboard.press('ArrowRight')
+    assert.match(await squares.getByRole('status').textContent(), /^Finished after another try, but it did not pass the model's own check\. /)
     await old.getByLabel('Which tasks').selectOption({ label: `${REFUSED} (${refused})` })
     await old.getByRole('region', { name: 'All 220 tasks' }).getByRole('status').filter({ hasText: `${refused} of 220 tasks shown.` }).waitFor()
     assert.ok((await old.locator('[data-task-finished]').allInnerTexts()).every((text) => text === "After another try, but it did not pass the model's own check"))
@@ -219,7 +290,14 @@ async function main() {
     assert.ok((await old.locator('[data-task]').allInnerTexts()).every((text) => text.includes(REFUSED)), 'a phone does not say it')
     await old.locator('[data-task]').first().click()
     assert.equal(await words(old.getByTestId('failed-own-check')), "The answer did not pass the model's own check, so this run did not count it as a success.")
+    assert.match(await words(old.getByTestId('external-grade')), /This site shows no judged score for this run\.$/)
     await old.context().close()
+    // In most runs every answer counted, so only a failure led to a second try. Their page says nothing about a check.
+    const plain = reports.find(({ short_id: id, summary: s }) => s.retried_count > 1 && s.success_count + s.error_count === s.total_tasks && !results.runs.some(({ run }) => run === id)).short_id
+    const early = await open(`/experiments/${plain}`)
+    assert.match(await words(early.getByTestId('run-tried-again')), /In a later round, because they had failed\./, plain)
+    assert.doesNotMatch(await words(early.locator('main')), /pass(ed)? the model's own check/, plain)
+    await early.context().close()
     // One task, and its answer did not pass: a sentence for one, not "1 of the 1 answers".
     const one = await open('/experiments/exp026c')
     assert.match(await words(one.getByTestId('run-finished')), /The answer did not pass the model's own check, and this run did not count it as a success\.$/)
@@ -241,19 +319,30 @@ async function main() {
     assert.match(await words(time), /One task took much longer than the others and stands at the right edge\./)
     const [wall, ...ends] = await time.locator('[data-beyond] line, [data-third]').evaluateAll((lines) => lines.map((line) => Number(line.getAttribute('x2'))))
     assert.ok(ends.length === 2 && ends.every((end) => end < wall), `the averages end at ${ends}, the scale at ${wall}`)
+    const dots = await time.locator('[data-dot]').evaluateAll((nodes) => nodes.map((node) => Number(node.getAttribute('cx'))))
+    assert.equal(dots.filter((dot) => dot > wall).length, 1, 'the dot of the long task stands in the scale')
+    // On a phone the model's own score has no column beside the judge's. It stands under the job.
+    await long.setViewportSize({ width: 390, height: 800 })
+    await long.getByRole('columnheader', { name: 'Own score' }).waitFor({ state: 'hidden' })
+    assert.ok((await long.locator('[data-task]').allInnerTexts()).some((text) => /own score \d+ of 10/.test(text)), 'a phone does not say the own score')
     await long.context().close()
 
     // 8. A link to the texts of the AI opens them, once the tasks above them are there. The way back leads to where the reader was.
     for (const width of [1280, 390]) {
-      const texts = await open('/experiments/exp025', { width })
-      await texts.goto(`${base}/experiments/exp025#ai-text`)
+      const texts = await open('/experiments/exp030', { width })
+      // The report comes late, and the browser does not hold the place by itself while the list grows: not every browser does.
+      await texts.context().route((url) => url.origin !== origin, async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.fallback() })
+      await texts.context().addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.head.append(Object.assign(document.createElement('style'), { textContent: '* { overflow-anchor: none }' })) }))
       const heading = texts.getByRole('heading', { name: 'What an AI wrote about this run' })
       const top = () => heading.evaluate((node) => Math.round(node.getBoundingClientRect().top))
       const stands = async (from, to, what) => { for (let calm = 0, tries = 0; calm < 4; tries += 1) { const at = await top(); if (tries > 60) assert.fail(`${what}, ${width}: the heading stands at ${at}`); calm = at >= from && at <= to ? calm + 1 : 0; await texts.waitForTimeout(100) } }
-      await texts.reload()
-      await texts.locator('#ai-text').waitFor()
-      assert.equal(await texts.locator('#ai-text').evaluate((node) => node.closest('details').open), true)
-      await stands(57, 140, 'the texts')
+      for (const [what, arrive] of [['the texts', () => texts.goto(`${base}/experiments/exp025#ai-text`)], ['the texts after a reload', () => texts.reload()]]) {
+        await arrive()
+        await texts.locator('[data-task]').first().waitFor()
+        await texts.locator('#ai-text').waitFor()
+        assert.equal(await texts.locator('#ai-text').evaluate((node) => node.closest('details').open), true)
+        await stands(57, 140, what)
+      }
       await texts.evaluate(() => window.scrollBy({ top: -500, behavior: 'instant' }))
       const place = await top()
       await texts.getByRole('link', { name: 'Grading', exact: true }).filter({ visible: true }).click()
@@ -267,7 +356,8 @@ async function main() {
     // 9. It can be read at every size, in both themes, with everything unfolded, and so can the window of a task.
     const lost = (await read('reports/exp059.json')).task_results.find(({ status }) => status === 'error').task_id.slice(0, 8)
     const views = [['exp059', ''], ['exp034', ''], ['exp003', ''], ['exp025', ''], ['exp030', ''], ['exp059', `?task=${lost}`], ['exp042', `?task=${task}`]]
-    const wrong = (await Promise.all(views.flatMap(([id, search]) => [[320, 'dark'], [360, 'light'], [390, 'light'], [768, 'dark'], [1440, 'light']].map(async ([width, theme]) => {
+    const wrong = []
+    const measure = async ([id, search, width, theme]) => {
       const sized = await open(`/experiments/${id}${search}`, { width, theme })
       await sized.waitForLoadState('networkidle')
       await sized.evaluate(() => document.fonts.ready)
@@ -281,8 +371,11 @@ async function main() {
       const [list, frame] = await sized.locator('section[aria-labelledby="all-tasks"] .overflow-x-auto').evaluate((node) => [node.scrollWidth, node.clientWidth])
       if (list > frame) cramped.push(`the list of tasks, ${list} in ${frame} pixels`)
       await sized.context().close()
-      return [...cramped.map((text) => `${at}: wider than its place: ${text}`), ...(found.sideways > 0 ? [`${at}: ${found.sideways} pixels too wide`] : []), ...['small', 'out', 'over', 'faint'].flatMap((kind) => found[kind].map((text) => `${at}: ${kind}: ${text}`))]
-    })))).flat()
+      wrong.push(...cramped.map((text) => `${at}: wider than its place: ${text}`), ...(found.sideways > 0 ? [`${at}: ${found.sideways} pixels too wide`] : []), ...['small', 'out', 'over', 'faint'].flatMap((kind) => found[kind].map((text) => `${at}: ${kind}: ${text}`)))
+    }
+    // Eight pages at a time. All at once they ask for more connections than macOS keeps waiting, and it now and then refuses one.
+    const sizes = views.flatMap((view) => [[320, 'dark'], [360, 'light'], [390, 'light'], [768, 'dark'], [1440, 'light']].map((size) => [...view, ...size]))
+    await Promise.all(Array.from({ length: 8 }, async () => { while (sizes.length) await measure(sizes.shift()) }))
     assert.equal(wrong.length, 0, `\n${wrong.join('\n')}`)
 
     assert.deepEqual(errors, [])
