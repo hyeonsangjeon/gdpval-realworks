@@ -82,12 +82,12 @@ export const aboutContent = {
     {
       heading: 'The words on the pages',
       words: [
-        ['Finished', "the run recorded no error for the task and left an answer. That does not say whether the answer is good. The success rate in the Notes asks for more: in runs since 17 May 2026 the model's own score also had to be at least 5."],
+        ['Finished', "the run recorded no error for the task and left an answer. That does not say whether the answer is good. The success rate in the Notes asks for more: since 17 May 2026, where a model scored its own answer, that score also had to be at least 5."],
         ['Own score (0 to 10)', 'what the model thought of its own answer. A high one does not mean a high judged score.'],
-        ['Grader', 'our program. It picks the files that the model left and hands them to the judge. When it finds none that it can use, a finished task has no judged score.'],
+        ['Grader', 'our program. It picks the files that the model left and hands them to the judge. When it finds none that it can use, a finished task counts as 0 or has no judged score.'],
         ['Judge', 'the AI model that marks the files against the checklist of the task. In some runs it is the same model that did the work.'],
         ['Judged score (0 to 100)', 'the share of the points on the checklist that the judge gave to the files of a task.'],
-        ['Published average', 'the average of the judged scores of a run. The number beside it says over how many tasks, such as 213 of 220. A task without a score is left out, but a few count as 0 although no judge read them.'],
+        ['Published average', 'the average of the judged scores of a run. The number beside it says over how many tasks, such as 213 of 220. Tasks without a score are left out, but some tasks count as 0 although no judge read them.'],
         ['Missing scores as 0', 'the average over all tasks of the run, with 0 for every task that has no judged score. A fault of the service or of our grader then counts as 0 too.'],
       ],
     },

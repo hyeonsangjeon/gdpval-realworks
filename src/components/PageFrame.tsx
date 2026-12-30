@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams, type Location } from 'react-router-dom'
 import { AlertTriangle, BookOpen, ClipboardCheck, LayoutGrid, List, Moon, Sun, type LucideIcon } from 'lucide-react'
 import Boundary from './Boundary'
 import AboutModal from './common/AboutModal'
@@ -60,7 +60,8 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
   const [searchParams] = useSearchParams()
   const debug = searchParams.get('debug') === '1'
   const { isDark, toggle: toggleTheme } = useTheme()
-  const [aboutOpen, setAboutOpen] = useState(false)
+  /** Where the window "How to read this" was opened. It belongs to that place, so the way back closes it. */
+  const [aboutAt, setAboutAt] = useState<Location | null>(null)
   const address = (id: TabKey) => tabAddress(id, debug)
   const Site = tab ? 'h1' : 'p'
   const pages = [...TABS.map(({ id, label }) => ({ id: id as string, label, to: address(id) })), { id: 'notes', label: 'Notes', to: { pathname: '/notes', search: '' } }]
@@ -76,7 +77,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
             {pages.map(({ id, label, to }) => <Link key={id} to={to} aria-current={mark(id)} className={`whitespace-nowrap border-b-[3px] pb-[15px] pt-[18px] text-[15px] ${mark(id) ? 'border-dash-accent font-semibold text-dash-accent' : 'border-transparent text-dash-text-secondary hover:text-dash-heading'}`}>{label}</Link>)}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1 text-sm text-dash-text-secondary">
-            <button type="button" onClick={() => setAboutOpen(true)} className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline"><span className="hidden lg:inline">How to read this</span><span className="lg:hidden">Help</span></button>
+            <button type="button" onClick={() => setAboutAt(location)} className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline"><span className="hidden lg:inline">How to read this</span><span className="lg:hidden">Help</span></button>
             <a href="https://github.com/hyeonsangjeon/gdpval-realworks" target="_blank" rel="noopener noreferrer" className="rounded-md px-1.5 py-2 underline-offset-4 sm:px-2 hover:text-dash-heading hover:underline">GitHub</a>
             <button type="button" onClick={toggleTheme} aria-label={isDark ? 'Use the light theme' : 'Use the dark theme'} title={isDark ? 'Light theme' : 'Dark theme'} className="rounded-md p-2 hover:bg-dash-surface hover:text-dash-heading">
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -132,7 +133,7 @@ export default function PageFrame({ tab, under, title, generated, children }: { 
         })}
       </nav>
 
-      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} totalTasks={OFFICIAL_TASK_COUNT} />}
+      {aboutAt === location && <AboutModal onClose={() => setAboutAt(null)} totalTasks={OFFICIAL_TASK_COUNT} />}
     </div>
   )
 }

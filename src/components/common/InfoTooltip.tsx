@@ -101,7 +101,7 @@ export default function InfoTooltip({ content, position = 'top', className = '',
       ref={tooltipRef}
       id={tooltipId}
       role="tooltip"
-      className={`pointer-events-none fixed z-50 min-w-[200px] max-w-[calc(100vw-32px)] whitespace-normal rounded-lg border border-dash-border bg-dash-card px-3 py-2 text-[13px] normal-case leading-relaxed tracking-normal text-dash-text shadow-lg transition-opacity [overflow-wrap:break-word] sm:max-w-[280px] ${coords ? 'opacity-100' : 'opacity-0'}`}
+      className={`pointer-events-none fixed z-50 min-w-[200px] max-w-[calc(100vw-32px)] whitespace-normal rounded-lg border border-dash-border bg-dash-card px-3 py-2 text-[13px] normal-case leading-relaxed tracking-normal text-dash-text shadow-lg motion-safe:transition-opacity [overflow-wrap:break-word] sm:max-w-[280px] ${coords ? 'opacity-100' : 'opacity-0'}`}
       style={coords ?? { top: -9999, left: -9999 }}
     >
       {resolvedContent}

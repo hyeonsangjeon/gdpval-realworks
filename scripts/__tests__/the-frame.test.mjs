@@ -29,8 +29,11 @@ test('the window explains the words that the pages use, and none that they do no
   // The two averages are told apart by what they do with a task without a score.
   assert.match(words.get('Published average'), /left out/)
   assert.match(words.get('Missing scores as 0'), /with 0 for every task/)
-  // A finished task says nothing about quality, and the Notes mean more by their success rate.
-  assert.match(words.get('Finished'), /does not say whether the answer is good.+Notes.+at least 5/)
+  // 23 of the 220 tasks of exp003 are zeros that no judge gave, most of them because our grader found no file of the type it looked for.
+  assert.match(words.get('Published average'), /some tasks count as 0 although no judge read them/)
+  assert.match(words.get('Grader'), /a finished task counts as 0 or has no judged score/)
+  // A finished task says nothing about quality, and the Notes mean more by their success rate. The runs since September have no score of their own.
+  assert.match(words.get('Finished'), /does not say whether the answer is good.+Notes.+where a model scored its own answer.+at least 5/)
   assert.match(words.get('Grader'), /our program/)
 })
 
