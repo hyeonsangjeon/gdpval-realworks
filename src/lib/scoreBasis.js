@@ -173,6 +173,26 @@ function half(dated, taskCount, tasks, found) {
   }
 }
 
+/**
+ * The note on exp064, the one retry round for the tasks that exp060, exp061 and
+ * exp062 lost through Azure or the connection to it. It prints an average of 3
+ * tasks, which says nothing about the model. What its scores count for stands in
+ * docs/astra62-preregistration-amendment-3.md. The link leads to its record.
+ */
+const THREE_RETRIED_TASKS =
+  'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_retry_search_20270101.md'
+
+function retryRound(dated, tasks, found) {
+  const why = `${dated}this run holds only the 3 tasks that the three runs over gpt-6.2-astra's 220 tasks (exp060, exp061 and exp062) lost because the connection to Azure broke or Azure was overloaded. The model got them once more, with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. An average of 3 tasks says nothing about the model.`
+  return {
+    tasks,
+    short: `${dated}this run holds only 3 of gpt-6.2-astra's 220 tasks, the ones that were lost through Azure, once more and with our copy of the answer key closed. An average of 3 tasks says nothing about the model. What a task scores here counts among the 220.`,
+    card: `${why} ${MORE}`,
+    text: `${why} What a task scores here counts among the 220, in place of the lost attempt, and not in the average of the run that lost it. There is no second retry round. ${found}`,
+    link: { label: 'What was searched before the grade, and what was found', href: THREE_RETRIED_TASKS },
+  }
+}
+
 const ANSWER_KEY_NOTES = new Map(Object.entries({
   exp035_codex_foundry_full220: unmarked("4 of exp042's hold",
     `We found none of its content in gpt-5.4's answers, but 4 of gpt-5.6-sol's in exp042, on the same 220 tasks, hold it: the ones to tasks ${listed(NOVEMBER)}.`),
@@ -198,6 +218,8 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
     "We searched the 86 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. One of them, the guide for veterans (0353ee0c), would be marked by a looser reading of one rule. The average here counts it. On 5 of the 88 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. Two tasks have no answer. Azure's content filter stopped one. By our rules that is the model's loss, and it is not solved again. The other was lost to an overload of Azure's and goes into the one retry round. What it scores there counts among the 220, not in the average here."),
   exp062_a62_rest87: half('Note of 2026-12-29: ', 87, [],
     "We searched 83 of the 84 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. The one to task 0818571f was not searched: by a rule of ours neither a person nor Claude Code opens the answers to it. Its score counts all the same. One answer, the list of pills (f2986c1f), would be marked by a looser reading of one rule. The average here counts it too. On 4 of the 87 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. Three tasks have no answer. Azure's content filter stopped two. By our rules that is the model's loss, and they are not solved again. The third was lost when the connection to Azure broke and goes into the one retry round. What it scores there counts among the 220, not in the average here."),
+  exp064_a62_retry: retryRound('Note of 2027-01-01: ', [],
+    "We searched the 3 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. On 1 of the 3 tasks, the reports on five schools (94925f49), the model's commands named the folder where a copy of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for."),
 }))
 
 /**
