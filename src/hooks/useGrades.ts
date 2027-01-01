@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import type {
   GradeSummaryV1,
   TaskGradeV1,
@@ -134,9 +133,7 @@ export interface CompositeGrade {
 export interface GradeResult {
   id: string
   /** Stable experiment identifier (e.g. "exp998_smoke_baseline_sample").
-   *  Promoted to a 1st-class field by dashboard_cleanup PR #1 so
-   *  ScopeBadge / ExperimentDetail can match grade rows by exact equality
-   *  rather than startsWith heuristics. */
+   *  The build finds the grading of a run by it, letter for letter. */
   experiment_id: string
   /** Grade lifecycle state, derived in aggregate-grades.mjs.
    *  - `graded_v1`   — v1.0 schema (rubric-based LLM-judge result)
@@ -215,29 +212,3 @@ export interface GradeResult {
  * nothing can quietly depend on a field the index no longer carries.
  */
 export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>
-
-export function useGrades() {
-  const [grades, setGrades] = useState<GradeIndexRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}generated/grades-index.json?t=${Date.now()}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch grades: ${res.status}`)
-        return res.json() as Promise<GradeIndexRow[]>
-      })
-      .then((data) => {
-        setGrades(data)
-        setLoading(false)
-      })
-      .catch((err: unknown) => {
-        // A file that did not load says nothing about the runs: the pages must not read it as "not judged".
-        setGrades([])
-        setError(err instanceof Error ? err.message : String(err))
-        setLoading(false)
-      })
-  }, [])
-
-  return { grades, loading, error }
-}

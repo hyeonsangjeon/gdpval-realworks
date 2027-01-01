@@ -6,37 +6,26 @@ import { RUBRIC_ITEMS_DESCRIBED, readWowRate } from './rateReading'
 
 interface Props {
   wow: WowSummary
-  totalItems?: number
   delay?: number
 }
 
-export default function RubricCoverageCard({ wow, totalItems, delay = 0 }: Props) {
-  // `totalItems` is counted off the task rows and is not this rate's
-  // denominator — the producer leaves `score_excluded` items out of the
-  // average — which is why the prose says `~`. `item_counts.rubric_items` is
-  // the denominator, and without it a headline of `0.0%` is indistinguishable
+export default function RubricCoverageCard({ wow, delay = 0 }: Props) {
+  // `item_counts.rubric_items` is the denominator, and without it a headline of `0.0%` is indistinguishable
   // from a run that averaged over nothing.
   const reading = readWowRate(
     wow.rubric_item_coverage_avg,
     wow.item_counts?.rubric_items,
     RUBRIC_ITEMS_DESCRIBED,
   )
-  const itemsLabel = totalItems && totalItems > 0
-    ? ` across ~${totalItems.toLocaleString('en-US')} items`
-    : ''
-  const claim = "OpenAI's task-level binary captures only {0, 33, 67, 100}%."
-  const sub = reading.fraction === null
-    ? `${claim} We score every rubric item. ${reading.caveat}`
-    : reading.caveat
-      ? `${claim} We score every rubric item — averaging ${reading.value}${itemsLabel}. ${reading.caveat}`
-      : `${claim} We score every rubric item — averaging ${reading.value}${itemsLabel}.`
+  const lines = wow.item_counts?.rubric_items
+  const sub = reading.caveat ?? `The share of the ${lines?.toLocaleString('en-US')} lines that ${wow.item_counts?.precheck_items ? 'were' : 'the judge'} marked.`
   return (
     <WowCard
-      title="Rubric Item Coverage"
+      title="Lines of the checklists that were met"
       value={reading.value}
       sub={sub}
       tooltip={tooltipTexts.wow.rubricCoverage}
-      icon={<Layers className="w-4 h-4 text-fuchsia-400" />}
+      icon={<Layers className="w-4 h-4 text-dash-accent" />}
       delay={delay}
     />
   )

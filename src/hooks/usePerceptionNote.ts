@@ -8,7 +8,7 @@ export function usePerceptionNote(enabled: boolean) {
     if (!enabled) { setData(null); setLoading(false); setError(null); return }
     const controller = new AbortController()
     setData(null); setLoading(true); setError(null)
-    fetch(`${import.meta.env.BASE_URL}generated/perception-note.json?t=${Date.now()}`, { signal: controller.signal })
+    fetch(`${import.meta.env.BASE_URL}generated/perception-note.json`, { signal: controller.signal, cache: 'no-cache' })
       .then((response) => { if (!response.ok) throw new Error(`Failed to fetch perception note: ${response.status}`); return response.json() as Promise<unknown> })
       .then((note) => { setData(note); setLoading(false) })
       .catch((fetchError) => { if (fetchError.name === 'AbortError') return; setError(fetchError.message); setLoading(false) })

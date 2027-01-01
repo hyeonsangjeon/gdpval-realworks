@@ -57,6 +57,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { transform } from 'esbuild';
 
 import { processGradesFile } from '../aggregate-grades.mjs';
 import {
@@ -307,20 +308,16 @@ test('every frontend surface that must name the outcome, names it', async () => 
     'src/types/grade.ts must carry the member or the aggregator emits a value the UI cannot type',
   );
 
-  // Without a badge the row falls past every branch of getStatusBadge — not an
-  // error, not a 1, not a 0 — and lands on the "Partial" default, which is the
-  // one thing a row with no score definitely is not.
-  const detail = await readFile(join(ROOT, 'src', 'pages', 'GradeDetail.tsx'), 'utf8');
-  assert.match(
-    detail,
-    /score_not_recorded:\s*\{\s*text:/,
-    'OUTCOME_BADGES must name it, or the row renders as "Partial"',
-  );
-
-  // REASON_STYLES is total over the union, so a missing entry is a type error
-  // rather than a silent gap — asserted anyway so the reason is written down.
-  const breakdown = await readFile(join(ROOT, 'src', 'components', 'ZeroReasonBreakdown.tsx'), 'utf8');
-  assert.match(breakdown, /score_not_recorded:\s*\{/);
+  // The grade page says in words why a task has no judged score. Every outcome
+  // without one needs its own words, or the reader is told that no reason was recorded.
+  const source = await readFile(join(ROOT, 'src', 'components', 'grade', 'readGrade.ts'), 'utf8');
+  const { code } = await transform(source, { loader: 'ts', format: 'esm' });
+  const { whyNoScore } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+  const outcomes = [.../export type SelectionOutcome =([\s\S]*?)\n\n/.exec(types)[1].matchAll(/\|\s*'(\w+)'/g)].map((match) => match[1]);
+  assert.ok(outcomes.includes('score_not_recorded'), outcomes.join());
+  const nameless = outcomes.filter((outcome) => whyNoScore(outcome) === whyNoScore(undefined));
+  assert.deepEqual(nameless, ['scored', 'content_zero', 'unclassified'], 'an outcome without words of its own');
+  assert.equal(whyNoScore('score_not_recorded'), 'No score was recorded');
 });
 
 test('the two modules agree on what counts as a score', async () => {

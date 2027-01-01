@@ -152,7 +152,7 @@ export function slope(given: Shared & (Steps | Axis)): ChartView {
         const placed = levels.map((level) => {
           if (given.line && !ruleAt && rank(level.step.value) > rank(given.line.under)) {
             // The name of the line stands over it in the margin, under the label of the step above.
-            ruleAt = y + lineName.length * 13 + 1
+            ruleAt = y + lineName.length * 15 + 1
             y = ruleAt + 12
           }
           const tall = Math.max(Math.max(level.left.length, level.right.length) * slot, (max(level.labels, (one) => one.length) ?? 0) * 14)
@@ -170,7 +170,7 @@ export function slope(given: Shared & (Steps | Axis)): ChartView {
           back: <>{ruleAt > 0 && <line x1={0} x2={width} y1={px(ruleAt)} y2={px(ruleAt)} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />}</>,
           front: (
             <>
-              {ruleAt > 0 && <Words x={0} y={ruleAt - 5 - (lineName.length - 1) * 13} words={lineName} pitch={13} className={TICK} />}
+              {ruleAt > 0 && <Words x={0} y={ruleAt - 5 - (lineName.length - 1) * 15} words={lineName} className={TICK} />}
               {placed.map(({ step, left, right, labels, middle }) => [left, right].map((own, end) => own.length > 0 && (
                 <Words key={`${step.value}${end}`} x={end ? x1 + 9 : x0 - 9} y={middle + 4 - (labels[end].length - 1) * 7} pitch={14} anchor={end ? 'start' : 'end'} words={labels[end]} className={own.length * 5 >= lines.length ? STRONG : TEXT} />
               )))}

@@ -47,18 +47,17 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <ShieldAlert className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-semibold tracking-wide text-foreground">
-              High-magnitude item pass rate (|max score| ≥{' '}
-              {HIGH_MAGNITUDE_MIN_ABS_SCORE})
+            <span className="text-sm font-semibold text-foreground">
+              Lines worth {HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more that were met
             </span>
             <InfoTooltip content={tooltipTexts.wow.highMagnitudeItems} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Diagnostic
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs text-muted-foreground">
+              For information
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground/80 mb-3">
-            Measured, but it decides nothing — not a pass gate, and not part of
-            the score.
+          <p className="text-xs text-muted-foreground mb-3">
+            This share decides nothing and is not a part of the score. The lines
+            themselves are.
           </p>
           <p className="text-2xl font-bold text-foreground leading-none">
             {reading.value}
@@ -67,14 +66,15 @@ export default function HighMagnitudeItemCard({ wow, delay = 0 }: Props) {
             {reading.denominator}
           </p>
           {reading.caveat && (
-            <p className="text-xs text-amber-400/90 mt-1 leading-relaxed">
+            <p className="text-xs text-dash-warn mt-1 leading-relaxed">
               {reading.caveat}
             </p>
           )}
-          <p className="text-[11px] text-muted-foreground/70 mt-3 leading-relaxed">
-            The rubric carries a <code>required</code> field and it is null on
-            every item, so score magnitude stands in for necessity. These are
-            the highest-scoring rubric items, not the required ones.
+          <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+            A line that takes {HIGH_MAGNITUDE_MIN_ABS_SCORE} points or more away is counted too: there, met
+            means that nothing was taken. OpenAI's checklists have a field for
+            lines that are required, but it is empty on every line. So these are
+            the lines worth the most points, not the required ones.
           </p>
         </CardContent>
       </Card>

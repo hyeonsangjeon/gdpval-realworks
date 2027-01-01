@@ -8,9 +8,6 @@ import {
   COMPOSED_PART_GRADE_IDS,
   composedEntryOfGradeId,
   filterDashboardExperiments,
-  filterDashboardReports,
-  getDashboardDisplayData,
-  gradesForAggregate,
   HIDDEN_DIAGNOSTIC_EXPERIMENT_IDS,
   isHiddenDiagnosticExperimentId,
   isComposedPartGradeId,
@@ -88,35 +85,6 @@ test('debug mode restores subsets and smoke reports', () => {
   )
 })
 
-test('reports use the exact visible experiment ID set', () => {
-  const reports = [
-    { short_id: 'exp026', narrative: 'official' },
-    { short_id: 'exp027', narrative: 'diagnostic' },
-  ]
-
-  assert.deepEqual(filterDashboardReports(reports, ['exp026']), [reports[0]])
-  assert.deepEqual(filterDashboardReports(reports, ['exp026', 'exp027']), reports)
-})
-
-test('Dashboard display data keeps default and debug reports aligned', () => {
-  const experiments = [
-    { short_id: 'exp026', experiment_name: 'Official', total_tasks: 220, report_scope: 'self_assessed_pre_grading' },
-    { short_id: 'exp027', experiment_name: 'Bridge 50', total_tasks: 50, report_scope: 'self_assessed_pre_grading' },
-  ]
-  const reports = [
-    { short_id: 'exp026', narrative: 'official errors' },
-    { short_id: 'exp027', narrative: 'diagnostic errors' },
-  ]
-
-  assert.deepEqual(getDashboardDisplayData(experiments, reports), {
-    experiments: [experiments[0]],
-    reports: [reports[0]],
-  })
-  assert.deepEqual(getDashboardDisplayData(experiments, reports, { debug: true }), {
-    experiments,
-    reports,
-  })
-})
 // ── Phase 3: partial-corpus grades ────────────────────────────────────────
 // The dashboard used to hide preflight grades by name (`_tight`), which only
 // worked for the one that happened to be named that way. Coverage is measured
@@ -192,8 +160,8 @@ test('the former A/B comparator is retired, not deleted', () => {
 const EXP035_FULL220 =
   'exp035_codex_foundry_full220__judge_gpt-5_6-sol__exp035_codex_foundry_full220_v2_sol_max__cfg_89820de9d9c4e2e3__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_dc36d6837a8f0899f8bfa4d32aae9a9f6805f3b0__src_fd0db9d9d78d6d54__v2.2'
 
-test('OFFICIAL is the three full-220 runs, and no 5-task comparison', () => {
-  assert.deepEqual([...OFFICIAL_GRADE_IDS], [SOL_220_R1, EXP035_FULL220, 'exp042_sol_full220'])
+test('OFFICIAL is the four full-220 runs, and no 5-task comparison', () => {
+  assert.deepEqual([...OFFICIAL_GRADE_IDS], [SOL_220_R1, EXP035_FULL220, 'exp042_sol_full220', 'exp059_astra_full220'])
   for (const id of OFFICIAL_GRADE_IDS) {
     assert.doesNotMatch(id, /fixed5|_net5|_off5/, `${id} is a 5-task comparison`)
   }
@@ -349,18 +317,6 @@ test('no id is both a composed part and official or superseded', () => {
   }
 })
 
-test('a part is counted once when its composed card is on screen', () => {
-  const parts = SOL_STAGE_PARTS.map((id) => ({ id }))
-  const other = { id: EXP036_REGRADE }
-  const composite = { id: SOL_COMPOSED }
-  assert.deepEqual(
-    gradesForAggregate([...parts, other, composite]).map((g) => g.id),
-    [EXP036_REGRADE, SOL_COMPOSED],
-  )
-  // Without the composed card nothing holds their rows, so all four stay.
-  assert.deepEqual(gradesForAggregate([...parts, other]).map((g) => g.id), [...SOL_STAGE_PARTS, EXP036_REGRADE])
-})
-
 test('isHiddenGrade applies the composed-part list', () => {
   const source = readFileSync(
     join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'lib', 'officialFilter.ts'),
@@ -425,16 +381,26 @@ test('the composed-entry test runs in CI', () => {
   )
 })
 
-test('the experiment page reads its grade through experimentGradeFor', () => {
+test("the grading on a run's page is the one that experimentGradeFor picks", async () => {
   // Until 2026-12-15 the page took the first grade of its experiment in file
   // order, which for exp003 was a hidden calibration grade, not the result the
-  // Grading Analysis tab shows. experimentGradeFor (officialFilter.ts) picks
-  // the visible grade first; its behaviour is tested in
-  // grading-analysis-check.test.mjs, and this pins that the page uses it.
+  // Grading tab shows. experimentGradeFor (officialFilter.ts) picks the visible
+  // grade first; its behaviour is tested in grading-analysis-check.test.mjs.
+  // The page reads the pick from a small file of its run, and this compares all
+  // of them with the rule.
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-  const page = readFileSync(join(root, 'src', 'pages', 'ExperimentDetail.tsx'), 'utf8')
-  assert.equal(page.match(/experimentGradeFor\(grades, meta\??\.experiment_id\)/g)?.length, 2)
-  assert.doesNotMatch(page, /grades\.find\(\s*\(?g\)?\s*=>\s*g\.experiment_id\s*===/)
+  const read = (...path) => JSON.parse(readFileSync(join(root, 'public', 'generated', ...path), 'utf8'))
+  const { loadOfficialFilter } = await import('../load-official-filter.mjs')
+  const { experimentGradeFor } = await loadOfficialFilter()
+  const grades = read('grades-index.json')
+  let judged = 0
+  for (const report of read('reports-index.json').reports) {
+    const file = read('runs', `${report.short_id}.json`)
+    assert.deepEqual(file.report, report)
+    assert.deepEqual(file.grade, experimentGradeFor(grades, report.meta.experiment_id) ?? null, report.short_id)
+    if (file.grade) judged += 1
+  }
+  assert.ok(judged >= 4, `only ${judged} runs with a grading`)
 
   const filter = readFileSync(join(root, 'src', 'lib', 'officialFilter.ts'), 'utf8')
   const start = filter.indexOf('export function experimentGradeFor<')

@@ -28,7 +28,7 @@ async function load(path) {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-const { readRetries, readRetryRounds } = await load('src/components/dashboard/retryReading.ts');
+const { readRetryRounds } = await load('src/components/dashboard/retryReading.ts');
 const { scoreRange, MIN_TASKS_FOR_RANGE } = await load('src/lib/scoreRange.ts');
 const { countsBeyondRun, readFileGenerationRate } = await load('src/components/dashboard/fileGenerationReading.ts');
 const cost = await load('src/lib/cost.ts');
@@ -37,33 +37,6 @@ const { reports } = await generated('reports-index.json');
 const grades = await generated('grades-index.json');
 
 // ── Retries ───────────────────────────────────────────────────────────────
-
-test('retried tasks are counted over every round', () => {
-  assert.deepEqual(
-    readRetries({
-      1: { attempted: 52, recovered: 52, still_failed: 0 },
-      2: { attempted: 20, recovered: 0, still_failed: 20 },
-    }),
-    { retried: 72, recovered: 52, stillFailed: 20, recoveredPct: (52 / 72) * 100 },
-  );
-  assert.equal(readRetries(undefined), null, 'no round is not "0 got back"');
-  assert.equal(readRetries({}), null);
-});
-
-test('the retries of a published run add up to the number its summary gives', () => {
-  let runs = 0;
-  let lostSome = 0;
-  for (const report of reports) {
-    const reading = readRetries(report.recovery_stats?.resume_rounds?.per_round);
-    if (!reading) continue;
-    runs += 1;
-    assert.equal(reading.retried, report.summary.retried_count, report.short_id);
-    assert.equal(reading.recovered + reading.stillFailed, reading.retried, report.short_id);
-    if (reading.stillFailed > 0) lostSome += 1;
-  }
-  assert.ok(runs >= 20, `only ${runs} runs with retries were read`);
-  assert.ok(lostSome > 0, 'no published run lost a retried task, so this proves nothing');
-});
 
 test('an earlier round also ran the tasks that went on to a later one', () => {
   // exp003: 37 tasks failed at first. Round 1 got 23 back, round 2 got 5 more.
@@ -75,23 +48,30 @@ test('an earlier round also ran the tasks that went on to a later one', () => {
     { round: '2', attempted: 14, recovered: 5, stillFailed: 9 },
   ]);
   assert.deepEqual(readRetryRounds(undefined), []);
+  let runs = 0;
+  let lostSome = 0;
   for (const report of reports) {
     const perRound = report.recovery_stats?.resume_rounds?.per_round;
     const rounds = readRetryRounds(perRound);
     if (!rounds.length) continue;
+    runs += 1;
+    if (rounds.at(-1).stillFailed > 0) lostSome += 1;
     assert.equal(rounds[0].attempted, report.summary.retried_count, report.short_id);
     rounds.slice(1).forEach((round, i) => assert.equal(rounds[i].stillFailed, round.attempted, report.short_id));
-    assert.equal(rounds.at(-1).stillFailed, readRetries(perRound).stillFailed, report.short_id);
+    const gotBack = Object.values(perRound).reduce((sum, { recovered }) => sum + recovered, 0);
+    assert.equal(rounds.at(-1).stillFailed, report.summary.retried_count - gotBack, report.short_id);
   }
+  assert.ok(runs >= 20, `only ${runs} runs with retries were read`);
+  assert.ok(lostSome > 0, 'no published run lost a retried task, so this proves nothing');
 });
 
 // ── The range beside an average ───────────────────────────────────────────
 
 test('a range needs enough tasks', () => {
   assert.deepEqual(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 2 }), {
-    text: 'Only 2 tasks: too few for a ±', isRange: false,
+    text: 'Only 2 tasks: too few for a ± range', isRange: false,
   });
-  assert.equal(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 1 }).text, 'Only 1 task: too few for a ±');
+  assert.equal(scoreRange({ avg_score_pct: 98.8, ci_pct: 1.26, graded_tasks: 1 }).text, 'Only 1 task: too few for a ± range');
   assert.deepEqual(scoreRange({ avg_score_pct: 84.5, ci_pct: 1.93, graded_tasks: MIN_TASKS_FOR_RANGE }), {
     text: '± 1.93', isRange: true,
   });
@@ -188,6 +168,9 @@ test('what happened to the task wins over a receipt that says otherwise', () => 
   const lost = cost.costCell(notRun, 'problem_solving_cost', { ran: true });
   assert.equal(lost.text, 'Not recorded');
   assert.equal(lost.isAmount, false);
+  // Tasks whose first call was refused have such a record too, so it does not say that work was done.
+  assert.equal(lost.why, 'The task was run, but its record holds no call. This is not $0; the amount is unknown.');
+  assert.match(cost.costCell(notRun, 'grading_cost', { ran: true }).why, /^The answer went to the judge, but its record holds no call\./);
   // Nobody says otherwise: the receipt is taken at its word.
   assert.equal(cost.costCell(notRun, 'problem_solving_cost').text, 'Not run');
   assert.equal(cost.costCell(free, 'grading_cost').text, '$0.0000');
@@ -236,13 +219,16 @@ test('the help texts do not repeat what was wrong', async () => {
     'all experiments run on the same model', // five models
     'bootstrap', // it is 1.96 x standard deviation / square root
     'passed self-QA', // true of two runs only
-    'Error Analysis', // the tab is called Execution Errors
+    'Error Analysis', // the page is called Errors
   ]) assert.ok(!all.includes(wrong), wrong);
 });
 
-test('the badge follows the grades, not a wish for them', async () => {
-  const badge = await readFile(join(ROOT, 'src', 'components', 'ScopeBadge.tsx'), 'utf8');
-  assert.ok(!/Awaiting/i.test(badge));
-  const dashboard = await readFile(join(ROOT, 'src', 'pages', 'Dashboard.tsx'), 'utf8');
-  assert.ok(!/Awaiting|ScopeBadge|demoMode|Best Self-QA|Best Success Rate/.test(dashboard));
+test('whether a run was judged follows its grading, not a wish for one', async () => {
+  // `report_scope` is written when the tasks are solved and never changes: it says "before grading" on judged runs too.
+  const page = await readFile(join(ROOT, 'src', 'components', 'run', 'Run.tsx'), 'utf8');
+  assert.match(page, /\{grade \? <RunScore grade=\{grade\} \/> : <p data-testid="run-not-judged"/);
+  for (const place of [['components', 'run', 'Run.tsx'], ['components', 'run', 'RunHead.tsx'], ['components', 'run', 'RunScore.tsx'], ['pages', 'Dashboard.tsx']]) {
+    const code = await readFile(join(ROOT, 'src', ...place), 'utf8');
+    assert.ok(!/report_scope|Awaiting|ScopeBadge|demoMode|Best Self-QA|Best Success Rate/i.test(code), place.join('/'));
+  }
 });

@@ -27,6 +27,9 @@ on:
       - 'data/notes/charts/**'          # what the charts of the notes read besides the reports
       - 'batch-runner/docs/run_records/audio_listening_test_20261222/**' # note-charts listening test
       - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**' # note-charts reasons of September's errors
+      - 'batch-runner/docs/run_records/sol220_readout_20261128/**' # aggregate-results reasons of exp042
+      - 'batch-runner/docs/run_records/astra220_readout_20261224/**' # aggregate-results reasons of exp059
+      - 'batch-runner/docs/run_records/*/stage_reports/**' # aggregate-runs dates and times of runs without a report
 
   pull_request:
     branches: [main]
@@ -54,6 +57,9 @@ on:
       - 'data/notes/charts/**'
       - 'batch-runner/docs/run_records/audio_listening_test_20261222/**'
       - 'batch-runner/docs/run_records/exp035_run34685779030_partial/**'
+      - 'batch-runner/docs/run_records/sol220_readout_20261128/**'
+      - 'batch-runner/docs/run_records/astra220_readout_20261224/**'
+      - 'batch-runner/docs/run_records/*/stage_reports/**'
       - 'README.md'
       - 'README_KR.md'
       - 'docs/**'
@@ -167,6 +173,30 @@ jobs:
         timeout-minutes: 10
         run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
 
+      - name: Verify what stands around every page in browser
+        timeout-minutes: 8
+        run: npm run test:frame-browser:dist
+
+      - name: Verify the first screen in browser
+        timeout-minutes: 8
+        run: npm run test:results-browser:dist
+
+      - name: Verify the page of a grading in browser
+        timeout-minutes: 8
+        run: npm run test:grade-page-browser:dist
+
+      - name: Verify the list of runs in browser
+        timeout-minutes: 8
+        run: npm run test:runs-page-browser:dist
+
+      - name: Verify the page of the errors in browser
+        timeout-minutes: 8
+        run: npm run test:errors-page-browser:dist
+
+      - name: Verify the page of the gradings in browser
+        timeout-minutes: 8
+        run: npm run test:gradings-page-browser:dist
+
       - name: Verify Field Notes in browser
         timeout-minutes: 8
         run: npm run test:notes-browser:dist
@@ -178,6 +208,10 @@ jobs:
       - name: Verify what the run pages say in browser
         timeout-minutes: 8
         run: npm run test:run-pages-browser:dist
+
+      - name: Verify the page of a run, and what all pages share, in browser
+        timeout-minutes: 8
+        run: npm run test:one-run-browser:dist
 
       - name: Verify per-task cost receipts in browser
         timeout-minutes: 8

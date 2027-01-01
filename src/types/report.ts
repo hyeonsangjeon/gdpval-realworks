@@ -530,7 +530,11 @@ export interface ErrorTask {
   task_id: string
   sector: string
   occupation: string
+  /** The whole message. The reports since September 2026 have none, only the type. */
   error: string
+  error_type?: string
+  /** The word that the run recorded, which the build adds to the index of the reports. */
+  error_category?: string
 }
 
 export interface ReportData {

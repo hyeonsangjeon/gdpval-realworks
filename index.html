@@ -3,14 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>GDPVal RealWorks Dashboard</title>
+    <script>
+      // The reader's own theme, before anything is drawn. src/contexts/ThemeContext.tsx decides the same way.
+      (function () {
+        var kept = null
+        try { kept = localStorage.getItem('theme') } catch (blocked) { /* the system decides */ }
+        document.documentElement.classList.toggle('dark', kept ? kept === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)
+      })()
+    </script>
     <meta
       name="description"
       content="Benchmark LLMs on real expert work with a YAML-driven experiment pipeline and live dashboard for GDPVal tasks."

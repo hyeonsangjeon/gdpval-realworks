@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import YAML from 'yaml'
 
-import { builtCharts, everyChartIsRecounted, gitShow, shownCharts } from '../note-charts-set.mjs'
+import { builtCharts, everyChartIsRecounted, gitShow, groupBy, shownCharts } from '../note-charts-set.mjs'
 import { importSource, readRepoFile } from '../note-text.mjs'
 
 const { draw } = await importSource('scripts/__tests__/fixtures/note-charts-entry.tsx')
@@ -223,7 +223,7 @@ test('seen-how-far-a-mark-could-move: 0.6 points for the average, 36.5 for one t
   const refused = [...behind, ...pageOne]
   assert.deepEqual([numbers.given, numbers.refused, behind.length], [given.length, refused.length, 11])
   assert.deepEqual([given.length, refused.length], [71, 17])
-  const other = (list, change) => [...Map.groupBy(list, (one) => one.task)].map(([task, own]) => { const { pct, total_max: possible } = tasks.get(task); return [task, pct, pct + (100 * sum(own.map(({ item }) => change(item)))) / possible, own.length] })
+  const other = (list, change) => [...groupBy(list, (one) => one.task)].map(([task, own]) => { const { pct, total_max: possible } = tasks.get(task); return [task, pct, pct + (100 * sum(own.map(({ item }) => change(item)))) / possible, own.length] })
   const [falls, rises] = [other(given, (item) => -item.awarded_score), other(refused, (item) => item.max_score)]
   for (const [drawn, made] of [[data.falls, falls], [data.rises, rises]]) {
     assert.equal(drawn.length, made.length)

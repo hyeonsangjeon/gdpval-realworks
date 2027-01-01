@@ -116,7 +116,7 @@ export const article: NoteWords<'when-more-prompt-is-less', ReturnType<typeof ko
     },
     'dashboard-list': {
       label: 'List of experiments on the dashboard',
-      detail: "One table (Leaderboard) has each experiment's successes, success rate and self-check score (QA Score). The experiments in this note are early ones, so they are on the later pages of the table.",
+      detail: "One table (Runs) has each experiment's successes, success rate and self-check score (QA Score). The experiments in this note are early ones, so they are on the later pages of the table.",
     },
     'run-server': {
       label: 'Settings file for the run',

@@ -15,16 +15,16 @@
  * What it holds:
  *   - a failed task always shows a reason panel, even when the run recorded no
  *     category — "not recorded" is a state, and silence is not;
- *   - `content_filtered` is marked as a benchmark result, because the model was
- *     asked a real question and what it produced was refused;
- *   - `rate_limited` is not marked that way, because nothing about the model was
- *     learned from a call that never landed;
+ *   - `content_filtered` says in a sentence what the provider did, and not whose
+ *     fault it was, because the word alone does not tell a reader that an answer
+ *     was there and was refused;
+ *   - `rate_limited` has no such sentence: its limit says what happened;
  *   - a refusal that recorded which of the two limits it hit says so, and one
  *     that did not stays blank rather than borrowing an answer;
  *   - a successful task grows no panel;
- *   - the run-level row counts by the recorded word and keeps uncategorised
- *     failures visible, so the chips plus the unrecorded count reconcile to the
- *     failure total.
+ *   - the chart of the reasons counts by the recorded word and keeps
+ *     uncategorised failures visible, so the words plus the unrecorded count
+ *     reconcile to the failure total.
  *
  * Every payload is synthetic and served by route interception: no request
  * leaves for HuggingFace and no model is called.
@@ -35,20 +35,19 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { openTask, runDrawn, serveRuns } from './serve-run.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const reportsPath = new URL('../../public/generated/reports-index.json', import.meta.url)
 
 /** All three must match src/lib/failureReason.ts. */
 const CONTENT_FILTERED_NOTE =
-  "The provider blocked the model's answer because of its content. This is a benchmark result, not a defect in the run environment."
+  "The provider blocked the model's answer because of its content, so the task counts as not finished."
 const NO_REASON_RECORDED = 'This run did not record a failure reason'
 const REASON_IS_VERBATIM_NOTE = 'Exactly as the run recorded it'
 
 const SHORT_ID = 'exp027'
-const REPORTS_INDEX_GLOB = '**/generated/reports-index.json*'
 const REPORT_GLOB = '**/resolve/main/self_report.json*'
-const GRADES_GLOB = '**/generated/grades-index.json*'
 
 const task = (taskId, { status, category, error, kind } = {}) => ({
   task_id: taskId,
@@ -103,29 +102,14 @@ const payload = () => ({
       category: 'timeout',
       error: 'TimeoutError: turn exceeded 900s',
     }),
+    // A run of a few tasks draws no charts, so there are some more that finished.
+    ...Array.from({ length: 8 }, (_, index) => task(`t-more-${index}`, { status: 'success' })),
   ],
 })
 
 // ── Assertions ──────────────────────────────────────────────────────────────
 
 const panel = (page) => page.locator('[data-testid="failure-reason"]')
-
-async function openTask(page, taskId) {
-  // An open modal's backdrop covers the table, so a second open on the same
-  // page load would time out clicking through it.
-  const close = page.locator('[data-testid="task-modal-close"]')
-  if (await close.count()) {
-    await close.click()
-    await close.waitFor({ state: 'detached' })
-  }
-  await page
-    .locator('tbody tr')
-    .filter({ has: page.locator('td[data-cost-field]') })
-    .filter({ hasText: taskId })
-    .first()
-    .click()
-  await page.locator('[data-testid="task-cost"]').waitFor()
-}
 
 async function assertReason(page, taskId, { category, benchmarkOutcome, kind = null }) {
   await openTask(page, taskId)
@@ -166,12 +150,12 @@ async function assertReason(page, taskId, { category, benchmarkOutcome, kind = n
   assert.equal(
     await benchmarkNote.count(),
     benchmarkOutcome ? 1 : 0,
-    `${taskId}: benchmark-result note should${benchmarkOutcome ? '' : ' not'} be there`,
+    `${taskId}: the note about the content should${benchmarkOutcome ? '' : ' not'} be there`,
   )
   if (benchmarkOutcome) {
     assert.equal((await benchmarkNote.innerText()).trim(), CONTENT_FILTERED_NOTE, `${taskId}: note`)
   } else if (category) {
-    assert.ok(text.includes(REASON_IS_VERBATIM_NOTE), `${taskId}: missing the verbatim note`)
+    assert.equal(await panel(page).locator(`[title="${REASON_IS_VERBATIM_NOTE}"]`).innerText(), `The run wrote down: ${category}.`, `${taskId}: missing the verbatim note`)
   }
 }
 
@@ -182,40 +166,37 @@ async function assertNoPanel(page, taskId) {
 }
 
 async function assertBreakdown(page) {
-  const row = page.locator('[data-testid="failure-breakdown"]')
-  await row.waitFor()
+  const chart = page.locator('[data-testid="failure-breakdown"]')
+  await chart.waitFor()
+  assert.equal(await chart.getAttribute('data-failed'), '5')
 
-  const text = await row.innerText()
-  assert.match(text, /(?<!\d)5 failed · recorded reasons/, `breakdown counts wrong: ${text}`)
-
-  const chips = row.locator('[data-failure-category]')
+  // The largest group first and "no reason" last, a stable order: the chart does
+  // not reshuffle between two runs that failed the same way.
   assert.deepEqual(
-    await chips.evaluateAll((nodes) =>
-      nodes.map((node) => [
-        node.getAttribute('data-failure-category'),
-        Number(node.getAttribute('data-failure-count')),
-      ]),
-    ),
-    // Commonest first, then by name — a stable order, so the row does not
-    // reshuffle between two runs that failed the same way.
+    await chart.locator('[data-why]').evaluateAll((nodes) => nodes.map((node) => [
+      node.dataset.why,
+      node.querySelectorAll('svg > *').length,
+      Number(node.querySelector('button').textContent),
+      ...[...node.querySelectorAll('[data-failure-category]')].map((word) => [word.dataset.failureCategory, Number(word.dataset.failureCount)]),
+    ])),
     [
-      ['rate_limited', 2],
-      ['content_filtered', 1],
-      ['timeout', 1],
+      ['Too many requests', 2, 2, ['rate_limited', 2]],
+      ['Hit a limit of time, length or memory', 1, 1, ['timeout', 1]],
+      ['Stopped by the content filter', 1, 1, ['content_filtered', 1]],
+      ['No reason recorded', 1, 1],
     ],
-    'breakdown chips',
+    'the reasons, a square for each task, the number and the recorded words',
   )
-
-  const unrecorded = row.locator('[data-failure-uncategorised]')
+  const unrecorded = chart.locator('[data-failure-uncategorised]')
   assert.equal(await unrecorded.count(), 1, 'the uncategorised failure must stay visible')
   assert.equal(await unrecorded.getAttribute('data-failure-uncategorised'), '1')
+  assert.ok((await unrecorded.innerText()).includes(NO_REASON_RECORDED))
 
-  // The chips and the unrecorded count must reconcile to the total, or a reader
-  // adding them up concludes tasks went missing.
-  const counted = await chips.evaluateAll((nodes) =>
-    nodes.reduce((sum, node) => sum + Number(node.getAttribute('data-failure-count')), 0),
-  )
-  assert.equal(counted + 1, 5, 'categories plus unrecorded must equal the failure count')
+  // The number leads to its tasks in the list.
+  await chart.getByRole('button', { name: '2 tasks: Too many requests. Show them', exact: true }).click()
+  await page.getByText('2 of 14 tasks shown.').waitFor()
+  assert.deepEqual(await page.locator('[data-task]').evaluateAll((rows) => rows.map((row) => row.dataset.task).sort()), ['t-rate-o', 't-rate-t'])
+  await page.getByLabel('Which tasks').selectOption('all')
 }
 
 // ── Run ─────────────────────────────────────────────────────────────────────
@@ -258,26 +239,13 @@ async function main() {
       body: JSON.stringify(payload()),
     }),
   )
-  await page.route(GRADES_GLOB, (route) => route.fulfill({ json: [] }))
-  await page.route(REPORTS_INDEX_GLOB, (route) => {
-    const index = JSON.parse(JSON.stringify(reportsIndex))
-    const target = index.reports.find((report) => report.short_id === SHORT_ID)
-    delete target.served_locally
-    route.fulfill({ json: index })
-  })
+  const reports = structuredClone(reportsIndex.reports)
+  delete reports.find((report) => report.short_id === SHORT_ID).served_locally
+  await serveRuns(page, () => ({ reports, grades: [] }))
 
   try {
     await page.goto(`${base}/experiments/${SHORT_ID}`)
-    const boundary = page.locator('[data-testid="error-boundary"]')
-    const quiet = (promise) => promise.catch(() => {})
-    await Promise.race([
-      quiet(page.locator('[data-testid="cost-summary"]').waitFor()),
-      quiet(boundary.waitFor()),
-    ])
-    if (await boundary.count()) {
-      throw new Error(`the error boundary replaced the page: ${await boundary.innerText()}`)
-    }
-    await page.locator('[data-testid="cost-summary"]').waitFor()
+    await runDrawn(page)
 
     await assertBreakdown(page)
 

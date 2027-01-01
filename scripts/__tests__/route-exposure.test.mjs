@@ -293,7 +293,7 @@ test('a run that recorded nothing never prints a percentage', async () => {
   assert.equal(reading.state, 'not-recorded');
   assert.equal(reading.value, 'not recorded');
   assert.ok(!reading.value.includes('%'), 'a share was printed for a run with no routes');
-  assert.match(reading.denominator, /not the same as having used none/);
+  assert.match(reading.denominator, /not the same as having used no listening model/);
   assert.deepEqual(reading.rows, [], 'rows were built for a run with nothing to put in them');
 });
 
@@ -315,7 +315,7 @@ test('a run that did use the route reports its share of scored weight', async ()
   const reading = readRouteExposure(got);
   assert.equal(reading.state, 'measured');
   assert.equal(reading.value, '20.00%');
-  assert.match(reading.denominator, /1 scored item\(s\) across 1 task\(s\)/);
+  assert.match(reading.denominator, /1 line on 1 task/);
   assert.equal(reading.caveat, undefined, 'a complete run was qualified anyway');
 
   // Rows are ordered by what they decided, so the biggest share reads first.
@@ -339,7 +339,7 @@ test('the unrouted remainder is stated, and named as failures when it is failure
   assert.equal(got.unrecorded_items, 2);
   assert.equal(got.unrecorded_failing_items, 2);
   const reading = readRouteExposure(got);
-  assert.match(reading.caveat, /2 item\(s\).*recorded no route/);
+  assert.match(reading.caveat, /2 of the 4 lines have no record of how they were read/);
   assert.match(reading.caveat, /None of them counts as passed/);
   assert.match(reading.caveat, /was given no file/);
   assert.match(reading.caveat, /not a random sample/);
@@ -387,7 +387,7 @@ test('an audio child inside a mixed item is disclosed instead of vanishing', asy
 
   const reading = readRouteExposure(got);
   assert.equal(reading.value, 'none directly', 'a part-audio run was reported as flatly none');
-  assert.match(reading.caveat, /part-decided by an audio child/);
+  assert.match(reading.caveat, /decided in part by the listening model/);
 });
 
 test('a mixed item with no audio child adds nothing and says nothing', async () => {

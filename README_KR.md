@@ -95,7 +95,7 @@ npm run dev
 
 <p align="center">
   <a href="https://hyeonsangjeon.github.io/gdpval-realworks/">
-    <img src="docs/images/dashboard-leaderboard.png" alt="실험 순위, KPI 카드, 섹터 히트맵이 표시된 GDPVal RealWorks 대시보드" width="840" />
+    <img src="docs/images/dashboard-results.png" alt="GDPVal RealWorks 대시보드 첫 화면: 같은 220문제를 맡은 모델 네 개의 문제별 채점 점수를 점으로 그린 차트" width="840" />
   </a>
 </p>
 <p align="center"><em>실험 비교, 실패 분석, 외부 채점, Field Notes를 연결한 실행 근거.</em></p>
@@ -226,10 +226,10 @@ threshold 아래에서 재시도합니다. inference-time reflection gate입니�
 
 | 화면 | 확인할 수 있는 것 |
 |---|---|
-| Leaderboard와 trends | 실험별 완료율, latency, 외부 채점 비교 |
-| Sector heatmap | 9개 산업의 성능 차이 |
+| Results (첫 화면) | 220문제 전체를 돌려 채점한 실험의 점수: 채점한 문제마다 점 하나, 섹터별 평균, 점수가 없는 이유, 최신 두 모델의 비교 |
+| Runs | 실험을 한 목록에(시험 실행 3개와 결과를 공개하지 않은 실험은 제외): 무엇이 달랐는지, 끝낸 태스크 수, 채점 점수, 섹터별과 시간순 |
 | Experiment detail | 220개 태스크 상태, 파일, prompt, retry, error |
-| Grading analysis | 근거가 연결된 rubric 결과와 judge metadata |
+| Grading | 답을 어떻게 채점했는지, 점수를 얼마나 믿을 수 있는지, 그리고 모든 채점을 한 목록에 |
 | [RealWorks Field Notes](https://hyeonsangjeon.github.io/gdpval-realworks/notes) | 근거의 한계를 명시한 시간순 엔지니어링 의사결정 |
 
 구현 상세는 [`src/README_KR.md`](src/README_KR.md)에 있습니다.

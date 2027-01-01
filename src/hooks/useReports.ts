@@ -1,66 +1,54 @@
 import { useState, useEffect } from 'react'
-import { ReportData, ReportIndexEntry, ReportsIndex, ExperimentEntry, SectorMatrix } from '../types/report'
+import { ReportData, ReportIndexEntry, ReportsIndex } from '../types/report'
 import { applyReportIndexSnapshot } from '../lib/reportIndexSnapshot'
 
 export const HF_BASE = 'https://huggingface.co/datasets/HyeonSang'
 
+/** Kept until the page is loaded again, so that the way back to a list finds it as tall as it was. */
+let kept: ReportsIndex | null = null
+const NONE: ReportIndexEntry[] = []
+
 /**
- * Fetch all reports (lightweight index — no task_results) from the aggregated index.
+ * Fetch all reports (lightweight index, no task_results) from the aggregated index.
  * Built at deploy time via aggregate-reports.mjs, which falls back to HuggingFace
  * when local report_data.json is absent.
  */
 export function useReports(enabled = true) {
-  const [reports, setReports] = useState<ReportIndexEntry[]>([])
-  const [experiments, setExperiments] = useState<ExperimentEntry[]>([])
-  const [sectorMatrix, setSectorMatrix] = useState<SectorMatrix>({})
-  const [generated, setGenerated] = useState<string>('')
-  const [loading, setLoading] = useState(true)
+  const [index, setIndex] = useState<ReportsIndex | null>(kept)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!enabled) {
-      setReports([])
-      setExperiments([])
-      setSectorMatrix({})
-      setGenerated('')
-      setError(null)
-      setLoading(false)
-      return
-    }
-
+    if (!enabled || kept) return setIndex(kept)
     const controller = new AbortController()
-    setReports([])
-    setExperiments([])
-    setSectorMatrix({})
-    setGenerated('')
-    setLoading(true)
     setError(null)
-    fetch(`${import.meta.env.BASE_URL}generated/reports-index.json?t=${Date.now()}`, { signal: controller.signal })
+    fetch(`${import.meta.env.BASE_URL}generated/reports-index.json`, { signal: controller.signal, cache: 'no-cache' })
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to fetch reports: ${res.status}`)
         return res.json() as Promise<ReportsIndex>
       })
       .then((data) => {
-        setReports(data.reports)
-        setExperiments(data.cross_experiment.experiments)
-        setSectorMatrix(data.cross_experiment.sector_matrix ?? {})
-        setGenerated(data._generated)
-        setLoading(false)
+        kept = data
+        setIndex(data)
       })
       .catch((err) => {
         if (err.name === 'AbortError') return
         setError(err.message)
-        setLoading(false)
       })
 
     return () => controller.abort()
   }, [enabled])
 
-  return { reports, experiments, sectorMatrix, generated, loading, error }
+  const shown = enabled ? index : null
+  return {
+    reports: shown?.reports ?? NONE,
+    generated: shown?._generated ?? '',
+    loading: enabled && !shown && error === null,
+    error: enabled ? error : null,
+  }
 }
 
 /**
- * Fetch a single full report (with task_results) by short_id.
+ * Fetch the full report (with task_results) of one entry of the index.
  *
  * Two routes, and the index entry says which one applies:
  *
@@ -81,52 +69,37 @@ export function useReports(enabled = true) {
  * copy" from "here is index.html" and every published report would die on the
  * JSON parse. The build recorded what it wrote; this follows it.
  */
-export function useReport(shortId: string | undefined) {
-  const { reports: indexReports, loading: indexLoading } = useReports()
-  const [report, setReport] = useState<ReportData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+export function useReport(entry: ReportIndexEntry | null) {
+  const [answer, setAnswer] = useState<{ entry: ReportIndexEntry | null; report: ReportData | null; error: string | null }>({ entry: null, report: null, error: null })
 
   useEffect(() => {
-    if (indexLoading || !shortId) return
-
-    const entry = indexReports.find((r) => r.short_id === shortId)
-    if (!entry) {
-      setError(`Report ${shortId} not found`)
-      setLoading(false)
-      return
-    }
-
-    setLoading(true)
-    setError(null)
-
+    if (!entry) return
+    const shortId = entry.short_id
+    const controller = new AbortController()
     const url = entry.served_locally
       ? `${import.meta.env.BASE_URL}generated/reports/${shortId}.json`
       : `${HF_BASE}/${entry.meta.experiment_id}/resolve/main/self_report.json`
 
-    fetch(url)
+    fetch(url, { signal: controller.signal, ...(entry.served_locally && { cache: 'no-cache' as const }) })
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load report: ${res.status}`)
         return res.json() as Promise<ReportData>
       })
       .then((data) => {
-
-        const reportWithIndexSnapshot = applyReportIndexSnapshot(data, entry, shortId)
-        // Merge error messages from error_tasks into task_results
-        if (reportWithIndexSnapshot.error_tasks?.length && reportWithIndexSnapshot.task_results) {
-          const errorMap = new Map(reportWithIndexSnapshot.error_tasks.map((et) => [et.task_id, et.error]))
-          for (const task of reportWithIndexSnapshot.task_results) {
-            if (errorMap.has(task.task_id)) task.error = errorMap.get(task.task_id)
-          }
-        }
-        setReport(reportWithIndexSnapshot)
-        setLoading(false)
+        const report = applyReportIndexSnapshot(data, entry, shortId)
+        // The index holds the text of every error, the rows of the report do not.
+        const errors = new Map(report.error_tasks?.map((task) => [task.task_id, task.error]))
+        for (const task of report.task_results ?? []) if (errors.has(task.task_id)) task.error = errors.get(task.task_id)
+        setAnswer({ entry, report, error: null })
       })
       .catch((err) => {
-        setError(err.message)
-        setLoading(false)
+        if (err.name === 'AbortError') return
+        setAnswer({ entry, report: null, error: err.message })
       })
-  }, [shortId, indexLoading, indexReports])
 
-  return { report, loading, error }
+    return () => controller.abort()
+  }, [entry])
+
+  // The stored answer may still belong to the run that was open before this one.
+  return answer.entry === entry ? { report: answer.report, error: answer.error } : { report: null, error: null }
 }

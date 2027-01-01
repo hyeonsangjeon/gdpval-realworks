@@ -44,6 +44,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+import { openFolds, openTask, runDrawn, serveRuns } from './serve-run.mjs'
 import { V2_BLOCKS, V2_ID, V2_SHORT_ID, asV2 } from './fixtures/composed_report_v2.mjs'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -55,9 +56,9 @@ const COMPOSED_ID = 'exp042_sol_full220'
 const READOUT_URL =
   'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/sol220_readout_20261128.md'
 
-/** Must match DELIVERABLES_NOT_PUBLISHED_NOTE in src/pages/ExperimentDetail.tsx. */
+/** Must match the words in src/components/run/TaskWindow.tsx. */
 const NOT_PUBLISHED_NOTE =
-  'This run was not uploaded to the hub — the files are in the run artifact and have no download URL'
+  'This run was not published, so its files have no address. These are their names.'
 /** Must match HF_BASE in src/hooks/useReports.ts. */
 const HF_BASE = 'https://huggingface.co/datasets/HyeonSang'
 
@@ -114,30 +115,10 @@ const payload = () => ({
 
 const section = (page) => page.locator('[data-testid="deliverable-files"]')
 
-async function openTask(page, taskId) {
-  // The modal's own backdrop covers the table, so a second open on the same
-  // page load would time out clicking through it rather than reporting
-  // anything about deliverables.
-  const close = page.locator('[data-testid="task-modal-close"]')
-  if (await close.count()) {
-    await close.click()
-    await close.waitFor({ state: 'detached' })
-  }
-  await page
-    .locator('tbody tr')
-    .filter({ has: page.locator('td[data-cost-field]') })
-    .filter({ hasText: taskId })
-    .first()
-    .click()
-  await page.locator('[data-testid="task-cost"]').waitFor()
-}
-
 /** Every file is named, whichever branch rendered it. Nothing may be hidden. */
 async function assertAllFilesNamed(page, label) {
   const text = await section(page).innerText()
-  // Case-insensitive: the header carries `uppercase`, so `innerText` reads it
-  // back as the browser paints it, not as the source spells it.
-  assert.match(text, /📦 Deliverable Files \(3\)/i, label)
+  assert.match(text, /The 3 files that it left/, label)
   for (const filename of FILENAMES) {
     assert.ok(text.includes(filename), `${label}: ${filename} is not on screen`)
   }
@@ -279,10 +260,8 @@ async function composedEntry(browser, base) {
   try {
     // 1. The experiment page: one dataset button per part, the composition panel.
     await page.goto(`${base}/experiments/${COMPOSED_SHORT_ID}`)
-    await page.locator('[data-testid="cost-summary"]').waitFor()
-    await page.locator('[data-testid="composition"]').waitFor()
-    // The judged-only figures arrive with the grade card, a second fetch.
-    await page.locator('[data-testid="composition-figures"]', { hasText: '86.46' }).waitFor()
+    await runDrawn(page)
+    await page.getByRole('button', { name: `Show all ${report.task_results.length} tasks` }).click()
     await assertNoHangul(page, `/experiments/${COMPOSED_SHORT_ID}`)
     const partLinks = await page.locator('[data-testid="hf-part-link"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -306,48 +285,56 @@ async function composedEntry(browser, base) {
       assert.match(await note.innerText(), /a mistake in our own setup[\s\S]+in the model's answers to 4 of these 220 tasks/, where)
       assert.match(await note.locator('a').getAttribute('href'), /\/answer_key_on_runner_20261225\.md$/, where)
       // All of them: a table that stopped at 50 rows once left out f2986c1f and passed a test for "some mark".
-      const marked = await page.locator('td', { has: page.locator('[data-testid="answer-key-mark"]') })
-        .evaluateAll((cells) => cells.map((cell) => cell.textContent.match(/[0-9a-f]{8}/)?.[0]))
+      const marked = await page.locator('td, th', { has: page.locator('[data-testid="answer-key-mark"]') })
+        .evaluateAll((cells) => cells.map((cell) => cell.closest('tr').dataset.task))
       assert.deepEqual(marked.sort(), ['02aa1805', '0353ee0c', '1d4672c8', 'f2986c1f'], `${where}: marked rows`)
     }
     await answerKey(`/experiments/${COMPOSED_SHORT_ID}`)
     assert.doesNotMatch(await page.locator('[data-testid="composition-money"]').innerText(), /USD/)
-    // Its name lists its runs. On one line that pushed the page wider than a tablet or a small laptop; on a phone the
-    // model, the mode and the badge did.
+    // Its records are wide tables: they scroll in their own frame, and the page does not.
     for (const width of [360, 390, 768, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 1000 })
       const [wide, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
       assert.ok(wide <= screen, `at ${width} px the page is ${wide} px wide`)
     }
-    // The date and duration are a range and a sum over four runs, said so.
-    const runTime = await page.locator('[data-testid="header-run-time"]').innerText()
-    assert.ok(runTime.includes('2026-11-10 – 2026-11-27'), `header date is not the parts' range: ${runTime}`)
-    assert.ok(runTime.includes('Σ 4 runs 2100m 36s'), `header duration is not labelled a sum: ${runTime}`)
-    // The superseded attempts' booked amounts are in the readout; the cost
-    // table holds only their receipts.
+    // The date and the time are a range and a sum over four runs, said so.
+    const dates = await page.getByTestId('run-dates').innerText()
+    assert.equal(dates.trim(), 'Four runs read as one, started 10 to 27 Nov 2026.')
+    const time = (await page.getByTestId('run-time').innerText()).replace(/\s+/g, ' ')
+    assert.ok(time.includes('35 h 1 min Added up over four runs.'), `the time is not said to be a sum: ${time}`)
+    assert.match(await page.getByTestId('composition-bases').innerText(), /those of all 4 runs and their 230 tries/)
+    // The first tries that were replaced stay in the runs, with the causes that the runs recorded.
     const superseded = await page.locator('[data-testid="composition-superseded"]').innerText()
-    assert.ok(superseded.includes('stay in the parent runs and the readout'), superseded)
-    assert.ok(superseded.includes('receipts for these 10 rows'), superseded)
+    assert.ok(superseded.includes('10 first tries were replaced') && superseded.includes('Their records stay in the runs.'), superseded)
     // The codes beside them are the readout's own words, so the page says what each one means.
     assert.ok(superseded.includes('unclassified_failure: the run recorded no cause, and its job log names a fault on the Azure side'), superseded)
     const costNote = await page.locator('[data-testid="cost-composed-note"]').innerText()
-    assert.ok(costNote.includes('230'), 'the cost note does not count the 230 attempt rows')
-    // The card's own counts are attempt rows too: 230 of them on a 220-task entry, never 230 tasks.
+    assert.ok(costNote.includes('Both sides count 230 attempts'), costNote)
+    // The costs count attempts too: 230 of them on a 220-task entry, never 230 tasks.
     const costText = await page.locator('[data-testid="cost-summary"]').innerText()
-    assert.ok(costText.includes('230 / 230 attempt rows'), costText)
+    assert.ok(costText.includes('230 of 230 attempts'), costText)
     assert.doesNotMatch(costText, /\b(?:15|17|230) tasks\b/, costText)
     assert.equal(
       await page.locator('[data-testid="composition-grade-link"]').count(),
       parts.length,
     )
 
-    // The Grade column holds the card's own score for each task, and no judged entry says "pending".
-    const gradeOf = (task) => (task.avg_score == null ? 'Not judged'
-      : typeof task.pct_exact === 'number' ? `${task.pct_exact.toFixed(1)}%` : `${(task.avg_score * 100).toFixed(0)}%`)
-    const gradeColumn = await page.locator('[data-task-grade]')
-      .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.textContent.trim()]))
-    assert.deepEqual(gradeColumn.sort(), composite.tasks.map((task) => [task.task_id, gradeOf(task)]).sort())
-    assert.equal(gradeColumn.filter(([, text]) => text === 'Not judged').length, 7)
+    // The list holds the card's own score for each task, all 220 of them, and a reason where there is none.
+    const scoreOf = (task) => (task.avg_score == null ? null : task.pct_exact ?? task.avg_score * 100)
+    const column = await page.locator('[data-task-grade]')
+      .evaluateAll((nodes) => nodes.map((node) => [node.dataset.taskGrade, node.innerText.trim().split('\n')]))
+    assert.deepEqual(new Set(column.map(([id]) => id)), new Set(composite.tasks.map((task) => task.task_id)))
+    const shownFor = new Map(column)
+    let unjudged = 0
+    for (const task of composite.tasks) {
+      const said = shownFor.get(task.task_id)
+      const score = scoreOf(task)
+      if (score === null) {
+        unjudged += 1
+        assert.ok(said.length > 1 && said[0].length > 10 && said.at(-1) === 'no score', `${task.task_id}: ${said}`)
+      } else assert.ok(Math.abs(Number(said.at(-1)) - score) <= 1, `${task.task_id}: ${said} is not ${score}`)
+    }
+    assert.equal(unjudged, 7)
 
     // 2. One task with files from each part: every link into that part's dataset.
     let modalChecked = false
@@ -368,7 +355,8 @@ async function composedEntry(browser, base) {
       )
       assert.equal(await page.locator('[data-testid="deliverables-not-published"]').count(), 0)
       const external = await page.locator('[data-testid="external-grade"]').innerText()
-      assert.ok(external.includes(gradeOf(composite.tasks.find((task) => task.task_id === row.task_id))), external)
+      const score = scoreOf(composite.tasks.find((task) => task.task_id === row.task_id))
+      assert.ok(external.includes(score === null ? 'It got no score.' : `${score.toFixed(1)} of 100`), external)
       const partLine = await page.locator('[data-testid="task-part"]').innerText()
       assert.ok(partLine.includes(part.experiment_id), `${row.task_id}: the modal does not name its part`)
       assert.ok(partLine.includes(part.revision.slice(0, 8)), `${row.task_id}: the modal does not name the revision`)
@@ -382,7 +370,10 @@ async function composedEntry(browser, base) {
 
     // 3. The grade card's page names its parts.
     await page.goto(`${base}/grades/${COMPOSED_ID}`)
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
     await page.locator('[data-testid="grade-composition"]').waitFor()
+    await page.getByRole('button', { name: `Show all ${composite.tasks.length} tasks` }).click()
     await assertNoHangul(page, `/grades/${COMPOSED_ID}`)
     const gradeParts = await page.locator('[data-testid="grade-part-link"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
@@ -393,81 +384,74 @@ async function composedEntry(browser, base) {
     await answerKey(`/grades/${COMPOSED_ID}`)
     // The table holds a row for every task of the run, not the first 50.
     assert.equal(await page.locator('[data-task-part]').count(), composite.tasks.length)
-    // Each unscored task's cause, from its own row: five content-filtered
-    // solves left no file, one the selector declined, one a grading error.
-    // None of the seven is inside the judged-only 86.46.
-    const causes = await page.locator('[data-testid="grade-error-causes"]').innerText()
-    for (const piece of ['5 left no deliverable', '1 was declined by the selector', '1 hit a grading error', '220-task fixed average']) {
-      assert.ok(causes.includes(piece), `the Summary does not say "${piece}": ${causes}`)
+    // Each task without a judged score, by its cause: five content-filtered
+    // solves left no file, one the grader could not choose a file for, one a
+    // grading error. None of the seven is inside the judged-only 86.46. The
+    // eighth, whose file type was wrong, counts as 0 in it.
+    const score = await page.locator('[data-testid="grade-score"]').innerText()
+    for (const piece of ['86.5', '83.7', 'published average of 213 of 220 tasks', 'The other 7 have no score and are left out']) {
+      assert.ok(score.includes(piece), `the score does not say "${piece}": ${score}`)
     }
-    assert.equal(causes.includes('the deliverables exist, but the selector could not choose a primary one without guessing, so they'), false, causes)
-    const counted = await page.locator('[data-testid="zero-reasons-counted"]').innerText()
-    assert.equal(counted.includes('No deliverable'), false, `no-deliverable rows filed as counting toward 86.46: ${counted}`)
-    for (const label of ['Judged zero', 'Format not met']) assert.ok(counted.includes(label), counted)
-    const excluded = await page.locator('[data-testid="zero-reasons-excluded"]').innerText()
-    for (const label of ['No deliverable', 'Not scored', 'Grading error']) assert.ok(excluded.includes(label), excluded)
-    const footnote = await page.locator('[data-testid="zero-reasons-footnote"]').innerText()
-    assert.ok(footnote.includes('1 task counts toward the headline average'), footnote)
-    assert.ok(footnote.includes('A further 7 are left out of the average'), footnote)
+    const causes = await page.locator('[data-why]').evaluateAll((nodes) => nodes.map((node) => [
+      node.dataset.why, node.children[0].firstChild.textContent, Number(node.lastChild.textContent), node.querySelectorAll('svg > *').length,
+    ]))
+    assert.equal(causes.filter(([kind]) => kind === 'none').reduce((sum, [, , tasks]) => sum + tasks, 0), 7, JSON.stringify(causes))
+    assert.deepEqual(causes.filter(([kind]) => kind === 'zero'), [['zero', 'Our grader looked for the wrong file type: the files fitted the task', 1, 1]])
+    assert.ok(causes.some(([, why, tasks]) => why === 'Stopped by the content filter' && tasks === 5), JSON.stringify(causes))
+    for (const [, why, tasks, squares] of causes) assert.equal(squares, tasks, `${why}: a square for each task`)
 
     // 3b. C9: a grade page reads its item rows from its own file. The index
-    //     row (as lightCard serves it) has none, so "across ~N items" can only
-    //     come from generated/grades/<id>.json.
+    //     row (as lightCard serves it) has none. The page counts the lines
+    //     that the judge marked in those rows, and the published count in the
+    //     index is another one, so the number can only come from
+    //     generated/grades/<id>.json.
     grades.list = [composite, ...exp036Cards]
-    const itemsOf = (record) => record.tasks_v1.reduce((n, t) => n + (Array.isArray(t.items) ? t.items.length : 0), 0)
     const exp036Full = await readGenerated('grades', `${exp036Cards[0].id}.json`)
     assert.equal('tasks_v1' in exp036Cards[0], false)
-    const expectedItems = itemsOf(exp036Full)
-    assert.ok(expectedItems > 0, 'the exp036 grade file has no item rows')
+    const marked = exp036Full.tasks_v1.filter((task) => !task.error && task.reached_judge !== false)
+      .flatMap((task) => task.items).filter((item) => !item.score_excluded && item.verdict !== 'judge_error').length
+    assert.ok(marked > 0 && marked !== exp036Full.summary_v1.wow.item_counts.rubric_items, `${marked} lines say nothing about the file`)
     await page.goto(`${base}/grades/${exp036Cards[0].id}`)
-    await page.getByText(`across ~${expectedItems.toLocaleString('en-US')} items`).first().waitFor()
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
+    await page.getByText(`The judge marked ${marked.toLocaleString('en-US')} lines.`).first().waitFor()
     await assertNoHangul(page, '/grades/<exp036>')
-    // Only the index says a grade exists: an id it does not list is not found,
-    // even before any grade file is asked for.
+    // An id without a file of its own is not found.
     await page.goto(`${base}/grades/no-such-grade`)
     await page.getByText('Grade result not found').waitFor()
 
-    // 4. The grading tab: parts hidden by default, one ?debug=1 away; exp036 stays.
-    grades.list = [composite, ...partCards, ...exp036Cards]
-    // The tabs by the words on them: the help buttons carry their whole text as a name, and some name a tab.
-    const titles = async (url) => {
+    // 4. The list of all gradings: parts hidden by default, one ?debug=1 away; exp036 stays.
+    //     It reads its own small file, and each row leads to the page of its grading.
+    const listedGradings = async (url) => {
       await page.goto(url)
-      await page.locator('button', { hasText: 'Grading Analysis' }).first().click()
-      await page.locator('h4', { hasText: composite.label }).first().waitFor()
-      return page.locator('h4').evaluateAll((nodes) => nodes.map((node) => node.textContent.trim()))
+      await page.getByRole('link', { name: 'Grading', exact: true }).click()
+      await page.locator(`[data-grading="${COMPOSED_ID}"] a[href$="/grades/${COMPOSED_ID}${url.includes('debug=1') ? '?debug=1' : ''}"]`).waitFor()
+      return page.locator('[data-grading]').evaluateAll((nodes) => nodes.map((node) => node.dataset.grading))
     }
-    const shown = await titles(`${base}/`)
-    await assertNoHangul(page, '/ Grading Analysis tab')
-    assert.ok(shown.includes(composite.label), 'the composed card is not on the grading tab')
-    assert.ok(shown.includes('exp036_sol_fixed5'), 'the exp036 pilot card left the grading tab')
+    const shown = await listedGradings(`${base}/`)
+    await assertNoHangul(page, '/?tab=grading')
+    assert.equal(shown.filter((id) => exp036Cards.some((card) => card.id === id)).length, 1, 'the exp036 pilot left the list, or stands in it twice')
     for (const card of partCards) {
-      assert.equal(shown.includes(card.experiment_id), false, `${card.experiment_id} is shown by default`)
+      assert.equal(shown.includes(card.id), false, `${card.experiment_id} is shown by default`)
     }
-    const cardParts = await page.locator('[data-testid="grade-card-parts"] a')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))
-    assert.deepEqual(
-      cardParts.map((href) => href.replace(/^.*\/grades\//, '/grades/')),
-      composite.composite.parts.map((p) => `/grades/${p.grade_id}`),
-    )
-    const debugShown = await titles(`${base}/?debug=1`)
+    const debugShown = await listedGradings(`${base}/?debug=1`)
     for (const card of partCards) {
-      assert.ok(debugShown.includes(card.experiment_id), `${card.experiment_id} is missing under ?debug=1`)
+      assert.ok(debugShown.includes(card.id), `${card.experiment_id} is missing under ?debug=1`)
+      assert.match(await page.locator(`[data-grading="${card.id}"]`).innerText(), /Part of exp042/)
     }
 
-    // 5. The Trends and Execution Errors tabs: four runs, not one.
-    await page.goto(`${base}/`)
-    await page.locator('button', { hasText: 'Trends' }).first().click()
-    // exp042's own rows: another composed entry may stand beside it.
-    const trendDuration = await page.locator('tr', { hasText: /^\s*exp042/ })
-      .locator('[data-testid="trend-composed-duration"]').innerText()
-    assert.equal(trendDuration.trim(), 'Σ 4 runs 2100m 36s')
-    const trendRetry = await page.locator('[data-testid="trend-cross-run-retry"]', { hasText: /^\s*exp042/ }).innerText()
-    assert.ok(trendRetry.includes('exp041') && trendRetry.includes('10/10'), trendRetry)
-    await assertNoHangul(page, '/ Trends tab')
-    await page.locator('button', { hasText: 'Execution Errors' }).first().click()
-    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"]', { hasText: 'exp041' }).innerText()
-    for (const piece of ['exp041', '10/10', '15 → 5']) assert.ok(errorsRetry.includes(piece), errorsRetry)
-    await assertNoHangul(page, '/ Execution Errors tab')
+    // 5. The Runs and Errors pages: four runs, not one. The old address of the Trends page leads to Runs.
+    await page.goto(`${base}/?tab=trends`)
+    const listed = page.locator('[data-run="exp042"]')
+    assert.equal(await listed.getByTestId('time-of-parts').innerText(), '4 runs added up')
+    assert.ok((await listed.innerText()).replace(/\s+/g, ' ').includes('35 h 1 min'), 'the 2100 minutes and 36 seconds of the four runs')
+    assert.equal((await listed.getByTestId('tried-again').innerText()).trim(), 'exp041 tried 10 of the 15 failed tasks again: 10 finished.')
+    await assertNoHangul(page, '/?tab=runs')
+    await page.getByRole('link', { name: 'Errors', exact: true }).click()
+    const errorsRetry = await page.locator('[data-testid="errors-cross-run-retry"] li', { hasText: 'exp041' }).innerText()
+    assert.equal(errorsRetry, 'exp042: 15 tasks did not finish at first. 10 of them were tried again in another run, exp041, and all 10 finished. The other 5 were not tried again.')
+    assert.ok((await page.locator('[data-again="exp042"]').textContent()).endsWith('10 of 10'))
+    await assertNoHangul(page, '/?tab=errors')
 
     assert.deepEqual(hfRequests, [], 'the composed entry made requests to HuggingFace')
     assert.deepEqual(consoleErrors, [], 'the composed entry logged errors')
@@ -490,6 +474,7 @@ async function readingEntry(browser, base, reportsIndex) {
   await context.addInitScript(() => localStorage.setItem('gdpval-about-seen', 'true'))
   await context.route('https://huggingface.co/**', (route) => route.abort())
   await context.route(REPORTS_INDEX_GLOB, (route) => route.fulfill({ json: index }))
+  await serveRuns(context, () => ({ reports: index.reports, grades: [card] }))
   await context.route(GRADES_GLOB, (route) => route.fulfill({ json: [card] }))
   await context.route(`**/generated/reports/${V2_SHORT_ID}.json*`, (route) => route.fulfill({ json: report }))
   await context.route(`**/generated/grades/${V2_ID}.json*`, (route) => route.fulfill({ json: card }))
@@ -519,12 +504,13 @@ async function readingEntry(browser, base, reportsIndex) {
   try {
     // 1. The experiment page: the notes, the comparison, the amounts per basis.
     await page.goto(`${base}/experiments/${V2_SHORT_ID}`)
+    await runDrawn(page)
     await notesOn(`/experiments/${V2_SHORT_ID}`)
     const rows = await page.locator('[data-comparison-row]')
       .evaluateAll((nodes) => nodes.map((node) => [...node.children].map((cell) => cell.textContent.trim())))
     assert.deepEqual(rows, [
       ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
-      ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
+      ['Judged tasks only', '81.44 (209)', '86.46 (213)', '–'],
       ['All tasks, unjudged ones as 0 (not even-handed, see above)', '75.33', '83.71', '-8.37'],
     ])
     const statistic = await page.locator('[data-testid="composition-statistic"]').innerText()
@@ -533,7 +519,7 @@ async function readingEntry(browser, base, reportsIndex) {
     assert.ok(beside.endsWith(`/experiments/${COMPOSED_SHORT_ID}`), beside)
     const money = await page.locator('[data-testid="composition-money"]').innerText()
     for (const piece of [
-      'solving USD 1,234.50 on made_up_list_prices', 'judging USD 67.80 on made_up_observed_prices', 'it is not a bill',
+      'USD 1,234.50 for solving, at made_up_list_prices', 'USD 67.80 for judging, at made_up_observed_prices', 'It is not a bill.',
     ]) assert.ok(money.includes(piece), money)
     assert.equal(money.includes('1,302.30'), false, `the page adds two bases: ${money}`)
     const receipts = await page.locator('[data-testid="cost-composed-note"]').innerText()
@@ -541,6 +527,8 @@ async function readingEntry(browser, base, reportsIndex) {
 
     // 2. The grade page: the same notes, and where the rest is.
     await page.goto(`${base}/grades/${V2_ID}`)
+    await page.locator('[data-testid="grade-score"]').waitFor()
+    await openFolds(page)
     await notesOn(`/grades/${V2_ID}`)
     const rest = await page.locator('[data-testid="grade-composition-experiment"]').getAttribute('href')
     assert.ok(rest.endsWith(`/experiments/${V2_SHORT_ID}`), rest)
@@ -596,29 +584,19 @@ async function main() {
       body: JSON.stringify(payload()),
     }),
   )
-  await page.route(GRADES_GLOB, (route) => route.fulfill({ json: [] }))
-  await page.route(REPORTS_INDEX_GLOB, (route) => {
-    const index = JSON.parse(JSON.stringify(reportsIndex))
-    const target = index.reports.find((report) => report.short_id === SHORT_ID)
+  await serveRuns(page, () => {
+    const { reports } = structuredClone(reportsIndex)
+    const target = reports.find((report) => report.short_id === SHORT_ID)
     delete target.served_locally
     if (served.plan === undefined) delete target.meta.publication_plan
     else target.meta.publication_plan = served.plan
-    route.fulfill({ json: index })
+    return { reports, grades: [] }
   })
 
   const load = async (plan) => {
     served.plan = plan
     await page.goto(`${base}/experiments/${SHORT_ID}`)
-    const boundary = page.locator('[data-testid="error-boundary"]')
-    const quiet = (promise) => promise.catch(() => {})
-    await Promise.race([
-      quiet(page.locator('[data-testid="cost-summary"]').waitFor()),
-      quiet(boundary.waitFor()),
-    ])
-    if (await boundary.count()) {
-      throw new Error(`the error boundary replaced the page: ${await boundary.innerText()}`)
-    }
-    await page.locator('[data-testid="cost-summary"]').waitFor()
+    await runDrawn(page)
   }
 
   try {

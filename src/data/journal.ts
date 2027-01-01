@@ -368,8 +368,8 @@ const notes = [
       {
         id: 'dashboard-list',
         label: '대시보드의 실험 목록',
-        detail: '실험별 성공 수, 성공률, 자체 점검 점수(QA Score)가 한 표(Leaderboard)에 있습니다. 이 글에 나온 실험은 날짜가 일러서 표의 뒤쪽 장에 있습니다.',
-        href: 'https://hyeonsangjeon.github.io/gdpval-realworks/',
+        detail: '실험별 성공 수, 성공률, 자체 점검 점수(QA Score)가 한 표(Runs)에 있습니다. 이 글에 나온 실험은 날짜가 일러서 표의 뒤쪽 장에 있습니다.',
+        href: 'https://hyeonsangjeon.github.io/gdpval-realworks/?tab=runs',
       },
       {
         id: 'run-server',

@@ -1,21 +1,10 @@
 /**
- * Why the Prompt Architecture panel has nothing in it, said out loud.
+ * Why the part "What the model was told" has nothing to show. A blank would
+ * read as a run that was told nothing, and that is never what happened: either
+ * the file did not load, or it has no entry for the run.
  *
- * Kept apart from the panel that renders it, and deliberately free of imports,
- * so `scripts/__tests__/a-prompt-architecture-that-never-loaded-is-not-an-empty-panel.test.mjs`
- * can execute the decision itself rather than pattern-match the JSX around it.
- *
- * `ExperimentDetail.tsx` gated the whole panel body on `showPromptArch &&
- * promptArch`. With no architecture to show, pressing "View Prompt
- * Architecture" turned the chevron down, changed the label to "Hide", and drew
- * nothing at all — the same blank an experiment with no system message, no user
- * prompt, no Self-QA and no execution config would draw. Three of the twenty-six
- * routable experiments were in that state (exp026c, exp030, exp031), and a
- * failed fetch of `prompt-architecture.json` puts all twenty-six there.
- *
- * `useExperimentPrompt` already separates the reasons — it tracks `loading` and
- * sets `error` from the failed request — so the four states below are read off
- * what the hook measured, not guessed.
+ * Without imports, so that a test can run it:
+ * scripts/__tests__/a-prompt-architecture-that-never-loaded-is-not-an-empty-panel.test.mjs
  */
 
 /**
@@ -28,23 +17,15 @@ export type PromptArchitectureState = 'recorded' | 'loading' | 'unreadable' | 'n
 
 export interface PromptArchitectureReading {
   state: PromptArchitectureState
-  /** Heading for the panel. Empty only when there is an architecture to draw. */
+  /** Empty only in the `recorded` state. */
   title: string
-  /** What is, and is not, being claimed. Empty only in the `recorded` state. */
+  /** Empty only in the `recorded` state. */
   detail: string
 }
 
 /** Where an entry would have come from, named so a reader can go and look. */
 export const PROMPT_ARCHITECTURE_SOURCE = 'scripts/aggregate-experiments.mjs'
 
-/**
- * Decide what the panel says when it cannot show an architecture.
- *
- * An index that never arrived is not an experiment that ran without prompts.
- * Neither is an index that arrived without this experiment in it: that means
- * the settings were not read, which is a fact about the aggregator's file
- * discovery rather than about the run. Both are stated as such.
- */
 export function readPromptArchitecture(input: {
   hasPrompt: boolean
   loading: boolean
@@ -53,31 +34,25 @@ export function readPromptArchitecture(input: {
 }): PromptArchitectureReading {
   if (input.hasPrompt) return { state: 'recorded', title: '', detail: '' }
 
-  const named = input.shortId?.trim() ? input.shortId.trim() : 'this experiment'
+  const named = input.shortId?.trim() ? input.shortId.trim() : 'this run'
 
   if (input.error) {
     return {
       state: 'unreadable',
-      title: 'Prompt architecture could not be read',
+      title: 'The instructions could not be loaded',
       detail:
-        `generated/prompt-architecture.json did not load (${input.error}). ` +
-        `This is not a record that ${named} ran without prompt settings — ` +
-        'the settings were not read.',
+        `The file generated/prompt-architecture.json did not load (${input.error}). ` +
+        `This does not mean that ${named} had no instructions. Please reload the page.`,
     }
   }
   if (input.loading) {
-    return {
-      state: 'loading',
-      title: 'Loading prompt architecture…',
-      detail: 'The index has not come back yet, so nothing is known either way.',
-    }
+    return { state: 'loading', title: 'Loading the instructions', detail: 'The file has not come back yet.' }
   }
   return {
     state: 'not_recorded',
-    title: 'Prompt architecture not recorded',
+    title: 'The instructions are not on record here',
     detail:
-      `The index loaded and carries no entry for ${named}, so ${PROMPT_ARCHITECTURE_SOURCE} ` +
-      'did not read this experiment’s settings. That is not the same as this run ' +
-      'having had none.',
+      `Our program ${PROMPT_ARCHITECTURE_SOURCE} did not read the settings of ${named}. ` +
+      'This does not mean that the run had no instructions.',
   }
 }

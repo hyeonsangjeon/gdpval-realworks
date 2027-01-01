@@ -35,9 +35,8 @@ export const UNVERIFIED_PROVENANCE_LABEL = 'UNVERIFIED PROVENANCE'
 
 /** Shared copy for the badge tooltip and the detail-page banner. */
 export const UNVERIFIED_PROVENANCE_DESCRIPTION =
-  'Scores are complete, but the inference run predates the route provenance ' +
-  'sidecar — which Azure AI deployments produced these deliverables cannot be ' +
-  'verified from the record.'
+  'Where the answers came from (their provenance) cannot be checked: ' +
+  'the run is older than our record of which copy of the model gave each answer.'
 
 /** True when the graded source has no verifiable Azure AI route provenance. */
 export function hasUnverifiedRouteProvenance(status) {

@@ -39,7 +39,7 @@ No published number moves. Every aggregation site filters with a *truthiness*
 test -- ``step3_format_results.py:97``/``:107``, ``step6_report.py:200``/
 ``:439``, ``hf_publication.py:905`` -- which already dropped ``None`` and ``0``
 alike, so no average, max or total can shift. The dashboard already rendered a
-falsy latency as an em dash (``ExperimentDetail.tsx:1136``, ``:1382``), so a
+falsy latency as a dash (``readRun.ts``, ``task.latency_ms || null``), so a
 ``null`` displays exactly where a ``0`` used to.
 
 One direction only: a task that really was timed keeps its exact previous text,
@@ -504,12 +504,16 @@ class TestTheDashboardSaysTheSameThing:
         types = (SRC / "types" / "report.ts").read_text(encoding="utf-8")
         assert "latency_ms: number | null" in types
 
-    def test_the_task_cell_still_renders_absence_as_an_em_dash(self):
-        page = (SRC / "pages" / "ExperimentDetail.tsx").read_text(encoding="utf-8")
-        cell = "task.latency_ms ? `${(task.latency_ms / 1000).toFixed(1)}s` : '—'"
-        assert page.count(cell) == 2
-        assert "task.latency_ms ?? 0" not in page
+    def test_the_task_cell_still_renders_absence_as_a_dash(self):
+        reading = (SRC / "components" / "run" / "readRun.ts").read_text(encoding="utf-8")
+        assert reading.count("latency_ms") == 2  # the type, and the one place that reads it
+        assert "ms: task.latency_ms || null" in reading
+        for name in ("RunTasks.tsx", "TaskWindow.tsx"):
+            page = (SRC / "components" / "run" / name).read_text(encoding="utf-8")
+            assert "row.ms === null ? '–' : inTime(row.ms)" in page
+            assert "latency_ms" not in page
 
     def test_sorting_puts_an_unmeasured_task_where_an_unscored_one_goes(self):
-        page = (SRC / "pages" / "ExperimentDetail.tsx").read_text(encoding="utf-8")
-        assert page.count("latency_ms ?? -1") == 2
+        # Last, whichever way the table is sorted: reading-a-run.test.mjs runs it.
+        reading = (SRC / "components" / "run" / "readRun.ts").read_text(encoding="utf-8")
+        assert "if (one === null || two === null) return" in reading

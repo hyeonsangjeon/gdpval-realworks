@@ -429,7 +429,7 @@ test('the charts are built before every page, their sources start a deployment, 
   for (const name of ['chart-colours.test.mjs', 'note-charts.test.mjs', 'note-charts-sources.test.mjs', 'note-charts/*.test.mjs']) assert.ok(scripts['test:aggregate:prepared'].includes(` scripts/__tests__/${name}`), name)
   assert.equal(scripts['test:note-charts-browser:dist'], 'node scripts/__tests__/note-charts.browser.mjs')
   const deploy = await readRepoFile('.github/workflows/deploy.yml')
-  for (const path of ['data/notes/charts/**', 'batch-runner/docs/run_records/audio_listening_test_20261222/**', 'batch-runner/docs/run_records/exp035_run34685779030_partial/**']) assert.equal(deploy.split(`- '${path}'`).length, 3, `${path} starts no check or no deployment`)
+  for (const path of ['data/notes/charts/**', 'batch-runner/docs/run_records/audio_listening_test_20261222/**', 'batch-runner/docs/run_records/exp035_run34685779030_partial/**', 'batch-runner/docs/run_records/sol220_readout_20261128/**', 'batch-runner/docs/run_records/astra220_readout_20261224/**']) assert.equal(deploy.split(`- '${path}'`).length, 3, `${path} starts no check or no deployment`)
   assert.match(deploy, /name: Build[\s\S]*name: Verify Field Notes in browser[\s\S]*name: Verify note charts in browser\n +timeout-minutes: 12\n +run: npm run test:note-charts-browser:dist[\s\S]*name: Upload Pages artifact/)
   // What the page draws with is a dependency of its own, not something that comes along with the chart library.
   for (const name of ['d3-array', 'd3-scale', 'd3-shape', 'three']) assert.ok(dependencies[name], name)

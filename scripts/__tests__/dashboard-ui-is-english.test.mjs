@@ -125,6 +125,8 @@ test('no source renders Hangul outside the Korean of the notes', async () => {
   for (const rel of [
     'src/App.tsx',
     'src/pages/ExperimentDetail.tsx',
+    'src/components/run/Run.tsx',
+    'src/components/run/readRun.ts',
     'src/pages/GradeDetail.tsx',
     'src/lib/cost.ts',
     'src/lib/composedReport.ts',
@@ -185,10 +187,10 @@ test('the Related Notes card reads English labels, not the Notes catalog', async
   // An unknown slug falls back to itself, never to Korean.
   assert.equal(labels.relatedNoteTitle('no-such-note'), 'no-such-note')
 
-  const page = await readFile(join(ROOT, 'src/pages/ExperimentDetail.tsx'), 'utf8')
-  assert.ok(page.includes('relatedNoteTitle(article.slug)'), 'the card no longer reads relatedNoteTitle')
-  assert.ok(page.includes('relatedNoteLensLabels[article.lens]'), 'the card no longer reads relatedNoteLensLabels')
-  assert.equal(page.includes('{article.title}'), false, 'the card prints the Korean catalog title')
+  const page = await readFile(join(ROOT, 'src/components/run/Run.tsx'), 'utf8')
+  assert.ok(page.includes('relatedNoteTitle(slug)'), 'the page no longer reads relatedNoteTitle')
+  assert.ok(page.includes('relatedNoteLensLabels[lens]'), 'the page no longer reads relatedNoteLensLabels')
+  assert.doesNotMatch(page, /notes\.map\(\(\{[^}]*\btitle\b/, 'the page prints the Korean catalog title')
   assert.doesNotMatch(page, /\blensLabels\[/, 'the card prints the Korean catalog lens label')
 })
 

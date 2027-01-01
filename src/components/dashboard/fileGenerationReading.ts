@@ -103,8 +103,8 @@ export function readFileGenerationRate(
       fraction: null,
       comparable: false,
       caveat:
-        'This run recorded no count of the tasks that required a file, so ' +
-        'there is no denominator to read a rate against.',
+        'This run did not record how many tasks needed a file, so the share ' +
+        'of them that got one is not known.',
     }
   }
 

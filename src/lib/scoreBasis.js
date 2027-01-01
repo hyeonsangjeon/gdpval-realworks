@@ -1,26 +1,34 @@
 /**
- * How a Grading Analysis card's headline score was counted, said on the card.
+ * How the published average of a grading was counted, said beside it.
  *
  * `summary.avg_score_pct` averages the rows that carry no error
  * (`summary.graded_tasks` of them), and what that leaves in or out differs by
  * run. exp003's 57.30 averages all 220 rows, 23 of them tasks the judge never
  * saw (format_unmet, inference_failed, no_deliverable) at 0. exp035's 81.07
  * averages its 142 scored rows and leaves 78 out; on exp003's base it reads
- * 52.32, so the two numbers reverse once the denominators match. The 5-task
- * cards (exp036, exp043-exp046) grade the same five tasks, but each leaves a
- * different one out. A card that says neither invites a ranking its numbers do
- * not support.
+ * 52.32, so the two numbers reverse once the denominators match. A page that
+ * says neither invites a ranking its numbers do not support.
  *
  * Plain JavaScript so the deploy-gating tests can import it; the types are in
  * scoreBasis.d.ts.
  */
 
 /**
- * One line on how the card's score was counted, or `null` when the card has
+ * Whether a task counts as 0 although no judge read an answer to it. In the two
+ * gradings of May the judge did mark the tasks called `unclassified`, line by
+ * line, so their points are its own. The build scripts ask here. readGrade.ts, which
+ * loads nothing, has the same rule, and gradings-data.test.mjs compares the two.
+ *
+ * @param {{ error?: unknown, reached_judge?: boolean, outcome?: string }} task
+ */
+export const isUnreadZero = (task) => !task.error && task.reached_judge === false && task.outcome !== 'unclassified'
+
+/**
+ * One line on how the average was counted, or `null` when the grading has
  * no score or no tasks.
  *
  * @param {{ summary?: { avg_score_pct?: number | null, graded_tasks?: number, total_tasks?: number } | null,
- *           tasks?: ReadonlyArray<{ error?: unknown, reached_judge?: boolean }> | null }} grade
+ *           tasks?: ReadonlyArray<{ error?: unknown, reached_judge?: boolean, outcome?: string }> | null }} grade
  * @returns {string | null}
  */
 export function scoreBasisNote(grade) {
@@ -30,13 +38,16 @@ export function scoreBasisNote(grade) {
   const counted = s.graded_tasks
   if (!Number.isInteger(total) || !Number.isInteger(counted) || total <= 0) return null
   const left = total - counted
+  const every = countsEveryTask(grade)
   const base = left === 0
     ? `Average over all ${total} tasks.`
+    : every
+    ? `Average over all ${total} tasks. The ${left === 1 ? 'one without a score counts' : `${left} without a score count`} as 0.`
     : `Average over ${counted} of the ${total} tasks. The other ${left === 1 ? 'one has' : `${left} have`} no score and ${left === 1 ? 'is' : 'are'} left out.`
   const tasks = Array.isArray(grade.tasks) ? grade.tasks : []
-  const zeroUnjudged = tasks.filter((t) => !t.error && t.reached_judge === false).length
+  const zeroUnjudged = tasks.filter(isUnreadZero).length
   if (zeroUnjudged === 0) return base
-  return `${base} No judge saw ${zeroUnjudged} of the ${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
+  return `${base} No judge saw an answer to ${zeroUnjudged} of the ${every ? 'other ' : ''}${counted}: ${zeroUnjudged === 1 ? 'it counts' : 'they count'} as 0.`
 }
 
 /**
@@ -58,84 +69,14 @@ export function averageOverAll(grade) {
 }
 
 /**
- * Cards that grade exactly the same tasks while not all counting the same ones,
- * keyed by grade id, each with a note saying so. Cards without task rows are
- * left out, as is any group whose members all count the same tasks. Where an
- * answer of one of the cards holds content of the answer key (below), the note
- * says to leave its task out.
+ * Whether the published average counts every task without a score as 0, as four old
+ * grades of exp003 do. It then stands on all tasks, and there is no second average.
  *
- * @param {ReadonlyArray<{ id: string, experiment_id?: string, tasks?: ReadonlyArray<{ task_id: string, error?: unknown }> | null }>} grades
- * @returns {Map<string, string>}
+ * @param {Parameters<typeof averageOverAll>[0]} grade
  */
-export function sharedTaskSetNotes(grades) {
-  const groups = new Map()
-  for (const g of grades) {
-    if (!Array.isArray(g.tasks) || g.tasks.length === 0) continue
-    const all = g.tasks.map((t) => t.task_id).sort().join('\n')
-    const counted = g.tasks.filter((t) => !t.error).map((t) => t.task_id).sort().join('\n')
-    if (!groups.has(all)) groups.set(all, [])
-    groups.get(all).push({ id: g.id, size: g.tasks.length, counted, experiment: g.experiment_id })
-  }
-  const notes = new Map()
-  for (const members of groups.values()) {
-    if (members.length < 2) continue
-    if (new Set(members.map((m) => m.counted)).size < 2) continue
-    const others = members.length - 1
-    // One run can have two cards, an older grade and the one that replaced it.
-    const leaveOut = [...new Set(members.map((m) => m.experiment ?? ''))]
-      .map((experiment) => ({ experiment, tasks: ANSWER_KEY_NOTES.get(experiment)?.tasks ?? [] }))
-      .filter(({ tasks }) => tasks.length > 0)
-      .map(({ experiment, tasks }) => {
-        const one = tasks.length === 1
-        return ` Leave out ${listed(tasks)}: ${experiment.split('_')[0]}'s answer${one ? '' : 's'} to ${one ? 'it holds' : 'them hold'} content of the answer key.`
-      })
-      .join('')
-    for (const m of members) {
-      notes.set(
-        m.id,
-        `Same ${m.size} tasks as ${others} other card${others === 1 ? '' : 's'} here, but they do not all count the same ones: compare task by task, not as a ranking.${leaveOut}`,
-      )
-    }
-  }
-  return notes
-}
-
-/**
- * Cards that grade exactly the tasks of one or more runs folded into a composed
- * card, keyed by grade id, each with a note naming those runs. exp049 and exp051
- * are Sol's runs on the tasks of gpt-6-astra's exp048 and exp050, and exp060 is
- * gpt-6.2-astra's on both sets. With exp048 and exp050 folded into exp059's card,
- * its average over 220 tasks would stand beside theirs over 20, 25 or 45 of them.
- *
- * @param {ReadonlyArray<object>} visible the cards on screen
- * @param {ReadonlyArray<object>} all every grade, the folded ones included
- * @returns {Map<string, string>}
- */
-export function foldedPartnerNotes(visible, all) {
-  const ids = (g) => (g?.tasks ?? []).map((t) => t.task_id)
-  const notes = new Map()
-  for (const owner of visible) {
-    const folded = (owner.composite?.parts ?? [])
-      .map(({ grade_id: id }) => all.find((g) => g.id === id))
-      .filter((part) => ids(part).length > 0 && !visible.some((g) => g.id === part.id))
-    for (const g of visible) {
-      const left = new Set(ids(g))
-      if (left.size === 0 || left.size >= owner.tasks.length) continue
-      const partners = []
-      for (const part of folded) {
-        if (!ids(part).every((task) => left.has(task))) continue
-        ids(part).forEach((task) => left.delete(task))
-        partners.push(part)
-      }
-      if (partners.length === 0 || left.size > 0) continue
-      const runs = partners.map((part) => part.experiment_id.split('_')[0]).join(' and ')
-      notes.set(
-        g.id,
-        `Same ${g.tasks.length} tasks as ${partners[0].inference_model}'s ${runs}, now part of that model's ${owner.tasks.length}-task card. Compare task by task, not the two averages.`,
-      )
-    }
-  }
-  return notes
+export function countsEveryTask(grade) {
+  const all = averageOverAll(grade)
+  return all !== null && Math.abs(all - grade.summary.avg_score_pct) < 0.01
 }
 
 /** `a`, `a and b`, `a, b and c`. */
@@ -158,17 +99,21 @@ const CARD_START =
   `${DATED}by our own mistake the rubrics and quotes from the expert answers lay where the model could read them, and nothing told it not to.`
 const TEXT_START =
   `${DATED}by a mistake in our own setup, the answer key (the rubrics that answers are marked by, and quotes from the expert answers that OpenAI published) lay on the machine that the model worked on. Its commands could read it, and nothing told it not to.`
+const SHORT_START = `${DATED}by a mistake in our own setup, the model could read the answer key while it worked.`
 const MORE = "The grade's page says more."
 
 /**
  * The note on a run with marked answers. It counts tasks, as the averages do: a
  * task can end without an answer. `more` is what else the page has to say.
+ * `short` stands on a page at first: what changes how its number is read. The
+ * whole `text` is one click away.
  */
 function marked(taskCount, tasks, averages, more = '') {
   const one = tasks.length === 1
   const list = listed(tasks)
   return {
     tasks,
+    short: `${SHORT_START} We found content of it in the model's answers to ${tasks.length} of these ${taskCount} tasks: ${list}. Do not compare ${one ? 'that score' : 'those scores'} with any other run's. Without ${one ? 'it' : 'them'} the average is ${averages}.`,
     card: `${CARD_START} The model's answer${one ? '' : 's'} to ${one ? 'task' : 'tasks'} ${list} hold${one ? 's' : ''} content of them. Do not compare ${one ? 'its score' : 'their scores'}. The average above still counts ${one ? 'it' : 'them'}. ${MORE}`,
     text: `${TEXT_START} We found content of it in the model's answers to ${tasks.length} of these ${taskCount} tasks: ${list}. That the model read it there is very likely, but we did not see it. Do not compare ${one ? 'that score' : 'those scores'} with any other run's, of this model or of another. No published score was changed. Without ${one ? 'it' : 'them'} the average is ${averages}.${more}`,
   }
@@ -178,6 +123,7 @@ function marked(taskCount, tasks, averages, more = '') {
 function unmarked(found, text, more = '') {
   return {
     tasks: [],
+    short: `${SHORT_START} We found none of its content in these answers, but ${found} it.`,
     card: `${CARD_START} We found none of their content in these answers, but ${found} it. ${MORE}`,
     text: `${TEXT_START} ${text} That gpt-5.6-sol read it there is very likely, but we did not see it.${more}`,
   }
@@ -199,6 +145,7 @@ function onceMore(dated, tasks, found) {
   const why = `${dated}we picked these six tasks because earlier answers of gpt-5.6-sol to them held content of the answer key (the rubrics, and quotes from the expert answers), which by our own mistake lay where the model could read it. Here it got them once more with our copy of the key closed.`
   return {
     tasks,
+    short: `${dated}the average here says nothing about the model, because of how the six tasks were picked: earlier answers of gpt-5.6-sol to them held content of the answer key. Here it got them once more with our copy of the key closed. Read the scores task by task.`,
     card: `${why} Because of how the tasks were picked, the average above says nothing about the model. Read the scores task by task. ${MORE}`,
     text: `${why} Their average says nothing about the model, because of how the tasks were picked. One solve says little about one task either: on 42 other tasks this model's score moved by up to 14.84 points between two solves, and a larger difference is no measure of the key. ${found} No published score was changed: the new ones stand beside them.`,
     link: { label: 'What was found and how it is read', href: SIX_MARKED_TASKS },
@@ -216,9 +163,10 @@ const OTHER_175_TASKS =
   'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_rest175_search_20261229.md'
 
 function half(dated, taskCount, tasks, found) {
-  const why = `${dated}this run covers ${taskCount} of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these ${taskCount} with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, it lay within their reach.`
+  const why = `${dated}this run covers ${taskCount} of the 220 tasks, and two others cover the rest. gpt-6.2-astra worked on these ${taskCount} with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, the key lay within their reach.`
   return {
     tasks,
+    short: `${dated}this run covers ${taskCount} of the 220 tasks, and by our rules nothing is concluded from its average alone. gpt-6.2-astra worked with our copy of the answer key closed. When gpt-6-astra (exp059) and gpt-5.6-sol (exp042) worked on the same tasks, the key lay within their reach.`,
     card: `${why} By our rules nothing is concluded from the average of one run alone. ${MORE}`,
     text: `${why} The closed key is more likely to have cost gpt-6.2-astra points than to have helped it. By our rules nothing is concluded from the average of one run alone: the 220 are read together, after one retry round for what Azure or our setup lost. ${found}`,
     link: { label: 'What was searched before the grade, and what was found', href: OTHER_175_TASKS },
@@ -254,8 +202,8 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
 
 /**
  * The dated note about the answer key for an experiment: `card` for its card,
- * `text` for its pages, and `tasks`, the marked answers by the first eight
- * characters of their task. `null` where there is nothing to say.
+ * `short` and `text` for its pages, and `tasks`, the marked answers by the first
+ * eight characters of their task. `null` where there is nothing to say.
  *
  * @param {string | null | undefined} experimentId
  */

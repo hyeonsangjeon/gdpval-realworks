@@ -86,7 +86,7 @@ export function heatMap({ rows, columns, kinds = [], values, most, mark, scale, 
                     return (
                       <g key={column} data-count={value}>
                         <rect x={x} y={top(r)} width={cell - GAP} height={tall} rx="2" fill={paintAmount(step)} />
-                        {printed && <text x={x + (cell - GAP) / 2} y={top(r) + tall / 2 + 4} textAnchor="middle" className={`text-[11px] chart-amount-${step}`}>{value}</text>}
+                        {printed && <text x={x + (cell - GAP) / 2} y={top(r) + tall / 2 + 4} textAnchor="middle" className={`text-[12px] chart-amount-${step}`}>{value}</text>}
                       </g>
                     )
                   })}

@@ -3,7 +3,7 @@
 /**
  * aggregate-experiments.mjs
  *
- * batch-runner/experiments/*.yaml + batch-runner/prompts/subprocess_occupation_codegen.yaml
+ * batch-runner/experiments/*.yaml + the template of its way of running in batch-runner/prompts/
  * → public/generated/prompt-architecture.json
  */
 
@@ -87,9 +87,21 @@ export function buildExecutionConfig(execution) {
   };
 }
 
+/**
+ * The template that each way of running puts around a task (DEFAULT_PROMPT in
+ * batch-runner/core/subprocess_runner.py, code_interpreter.py and
+ * sandbox_runner.py). The Codex command-line tool gets no template: it is given
+ * the experiment's own system text and then the task (codex_runner.py).
+ */
+export const TEMPLATES = {
+  subprocess: 'subprocess_occupation_codegen.yaml',
+  code_interpreter: 'code_interpreter_occupation_codegen.yaml',
+  sandbox: 'sandbox_occupation_codegen.yaml',
+};
+
 async function main() {
   console.log('📦 Aggregating experiment prompt architectures...');
-  const codegen = parseYaml(await readFile(join(PROMPTS_DIR, 'subprocess_occupation_codegen.yaml'), 'utf-8'));
+  const templates = new Map(await Promise.all(Object.values(TEMPLATES).map(async (file) => [file, parseYaml(await readFile(join(PROMPTS_DIR, file), 'utf-8'))])));
   const files = (await readdir(EXPERIMENTS_DIR))
     .filter(f => f.startsWith('exp') && f.endsWith('.yaml') && !f.includes('smoke'))
     .sort();
@@ -101,6 +113,9 @@ async function main() {
     if (!shortId) continue;
     const condition = expData.condition_a || {};
     const prompt = condition.prompt || {};
+    const settings = buildExecutionConfig(expData.execution);
+    const source = TEMPLATES[settings.mode] ?? null;
+    const template = templates.get(source);
 
     experiments.push({
       exp_id: expData.experiment?.id || file.replace('.yaml', ''),
@@ -110,23 +125,21 @@ async function main() {
       created_at: expData.experiment?.created_at || '',
       prompt_architecture: {
         system: {
-          source: 'subprocess_occupation_codegen.yaml',
-          content: codegen.system_message || '',
+          // Only a run without a template hands its own system text to the model (prompt_loader.py).
+          source: source ?? file,
+          content: (template ? template.system_message : prompt.system) || '',
           experiment_system: prompt.system || null,
         },
         user_prompt: {
           prefix: prompt.prefix || null,
           body: prompt.body || null,
-          codegen_core: {
-            source: 'subprocess_occupation_codegen.yaml',
-            content: codegen.user_prompt || '',
-          },
+          codegen_core: template ? { source, content: template.user_prompt || '' } : null,
           suffix: prompt.suffix
             ? { source: file, content: prompt.suffix }
             : null,
         },
         qa_prompt: buildQaPrompt(condition.qa),
-        execution_config: buildExecutionConfig(expData.execution),
+        execution_config: settings,
       },
     });
   }

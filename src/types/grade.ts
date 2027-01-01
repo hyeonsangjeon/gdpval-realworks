@@ -18,6 +18,10 @@ export interface ItemGrade {
   awarded_score: number
   verdict: Verdict
   decided_by: DecidedBy
+  /** The answer did what the line asks. On a line with a minus: no points were taken. */
+  model_did_right?: boolean | null
+  /** The judge could not read the line, so it is in no score. */
+  score_excluded?: boolean
   required: boolean | null
   evidence: string
   judge_confidence: number | null
@@ -404,6 +408,8 @@ export interface JudgeProvenance {
   config_hash?: string
   /** Tier-routing block, present only on hybrid runs. */
   routing?: JudgeRouting
+  /** The models that look and listen for the judge, where a run names them. */
+  perception?: { audio?: { model?: string; deployment?: string } | null } | null
 }
 
 export interface RubricProvenance {

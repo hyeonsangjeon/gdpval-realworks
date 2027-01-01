@@ -296,6 +296,19 @@ export function withoutUnmeasuredScores(report) {
   };
 }
 
+/**
+ * The failed tasks with the word that the run recorded for why. The word stands in
+ * `task_results`, which the index does not keep, and a run of the Codex tool leaves
+ * nothing else than "TaskExecutionError" in `error_tasks`.
+ */
+export function withRecordedReasons({ error_tasks: failed, task_results: rows }) {
+  const words = new Map((rows ?? []).map((row) => [row?.task_id, row?.observability?.error_category]));
+  return failed?.map((row) => {
+    const word = words.get(row.task_id);
+    return typeof word === 'string' && word.trim() ? { ...row, error_category: word.trim() } : row;
+  });
+}
+
 export function validateReportSummary(report) {
   const summary = report?.summary;
   if (!isRecord(summary)) {
@@ -609,6 +622,7 @@ async function loadAllReports(deps = {}) {
 
     // Strip task_results — heavy per-task data is lazy-loaded from HuggingFace on the detail page
     const { task_results: _ignored, ...indexEntry } = data;
+    if (data.error_tasks) indexEntry.error_tasks = withRecordedReasons(data);
     indexEntry.task_qa = taskQa;
     indexEntry.short_id = shortId;
     // Beside `cost_summary`, never inside it: one is what the run recorded,
@@ -637,14 +651,14 @@ async function loadAllReports(deps = {}) {
   // experiment short, `✓ Found N reports` printed a checkmark beside a number
   // that had quietly shrunk, and the build exited 0. Only seven of the
   // twenty-three short_ids are pinned by a note benchmark, so sixteen of them
-  // could disappear from the leaderboard, the trend view and the sector matrix
+  // could disappear from the list of runs and the page of the errors
   // without a single reader being told.
   if (failures.length > 0) {
     throw new Error(
       `${failures.length} of ${candidates.length} report(s) could not be loaded:\n`
         + `${failures.join('\n')}\n`
-        + 'Publishing the rest would drop them from the leaderboard, the trend view '
-        + 'and the sector matrix without saying so. If HuggingFace rate-limited this '
+        + 'Publishing the rest would drop them from the list of runs '
+        + 'and the page of the errors without saying so. If HuggingFace rate-limited this '
         + 'build, re-run it; otherwise fix or remove the directory.',
     );
   }
@@ -662,7 +676,7 @@ async function loadAllReports(deps = {}) {
 // What a cross-experiment row says about a composed report, or null for an
 // ordinary one. The leaderboard row carries `meta.date` (the last part's) and
 // `meta.duration` (the sum of the parts' wall times), and `retried_count`
-// counts in-run retries only; read bare, the Trends and Execution Errors tabs
+// counts in-run retries only; read bare, the pages of the runs and of the errors
 // would show one run on one day that retried nothing. This is what they need
 // to label those figures, read from `meta.parts` and `meta.composition`.
 export function composedEntrySummary(meta) {

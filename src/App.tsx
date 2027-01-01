@@ -1,11 +1,15 @@
-import { Component, lazy, ReactNode, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter as Router, Navigate, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
+import Boundary from './components/Boundary'
+import NotFound from './components/NotFound'
+import PageFrame, { ON_ITS_WAY, type TabKey } from './components/PageFrame'
 import Dashboard from './pages/Dashboard'
-import ExperimentDetail from './pages/ExperimentDetail'
-import GradeDetail from './pages/GradeDetail'
+import { useKeptFocus } from './hooks/useKeptFocus'
 import { orReload } from './lib/reloadOnce'
 
+const ExperimentDetail = lazy(() => orReload(import('./pages/ExperimentDetail')))
+const GradeDetail = lazy(() => orReload(import('./pages/GradeDetail')))
 const Journal = lazy(() => orReload(import('./pages/Journal')))
 const JournalArticle = lazy(() => orReload(import('./pages/JournalArticle')))
 
@@ -15,62 +19,64 @@ function LegacyJournalRedirect() {
   return <Navigate to={{ pathname: slug ? `/notes/${slug}` : '/notes', search, hash }} replace />
 }
 
-class ErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean; error: Error | null }
-> {
-  state = { hasError: false, error: null as Error | null }
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error }
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-dash-page flex items-center justify-center" data-testid="error-boundary">
-          <div className="text-center">
-            <p className="font-semibold text-red-500 mb-2">Something went wrong</p>
-            <p className="text-sm text-dash-text-muted mb-4">{this.state.error?.message}</p>
-            <button
-              onClick={() => {
-                this.setState({ hasError: false, error: null })
-                window.location.href = '/gdpval-realworks/'
-              }}
-              className="px-4 py-2 rounded-lg bg-dash-card border border-dash-border text-sm hover:bg-dash-card-hover"
-            >
-              Back to Dashboard
-            </button>
-          </div>
-        </div>
-      )
-    }
-    return this.props.children
-  }
+/** The old address of the list of runs. */
+function RunsRedirect() {
+  const search = new URLSearchParams(useLocation().search)
+  if (!search.has('tab')) search.set('tab', 'runs')
+  return <Navigate to={{ pathname: '/', search: `?${search}` }} replace />
 }
+
+/** A page below a tab, in the frame that is already there while its code is on the way. */
+function Below({ tab, children }: { tab: TabKey; children: ReactNode }) {
+  return <Suspense fallback={<PageFrame under={tab}>{ON_ITS_WAY}</PageFrame>}>{children}</Suspense>
+}
+
+/** The page of the bar that an address belongs to. */
+const pageOf = (path: string) => (path.startsWith('/experiments') ? 'runs' : path.startsWith('/grades') ? 'grading' : path.startsWith('/notes') ? 'notes' : undefined)
+
+function Pages() {
+  const location = useLocation()
+  useKeptFocus()
+  return (
+    <Boundary at={location} frame={(message) => <PageFrame under={pageOf(location.pathname)}>{message}</PageFrame>}>
+      <Suspense fallback={
+        <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
+          <div aria-hidden="true" className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin" />
+          <span className="sr-only">Loading page...</span>
+        </div>
+      }>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/experiments" element={<RunsRedirect />} />
+          <Route path="/experiments/:id" element={<Below tab="runs"><ExperimentDetail /></Below>} />
+          <Route path="/grades/:gradeId" element={<Below tab="grading"><GradeDetail /></Below>} />
+          <Route path="/notes" element={<Journal />} />
+          <Route path="/notes/:slug" element={<JournalArticle />} />
+          <Route path="/journal" element={<LegacyJournalRedirect />} />
+          <Route path="/journal/:slug" element={<LegacyJournalRedirect />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </Boundary>
+  )
+}
+
+/** The last net, for a fault in the frame itself. */
+const bare = (message: ReactNode) => (
+  <div className="min-h-screen bg-dash-page px-5">
+    {message}
+    <a href={import.meta.env.BASE_URL} className="text-dash-accent underline underline-offset-4">Back to the results</a>
+  </div>
+)
 
 function App() {
   return (
     <ThemeProvider>
-      <Router basename="/gdpval-realworks">
-        <ErrorBoundary>
-          <Suspense fallback={
-            <div className="min-h-screen bg-dash-page flex items-center justify-center" role="status">
-              <div aria-hidden="true" className="inline-block w-8 h-8 border-2 border-dash-text-faint border-t-dash-heading rounded-full animate-spin" />
-              <span className="sr-only">Loading page...</span>
-            </div>
-          }>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/experiments" element={<Dashboard />} />
-              <Route path="/experiments/:id" element={<ExperimentDetail />} />
-              <Route path="/grades/:gradeId" element={<GradeDetail />} />
-              <Route path="/notes" element={<Journal />} />
-              <Route path="/notes/:slug" element={<JournalArticle />} />
-              <Route path="/journal" element={<LegacyJournalRedirect />} />
-              <Route path="/journal/:slug" element={<LegacyJournalRedirect />} />
-            </Routes>
-          </Suspense>
-        </ErrorBoundary>
-      </Router>
+      <Boundary frame={bare}>
+        <Router basename="/gdpval-realworks/">
+          <Pages />
+        </Router>
+      </Boundary>
     </ThemeProvider>
   )
 }

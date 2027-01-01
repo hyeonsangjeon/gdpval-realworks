@@ -58,8 +58,8 @@ export function pageColumns({ groups, shown, seen, rest, axis, phoneRows, taskNa
       while (step > 1 && rows.some((row) => needs(row, step) > width - left)) step -= 0.02
       const high = phone ? 2.5 : 3.2
 
-      const texts: TextLine[] = wrap(axis.name, width, TICK).map((text, line) => ({ x: 0, y: 11 + line * 14, text, className: TICK }))
-      let y = texts.length * 14 + 10
+      const texts: TextLine[] = wrap(axis.name, width, TICK).map((text, line) => ({ x: 0, y: 11 + line * 15, text, className: TICK }))
+      let y = texts.length * 15 + 10
       const placed = rows.flatMap((row, r) => {
         const floor = y + (max(row, pagesOf) ?? 0) * high
         // On a wide screen the air that is left goes between the groups.
@@ -73,11 +73,11 @@ export function pageColumns({ groups, shown, seen, rest, axis, phoneRows, taskNa
           // One line under the name, or two where the group is too narrow for it.
           const joined = groups[g].notes.join(' · ')
           const notes = phone || textWidth(joined, TICK) <= Math.max(wide, nameRoom(g)) ? [joined] : groups[g].notes
-          notes.forEach((text, line) => texts.push({ x: from, y: floor + 32 + line * 14, text, className: TICK }))
+          notes.forEach((text, line) => texts.push({ x: from, y: floor + 32 + line * 15, text, className: TICK }))
           texts.push({ x: from + wide, y: floor - pagesOf(g) * high - 5, text: groups[g].tallest, className: TICK, anchor: 'end' })
           return { g, r, from, wide, floor, notes: notes.length }
         })
-        const end = floor + 32 + (Math.max(...own.map((one) => one.notes)) - 1) * 14 + 6
+        const end = floor + 32 + (Math.max(...own.map((one) => one.notes)) - 1) * 15 + 6
         y = end + 24
         return own.map((one) => ({ ...one, end }))
       })

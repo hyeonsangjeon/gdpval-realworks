@@ -27,7 +27,7 @@
  * in this repository yet.
  *
  * Three sibling surfaces already got this right — `GradingAnalysisView` and
- * `GradesSummary` (a component since deleted as unused) were guarded behind
+ * `GradesSummary` (components since deleted) were guarded behind
  * `inconsistent_grades > 0` by an earlier
  * change that `CHANGELOG.md` records as *"(i.e., Phase B multi-judge runs)"*,
  * and `GradeDetail` itself requires `scores.length > 1` in both its task filter
