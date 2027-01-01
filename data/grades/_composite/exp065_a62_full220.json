@@ -1,0 +1,51 @@
+{
+  "schema_version": "composite-grade-v1",
+  "id": "exp065_a62_full220",
+  "experiment_id": "exp065_a62_full220",
+  "label": "GPT-6.2 Astra · 220 tasks (exp060 + exp061 + exp062, retry exp064)",
+  "written_by": "scripts/compose_full220.py",
+  "readout": "batch-runner/docs/run_records/astra62_220_readout_20270102.md",
+  "parts": [
+    {
+      "experiment_id": "exp060_a62_head45",
+      "role": "first_attempt",
+      "grade_id": "exp060_a62_head45__judge_gpt-5_6-sol__exp060_v2_sol_max__cfg_74835e89642db6a1__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3f64fae3af18e638082a04907a8263018f6834eb__src_071963eaba940b21__v2.2",
+      "grade_sha256": "69a603b6d098a27d7847000708a86e1dd7b989b0a1348b1179046e5e2f0cf9eb"
+    },
+    {
+      "experiment_id": "exp061_a62_rest88",
+      "role": "first_attempt",
+      "grade_id": "exp061_a62_rest88__judge_gpt-5_6-sol__exp061_v2_sol_max__cfg_dd15d10f1c01532d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_286d88c789d577c49940ae2aa27147c4de417cbf__src_4e7728ff524599b5__v2.2",
+      "grade_sha256": "63fd87ad1ec291a185757846ff8b9f782058b7692ecbce2fdbd20763f7e37707"
+    },
+    {
+      "experiment_id": "exp062_a62_rest87",
+      "role": "first_attempt",
+      "grade_id": "exp062_a62_rest87__judge_gpt-5_6-sol__exp062_v2_sol_max__cfg_9224357fc7edf008__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c0807f73c5ca2e30d39e0008b0857f3ea251a57__src_091f3a53d61036e1__v2.2",
+      "grade_sha256": "db2e27d8fd3dbb6c63d8c274444f6ed8ad3acfb794cf1738b8923586576612ab"
+    },
+    {
+      "experiment_id": "exp064_a62_retry",
+      "role": "retry",
+      "grade_id": "exp064_a62_retry__judge_gpt-5_6-sol__exp064_v2_sol_max__cfg_9f3f835409e94021__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_19195e677684c539c78292dc81bfa146ee0d4d45__src_c0f924d160610e63__v2.2",
+      "grade_sha256": "69e43f0daf82575540feda7af47400bdabc97d22888ebe2021b30c1844eb392d"
+    }
+  ],
+  "retry_replaces": [
+    {
+      "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba",
+      "replaced_part": "exp060_a62_head45",
+      "replaced_cause": "infrastructure"
+    },
+    {
+      "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+      "replaced_part": "exp061_a62_rest88",
+      "replaced_cause": "unclassified_failure"
+    },
+    {
+      "task_id": "94925f49-36bc-42da-b45b-61078d329300",
+      "replaced_part": "exp062_a62_rest87",
+      "replaced_cause": "infrastructure"
+    }
+  ]
+}

@@ -75,6 +75,9 @@ export const OFFICIAL_GRADE_IDS = new Set([
   // the composed GPT-6 Astra card: exp048 + exp050 + exp052 + exp053, with
   // exp056's retry of 12 tasks. 205 of 220 scored. Official since 2026-12-30.
   'exp059_astra_full220',
+  // the composed GPT-6.2 Astra card: exp060 + exp061 + exp062, with exp064's
+  // retry of 3 tasks. 215 of 220 scored. Official since 2027-01-02.
+  'exp065_a62_full220',
 ])
 
 /**
@@ -150,6 +153,14 @@ export const COMPOSED_PART_GRADE_IDS = new Map([
   ['exp053_astra_rest87__judge_gpt-5_6-sol__exp053_v2_sol_max__cfg_50e3bbc186f4bc22__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_0db02c769faefc0276d100f74b443e8594c08782__src_a2ebd82f22241b95__v2.2', 'exp059_astra_full220'],
   // the 12 Azure-side failures of these four runs, solved and graded again; their rows replace the first ones in exp059
   ['exp056_astra_retry__judge_gpt-5_6-sol__exp056_v2_sol_max__cfg_2b530b55bd8fb0e8__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_b67b8d01b0ffb536e1ad4bb6777eaafa491d3df9__src_c62f3b73cceaeb0f__v2.2', 'exp059_astra_full220'],
+  // GPT-6.2 Astra, first attempt: the 45 tasks of the two panels
+  ['exp060_a62_head45__judge_gpt-5_6-sol__exp060_v2_sol_max__cfg_74835e89642db6a1__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_3f64fae3af18e638082a04907a8263018f6834eb__src_071963eaba940b21__v2.2', 'exp065_a62_full220'],
+  // first attempt: the other 175, first 88
+  ['exp061_a62_rest88__judge_gpt-5_6-sol__exp061_v2_sol_max__cfg_dd15d10f1c01532d__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_286d88c789d577c49940ae2aa27147c4de417cbf__src_4e7728ff524599b5__v2.2', 'exp065_a62_full220'],
+  // first attempt: the other 175, last 87
+  ['exp062_a62_rest87__judge_gpt-5_6-sol__exp062_v2_sol_max__cfg_9224357fc7edf008__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_9c0807f73c5ca2e30d39e0008b0857f3ea251a57__src_091f3a53d61036e1__v2.2', 'exp065_a62_full220'],
+  // the 3 Azure-side failures of these three runs, solved and graded again; their rows replace the first ones in exp065
+  ['exp064_a62_retry__judge_gpt-5_6-sol__exp064_v2_sol_max__cfg_9f3f835409e94021__rubric_11e7900cdcac61bc4daf59e65feb238acda98fbf__inference_19195e677684c539c78292dc81bfa146ee0d4d45__src_c0f924d160610e63__v2.2', 'exp065_a62_full220'],
 ])
 
 /** A grade card that is one part of a composed entry (hidden by default). */

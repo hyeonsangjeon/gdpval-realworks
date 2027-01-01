@@ -13,6 +13,28 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2027-01-02: gpt-6.2-astra's 220 tasks are complete and stand on the dashboard as one entry, `exp065_a62_full220`. It
+  reads four runs as one: exp060 (45 tasks), exp061 (88), exp062 (87) and the retry exp064 (3). **No published score
+  changes.** The record is `batch-runner/docs/run_records/astra62_220_readout_20270102.md`.
+  - The average is 83.44 over the 215 tasks that have a score, and 81.55 over all 220 with a lost task as 0. The model
+    did the first 45 tasks while our answer key lay within its reach, and the other 175 with the key closed: 77.94 on
+    the 45 and 84.86 on the 175. The 45 are the harder tasks, so this says nothing about the key. On 10 of the tasks
+    that it did with the key closed, its commands named the folder where copies of the checklists lay.
+  - The tasks show no gap to gpt-6-astra, which does not prove that there is none: the gap is -0.84 points over the 203
+    tasks with a score for both (95% interval -2.50 to +0.74), a change of the judge can be that large, and on the 175
+    tasks only gpt-6.2-astra worked with the key closed, which is more likely to have cost it points than to have helped
+    it. Against gpt-5.6-sol, without the four tasks whose answers hold content of the key, it is -2.56 over 208 tasks
+    (-4.14 to -1.21), and the same holds of the key.
+  - Results, Runs, Errors and Grading show the fifth model. Beside its average Results says how the answer key lay, and
+    the last card says it in the sentence with the gap (`beside`, `closed` and `gap` in `src/lib/scoreBasis.js`). The
+    cards of the four runs are folded into the entry.
+  - `scripts/compose_full220.py` also writes the two-sided interval that the rules for this model fix, and the page of
+    the entry reads the comparison by it. That page takes no difference between two averages.
+  - The answer to 15ddd28d counts 0 because our grader looked for a Word file, although the task allows a PDF. Results
+    counts it among the faults of our grader.
+  - New tests: `test_astra62_220_record.py` holds every table of the record to the files, and
+    `test_exp065_is_a_composition_not_a_run.py` keeps the number from being used for a run. The guides have new pictures
+    of Results and Runs, and one of Grading.
 - 2027-01-01: the one retry round of gpt-6.2-astra's 220 tasks is solved (`exp064_a62_retry`). All three tasks that were
   lost through Azure or the connection to it have an answer now. The answers were searched for content of the answer key
   before they are judged, and none is marked. On one of the three tasks, 94925f49, the model's commands named the folder

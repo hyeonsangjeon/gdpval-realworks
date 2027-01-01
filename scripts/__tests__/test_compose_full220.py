@@ -278,6 +278,23 @@ def test_a_run_of_gpt_6_2_astra_is_checked_against_its_own_codex_entry(tmp_path)
         builder._served(runs, readout, readout, tmp_path)
 
 
+def test_gpt_6_2_astras_entry_also_has_the_interval_that_its_own_rules_fix():
+    """Amendment 2 to its registration, section 6: two-sided, from the draws of the one-sided bound."""
+    def both(composed_id: str) -> dict:
+        path = REPO_ROOT / "batch-runner/results" / composed_id / "report/report_data.json"
+        return json.loads(path.read_text("utf-8"))["meta"]["composition"]["comparison"]["judged_for_both"]
+
+    found = both("exp065_a62_full220")
+    figures = json.loads((REPO_ROOT / "batch-runner/docs/run_records/astra62_220_readout_20270102/figures/as_it_is.json")
+                         .read_text("utf-8"))["gaps"]["main"]["gaps"]["a"]
+    assert found["interval"] == {"low": -2.5, "high": 0.74, "low_exact": figures["exact"]["low"],
+                                 "high_exact": figures["exact"]["high"],
+                                 "rule": "docs/astra62-preregistration-amendment-2.md"}
+    assert (found["tasks"], found["mean_difference_exact"]) == (figures["tasks"], figures["exact"]["gap"])
+    assert found["interval"]["low"] < found["lower_bound"] < found["mean_difference"] < found["interval"]["high"]
+    assert "interval" not in both("exp059_astra_full220")
+
+
 def test_the_six_tasks_judged_by_ear_are_named(entry):
     payload, _spec = entry
     listening = payload["meta"]["composition"]["listening"]

@@ -255,7 +255,7 @@ test('every report is there with the tasks that its summary counts', () => {
 
 test('the page counts tries as the records do, over all rounds', async (t) => {
   const again = Object.fromEntries(all.map((one) => [one.run, one.again && `${one.again.finished} of ${one.again.tasks}`]));
-  for (const [id, said] of Object.entries({ exp003: '28 of 37', exp004: '52 of 72', exp025: '27 of 66', exp026: '85 of 105', exp035: '37 of 93', exp042: '10 of 10', exp059: '12 of 12' })) assert.equal(again[id], said, id);
+  for (const [id, said] of Object.entries({ exp003: '28 of 37', exp004: '52 of 72', exp025: '27 of 66', exp026: '85 of 105', exp035: '37 of 93', exp042: '10 of 10', exp059: '12 of 12', exp065: '3 of 3' })) assert.equal(again[id], said, id);
   assert.ok(TODAY.every((one) => one.again), 'a full run without a count of its tries');
   for (const one of all) if (!one.again) t.diagnostic(`${one.run} has no count of its tries, so the page shows a dash`);
   // exp034 repeated tries inside a task: exp035's settings name the 14 and the 7 at their top, and the report holds the calls.
@@ -320,6 +320,7 @@ test('the full runs that were judged give the same reasons here as on the first 
   assert.equal(words('exp035'), "too many requests (41), the connection broke (15), the content filter (9), the model's own limit of length (3), invalid content (1), the server was busy (1)");
   assert.equal(words('exp042'), 'the content filter');
   assert.equal(words('exp059'), 'more than our 30 minutes (5), the content filter (2), no usable file (1)');
+  assert.equal(words('exp065'), 'the content filter');
   assert.equal(words('exp003'), 'KeyError (6), SyntaxError (2), TypeError (1)');
   assert.equal(words('exp034'), 'too many requests (5), the content filter (3)');
 });

@@ -184,6 +184,38 @@ test('the comparison gives both ways of counting, and the tasks judged for both 
   assert.equal(view.recordHref, `${BLOB}/${exp042.meta.composition.readout}#7-what-was-not-the-same`);
 });
 
+test('an entry whose own rules fix a two-sided interval is read by it, with what belongs in the same sentence', () => {
+  const view = (gap, low, high, beside) => lib.comparisonView(meta((_m, c) => {
+    Object.assign(c.comparison.judged_for_both, { mean_difference: gap, interval: { low, high, rule: 'docs/made-up.md' } });
+  }), beside);
+  const small = view(-0.84, -2.5, 0.74, 'only one of them worked in the dark');
+  assert.ok(small.statistic.startsWith('On the 204 tasks judged for both, made-up-model minus gpt-5.6-sol is -0.84 points on average, '
+    + 'with a 95% interval of -2.50 to +0.74, and a change of the judge can be that large, and only one of them worked in the dark. '
+    + 'The interval holds 0, so these tasks do not show a gap between the two. That does not prove that there is none. It scores higher on 60'), small.statistic);
+  assert.equal(small.ruleHref, `${BLOB}/docs/made-up.md`);
+  // No difference between two averages, and each row says why.
+  assert.deepEqual(small.rows.map(({ id, difference, why }) => [id, difference, Boolean(why)]), [['judged-for-both', '-0.84', false], ['judged-only', '–', true], ['unjudged-as-zero', '–', true]]);
+  const large = view(-2.56, -4.14, -1.21).statistic;
+  assert.ok(large.includes('95% interval of -4.14 to -1.21. The interval does not hold 0. What we conclude from it stands in the record.'), large);
+  assert.doesNotMatch(large, /change of the judge|lower bound/);
+});
+
+test('the page of exp065 says with its gap what our rules ask for', async () => {
+  const { answerKeyNote } = await import('../../src/lib/scoreBasis.js');
+  const real = JSON.parse(readFileSync(join(ROOT, 'batch-runner', 'results', 'exp065_a62_full220', 'report', 'report_data.json'), 'utf8')).meta;
+  const view = lib.comparisonView(real, answerKeyNote(real.experiment_id).gap);
+  assert.equal(view.statistic, 'On the 203 tasks judged for both, gpt-6.2-astra minus gpt-6-astra is -0.84 points on average, with a 95% interval of '
+    + '-2.50 to +0.74, and a change of the judge can be that large, and on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, '
+    + 'which is more likely to have cost it points than to have helped it. The interval holds 0, so these tasks do not show a gap between the two. '
+    + 'That does not prove that there is none. It scores higher on 75 of them, lower on 114 and the same on 14.');
+  assert.deepEqual(view.rows.map(({ difference }) => difference), ['-0.84', '–', '–']);
+  const record = readFileSync(join(ROOT, ...view.recordHref.slice(BLOB.length + 1).split('#')[0].split('/')), 'utf8');
+  for (const link of [view.recordHref, lib.readingNotes(real).find(({ id }) => id === 'no-score').link.href]) {
+    const anchor = link.split('#')[1];
+    assert.ok([...record.matchAll(/^## (.+)$/gm)].some(([, title]) => title.toLowerCase().replace(/[^a-z0-9 ]/g, '').replaceAll(' ', '-') === anchor), anchor);
+  }
+});
+
 test('the lower bound decides the wording, and a bound of 0 is not above 0', () => {
   const statistic = (bound) => lib.comparisonView(meta((_m, c) => {
     c.comparison.judged_for_both.mean_difference = 3.4;
@@ -276,6 +308,10 @@ test('the aggregator refuses a composed-report-v2 entry the page could not print
       /comparison\.first_attempt\.unjudged_as_zero\.difference must be a number/],
     ['a missing lower bound', (c) => { c.comparison.judged_for_both.lower_bound = null; },
       /judged_for_both\.lower_bound must be a number/],
+    ['an interval with one end', (c) => { c.comparison.judged_for_both.interval = { low: -1, rule: 'docs/x.md' }; },
+      /judged_for_both\.interval\.high must be a number/],
+    ['an interval without its rule', (c) => { c.comparison.judged_for_both.interval = { low: -1, high: 1 }; },
+      /judged_for_both\.interval\.rule/],
     ['a run nobody says was checked or not', (c) => { c.comparison.served_model.not_checked.pop(); },
       /comparison\.served_model must be every part, checked or not checked/],
     ['a drift without its size', (c) => { delete c.comparison.judge_drift.mean; }, /judge_drift\.mean must be a number/],

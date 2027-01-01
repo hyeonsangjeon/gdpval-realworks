@@ -27,7 +27,7 @@ const file = JSON.parse(await text('public/generated/results.json'));
 const results = readResults(file);
 const run = (name) => results.runs.find((one) => one.run === name);
 /** The runs that the records named here are about. The next full run joins the page without a change to this file. */
-const FOUR = ['exp003', 'exp035', 'exp042', 'exp059'];
+const NAMED = ['exp003', 'exp035', 'exp042', 'exp059', 'exp065'];
 const placeOf = (name) => results.runs.findIndex((one) => one.run === name);
 const near = (value, stated, by, what) => assert.ok(Math.abs(value - stated) <= by + 1e-9, `${what}: ${value}, the record says ${stated}`);
 
@@ -38,11 +38,13 @@ test('the page shows every official grade once, in order of the dates', () => {
 });
 
 test('both averages are the ones that the run records state', async () => {
-  const stated = { exp003: ['57.30', '57.30'], exp035: ['81.07', '52.32'], exp042: ['86.46', '83.71'], exp059: ['84.49', '78.73'] };
+  const stated = { exp003: ['57.30', '57.30'], exp035: ['81.07', '52.32'], exp042: ['86.46', '83.71'], exp059: ['84.49', '78.73'], exp065: ['83.44', '81.55'] };
   for (const [name, both] of Object.entries(stated)) assert.deepEqual([run(name).average, run(name).all].map((value) => value.toFixed(2)), both, name);
   assert.match(await text('batch-runner/docs/run_records/exp035_grading_coverage_220.md'), /52\.32/);
   const readout = await text('batch-runner/docs/run_records/astra220_readout_20261224.md');
   for (const figure of ['84.49', '78.73', '83.71', '86.46']) assert.ok(readout.includes(figure), figure);
+  const newer = await text('batch-runner/docs/run_records/astra62_220_readout_20270102.md');
+  for (const figure of ['83.44 (215) | 84.49 (205) | 86.46 (213)', '81.55 | 78.73 | 83.71']) assert.ok(newer.includes(figure), figure);
 });
 
 test('an average is rounded once, from the rows, as on the page of its grading', async () => {
@@ -73,6 +75,18 @@ test('the gap between gpt-5.6-sol and gpt-6-astra is the one in the readout', as
   assert.equal(found.spread.reduce((sum, { tasks }) => sum + tasks, 0), found.without.tasks);
 });
 
+test('the gap between gpt-6-astra and gpt-6.2-astra is the one in the record', async () => {
+  const found = gap(results.tasks, ...['exp059', 'exp065'].map(placeOf), new Set());
+  assert.deepEqual([found.tasks, found.mean, found.higher, found.lower], [203, -0.84, 75, 114]);
+  for (const [value, stated] of [[found.range[0], -2.5], [found.range[1], 0.74]]) near(value, stated, 0.05, 'an end of the range');
+  const record = await text('batch-runner/docs/run_records/astra62_220_readout_20270102.md');
+  assert.ok(record.includes('| **a** | the tasks with a score for both | -0.84 (-2.50 to +0.74), 203 tasks |'));
+  // Our rules want the closed key in the same sentence as the gap, and a word on the judge where it is under 1 point.
+  const card = await text('src/components/results/GapBars.tsx');
+  assert.match(card, /tasks`?\{marked\.length > 0 && [^}]+\}[^}]*\}\{beside && `\$\{Math\.abs\(without\.mean\) < 1 \? ', a gap that a change of the judge can make too' : ''\}, and \$\{beside\}`\}\. The 95% range/);
+  assert.match(card, /answerKeyNote\(runs\[pair\.runs\[1\]\]\.grade\.split\('__'\)\[0\]\)\?\.gap/);
+});
+
 test('the two newest runs stand beside each other', () => {
   assert.deepEqual(results.pair.runs, [results.runs.length - 2, results.runs.length - 1]);
   const both = results.tasks.filter(({ scores }) => results.pair.runs.every((index) => scores[index] !== null));
@@ -101,8 +115,8 @@ test('what the page says below the reasons holds: the ones that count as 0 stand
   assert.deepEqual(results.reasons.slice(-last.length).map(({ id }) => id), last);
   const tasksOf = (one, id) => one.reasons.find((reason) => reason.id === id)?.tasks ?? 0;
   for (const one of results.runs) assert.equal(one.zero, last.reduce((sum, id) => sum + tasksOf(one, id), 0), one.run);
-  // Of the 16 answers that our grader set aside for their type, only six of the oldest model lacked the type that the task asks for.
-  assert.deepEqual(FOUR.map((name) => [tasksOf(run(name), 'type'), tasksOf(run(name), 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0]]);
+  // Of the 18 answers that our grader set aside for their type, only six of the oldest model lacked the type that the task asks for.
+  assert.deepEqual(NAMED.map((name) => [tasksOf(run(name), 'type'), tasksOf(run(name), 'format')]), [[8, 6], [0, 0], [1, 0], [1, 0], [2, 0]]);
 });
 
 test('the reasons, the second tries and the sectors are those of the records', () => {
@@ -114,7 +128,8 @@ test('the reasons, the second tries and the sectors are those of the records', (
   // The readouts of 28 November and 24 December, after the second tries.
   assert.deepEqual(reasons('exp042'), { filter: 5, grader: 2, type: 1 });
   assert.deepEqual(reasons('exp059'), { filter: 2, limit: 5, grader: 7, other: 1, type: 1 });
-  assert.deepEqual(FOUR.map((name) => run(name).again), [37, 93, 10, 12]);
+  assert.deepEqual(reasons('exp065'), { filter: 4, grader: 1, type: 2 });
+  assert.deepEqual(NAMED.map((name) => run(name).again), [37, 93, 10, 12, 3]);
   assert.equal(results.pair.neverSearched.length, 1);
   for (const [job, sector] of [['Registered Nurses', 'Health care'], ['Recreation Workers', 'Government']]) assert.deepEqual([...new Set(results.tasks.filter((task) => task.job === job).map((task) => task.sector))], [sector], job);
 });
@@ -132,7 +147,7 @@ test('a model without a judged run over all tasks is named, and not among those 
 });
 
 test('the page says how far apart two averages of so few tasks can lie by chance', () => {
-  const places = FOUR.map(placeOf);
+  const places = NAMED.slice(0, 4).map(placeOf);
   const found = chanceGaps(results.tasks.map((task) => ({ ...task, scores: places.map((place) => task.scores[place]), states: places.map((place) => task.states[place]) })), places.length);
   const rounded = (ends) => ends.map((end) => Number(end.toFixed(0)));
   assert.deepEqual([rounded(found.sectors), rounded(found.models)], [[8, 15], [3, 11]]);
@@ -188,7 +203,7 @@ test('a score near 0 or 100 is the exact one, and an error is no score', () => {
 });
 
 test('the page says how each run was solved, from its report and its own files', () => {
-  assert.deepEqual(FOUR.map(run).map((one) => [one.run, one.thinking, one.again]), [['exp003', null, 37], ['exp035', null, 93], ['exp042', 'max', 10], ['exp059', 'max', 12]]);
+  assert.deepEqual(NAMED.map(run).map((one) => [one.run, one.thinking, one.again]), [['exp003', null, 37], ['exp035', null, 93], ['exp042', 'max', 10], ['exp059', 'max', 12], ['exp065', 'max', 3]]);
   assert.equal(thinkingIn(['a:\n  reasoning_effort: null\n', 'reasoning_effort: null']), null);
   assert.equal(thinkingIn(['reasoning_effort: "max"', '  reasoning_effort: null\n  reasoning_effort: max']), 'max');
   assert.throws(() => thinkingIn(['reasoning_effort: "max"', 'reasoning_effort: "high"']), /different levels/);

@@ -96,7 +96,7 @@ test('the grade page reads its own file, and waits for no index', async () => {
 test('every OFFICIAL grade is a visible grade of all 220 tasks', async () => {
   const index = await readJson(INDEX);
   const byId = new Map(index.map((g) => [g.id, g]));
-  assert.equal(OFFICIAL_GRADE_IDS.size, 4);
+  assert.equal(OFFICIAL_GRADE_IDS.size, 5);
   for (const id of OFFICIAL_GRADE_IDS) {
     const g = byId.get(id);
     assert.ok(g, `${id} is official but not in the index`);

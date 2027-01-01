@@ -193,6 +193,30 @@ function retryRound(dated, tasks, found) {
   }
 }
 
+/**
+ * The note on exp065, gpt-6.2-astra's 220 tasks: 45 done while the key lay within
+ * reach, and 175 with our copy closed. Section 3 of docs/astra62-preregistration-amendment-2.md
+ * wants the two averages apart in every text with an average of the 220, and section 6
+ * wants `gap` in the same sentence as every gap. `beside` stands on the first page.
+ */
+const A62_220 =
+  'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_220_readout_20270102.md'
+
+function partlyClosed(dated, { first, rest, closed, named }, found) {
+  const apart = `Its average is ${first} of the 45 and ${rest} of the 175. The 45 are the harder tasks, so this says nothing about the key.`
+  const why = `${dated}gpt-6.2-astra did the first 45 tasks while our copy of the answer key (the rubrics, and quotes from the expert answers) lay within its reach, and the other 175 with the key closed. ${apart} The other models had the key within reach on all 220.`
+  return {
+    tasks: [],
+    closed,
+    beside: `gpt-6.2-astra did the first 45 tasks while our copy of the answer key lay within its reach, and the other 175 with the key closed. ${apart} No other model here worked with the key closed. On ${named} tasks the commands of gpt-6.2-astra named the folder where copies of the checklists lay.`,
+    gap: 'on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, which is more likely to have cost it points than to have helped it',
+    short: `${dated}gpt-6.2-astra did the first 45 tasks while our copy of the answer key lay within its reach, and the other 175 with the key closed. ${apart} The other models had the key within reach on all 220. On ${named} tasks its commands named the folder where copies of the rubrics lay.`,
+    card: `${why} ${MORE}`,
+    text: `${why} That the key was closed is more likely to have cost gpt-6.2-astra points than to have helped it. ${found}`,
+    link: { label: 'The record of these 220 tasks', href: A62_220 },
+  }
+}
+
 const ANSWER_KEY_NOTES = new Map(Object.entries({
   exp035_codex_foundry_full220: unmarked("4 of exp042's hold",
     `We found none of its content in gpt-5.4's answers, but 4 of gpt-5.6-sol's in exp042, on the same 220 tasks, hold it: the ones to tasks ${listed(NOVEMBER)}.`),
@@ -220,6 +244,8 @@ const ANSWER_KEY_NOTES = new Map(Object.entries({
     "We searched 83 of the 84 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. The one to task 0818571f was not searched: by a rule of ours neither a person nor Claude Code opens the answers to it. Its score counts all the same. One answer, the list of pills (f2986c1f), would be marked by a looser reading of one rule. The average here counts it too. On 4 of the 87 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. Three tasks have no answer. Azure's content filter stopped two. By our rules that is the model's loss, and they are not solved again. The third was lost when the connection to Azure broke and goes into the one retry round. What it scores there counts among the 220, not in the average here."),
   exp064_a62_retry: retryRound('Note of 2027-01-01: ', [],
     "We searched the 3 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. On 1 of the 3 tasks, the reports on five schools (94925f49), the model's commands named the folder where a copy of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for."),
+  exp065_a62_full220: partlyClosed('Note of 2027-01-02: ', { first: '77.94 over 44', rest: '84.86 over 171', closed: 176, named: 10 },
+    "One of the 45, be830ca0, was lost when the connection to Azure broke. The model solved it again with the key closed, and that answer counts. So 176 of the 220 answers were made with the key closed. On 10 of these 176 tasks the model's commands named the folder where copies of the table with all rubrics lay. It was closed. That shows that commands of this model go there while it works, and not what they looked for. We cannot tell whether they also went there on the other 44, when it was open. We searched the answers for content of the key, all but the one to task 0818571f, which we do not open. None holds enough of it to reach the limits in our rules. That proves little, because the search mostly finds copied words. Two of the answers, to 0353ee0c and f2986c1f, would be marked by a looser reading of one rule. Without them the average is 83.57 over 213 tasks, not 83.44 over 215."),
 }))
 
 /**

@@ -1,0 +1,298 @@
+{
+ "rules": {
+  "R1": "no grader refusal (selection_error) among tasks that left files",
+  "R2": "infrastructure (sol_gate refusals included) plus unclassified losses at most 2 of 25 (8%)",
+  "R3": "projected solve legs for the remainder at most 9 of 11",
+  "R4": "projected grading chunks for the remainder at most 9 of 11"
+ },
+ "summary": {
+  "denominator": 3,
+  "file_habits": {
+   "email_files": 0,
+   "helper_files": 0,
+   "image_files": 0,
+   "same_stem_multi_format_groups": 0,
+   "selection_rules": {
+    "set_diff_single": 2,
+    "set_diff_then_uniform_primaries": 1
+   },
+   "tasks_with_files": 3
+  },
+  "graders": [
+   {
+    "config_name": "exp064_v2_sol_max",
+    "graded_by_this_tree": true,
+    "grader_source_hash": "c0f924d160610e6381055f26fe7b44eb09dbe4c28daedfa738bee4e831a6723e",
+    "judge": {
+     "model": "gpt-5.6-sol",
+     "prompt_version": "v2.2",
+     "reasoning_effort": "max",
+     "rubric_commit": "11e7900cdcac61bc4daf59e65feb238acda98fbf"
+    },
+    "renderer_fingerprint": {
+     "libreoffice_binary": "soffice",
+     "libreoffice_version": "LibreOffice 24.2.7.2 420(Build:2)",
+     "pymupdf_version": "2.1"
+    },
+    "stage": "exp064_a62_retry",
+    "template_blocks_sha256": "8a6c2d18475f8e2da36e6f75d5c2306af9aee6d0e439fd9d099e4ea53a326ba0",
+    "this_tree_source_hash": "c0f924d160610e6381055f26fe7b44eb09dbe4c28daedfa738bee4e831a6723e"
+   }
+  ],
+  "measures": {
+   "controls_records": [
+    "exp064_a62_retry"
+   ],
+   "leg_minutes": 170,
+   "long_context": {
+    "short_tier_through_request_input_tokens": {
+     "exp064_a62_retry": 272000
+    },
+    "sized_long_turns": 0,
+    "sized_short_turns": 3,
+    "uncached_input_share_in_long_turns": 0.0,
+    "unsized_turns": 0
+   },
+   "max_request_input_tokens": {
+    "peak": 76573,
+    "unobserved_input_tokens_bound": 0
+   },
+   "model": "gpt-6.2-astra",
+   "model_reroutes": {
+    "count": 0,
+    "not_dated_form_of_requested": 0,
+    "pairs": [],
+    "unreadable": 0
+   },
+   "outcome_classes": {
+    "attempted": 3,
+    "azure_side": 0,
+    "content_filter": 0,
+    "grader_side": 0,
+    "harness_gate": 0,
+    "judged": 3,
+    "model_other": 0,
+    "model_side": 0,
+    "task_attempt_budget_exhausted": 0,
+    "tasks": 3,
+    "timeout": 0,
+    "unclassified": 0
+   },
+   "sub_agents": {
+    "rows_without_thread_count": 0,
+    "tasks": [],
+    "tasks_with_threads": 0,
+    "threads": 0
+   },
+   "timeouts": {
+    "attempts": 3,
+    "share": 0.0,
+    "timeouts": 0
+   },
+   "tokens_per_task": {
+    "cached_input": {
+     "max": 1182665,
+     "mean": 793856.3,
+     "p50": 748250,
+     "p95": 1182665,
+     "sum": 2381569,
+     "tasks": 3
+    },
+    "output": {
+     "max": 61808,
+     "mean": 56022,
+     "p50": 53808,
+     "p95": 61808,
+     "sum": 168066,
+     "tasks": 3
+    },
+    "reasoning": {
+     "max": 42934,
+     "mean": 37450,
+     "p50": 42045,
+     "p95": 42934,
+     "sum": 112350,
+     "tasks": 3
+    },
+    "reported_cache_write": {
+     "max": 76570,
+     "mean": 57496.7,
+     "p50": 48631,
+     "p95": 76570,
+     "sum": 172490,
+     "tasks": 3
+    },
+    "uncached_input": {
+     "max": 76654,
+     "mean": 57566.7,
+     "p50": 48709,
+     "p95": 76654,
+     "sum": 172700,
+     "tasks": 3
+    }
+   },
+   "tokens_scope": "parent_thread"
+  },
+  "moved_by_usd_gate": [],
+  "one_grader": true,
+  "one_grader_problems": [],
+  "projection": {
+   "attempted_sample": 3,
+   "grading_booking_basis": "tenant_observed_20261126",
+   "grading_chunks": null,
+   "grading_usd": null,
+   "judged_item_sample": 172,
+   "remaining_items": null,
+   "remaining_tasks": null,
+   "solve_booking_basis": "astra62_list_20261222",
+   "solve_legs": null,
+   "solve_usd_mean": null,
+   "solve_usd_p90": null
+  },
+  "rerun_after_usd_gate": [],
+  "rules": {
+   "R1": true,
+   "R2": true,
+   "R3": null,
+   "R4": null
+  },
+  "score_fixed_denominator": 66.0,
+  "score_full_item_denominator": 66.0,
+  "score_judged_only": 66.0,
+  "stages": [
+   {
+    "ceiling_usd": 600.0,
+    "committed_usd": 20.83,
+    "grading_usd": 8.96,
+    "left_under_ceiling_usd": 579.17,
+    "lost_booking_usd": 0.0,
+    "narrative_allowance_usd": 2.0,
+    "prior_lineage_spend_usd": 0.0,
+    "solve_usd": 9.87,
+    "stage": "exp064_a62_retry"
+   }
+  ],
+  "tasks": 3,
+  "time": {
+   "grading_seconds_per_judged_item": 18.4,
+   "solve_minutes_per_task_mean": 14.0
+  },
+  "usd": {
+   "booking_basis": null,
+   "by_basis": {
+    "astra62_list_20261222": {
+     "grading": null,
+     "grading_per_judged_item": null,
+     "grading_stages": [],
+     "grading_unattributed": null,
+     "solve": 9.87,
+     "solve_per_task_max": 3.5,
+     "solve_per_task_mean": 3.29,
+     "solve_stages": [
+      "exp064_a62_retry"
+     ]
+    },
+    "tenant_observed_20261126": {
+     "grading": 8.96,
+     "grading_per_judged_item": 0.0521,
+     "grading_stages": [
+      "exp064_a62_retry"
+     ],
+     "grading_unattributed": 0.0,
+     "solve": null,
+     "solve_per_task_max": null,
+     "solve_per_task_mean": null,
+     "solve_stages": []
+    }
+   },
+   "grading": null,
+   "grading_per_judged_item": null,
+   "grading_unattributed": null,
+   "solve": null,
+   "solve_per_task_max": null,
+   "solve_per_task_mean": null
+  },
+  "zeros_by_cause": {}
+ },
+ "tasks": [
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "North FC LLS - Analyze Tollgate.pptx"
+   ],
+   "grade_error": null,
+   "grading_seconds": 844.39409,
+   "grading_usd": 2.65523937,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 55,
+   "pct": 80.22,
+   "pct_full_denominator": 80.22,
+   "same_stem_formats": 0,
+   "selection_error": null,
+   "selection_rule": "set_diff_single",
+   "solve_seconds": 728.79711,
+   "solve_usd": 3.5044863,
+   "stage": "exp064_a62_retry",
+   "status": "success",
+   "task_id": "be830ca0-b352-4658-a5bd-57139d6780ba"
+  },
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "Crispivore Beef Trial.xlsx"
+   ],
+   "grade_error": null,
+   "grading_seconds": 1318.4388999999999,
+   "grading_usd": 4.03560108,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 61,
+   "pct": 95.84,
+   "pct_full_denominator": 95.84,
+   "same_stem_formats": 0,
+   "selection_error": null,
+   "selection_rule": "set_diff_single",
+   "solve_seconds": 903.62455,
+   "solve_usd": 3.4216455,
+   "stage": "exp064_a62_retry",
+   "status": "success",
+   "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96"
+  },
+  {
+   "cause": "judged",
+   "email_files": 0,
+   "error_category": null,
+   "excluded_items": 0,
+   "files": [
+    "Floral Park-Bellerose School - July 2025.pdf",
+    "Garden City Park School - July 2025.pdf",
+    "Hillside Grade School - July 2025.pdf",
+    "John Lewis Childs School - July 2025.pdf",
+    "Manor Oaks School - July 2025.pdf"
+   ],
+   "grade_error": null,
+   "grading_seconds": 995.88315,
+   "grading_usd": 2.27059833,
+   "helper_files": 0,
+   "image_files": 0,
+   "items": 56,
+   "pct": 21.95,
+   "pct_full_denominator": 21.95,
+   "same_stem_formats": 0,
+   "selection_error": null,
+   "selection_rule": "set_diff_then_uniform_primaries",
+   "solve_seconds": 885.98742,
+   "solve_usd": 2.94624918,
+   "stage": "exp064_a62_retry",
+   "status": "success",
+   "task_id": "94925f49-36bc-42da-b45b-61078d329300"
+  }
+ ]
+}

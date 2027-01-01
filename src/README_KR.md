@@ -30,7 +30,7 @@ flowchart LR
   A --> F5["grades/&lt;grading&gt;.json<br/>gradings.json"] --> P5["채점 하나의 페이지"]
 ```
 
-> 실험 페이지를 열면 그 실험의 태스크를 Hugging Face에서 가져옵니다. exp034, exp042, exp059의 보고서는 사이트가 직접 제공합니다.
+> 실험 페이지를 열면 그 실험의 태스크를 Hugging Face에서 가져옵니다. exp034, exp042, exp059, exp065의 보고서는 사이트가 직접 제공합니다.
 
 ---
 
@@ -46,6 +46,12 @@ flowchart LR
 
 <p align="center">
   <img src="../docs/images/dashboard-leaderboard.png" alt="실험 목록 — 날짜별 차트 두 개와 최신순 전체 실험 목록" width="640" />
+</p>
+
+### 채점
+
+<p align="center">
+  <img src="../docs/images/dashboard-grading.png" alt="채점 — 답안이 점수를 받기까지의 단계" width="640" />
 </p>
 
 ### 실험 한 건의 페이지

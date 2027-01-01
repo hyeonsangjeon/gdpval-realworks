@@ -6,6 +6,7 @@ import type { Drawing } from '../charts/view'
 import ResultCard from './ResultCard'
 import { plural, points, span, unreadInPair, way, type Results } from './readResults'
 import { modelColour } from '../../lib/modelColour'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 
 /** Where the first card leads. */
 export const APART = 'apart'
@@ -16,6 +17,10 @@ const RECORDS: Record<string, { said: string; href: string }> = {
   'exp042 exp059': {
     said: 'Almost all of the gap lies on tasks where gpt-6-astra wrote that it could not reach the web. As far as our records show, neither model could reach it, so web access is very likely not the difference. An earlier test on 42 tasks went the other way. And we had set no threshold beforehand.',
     href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra220_readout_20261224.md',
+  },
+  'exp059 exp065': {
+    said: 'When a task that a model lost counts as 0, the gap points the other way, so by our rules we call neither model higher. One 0 of gpt-6.2-astra is a fault of our own grader: the task allows a PDF, and the grader looked for a Word file.',
+    href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_220_readout_20270102.md',
   },
 }
 
@@ -56,6 +61,8 @@ export default function GapBars({ results }: { results: Results }) {
     }
   }, [pair, across, up])
   const { without, marked } = pair
+  // What our rules want in the same sentence as the gap.
+  const beside = answerKeyNote(runs[pair.runs[1]].grade.split('__')[0])?.gap
   const record = RECORDS[pair.runs.map((index) => runs[index].run).join(' ')]
   const middle = pair.spread.find(({ from }) => from === -5)?.tasks ?? 0
   const unread = unreadInPair(results)
@@ -67,7 +74,7 @@ export default function GapBars({ results }: { results: Results }) {
     <ResultCard
       id={APART}
       title={`How far apart are ${up} and ${across}?`}
-      lead={<><strong className="font-semibold text-dash-heading">This comparison does not say which model is better.</strong> On average {up} is {way(without.mean)} over {without.tasks} tasks{marked.length > 0 && `, without the ${plural(marked.length, 'crossed answer')}`}. The 95% range is {span(without.range)}. On {middle} of the tasks the two lie within 5 points.</>}
+      lead={<><strong className="font-semibold text-dash-heading">This comparison does not say which model is better.</strong> On average {up} is {way(without.mean)} over {without.tasks} tasks{marked.length > 0 && `, without the ${plural(marked.length, 'crossed answer')}`}{beside && `${Math.abs(without.mean) < 1 ? ', a gap that a change of the judge can make too' : ''}, and ${beside}`}. The 95% range is {span(without.range)}. On {middle} of the tasks the two lie within 5 points.</>}
       note={<>
         The range covers only chance in the choice of the tasks.{marked.length > 0 && ` With the crossed answers ${up} is ${way(pair.mean)}.`} {zeros.join(' ')}
         {record && <> {record.said} <a className="text-dash-accent underline underline-offset-4" href={record.href} target="_blank" rel="noopener noreferrer">The record</a>.</>}

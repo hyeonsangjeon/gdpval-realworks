@@ -62,6 +62,10 @@ Error: 1 of 28 report(s) could not be loaded:
 `scripts/compose_full220.py`, record [`astra220_readout_20261224.md`](astra220_readout_20261224.md)). Make no experiment
 YAML, grading config or run with this number. `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` holds it.
 
+**exp065 is used the same way**, by the entry of gpt-6.2-astra's 220 tasks (`exp065_a62_full220`, built by the same
+script, record [`astra62_220_readout_20270102.md`](astra62_220_readout_20270102.md)). Make no experiment YAML, grading
+config or run with this number. `batch-runner/tests/test_exp065_is_a_composition_not_a_run.py` holds it.
+
 **Three small runs that belong to one question share a record:**
 [`audio_runs_readout_20261226.md`](audio_runs_readout_20261226.md) (exp054, exp057 and exp058: did another model's words
 about the sound help on the audio tasks?). They have no entry in `results/`.

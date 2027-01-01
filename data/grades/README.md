@@ -70,10 +70,11 @@ Check D of `scripts/check-grading-analysis.mjs` (`KNOWN_SUBFOLDERS`) warns on a 
 
 ### `_composite/`
 
-- Holds: the parts list of a composed card. Today two files. `exp042_sol_full220.json`: the four
+- Holds: the parts list of a composed card. Today three files. `exp042_sol_full220.json`: the four
   Sol stage grades (exp037, exp039, exp040, exp041) read as one 220-task card.
   `exp059_astra_full220.json`: the five grades of gpt-6-astra's 220 (exp048, exp050, exp052, exp053
-  and the retry exp056), read the same way.
+  and the retry exp056), read the same way. `exp065_a62_full220.json`: the four grades of gpt-6.2-astra's
+  220 (exp060, exp061, exp062 and the retry exp064).
 - Written by: `scripts/compose_full220.py`, from the names of the runs. exp042's file names
   `scripts/compose_sol220_report.py`, which hands it exp042's runs and the bytes they were pinned to.
 - Each part keeps exactly one grade at the top level: the composer and its `--check` refuse a run that
@@ -83,9 +84,10 @@ Check D of `scripts/check-grading-analysis.mjs` (`KNOWN_SUBFOLDERS`) warns on a 
   `COMPOSED_PART_GRADE_IDS` in `src/lib/officialExperimentScope.js` lists the same stems.
 - Pinned by: `scripts/__tests__/a-measurement-made-of-four-runs-is-not-one-run.test.mjs`,
   `scripts/__tests__/test_compose_full220.py`, `scripts/__tests__/test_compose_sol220_report.py`,
-  `scripts/__tests__/test_astra220_record.py`,
-  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py` and
-  `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` (each number is its entry's, and no run may take it).
+  `scripts/__tests__/test_astra220_record.py`, `scripts/__tests__/test_astra62_220_record.py`,
+  `batch-runner/tests/test_exp042_is_a_composition_not_a_run.py`,
+  `batch-runner/tests/test_exp059_is_a_composition_not_a_run.py` and
+  `batch-runner/tests/test_exp065_is_a_composition_not_a_run.py` (each number is its entry's, and no run may take it).
 
 ### `_diagnostic/`
 

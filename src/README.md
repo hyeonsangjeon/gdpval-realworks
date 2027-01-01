@@ -30,7 +30,7 @@ flowchart LR
   A --> F5["grades/&lt;grading&gt;.json<br/>gradings.json"] --> P5["the page of a grading"]
 ```
 
-> The tasks of a run are fetched from Hugging Face when you open its page. The site serves the reports of exp034, exp042 and exp059 itself.
+> The tasks of a run are fetched from Hugging Face when you open its page. The site serves the reports of exp034, exp042, exp059 and exp065 itself.
 
 ---
 
@@ -46,6 +46,12 @@ flowchart LR
 
 <p align="center">
   <img src="../docs/images/dashboard-leaderboard.png" alt="Runs — two charts by date and the list of all runs, newest first" width="640" />
+</p>
+
+### Grading
+
+<p align="center">
+  <img src="../docs/images/dashboard-grading.png" alt="Grading — how an answer gets its score, step by step" width="640" />
 </p>
 
 ### The Page of a Run

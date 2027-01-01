@@ -43,6 +43,7 @@ interface ComparisonLike {
     lower: number
     equal: number
     rule: string
+    interval?: { low: number; high: number; rule: string }
   }
   served_model: { checked: string[]; not_checked: string[] }
   judge_drift: { tasks: number; mean: number; record: string } | null
@@ -350,7 +351,8 @@ export function readingNotes(meta: ComposedMetaLike | null | undefined): Reading
 export interface ComparisonView {
   otherShortId: string
   otherModel: string
-  rows: { id: string; label: string; mine: string; other: string; difference: string }[]
+  /** `why` says why a row has no difference. */
+  rows: { id: string; label: string; mine: string; other: string; difference: string; why?: string }[]
   /** The statistic, and what its lower bound does or does not show. */
   statistic: string
   firstAttempts: string
@@ -364,8 +366,16 @@ export interface ComparisonView {
 const points = (n: number) => n.toFixed(2)
 const signed = (n: number) => `${n > 0 ? '+' : ''}${points(n)}`
 
-/** The comparison as the page prints it, or null for an entry set beside nothing. */
-export function comparisonView(meta: ComposedMetaLike | null | undefined): ComparisonView | null {
+/**
+ * The comparison as the page prints it, or null for an entry set beside nothing.
+ *
+ * `beside` is what our rules want in the same sentence as the gap (`gap` of the
+ * entry's note in src/lib/scoreBasis.js). An entry whose own rules fix a two-sided
+ * interval is read by it: docs/astra62-preregistration-amendment-2.md, section 6,
+ * also takes no difference between two averages, and says of a gap under 1 point
+ * that a change of the judge can be that large.
+ */
+export function comparisonView(meta: ComposedMetaLike | null | undefined, beside?: string): ComparisonView | null {
   const comparison = meta?.composition?.comparison
   if (!isComposedReport(meta) || !comparison) return null
   const { unjudged_as_zero: zero, judged_only: only } = comparison.with_retry
@@ -375,6 +385,11 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
   const drift = comparison.judge_drift
   const uneven = (meta?.composition?.unscored ?? []).some((t) => t.outcome === 'grader_side' && t.other_scored)
   const record = readoutUrl(meta)
+  const between = both.interval
+  const sameSentence = [
+    ...(between && Math.abs(both.mean_difference) < 1 ? ['a change of the judge can be that large'] : []),
+    ...(beside ? [beside] : []),
+  ]
   return {
     otherShortId: shortPartId(comparison.with),
     otherModel: comparison.model,
@@ -384,17 +399,25 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
     }, {
       id: 'judged-only', label: 'Judged tasks only',
       mine: `${points(only.this)} (${only.this_tasks})`, other: `${points(only.other)} (${only.other_tasks})`,
-      difference: '–',
+      difference: '–', why: 'Not given: the two averages are over different tasks.',
     }, {
       id: 'unjudged-as-zero', label: `All tasks, unjudged ones as 0${uneven ? ' (not even-handed, see above)' : ''}`,
-      mine: points(zero.this), other: points(zero.other), difference: signed(zero.difference),
+      mine: points(zero.this), other: points(zero.other),
+      ...(between
+        ? { difference: '–', why: 'Not given: the zeros that come from our own grader do not fall evenly.' }
+        : { difference: signed(zero.difference) }),
     }],
     statistic: `On the ${both.tasks} tasks judged for both, ${mine} minus ${comparison.model} is `
-      + `${signed(both.mean_difference)} points on average, with a one-sided 95% lower bound of `
-      + `${signed(both.lower_bound)}. `
-      + (both.lower_bound > 0
-        ? 'The bound is above 0. '
-        : `The bound is not above 0, so these tasks do not show that ${mine} scores higher. `)
+      + `${signed(both.mean_difference)} points on average, with a `
+      + (between ? `95% interval of ${signed(between.low)} to ${signed(between.high)}` : `one-sided 95% lower bound of ${signed(both.lower_bound)}`)
+      + `${sameSentence.map((said) => `, and ${said}`).join('')}. `
+      + (between
+        ? (between.low <= 0 && between.high >= 0
+          ? 'The interval holds 0, so these tasks do not show a gap between the two. That does not prove that there is none. '
+          : 'The interval does not hold 0. What we conclude from it stands in the record. ')
+        : both.lower_bound > 0
+          ? 'The bound is above 0. '
+          : `The bound is not above 0, so these tasks do not show that ${mine} scores higher. `)
       + `It scores higher on ${both.higher} of them, lower on ${both.lower} and the same on ${both.equal}.`,
     firstAttempts: `First attempts alone: ${points(first.unjudged_as_zero.this)} against `
       + `${points(first.unjudged_as_zero.other)} with unjudged tasks as 0, and ${points(first.judged_only.this)} `
@@ -406,7 +429,7 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined): Compa
           + `later, came out ${points(Math.abs(drift.mean))} points ${drift.mean < 0 ? 'lower' : 'higher'} on average. `
           + 'That can come from the judge, from the grading code or from chance.'
         : ''),
-    ruleHref: `${REPO_BLOB_MAIN}/${both.rule}`,
+    ruleHref: `${REPO_BLOB_MAIN}/${between?.rule ?? both.rule}`,
     recordHref: record && `${record}#7-what-was-not-the-same`,
   }
 }
