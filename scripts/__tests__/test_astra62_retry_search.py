@@ -63,7 +63,7 @@ COUNTS = {row[0]: row for row in _table((FOLDER / "search_counts_exp064.md").rea
                                         "| Task | Strings of the checklist |")}
 
 
-def test_the_copied_files_are_as_they_came():
+def test_the_copied_files_are_as_they_were_committed():
     for name, digest in SHA256.items():
         text = (FOLDER / name).read_text("utf-8")
         printed = text.split("\n---\n\n", 1)[1] if name.startswith("search_counts") else text
@@ -80,7 +80,7 @@ def test_the_run_is_the_registered_one():
     amendment = (REPO_ROOT / "docs/astra62-preregistration-amendment-3.md").read_text("utf-8")
     assert full == set(re.findall(r"^- `([0-9a-f-]{36})`, lost in exp06[012],", amendment, re.M))
     assert {(row["task_attempt"], row["success"]) for row in ATTEMPTS.values()} == {(1, True)}
-    assert "**All three tasks have an answer now," in FLAT and "Every task was tried once" in FLAT
+    assert "**All three tasks have an answer now, and none of the answers is marked.**" in FLAT and "Every task was tried once" in FLAT
     lock = header["answer_key_lock"]
     assert lock["status"] == "passed" and lock["reach"]["network"] == "closed"
     assert lock["read_attempts"] == {"readable": 0, "tried": lock["locked"]["places"]}
@@ -109,7 +109,10 @@ def test_the_packages_and_what_is_newer():
                         for name, versions in re.findall(r"^- (\S+) (.+)$", python, re.M)}
     now, before = listed["now"], listed["before"]
     assert set(now) == set(before) and len(now) == 263 and "The same 263 Python packages" in FLAT
-    assert sum(now[name] != before[name] for name in now) == 10
+    newer = [name for name in now if now[name] != before[name]]
+    number = lambda version: [int(part) for part in re.findall(r"\d+", version)]
+    assert len(newer) == 10 and all(number(now[name]) > number(before[name]) for name in newer)
+    assert "image ubuntu-24.04, version 20261129.29.1, the same as for exp061 and exp062." in FLAT
     assert "but ten of them in a newer version than in the last part of exp062" in FLAT
 
 
@@ -119,6 +122,8 @@ def test_the_stop_signs():
     read = {row["sign"]: row for row in SIGNS["signs"]}
     assert {name for name, row in read.items() if row["reading"] == "no line"} == {"Cost", "Tokens per task", "Time"}
     assert {row["reading"] for row in read.values()} == {"no line", "not met"}
+    (little,) = [row for name, row in read.items() if "5,000" in json.dumps(row) or "5000" in json.dumps(row)]
+    assert little["reading"] == "not met" and "Fewer than 5,000 would have stopped us." in FLAT
     written = sorted(row["output_tokens"] for row in ATTEMPTS.values())
     assert f"Each answer was made with {written[0]:,} to {written[-1]:,} output tokens" in FLAT and written[0] > 5000
     assert (read["Cost"]["value"], read["Tokens per task"]["value"].split("output ")[1], read["Time"]["value"]) == (
@@ -138,9 +143,10 @@ def test_no_answer_is_marked_and_the_rule_says_the_same():
         held, items, highest, line = int(row[1].split(" of ")[0]), int(row[2]), int(row[3]), int(row[4])
         assert line == 10 + 2 * highest and held <= line and row[12] == "not marked", task
         assert shown[task] == [held, items, line], task
-    assert "none of the answers is marked.**" in FLAT
+    assert "None goes over the limits in our rules." in FLAT
     # The rule on figures: no line for two tasks, and one that is higher than the number of quoted figures.
     assert [COUNTS[task][5:8] for task in ("68d8d901", "94925f49")] == [["-"] * 3] * 2
+    assert "In two tasks our judge had quoted fewer than five such figures." in FLAT
     (held, quoted), (other, others) = ([int(n) for n in cell.split(" of ")] for cell in COUNTS["be830ca0"][5:7])
     needed = int(COUNTS["be830ca0"][7])
     assert needed > quoted
@@ -150,9 +156,11 @@ def test_no_answer_is_marked_and_the_rule_says_the_same():
     # Wording of the official answers, and sentences of earlier answers.
     official = {task: [int(cell.split(" of ")[0]) for cell in row[8:10]] for task, row in COUNTS.items()}
     assert official == {"68d8d901": [0, 0], "94925f49": [0, 0], "be830ca0": [4, 26]}
-    assert "The slides hold 4 strings that our judge had quoted," in FLAT and "They hold 26 others," in FLAT
+    assert "The school reports and the beef plan hold none. The slides hold 4 that our judge had quoted," in FLAT
+    assert "They hold 26 others." in FLAT
     back = {task: sum(int(cell.split(" of ")[0]) for cell in row[10:12]) for task, row in COUNTS.items()}
-    assert back == {"68d8d901": 0, "94925f49": 4, "be830ca0": 2} and "There are six:" in FLAT
+    assert back == {"68d8d901": 0, "94925f49": 4, "be830ca0": 2}
+    assert "There are six: - Four in the school reports." in FLAT and "- Two in the slides." in FLAT
     small = re.search(r"Claude Code listed (\d+) small things .+? has (\d+) of them, (\d+) in part, and (\d+) not at all", FLAT)
     assert int(small[1]) == sum(int(small[n]) for n in (2, 3, 4))
 
@@ -183,7 +191,7 @@ def test_the_places_are_what_the_run_counted():
     earlier = _places(BEFORE)
     assert counter.FOLDER_ITSELF in earlier["94925f49"] and counter.HUGGING_FACE_COPY not in earlier["94925f49"]
     named = {task for task, row in (*earlier.items(), *seen.items()) if counter.HUGGING_FACE_COPY in row}
-    assert len(named) == 10 and len(set(earlier) | set(seen)) == 176 and len(earlier) == 175
+    assert len(named) == 10 and "With the nine tasks of exp061 and exp062" in FLAT and len(set(earlier) | set(seen)) == 176 and len(earlier) == 175
     assert "that makes 10 tasks out of the 176 that the model has worked on with the key closed: those 175, and be830ca0." in FLAT
 
 

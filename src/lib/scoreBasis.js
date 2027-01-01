@@ -175,19 +175,20 @@ function half(dated, taskCount, tasks, found) {
 
 /**
  * The note on exp064, the one retry round for the tasks that exp060, exp061 and
- * exp062 lost through Azure. It prints an average of 3 tasks, which says nothing
- * (docs/astra62-preregistration-amendment-3.md). The link leads to its record.
+ * exp062 lost through Azure or the connection to it. It prints an average of 3
+ * tasks, which says nothing about the model. What its scores count for stands in
+ * docs/astra62-preregistration-amendment-3.md. The link leads to its record.
  */
 const THREE_RETRIED_TASKS =
   'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_retry_search_20270101.md'
 
 function retryRound(dated, tasks, found) {
-  const why = `${dated}this run holds only the 3 tasks that Azure had broken off in the three runs over gpt-6.2-astra's 220 tasks (exp060, exp061 and exp062). The model got them once more, with our copy of the answer key (the rubrics, and quotes from the expert answers) closed.`
+  const why = `${dated}this run holds only the 3 tasks that the three runs over gpt-6.2-astra's 220 tasks (exp060, exp061 and exp062) lost because the connection to Azure broke or Azure was overloaded. The model got them once more, with our copy of the answer key (the rubrics, and quotes from the expert answers) closed. An average of 3 tasks says nothing about the model.`
   return {
     tasks,
-    short: `${dated}this run holds only the 3 tasks that Azure had broken off in the three runs over gpt-6.2-astra's 220 tasks. Its average says nothing about the model. What a task scores here counts among the 220.`,
-    card: `${why} By our rules nothing is concluded from the average of one run alone. ${MORE}`,
-    text: `${why} By our rules nothing is concluded from the average of one run alone, and 3 tasks say nothing about the model. What a task scores here counts among the 220, in place of the lost attempt, and not in the average of the run that lost it. There is no second retry round. ${found}`,
+    short: `${dated}this run holds only 3 of gpt-6.2-astra's 220 tasks, the ones that were lost through Azure, once more and with our copy of the answer key closed. An average of 3 tasks says nothing about the model. What a task scores here counts among the 220.`,
+    card: `${why} ${MORE}`,
+    text: `${why} What a task scores here counts among the 220, in place of the lost attempt, and not in the average of the run that lost it. There is no second retry round. ${found}`,
     link: { label: 'What was searched before the grade, and what was found', href: THREE_RETRIED_TASKS },
   }
 }

@@ -44,5 +44,5 @@
   "exp061": { "different": "The first 88 of the 175 tasks that were not in exp060. The model could no longer open the answer key." },
   "exp062": { "different": "The last 87 of the 175 tasks that were not in exp060. The model could no longer open the answer key." },
   "exp063": { "different": "Six tasks given to the model once more, after we had closed off the answer key that it could open before." },
-  "exp064": { "different": "Three tasks that Azure had cut off in exp060, exp061 and exp062, given to the model once more." }
+  "exp064": { "different": "The three tasks that exp060, exp061 and exp062 lost through Azure, given to the model once more, with the answer key closed." }
 }
