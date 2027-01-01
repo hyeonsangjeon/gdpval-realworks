@@ -153,7 +153,8 @@ def test_the_two_runs_are_registered_exactly_and_approved():
         assert {field: getattr(twin, field) for field in same} == {field: getattr(p2_twin, field) for field in same}
         grading.check_run_ordinal(twin, 1)
         # No second judge for P2b: the twin is the experiment's one approval.
-        assert [approval for approval in grading.APPROVALS if approval.experiment_id == name] == [twin]
+        assert [approval for approval in grading.APPROVALS
+                if approval.experiment_id == name and approval not in grading.REPAIR] == [twin]
     # Counted from the front, so a run registered later does not move them.
     assert grading.APPROVALS[16:18] == (grading.EXP050_ASTRA_EXT25, grading.EXP051_SOL_CTL25)
 

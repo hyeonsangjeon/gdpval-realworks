@@ -29,17 +29,19 @@ Design rules (per task spec 201):
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple, Union
 
 from core.media_types import (
     GRADER_AUDIO_EXTENSIONS,
@@ -1097,15 +1099,203 @@ def _sheets_in_scope(scope: Dict[str, Any], sheetnames: List[str]) -> List[str]:
     return [target]
 
 
+#: A worksheet cell with its attributes and content, a formula in it, and a
+#: saved result. The prefix is optional: some writers use one.
+_XLSX_CELL = re.compile(rb"<(?:\w+:)?c\b([^>]*?)(?<!/)>(.*?)</(?:\w+:)?c>", re.S)
+_XLSX_FORMULA = re.compile(rb"<(?:\w+:)?f[\s>/]")
+_XLSX_RESULT = re.compile(rb"<(?:\w+:)?v(?:\s[^>]*)?>[^<]")
+
+
+def _xlsx_has_unsaved_results(p: Path) -> bool:
+    """Whether a formula in this workbook was saved without its result.
+
+    Excel stores the last result beside every formula. A library that writes
+    workbooks often stores the formula alone and leaves the sum to whoever
+    opens the file. ``t="str"`` marks a result that is an empty text: that one
+    was calculated.
+    """
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(p) as archive:
+            for name in archive.namelist():
+                if not name.startswith("xl/worksheets/") or not name.endswith(".xml"):
+                    continue
+                for cell in _XLSX_CELL.finditer(archive.read(name)):
+                    if (
+                        _XLSX_FORMULA.search(cell.group(2))
+                        and b't="str"' not in cell.group(1)
+                        and not _XLSX_RESULT.search(cell.group(2))
+                    ):
+                        return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+class _XlsxResults(NamedTuple):
+    """What LibreOffice made of the formulas a workbook was saved without."""
+
+    #: The values, by sheet and (row, column).
+    values: Dict[str, Dict[Tuple[int, int], Any]]
+    #: How many formulas of a sheet ended in an error instead.
+    errors: Dict[str, int]
+
+
+#: What Excel writes into a cell whose formula failed. Any other text that
+#: begins with ``#`` is a text, such as an item number.
+_XLSX_ERRORS = frozenset({
+    "#DIV/0!", "#N/A", "#NAME?", "#NULL!", "#NUM!", "#REF!", "#VALUE!",
+})
+
+#: One more try for a conversion that failed: LibreOffice now and then does not
+#: start on the first. The outcome is kept either way, so that every line of a
+#: checklist is judged on the same reading of the file.
+_XLSX_CALCULATION_TRIES = 2
+
+
+def _find_xlsx_results(source: Path) -> Optional[_XlsxResults]:
+    """Results for the formulas a workbook was saved without, by sheet.
+
+    Calculated with the LibreOffice that draws the pages for the judge, so that
+    the text and the picture of a workbook show the same numbers. Only cells
+    without a saved result are returned. A result that is an error is counted
+    and left out: whoever opens the file in Excel may see a number there, and a
+    blank claims less than an error. ``None`` if LibreOffice could not open the
+    file.
+    """
+    import openpyxl  # type: ignore
+
+    missing: Dict[str, List[Tuple[int, int]]] = {}
+    formulas = openpyxl.load_workbook(source, read_only=True)
+    saved = openpyxl.load_workbook(source, read_only=True, data_only=True)
+    try:
+        for name in formulas.sheetnames:
+            if not hasattr(formulas[name], "iter_rows"):
+                continue
+            pairs = zip(
+                formulas[name].iter_rows(values_only=True),
+                saved[name].iter_rows(values_only=True),
+            )
+            for row_number, (wanted, have) in enumerate(pairs, 1):
+                for column, (formula, value) in enumerate(zip(wanted, have), 1):
+                    if value is None and formula is not None:
+                        missing.setdefault(name, []).append((row_number, column))
+    finally:
+        formulas.close()
+        saved.close()
+    if not missing:
+        return _XlsxResults({}, {})
+    for _ in range(_XLSX_CALCULATION_TRIES):
+        try:
+            return _calculate_xlsx(source, missing)
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def _calculate_xlsx(source: Path, missing: Dict[str, List[Tuple[int, int]]]) -> _XlsxResults:
+    import openpyxl  # type: ignore
+
+    values: Dict[str, Dict[Tuple[int, int], Any]] = {}
+    errors: Dict[str, int] = {}
+    with tempfile.TemporaryDirectory(prefix="gdpval-grade-calculate-") as temp:
+        converted = _convert_office(source, Path(temp), "xlsx")
+        calculated = openpyxl.load_workbook(converted, read_only=True, data_only=True)
+        try:
+            for name, cells in missing.items():
+                if name not in calculated.sheetnames:
+                    # Nothing came back for this sheet, and the note says so.
+                    errors[name] = len(cells)
+                    continue
+                wanted_cells = set(cells)
+                for row_number, row in enumerate(calculated[name].iter_rows(values_only=True), 1):
+                    for column, value in enumerate(row, 1):
+                        if (row_number, column) not in wanted_cells or value in (None, ""):
+                            continue
+                        if value in _XLSX_ERRORS:
+                            errors[name] = errors.get(name, 0) + 1
+                        else:
+                            values.setdefault(name, {})[(row_number, column)] = value
+        finally:
+            calculated.close()
+    return _XlsxResults(values, errors)
+
+
+#: Outcomes by the SHA-256 of the workbook. A path would not do: a workbook in
+#: an archive is unpacked to another one for every reading.
+_XLSX_RESULTS: Dict[str, Optional[_XlsxResults]] = {}
+_XLSX_RESULTS_KEPT = 16
+
+
+def _xlsx_calculated_results(p: Path) -> Optional[_XlsxResults]:
+    """``_find_xlsx_results``, asked once for each workbook.
+
+    Never raises. ``None`` if results are missing and could not be calculated:
+    the cells then read as blank, as they did before, and ``read_content``
+    says so.
+    """
+    if not _xlsx_has_unsaved_results(p):
+        return _XlsxResults({}, {})
+    try:
+        key = hashlib.sha256(p.read_bytes()).hexdigest()
+        if key not in _XLSX_RESULTS:
+            found = _find_xlsx_results(p)
+            while len(_XLSX_RESULTS) >= _XLSX_RESULTS_KEPT:
+                _XLSX_RESULTS.pop(next(iter(_XLSX_RESULTS)), None)
+            _XLSX_RESULTS[key] = found
+            return found
+        return _XLSX_RESULTS[key]
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _xlsx_calculation_notes(p: Path, scope: Dict[str, Any]) -> List[str]:
+    """What the judge is told about cells that were saved without a result."""
+    results = _xlsx_calculated_results(p)
+    if results is None:
+        return [
+            "the file was saved without the results of some of its formula "
+            "cells, and they could not be worked out here; those cells read "
+            "as blank above, which does not mean that they are empty"
+        ]
+    sheet = scope.get("sheet")
+    sheets = {*results.values, *results.errors} if sheet is None else {sheet}
+    shown = sum(len(results.values.get(name, ())) for name in sheets)
+    failed = sum(results.errors.get(name, 0) for name in sheets)
+    notes: List[str] = []
+    if shown:
+        notes.append(
+            f"the file was saved without the results of {shown} formula "
+            "cell(s); the values shown for them were calculated by opening "
+            "the workbook in LibreOffice, as any spreadsheet program does"
+        )
+    if failed:
+        notes.append(
+            f"{failed} formula cell(s) were saved without a result and gave "
+            "none in LibreOffice; they read as blank above, and another "
+            "program may show a value or an error there"
+        )
+    return notes
+
+
 def _read_xlsx_text(p: Path, scope: Dict[str, Any]) -> str:
     import openpyxl  # type: ignore
 
     wb = openpyxl.load_workbook(p, data_only=True, read_only=True)
+    results_of = _xlsx_calculated_results(p)
+    calculated = results_of.values if results_of else {}
     parts: List[str] = []
     for name in _sheets_in_scope(scope, wb.sheetnames):
         ws = wb[name]
         rows = []
-        for row in ws.iter_rows(values_only=True):
+        results = calculated.get(name, {})
+        for row_number, row in enumerate(ws.iter_rows(values_only=True), 1):
+            if results:
+                row = tuple(
+                    results.get((row_number, column)) if c is None else c
+                    for column, c in enumerate(row, 1)
+                )
             rows.append(",".join("" if c is None else str(c) for c in row))
         parts.append(f"[Sheet: {name}]\n" + "\n".join(rows))
         if sum(len(x) for x in parts) > MAX_CONTENT_CHARS:
@@ -1154,6 +1344,113 @@ def _pdf_table_blocks(page: Any, page_number: int) -> List[str]:
     return blocks
 
 
+#: How PyMuPDF numbers fields that do not show on the screen: hidden ones, and
+#: those that appear in print only.
+_PDF_FIELD_UNSEEN = (1, 3)
+
+
+class _PdfField(NamedTuple):
+    name: str
+    value: str
+    #: Left, top, right and bottom of the field on its page, in points.
+    place: Tuple[float, float, float, float]
+
+
+#: A character of a PDF name written as its number: ``I#20agree``.
+_PDF_NAME_ESCAPE = re.compile(rb"#([0-9A-Fa-f]{2})")
+
+
+def _pdf_name(value: Any) -> str:
+    """A PDF name as text, whether or not its special characters are escaped."""
+    raw = _PDF_NAME_ESCAPE.sub(
+        lambda match: bytes([int(match.group(1), 16)]), str(value).encode("utf-8", "surrogateescape")
+    )
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def _pdf_box_is_ticked(widget: Any, checkbox: bool) -> bool:
+    """Whether this check box or radio button is the one that is on.
+
+    The on-state is the value a box has when it is ticked; a radio group hands
+    every button the group's value. A check box that was filled in without a
+    picture of its tick has no on-state, and any value but "Off" ticks it.
+    """
+    value = widget.field_value
+    if value in (None, False, "", "Off"):
+        return False
+    if value is True:
+        return True
+    on_state = widget.on_state()
+    if on_state in (None, True, False, "", "Off"):
+        return checkbox
+    return _pdf_name(value) == _pdf_name(on_state)
+
+
+def _pdf_filled_fields(p: Path) -> Dict[int, List[_PdfField]]:
+    """What is filled in on each page of a PDF form.
+
+    The value of a form field belongs to the form, not to the page's text, so
+    ``extract_text`` returns a completed application as an empty one. Blank
+    fields are left out: they look on the page like what they are.
+
+    Never raises: a form that cannot be walked costs its values only.
+    """
+    try:
+        import fitz  # type: ignore
+
+        doc = fitz.open(str(p))
+    except Exception:  # noqa: BLE001
+        return {}
+    filled: Dict[int, List[_PdfField]] = {}
+    try:
+        for number in range(1, doc.page_count + 1):
+            for widget in doc.load_page(number - 1).widgets() or []:
+                if widget.field_display in _PDF_FIELD_UNSEEN:
+                    continue
+                value = widget.field_value
+                checkbox = widget.field_type == fitz.PDF_WIDGET_TYPE_CHECKBOX
+                if checkbox or widget.field_type == fitz.PDF_WIDGET_TYPE_RADIOBUTTON:
+                    if not _pdf_box_is_ticked(widget, checkbox):
+                        continue
+                    value = "ticked"
+                text = " ".join(str(value or "").split())
+                if text and widget.field_type != fitz.PDF_WIDGET_TYPE_BUTTON:
+                    name = " ".join(str(widget.field_label or widget.field_name or "field").split())
+                    place = tuple(float(edge) for edge in widget.rect)
+                    filled.setdefault(number, []).append(_PdfField(name, text, place))
+    except Exception:  # noqa: BLE001
+        return filled
+    finally:
+        doc.close()
+    return filled
+
+
+def _pdf_form_block(page_number: int, fields: List[_PdfField], chars: List[Dict[str, Any]]) -> List[str]:
+    """The filled-in fields of one page, unless each value is printed in its field.
+
+    Some programs fill in a form and also print the values onto the page. Only
+    the characters inside a field count for it: "No" or "14" stands on many a
+    page for another reason. ``chars`` are the page's characters as pdfplumber
+    gives them.
+    """
+    def printed(field: _PdfField) -> bool:
+        left, top, right, bottom = field.place
+        inside = "".join(
+            str(char.get("text") or "") for char in chars
+            if left <= (char["x0"] + char["x1"]) / 2 <= right
+            and top <= (char["top"] + char["bottom"]) / 2 <= bottom
+        )
+        return field.value != "ticked" and "".join(field.value.split()) == "".join(inside.split())
+
+    if all(printed(field) for field in fields):
+        return []
+    rows = "\n".join(f"{field.name}: {field.value}" for field in fields)
+    return [f"[Form fields filled in on page {page_number}]\n{rows}"]
+
+
 def _read_pdf_text(p: Path, scope: Dict[str, Any]) -> str:
     import pdfplumber  # type: ignore
 
@@ -1164,6 +1461,7 @@ def _read_pdf_text(p: Path, scope: Dict[str, Any]) -> str:
             f"page_end {page_end} is before page_start {page_start}"
         )
     parts: List[str] = []
+    filled = _pdf_filled_fields(p)
     with pdfplumber.open(p) as pdf:
         # A window that begins past the last page selects nothing, and the
         # empty result used to be reported as "this PDF has no text layer" --
@@ -1180,15 +1478,179 @@ def _read_pdf_text(p: Path, scope: Dict[str, Any]) -> str:
             if txt.strip():
                 parts.append(f"[Page {i}]\n{txt.strip()}")
             parts.extend(_pdf_table_blocks(page, i))
+            if i in filled:
+                parts.extend(_pdf_form_block(i, filled[i], page.chars))
             if sum(len(x) for x in parts) > MAX_CONTENT_CHARS:
                 break
     return "\n\n".join(parts)
 
 
+#: Namespace of the equations in a Word document.
+_M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+#: What stands in the text for an equation. Its letters alone would say
+#: something else: brackets, sums and the line of a fraction are not letters.
+_DOCX_EQUATION = "[equation: see the rendered page]"
+
+#: WordprocessingML elements whose text is not part of the document as it
+#: stands: tracked deletions, the place a passage was moved away from, and the
+#: second copy of a drawing that ``mc:AlternateContent`` keeps for old readers.
+_DOCX_NOT_SHOWN = frozenset({"del", "moveFrom", "Fallback"})
+
+#: Where python-docx finds text: runs, also inside a link, of a paragraph that
+#: lies directly in the body or in a cell of a top-level table. Each entry is
+#: the chain of parents from a ``w:t`` up to the body.
+_DOCX_PLAIN_TEXT_CHAINS = frozenset({
+    ("r", "p"),
+    ("r", "hyperlink", "p"),
+    ("r", "p", "tc", "tr", "tbl"),
+    ("r", "hyperlink", "p", "tc", "tr", "tbl"),
+})
+
+
+def _xml_name(element: Any) -> str:
+    """The tag without its namespace; "" for a comment or an instruction."""
+    tag = element.tag
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def _docx_has_unread_text(body: Any) -> bool:
+    """Whether the document shows text that python-docx passes over.
+
+    ``doc.paragraphs`` and ``doc.tables`` see the direct children of the body
+    and nothing else: a table inside a table cell, a text box, a content
+    control and a tracked insertion are all dropped without a word.
+    """
+    for node in body.iter(f"{{{_W_NS}}}t", f"{{{_M_NS}}}t"):
+        if not (node.text or "").strip():
+            continue
+        chain: List[str] = []
+        parent = node.getparent()
+        while parent is not None and parent is not body:
+            chain.append(_xml_name(parent))
+            parent = parent.getparent()
+        if _DOCX_NOT_SHOWN.intersection(chain):
+            continue
+        if tuple(chain) not in _DOCX_PLAIN_TEXT_CHAINS:
+            return True
+    return False
+
+
+def _docx_text_boxes(element: Any) -> List[Any]:
+    """The outermost text boxes drawn inside ``element``, in order."""
+    found: List[Any] = []
+    for child in element:
+        name = _xml_name(child)
+        if name in _DOCX_NOT_SHOWN:
+            continue
+        if name == "txbxContent":
+            found.append(child)
+        else:
+            found.extend(_docx_text_boxes(child))
+    return found
+
+
+def _docx_inline_text(element: Any) -> str:
+    """The running text of a paragraph, whatever its runs are wrapped in."""
+    out: List[str] = []
+    for child in element:
+        name = _xml_name(child)
+        if name in _DOCX_NOT_SHOWN:
+            continue
+        # A run knows how its tabs and line breaks read. Everything else here
+        # is a wrapper: a link, an insertion, a content control, a field.
+        if child.tag == f"{{{_W_NS}}}r":
+            out.append(child.text or "")
+        elif child.tag == f"{{{_M_NS}}}oMath":
+            out.append(_DOCX_EQUATION)
+        else:
+            out.append(_docx_inline_text(child))
+    return "".join(out)
+
+
+def _docx_children(element: Any, wanted: str) -> List[Any]:
+    """Rows of a table or cells of a row, also those inside a wrapper."""
+    found: List[Any] = []
+    for child in element:
+        name = _xml_name(child)
+        if name == wanted:
+            found.append(child)
+        elif name not in _DOCX_NOT_SHOWN and name not in ("tbl", "p"):
+            found.extend(_docx_children(child, wanted))
+    return found
+
+
+def _docx_rows(table: Any, depth: int) -> List[str]:
+    """One line per row. A cell merged over rows is said again in each of them,
+    as the label of a group belongs to every row of it; a cell merged over
+    columns is said once."""
+    def setting(cell: Any, name: str) -> Any:
+        return cell.find(f"{{{_W_NS}}}tcPr/{{{_W_NS}}}{name}")
+
+    value = f"{{{_W_NS}}}val"
+    above: Dict[int, str] = {}
+    rows: List[str] = []
+    for row in _docx_children(table, "tr"):
+        skipped = row.find(f"{{{_W_NS}}}trPr/{{{_W_NS}}}gridBefore")
+        column = int(skipped.get(value) or 0) if skipped is not None else 0
+        cells: List[str] = []
+        for cell in _docx_children(row, "tc"):
+            merged, span = setting(cell, "vMerge"), setting(cell, "gridSpan")
+            text = "\n".join(_docx_blocks(cell, depth + 1)).strip()
+            if merged is None:
+                above.pop(column, None)
+            elif merged.get(value) == "restart":
+                above[column] = text
+            else:
+                text = text or above.get(column, "")
+            cells.append(text)
+            column += int(span.get(value) or 1) if span is not None else 1
+        rows.append(" | ".join(cells))
+    return rows
+
+
+def _docx_blocks(container: Any, depth: int = 0) -> List[str]:
+    """Paragraphs, tables and text boxes of a body or a cell, in page order."""
+    blocks: List[str] = []
+    for child in container:
+        name = _xml_name(child)
+        if name in _DOCX_NOT_SHOWN:
+            continue
+        if name == "p":
+            text = _docx_inline_text(child)
+            if text.strip():
+                blocks.append(text)
+            for box in _docx_text_boxes(child):
+                inside = "\n".join(_docx_blocks(box, depth + 1))
+                if inside.strip():
+                    blocks.append(f"[Text box]\n{inside}")
+        elif name == "tbl":
+            rows = _docx_rows(child, depth)
+            if depth:
+                rows = ["[Table in this cell]", *rows, "[End of the table in this cell]"]
+            else:
+                rows = ["[Table]", *rows]
+            blocks.append("\n".join(rows))
+        else:
+            blocks.extend(_docx_blocks(child, depth))
+    return blocks
+
+
 def _read_docx_text(p: Path, _scope: Dict[str, Any]) -> str:
+    """The text of a Word document as a reader sees it, insertions included.
+
+    A document without nested tables, text boxes, content controls, simple
+    fields, smart tags, equations or tracked insertions and moves keeps the
+    reading it always had, byte for byte. Any other is read in page order with
+    those parts in their places, and a cell merged over several columns is read
+    once, not once for each. An equation is only named, as its letters alone
+    could say something else. Headers, footers and notes are in neither.
+    """
     from docx import Document  # type: ignore
 
     doc = Document(str(p))
+    if _docx_has_unread_text(doc.element.body):
+        return "\n\n".join(_docx_blocks(doc.element.body))
     parts = [para.text for para in doc.paragraphs if para.text.strip()]
     for tbl in doc.tables:
         rows = []
@@ -1713,6 +2175,8 @@ def _op_read_content(p: Path, scope: Dict[str, Any]) -> Dict[str, Any]:
             "char_count is a length, not a page count; call inspect_structure "
             "for converted_page_count"
         )
+    if kind == "xlsx":
+        notes.extend(_xlsx_calculation_notes(p, scope))
     if kind == "pdf" and text.strip():
         # A page can hold real text *and* carry its numbers as pasted
         # pictures, and extraction drops the pictures without saying so, so
@@ -2371,13 +2835,65 @@ def get_renderer_fingerprint() -> Dict[str, str]:
         ) from exc
 
 
+#: The two parts of an Office package that LibreOffice reads without regard to
+#: XML prefixes, and the namespaces they are written in.
+_PACKAGE_PREFIX = re.compile(
+    rb"<([A-Za-z_][\w.-]*):(?:Types|Relationships)\b[^>]*?\bxmlns:\1=[\"']"
+    rb"http://schemas\.openxmlformats\.org/package/2006/(?:content-types|relationships)[\"']"
+)
+
+
+def _with_plain_package_parts(source: Path, out_dir: Path) -> Path:
+    """The file itself, or a copy whose package parts carry no XML prefix.
+
+    ``<ns0:Types xmlns:ns0=...>`` means what ``<Types xmlns=...>`` means, and
+    Word opens both. LibreOffice refuses the first as a damaged file, so a
+    sound document written by a plain XML library could not be drawn at all.
+    Only the prefix in those parts changes; every other part keeps its bytes.
+    A part that also names a default namespace is left alone, and a package
+    that cannot be copied goes to LibreOffice as it is.
+    """
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(source) as archive:
+            plain: Dict[str, bytes] = {}
+            for name in archive.namelist():
+                if name != "[Content_Types].xml" and not name.endswith(".rels"):
+                    continue
+                data = archive.read(name)
+                match = _PACKAGE_PREFIX.search(data)
+                if match and b" xmlns=" not in data[match.start():data.index(b">", match.start())]:
+                    prefix = match.group(1)
+                    data = data.replace(b"xmlns:" + prefix + b"=", b"xmlns=")
+                    data = data.replace(b"<" + prefix + b":", b"<")
+                    plain[name] = data.replace(b"</" + prefix + b":", b"</")
+            if not plain:
+                return source
+            folder = out_dir / "plain-package"
+            folder.mkdir()
+            copy = folder / source.name
+            with zipfile.ZipFile(copy, "w", zipfile.ZIP_DEFLATED) as target:
+                for info in archive.infolist():
+                    target.writestr(info, plain.get(info.filename, None) or archive.read(info))
+            return copy
+    except Exception:  # noqa: BLE001
+        # Damaged, encrypted or packed in a way Python cannot open.
+        return source
+
+
 def _convert_office_to_pdf(source: Path, out_dir: Path) -> Path:
+    return _convert_office(source, out_dir, "pdf")
+
+
+def _convert_office(source: Path, out_dir: Path, target_format: str) -> Path:
     soffice = _find_soffice()
     if soffice is None:
         raise RendererDependencyError(
             "LibreOffice executable not found; install soffice/libreoffice "
             "to render XLSX or PPTX deliverables"
         )
+    source = _with_plain_package_parts(source, out_dir)
     profile_dir = out_dir / "libreoffice-profile"
     profile_dir.mkdir()
     command = [
@@ -2391,7 +2907,7 @@ def _convert_office_to_pdf(source: Path, out_dir: Path) -> Path:
         "--nolockcheck",
         f"-env:UserInstallation={profile_dir.as_uri()}",
         "--convert-to",
-        "pdf",
+        target_format,
         "--outdir",
         str(out_dir),
         str(source),
@@ -2410,13 +2926,13 @@ def _convert_office_to_pdf(source: Path, out_dir: Path) -> Path:
         raise ReadDeliverableError(
             "LibreOffice conversion timed out after 120 seconds"
         ) from exc
-    pdf_path = out_dir / f"{source.stem}.pdf"
-    if completed.returncode != 0 or not pdf_path.is_file():
+    converted = out_dir / f"{source.stem}.{target_format}"
+    if completed.returncode != 0 or not converted.is_file():
         detail = (completed.stderr or completed.stdout or "no converter output")[-300:]
         raise ReadDeliverableError(
             f"LibreOffice conversion failed (exit {completed.returncode}): {detail}"
         )
-    return pdf_path
+    return converted
 
 
 def _xlsx_sheet_count(source: Path) -> int:

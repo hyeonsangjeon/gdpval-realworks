@@ -757,6 +757,58 @@ EXP064_A62_RETRY = Approval(
     booking_basis=BASIS_TENANT_20261126,
     solve_booking_basis=BASIS_ASTRA62_LIST_20261222,
 )
+#: The grader repair of 2027-01-02 (docs/grader-repair-20270102.md): 68
+#: published answers of GPT-5.6 Sol, gpt-6-astra and gpt-6.2-astra once more,
+#: because the repaired program shows the judge other files or other text of
+#: them. One grading-only entry per source run at run ordinal 3, each pinned to
+#: that run's published revision and to those of its answers, in its upload
+#: order. Each grades into data/grades/_diagnostic/<ordered sha>/_repeats/run-003/
+#: and never replaces the published grade.
+#: (run, config, ceiling in USD, published revision, sha256 of the ordered task ids)
+REPAIR_RUNS = (
+    ("exp037_sol_first25", "exp037_repair", "20",
+     "a996421bd618fbc3ccb200b9486423c6be91de4f", "bff6c581c847b35e645a840211360e09e10105c8a0c52220d794489c1b47a633"),
+    ("exp039_sol_next98", "exp039_repair", "70",
+     "ea9ea042157011c6fd2a4adaf44ed0c5e69a4d06", "7de0cbed84ce54a565bcdeae141274b789ebca03737bed4a79acc4489ec0cbeb"),
+    ("exp040_sol_last97", "exp040_repair", "20",
+     "e8048ec75f0c582bce29c0f7263c76e6926bbbc9", "796d01b86db5ceac7b69bed06ec4a20594727d34d493290a52056024f7044f43"),
+    ("exp041_sol_retry10", "exp041_repair", "20",
+     "08ac4b300b78c0c7f56a20a23d3e6746adacf377", "1e09a65f9576e53b08f9b7d0e89b41a13a581d6f3c143d214f5620c842f1f2f5"),
+    ("exp048_astra_head20", "exp048_repair", "15",
+     "3194c699e9805305dfec291a6bab265d4a985d68", "6dddd92cf01f8f7a37fd306726772bfb065f00c845128696207035a5e15d5d76"),
+    ("exp050_astra_ext25", "exp050_repair", "10",
+     "785f585902754e710c289525b10973a41a46c3f0", "b990c2026761b19471d5ec90a1e7ad95335605968bd0ea8b7457735c69490251"),
+    ("exp052_astra_rest88", "exp052_repair", "65",
+     "0a8cb3983277105dd40d705a1baaf36d383da51d", "d46a7984d8dbaca2c28e75bf6212ca8f0352e9dfdec2d77985237d318b6d767a"),
+    ("exp053_astra_rest87", "exp053_repair", "50",
+     "0db02c769faefc0276d100f74b443e8594c08782", "6aa0ce612f4680f01210b1cf4c12ac064d45e886ff5285a5c13c62a1fca5dae6"),
+    ("exp056_astra_retry", "exp056_repair", "25",
+     "b67b8d01b0ffb536e1ad4bb6777eaafa491d3df9", "4f2a30f10af49eaf89b617b7a923a1ee78a9b1206c8658a499b53fe1188ea9c8"),
+    ("exp060_a62_head45", "exp060_repair", "15",
+     "3f64fae3af18e638082a04907a8263018f6834eb", "ab8156465cf936014dd249bc13fe2fd0810fa7a78a3d7073fb3e56d57ed79d54"),
+    ("exp061_a62_rest88", "exp061_repair", "60",
+     "286d88c789d577c49940ae2aa27147c4de417cbf", "828ebc04b8a0e109646722381fe5deaf79e25c0a207c826c82a227245c47aadf"),
+    ("exp062_a62_rest87", "exp062_repair", "30",
+     "9c0807f73c5ca2e30d39e0008b0857f3ea251a57", "9931e34a3074fbd1cd7867dada7ac69bf8fa21f1673d4fd03e363706be05eca4"),
+)
+#: The owner's words for these runs, or None while they are only registered:
+#: then no ceiling stands and every one of them refuses.
+REPAIR_APPROVED: str | None = None
+REPAIR: tuple[Approval, ...] = tuple(
+    Approval(
+        experiment_id=experiment_id,
+        config_name=config_name,
+        ceiling_usd=Decimal(ceiling) if REPAIR_APPROVED else None,
+        solve_seed=SOLVE_SEED_NONE,
+        exclusive_experiment=False,
+        inference_revision=revision,
+        task_ids_sha256=task_ids_sha256,
+        approved=REPAIR_APPROVED,
+        booking_basis=BASIS_TENANT_20261126,
+        run_ordinal=3,
+    )
+    for experiment_id, config_name, ceiling, revision, task_ids_sha256 in REPAIR_RUNS
+)
 #: Every admission this module can open. One approval per (experiment, run
 #: ordinal) and per config, because the journals of one approval share one
 #: directory: JOURNAL_DIR/<slug>/, or JOURNAL_DIR/<slug>/_repeats/run-NNN/
@@ -770,15 +822,14 @@ EXP064_A62_RETRY = Approval(
 #: else, and no other approval of the experiment grades at its ordinal
 #: (check_run_ordinal refuses it, whether or not the repeat is approved).
 #:
-#: There is no retired state. An entry cannot simply be removed or set back to
-#: unapproved once it has a committed journal: that journal would then have no
-#: owner and every later preflight of its experiment would refuse. Nor can an
-#: experiment take a second entry at the same run ordinal: the registry would
-#: be malformed, and that refuses every approved grade. So after the parity
-#: regrade exp035 cannot be graded at ordinal 1 under another ceiling (for
-#: example a single-hash regrade for the Sol 220 comparison) until a PR gives
-#: the registry a retired state that keeps journal ownership but admits
-#: nothing; a grading-only entry at another ordinal can.
+#: An entry with a committed journal is never removed or set back to
+#: unapproved: that journal would then have no owner and every later preflight
+#: of its experiment would refuse. Nor can an experiment take a second entry at
+#: the same run ordinal: the registry would be malformed, and that refuses
+#: every approved grade. An entry whose scope no longer holds is retired
+#: (RETIRED): it keeps its journals, its config and its ordinal, and admits
+#: nothing. Its experiment can be graded again by a grading-only entry at
+#: another ordinal.
 APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST25, EXP038_REST195,
                                    EXP039_NEXT98, EXP040_LAST97, EXP041_RETRY10,
                                    EXP047_ASTRA_FIXED5, EXP048_ASTRA_HEAD20, EXP049_SOL_CTL20,
@@ -787,7 +838,15 @@ APPROVALS: tuple[Approval, ...] = (EXP036_SOL_BATCH, EXP035_PARITY, EXP037_FIRST
                                    EXP052_ASTRA_REST88, EXP053_ASTRA_REST87, EXP054_ASTRA_AUDIO4,
                                    EXP055_SOL_AUDIO4, EXP057_ASTRA_NOTES3, EXP058_SOL_NOTES3,
                                    EXP060_A62_HEAD45, EXP056_ASTRA_RETRY, EXP063_SOL_MARKED6,
-                                   EXP061_A62_REST88, EXP062_A62_REST87, EXP064_A62_RETRY)
+                                   EXP061_A62_REST88, EXP062_A62_REST87, EXP064_A62_RETRY,
+                                   *REPAIR)
+#: Approvals that were used up and admit nothing any more, by config name,
+#: each with its reason: a scope worked out with a grading program this tree
+#: no longer holds. The entry above stays as it was approved.
+RETIRED: dict[str, str] = {
+    "e35par": ("graded in November 2026; its eight tasks were the selection diff of the selector of 2026-11-06,"
+               " which docs/grader-repair-20270102.md replaces"),
+}
 #: The first Sol batch, exp036; ``sol_batch_controls.RUNS`` holds it under the
 #: same id.
 GRADED_EXPERIMENT_ID = EXP036_SOL_BATCH.experiment_id
@@ -991,6 +1050,8 @@ def approval_problems(approvals: Sequence[Approval] | None = None) -> list[str]:
             if (type(approval.ceiling_usd) is not Decimal or not approval.ceiling_usd.is_finite()
                     or approval.ceiling_usd <= 0):
                 problems.append(f"{name}: an approval without a positive ceiling")
+        if approval.config_name in RETIRED and (approval.approved is None or not RETIRED[approval.config_name]):
+            problems.append(f"{name}: only an approval is retired, and it says why")
         if approval.solve_seed == SOLVE_SEED_SOL_BATCH:
             if (approval.exclusive_experiment is not True or approval.inference_revision is not None
                     or approval.task_ids_sha256 is not None):
@@ -1054,6 +1115,8 @@ def approval_for(experiment_yaml_name: str, config_path: str | Path) -> Approval
             # Before anything published or committed is read.
             if approval.approved is None:
                 _refuse(f"{approval.experiment_id} is registered but not approved for spending")
+            if approval.config_name in RETIRED:
+                _refuse(f"{approval.experiment_id} / {approval.config_name} is retired and admits no grade")
             return approval
     pair = (by_config or by_experiment)[0]
     _refuse(f"{pair.experiment_id} and the {pair.config_name} config only grade each other")
@@ -1459,7 +1522,8 @@ def _reject_constant(name: str) -> NoReturn:
 def _approved_pair(experiment_id: str, config_name: str) -> Approval:
     """The approved entry for exactly this (experiment, config), or a refusal."""
     for approval in APPROVALS:
-        if (approval.approved is not None and approval.experiment_id == experiment_id
+        if (approval.approved is not None and approval.config_name not in RETIRED
+                and approval.experiment_id == experiment_id
                 and approval.config_name == config_name):
             return approval
     _refuse("no approved USD admission holds this grade; run step8_grade.py directly")

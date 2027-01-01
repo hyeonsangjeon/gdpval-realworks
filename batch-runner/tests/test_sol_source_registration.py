@@ -36,6 +36,7 @@ import gpt56_sol_codex_pilot_preflight as pilot
 import step8_grade as step8
 from core import azure_ai_clients, codex_azure_token
 from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+from .test_grader_repair_overlay import before_the_repair
 from .test_workflow_ubuntu_runner_pins import (
     restore_pre_diagnostic_placement_guard_bytes, restore_pre_ubuntu_2404_runner_bytes,
 )
@@ -87,7 +88,7 @@ def _assert_current_registered_roles(root, frozen):
         roles.update(json.loads((frozen / module.RECORD).read_bytes())["files"])
     for role in roles:
         # PR-B's exact hunks come off first (identity for every other role).
-        data = restore_pre_astra_pr_b_bytes(role, (root / role).read_bytes())
+        data = restore_pre_astra_pr_b_bytes(role, before_the_repair(role, (root / role).read_bytes()))
         if role == ".github/workflows/batch-run.yml":
             data = restore_pre_ubuntu_2404_runner_bytes("batch-run.yml", data)
         elif role == ".github/workflows/codex-foundry-connection-diagnostic.yml":

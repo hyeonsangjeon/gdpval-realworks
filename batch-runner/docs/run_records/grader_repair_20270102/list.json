@@ -1,0 +1,962 @@
+{
+ "rules": "docs/grader-repair-20270102.md",
+ "because": {
+  "files": "the judge is shown a file of the answer that it was not shown before",
+  "text": "a Word or PDF file reads with text that was missing before",
+  "results": "a workbook shows the results of formulas that read as blank before"
+ },
+ "judged_again": [
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp037_sol_first25",
+   "task_id": "02314fc6-a24e-42f4-a8cd-362cae0f0ec1",
+   "lines": 28,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp037_sol_first25",
+   "task_id": "1d4672c8-b0a7-488f-905f-9ab4e25a19f7",
+   "lines": 43,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp037_sol_first25",
+   "task_id": "3a4c347c-4aec-43c7-9a54-eb1f816ab1f9",
+   "lines": 54,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp037_sol_first25",
+   "task_id": "11dcc268-cb07-4d3a-a184-c6d7a19349bc",
+   "lines": 27,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "27e8912c-8bd5-44ba-ad87-64066ea05264",
+   "lines": 37,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "40a99a31-42d6-4f23-b3ec-8f591afe25b6",
+   "lines": 64,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "41f6ef59-88c9-4b2c-bcc7-9ceb88422f48",
+   "lines": 39,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "4520f882-715a-482d-8e87-1cb3cbdfe975",
+   "lines": 88,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "4d1a8410-e9c5-4be5-ab43-cc55563c594c",
+   "lines": 64,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "4d61a19a-8438-4d4c-9fc2-cf167e36dcd6",
+   "lines": 43,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp041_sol_retry10",
+   "task_id": "5a2d70da-0a42-4a6b-a3ca-763e03f070a5",
+   "lines": 64,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "5ad0c554-a7a2-48cd-b41a-ebc1bff4a9de",
+   "lines": 60,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "5d0feb24-e8b6-4ace-b64f-d5cd1a8b563d",
+   "lines": 46,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "5e2b6aab-f9fb-4dd6-a1a5-874ef1743909",
+   "lines": 38,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "62f04c2f-e0f7-4710-876c-54ee9c2e8256",
+   "lines": 53,
+   "because": [
+    "text",
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+   "lines": 61,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "7de33b48-5163-4f50-b5f3-8deea8185e57",
+   "lines": 39,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "a73fbc98-90d4-4134-a54f-2b1d0c838791",
+   "lines": 63,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "a95a5829-34bb-40f3-993b-558aed6dcdef",
+   "lines": 29,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "b39a5aa7-cd1b-47ad-b249-90afd22f8f21",
+   "lines": 32,
+   "because": [
+    "results"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "e6429658-4de1-42dd-a9e0-2d2b9b02fb10",
+   "lines": 63,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp041_sol_retry10",
+   "task_id": "efca245f-c24f-4f75-a9d5-59201330ab7a",
+   "lines": 59,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp048_astra_head20",
+   "task_id": "1752cb53-5983-46b6-92ee-58ac85a11283",
+   "lines": 46,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp050_astra_ext25",
+   "task_id": "27e8912c-8bd5-44ba-ad87-64066ea05264",
+   "lines": 37,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp050_astra_ext25",
+   "task_id": "c6269101-fdc8-4602-b345-eac7597c0c81",
+   "lines": 31,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp056_astra_retry",
+   "task_id": "a45bc83b-22f9-4def-8d89-9c5661b2b86f",
+   "lines": 72,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp056_astra_retry",
+   "task_id": "9a8c8e28-ce76-408b-83c3-488422892e58",
+   "lines": 67,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp056_astra_retry",
+   "task_id": "c94452e4-39cd-4846-b73a-ab75933d1ad7",
+   "lines": 28,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "8079e27d-b6f3-4f75-a9b5-db27903c798d",
+   "lines": 40,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "4d1a8410-e9c5-4be5-ab43-cc55563c594c",
+   "lines": 64,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "a95a5829-34bb-40f3-993b-558aed6dcdef",
+   "lines": 29,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "efca245f-c24f-4f75-a9d5-59201330ab7a",
+   "lines": 59,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "40a99a31-42d6-4f23-b3ec-8f591afe25b6",
+   "lines": 64,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "46fc494e-a24f-45ce-b099-851d5c181fd4",
+   "lines": 81,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "8077e700-2b31-402d-bd09-df4d33c39653",
+   "lines": 44,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "74d6e8b0-f334-4e7e-af55-c095d5d4d1a6",
+   "lines": 54,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "61b0946a-5c1c-4bf6-8607-84d7c7e0dfe0",
+   "lines": 50,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "5d0feb24-e8b6-4ace-b64f-d5cd1a8b563d",
+   "lines": 46,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "1b9ec237-bf9c-41f9-8fa9-0e685fcd93c6",
+   "lines": 47,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "e6429658-4de1-42dd-a9e0-2d2b9b02fb10",
+   "lines": 63,
+   "because": [
+    "files",
+    "text"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "9a0d8d36-6233-4c76-9107-0d1f783c7340",
+   "lines": 40,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "664a42e5-3240-413a-9a57-ea93c6303269",
+   "lines": 42,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "3c19c6d1-672c-467a-8437-6fe21afb8eae",
+   "lines": 41,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "5ad0c554-a7a2-48cd-b41a-ebc1bff4a9de",
+   "lines": 60,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "403b9234-6299-4b5f-a106-70c1bc11ec4c",
+   "lines": 17,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "9efbcd35-186d-49b6-ac24-28ee2bc9a263",
+   "lines": 46,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "552b7dd0-96f4-437c-a749-0691e0e4b381",
+   "lines": 63,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "7de33b48-5163-4f50-b5f3-8deea8185e57",
+   "lines": 39,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp060_a62_head45",
+   "task_id": "1752cb53-5983-46b6-92ee-58ac85a11283",
+   "lines": 46,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp060_a62_head45",
+   "task_id": "27e8912c-8bd5-44ba-ad87-64066ea05264",
+   "lines": 37,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "15ddd28d-8445-4baa-ac7f-f41372e1344e",
+   "lines": 46,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "36d567ba-e205-4313-9756-931c6e4691fe",
+   "lines": 27,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "1aecc095-4d76-4b89-b752-1a0f870502cd",
+   "lines": 52,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "4d1a8410-e9c5-4be5-ab43-cc55563c594c",
+   "lines": 64,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "a95a5829-34bb-40f3-993b-558aed6dcdef",
+   "lines": 29,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "efca245f-c24f-4f75-a9d5-59201330ab7a",
+   "lines": 59,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "6436ff9e-c5f2-47ba-9aaa-49d89b0594ab",
+   "lines": 51,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "40a99a31-42d6-4f23-b3ec-8f591afe25b6",
+   "lines": 64,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "5e2b6aab-f9fb-4dd6-a1a5-874ef1743909",
+   "lines": 38,
+   "because": [
+    "files"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "c9bf9801-9640-45fa-8166-1ab01f2d98e4",
+   "lines": 47,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "4b98ccce-9e42-44e9-9115-6fc3e79de288",
+   "lines": 31,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "5d0feb24-e8b6-4ace-b64f-d5cd1a8b563d",
+   "lines": 46,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "e6429658-4de1-42dd-a9e0-2d2b9b02fb10",
+   "lines": 63,
+   "because": [
+    "files",
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "58ac1cc5-5754-4580-8c9c-8c67e1a9d619",
+   "lines": 41,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "46bc7238-3501-4839-b989-e2bd47853676",
+   "lines": 46,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "5ad0c554-a7a2-48cd-b41a-ebc1bff4a9de",
+   "lines": 60,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "7151c60a-d4cb-4fc4-8169-3d4cb446e6b9",
+   "lines": 33,
+   "because": [
+    "text"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "7de33b48-5163-4f50-b5f3-8deea8185e57",
+   "lines": 39,
+   "because": [
+    "files"
+   ]
+  }
+ ],
+ "only_helper_files_set_aside": [
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "11593a50-734d-4449-b5b4-f8986a133fd8",
+   "set_aside": [
+    "build_real_estate_pdfs.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "1b9ec237-bf9c-41f9-8fa9-0e685fcd93c6",
+   "set_aside": [
+    "build_hypertension_deck.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "403b9234-6299-4b5f-a106-70c1bc11ec4c",
+   "set_aside": [
+    "build_chamber_partnership_deck.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "476db143-163a-4537-9e21-fe46adad703b",
+   "set_aside": [
+    "build_deliverables.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "4de6a529-4f61-41a1-b2dc-64951ba03457",
+   "set_aside": [
+    "build_stanton_q1_2025_report.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "552b7dd0-96f4-437c-a749-0691e0e4b381",
+   "set_aside": [
+    "build_inventory_incident_report.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "61717508-4df7-41be-bf97-318dfb2475c0",
+   "set_aside": [
+    "build_training_pdfs.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp039_sol_next98",
+   "task_id": "61e7b9c6-0051-429f-a341-fda9b6578a84",
+   "set_aside": [
+    "build_formulary.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "94925f49-36bc-42da-b45b-61078d329300",
+   "set_aside": [
+    "generate_reports.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "a74ead3b-f67d-4b1c-9116-f6bb81b29d4f",
+   "set_aside": [
+    "build_sessions.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "ab81b076-e5d8-473a-9bdb-7ea7c38f6ebc",
+   "set_aside": [
+    "build_parts_receiving_pdf.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "b1a79ce1-86b0-41fb-97dc-9206dfd7b044",
+   "set_aside": [
+    "make_moodboard.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "b3573f20-5d3e-4954-948f-9461fda693d2",
+   "set_aside": [
+    "build_brand_data_gathering.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "bf68f2ad-eac5-490a-adec-d847eb45bd6f",
+   "set_aside": [
+    "build_catch_up_plan.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "c6269101-fdc8-4602-b345-eac7597c0c81",
+   "set_aside": [
+    "build_brightland_deck.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "c657103b-b348-4496-a848-b2b7165d28b2",
+   "set_aside": [
+    "build_deliverables.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "ce864f41-8584-49ba-b24f-9c9104b47bf0",
+   "set_aside": [
+    "build_workload_tracker.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "e222075d-5d62-4757-ae3c-e34b0846583b",
+   "set_aside": [
+    "README_DELIVERY.md",
+    "make_music.py",
+    "make_visuals.py",
+    "make_vo.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "f9a1c16c-53fd-4c8f-88cc-5c325ec2f0bb",
+   "set_aside": [
+    "generate_stage_plot.py"
+   ]
+  },
+  {
+   "entry": "exp042_sol_full220",
+   "run": "exp040_sol_last97",
+   "task_id": "fe0d3941-e32c-4bf1-a643-b566d2b4cb3c",
+   "set_aside": [
+    "build_deliverables.py"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp048_astra_head20",
+   "task_id": "ab81b076-e5d8-473a-9bdb-7ea7c38f6ebc",
+   "set_aside": [
+    "_build/build_parts_checkin.py"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp050_astra_ext25",
+   "task_id": "f9f82549-fdde-4462-aff8-e70fba5b8c66",
+   "set_aside": [
+    "Read Me.md"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "bbe0a93b-ebf0-40b0-98dc-8d9243099034",
+   "set_aside": [
+    "support/README.txt",
+    "support/build_documents.py",
+    "support/layout_log.json",
+    "support/quality_check.json",
+    "support/resource_data.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "fccaa4a1-1c39-49ac-b701-55361a19966b",
+   "set_aside": [
+    "qa/extracted_text.txt",
+    "qa/layout_boxes.json",
+    "qa/pdf_checks.json",
+    "research/source_notes.md",
+    "source/build_tour_pdf.py",
+    "source/check_tour_pdf.py"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "e222075d-5d62-4757-ae3c-e34b0846583b",
+   "set_aside": [
+    "deliverables/README.txt",
+    "deliverables/Technical_QC.json",
+    "project/assemble.py",
+    "project/audio/vo_01.txt",
+    "project/audio/vo_02.txt",
+    "project/audio/vo_03.txt",
+    "project/audio/vo_04.txt",
+    "project/audio/vo_05.txt",
+    "project/audio/vo_06.txt",
+    "project/audio/vo_07.txt",
+    "project/audio/vo_08.txt",
+    "project/build_audio.py",
+    "project/build_delivery.py",
+    "project/build_visuals.py",
+    "project/check_export.py",
+    "project/qc/audio_build.json",
+    "project/qc/ffprobe.json",
+    "project/qc/voice_timing.json",
+    "project/renders/concat.txt",
+    "project/timeline.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "a1963a68-1bea-4bb1-b7e0-145c92a57449",
+   "set_aside": [
+    "supporting/build_deck.py",
+    "supporting/build_model.py",
+    "supporting/model.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp052_astra_rest88",
+   "task_id": "bd72994f-5659-4084-9fab-fc547d1efe3b",
+   "set_aside": [
+    "production/README.md",
+    "production/build_deliverables.py",
+    "production/quality_review.json",
+    "production/source_status.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "c657103b-b348-4496-a848-b2b7165d28b2",
+   "set_aside": [
+    "Read Me.txt",
+    "Support/Deliverable Manifest.json",
+    "Support/Input Change Check.json",
+    "Support/Validation Report.json",
+    "Support/build_model.py",
+    "Support/build_presentation.py",
+    "Support/model_reference.json",
+    "Support/office_convert.py",
+    "Support/validate_deliverables.py"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "02aa1805-c658-4069-8a6a-02dec146063a",
+   "set_aside": [
+    "READ_ME.txt",
+    "research/source_access_log.json",
+    "research/validation_report.json",
+    "scripts/build_deliverables.py",
+    "scripts/formula_check.py",
+    "scripts/validate_deliverables.py"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "11593a50-734d-4449-b5b4-f8986a133fd8",
+   "set_aside": [
+    "workfiles/build_deliverables.py",
+    "workfiles/listing_data.json",
+    "workfiles/validation.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "94925f49-36bc-42da-b45b-61078d329300",
+   "set_aside": [
+    "README.md",
+    "support/build_reports.py",
+    "support/pdf_validation.json",
+    "support/school_directory_draft.json",
+    "support/source_access_log.json"
+   ]
+  },
+  {
+   "entry": "exp059_astra_full220",
+   "run": "exp053_astra_rest87",
+   "task_id": "1d4672c8-b0a7-488f-905f-9ab4e25a19f7",
+   "set_aside": [
+    "READ_ME.txt",
+    "supporting_materials/build_deliverables.py",
+    "supporting_materials/recalculate_with_libreoffice.py",
+    "supporting_materials/source_access_log.json",
+    "supporting_materials/validate_deliverables.py",
+    "supporting_materials/validation_summary.json"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp061_a62_rest88",
+   "task_id": "8079e27d-b6f3-4f75-a9b5-db27903c798d",
+   "set_aside": [
+    "refresh_sp500.py"
+   ]
+  },
+  {
+   "entry": "exp065_a62_full220",
+   "run": "exp062_a62_rest87",
+   "task_id": "1d4672c8-b0a7-488f-905f-9ab4e25a19f7",
+   "set_aside": [
+    "refresh_msci.py"
+   ]
+  }
+ ],
+ "not_opened": [
+  "0818571f-5ff7-4d39-9d2c-ced5ae44299e"
+ ]
+}
