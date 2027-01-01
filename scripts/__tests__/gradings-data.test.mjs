@@ -199,12 +199,10 @@ test('what stands beside an average is said by our own records', async () => {
   // Not on a replaced grading: the older one of exp036 has no score for the marked answer.
   for (const row of hidden) assert.ok(!('marks' in row) && !('different' in row), row.grade);
   // The two marks that are written by hand say what the note of the run says.
-  const NOTES = { part: /By our rules nothing is concluded from the average of one run alone/, picked: /average says nothing about the model, because of how the tasks were picked/ };
+  const NOTES = { part: /By our rules nothing is concluded from the average of one run alone|An average of 3 tasks says nothing about the model\./, picked: /average says nothing about the model, because of how the tasks were picked/ };
   const ids = (await readdir(join(ROOT, 'batch-runner', 'experiments'))).map((name) => name.replace(/\.yaml$/, ''));
   for (const [run, kind] of Object.entries(NOT_ALONE)) {
     const note = answerKeyNote(ids.find((one) => one.startsWith(`${run}_`)))?.text;
-    // The retry round of the gpt-6.2-astra tasks is named before its note is written. Neither its set-up nor its grading waits for that.
-    if (!note && run === 'exp064') continue;
     assert.match(note ?? '', NOTES[kind], `${run}: its note does not say that it is "${kind}"`);
   }
   for (const id of ids) {
