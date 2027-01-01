@@ -1,6 +1,6 @@
 # gpt-6.2-astra pre-registration, amendment 3: the tasks of the one retry round
 
-Dated 30 December 2026, before the first request of this round.
+Dated 1 January 2027, before the first request of this round.
 
 **In short.** We give the AI model gpt-6.2-astra the 220 office tasks of GDPval, OpenAI's public set, in three runs:
 exp060, exp061 and exp062. Another AI model, the judge, scores the files that it hands in by a checklist. A few tasks

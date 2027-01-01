@@ -19,9 +19,11 @@
 #
 # Both stand in sol_batch_controls.RUNS and sol_batch_grading.APPROVALS and not
 # here: USD 600 for solving and judging together, which is what exp061 and
-# exp062 left of the USD 1,500 (amendment 3, section 3). The list below is final
-# too. tests/test_a62_retry_registration.py holds it together with the proof that
-# each task was lost, the two registries and the note.
+# exp062 left of the USD 1,500 (amendment 3, section 3). Without an approval in
+# the first, step 2 would refuse to solve before its first request
+# ("sol_batch_run_not_approved"). The list below is final too.
+# tests/test_a62_retry_registration.py holds it together with the proof that each
+# task was lost, the two registries and the note.
 #
 # How it is sent
 # --------------
