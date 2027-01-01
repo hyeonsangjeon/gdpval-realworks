@@ -436,6 +436,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2027-01-01: the one retry round of gpt-6.2-astra's 220 is registered (`exp064_a62_retry`,
+  `docs/astra62-preregistration-amendment-3.md`). It solves the three tasks once more that exp060, exp061 and exp062 lost
+  through Azure: be830ca0, 68d8d901 and 94925f49. The ceiling is USD 600 booked, for solving and judging together. That is
+  what exp061 and exp062 left of the approved 1,500. The new answers count, whatever they score, and there is no second
+  round. `test_a62_retry_registration.py` holds the list, the run file, the two registries and the note together, and the
+  files that close the answer key as they were for exp061. For this run `scripts/stop_signs.py` has two more signs, tasks
+  that are lost again and an answer with little work in it, and none for the averages of cost, tokens and time.
+  `scripts/a62_full220_readout.py` takes the run as its `--retry` without a change. The stage readouts of exp061 and
+  exp062, which show what was lost and why, are in `batch-runner/docs/run_records/astra62_rest175_readout_20270101/`.
 - 2026-12-28: gpt-6.2-astra's other 175 tasks of the 220, registered and approved
   (`docs/astra62-preregistration-amendment-2.md`). `exp061_a62_rest88` takes gpt-6-astra's exp052 list of 88 tasks and
   `exp062_a62_rest87` its exp053 list of 87. With `exp060_a62_head45` they are all 220 tasks, once each. They are set up

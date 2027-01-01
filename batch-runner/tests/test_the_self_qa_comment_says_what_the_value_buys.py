@@ -157,12 +157,13 @@ def test_the_silent_ones_are_still_silent(qa_budgets):
     Astra 220's one retry round, is the fortieth. exp063_sol_marked6, six tasks
     once more on gpt-5.6-sol, is the forty-first. exp061_a62_rest88 and
     exp062_a62_rest87, gpt-6.2-astra on the other 175 tasks of the 220, are the
-    forty-second and forty-third. The
+    forty-second and forty-third. exp064_a62_retry, the one retry round of its
+    220, is the forty-fourth. The
     number counts files, so adding one moves it, and moving it here in the same
     change that adds the file is the visible decision this pin asks for.
     """
     silent = [c for _, _, v, c in qa_budgets if v <= 1 and not c.strip()]
-    assert len(silent) == 43
+    assert len(silent) == 44
 
 
 def test_the_infra_retry_comment_was_not_swept_up():

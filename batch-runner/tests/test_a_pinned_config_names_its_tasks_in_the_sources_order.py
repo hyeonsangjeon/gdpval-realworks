@@ -40,13 +40,13 @@ back in their own prepared order (`23ede7c5...` for exp033's five,
 
 So the rule is per-experiment, and this file resolves it per-experiment via
 `rerun_identity.experiment_id`. Getting that wrong is expensive in both
-directions. The 22 experiments listed below (exp027, exp033, exp034, exp035,
+directions. The 23 experiments listed below (exp027, exp033, exp034, exp035,
 exp036, exp037, exp038, exp039, exp040, exp041, exp047, exp048, exp049, exp050,
-exp051, exp052, exp053, exp056, exp060, exp061, exp062 and exp063) pin ids, and
-all but exp052, exp053, exp061, exp062 and exp063 pin them out of base order, so
-holding their grading configs to the base order would reject the only pin that
-can actually work. Those five keep the base order's own subsequence, so for them
-the two references agree.
+exp051, exp052, exp053, exp056, exp060, exp061, exp062, exp063 and exp064) pin
+ids, and all but exp052, exp053, exp061, exp062 and exp063 pin them out of base
+order, so holding their grading configs to the base order would reject the only
+pin that can actually work. Those five keep the base order's own subsequence, so
+for them the two references agree.
 exp035 is the sharpest case: it pins the same 220 ids as the base corpus, as
 the same set, with no duplicates, differing from index 0 onward. Copied either
 way round the file looks completely correct.
@@ -97,6 +97,7 @@ EXPERIMENTS_THAT_PIN_IDS = (
     "exp061_a62_rest88",
     "exp062_a62_rest87",
     "exp063_sol_marked6",
+    "exp064_a62_retry",
 )
 #: The five that pin ids in the base order's own subsequence, on purpose: the
 #: Astra 220 completion walks the 175 tasks outside the panel and its extension

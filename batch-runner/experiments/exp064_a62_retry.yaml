@@ -1,0 +1,155 @@
+# Codex against Foundry: gpt-6.2-astra, the one retry round of its 220 tasks
+# =============================================================================
+#
+# gpt-6.2-astra solves the 220 tasks in three runs: exp060_a62_head45,
+# exp061_a62_rest88 and exp062_a62_rest87. Every task that is lost there through
+# Azure or through our own setup gets one new attempt here, with exp062's setup
+# and the same judge. The rules are in
+# docs/astra62-preregistration-amendment-2.md, sections 4 and 7 to 10.
+# docs/astra62-preregistration-amendment-3.md names each task with its line in
+# the job log, and says how the ceiling is worked out, when the run is sent and
+# when it stops.
+#
+# Step 1 copies the name and the description below into the workspace, which the
+# model's commands can read. So the two do not say why these tasks are here, and
+# they do not mention the answer key.
+#
+# Approval and money
+# ------------------
+#
+# Both stand in sol_batch_controls.RUNS and sol_batch_grading.APPROVALS and not
+# here: USD 600 for solving and judging together, which is what exp061 and
+# exp062 left of the USD 1,500 (amendment 3, section 3). Without an approval in
+# the first, step 2 would refuse to solve before its first request
+# ("sol_batch_run_not_approved"). The list below is final too.
+# tests/test_a62_retry_registration.py holds it together with the proof that each
+# task was lost, the two registries and the note.
+#
+# How it is sent
+# --------------
+#
+# Once, and only after everything that amendment 3, section 2 asks for:
+#
+#   gh workflow run batch-run.yml --ref main \
+#     -f experiment_yaml=exp064_a62_retry -f wall_timeout=0 \
+#     -f codex_foundry_confirmed=true
+#
+# Each task gets one new attempt of up to 30 minutes. max_retries 3 starts it
+# again only if Azure refused it for rate or if the attempt never began, so it
+# gets four attempts at most. A part solves for 170 minutes and finishes the task
+# it is on. So up to five tasks fit into one part even if each takes the whole
+# 30 minutes. relay_max_runs 0 holds back a second part until the stop signs have
+# been read with scripts/stop_signs.py. How a second part is sent and what each
+# kind of red job means: the head of exp062_a62_rest87.yaml. It holds here with
+# this run's name in the place of exp062's, but for one thing: if the lock keeps
+# refusing, nothing is mended on main and sent again until the owner has decided,
+# because from exp061's first part to this run's first part the lock does not
+# change (amendment 2, section 10).
+
+experiment:
+  id: "exp064_a62_retry"
+  name: "Codex command-line tool against Foundry: gpt-6.2-astra once more on single tasks of the 220"
+  description: >-
+    gpt-6.2-astra once more on single tasks of the 220 that it works on in
+    exp060_a62_head45, exp061_a62_rest88 and exp062_a62_rest87, with exp062's
+    setup and judge.
+  author: "Hyeonsang Jeon"
+  created_at: "2026-12-29"
+
+control:
+  fixed:
+    - reasoning_effort
+    - context_window
+    - prompt
+    - temperature
+    - self_qa
+    - retry_budget
+    - execution_environment
+    - tasks
+  changed:
+    # Against gpt-6-astra on the same tasks (exp059_astra_full220).
+    - model
+    # Its Azure resource is in East US, gpt-6-astra's in East US 2.
+    - azure_region
+    # Closed while the model works, as in exp061 and exp062. In exp060 it was
+    # not.
+    - answer_key_access
+
+data:
+  # HyeonSang/<experiment.id>, as in exp033-exp041. Step 0 creates it, step 7
+  # uploads to it, and grade-run.yml downloads from it.
+  source: "HyeonSang/exp064_a62_retry"
+  filter:
+    sector: null
+    occupation: null
+    sample_size: null
+    # The lost tasks in the order of their runs: exp060's, exp061's, exp062's.
+    # sol_batch_controls.RUNS pins their number and their digest.
+    task_ids:
+      - "be830ca0-b352-4658-a5bd-57139d6780ba"
+      - "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96"
+      - "94925f49-36bc-42da-b45b-61078d329300"
+condition_a:
+  name: "Codex command-line tool, Foundry deployment"
+  model:
+    provider: "azure"
+    # Must equal execution.codex.model: CodexAgentRunner.run refuses a
+    # mismatch rather than calling one deployment and recording another.
+    deployment: "gpt-6.2-astra"
+    # Codex owns the request, so these are inherited defaults, not claims
+    # about what was sent. The effort it sends is the one execution.codex
+    # names.
+    temperature: 0.0
+    seed: 42
+    reasoning_effort: null
+  prompt:
+    # Byte-for-byte exp033's to exp041's.
+    system: |
+      You are completing a professional work task. You have a terminal and a
+      working directory. Do the task and leave the finished deliverables in
+      the working directory as real files.
+    prefix: null
+    body: null
+    suffix: null
+  # Off, for the reason exp033 gives.
+  qa:
+    enabled: false
+    max_retries: 0
+    model: null
+    min_score: 6
+    prompt: ""
+
+execution:
+  mode: "codex_foundry"
+  codex:
+    endpoint_from_route: true
+    model: "gpt-6.2-astra"
+    # Max, never ultra, and no service tier.
+    reasoning_effort: "max"
+    model_context_window: 1000000
+    # Both 0 on purpose; retries live in max_retries below, where they are
+    # counted.
+    request_max_retries: 0
+    stream_max_retries: 0
+  # Wall clock for one turn, as in exp033-exp041. A turn that reaches it is a
+  # timeout zero, never retried (docs/astra62-preregistration.md).
+  timeout: 1800
+  # Attempts after an infrastructure failure, per task: four at most, as in
+  # exp036-exp041. The USD gate can refuse to start any of them.
+  max_retries: 3
+  # Off, as in exp036-exp041.
+  resume_max_rounds: 0
+  # As in exp036-exp041: LibreOffice and the rest of that step's packages.
+  install_libreoffice: true
+  # Step 2's watchdog in minutes, used because the dispatch passes
+  # wall_timeout 0. It ends a part after 170 minutes.
+  wall_timeout: 170
+  # No part sends the next one: the stop signs are read first. See "How it is
+  # sent" in the header.
+  relay_max_runs: 0
+
+output:
+  # Nothing in codex_foundry mode reads this to decide an upload; the
+  # dispatch's dry_run: false does. Written true so the two agree.
+  publish_to_hf: true
+  submit_to_evals: false
