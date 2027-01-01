@@ -28,8 +28,9 @@ entries land under a fresh dated heading the day they merge to `main`.
     be drawn.
   - 68 answers of the three 220s (22 of gpt-5.6-sol, 26 of gpt-6-astra, 20 of gpt-6.2-astra) hold a file or text that
     the judge was not shown before. They are registered for one more marking at run ordinal 3 (`REPAIR_RUNS` in
-    `sol_batch_grading.py`, twelve configs `grading_configs/*_repair.yaml`). None opens before the owner approves the
-    amount. `batch-runner/docs/run_records/grader_repair_20270102/list.json` names them with the reason.
+    `sol_batch_grading.py`, twelve configs `grading_configs/*_repair.yaml`). The owner approved 400 dollars for the
+    twelve together on 2027-01-02, before the first of them.
+    `batch-runner/docs/run_records/grader_repair_20270102/list.json` names the answers with the reason.
   - `scripts/grader_repair_readout.py` will put the new marks beside the published ones. Without a new mark it gives the
     published averages and gaps.
   - The approval of November's parity regrade (`e35par`) is retired (`RETIRED`): it was used up, and its eight tasks

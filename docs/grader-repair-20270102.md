@@ -94,8 +94,8 @@ same program marked them, so their scores can have the same mistakes. They are n
 - Each answer is marked once. Its new mark counts, whatever it is, higher or lower. Nobody looks at a new mark and asks
   for another. If an answer that had a score gets none this time, it counts as lost through our grading program.
 - There are twelve gradings, one for each run that the 68 answers come from, each with its own ceiling in dollars
-  (`REPAIR_RUNS` in `sol_batch_grading.py`). None starts before the owner of this project has approved the amount. A
-  grading that is cut off goes on under the same ceiling where it stopped.
+  (`REPAIR_RUNS` in `sol_batch_grading.py`). The owner of this project approved 400 dollars for the twelve together on
+  2027-01-02, before the first of them. A grading that is cut off goes on under the same ceiling where it stopped.
 - If a grading reaches its ceiling, it is over. Its answers without a new mark keep the published one, and the report
   names them.
 

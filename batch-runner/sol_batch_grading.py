@@ -793,7 +793,11 @@ REPAIR_RUNS = (
 )
 #: The owner's words for these runs, or None while they are only registered:
 #: then no ceiling stands and every one of them refuses.
-REPAIR_APPROVED: str | None = None
+REPAIR_APPROVED: str | None = (
+    '2027-01-02 owner ("보내", about 01:20 KST, 2027-01-01 16:20 UTC): mark the 68 answers of'
+    " docs/grader-repair-20270102.md once more with the repaired grading program; USD 400 for the twelve gradings"
+    " together"
+)
 REPAIR: tuple[Approval, ...] = tuple(
     Approval(
         experiment_id=experiment_id,
@@ -803,7 +807,7 @@ REPAIR: tuple[Approval, ...] = tuple(
         exclusive_experiment=False,
         inference_revision=revision,
         task_ids_sha256=task_ids_sha256,
-        approved=REPAIR_APPROVED,
+        approved=f"{REPAIR_APPROVED}, USD {ceiling} of it for this one" if REPAIR_APPROVED else None,
         booking_basis=BASIS_TENANT_20261126,
         run_ordinal=3,
     )
