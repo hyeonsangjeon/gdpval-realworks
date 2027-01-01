@@ -455,6 +455,10 @@ function composedReadingProblems(composition, partIds, taskIds) {
   }
   for (const field of ['tasks', 'higher', 'lower', 'equal']) whole(both?.[field], `comparison.judged_for_both.${field}`);
   text(both?.rule, 'comparison.judged_for_both.rule');
+  if (both?.interval !== undefined) {
+    for (const end of ['low', 'high']) number(both.interval?.[end], `comparison.judged_for_both.interval.${end}`);
+    text(both.interval?.rule, 'comparison.judged_for_both.interval.rule');
+  }
   const { checked, not_checked: unchecked } = comparison.served_model ?? {};
   need(
     Array.isArray(checked) && Array.isArray(unchecked)

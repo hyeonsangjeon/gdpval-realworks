@@ -257,8 +257,47 @@ test('the note on the one retry round says what its record says', () => {
   assert.ok(text.includes("On 1 of the 3 tasks, the reports on five schools (94925f49), the model's commands named the folder where a copy of the table with all rubrics lay. It was closed."), text)
 })
 
+test('the note on the 220 of which 176 were done with the key closed says what its record says', () => {
+  const { beside, card, closed, gap, short, text, tasks, link } = answerKeyNote('exp065_a62_full220')
+  const path = link.href.split('/blob/main/')[1]
+  assert.equal(path, 'batch-runner/docs/run_records/astra62_220_readout_20270102.md')
+  const flat = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ')
+  const rules = readFileSync(join(ROOT, 'docs/astra62-preregistration-amendment-2.md'), 'utf8').replace(/\s+/g, ' ')
+  // Every text with an average of the 220 gives the 45 and the 175 apart, and says that this tells nothing about the key.
+  assert.ok(rules.includes('**Every text that gives an average of the 220 says this in the same paragraph,** and gives the 45 and the 175 apart.'))
+  const [, all, first, rest] = flat.match(/\| with the retry, the tasks with a score \| (\d+\.\d+ \(\d+\)) \| (\d+\.\d+ \(\d+\)) \| (\d+\.\d+ \(\d+\)) \|/)
+  const over = (cell, join) => cell.replace(/ \((\d+)\)/, ` ${join} $1`)
+  for (const words of [beside, short, card, text]) {
+    assert.ok(words.includes(`Its average is ${over(first, 'over')} of the 45 and ${over(rest, 'over')} of the 175. The 45 are the harder tasks, so this says nothing about the key.`), words)
+    assert.ok(words.includes('gpt-6.2-astra did the first 45 tasks while our copy of the answer key'), words)
+  }
+  // That commands of this model named the folder, and what this does not show, stands wherever the average does (section 7).
+  assert.ok(rules.includes('It does not show what they looked for. Every text that gives an average of the 220 then says so'))
+  for (const words of [beside, short, card, text]) assert.match(words, /folder .*closed|closed folder/)
+  for (const words of [beside, short, card, text]) assert.match(words, /go there.* (?:and not|does not show) what they looked for\./)
+  const [, named] = flat.match(/On (\d+) of the tasks that the model did with the key closed, its commands named the folder/)
+  assert.ok(beside.includes(`On ${named} of the tasks done with the key closed, the commands of gpt-6.2-astra named the folder where copies of the checklists lay. It was closed.`), beside)
+  assert.ok(short.includes(`On ${named} tasks its commands named the closed folder`), short)
+  assert.ok(text.includes(`On ${named} of these ${closed} tasks the model's commands named the folder`), text)
+  assert.ok(flat.includes(`So ${closed} tasks were done with the key closed and ${220 - closed} with the key within reach`))
+  assert.ok(text.includes(`So ${closed} of the 220 tasks were done with the key closed.`) && text.includes(`the other ${220 - closed}, when it was open`), text)
+  // With every gap, in the same sentence.
+  assert.ok(rules.includes('**With every gap we say in the same sentence that on the 175 tasks only gpt-6.2-astra worked with the key closed, and that this is more likely to have cost it points than to have helped it.**'))
+  assert.equal(gap, 'on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, which is more likely to have cost it points than to have helped it')
+  // No answer is marked, and the average without the two that a looser reading would mark.
+  assert.deepEqual(tasks, [])
+  const [, without] = flat.match(/\| with the retry, the tasks with a score \| \d+\.\d+ \(214\) \| (\d+\.\d+ \(213\)) \|/)
+  assert.ok(text.endsWith(`Without them the average is ${over(without, 'over')} tasks, not ${over(all, 'over')}.`), text)
+  // Only this run was done in two ways.
+  for (const other of [...SOL, 'exp035_codex_foundry_full220', 'exp059_astra_full220', 'exp061_a62_rest88']) assert.deepEqual([answerKeyNote(other).beside, answerKeyNote(other).closed, answerKeyNote(other).gap], [undefined, undefined, undefined], other)
+  const source = (...name) => readFileSync(join(ROOT, 'src', 'components', ...name), 'utf8')
+  assert.match(source('results', 'ScoreDots.tsx'), /\{note\?\.beside\}/)
+  assert.match(source('results', 'ResultsView.tsx'), /On the other \$\{closed\} it was closed\./)
+  assert.match(source('run', 'Composition.tsx'), /comparisonView\(meta, answerKeyNote\(meta\.experiment_id\)\?\.gap\)/)
+})
+
 test('what a page says at first about the answer key is short, and says nothing that the whole note does not say', () => {
-  const ids = [...SOL, 'exp059_astra_full220', 'exp063_sol_marked6', 'exp061_a62_rest88', 'exp062_a62_rest87', 'exp064_a62_retry']
+  const ids = [...SOL, 'exp059_astra_full220', 'exp063_sol_marked6', 'exp061_a62_rest88', 'exp062_a62_rest87', 'exp064_a62_retry', 'exp065_a62_full220']
   for (const id of ids) {
     const { short, text, tasks } = answerKeyNote(id)
     assert.ok(short.length <= 420 && short.length < text.length * 0.7, `${id}: ${short.length} of ${text.length} characters`)

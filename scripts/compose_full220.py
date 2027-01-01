@@ -60,8 +60,10 @@ schema ``composed-report-v2``): the judge; what the runs booked, each side on
 its own basis and never one sum; the tasks judged partly by ear, through
 gpt-audio-1.5; the tasks without a score, and whose loss each is; and, given another composite, the comparison
 docs/astra-preregistration.md fixes: both ways of counting side by side, and
-section 7's statistic on the tasks judged for both. exp042 was published
-before this and stays ``composed-report-v1``.
+section 7's statistic on the tasks judged for both. Where a model's own rules
+fix a two-sided interval for that gap (``TWO_SIDED``), it stands beside the
+statistic, and the page prints it in its place. exp042 was published before
+this and stays ``composed-report-v1``.
 
 Receipts are projected with ``batch-runner/core/cost_projection.py``. A change
 to that module's rules fails ``scripts/__tests__/test_compose_full220.py`` on
@@ -97,7 +99,7 @@ HF_USER = "HyeonSang"
 JUDGE_MODEL = "gpt-5.6-sol"
 JUDGE_EFFORT = "max"
 #: How a model is written in an entry's name; any other model keeps its slug.
-MODEL_NAMES = {"gpt-5.6-sol": "GPT-5.6 Sol", "gpt-6-astra": "GPT-6 Astra"}
+MODEL_NAMES = {"gpt-5.6-sol": "GPT-5.6 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6.2-astra": "GPT-6.2 Astra"}
 NUMBER_WORDS = {3: "three", 4: "four", 5: "five", 6: "six"}
 FILE_RULE = ("first-attempt counts, then each retry part's file-requiring task moves from failed to "
              "succeeded when the retry delivered; recounted from the 220 rows")
@@ -117,6 +119,8 @@ COST_FIELDS = ("problem_solving_cost", "grading_cost")
 AUDIO_TOOL = "audio_judge"
 AUDIO_EVIDENCE = "docs/astra-preregistration-amendment-12.md"
 PREREGISTRATION = "docs/astra-preregistration.md"
+#: A model whose own rules fix a two-sided interval for the same gap, and where they do. Its entry carries both.
+TWO_SIDED = {"gpt-6.2-astra": "docs/astra62-preregistration-amendment-2.md"}
 RECORDS = "batch-runner/docs/run_records"
 #: ``<record>/`` files, in the order the readout is made.
 READOUTS = ("first_attempt.json", "with_retry.json")
@@ -752,13 +756,16 @@ def _read_other(composed_id: str, repo_root: Path) -> Other:
                  tuple(sorted(part["date"] for part in meta["parts"])))
 
 
-def paired(mine: list[dict], theirs: list[dict], order: list[str]) -> dict:
+def paired(mine: list[dict], theirs: list[dict], order: list[str], two_sided: str | None = None) -> dict:
     """docs/astra-preregistration.md section 7 on two readouts' task rows: mine minus theirs, judged for both.
 
     The mean difference and its one-sided 95% paired-bootstrap lower bound
     (seed 20261217, 100,000 resamples), exact and to two decimals. ``order``
     is the order the deltas are drawn from: the first attempts' task lists, in
     the order of the runs, which begins with the 45 of P2 and P2b.
+
+    With ``two_sided``, the document that fixes it, the two-sided 95% interval
+    from the same draws stands beside it (``scripts/compare_runs.py``, gap).
     """
     tool = _statistic_tool()
 
@@ -782,7 +789,14 @@ def paired(mine: list[dict], theirs: list[dict], order: list[str]) -> dict:
         "equal": sum(delta == 0 for _task, delta in deltas),
         "rule": PREREGISTRATION, "seed": tool.SEED, "resamples": tool.RESAMPLES,
         "order": "the first attempts' task lists, in the order of the runs",
+        **({} if two_sided is None else {"interval": _interval([delta for _task, delta in deltas], two_sided)}),
     }
+
+
+def _interval(deltas: list[int], rule: str) -> dict:
+    gap = load_script("compare_runs").gap(deltas)
+    return {"low": float(gap["low"]), "high": float(gap["high"]), "low_exact": gap["exact"]["low"],
+            "high_exact": gap["exact"]["high"], "rule": rule}
 
 
 def _both_ways(mine: dict, theirs: dict) -> dict:
@@ -820,16 +834,16 @@ def _served(runs: dict[str, Run], first_attempt: dict, with_retry: dict, repo_ro
     A run without any is named as not checked.
     """
     tool = load_script("astra_p2b_readout")
+    # P2b's reader knows the Codex entries of December's two models; this one takes the held entry from the registry.
+    reader = load_script("compare_runs")
     checked, not_checked = [], []
     for name, run in runs.items():
         paths = controls_records(name, repo_root)
         if not paths:
             not_checked.append(name)
             continue
-        attempts, problems = tool.load_controls(name, [json.loads(path.read_text("utf-8")) for path in paths],
-                                                run.report["meta"]["ordered_task_ids"])
-        if problems:
-            raise SystemExit("; ".join(problems))
+        attempts = reader.read_attempts(name, [json.loads(path.read_text("utf-8")) for path in paths],
+                                        run.report["meta"]["ordered_task_ids"])
         readout = with_retry if run.part.role == "retry" else first_attempt
         tool.controls_cover(name, {task["task_id"]: tool.Row(
             task_id=task["task_id"], judged=False, pct_h=None, cls=tool.SSR.outcome_class(task))
@@ -865,7 +879,8 @@ def _comparison(composition: Composition, runs: dict[str, Run], first_attempt: d
         "first_attempt": _both_ways(first_attempt, other.first_attempt),
         "with_retry": _both_ways(with_retry, other.with_retry),
         "judged_for_both": paired(with_retry["tasks"], other.with_retry["tasks"],
-                                  [task["task_id"] for task in first_attempt["tasks"]]),
+                                  [task["task_id"] for task in first_attempt["tasks"]],
+                                  TWO_SIDED.get(next(iter(runs.values())).report["meta"]["model"])),
         "served_model": _served(runs, first_attempt, with_retry, repo_root),
         "judge_drift": drift,
     }
@@ -1273,8 +1288,10 @@ def describe(meta: dict) -> str:
                          f"{only['this_tasks']} judged ({comparison['with']}: {zero['other']:.2f}, "
                          f"{only['other']:.2f} on {only['other_tasks']})")
         both = comparison["judged_for_both"]
+        between = both.get("interval")
         lines.append(f"  judged for both ({both['tasks']}): {both['mean_difference']:+.2f}, one-sided 95% lower bound "
-                     f"{both['lower_bound']:+.2f}")
+                     f"{both['lower_bound']:+.2f}"
+                     + (f", 95% interval {between['low']:+.2f} to {between['high']:+.2f}" if between else ""))
         if comparison["served_model"]["not_checked"]:
             lines.append("  not checked for answers by another model (no controls records): "
                          + ", ".join(comparison["served_model"]["not_checked"]))

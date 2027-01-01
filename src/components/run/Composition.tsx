@@ -5,6 +5,7 @@ import { pageAddress, useDebug } from '../PageFrame'
 import { inWords, listed } from '../results/readResults'
 import type { CompositeGrade } from '../../hooks/useGrades'
 import { HF_BASE } from '../../hooks/useReports'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 import { bookedAmounts, causeMeanings, comparisonView, priceListName, readoutUrl, roleLabel, shortPartId } from '../../lib/composedReport'
 import type { ReportMeta, ReportSummary } from '../../types/report'
 import { clock, inTime } from './readRun'
@@ -129,12 +130,12 @@ function Change({ name, from, to }: { name: string; from: string; to: string }) 
  */
 function Comparison({ meta }: { meta: ReportMeta }) {
   const debug = useDebug()
-  const view = comparisonView(meta)
+  const view = comparisonView(meta, answerKeyNote(meta.experiment_id)?.gap)
   if (!view) return null
   return (
     <Part title={`Beside ${view.otherModel}`}>
       <div className="space-y-3" data-testid="composition-comparison">
-        <p className="max-w-[880px]"><Link to={pageAddress('experiments', view.otherShortId, debug)} className={LINK}>{view.otherShortId}</Link> did the same tasks with {view.otherModel}. The second tries of both count, and the differences were taken before rounding.</p>
+        <p className="max-w-[880px]"><Link to={pageAddress('experiments', view.otherShortId, debug)} className={LINK}>{view.otherShortId}</Link> did the same tasks with {view.otherModel}. The second tries of both count, and differences are taken before rounding.</p>
         <div className="overflow-x-auto">
           <table className="text-left tabular-nums">
             <thead><tr><th scope="col" className={HEAD}>Average score</th><th scope="col" className={`${HEAD} text-right`}>{meta.model}</th><th scope="col" className={`${HEAD} text-right`}>{view.otherModel} ({view.otherShortId})</th><th scope="col" className={`${LAST_HEAD} text-right`}>Difference</th></tr></thead>
@@ -144,7 +145,7 @@ function Comparison({ meta }: { meta: ReportMeta }) {
                   <th scope="row" className={`${CELL} font-normal`}>{row.label}</th>
                   <td className={`${CELL} text-right`}>{row.mine}</td>
                   <td className={`${CELL} text-right`}>{row.other}</td>
-                  <td className="py-2 text-right" title={row.id === 'judged-only' ? 'Not given: the two averages are over different tasks.' : undefined}>{row.difference}</td>
+                  <td className="py-2 text-right" title={row.why}>{row.difference}</td>
                 </tr>
               ))}
             </tbody>

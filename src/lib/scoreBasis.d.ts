@@ -8,6 +8,12 @@ export function answerKeyNote(experimentId: string | null | undefined): {
 	short: string
 	card: string
 	text: string
+	/** What the first page says beside this run's average, where the rules of the run ask for it. */
+	beside?: string
+	/** What stands in the same sentence as a gap between this run and another, where the rules of the run ask for it. */
+	gap?: string
+	/** Of how many tasks the key was closed, where that is not so for all or none. */
+	closed?: number
 	link: { label: string; href: string }
 } | null
 

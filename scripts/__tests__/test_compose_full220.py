@@ -15,6 +15,7 @@ import shutil
 import subprocess
 from fractions import Fraction
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -256,6 +257,42 @@ def test_a_task_another_model_may_have_answered_holds_the_comparison(changed):
     last.unlink()
     with pytest.raises(SystemExit, match="have no admitted attempt in the controls records given"):
         builder._served(runs, first_attempt, with_retry, changed)
+
+
+def test_a_run_of_gpt_6_2_astra_is_checked_against_its_own_codex_entry(tmp_path):
+    # Its records name another Codex entry than December's two models, and P2b's reader refused them for it.
+    name = "exp060_a62_head45"
+    record = REPO_ROOT / "batch-runner/docs/run_records/astra62_head45_readout_20261224"
+    target = tmp_path / tree.RECORD / "controls_records"
+    target.mkdir(parents=True)
+    for path in (record / "controls_records").glob(f"{name}.run-*.json"):
+        shutil.copy(path, target)
+    readout = json.loads((record / "stage_readouts" / f"{name}.readout.json").read_text("utf-8"))
+    order = [task["task_id"] for task in readout["tasks"]]
+    runs = {name: SimpleNamespace(report={"meta": {"ordered_task_ids": order}}, part=SimpleNamespace(role="first"))}
+    assert builder._served(runs, readout, readout, tmp_path) == {"checked": [name], "not_checked": []}
+    # Another entry than the registered one still refuses.
+    edit(builder.controls_records(name, tmp_path)[0],
+         lambda value: value["header"]["catalog"].update(sha256="0" * 64))
+    with pytest.raises(SystemExit, match="exp060_a62_head45 leg 1: catalog.sha256 is '0000"):
+        builder._served(runs, readout, readout, tmp_path)
+
+
+def test_gpt_6_2_astras_entry_also_has_the_interval_that_its_own_rules_fix():
+    """Amendment 2 to its registration, section 6: two-sided, from the draws of the one-sided bound."""
+    def both(composed_id: str) -> dict:
+        path = REPO_ROOT / "batch-runner/results" / composed_id / "report/report_data.json"
+        return json.loads(path.read_text("utf-8"))["meta"]["composition"]["comparison"]["judged_for_both"]
+
+    found = both("exp065_a62_full220")
+    figures = json.loads((REPO_ROOT / "batch-runner/docs/run_records/astra62_220_readout_20270102/figures/as_it_is.json")
+                         .read_text("utf-8"))["gaps"]["main"]["gaps"]["a"]
+    assert found["interval"] == {"low": -2.5, "high": 0.74, "low_exact": figures["exact"]["low"],
+                                 "high_exact": figures["exact"]["high"],
+                                 "rule": "docs/astra62-preregistration-amendment-2.md"}
+    assert (found["tasks"], found["mean_difference_exact"]) == (figures["tasks"], figures["exact"]["gap"])
+    assert found["interval"]["low"] < found["lower_bound"] < found["mean_difference"] < found["interval"]["high"]
+    assert "interval" not in both("exp059_astra_full220")
 
 
 def test_the_six_tasks_judged_by_ear_are_named(entry):

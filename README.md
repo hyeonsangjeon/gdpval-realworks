@@ -126,7 +126,7 @@ establish a C-over-B benefit. No further paid execution is authorized.
 
 <p align="center">
   <a href="https://hyeonsangjeon.github.io/gdpval-realworks/">
-    <img src="docs/images/dashboard-results.png" alt="First page of the GDPVal RealWorks dashboard: the judged score of every task as a dot, for four models on the same 220 tasks" width="840" />
+    <img src="docs/images/dashboard-results.png" alt="First page of the GDPVal RealWorks dashboard: the judged score of every task as a dot, for five models on the same 220 tasks" width="840" />
   </a>
 </p>
 <p align="center"><em>Live evidence: experiment comparisons, failure analysis, external grades, and field notes.</em></p>

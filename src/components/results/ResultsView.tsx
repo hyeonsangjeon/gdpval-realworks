@@ -65,7 +65,8 @@ function Lead({ results }: { results: Results | null }) {
 const lost = (run: Run) => run.reasons.filter(({ id }) => ['service', 'grader', 'type'].includes(id)).reduce((sum, { tasks }) => sum + tasks, 0)
 
 /** What else is not the same between the runs, for a reader who is about to compare two averages. */
-function Differences({ results: { runs, shared } }: { results: Results }) {
+function Differences({ results: { runs, shared, tasks } }: { results: Results }) {
+  const partly = runs.flatMap(({ model, grade }) => { const closed = answerKeyNote(grade.split('__')[0])?.closed; return closed ? [`For ${model} that was so on ${tasks.length - closed} of the tasks. On the other ${closed} it was closed.`] : [] })
   return (
     <details className="group rounded-md border border-dash-border bg-dash-card px-4 py-3 text-sm md:px-6">
       <summary className="cursor-pointer rounded-sm text-dash-text"><span className="font-semibold text-dash-heading">Before you compare two averages:</span> each published average covers a different set of tasks. With missing scores as 0, a fault of the service or of our own grader counts as 0 too. The runs also differ in more than the model. <span className="text-dash-accent underline underline-offset-4">What differs</span></summary>
@@ -92,7 +93,7 @@ function Differences({ results: { runs, shared } }: { results: Results }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 max-w-[880px] text-dash-text-secondary">The answer key is the checklists and quotes from the expert answers. By our own mistake it lay where {listed(runs.filter((run) => answerKeyNote(run.grade.split('__')[0])).map((run) => run.model))} could read it. Our grader also changed between the runs. Of the missing scores, the service or our own grader lost {listed(runs.map((run) => `${lost(run)} of ${run.zero + run.none} (${run.model})`))}. On the {shared.tasks} tasks that the judge read for every model, the averages are {listed(runs.map((run, index) => `${shared.averages[index].toFixed(1)} (${run.model})`))}.</p>
+      <p className="mt-3 max-w-[880px] text-dash-text-secondary">The answer key is the checklists and quotes from the expert answers. By our own mistake it lay where {listed(runs.filter((run) => answerKeyNote(run.grade.split('__')[0])).map((run) => run.model))} could read it. {partly.map((said) => `${said} `)}Our grader also changed between the runs. Of the missing scores, the service or our own grader lost {listed(runs.map((run) => `${lost(run)} of ${run.zero + run.none} (${run.model})`))}. On the {shared.tasks} tasks that the judge read for every model, the averages are {listed(runs.map((run, index) => `${shared.averages[index].toFixed(1)} (${run.model})`))}.</p>
     </details>
   )
 }

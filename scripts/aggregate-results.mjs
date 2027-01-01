@@ -46,7 +46,7 @@ export const EXP035_OUTCOMES = 'batch-runner/docs/run_records/exp035_run34685779
  * had read a wrong file type out of the task's text. We compared the public task
  * texts, the files that were handed in and the types that the grader looked for.
  */
-const FILES_FITTED = ['11593a50', '15d37511', '1e5a1d7f', '552b7dd0', '6074bba3', 'a69be28f', 'a95a5829', 'd4525420']
+const FILES_FITTED = ['11593a50', '15d37511', '15ddd28d', '1e5a1d7f', '552b7dd0', '6074bba3', 'a69be28f', 'a95a5829', 'd4525420']
 
 const must = (condition, message) => { if (!condition) throw new Error(`results: ${message}`) }
 

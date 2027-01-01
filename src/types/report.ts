@@ -343,6 +343,8 @@ export interface ComposedComparison {
     seed: number
     resamples: number
     order: string
+    /** Two-sided 95% from the same draws, for a model whose own rules fix it. `rule` is where they do. */
+    interval?: { low: number; high: number; low_exact: string; high_exact: string; rule: string }
   }
   /** Runs whose controls records show which model answered, and runs without such records. */
   served_model: { checked: string[]; not_checked: string[] }
