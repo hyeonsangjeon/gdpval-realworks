@@ -7,6 +7,7 @@ import { APART } from './GapBars'
 import { Chip, Numbers } from './ResultCard'
 import { monthOf, plural, points, swarm, type Results, type Run } from './readResults'
 import { modelColour } from '../../lib/modelColour'
+import { answerKeyNote } from '../../lib/scoreBasis.js'
 
 const HEIGHT = 84
 
@@ -32,6 +33,7 @@ export default function ScoreDots({ results }: { results: Results }) {
         <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="10" height="10"><Lost x={0} y={0} size={10} /></svg>no score, left out of the published average</li>
       </ul>
       <p className="mt-2 text-[13px] text-dash-text-muted">These averages do not say which model is better. How far the two newest full runs lie apart, task by task, stands in <a href={`#${APART}`} className="text-dash-accent underline underline-offset-4">the last card</a>.</p>
+      {runs.map(({ run, grade }) => ({ run, note: answerKeyNote(grade.split('__')[0]) })).filter(({ note }) => note?.beside).map(({ run, note }) => <p key={run} data-testid={`beside-${run}`} className="mt-1.5 text-[13px] text-dash-text-secondary">{note?.beside} <a className="text-dash-accent underline underline-offset-4" href={note?.link.href} target="_blank" rel="noopener noreferrer">{note?.link.label}</a></p>)}
       <Numbers
         of="The full runs that were judged"
         table={{
