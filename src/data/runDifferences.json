@@ -43,5 +43,6 @@
   "exp060": { "different": "The 45 tasks that gpt-6-astra and gpt-5.6-sol had both done in December, with the same set-up." },
   "exp061": { "different": "The first 88 of the 175 tasks that were not in exp060. The model could no longer open the answer key." },
   "exp062": { "different": "The last 87 of the 175 tasks that were not in exp060. The model could no longer open the answer key." },
-  "exp063": { "different": "Six tasks given to the model once more, after we had closed off the answer key that it could open before." }
+  "exp063": { "different": "Six tasks given to the model once more, after we had closed off the answer key that it could open before." },
+  "exp064": { "different": "The three tasks that exp060, exp061 and exp062 lost through Azure, given to the model once more, with the answer key closed." }
 }

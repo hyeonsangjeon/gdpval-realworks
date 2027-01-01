@@ -237,8 +237,28 @@ test('the note on the other half says what its part of the record says', () => {
   assert.ok(text.includes("Three tasks have no answer. Azure's content filter stopped two. By our rules that is the model's loss, and they are not solved again. The third was lost when the connection to Azure broke and goes into the one retry round. What it scores there counts among the 220, not in the average here."), text)
 })
 
+test('the note on the one retry round says what its record says', () => {
+  const { card, text, tasks, short, link } = answerKeyNote('exp064_a62_retry')
+  const path = link.href.split('/blob/main/')[1]
+  assert.equal(path, 'batch-runner/docs/run_records/astra62_retry_search_20270101.md')
+  const flat = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ')
+  const rules = readFileSync(join(ROOT, 'docs/astra62-preregistration-amendment-3.md'), 'utf8').replace(/\s+/g, ' ')
+  assert.ok(card.startsWith("Note of 2027-01-01: this run holds only the 3 tasks that the three runs over gpt-6.2-astra's 220 tasks (exp060, exp061 and exp062) lost because the connection to Azure broke or Azure was overloaded."), card)
+  assert.ok(flat.includes('in exp060 and exp062 the connection broke, and in exp061 Azure was overloaded.'))
+  assert.ok(text.startsWith(card.split(" The grade's page")[0]), text)
+  for (const words of [short, card, text]) assert.ok(words.includes('An average of 3 tasks says nothing about the model.') && words.includes('our copy of the answer key'), words)
+  assert.ok(flat.includes('Nothing is concluded from the average of three tasks.'))
+  assert.ok(rules.includes('There is no second round.') && flat.includes('There is no second retry round.') && text.includes('There is no second retry round.'))
+  assert.ok(rules.includes('The figures of the three runs themselves do not change.') && text.includes('and not in the average of the run that lost it.'))
+  assert.deepEqual(tasks, [])
+  assert.ok(flat.includes('**All three tasks have an answer now, and none of the answers is marked.**'))
+  assert.ok(text.includes('We searched the 3 answers for content of the key before they were graded, and none holds enough of it to reach the limits in our rules. That proves little'), text)
+  assert.match(flat, /\*\*On one of the three tasks, reports on five schools \(94925f49\), the model's commands named the folder where a copy of the table with all checklists lay\.\*\* It was closed\./)
+  assert.ok(text.includes("On 1 of the 3 tasks, the reports on five schools (94925f49), the model's commands named the folder where a copy of the table with all rubrics lay. It was closed."), text)
+})
+
 test('what a page says at first about the answer key is short, and says nothing that the whole note does not say', () => {
-  const ids = [...SOL, 'exp059_astra_full220', 'exp063_sol_marked6', 'exp061_a62_rest88', 'exp062_a62_rest87']
+  const ids = [...SOL, 'exp059_astra_full220', 'exp063_sol_marked6', 'exp061_a62_rest88', 'exp062_a62_rest87', 'exp064_a62_retry']
   for (const id of ids) {
     const { short, text, tasks } = answerKeyNote(id)
     assert.ok(short.length <= 420 && short.length < text.length * 0.7, `${id}: ${short.length} of ${text.length} characters`)

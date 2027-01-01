@@ -13,6 +13,14 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2027-01-01: the one retry round of gpt-6.2-astra's 220 tasks is solved (`exp064_a62_retry`). All three tasks that were
+  lost through Azure or the connection to it have an answer now. The answers were searched for content of the answer key
+  before they are judged, and none is marked. On one of the three tasks, 94925f49, the model's commands named the folder
+  where a copy of the table with all checklists lay, which was closed. With exp061 and exp062 that makes 10 of the 176
+  tasks that this model has worked on with the key closed. No stop sign was met. USD 9.87 booked. The record is
+  `batch-runner/docs/run_records/astra62_retry_search_20270101.md`, held to the files beside it by
+  `test_astra62_retry_search.py`. The run's pages will say that an average of three tasks says nothing about the model
+  (`src/lib/scoreBasis.js`).
 - 2026-12-30: the page "Grading" is new. It says how the answers are judged and how far a score can be trusted, and it
   lists every grading. This is the fifth and last step of the new dashboard. **No published score changes.**
   - It starts with the way of one task from its files to its score, in four steps, each with a number. Then come one
