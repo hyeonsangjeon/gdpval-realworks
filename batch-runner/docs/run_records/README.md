@@ -79,6 +79,8 @@ no entry in `results/`.
 **Two runs that finish one model's 220 tasks share the record of what was searched before they were judged:**
 [`astra62_rest175_search_20261229.md`](astra62_rest175_search_20261229.md) (gpt-6.2-astra's other 175 tasks: exp061 and
 exp062). It has no scores and no entry in `results/`.
+The same was done for the three tasks that Azure had broken off, before the one retry round (exp064) was judged:
+[`astra62_retry_search_20270101.md`](astra62_retry_search_20270101.md).
 
 끊긴 실행 기록은 폴더 이름에 실행 번호를 박습니다. 같은 실험을 여러 번 돌리다 끊긴 기록이
 서로 덮어쓰지 않게 하기 위해서입니다.

@@ -1,0 +1,138 @@
+{
+ "schema_version": "stop-signs-v1",
+ "rules": "docs/astra62-preregistration.md",
+ "run": "exp064_a62_retry",
+ "parts": [
+  "53103619562"
+ ],
+ "parts_with_their_own_record": 1,
+ "tasks_started": 3,
+ "tasks_listed": 3,
+ "attempts": 3,
+ "signs": [
+  {
+   "sign": "Cost",
+   "value": "3.29 (9.87 for 3 tasks)",
+   "line": "none for so few tasks",
+   "reading": "no line",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Tokens per task",
+   "value": "new input 57,567, cached input 793,856, output 56,022",
+   "line": "none for so few tasks",
+   "reading": "no line",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Time",
+   "value": "13.99 minutes",
+   "line": "none for so few tasks",
+   "reading": "no line",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Tasks lost again",
+   "value": "0 of the 3 tasks started",
+   "line": "at least 2, and at least half of the tasks started",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "An answer with little work in it",
+   "value": "none",
+   "line": "any answer made with fewer than 5,000 output tokens",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Our 30-minute limit",
+   "value": "0 of 3 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "All of the model's losses",
+   "value": "0 of 3 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A failure for which the job log names no cause",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Azure's losses",
+   "value": "0 in all, no 3 within 10 minutes",
+   "line": "3 within 10 minutes of each other, or 13 in all",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Content filter",
+   "value": "0 in all, at most 0 in 25 tasks in a row",
+   "line": "3 in any 25 tasks in a row",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Another model answered",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A sub-agent started",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "An attempt reported no tokens",
+   "value": "none",
+   "line": "more than 3 in the run",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Our cost check refused a task",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  }
+ ],
+ "another_window": false,
+ "met": [],
+ "cannot_be_read": [],
+ "lost_tasks": [],
+ "to_name": [],
+ "to_look_up": [],
+ "no_entry": {},
+ "notes": [
+  "No report of another model does not prove that the model asked for answered every request."
+ ],
+ "lines_of": "docs/astra62-preregistration-amendment-3.md",
+ "not_read_yet": []
+}
