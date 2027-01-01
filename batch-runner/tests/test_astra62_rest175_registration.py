@@ -167,7 +167,8 @@ def test_each_run_is_registered_exactly_on_both_sides(run):
     assert dataclasses.asdict(twin) == {
         **dataclasses.asdict(grading.EXP060_A62_HEAD45), "experiment_id": run, "config_name": part.config,
         "ceiling_usd": D(part.caps[0]) if YES else None, "approved": grade}
-    assert [other for other in grading.APPROVALS if other.experiment_id == run] == [twin]
+    assert [other for other in grading.APPROVALS
+            if other.experiment_id == run and other not in grading.REPAIR] == [twin]
     # At the end of the list, because other tests count from the front.
     assert grading.APPROVALS[27:29] == (TWINS[EXP061], TWINS[EXP062])
     assert controls.solve_address(entry) == controls.SOLVE_ADDRESS_EASTUS

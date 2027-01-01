@@ -13,6 +13,28 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2027-01-02: the grading program is repaired. It stands between an answer and the judge: it picks the files that the
+  judge is shown and reads their text out. **No published score changes.** The rules are in
+  `docs/grader-repair-20270102.md`. They were written when all scores were known, and before the first new mark.
+  - Choice of files (`core/deliverable_selector.py`): a table says for 215 tasks which kinds of file the task or its
+    checklist asks for (`core/tools/asked_files.py`). Each of them needs a file of its own; if one is not shown yet, the
+    outermost files of that kind are added, and an answer that holds one is no longer refused. Scripts, logs and notes
+    beside the answer step back. Among the 185 answers by experts the choice changes for four: three show a file more,
+    and one a script less.
+  - Reading (`core/tools/read_deliverable.py`): in Word files tables inside tables, text boxes, content controls, simple
+    fields, and tracked insertions, and a pointer to the drawn page in the place of an equation; in PDF files what was
+    filled into a form; in Excel files the results of formulas that were not saved, worked out with LibreOffice and
+    named as such. Any other Word file reads byte for byte as before. Word files whose inner labels carry a prefix can
+    be drawn.
+  - 68 answers of the three 220s (22 of gpt-5.6-sol, 26 of gpt-6-astra, 20 of gpt-6.2-astra) hold a file or text that
+    the judge was not shown before. They are registered for one more marking at run ordinal 3 (`REPAIR_RUNS` in
+    `sol_batch_grading.py`, twelve configs `grading_configs/*_repair.yaml`). The owner approved 400 dollars for the
+    twelve together on 2027-01-02, before the first of them.
+    `batch-runner/docs/run_records/grader_repair_20270102/list.json` names the answers with the reason.
+  - `scripts/grader_repair_readout.py` will put the new marks beside the published ones. Without a new mark it gives the
+    published averages and gaps.
+  - The approval of November's parity regrade (`e35par`) is retired (`RETIRED`): it was used up, and its eight tasks
+    were worked out with the earlier choice of files. Its journal keeps its owner.
 - 2027-01-02: gpt-6.2-astra's 220 tasks are complete and stand on the dashboard as one entry, `exp065_a62_full220`. It
   reads four runs as one: exp060 (45 tasks), exp061 (88), exp062 (87) and the retry exp064 (3). **No published score
   changes.** The record is `batch-runner/docs/run_records/astra62_220_readout_20270102.md`.

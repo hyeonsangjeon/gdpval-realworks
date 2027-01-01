@@ -10,11 +10,13 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 import re
+from collections.abc import Iterator
 from typing import Any
 from urllib.parse import unquote, urlparse
 
 from core.grader_routing import Modality, classify_criterion, is_overall_style_criterion
 from core.media_types import GRADER_AUDIO_EXTENSIONS
+from core.tools.asked_files import ANY, KINDS, WRITTEN, AskedFiles, asked_files, extensions
 
 
 DOCUMENT_EXTENSIONS = {
@@ -242,7 +244,8 @@ def select_deliverables(
         deliverable_summary=deliverable_summary,
         set_aside_copies=True,
     )
-    return _with_requested_images(selection, _coerce_rubric_items(rubric_items or []))
+    selection = _with_requested_images(selection, _coerce_rubric_items(rubric_items or []))
+    return _with_asked_files(selection, asked_files(task_id))
 
 
 def _select_deliverables(
@@ -859,6 +862,207 @@ def _rendition_copies(
         )
         copies.update(p for p in members if p != keep)
     return [p for p in generated if p in copies]
+
+
+#: Files that come along with the work. Code and machine-written records are
+#: never the answer beside the files a task asks for, unless it asks for them
+#: too. Notes and tables may hold something a reader wants to see, so they step
+#: back only as a readme or from a folder below the work (``qa/text.txt``).
+_MACHINE_KINDS = ("code", "json", "yaml")
+_NOTE_KINDS = ("csv", "text", "markdown")
+
+
+#: Endings of files that nothing here can open for the judge.
+_NO_READER = frozenset({".msg", ".doc", ".xls", ".ppt"})
+
+
+def _with_asked_files(
+    selection: DeliverableSelection, asked: AskedFiles | None
+) -> DeliverableSelection:
+    """Show a file for every thing the task asks for, and refuse none of them.
+
+    Each thing the task asks for (``core.tools.asked_files``) needs a file of
+    its own. The choice made so far stands wherever it already shows them.
+    Otherwise the files left aside that could be the missing thing are added
+    (``_offers``), and then
+
+    * a file of a kind nobody asked for steps back if it is the same document
+      as an added one (same name, another ending): the PDF copy of a deck;
+    * helper files step back (``_is_helper``) once every thing has its file.
+      Until then one of them may be standing in for the missing file.
+
+    A refusal ("could not choose", "wrong format") is lifted if an asked file
+    is there. Without one, or for a task without a row, nothing changes.
+    """
+    if asked is None or selection.selection_status == "no_generated_candidate":
+        return selection
+    shown = _flatten_paths(selection.primary_targets)
+    aside = [p for p in selection.support_artifacts if p not in shown]
+    files = [*shown, *aside]
+    # An old format that cannot be opened never stands in for its readable twin.
+    readable = {_stem_key(p) for p in files if _extension(p) not in _NO_READER}
+    spare = [p for p in aside
+             if _extension(p) not in _NO_READER or _stem_key(p) not in readable]
+    things = asked.things
+    if not any(_extension(p) == ".eml" for p in files):
+        # An email nobody saved as one may come as a document of any kind.
+        things = tuple(thing | {ANY} if "email" in thing else thing for thing in things)
+
+    added: list[str] = []
+    taken: list[str] = []
+    for thing in sorted(things, key=lambda thing: (ANY in thing, len(extensions(thing)))):
+        for offered, is_shown in _offers(thing, things, shown, spare, added, taken):
+            if offered:
+                if not is_shown:
+                    offered = _outermost(_without_copies(offered))
+                    added.extend(offered)
+                taken.append(offered[0])
+                break
+    if selection.selection_status != "ok" and not added:
+        return selection
+
+    asked_endings = frozenset().union(*(extensions(thing) for thing in things))
+    added_names = {_stem_key(p) for p in added}
+    kept = [
+        p for p in shown
+        if p in taken or _extension(p) in asked_endings or _stem_key(p) not in added_names
+    ]
+    chosen = [*kept, *added]
+    if len(taken) == len(things):
+        asked_kinds = frozenset().union(*things) | asked.helpers
+        depth = min(len(Path(p).parts) for p in taken)
+        chosen = [p for p in chosen if p in taken or not _is_helper(p, asked_kinds, depth)]
+    if chosen == shown:
+        return selection
+
+    targets = {t.paths[0]: t for t in selection.primary_targets if len(t.paths) == 1}
+    names: set[str] = set()
+    primary: list[SelectionTarget] = []
+    for path in chosen:
+        target = targets.get(path)
+        if target is None:
+            image = _extension(path) in IMAGE_EXTENSIONS and len(chosen) > 1
+            target = _target_for_path(
+                path, REQUESTED_IMAGE_EVIDENCE_RULE if image else "asked_file"
+            )
+        if target.target_id in names:
+            target = replace(target, target_id=f"{target.target_id}_{target.kind}")
+        number = 2
+        while target.target_id in names:
+            target = replace(target, target_id=f"{_target_id(path)}_{target.kind}_{number}")
+            number += 1
+        names.add(target.target_id)
+        primary.append(target)
+    left = [*(p for p in shown if p not in chosen), *(p for p in aside if p not in chosen)]
+    documents = [t for t in primary if t.evidence_rule != REQUESTED_IMAGE_EVIDENCE_RULE]
+    if len(documents) > 1:
+        task_class = "separate_equivalent"
+    else:
+        task_class = "main_plus_support" if left or len(primary) > 1 else "single_primary"
+    return replace(
+        selection,
+        selection_status="ok",
+        selection_error=None,
+        task_class=task_class,
+        primary_targets=primary,
+        support_artifacts=left,
+        selection_rule=f"{selection.selection_rule}+asked_files",
+    )
+
+
+def _offers(
+    thing: frozenset[str], things: tuple[frozenset[str], ...],
+    shown: list[str], spare: list[str], added: list[str], taken: list[str],
+) -> Iterator[tuple[list[str], bool]]:
+    """The files that could be ``thing``, best group first, and whether each is shown.
+
+    Every file is one thing at most (``taken``), and what the judge is shown
+    already comes before what was left aside. A thing whose form is left open,
+    a note or a summary, is looked for first among the kinds that nothing else
+    accounts for, and in the folder of the work first. A file that has the name
+    of another thing comes last: it is that thing once more, unless the two
+    cannot be copies of each other (``_RENDITION_FAMILY``), like a memo that
+    has the name of its workbook.
+    """
+    served = extensions(thing)
+
+    def free(files: list[str]) -> list[str]:
+        found = [p for p in files if _extension(p) in served and p not in taken]
+        return sorted(found, key=_is_readme)
+
+    now = free([*shown, *added])
+    rest = free([p for p in spare if p not in added])
+    if ANY not in thing:
+        yield now, True
+        yield rest, False
+        return
+    others = frozenset().union(*(extensions(other) for other in things if ANY not in other))
+    names = {_stem_key(p) for p in taken}
+    folders = {Path(p).parent for p in taken}
+
+    def beside(path: str) -> bool:
+        return Path(path).parent in folders
+
+    now = sorted(now, key=lambda p: not beside(p))
+    near = [p for p in rest if beside(p)]
+    groups = ((now, True), (near, False), (rest, False))
+
+    def is_copy(path: str) -> bool:
+        family = _RENDITION_FAMILY.get(_extension(path))
+        twins = [p for p in taken if _stem_key(p) == _stem_key(path)]
+        return family is None or any(
+            _RENDITION_FAMILY.get(_extension(p), family) == family for p in twins
+        )
+
+    for of_its_own in (True, False):
+        for files, is_shown in groups:
+            yield [p for p in files if not _is_readme(p) and _stem_key(p) not in names
+                   and (_extension(p) not in others) == of_its_own], is_shown
+    for files, is_shown in groups:
+        yield [p for p in files if not _is_readme(p) and _stem_key(p) in names
+               and not is_copy(p)], is_shown
+
+
+def _is_helper(path: str, asked_kinds: frozenset[str], depth: int) -> bool:
+    """Whether a file only accompanies work that lies ``depth`` levels deep."""
+    ending = _extension(path)
+    for kind in (*_MACHINE_KINDS, *_NOTE_KINDS):
+        if ending in KINDS[kind]:
+            if kind in asked_kinds:
+                return False
+            if ANY in asked_kinds and ending in WRITTEN and not _is_readme(path):
+                # It may be the summary or the email itself.
+                return False
+            return kind in _MACHINE_KINDS or _is_readme(path) or len(Path(path).parts) > depth
+    return False
+
+
+def _is_readme(path: str) -> bool:
+    return re.sub(r"[^a-z]", "", _basename(path).lower()).startswith("readme")
+
+
+def _without_copies(files: list[str]) -> list[str]:
+    """One file per document: of several endings of one name, the first in order."""
+    best: dict[tuple[str, str], str] = {}
+    for path in files:
+        if _extension(path) not in _RENDITION_RANK:
+            best[("", path)] = path
+            continue
+        key = (Path(path).parent.as_posix(), _stem_key(path))
+        rank = _RENDITION_RANK[_extension(path)]
+        if key not in best or rank < _RENDITION_RANK[_extension(best[key])]:
+            best[key] = path
+    return list(best.values())
+
+
+def _outermost(files: list[str]) -> list[str]:
+    """The files that lie least deep.
+
+    A report at the top and the same figures again under ``supporting/``: the
+    report is what was handed in.
+    """
+    depth = min(len(Path(p).parts) for p in files)
+    return [p for p in files if len(Path(p).parts) == depth]
 
 
 # A rubric line that scores an image file as part of the deliverable itself:

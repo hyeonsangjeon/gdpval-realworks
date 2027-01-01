@@ -102,6 +102,7 @@ def _exp037_hash(batch_root: Path, config: dict, monkeypatch=None, seen=None) ->
 
 def test_the_constraints_are_outside_the_grader_identity(tmp_path, monkeypatch):
     from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+    from .test_grader_repair_overlay import ADDED_BY_THE_REPAIR, CHANGED_BY_THE_REPAIR, before_the_repair
 
     assert len(EXP037_GRADE) == 1, EXP037_GRADE
     grade = json.loads(EXP037_GRADE[0].read_text(encoding="utf-8"))
@@ -112,23 +113,27 @@ def test_the_constraints_are_outside_the_grader_identity(tmp_path, monkeypatch):
     this_tree = _exp037_hash(BATCH_ROOT, config, monkeypatch, closure_files)
     # PR-B moves the grader identity once: its one-line core/codex_runner.py
     # change is in the closure. exp037's published grade keeps its hash and
-    # name; regrades after PR-B get new src_ names.
+    # name; regrades after PR-B get new src_ names. The grader repair of
+    # 2027-01-02 moves it a second time.
     assert this_tree != grade["grader_source_hash"]
     # The grader exp037 was graded with is this tree's grader with PR-B's
-    # exact hunks taken off: nothing else in the closure moved, and the
-    # constraints file changed what installs, not the grader's identity.
+    # exact hunks and the repair taken off: nothing else in the closure moved,
+    # and the constraints file changed what installs, not the grader's identity.
     # step8 names every closure file relative to the repository root.
     copy = tmp_path / "batch-runner"
     differing = set()
+    assert ADDED_BY_THE_REPAIR < set(closure_files)
     for relative in closure_files:
+        if relative in ADDED_BY_THE_REPAIR:
+            continue
         data = (REPO_ROOT / relative).read_bytes()
-        restored = restore_pre_astra_pr_b_bytes(relative, data)
+        restored = restore_pre_astra_pr_b_bytes(relative, before_the_repair(relative, data))
         if restored != data:
             differing.add(relative)
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(restored)
-    assert differing == {"batch-runner/core/codex_runner.py"}
+    assert differing == {"batch-runner/core/codex_runner.py"} | CHANGED_BY_THE_REPAIR
     assert _exp037_hash(copy, config) == grade["grader_source_hash"]
     closure = step8_grade._requirements_closure(BATCH_ROOT, BATCH_ROOT / "requirements.txt")
     assert BATCH_ROOT / CONSTRAINTS not in {Path(p) for p in closure}

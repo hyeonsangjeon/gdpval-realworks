@@ -19,6 +19,7 @@ import gpt56_pilot_grader_seal as successor
 import gpt56_sol_codex_pilot_preflight as pilot
 import step8_grade as step8
 from .test_astra_pr_b_overlay import restore_pre_astra_pr_b_bytes
+from .test_grader_repair_overlay import ADDED_BY_THE_REPAIR, CHANGED_BY_THE_REPAIR, before_the_repair
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,11 +35,13 @@ PR_B_SEALED_CHANGE = {"batch-runner/core/codex_runner.py"}
 
 
 def _pre_pr_b_closure(root):
-    """reseal.source_files(ROOT) copied under ``root`` with PR-B's hunks taken off, plus both records."""
+    """reseal.source_files(ROOT) copied under ``root`` without the repair and PR-B's hunks, plus both records."""
     for name, path in reseal.source_files(ROOT).items():
+        if name in ADDED_BY_THE_REPAIR:
+            continue
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(restore_pre_astra_pr_b_bytes(name, Path(path).read_bytes()))
+        target.write_bytes(restore_pre_astra_pr_b_bytes(name, before_the_repair(name, Path(path).read_bytes())))
     for record in (reseal.RECORD, successor.RECORD):
         target = root / record
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -306,14 +309,16 @@ def test_reseal_matches_immutable_sources_and_exact_selector_delta(tmp_path, mon
     assert changed == set(record["changes"]) == reseal.CHANGED_FILES
     assert all(row["classification"] == "impact" and row["kind"] == "modified"
                for row in record["changes"].values())
-    # Today's tree carries PR-B's one-line core change, which no seal admits.
+    # Today's tree carries PR-B's one-line core change and the grader repair
+    # of 2027-01-02, which no seal admits.
     with pytest.raises(successor.GraderSealRefused, match="^grader_successor_seal_refused$"):
         reseal.verify(ROOT)
     live = {name: hashlib.sha256(Path(path).read_bytes()).hexdigest()
             for name, path in reseal.source_files(ROOT).items()}
-    assert set(live) == set(record["files"])
-    assert {name for name in live if live[name] != record["files"][name]} == PR_B_SEALED_CHANGE
-    # The same verifier, on the materialised tree without PR-B's hunks.
+    assert set(live) == set(record["files"]) | ADDED_BY_THE_REPAIR
+    assert {name for name in record["files"] if live[name] != record["files"][name]} == (
+        PR_B_SEALED_CHANGE | CHANGED_BY_THE_REPAIR)
+    # The same verifier, on the materialised tree without either.
     materialised = _pre_pr_b_closure(tmp_path / "pre-pr-b")
     monkeypatch.setattr(step8, "__file__", str(materialised / "batch-runner/step8_grade.py"))
     report, sources = reseal.verify(materialised)

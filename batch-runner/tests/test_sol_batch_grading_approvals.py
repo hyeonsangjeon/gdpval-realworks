@@ -37,9 +37,17 @@ from .test_sol_batch_grading import (  # noqa: F401 - fixtures are found by name
 
 PARITY_CONFIG = "grading_configs/e35par.yaml"
 PARITY = grading.EXP035_PARITY
+RETIRED = dict(grading.RETIRED)
 #: The exp036 grade's committed journal at cc256a50 (run 42039154052).
 PUBLISHED_EXP036_JOURNAL = (REPO_ROOT / "data/grades/_combined_usd/exp036_sol_fixed5"
                             / "run-42039154052-1.combined_usd.jsonl")
+
+
+@pytest.fixture(autouse=True)
+def parity_before_it_was_retired(monkeypatch):
+    """The parity approval is retired since 2027-01-02. The rules it was checked
+    by are every grading-only approval's rules, so most tests go on using it."""
+    monkeypatch.setattr(grading, "RETIRED", {})
 
 
 def _parity_config() -> dict:
@@ -152,6 +160,30 @@ def test_a_malformed_registry_refuses_every_approved_grade_but_leaves_the_rest_i
     with pytest.raises(grading.CombinedUsdRefused, match="registry is malformed"):
         grading.approval_for(EXP035, PARITY_CONFIG)
     assert grading.applies(EXP035, EXP035_CONFIG) is False
+
+
+def test_the_retired_parity_approval_admits_nothing_and_still_owns_its_journals(in_batch_runner, monkeypatch):
+    monkeypatch.setattr(grading, "RETIRED", RETIRED)
+    assert set(RETIRED) == {PARITY.config_name}
+    assert grading.approval_problems() == []
+    with pytest.raises(grading.CombinedUsdRefused, match="is retired and admits no grade"):
+        grading.approval_for(EXP035, PARITY_CONFIG)
+    with pytest.raises(grading.CombinedUsdRefused):
+        grading._approved_pair(EXP035, PARITY.config_name)
+    assert grading._journal_owner({"experiment_id": EXP035, "config_name": PARITY.config_name}) is PARITY
+    # Its config and its place at ordinal 1 stay taken, and other configs stay inert.
+    assert grading.applies(EXP035, EXP035_CONFIG) is False
+    for entry, problem in ((dataclasses.replace(PARITY, config_name="e35pa2"), "a second approval for the experiment"),
+                           (dataclasses.replace(PARITY, experiment_id="exp034_codex_foundry_trial30"),
+                            "a second approval for the config")):
+        assert any(problem in found for found in grading.approval_problems((*grading.APPROVALS, entry)))
+
+
+@pytest.mark.parametrize("reason, change", [("", {}), ("x", dict(approved=None, ceiling_usd=None))])
+def test_only_an_approval_is_retired_and_it_says_why(monkeypatch, reason, change):
+    monkeypatch.setattr(grading, "RETIRED", {PARITY.config_name: reason})
+    assert any("only an approval is retired" in found for found in grading.approval_problems(
+        (grading.EXP036_SOL_BATCH, dataclasses.replace(PARITY, **change))))
 
 
 def test_a_registered_but_unapproved_pair_admits_nothing_and_lends_neither_half(
@@ -341,19 +373,13 @@ def test_the_parity_scope_is_the_selection_diff_of_the_sealed_selector():
     assert record["rubric_revision"] == rerun["rubric_commit_sha"]
     assert record["ordered_task_ids"] == rerun["task_ids"]
     assert record["ordered_task_ids_sha256"] == PARITY.task_ids_sha256
-    # Computed with the selector this tree grades with, and that selector is
-    # the one the successor seal reviewed. A later selector change fails here,
-    # and there are two ways out. (a) Edit EXP035_PARITY in place: regenerate
-    # this record, e35par.yaml's task list and EXP035_PARITY.task_ids_sha256
-    # together, under a new dated owner approval written into
-    # EXP035_PARITY.approved; the ceiling and the committed journal carry over.
-    # (b) First give the registry the retired state described next to
-    # APPROVALS. A second exp035 entry, or removing or un-approving this one,
-    # is refused (see APPROVALS).
-    selector = hashlib.sha256((REPO_ROOT / SELECTOR).read_bytes()).hexdigest()
-    assert record["selector_sha256"] == selector
+    # Computed with the selector the successor seal reviewed. This tree grades
+    # with a later one (docs/grader-repair-20270102.md), for which the eight
+    # tasks are not the selection diff any more, so the approval is retired.
     seal = json.loads(SELECTOR_RESEAL_RECORD.read_text(encoding="utf-8"))
-    assert seal["files"][SELECTOR] == selector
+    assert seal["files"][SELECTOR] == record["selector_sha256"]
+    selector = hashlib.sha256((REPO_ROOT / SELECTOR).read_bytes()).hexdigest()
+    assert (selector == record["selector_sha256"]) is (PARITY.config_name not in RETIRED)
     # ...against the published grade it is a diff of (data/ may be absent).
     published = REPO_ROOT / "data" / "grades" / record["grade_file"]
     if published.is_file():

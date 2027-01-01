@@ -296,8 +296,8 @@ def test_the_four_regrades_are_registered_exactly_and_approved_at_their_register
     assert "exp042_sol_full220" not in {approval.experiment_id for approval in grading.APPROVALS}
     # Seven before the plan, PR-C's seven, the two second-judge repeats, P2b's two, the 220 completion's two,
     # the audio sample's two, its rerun's two, gpt-6.2-astra's one, the 220's retry round, exp063_sol_marked6,
-    # gpt-6.2-astra's other two and its retry round.
-    assert len(grading.APPROVALS) == 30
+    # gpt-6.2-astra's other two and its retry round; then the grader repair's twelve.
+    assert len(grading.APPROVALS) - len(grading.REPAIR) == 30 and len(grading.REPAIR) == 12
 
 
 def test_every_new_pair_fits_the_name_budget(monkeypatch):
@@ -530,8 +530,8 @@ def test_one_approval_per_experiment_and_run_ordinal():
     assert any("a second approval for the experiment" in found
                for found in grading.approval_problems((*grading.APPROVALS, duplicate)))
     # Another ordinal of the same experiment is its own pair.
-    third = _panel(config_name="e37pr3", run_ordinal=3)
-    assert grading.approval_problems((*grading.APPROVALS, third)) == []
+    fourth = _panel(config_name="e37pr4", run_ordinal=4)
+    assert grading.approval_problems((*grading.APPROVALS, fourth)) == []
 
 
 def test_max_run_ordinal_is_step8s():
@@ -596,14 +596,14 @@ def test_a_base_approval_never_grades_at_its_repeats_ordinal(base, repeat):
     with pytest.raises(grading.CombinedUsdRefused, match=f"run ordinal 2 of {approval.experiment_id} is held by"
                                                          f" the grading-only repeat {held.config_name}"):
         grading.check_run_ordinal(approval, 2)
-    for ordinal in (1, 3, 10):
+    for ordinal in (1, 4, 10):
         grading.check_run_ordinal(approval, ordinal)
     # An experiment with no registered repeat keeps every ordinal step 8 accepts.
     for ordinal in (1, 2, 10):
         grading.check_run_ordinal(grading.EXP036_SOL_BATCH, ordinal)
 
 
-@pytest.mark.parametrize("ordinal, refused", [("2", True), ("1", False), ("3", False)])
+@pytest.mark.parametrize("ordinal, refused", [("2", True), ("1", False), ("4", False)])
 def test_the_preflight_cli_refuses_the_base_config_at_the_repeats_ordinal(monkeypatch, capsys, ordinal, refused):
     monkeypatch.chdir(BATCH_RUNNER)
     assert grading.EXP037_FIRST25.approved is not None
