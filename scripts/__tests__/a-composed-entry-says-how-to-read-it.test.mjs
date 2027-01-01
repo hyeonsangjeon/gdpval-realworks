@@ -15,7 +15,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -164,7 +164,7 @@ test('the comparison gives both ways of counting, and the tasks judged for both 
   assert.deepEqual(view.rows.map((row) => [row.label, row.mine, row.other, row.difference]), [
     ['The 204 tasks judged for both', '81.55', '86.66', '-5.12'],
     // Two averages over different tasks have no difference to give.
-    ['Judged tasks only', '81.44 (209)', '86.46 (213)', '—'],
+    ['Judged tasks only', '81.44 (209)', '86.46 (213)', '–'],
     // The builder's difference, taken before rounding: not 75.33 - 83.71.
     ['All tasks, unjudged ones as 0 (not even-handed, see above)', '75.33', '83.71', '-8.37'],
   ]);
@@ -202,9 +202,27 @@ test('the marking drift gives its direction, or is not mentioned', () => {
 // ── the booked amounts ────────────────────────────────────────────────────
 
 test('each booked amount stands beside its basis, and no sum of the two is printed', () => {
-  assert.equal(lib.bookedText(meta()),
-    'solving USD 1,234.50 on made_up_list_prices, judging USD 67.80 on made_up_observed_prices');
-  assert.equal(lib.bookedText(meta()).includes('1,302.30'), false);
+  assert.deepEqual(lib.bookedAmounts(meta()), [
+    { amount: 'USD 1,234.50 for solving', basis: 'made_up_list_prices' }, { amount: 'USD 67.80 for judging', basis: 'made_up_observed_prices' },
+  ]);
+  assert.equal(JSON.stringify(lib.bookedAmounts(meta())).includes('1,302.30'), false);
+});
+
+test('a price list has a name in plain words, and one that is new keeps its own', async () => {
+  assert.equal(lib.priceListName('astra_list_20261216'), "Azure's list prices of 16 Dec 2026 plus 5%");
+  assert.equal(lib.priceListName('astra62_list_20261222'), "Azure's list prices of 22 Dec 2026 plus 5%");
+  assert.equal(lib.priceListName('tenant_observed_20261126'), 'the prices that Azure charged us (read on 26 Nov 2026) plus 5%');
+  for (const other of ['made_up_list_prices', 'some_list_20261399']) assert.equal(lib.priceListName(other), other);
+  // Every list that a run can book on: the gate of the runs names them all.
+  const gate = await readFile(join(ROOT, 'batch-runner', 'sol_batch_controls.py'), 'utf8');
+  const lists = [...gate.matchAll(/^BASIS_\w+ = "(\w+)"$/gm)].map(([, basis]) => basis);
+  assert.ok(lists.length >= 4, String(lists));
+  for (const basis of lists) assert.doesNotMatch(lib.priceListName(basis), /_/, basis);
+  // The files of the lists say what the runs book on top of a price.
+  const folder = join(ROOT, 'batch-runner', 'experiments', 'execution_envelope');
+  const files = readdirSync(folder).filter((name) => /_rates_\d{8}\.json$/.test(name)).map((name) => JSON.parse(readFileSync(join(folder, name), 'utf8')));
+  assert.ok(files.length >= 3);
+  for (const { basis, safety_margin: margin } of files) assert.ok(lib.priceListName(basis).endsWith(` plus ${Math.round((margin - 1) * 100)}%`), basis);
 });
 
 // ── exp042, and a run that is not composed ────────────────────────────────
@@ -214,7 +232,7 @@ test('exp042 and an ordinary run show none of it', () => {
     assert.deepEqual(lib.readingNotes(plain), []);
     assert.equal(lib.comparisonView(plain), null);
   }
-  assert.equal(lib.bookedText(exp042.meta), null);
+  assert.equal(lib.bookedAmounts(exp042.meta), null);
 });
 
 // ── the aggregator refuses what the page could not print ──────────────────

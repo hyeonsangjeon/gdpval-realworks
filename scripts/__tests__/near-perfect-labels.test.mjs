@@ -165,28 +165,15 @@ test('scoreBands.ts and the aggregator name the same two thresholds', async () =
   );
 });
 
-test('every band label interpolates its threshold instead of restating it', async () => {
-  const src = await readFile(BANDS_FILE, 'utf8');
-  // A label that spells the number out is a label that stops being true the
-  // day the constant moves, which is the failure this module was made to end.
-  const mustInterpolate = {
-    NEAR_PERFECT_LABEL: ['NEAR_PERFECT_MIN_PCT'],
-    NEAR_ZERO_LABEL: ['NEAR_ZERO_MAX_PCT'],
-    NEAR_PERFECT_DEF: ['NEAR_PERFECT_MIN_PCT'],
-    NEAR_ZERO_DEF: ['NEAR_ZERO_MAX_PCT'],
-    PARTIAL_DEF: ['NEAR_ZERO_MAX_PCT', 'NEAR_PERFECT_MIN_PCT'],
-  };
-  for (const [name, needed] of Object.entries(mustInterpolate)) {
-    const start = src.indexOf(`export const ${name} =`);
-    assert.ok(start >= 0, `${name} is not exported from src/data/scoreBands.ts`);
-    const next = src.indexOf('\nexport ', start + 1);
-    const decl = src.slice(start, next === -1 ? src.length : next);
-    for (const constant of needed) {
-      assert.ok(
-        decl.includes('${' + constant + '}'),
-        `${name} states its threshold as a literal instead of interpolating ${constant}`,
-      );
-    }
+test('the page of a grading takes both thresholds from scoreBands.ts', async () => {
+  const page = await readFile(join(SRC_DIR, 'pages', 'GradeDetail.tsx'), 'utf8');
+  // A sentence that spells the number out stops being true the day the constant
+  // moves, which is the failure this module was made to end.
+  for (const [constant, words] of [['NEAR_PERFECT_MIN_PCT', 'or more'], ['NEAR_ZERO_MAX_PCT', 'or less']]) {
+    assert.ok(
+      page.includes('${' + constant + '} ' + words),
+      `the page states its threshold as a literal instead of interpolating ${constant}`,
+    );
   }
 });
 

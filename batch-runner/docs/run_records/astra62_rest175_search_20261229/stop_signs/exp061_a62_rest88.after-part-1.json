@@ -1,0 +1,159 @@
+{
+ "schema_version": "stop-signs-v1",
+ "rules": "docs/astra62-preregistration.md",
+ "run": "exp061_a62_rest88",
+ "parts": [
+  "52160169528"
+ ],
+ "parts_with_their_own_record": 1,
+ "tasks_started": 19,
+ "tasks_listed": 88,
+ "attempts": 19,
+ "signs": [
+  {
+   "sign": "Cost",
+   "value": "2.39 (45.34 for 19 tasks)",
+   "line": "from the 44th task started on: more than 5.31 booked dollars per task started (467.00 for 88)",
+   "reading": "not read yet",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Tokens per task",
+   "value": "new input 47,941, cached input 823,881, output 36,591 over 19 tasks",
+   "line": "outside new input 29,555 to 66,499, cached input 487,129 to 1,096,040, output 22,120 to 49,770",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 19,
+    "with": "exp052_astra_rest88",
+    "with_the_retry_run": 3,
+    "what": "19 of the 19 tasks started, which both finished with whole counts",
+    "new_input": {
+     "average": 47941.42105263158,
+     "gpt-6-astra": 63332.52631578947,
+     "expected": 44332.768421052635,
+     "low": 29555.178947368422,
+     "high": 66499.15263157895
+    },
+    "cached_input": {
+     "average": 823880.8947368421,
+     "gpt-6-astra": 730693.4736842106,
+     "expected": 730693.4736842106,
+     "low": 487128.98245614034,
+     "high": 1096040.2105263157
+    },
+    "output": {
+     "average": 36591.47368421053,
+     "gpt-6-astra": 33179.78947368421,
+     "expected": 33179.78947368421,
+     "low": 22119.859649122805,
+     "high": 49769.68421052631
+    }
+   }
+  },
+  {
+   "sign": "Time",
+   "value": "8.98 minutes",
+   "line": "more than 18.26 minutes per attempt on average",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 19,
+    "with": "exp052_astra_rest88",
+    "with_the_retry_run": 3,
+    "what": "every attempt on the 19 tasks started",
+    "gpt-6-astra": 12.173024868421052,
+    "high": 18.25953730263158
+   }
+  },
+  {
+   "sign": "Our 30-minute limit",
+   "value": "0 of 19 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "All of the model's losses",
+   "value": "0 of 19 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A failure for which the job log names no cause",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Azure's losses",
+   "value": "0 in all, no 3 within 10 minutes",
+   "line": "3 within 10 minutes of each other, or 13 in all",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Content filter",
+   "value": "0 in all, at most 0 in 25 tasks in a row",
+   "line": "3 in any 25 tasks in a row",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Another model answered",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A sub-agent started",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "An attempt reported no tokens",
+   "value": "none",
+   "line": "more than 3 in the run",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Our cost check refused a task",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  }
+ ],
+ "another_window": false,
+ "met": [],
+ "cannot_be_read": [],
+ "lost_tasks": [],
+ "to_name": [],
+ "to_look_up": [],
+ "no_entry": {},
+ "notes": [
+  "No report of another model does not prove that the model asked for answered every request."
+ ],
+ "lines_of": "docs/astra62-preregistration-amendment-2.md",
+ "not_read_yet": [
+  "Cost"
+ ]
+}

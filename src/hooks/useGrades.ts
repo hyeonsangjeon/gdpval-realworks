@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react'
 import type {
   GradeSummaryV1,
   TaskGradeV1,
@@ -134,9 +133,7 @@ export interface CompositeGrade {
 export interface GradeResult {
   id: string
   /** Stable experiment identifier (e.g. "exp998_smoke_baseline_sample").
-   *  Promoted to a 1st-class field by dashboard_cleanup PR #1 so
-   *  ScopeBadge / ExperimentDetail can match grade rows by exact equality
-   *  rather than startsWith heuristics. */
+   *  The build finds the grading of a run by it, letter for letter. */
   experiment_id: string
   /** Grade lifecycle state, derived in aggregate-grades.mjs.
    *  - `graded_v1`   — v1.0 schema (rubric-based LLM-judge result)
@@ -170,6 +167,8 @@ export interface GradeResult {
    *  produced before the field existed. See `src/lib/gradeProvenance.js`. */
   source_azure_ai_provenance_status?: string | null
 
+  /** The run's `short_id` when it has a page at `/experiments/<short_id>`; absent when it has none. */
+  run_short_id?: string
   /** How much of the inference corpus this grading run covered, measured in
    *  aggregate-grades.mjs against the inference run's own published task count.
    *  `corpus_tasks` is null when the source experiment has no report, in which
@@ -213,29 +212,3 @@ export interface GradeResult {
  * nothing can quietly depend on a field the index no longer carries.
  */
 export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>
-
-export function useGrades() {
-  const [grades, setGrades] = useState<GradeIndexRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}generated/grades-index.json?t=${Date.now()}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to fetch grades: ${res.status}`)
-        return res.json() as Promise<GradeIndexRow[]>
-      })
-      .then((data) => {
-        setGrades(data)
-        setLoading(false)
-      })
-      .catch(() => {
-        // grades-index.json이 없으면 조용히 빈 배열
-        setGrades([])
-        setError(null)
-        setLoading(false)
-      })
-  }, [])
-
-  return { grades, loading, error }
-}

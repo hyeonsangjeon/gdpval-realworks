@@ -265,10 +265,10 @@ test('a component name that is not a name degrades to ? rather than throwing', (
   }
 })
 
-test('negative control: known and unknown slugs are labelled exactly as before', () => {
-  assert.equal(cost.componentLabel('generation'), 'Generation')
-  assert.equal(cost.componentLabel('grading'), 'Main grading')
-  assert.equal(cost.componentLabel('perception'), 'Perception')
+test('negative control: known slugs are labelled in plain words, unknown ones as they are', () => {
+  assert.equal(cost.componentLabel('generation'), 'Working on the answer')
+  assert.equal(cost.componentLabel('grading'), 'Judging against the checklist')
+  assert.equal(cost.componentLabel('perception'), 'Looking and listening')
   // An unknown slug is still shown as it arrived, spaced. Printing it raw is
   // the honest failure: it is ugly enough to get fixed.
   assert.equal(cost.componentLabel('some_new_stage'), 'some new stage')
@@ -287,9 +287,9 @@ test('negative control: a real detail still names stage, retry reason and model'
     cost.componentDetail(
       component({ stage: 'perception', retry_kind: 'semantic', resolved_model: 'gpt-5-mini' }),
     ),
-    'Perception · Quality retry · gpt-5-mini',
+    'Looking and listening · once more, for a better reply · gpt-5-mini',
   )
-  assert.equal(cost.componentDetail(component()), 'Generation')
+  assert.equal(cost.componentDetail(component()), 'Working on the answer')
 })
 
 // ── Missing reasons ─────────────────────────────────────────────────────────

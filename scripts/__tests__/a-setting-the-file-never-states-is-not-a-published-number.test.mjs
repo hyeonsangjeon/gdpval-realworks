@@ -20,7 +20,7 @@
 // disagreement.
 //
 // resume_max_rounds, one line above, already said `?? null` for the same file
-// and PromptArchitectureView.tsx already rendered it as "—". The fix is to make
+// and the page already rendered it as "—". The fix is to make
 // the neighbours agree with it, not to invent a new rule.
 //
 // Scope boundary, pinned below: `mode` and `install_libreoffice` keep their

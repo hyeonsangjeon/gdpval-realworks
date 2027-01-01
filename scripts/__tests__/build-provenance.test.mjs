@@ -63,7 +63,7 @@ test('build wiring exposes only exact public GitHub identity', async () => {
   const [workflowText, viteSource, dashboardSource, declarations, packageMetadata] = await Promise.all([
     readSource('.github/workflows/deploy.yml'),
     readSource('vite.config.ts'),
-    readSource('src/pages/Dashboard.tsx'),
+    readSource('src/components/PageFrame.tsx'),
     readSource('src/vite-env.d.ts'),
     readSource('package.json').then(JSON.parse),
   ])

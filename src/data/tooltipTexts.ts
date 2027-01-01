@@ -1,138 +1,80 @@
-import {
-  NEAR_PERFECT_DEF,
-  NEAR_ZERO_DEF,
-  PARTIAL_DEF,
-  SCORE_BANDS_HINT,
-} from './scoreBands'
-
 export const TASK_TOTAL_PLACEHOLDER = '{TASK_TOTAL}'
 
+/** Said wherever the judge and the model that did the tasks have one name. */
+export const JUDGE_IS_SOLVER = 'The judge is the same model that did the tasks.'
+
 export const tooltipTexts = {
-  kpi: {
-    bestSuccessRate:
-      "Highest task-completion rate based on the LLM's self-QA check during inference. This is the model judging its own deliverable — NOT the same as the LLM-judge grade (rubric-based, run via grade-run.yml). The two are separate signals.",
-    experiments:
-      `Total number of experiment runs. Each experiment tests a different prompt strategy or token configuration against the same ${TASK_TOTAL_PLACEHOLDER} tasks.`,
-    tasksEvaluated:
-      'Number of real-world professional tasks per experiment. Covers 9 industry sectors and 44 occupations from the GDPVal Gold Subset.',
-    bestQaScore:
-      'Highest average Self-QA score (0–10): the LLM rates its own output right after generation. Useful for runtime quality signal but does NOT imply rubric correctness — for that see the LLM-judge grade (Grading Analysis tab).',
-  },
-  leaderboard: {
-    experiment:
-      `Unique experiment identifier (e.g., exp003). Click a row to see all ${TASK_TOTAL_PLACEHOLDER} task results.`,
-    model:
-      'The LLM model used. Currently all experiments run on the same model for controlled comparison.',
-    strategy:
-      'Prompt strategy used for each experiment. Each experiment tests a different approach to task execution — strategies vary in prompting technique, reasoning steps, and token budget. See each row for the specific strategy applied.',
-    progress:
-      `Fraction of tasks completed out of ${TASK_TOTAL_PLACEHOLDER} total. Bar color matches the experiment\u2019s assigned color, not completion status.`,
-    successRate:
-      "Percentage of tasks that passed the LLM's self-QA check. Self-assessed (model judging itself) — separate from the LLM-judge grade. Colors: ≥96% green, ≥90% amber, <90% red.",
-    deltaBest:
-      "Difference from the best experiment's success rate. 0% means this is the top performer.",
-    qaScore:
-      'Average self-QA score (0–10), model rates its own output. Separate from the LLM-judge grade (see Grading Analysis tab).',
-    tasks: 'Completed tasks / total tasks.',
-  },
-  errors: {
-    errors:
-      'Tasks that encountered runtime exceptions (timeouts, code errors, etc.) during execution.',
-    retried:
-      'Tasks that were re-attempted after an initial failure. Includes both recovered and still-failed tasks.',
-    recovered:
-      'Percentage of retried tasks that succeeded on retry. 100% = all retries eventually succeeded.',
-  },
   grading: {
-    perfect: `${NEAR_PERFECT_DEF} Rubric-based, automated.`,
-    partial: `${PARTIAL_DEF}`,
-    zero: `${NEAR_ZERO_DEF} Rubric-based, automated.`,
-    graderDisagreement:
-      'Cases where multiple judges scored the same task differently. Visible only in multi-judge mode (Phase B). High rates may indicate ambiguous rubric criteria.',
-    ci:
-      '95% confidence interval for the overall score, calculated via bootstrap sampling.',
     judgeVsInference:
-      'The model that marks the outputs against the rubric. On some pages it is the same model that produced them: compare the two names.',
+      'The AI model that marked the files. It goes through the checklist of a task line by line and gives the points of each line that is met. The score of the task is the share of the points that the files got.',
   },
   health: {
     row:
-      'Run-quality diagnostics: judge call success rate, pass rates by decision type, and cost/latency totals. Distinct from the score itself.',
+      'How much work the judge did on this run, and how much of it failed. It is not part of the score.',
     judgeErrorRate:
-      'Percentage of judge-decided rubric items that failed (timeout, parse error, or token limit). These items are excluded from score denominators but remain visible here. Alert threshold > 5% — unreliable run.',
+      'Lines that the judge could not read or mark, for example because a call failed. They are left out of the score of their task. Above 5% the number is red.',
     judgePassRate:
-      'Pass rate among LLM-judge-decided rubric items (content-quality criteria). Distinct from precheck (deterministic structural checks).',
+      'Of the lines that the judge marked, the share that was met.',
     precheckPassRate:
-      'Pass rate among deterministically checked items (filename, sheet name, format).',
+      'Of the lines that a fixed check in our program marked, such as the name of a sheet, the share that was met. A dash means that no line was marked that way.',
     judgeCalls:
-      'Total number of LLM-judge API calls used during grading. Per-experiment cost proxy.',
+      'How often our grader asked a model, with the calls about pictures and sound and the repeated ones.',
     judgeLatency:
-      'Total wall-clock seconds spent inside the judge LLM during this grading run.',
-    calibrationMae:
-      'Mean Absolute Error of Self-QA vs Rubric across all tasks. Lower = better model self-awareness. <10pp is well-calibrated.',
-  },
-  calibration: {
-    selfQa:
-      'Self-rated quality score during inference (0-10). The inference model evaluates its own output. Distinct from the rubric grade.',
-    rubric:
-      'Score by a judge model against the rubric. On some pages the judge is the same model.',
-    gap:
-      'Rubric − Self-QA (percentage points). Negative = model overconfident (risk). Positive = model underconfident. |Δ| ≤ 10pp is well-calibrated.',
-    status:
-      'Aligned (|Δ|≤10): well-calibrated. Overconfident (Δ<-10): model overestimates its own work. Underconfident (Δ>10): model underestimates.',
-  },
-  badge: {
-    selfAssessed:
-      "This experiment has no LLM-judge grade yet. Numbers shown come from the model's own self-QA check during inference (a separate signal). Run grade-run.yml to generate rubric-based grades.",
+      'The time of all these calls added up. Many ran side by side.',
   },
   wow: {
     rubricCoverage:
-      "Average pass rate across rubric items per task. OpenAI exposed only task-level 0/1; we expose item-level partial credit derived from the full rubric.",
+      "The judge goes through the checklist of a task line by line. This is the share of the lines with a mark that were met, over all tasks that it read. A line met only in part counts as not met here, although it earned some of its points. For a line with a minus, met means that no points were taken.",
     highMagnitudeItems:
-      "Pass rate over rubric items whose |max score| reaches 4 — the highest-scoring items, NOT the required ones. The rubric's own `required` field is null on all 10,453 items, so score magnitude stands in for necessity. Diagnostic only: it is not a pass gate and not part of the score. Shown with its denominator, because a rate over 3 items and a rate over 300 read the same otherwise.",
+      "The share of the checklist lines worth 4 points or more that were met. The checklists have a field named `required`, but it is null on all 10,453 lines, so these are the lines worth the most points and not the required ones. For information only: it is not a pass gate and not part of the score.",
     structureVsReasoning:
-      "Splits deterministic verification (file format, sheet names, etc.) from LLM judgement (content correctness). Large gap = strong structure but weak reasoning, or vice versa.",
+      "Some lines can be marked by a fixed check in our program, such as the name of a sheet. The AI judge marks the others. The bar shows how many of those lines were met.",
     sectorHeatmap:
-      "Visualizes per-sector pass rates so weak sector + weak category combinations stand out. Color: 0% red → 100% green.",
-    scoreDensity:
-      "OpenAI's hosted grader produced only 4 task-level scores (0/33/67/100). Our item-level partials roll up to 10 buckets across the full 0–100% range.",
+      "The share of the checklist lines that were met in each kind of work. The more a cell stands out, the higher its share.",
     rubricSeverity:
-      "Groups rubric items by weight and plots pass rate per weight. A sharp drop signals the difficulty threshold where the model breaks down.",
+      "OpenAI gave every line of a checklist a number of points. Lines with a minus take points away: there, met means that none were taken.",
     routeExposure:
-      "How much of this run's scored rubric weight was decided by the audio sub-judge, recomputed from each item's recorded route. It matters because that sub-judge was measured against synthetic clips whose answers were known and scored a discrimination of 0.00 — no better than a coin, and more confident when wrong. A run that recorded no route at all reads `not recorded`, never `none`: never asked and asked-and-found-none are different answers.",
+      "The share of the points of all scored lines that a listening model decided for the judge. 'not recorded' means that the run did not record how its lines were read, which is not the same as none.",
   },
 } as const
 
-export const sectionHintTexts = {
-  leaderboard:
-    `Each row is one experiment — same ${TASK_TOTAL_PLACEHOLDER} real-world tasks, different prompt strategies. Numbers here reflect inference-time self-QA. For rubric-based grades, switch to the Grading Analysis tab.`,
-  trend:
-    'Track how success rates, QA scores, and error counts evolve across experiments. X-axis is ordered by experiment date.',
-  errors:
-    'Runtime failures during task execution. "Recovered" means the task succeeded after automatic retry. AI Failure Insights are LLM-generated analysis of error patterns.',
-  grading:
-    `LLM-judge (rubric-based, automated). ${SCORE_BANDS_HINT} Grading runs separately from inference via grade-run.yml.`,
-} as const
-
+/** The window "How to read this". It explains the words that the pages print, by the same names. */
 export const aboutContent = {
-  title: 'About GDPVal RealWorks Dashboard',
+  title: 'How to read this dashboard',
   sections: [
     {
-      heading: 'What is this?',
-      body: `This dashboard visualizes results from GDPVal RealWorks — a benchmark that tests LLMs on ${TASK_TOTAL_PLACEHOLDER} real-world professional tasks across 9 industry sectors and 44 occupations.`,
+      heading: 'What was tested',
+      body: `GDPval is a set of ${TASK_TOTAL_PLACEHOLDER} tasks from real office work: 44 jobs from 9 kinds of work. AI models did these tasks here and handed in files, such as a report, a table or a drawing.`,
     },
     {
-      heading: 'How to read the data',
-      body: `Each "experiment" runs the same ${TASK_TOTAL_PLACEHOLDER} tasks with a different configuration (prompt strategy, token budget, etc.). Compare experiments on the Leaderboard tab, track progress in Trends, and investigate failures in Error Analysis.`,
+      heading: 'A run and its number',
+      body: `In a run, one AI model works through all ${TASK_TOTAL_PLACEHOLDER} tasks, or through a few of them as a test. Its number, such as exp059, is only a name. Two runs of one model can differ in the tools, the instructions or the time that the model had. The list of the runs says how.`,
     },
     {
-      heading: 'Key Metrics',
-      bullets: [
-        'Success Rate — Did inference complete with a deliverable that passed self-QA?',
-        "Self-QA Score (0-10) — Model's own rating of its output (runtime signal)",
-        'LLM-Judge Grade — Scoring by a rubric, run via grade-run.yml (Grading Analysis tab). The judge is an AI too, and on some pages it is the same model that did the work.',
-        'Note: Self-QA and LLM-judge grade are separate signals — high self-QA does not guarantee high rubric grade.',
+      heading: 'The words on the pages',
+      words: [
+        ['Finished', "the run recorded no error for the task and left an answer. That does not say whether the answer is good. The success rate in the Notes asks for more: since 17 May 2026, where a model scored its own answer, that score also had to be at least 5."],
+        ['Own score (0 to 10)', 'what the model thought of its own answer. A high one does not mean a high judged score.'],
+        ['Grader', 'our program. It picks the files that the model left and hands them to the judge. When it finds none that it can use, a finished task counts as 0 or has no judged score.'],
+        ['Judge', 'the AI model that marks the files against the checklist of the task. In some runs it is the same model that did the work.'],
+        ['Judged score (0 to 100)', 'the share of the points on the checklist that the judge gave to the files of a task.'],
+        ['Published average', 'the average of the judged scores of a run. The number beside it says over how many tasks, such as 213 of 220. Tasks without a score are left out, but some tasks count as 0 although no judge read them.'],
+        ['Missing scores as 0', 'the average over all tasks of the run, with 0 for every task that has no judged score. A fault of the service or of our grader then counts as 0 too.'],
       ],
     },
+    {
+      heading: 'The pages',
+      words: [
+        ['Results', 'the runs over all tasks that an AI judge has scored, side by side.'],
+        ['Runs', 'one list of the full runs and the small tests, with what was different about each. Above it: how many tasks they finished and how they were scored, by date.'],
+        ['Errors', 'why tasks did not finish.'],
+        ['Grading', 'how the answers are judged, how far a score can be trusted, and every grading in one list.'],
+        ['Notes', 'what we learned, written to be read.'],
+      ],
+    },
+    {
+      heading: 'The charts',
+      body: 'Point at a mark, or tap it, to read its number. The keyboard works too: Tab goes to a chart, and the arrow keys go from mark to mark. Under most charts, "Show the numbers" opens them as a table. An i in a small circle beside a word explains the word.',
+    },
   ],
-  footer: 'Hover ⓘ icons on any label for detailed explanations.',
 } as const

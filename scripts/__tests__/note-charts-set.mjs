@@ -49,3 +49,13 @@ export function everyChartIsRecounted(slug, testFile) {
     for (const id of Object.keys(await builtCharts(slug))) assert.match(source, new RegExp(`^test\\('${id}: `, 'm'), `no test('${id}: …') in this file`)
   })
 }
+
+/** Map.groupBy, which Node 20 does not have yet. */
+export function groupBy(list, keyOf) {
+  const groups = new Map()
+  for (const one of list) {
+    const key = keyOf(one)
+    groups.set(key, [...(groups.get(key) ?? []), one])
+  }
+  return groups
+}

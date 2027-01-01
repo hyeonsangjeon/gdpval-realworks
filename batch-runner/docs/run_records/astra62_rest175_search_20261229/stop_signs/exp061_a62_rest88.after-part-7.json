@@ -1,0 +1,197 @@
+{
+ "schema_version": "stop-signs-v1",
+ "rules": "docs/astra62-preregistration.md",
+ "run": "exp061_a62_rest88",
+ "parts": [
+  "52160169528",
+  "52181881815",
+  "52222392852",
+  "52246707734",
+  "52275072679",
+  "52305446828",
+  "52337818040"
+ ],
+ "parts_with_their_own_record": 7,
+ "tasks_started": 88,
+ "tasks_listed": 88,
+ "attempts": 88,
+ "signs": [
+  {
+   "sign": "Cost",
+   "value": "3.13 (275.15 for 88 tasks)",
+   "line": "from the 44th task started on: more than 5.31 booked dollars per task started (467.00 for 88)",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Tokens per task",
+   "value": "new input 57,582, cached input 1,205,368, output 44,482 over 83 tasks",
+   "line": "outside new input 33,559 to 75,507, cached input 601,502 to 1,353,380, output 25,016 to 56,287",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 83,
+    "with": "exp052_astra_rest88",
+    "with_the_retry_run": 9,
+    "what": "83 of the 88 tasks started, which both finished with whole counts",
+    "new_input": {
+     "average": 57581.87951807229,
+     "gpt-6-astra": 71911.15662650602,
+     "expected": 50337.809638554216,
+     "low": 33558.539759036146,
+     "high": 75506.71445783133
+    },
+    "cached_input": {
+     "average": 1205367.9518072288,
+     "gpt-6-astra": 902253.3253012048,
+     "expected": 902253.3253012048,
+     "low": 601502.2168674698,
+     "high": 1353379.9879518072
+    },
+    "output": {
+     "average": 44482.156626506025,
+     "gpt-6-astra": 37524.74698795181,
+     "expected": 37524.74698795181,
+     "low": 25016.49799196787,
+     "high": 56287.12048192771
+    }
+   }
+  },
+  {
+   "sign": "Time",
+   "value": "12.19 minutes",
+   "line": "more than 19.83 minutes per attempt on average",
+   "reading": "not met",
+   "why": null,
+   "cases": [],
+   "compared": {
+    "tasks": 88,
+    "with": "exp052_astra_rest88",
+    "with_the_retry_run": 9,
+    "what": "every attempt on the 88 tasks started",
+    "gpt-6-astra": 13.218967212121212,
+    "high": 19.828450818181818
+   }
+  },
+  {
+   "sign": "Our 30-minute limit",
+   "value": "0 of 88 attempts (0.0%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "All of the model's losses",
+   "value": "1 of 88 attempts (1.1%)",
+   "line": "more than 15% of the attempts, and at least 3 cases",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "22c0809b-f8db-489e-93b3-b4da225e3e0e: the content filter stopped it"
+   ]
+  },
+  {
+   "sign": "A failure for which the job log names no cause",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Azure's losses",
+   "value": "1 in all, no 3 within 10 minutes",
+   "line": "3 within 10 minutes of each other, or 13 in all",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96: Azure or the connection failed"
+   ]
+  },
+  {
+   "sign": "Content filter",
+   "value": "1 in all, at most 1 in 25 tasks in a row",
+   "line": "3 in any 25 tasks in a row",
+   "reading": "not met",
+   "why": null,
+   "cases": [
+    "22c0809b-f8db-489e-93b3-b4da225e3e0e: the content filter stopped it"
+   ]
+  },
+  {
+   "sign": "Another model answered",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "A sub-agent started",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "An attempt reported no tokens",
+   "value": "none",
+   "line": "more than 3 in the run",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  },
+  {
+   "sign": "Our cost check refused a task",
+   "value": "none",
+   "line": "any case",
+   "reading": "not met",
+   "why": null,
+   "cases": []
+  }
+ ],
+ "another_window": false,
+ "met": [],
+ "cannot_be_read": [],
+ "lost_tasks": [
+  {
+   "task_id": "22c0809b-f8db-489e-93b3-b4da225e3e0e",
+   "whose": "model",
+   "how": "content_filter",
+   "why": "the content filter stopped it",
+   "github_run": "52275072679",
+   "at": "2026-12-28T12:02:26+00:00",
+   "log_line": "[sol-batch] 22c0809b attempt 1: booked 7.87315200 (settled_partial); app-server window 1000000; last request input tokens 18949; tier short at 18949; solve spend 203.29477476 ✗ the Codex turn failed: stream disconnected before completion: Incomplete response returned, reason: content_filter, mem=214MB"
+  },
+  {
+   "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+   "whose": "azure",
+   "how": "azure",
+   "why": "Azure or the connection failed",
+   "github_run": "52275072679",
+   "at": "2026-12-28T12:49:39+00:00",
+   "log_line": "[sol-batch] 68d8d901 attempt 1: booked 9.52310772 (settled_partial); app-server window 1000000; last request input tokens 34381; tier short at 34381; solve spend 220.30032654 ✗ the Codex turn failed: stream disconnected before completion: The server is overloaded or not ready yet. Please try again later., mem=214MB"
+  }
+ ],
+ "to_name": [
+  {
+   "experiment_id": "exp061_a62_rest88",
+   "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+   "verdict": "azure_fault",
+   "run_id": "52275072679",
+   "logged_at": "2026-12-28T12:49:39.6329400Z",
+   "log_line": "[sol-batch] 68d8d901 attempt 1: booked 9.52310772 (settled_partial); app-server window 1000000; last request input tokens 34381; tier short at 34381; solve spend 220.30032654 ✗ the Codex turn failed: stream disconnected before completion: The server is overloaded or not ready yet. Please try again later., mem=214MB"
+  }
+ ],
+ "to_look_up": [],
+ "no_entry": {},
+ "notes": [
+  "No report of another model does not prove that the model asked for answered every request."
+ ],
+ "lines_of": "docs/astra62-preregistration-amendment-2.md",
+ "not_read_yet": []
+}

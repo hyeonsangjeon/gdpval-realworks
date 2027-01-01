@@ -4,7 +4,7 @@ import { Boxes, legendOf, type Box } from './looks'
 import { Lines, STRONG, STRONG_TICK, TICK, boxPath, held, px, spread, textWidth, wrap, type MarkText, type TextLine } from './parts'
 
 /** A number on a coloured cell: small, and in the colour of a heading, so that it can be read there. */
-const INSIDE = 'fill-dash-heading text-[11px]'
+const INSIDE = 'fill-dash-heading text-[12px]'
 
 /*
  * A whole cut two ways: a column for each group, as wide as the group is large,
@@ -102,7 +102,7 @@ export function mosaic({ columns, states, chosen, count, axis, mark, tableHead }
         texts.push({ x, y: floor + 17, text: columns[index].name, className: STRONG_TICK, anchor: 'middle' }, { x, y: floor + 31, text: numbers[index], className: TICK, anchor: 'middle' })
       })
       const names = wrap(axis, width, TICK)
-      names.forEach((text, index) => texts.push({ x: width, y: floor + 50 + index * 14, text, className: TICK, anchor: 'end' }))
+      names.forEach((text, index) => texts.push({ x: width, y: floor + 50 + index * 15, text, className: TICK, anchor: 'end' }))
 
       const picked = cells.find((cell) => cell.single)
       let lead: readonly [number, number, number] | undefined
@@ -119,7 +119,7 @@ export function mosaic({ columns, states, chosen, count, axis, mark, tableHead }
         return { ...box, ...said, row: single ? 0 : states.length - state }
       })
       return {
-        height: Math.ceil(floor + 50 + (names.length - 1) * 14 + 5),
+        height: Math.ceil(floor + 50 + (names.length - 1) * 15 + 5),
         marks,
         draw: () => (
           <>

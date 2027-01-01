@@ -81,7 +81,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       const right = left + breadth
       const upName = edges ? [] : wrap(up.name, right, TICK)
       const barFoot = edge + (edge ? 3 : 0)
-      const top = edge ? barFoot + 4 : upName.length * 14 + 12
+      const top = edge ? barFoot + 4 : upName.length * 15 + 12
       const foot = top + tall
       const x = (across.doubling ? scaleLog().base(2) : scaleLinear()).domain([...across.domain]).range([left, right])
       const y = (up.doubling ? scaleLog().base(2) : scaleLinear()).domain([...up.domain]).range([foot, top])
@@ -122,7 +122,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       }))
       const placedLabels = placeLabels(labels.map(({ tasks, name }) => { const spot = around(tasks); return { ...spot, text: name, sides: sidesOf(spot, tasks) } }), { boxes: [...dots.map((dot) => ({ x0: dot.x - r, x1: dot.x + r, y0: dot.y - r, y1: dot.y + r })), ...steps, ...slant], left, right, top: top - 6, bottom: foot - 2 })
 
-      const texts: TextLine[] = upName.map((text, index) => ({ x: left - room, y: 11 + index * 14, text, className: TICK }))
+      const texts: TextLine[] = upName.map((text, index) => ({ x: left - room, y: 11 + index * 15, text, className: TICK }))
       // In the corner the first name of the lower axis would touch the lowest one of the upright axis, if it is wide: then all the names under the field stand a little lower.
       const placeOf = (at: number, name: string) => { const half = textWidth(name, TICK) / 2; return Math.max(half, Math.min(width - half, x(at))) }
       const under = foot + (yNames.some(({ at }) => y(at) > foot - 6) && xNames.some(({ at, name }) => placeOf(at, name) - textWidth(name, TICK) / 2 < left - 4) ? 4 : 0)
@@ -135,7 +135,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
         texts.push({ x: place, y: under + 16, text: name, className: TICK, anchor: 'middle' })
       }
       const acrossName = wrap(across.name, right, TICK)
-      acrossName.forEach((text, index) => texts.push({ x: right, y: under + 33 + index * 14, text, className: TICK, anchor: 'end' }))
+      acrossName.forEach((text, index) => texts.push({ x: right, y: under + 33 + index * 15, text, className: TICK, anchor: 'end' }))
 
       /** The small histograms: how many dots stand in each step of an axis. */
       const bars = edges ? ([across, up] as const).map((axis, index) => {
@@ -144,7 +144,7 @@ export function scatter({ points, x: across, y: up, role = 'a', groups, groupOf,
       }) : []
       const longest = max(bars.flat()) ?? 1
       return {
-        height: under + 22 + acrossName.length * 14 + 4,
+        height: under + 22 + acrossName.length * 15 + 4,
         marks: dots.map((dot) => {
           const own = { x: written(dot.at), y: written(dot.value), task: taskName(dot.task), ...slots?.(dot.task, groupOf?.(dot.task) ?? 0) }
           return { x: dot.x, y: dot.y, r, row: -inBand(dot.value, bands.length ? bands : yNames.map(({ at }) => at)), value: say(mark.value, own), name: say(mark.name, own) }
@@ -276,7 +276,7 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ke
         return own.map((one, index) => ({ x: place.x, y: place.y + 11 + index * 14, text: one, className: STRONG, anchor: place.end ? 'end' : 'start' }))
       }
       const texts: TextLine[] = [
-        ...acrossName.map((text, index) => ({ x: right, y: foot + 34 + index * 14, text, className: TICK, anchor: 'end' as const })),
+        ...acrossName.map((text, index) => ({ x: right, y: foot + 34 + index * 15, text, className: TICK, anchor: 'end' as const })),
         ...steps.flatMap((name, index) => [
           { x: middle(index), y: foot + 16, text: name, className: TICK, anchor: 'middle' as const },
           { x: left - 7, y: level(index) + 4, text: name, className: TICK, anchor: 'end' as const },
@@ -291,7 +291,7 @@ export function countedPairs({ steps, pairs, line, x: across, y: up, corners, ke
       const longest = max(sums.flat()) ?? 1
       const thick = Math.min(24, cell * 0.7)
       return {
-        height: foot + 22 + acrossName.length * 14 + 4,
+        height: foot + 22 + acrossName.length * 15 + 4,
         marks: spatially(pairs.map(([i, j, count]) => {
           const own = { x: steps[i], y: steps[j], count }
           return { x: middle(i), y: level(j), r: radius(count), value: say(mark.value, own), name: say(mark.name, own) }

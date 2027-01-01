@@ -49,6 +49,15 @@ docs/astra62-preregistration-amendment-2.md:
   attempts, and at least 3. Azure's losses: 13 in a run in the place of 8.
   Attempts without tokens: more than 3 in a run.
 
+exp064_a62_retry, the one retry round, has a handful of tasks and these lines
+too, with three changes (docs/astra62-preregistration-amendment-3.md):
+
+* Cost, tokens and time are shown and are no signs.
+* A sign for all tasks that are lost again, whoever's loss it is: at least 2,
+  and at least half of the tasks started. The two shares stay beside it.
+* A sign for an answer with little work in it, because no average shows one: any
+  answer made with fewer than 5,000 output tokens.
+
 Any other run is read with exp060's lines, and the output says so.
 
 **Ranges.** Some figures are known only between two bounds: an attempt that
@@ -107,6 +116,8 @@ refuse = RUNS.refuse
 MET, NOT_MET, UNREADABLE = "met", "not met", "cannot be read"
 #: A sign that is not due. It holds nothing up, and the output does not call it read.
 NOT_YET = "not read yet"
+#: A figure that is shown and is no sign for this run.
+NO_LINE = "no line"
 #: Section 7's lines, and the run whose tasks and ceiling they were set for.
 SET_FOR = "exp060_a62_head45"
 COST_ABOVE = Fraction("5.71")
@@ -145,6 +156,10 @@ TIMES_OFF = Fraction("1.5")
 #: The version that answered on 23 December. A report that names another one is a report of another model.
 VERSION = "gpt-6.2-astra-2026-11-17"
 LEAST_TASKS = 5
+#: The one retry round of the 220. It has the lines of the other 175 tasks but for the averages, and two of its own.
+RETRY, RETRY_RULES = "exp064_a62_retry", "docs/astra62-preregistration-amendment-3.md"
+LEAST_LOST_AGAIN, SHARE_LOST_AGAIN = 2, Fraction(1, 2)
+LEAST_OUTPUT = 5_000                                     # output tokens of one answer
 #: gpt-6-astra's 220: the parts' own records, its one retry run, and the time of the attempt that counts for each task.
 ASTRA_RECORD, ASTRA_RETRY, ASTRA_TASKS = "astra220_readout_20261224", "exp056_astra_retry", "with_retry.json"
 LOG, RECORD, SAVED = "the job log (--log)", "the parts' own records (--part-record)", "the saved work (--saved)"
@@ -518,9 +533,14 @@ class SoFar:
     looked_up: str = ""          # the list that names the time-outs, when it is not the committed one
 
     @property
+    def again(self) -> bool:
+        """Whether this is the one retry round."""
+        return self.run == RETRY
+
+    @property
     def rest(self) -> bool:
         """Whether the lines of the other 175 tasks hold. Else every line is section 7's."""
-        return self.beside is not None
+        return self.beside is not None or self.again
 
     @property
     def attempts(self) -> list[dict]:
@@ -773,10 +793,42 @@ def share(name: str, run: SoFar, kinds: Iterable[str], missing: str) -> dict:
     return entry
 
 
-def any_case(name: str, cases: list[str], unknown: Any = None, missing: str | None = None) -> dict:
+def lost_again(run: SoFar) -> dict:
+    """The retry round: every task that has no answer again, Azure's and our setup's losses and the model's together."""
+    sure, perhaps = _lost(run, _whose("azure", "setup", "model"))
+    started = len(run.started)
+
+    def reached(tasks: int) -> bool:
+        return tasks >= LEAST_LOST_AGAIN and Fraction(tasks, started) >= SHARE_LOST_AGAIN
+
+    return sign("Tasks lost again", f"{len(sure)} of the {started} tasks started"
+                + (f", and {len(perhaps)} that may be" if perhaps else ""),
+                MET if reached(len(sure)) else UNREADABLE if reached(len(sure) + len(perhaps)) else NOT_MET,
+                f"whether an answer holds files is not known: needs {LOG} or {SAVED}",
+                [describe(ended) for ended in sure],
+                f"at least {LEAST_LOST_AGAIN}, and at least half of the tasks started")
+
+
+def any_case(name: str, cases: list[str], unknown: Any = None, missing: str | None = None,
+             line: str | None = None) -> dict:
     """A sign that one case meets; ``unknown`` is truthy when there may be a case that cannot be seen."""
     value = f"{len(cases)} case{'s' * (len(cases) > 1)}" if cases else "none seen" if unknown else "none"
-    return sign(name, value, MET if cases else UNREADABLE if unknown else NOT_MET, missing, cases)
+    return sign(name, value, MET if cases else UNREADABLE if unknown else NOT_MET, missing, cases, line)
+
+
+def little_work(run: SoFar) -> dict:
+    """The retry round: an answer that took next to no work. No average is a sign there, so nothing else shows it."""
+    output = {}
+    for row in run.attempts:                             # the last attempt of a task is the one that counts
+        tokens, saved = row.get("output_tokens"), run.saved.get(row["task_id"], {}).get("tokens") or {}
+        output[row["task_id"]] = saved.get("output") if tokens is None else tokens
+    answers = {ended.task_id: output[ended.task_id] for ended in run.tasks if ended.lost is None}
+    unknown = [task for task, tokens in answers.items() if tokens is None]
+    return any_case("An answer with little work in it", [
+        f"{task}: {tokens:,} output tokens" for task, tokens in answers.items()
+        if tokens is not None and tokens < LEAST_OUTPUT], unknown,
+        f"the output tokens of {len(unknown)} answers are not in what was given: needs {RECORD} or {SAVED}",
+        f"any answer made with fewer than {LEAST_OUTPUT:,} output tokens")
 
 
 def azure(run: SoFar) -> dict:
@@ -847,10 +899,12 @@ def refused(run: SoFar) -> dict:
 def signs(run: SoFar) -> list[dict]:
     """Section 7's table, one entry per sign, in its order."""
     unnamed, unsaid = _lost(run, {"no_cause"})
-    averages = ([cost_in_the_budget(run), tokens_beside(run), minutes_beside(run)] if run.rest else
+    averages = ([cost_in_the_budget(run), tokens_beside(run), minutes_beside(run)] if run.beside else
                 [cost(run), tokens(run), minutes(run)])
+    if run.again:
+        averages = [{**entry, "line": "none for so few tasks", "reading": NO_LINE, "why": None} for entry in averages]
     return [
-        *averages,
+        *averages, *([lost_again(run), little_work(run)] if run.again else []),
         share("Our 30-minute limit", run, {"own_limit"}, f"a time-out's length is not known: needs {LOG} or {SAVED}"),
         share("All of the model's losses", run, _whose("model"),
               f"whether an answer holds files is not known: needs {LOG} or {SAVED}"),
@@ -885,7 +939,7 @@ def build(run: SoFar) -> dict[str, Any]:
                        if ended.lost in RUNS.LOOK_UP and ended.add is None and ended.no_entry is None],
         "no_entry": {ended.task_id: ended.no_entry for ended in run.tasks if ended.no_entry is not None},
         "notes": notes,
-        **({"lines_of": REST_RULES,
+        **({"lines_of": RETRY_RULES if run.again else REST_RULES,
             "not_read_yet": [entry["sign"] for entry in read if entry["reading"] == NOT_YET]} if run.rest else {}),
         **({"lost_tasks_from": run.looked_up} if run.looked_up else {}),
     }

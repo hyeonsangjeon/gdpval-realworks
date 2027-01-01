@@ -280,10 +280,12 @@ test('the parts are the sealed stage grades the readout names', () => {
 test('the build published the card', async () => {
   const { card } = inProcessCard();
   const published = JSON.parse(await readFile(join(GENERATED, 'grades', `${COMPOSED_ID}.json`), 'utf8'));
-  const { coverage, ...rest } = published;
+  // `run_short_id` is the link to the run's own page. The build adds it from the reports index.
+  const { coverage, run_short_id: runPage, ...rest } = published;
   const { coverage: _inProcess, ...expected } = card;
   assert.deepEqual(rest, JSON.parse(JSON.stringify(expected)));
   assert.deepEqual(coverage, { grade_tasks: 220, corpus_tasks: 220, is_partial_corpus: false });
+  assert.equal(runPage, 'exp042');
   const index = JSON.parse(await readFile(join(GENERATED, 'grades-index.json'), 'utf8'));
   assert.equal(index.filter((g) => g.id === COMPOSED_ID).length, 1);
 });
@@ -333,8 +335,8 @@ test('exp042 is one leaderboard row served from this build', async () => {
       retried_count: 0, report_scope: 'self_assessed_pre_grading', date: '2026-11-27',
     },
   );
-  // The Trends and Execution Errors tabs read these to label the date as a
-  // range, the duration as a sum, and the retries as another run's.
+  // The list of runs and the Errors page read these to give the date as a
+  // range, the time as a sum, and the retries as another run's.
   assert.deepEqual(row.composed, {
     parts: 4,
     first_date: '2026-11-10',
@@ -354,14 +356,8 @@ test('exp042 is one leaderboard row served from this build', async () => {
   for (const other of others) assert.equal('composed' in other, composed.has(other.short_id), other.short_id);
 });
 
-test('where one run\'s date, duration and retries would go, a composed row says what they are', async () => {
+test('where one run\'s date and duration would go, a composed row says what they are', async () => {
   const lib = await loadTs('src/lib/composedReport.ts');
-  const { index } = await indexEntry();
-  const [row] = index.cross_experiment.experiments.filter((e) => e.short_id === 'exp042');
-  assert.equal(lib.composedDateLabel(row.composed, row.date), '2026-11-10 – 2026-11-27');
-  assert.equal(lib.composedDurationLabel(row.composed, row.duration), 'Σ 4 runs 2100m 36s');
-  const note = lib.crossRunRetryNote(row.composed);
-  for (const piece of ['exp041', '10 first-attempt failures', '10/10', '15 → 5']) assert.ok(note.includes(piece), `${piece} not in: ${note}`);
   const labels = lib.composedRunLabels(committedPayload.meta);
   assert.deepEqual([labels.date, labels.duration], ['2026-11-10 – 2026-11-27', 'Σ 4 runs 2100m 36s']);
   assert.equal(lib.composedRunLabels({ experiment_id: 'exp027_x', date: '2026-01-01', duration: '1m' }), null);

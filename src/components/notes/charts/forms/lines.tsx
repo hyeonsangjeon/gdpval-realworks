@@ -152,7 +152,7 @@ export function lines(given: Shared & (Places | Amount)): ChartView {
               // Between the limit before it and its own line.
               const room = across(limit.at) - (index ? across(limits[index - 1].at) : left + (across(limit.at) - left) * 0.2) - 9
               const words = wrap(limit.name, room, TICK, true)
-              return <Words key={limit.at} x={across(limit.at) - 5} y={floor - 7 - (words.length - 1) * 13} anchor="end" pitch={13} words={words} className={TICK} />
+              return <Words key={limit.at} x={across(limit.at) - 5} y={floor - 7 - (words.length - 1) * 15} anchor="end" words={words} className={TICK} />
             })}
             {/* Gray under the lines the chart is about. */}
             {[...all].sort((a, b) => Number(b.role === 'context') - Number(a.role === 'context')).map((line) => (
@@ -175,7 +175,7 @@ export function lines(given: Shared & (Places | Amount)): ChartView {
             {amount?.notes?.map((note) => {
               const [a, b] = [across(note.at[0]) + 6, y(note.at[1]) + 14]
               const next = limits.find((limit) => limit.at > note.at[0])
-              return <Words key={note.text} x={a} y={b} pitch={13} words={wrap(note.text, (next ? across(next.at) : width) - a - 6, TICK, true)} className={TICK} />
+              return <Words key={note.text} x={a} y={b} words={wrap(note.text, (next ? across(next.at) : width) - a - 6, TICK, true)} className={TICK} />
             })}
             {places?.map((_, index) => <Words key={index} x={across(index)} y={floor + 19} anchor="middle" pitch={14} words={names[index]} />)}
             {amount?.x.ticks.map(([value, name]) => <text key={value} {...held(across(value), textWidth(name, TICK), width)} y={floor + 16} className={TICK}>{name}</text>)}

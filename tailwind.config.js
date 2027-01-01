@@ -18,6 +18,9 @@ export default {
     },
     extend: {
       fontFamily: {
+        sans: ['"IBM Plex Sans Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        serif: ['"Source Serif 4 Variable"', 'Georgia', 'serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'Menlo', 'monospace'],
         'journal-sans': ['"Noto Sans KR"', '"Apple SD Gothic Neo"', '"Malgun Gothic"', 'sans-serif'],
         'journal-serif': ['"Gowun Batang"', '"AppleMyungjo"', '"Nanum Myeongjo"', 'Batang', 'serif'],
       },
@@ -64,13 +67,16 @@ export default {
           border: "hsl(var(--dash-border))",
           "border-subtle": "hsl(var(--dash-border-subtle))",
           "border-active": "hsl(var(--dash-border-active))",
-          sticky: "hsl(var(--dash-sticky))",
           modal: "hsl(var(--dash-modal))",
           heading: "hsl(var(--dash-heading))",
           text: "hsl(var(--dash-text))",
           "text-secondary": "hsl(var(--dash-text-secondary))",
           "text-muted": "hsl(var(--dash-text-muted))",
           "text-faint": "hsl(var(--dash-text-faint))",
+          accent: "hsl(var(--dash-accent))",
+          good: "hsl(var(--dash-good))",
+          warn: "hsl(var(--dash-warn))",
+          bad: "hsl(var(--dash-bad))",
         },
       },
       borderRadius: {

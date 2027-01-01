@@ -56,7 +56,7 @@ export interface RateReading {
  * Read a published rate against the denominator it was divided by.
  *
  * `itemsDescribed` completes the phrase "no item was …" and "over N item(s) …",
- * so it is a participle: `'decided by a deterministic precheck'`.
+ * so it is a participle: `'marked by a fixed check'`.
  *
  * An absent denominator is not a zero one, and it is not a measured one either.
  * `item_counts` was added after most payloads were written and #393 recovered
@@ -81,8 +81,8 @@ export function readWowRate(
       fraction: null,
       comparable: false,
       caveat:
-        `Not recorded: no item in this run was ${itemsDescribed}, ` +
-        'so this is not a 0% pass rate.',
+        `Not recorded: no line in this run was ${itemsDescribed}, ` +
+        'so this does not mean 0%.',
     }
   }
   if (!hasRate) {
@@ -91,7 +91,7 @@ export function readWowRate(
       value: 'not recorded',
       fraction: null,
       comparable: false,
-      caveat: 'This run did not publish the rate.',
+      caveat: 'This run did not publish the share.',
     }
   }
 
@@ -103,8 +103,8 @@ export function readWowRate(
       fraction: rate,
       comparable: false,
       caveat:
-        'Denominator not recorded by this run, so a rate of 0% cannot be ' +
-        'told apart from one that had nothing to rate.',
+        'The number of lines is not recorded by this run, so 0% may also mean ' +
+        'that there was nothing to mark.',
     }
   }
   return {
@@ -117,9 +117,9 @@ export function readWowRate(
 }
 
 /** The participles the three rates below are read with, in one place. */
-export const PRECHECK_ITEMS_DESCRIBED = 'decided by a deterministic precheck'
-export const JUDGE_ITEMS_DESCRIBED = 'decided by the LLM judge'
-export const RUBRIC_ITEMS_DESCRIBED = 'scored against the rubric'
+export const PRECHECK_ITEMS_DESCRIBED = 'marked by a fixed check'
+export const JUDGE_ITEMS_DESCRIBED = 'marked by the AI judge'
+export const RUBRIC_ITEMS_DESCRIBED = 'marked at all'
 
 /**
  * Which of structure and reasoning this run was stronger on, or `null` when
@@ -145,10 +145,10 @@ export function structureVsReasoningInsight(
 ): string | null {
   if (!precheck.comparable || !judge.comparable) return null
   const gap = (precheck.fraction as number) - (judge.fraction as number)
-  if (Math.abs(gap) < 0.05) return 'Balanced structure and reasoning'
-  if (gap > 0.15) return 'Strong on structure, weak on reasoning'
-  if (gap < -0.15) return 'Strong on reasoning, weak on structure'
-  return gap > 0 ? 'Slightly stronger on structure' : 'Slightly stronger on reasoning'
+  if (Math.abs(gap) < 0.05) return 'About the same share of lines met either way'
+  if (gap > 0.15) return 'A much larger share met among the lines of the fixed check'
+  if (gap < -0.15) return 'A much larger share met among the lines of the judge'
+  return gap > 0 ? 'A somewhat larger share met among the lines of the fixed check' : 'A somewhat larger share met among the lines of the judge'
 }
 
 /**
@@ -163,17 +163,17 @@ export function structureVsReasoningAbsence(
   judge: RateReading,
 ): string {
   const unusable = [
-    precheck.standing === 'measured' ? null : 'precheck',
-    judge.standing === 'measured' ? null : 'LLM judge',
+    precheck.standing === 'measured' ? null : 'the fixed check',
+    judge.standing === 'measured' ? null : 'the judge',
   ].filter((side): side is string => side !== null)
   const none = [
-    precheck.standing === 'none-counted' ? 'precheck' : null,
-    judge.standing === 'none-counted' ? 'LLM judge' : null,
+    precheck.standing === 'none-counted' ? 'the fixed check' : null,
+    judge.standing === 'none-counted' ? 'the judge' : null,
   ].filter((side): side is string => side !== null)
   if (none.length > 0) {
-    return `No comparison: this run rated no items by ${none.join(' or ')}.`
+    return `No comparison: in this run no line was marked by ${none.join(' or by ')}.`
   }
-  return `No comparison: the ${unusable.join(' and ')} denominator is not recorded by this run.`
+  return `No comparison: the number of lines marked by ${unusable.join(' and by ')} is not recorded by this run.`
 }
 
 /** Above this share of judged items erroring, a run is called out. */
@@ -202,8 +202,8 @@ export interface ErrorRateReading {
  * Read `summary.wow.judge_error_rate` the way its four siblings are read.
  *
  * It was the last of the five `wow` rates with no reader, and the only one a
- * surface *coloured*: `GradingAnalysisView` asked `(rate ?? 0) > 0.05`, so a run
- * that published no rate scored `0`, failed the comparison, and was painted the
+ * surface *coloured*: `GradingAnalysisView`, since deleted, asked `(rate ?? 0) > 0.05`,
+ * so a run that published no rate scored `0`, failed the comparison, and was painted the
  * emerald this dashboard uses for a healthy run — beside two neighbours that
  * correctly printed `—`. The aggregator does emit that state: schema 1.0–1.2 is
  * checked by `validateHistoricalHeadline`, which reads six `openai_compat` keys
@@ -232,8 +232,8 @@ export function readJudgeErrorRate(
       alert: false,
       reassuring: false,
       caveat:
-        `Not recorded: no item in this run was ${JUDGE_ITEMS_DESCRIBED}, ` +
-        'so this is not a run the judge got through without erroring.',
+        `Not recorded: no line in this run was ${JUDGE_ITEMS_DESCRIBED}, ` +
+        'so this does not mean that the judge made no errors.',
     }
   }
   if (!hasRate) {
@@ -243,8 +243,8 @@ export function readJudgeErrorRate(
       alert: false,
       reassuring: false,
       caveat:
-        'This run did not publish a judge error rate, so it is neither a ' +
-        'clean run nor a faulty one — it is an unmeasured one.',
+        'This run did not publish how often the judge failed, so it was not ' +
+        'measured. That does not mean never.',
     }
   }
 
@@ -257,8 +257,8 @@ export function readJudgeErrorRate(
       alert,
       reassuring: !alert,
       caveat:
-        'Denominator not recorded by this run, so the rate is shown as ' +
-        'published and cannot be checked against the items it was divided by.',
+        'The number of lines is not recorded by this run, so the share is shown ' +
+        'as it was published and cannot be checked.',
     }
   }
   return { standing: 'measured', value, alert, reassuring: !alert }

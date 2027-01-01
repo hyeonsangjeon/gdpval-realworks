@@ -125,7 +125,7 @@ async function assertFooterIsEnglishInAKoreanBrowser(browser, base) {
     const generated = index._generated
     assert.match(generated, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/)
     const page = await context.newPage()
-    await page.goto(base)
+    await page.goto(`${base}?tab=runs`)
     const footer = page.locator('[aria-label="Dashboard data generation time"]')
     await footer.waitFor()
     // Sliced from the ISO string, not recomputed through Date: an independent derivation.

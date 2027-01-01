@@ -24,8 +24,7 @@
  *     not, which is the distinction `core/execution_errors.py` states;
  *   - nothing else is bucketed, because that file's vocabulary is open;
  *   - an absent category reads as "not recorded", never as a clean task;
- *   - an absent `task_results` array produces no count at all, rather than
- *     answering "0 failures" to a report whose detail never loaded;
+ *   - what the page says beside it is what happened, not whose fault it was;
  *   - a rate refusal shows which of the two limits it hit, from the closed set
  *     `core/codex_runner.py` is allowed to publish — the two have opposite
  *     fixes, so `rate_limited` alone does not say which knob to turn.
@@ -51,6 +50,7 @@ async function importTypeScriptModule(path) {
 
 const {
   CONTENT_FILTERED,
+  CONTENT_FILTERED_NOTE,
   NO_REASON_RECORDED,
   RATE_LIMITED,
   RATE_LIMIT_KINDS,
@@ -58,7 +58,6 @@ const {
   isBenchmarkOutcome,
   readFailureCategory,
   readRateLimitKind,
-  summariseFailures,
 } = await importTypeScriptModule('src/lib/failureReason.ts')
 
 const EXP034 = 'batch-runner/results/exp034_codex_foundry_trial30/report/report_data.json'
@@ -110,6 +109,11 @@ test('only a stopped answer is called a benchmark result', () => {
   assert.equal(isBenchmarkOutcome(null), false)
 })
 
+test('the page says what happened to a stopped answer, not whose fault it was', () => {
+  assert.match(CONTENT_FILTERED_NOTE, /not finished/)
+  assert.doesNotMatch(CONTENT_FILTERED_NOTE, /benchmark result|defect|fault|environment/i)
+})
+
 test('no other category is sorted into a bucket', () => {
   // `classify_execution_error` has an open vocabulary, so a closed table here
   // would file every future category under whichever side was the default.
@@ -139,64 +143,6 @@ test('the category this page singles out is one the pipeline emits', () => {
       `core/execution_errors.py no longer returns "${CONTENT_FILTERED}"`,
     )
   })
-})
-
-// ── Counting ────────────────────────────────────────────────────────────────
-
-test('a report with no task array is not a report with no failures', () => {
-  // The index strips `task_results`, so this is the ordinary state of a report
-  // whose per-task detail has not loaded yet.
-  assert.equal(summariseFailures(undefined), null)
-  assert.equal(summariseFailures(null), null)
-  assert.equal(summariseFailures([]), null)
-})
-
-test('a loaded run with nothing failed counts zero, which is a measurement', () => {
-  assert.deepEqual(summariseFailures([task({ status: 'success' })]), {
-    failed: 0,
-    byCategory: [],
-    uncategorised: 0,
-  })
-})
-
-test('failures are counted by the word the run used, commonest first', () => {
-  const breakdown = summariseFailures([
-    task({ status: 'success' }),
-    failedWith('rate_limited'),
-    failedWith(CONTENT_FILTERED),
-    failedWith('rate_limited'),
-    failedWith('timeout'),
-    failedWith('rate_limited'),
-    failedWith(CONTENT_FILTERED),
-  ])
-  assert.equal(breakdown.failed, 6)
-  assert.deepEqual(breakdown.byCategory, [
-    { category: 'rate_limited', count: 3 },
-    { category: CONTENT_FILTERED, count: 2 },
-    { category: 'timeout', count: 1 },
-  ])
-  assert.equal(breakdown.uncategorised, 0)
-})
-
-test('equal counts are ordered by name, so the row does not reshuffle', () => {
-  const breakdown = summariseFailures([failedWith('timeout'), failedWith('rate_limited')])
-  assert.deepEqual(breakdown.byCategory.map((row) => row.category), [
-    'rate_limited',
-    'timeout',
-  ])
-})
-
-test('a failure with no category is counted apart, not dropped', () => {
-  // Dropping it would make the categories sum to fewer than the failures, and
-  // a reader who adds them up would conclude tasks went missing.
-  const breakdown = summariseFailures([failedWith('rate_limited'), task(), task()])
-  assert.equal(breakdown.failed, 3)
-  assert.deepEqual(breakdown.byCategory, [{ category: 'rate_limited', count: 1 }])
-  assert.equal(breakdown.uncategorised, 2)
-  assert.equal(
-    breakdown.byCategory.reduce((sum, row) => sum + row.count, 0) + breakdown.uncategorised,
-    breakdown.failed,
-  )
 })
 
 // ── Which of the two rate refusals ──────────────────────────────────────────
@@ -259,24 +205,16 @@ test('the two readable kinds point at opposite fixes', () => {
 
 test('exp034 reads back as five throttled calls and three stopped answers', async () => {
   const report = JSON.parse(await readSource(EXP034))
-  const breakdown = summariseFailures(report.task_results)
-
   assert.equal(report.task_results.length, 30)
-  assert.equal(breakdown.failed, 8)
-  assert.deepEqual(breakdown.byCategory, [
-    { category: 'rate_limited', count: 5 },
-    { category: CONTENT_FILTERED, count: 3 },
-  ])
-  assert.equal(breakdown.uncategorised, 0)
 
   // The gate that kept all eight off the page: not one carries the free-text
   // `error` the old panel required, so the reason had to come from elsewhere.
   const failed = report.task_results.filter((entry) => entry.status === 'error')
   assert.equal(failed.length, 8)
   assert.deepEqual(failed.filter((entry) => entry.error).map((entry) => entry.task_id), [])
-  for (const entry of failed) {
-    assert.notEqual(readFailureCategory(entry), null, entry.task_id)
-  }
+  const categories = failed.map(readFailureCategory)
+  assert.equal(categories.filter((category) => category === RATE_LIMITED).length, 5)
+  assert.equal(categories.filter((category) => category === CONTENT_FILTERED).length, 3)
 
   // And what exp034 still cannot say. Its five refusals ran before
   // `rate_limit_kind` existed, through an error identity documented to carry no

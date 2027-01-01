@@ -850,7 +850,8 @@ def test_a_catalog_with_other_models_is_no_catalog_for_a_locked_run():
 
 @pytest.mark.parametrize("experiment_id,model,offered", [
     ("exp035_codex_foundry_full220", "gpt-5.4", ["web_search"]), (lock.TRIAL_RUN, None, []),
-    ("exp053_astra_rest87", None, []), ("exp060_a62_head45", None, []), ("exp061_a62_rest88", None, [])])
+    ("exp053_astra_rest87", None, []), ("exp060_a62_head45", None, []), ("exp061_a62_rest88", None, []),
+    ("exp064_a62_retry", None, [])])
 def test_the_pinned_codex_offers_a_locked_run_no_hosted_tool(native_hosted_runner, experiment_id, model, offered):
     from core.codex_runtime_config import CodexRuntimeUnavailable, require_pinned_runtime
 

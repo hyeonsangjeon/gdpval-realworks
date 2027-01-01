@@ -79,6 +79,14 @@
       "run_id": "52027066682",
       "logged_at": "2026-12-27T00:39:48.4368519Z",
       "log_line": "[sol-batch] f2986c1f attempt 1: booked 3.99953631 (settled_partial); app-server window 1000000; last request input tokens 51071; tier short at 51071; solve spend 15.22755003 ✗ the Codex turn failed: { \"error\": { \"message\": \"Exceeded maximum number of images (50) allowed in the request.\", \"type\": \"invalid_request_error\", \"param\": \"input\", \"code\": null } }, mem=212MB"
+    },
+    {
+      "experiment_id": "exp061_a62_rest88",
+      "task_id": "68d8d901-dd0b-4a7e-bf9a-1074fddf1a96",
+      "verdict": "azure_fault",
+      "run_id": "52275072679",
+      "logged_at": "2026-12-28T12:49:39.6329400Z",
+      "log_line": "[sol-batch] 68d8d901 attempt 1: booked 9.52310772 (settled_partial); app-server window 1000000; last request input tokens 34381; tier short at 34381; solve spend 220.30032654 ✗ the Codex turn failed: stream disconnected before completion: The server is overloaded or not ready yet. Please try again later., mem=214MB"
     }
   ]
 }

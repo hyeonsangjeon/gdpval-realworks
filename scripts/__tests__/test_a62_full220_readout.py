@@ -8,6 +8,8 @@
 * A made-up gpt-6.2-astra 220: the real exp060, and three made-up runs that hold gpt-6-astra's answers to the other
   tasks, each 3 points lower. It goes through the whole script, with marked answers, one of another model, and every
   refusal.
+* The retry round as it is registered, exp064_a62_retry: with made-up answers under its own list, run file, grading
+  config and registry entry the script takes it as the retry run.
 
 Nothing here is a result of gpt-6.2-astra on the 175 tasks. No test asks whether its real runs are there. Model-free
 and offline.
@@ -47,6 +49,8 @@ HEAD = COMPARE.task_list(REPO_ROOT / "batch-runner/experiments" / f"{READ.HEAD}.
 ASTRA_FIRST = ("exp048_astra_head20", "exp050_astra_ext25", "exp052_astra_rest88", "exp053_astra_rest87")
 ASTRA_RETRY = "exp056_astra_retry"
 VETERANS = next(task for task in MARKED.NOVEMBER if task.startswith("0353ee0c"))
+#: The two registries as they are, before a fixture below puts made-up runs in.
+REGISTERED, APPROVED = CONTROLS.RUNS, GRADING.APPROVALS
 #: The published draws, as the script has them, before a fixture below asks for fewer.
 FULL = COMPARE.DRAWS, COMPARE.FROM_EACH_END
 
@@ -405,6 +409,15 @@ def _made_records(record: Path, old: str, new: str) -> None:
         _write(record / "controls_records" / path.name.replace(old, new), part)
 
 
+def _links(root: Path, skip: tuple[str, ...]) -> None:
+    """A repository of links to the real one, without the files whose names start with one of ``skip``."""
+    for folder in ("batch-runner", "batch-runner/experiments", "batch-runner/grading_configs", "data/grades"):
+        (root / folder).mkdir(parents=True)
+        for path in (REPO_ROOT / folder).iterdir():
+            if path.name not in ("experiments", "grading_configs") and not path.name.startswith(skip):
+                (root / folder / path.name).symlink_to(path)
+
+
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
     """A repository of links to the real one, with the made-up runs beside exp060, and few draws."""
@@ -414,13 +427,8 @@ def made(tmp_path_factory):
     record.mkdir(parents=True)
     READ._write_readouts(astra_entry, ASTRA_FIRST, ASTRA_RETRY, record)
     skip = tuple(MADE.values())
-    for folder in ("batch-runner", "batch-runner/experiments", "batch-runner/grading_configs", "data/grades"):
-        (root / folder).mkdir(parents=True)
-        for path in (REPO_ROOT / folder).iterdir():
-            # The real runs may be registered or judged by now, and here they are made up.
-            if path.name not in ("experiments", "grading_configs") and not path.name.startswith(
-                    (*skip, *(_config(run) for run in skip))):
-                (root / folder / path.name).symlink_to(path)
+    # The real runs may be registered or judged by now, and here they are made up.
+    _links(root, (*skip, *(_config(run) for run in skip)))
     lost = json.loads((REPO_ROOT / READ.SSR.LOST_TASKS).read_text("utf-8"))
     lost["tasks"] = [line for line in lost["tasks"] if line["experiment_id"] not in skip]
     lost["tasks"] += [{**line, "experiment_id": MADE[line["experiment_id"]]} for line in lost["tasks"]
@@ -905,3 +913,125 @@ def test_a_committed_entry_stands_in_for_the_runs_and_says_so(made, tmp_path, ca
     # The same runs by their names, each with a readout of its own, give the same document.
     assert json.loads(json.dumps(COMPARE._public(READ.build(
         made.root, ASTRA_FIRST, ASTRA_RETRY, None, made.record)))) == entry
+
+
+# -- the retry round as it is registered -----------------------------------------------------------------------
+
+
+#: The one retry round of the 220 (docs/astra62-preregistration-amendment-3.md).
+RETRY_ROUND = "exp064_a62_retry"
+#: gpt-6-astra lost it to Azure in exp052, with a line in the job log and no cause in the run's own record.
+CUT_OFF = "c94452e4-39cd-4846-b73a-ab75933d1ad7"
+
+
+@pytest.fixture
+def as_registered(tmp_path, monkeypatch):
+    """exp061, exp062 and exp064 by their real lists, files and registry entries, with made-up answers.
+
+    Each task has gpt-6-astra's answer. Only what exp064's list holds was lost in its first run, on the line that the
+    committed list of lost tasks gives. A run without money cannot be judged, so exp064 gets some while it has none.
+    """
+    root, record = tmp_path / "tree", tmp_path / "record"
+    runs = (*READ.FIRST[1:], RETRY_ROUND)
+    _links(root, tuple(f"{run}__" for run in runs))      # their grades: the real ones may be there by now
+    (root / "docs").symlink_to(REPO_ROOT / "docs")
+    entry = REGISTERED[RETRY_ROUND]
+    if entry.approval is None:
+        entry = dataclasses.replace(entry, approval="a test's stand-in", ceiling_usd=Decimal("260"),
+                                    grading_reserve_usd=Decimal("10"), attempt_reserve_usd=Decimal("48"),
+                                    narrative_allowance_usd=Decimal("2.00"))
+    monkeypatch.setattr(CONTROLS, "RUNS", MappingProxyType({**REGISTERED, RETRY_ROUND: entry}))
+    monkeypatch.setattr(GRADING, "APPROVALS", APPROVED)
+    monkeypatch.setattr(COMPARE, "DRAWS", 100)
+    monkeypatch.setattr(COMPARE, "FROM_EACH_END", 3)
+    monkeypatch.setattr(READ, "_drawn", lambda differences: COMPARE.gap(list(differences)))
+
+    # gpt-6-astra's answers, the ones that count last: a row of the readout and of the grade, and the attempts.
+    (record / "source").mkdir(parents=True)
+    READ._write_readouts(READ.COMPOSE._read_other(READ.ASTRA, REPO_ROOT), ASTRA_FIRST, ASTRA_RETRY, record / "source")
+    rows: dict[str, tuple[dict, dict, list[dict]]] = {}
+    for run in (*ASTRA_FIRST[2:], ASTRA_RETRY):
+        (path,) = (REPO_ROOT / "data/grades").glob(f"{run}__*.json")
+        grade = json.loads(path.read_text("utf-8"))
+        readout = json.loads((record / "source/stage_readouts" / f"{run}.readout.json").read_text("utf-8"))
+        parts = [json.loads(path.read_text("utf-8")) for path in COMPARE.part_records(run, REPO_ROOT)]
+        graded = {task["task_id"]: {key: value for key, value in task.items() if key != "items"}
+                  for task in grade["tasks"]}
+        for row in readout["tasks"]:
+            if row["task_id"] == CUT_OFF and run != ASTRA_RETRY:
+                lost = row, graded[CUT_OFF], [one for part in parts for one in part["attempts"]
+                                              if one["task_id"] == CUT_OFF]
+            rows[row["task_id"]] = row, graded[row["task_id"]], [
+                one for part in parts for one in part["attempts"] if one["task_id"] == row["task_id"]]
+    listed = READ.SSR.lost_tasks(REPO_ROOT)
+    again = COMPARE.task_list(REPO_ROOT / "batch-runner/experiments" / f"{RETRY_ROUND}.yaml")
+
+    def ended(run: str, task: str) -> tuple[dict, dict, list[dict]]:
+        if run == RETRY_ROUND or task not in again:
+            return rows[task]
+        line = listed.get(run, {}).get(task)
+        category = ("transport_error" if line is None else
+                    "timeout" if "timed out" in line["log_line"] else "turn_failed")
+        row, graded, attempts = lost
+        cause = READ.SSR._cause(graded, {"observability": {"error_category": category}}, line)
+        return ({**row, "error_category": category, "cause": cause}, graded,
+                [{**one, "error_category": category} for one in attempts])
+
+    hashes = {}
+    for run in runs:
+        config, real = REGISTERED[run].grading_config_name, CONTROLS.RUNS[run]
+        tasks = COMPARE.task_list(REPO_ROOT / "batch-runner/experiments" / f"{run}.yaml")
+        made_up = {task: ended(run, task) for task in tasks}
+        revision = f"{int(run[3:6]):02d}" * 20
+        name = f"{run}__judge_gpt-5_6-sol__{config}__cfg_0__inference_{revision}__src_0__v2.2.json"
+        _write(root / "data/grades" / name, {
+            **{key: value for key, value in grade.items() if key != "tasks"}, "experiment_id": run,
+            "inference_model": READ.MODEL, "source_inference_revision": revision,
+            "judge": {**grade["judge"], "config_name": config},
+            "tasks": [{**graded, "task_id": task} for task, (_row, graded, _tries) in made_up.items()]})
+        hashes[f"grading_configs/{config}.yaml"] = grade["grader_source_hash"]
+        (grader,) = readout["summary"]["graders"]
+        _write(record / "stage_readouts" / f"{run}.readout.json", {
+            "summary": {"graders": [{**grader, "stage": run, "config_name": config}],
+                        "looked_up": list(listed.get(run, {}).values())},
+            "tasks": [{**row, "task_id": task, "stage": run} for task, (row, _graded, _tries) in made_up.items()]})
+        attempts = [{**one, "task_id": task} for task, (_row, _graded, tries) in made_up.items() for one in tries]
+        spent = sum((Decimal(one["booked_usd"]) for one in attempts), Decimal(0))
+        header = json.loads(json.dumps(parts[0]["header"]))
+        header.update(experiment_id=run, answer_key_lock={"schema": "solver-key-lock-v1", "status": "passed"})
+        header["requested"]["model"] = READ.MODEL
+        header["catalog"]["sha256"] = CONTROLS.ASTRA62_CATALOG_SHA256
+        header["registered_run"]["ordered_task_ids_sha256"] = real.ordered_task_ids_sha256
+        header["usd"].update(ceiling=str(real.ceiling_usd), booking_basis=real.booking_basis)
+        _write(record / "controls_records" / f"{run}.run-60000000001-1.sol_batch_controls_condition_a.json", {
+            **parts[0], "header": header, "attempts": attempts,
+            "summary": {**parts[0]["summary"], "attempts_admitted": len(attempts), "attempts_refused": 0,
+                        "this_leg_spend_usd": str(spent), "solve_spend_usd": str(spent)}})
+    monkeypatch.setattr(READ.SSR._batch_runner_module("step8_grade"), "compute_grader_source_hash",
+                        lambda relative, config, batch_root=None: hashes.get(relative))
+    return SimpleNamespace(root=root, record=record, again=again)
+
+
+def test_the_script_takes_the_retry_round_as_it_is_registered(as_registered, capsys):
+    out = as_registered.record / "out.json"
+    assert READ.main(["--retry", RETRY_ROUND, "--marked", "--record", str(as_registered.record), "--repo-root",
+                      str(as_registered.root), "--json", str(out)]) == 0
+    capsys.readouterr()
+    document = json.loads(out.read_text("utf-8"))
+    side = document["sides"][0]
+    assert (side["side"], [run["run"] for run in side["runs"]]) == (READ.MODEL, [*READ.FIRST, RETRY_ROUND])
+    # Each task of its list was lost in a first run, on Azure's side or our setup's, and counts with its new score.
+    lost = {task["task_id"]: task for task in document["lost_tasks"] if task["retry"]}
+    assert set(lost) == set(as_registered.again) and len(lost) == REGISTERED[RETRY_ROUND].task_count
+    assert {task["whose"] for task in lost.values()} <= {"azure", "setup"}
+    assert {task["retry"]["run"] for task in lost.values()} == {RETRY_ROUND}
+    assert all(task["retry"]["score"] is not None for task in lost.values())
+    scored = {row["answers"]: row["with_a_score"] for row in document["averages"]
+              if (row["model"], row["over"]) == (READ.MODEL, "all")}
+    assert scored["with the retry"] == scored["first attempts"] + len(lost)
+
+
+def test_without_the_retry_round_the_220_cannot_be_read(as_registered):
+    count = len(as_registered.again)
+    with pytest.raises(SystemExit, match=f"--retry names no run for {count} of the {count} lost tasks that get a"):
+        READ.build(as_registered.root, retry=None, marked=[], record=as_registered.record)

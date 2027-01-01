@@ -123,9 +123,10 @@ def test_it_is_approved_on_both_sides_with_the_owners_word_and_the_same_ceiling(
         booking_basis=grading.BASIS_TENANT_20261126, solve_booking_basis=BASIS, run_ordinal=None,
         judge_model=grading.SOL_JUDGE)
     assert [entry for entry in grading.APPROVALS if entry.experiment_id == RUN] == [twin] == [grading.APPROVALS[24]]
-    # The other 175 tasks were registered on 2026-12-28 (test_astra62_rest175_registration.py). A retry run is not.
+    # The other 175 tasks were registered on 2026-12-28 (test_astra62_rest175_registration.py), and the one retry round
+    # of the 220 after them (test_a62_retry_registration.py).
     assert {name for name, entry in controls.RUNS.items() if entry.model == MODEL} == {
-        RUN, "exp061_a62_rest88", "exp062_a62_rest87"}
+        RUN, "exp061_a62_rest88", "exp062_a62_rest87", "exp064_a62_retry"}
     assert f'The answer was "{OWNER_WORD}" ("send it"), on 2026-12-22 at {APPROVED_AT}. Both registries carry' in _doc()
     assert f'Approved 2026-12-22 ------------------- The owner answered "{OWNER_WORD}" ({APPROVED_AT})' in _head()
 

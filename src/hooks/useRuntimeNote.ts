@@ -16,7 +16,7 @@ export function useRuntimeNote(enabled: boolean) {
     setData(null)
     setLoading(true)
     setError(null)
-    fetch(`${import.meta.env.BASE_URL}generated/runtime-note.json?t=${Date.now()}`, { signal: controller.signal })
+    fetch(`${import.meta.env.BASE_URL}generated/runtime-note.json`, { signal: controller.signal, cache: 'no-cache' })
       .then((response) => {
         if (!response.ok) throw new Error(`Failed to fetch runtime note: ${response.status}`)
         return response.json() as Promise<unknown>

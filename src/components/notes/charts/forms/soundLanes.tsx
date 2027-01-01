@@ -67,7 +67,7 @@ export function soundLanes({ groups, block, minutes, words, table }: {
       const half = phone ? 13 : 16
       const tall = scaleLinear().domain([FAINT, FULL]).range([0, half]).clamp(true)
 
-      let y = 18
+      let y = 19
       const placed = groups.map((group, g) => {
         if (g > 0) y += phone ? 12 : 14
         const head = headOf(group.name, phone ? group.end ?? '' : '', width, TICK, phone ? 20 : 22)
@@ -77,8 +77,8 @@ export function soundLanes({ groups, block, minutes, words, table }: {
           if (!lane.loudness) { const middle = y + 5; y += 11; return { lane, middle, reach: 4, nameAt: 0, under: false } }
           const nameAt = y + 11
           // On a narrow phone the times go under a name that leaves them no room.
-          const under = phone && lane.name !== undefined && textWidth(lane.name) + (lane.wrong ? 18 : 0) + textWidth(lane.end ?? '', TICK) + 6 > width
-          if (phone && lane.name) y += under ? 32 : 17
+          const under = phone && lane.name !== undefined && textWidth(lane.name) + (lane.wrong ? 18 : 0) + textWidth(lane.end ?? '', TICK) + 14 > width
+          if (phone && lane.name) y += under ? 34 : 17
           const middle = y + half
           y += 2 * half + (phone ? 9 : 10)
           return { lane, middle, reach: half, nameAt: phone ? nameAt : middle + 4, under }
@@ -111,8 +111,8 @@ export function soundLanes({ groups, block, minutes, words, table }: {
         marks,
         draw: () => (
           <>
-            <g data-back>{minutes.map(({ at }) => <line key={at} x1={px(x(at * 60))} x2={px(x(at * 60))} y1={16} y2={floor} className="stroke-dash-border" />)}</g>
-            {[10, floor + 14].map((at) => minutes.map((minute) => <text key={`${at} ${minute.at}`} {...held(x(minute.at * 60), textWidth(minute.name, TICK), width)} y={at} className={TICK}>{minute.name}</text>))}
+            <g data-back>{minutes.map(({ at }) => <line key={at} x1={px(x(at * 60))} x2={px(x(at * 60))} y1={17} y2={floor} className="stroke-dash-border" />)}</g>
+            {[11, floor + 14].map((at) => minutes.map((minute) => <text key={`${at} ${minute.at}`} {...held(x(minute.at * 60), textWidth(minute.name, TICK), width)} y={at} className={TICK}>{minute.name}</text>))}
             {placed.map(({ group, head, headAt, own }, g) => (
               <g key={g}>
                 {head.lines.map((line, index) => <text key={index} x={line.x} y={headAt + line.y} textAnchor={line.anchor} className={line.className}>{line.text}</text>)}
@@ -133,7 +133,7 @@ export function soundLanes({ groups, block, minutes, words, table }: {
                       ))}
                       {lane.name && <text x={0} y={px(nameAt)} className={TEXT}>{lane.name}{lane.wrong && <tspan dx="5" className="fill-dash-heading text-[16px] font-semibold">×</tspan>}</text>}
                       {lane.end && (phone
-                        ? <text x={under ? 0 : width} y={px(nameAt + (under ? 15 : 0))} textAnchor={under ? 'start' : 'end'} className={TICK}>{lane.end}</text>
+                        ? <text x={under ? 0 : width} y={px(nameAt + (under ? 17 : 0))} textAnchor={under ? 'start' : 'end'} className={TICK}>{lane.end}</text>
                         : <text x={px(x(Math.max(lane.seconds, ...lane.ends)) + 11)} y={px(nameAt)} className={TICK}>{lane.end}</text>)}
                     </g>
                   )

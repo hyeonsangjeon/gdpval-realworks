@@ -826,7 +826,7 @@ test('the shared page parts are in Korean, name where they lead, and keep words 
   const { journalArticles, korean } = await loadProse()
   const [page, list, hero, helper] = await Promise.all([
     readSource('src/pages/JournalArticle.tsx'), readSource('src/pages/Journal.tsx'), readSource('src/components/notes/NoteHeroVisual.tsx'),
-    readSource('src/components/notes/KeepTogether.tsx'),
+    readSource('src/components/charts/KeepTogether.tsx'),
   ])
   assert.doesNotMatch(`${page}\n${list}`, /title="[A-Za-z ]+"/)
   assert.match(page, /title=\{text\.page\.toNotes\}/)

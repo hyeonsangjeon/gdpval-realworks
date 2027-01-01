@@ -8,7 +8,7 @@
 // them:
 //
 //   "the dashboard's *Structure vs Reasoning* card turns the same gap into
-//    'Strong on reasoning, weak on structure' -- a finding about a check that
+//    'A much larger share met among the lines of the judge' -- a finding about a check that
 //    never ran, in a paid report and on a public page."
 //
 // Measured against this repository's published grades: 20 of the 33 published
@@ -143,7 +143,7 @@ test('the reader looks up the keys _wow_item_counts actually publishes', async (
 
   // And the three the cards pass to `readWowRate`, named where they are used.
   const users = ['components/wow/StructureVsReasoning.tsx', 'components/wow/HealthStrip.tsx',
-    'components/wow/RubricCoverageCard.tsx', 'components/dashboard/GradingAnalysisView.tsx'];
+    'components/wow/RubricCoverageCard.tsx'];
   for (const rel of users) {
     const text = await renderedText(join(SRC_DIR, ...rel.split('/')));
     assert.ok(
@@ -164,7 +164,7 @@ test('a rate over an empty denominator is not a 0% pass rate', async () => {
   assert.ok(!reading.value.includes('%'), 'a percentage was printed over an empty denominator');
   assert.equal(reading.fraction, null, 'a bar would still be drawn, at the length of total failure');
   assert.equal(reading.comparable, false);
-  assert.match(reading.caveat, /not a 0% pass rate/);
+  assert.match(reading.caveat, /does not mean 0%/);
   assert.match(reading.caveat, new RegExp(PRECHECK_ITEMS_DESCRIBED));
 });
 
@@ -178,7 +178,7 @@ test('a rate with no denominator recorded is shown, and the gap is stated', asyn
   assert.equal(reading.value, '81.2%');
   assert.equal(reading.fraction, 0.8123);
   assert.equal(reading.comparable, false, 'an unbacked rate was allowed into a comparison');
-  assert.match(reading.caveat, /[Dd]enominator not recorded/);
+  assert.match(reading.caveat, /number of lines is not recorded/);
 });
 
 test('a run that published no rate at all says so', async () => {
@@ -267,11 +267,11 @@ test('two measured rates still produce the verdict they always did', async () =>
   const pre = (r) => readWowRate(r, 40, PRECHECK_ITEMS_DESCRIBED);
   const jud = (r) => readWowRate(r, 40, JUDGE_ITEMS_DESCRIBED);
   const cases = [
-    [0.80, 0.79, 'Balanced structure and reasoning'],
-    [0.90, 0.60, 'Strong on structure, weak on reasoning'],
-    [0.55, 0.90, 'Strong on reasoning, weak on structure'],
-    [0.90, 0.80, 'Slightly stronger on structure'],
-    [0.80, 0.90, 'Slightly stronger on reasoning'],
+    [0.80, 0.79, 'About the same share of lines met either way'],
+    [0.90, 0.60, 'A much larger share met among the lines of the fixed check'],
+    [0.55, 0.90, 'A much larger share met among the lines of the judge'],
+    [0.90, 0.80, 'A somewhat larger share met among the lines of the fixed check'],
+    [0.80, 0.90, 'A somewhat larger share met among the lines of the judge'],
   ];
   for (const [p, j, expected] of cases) {
     assert.equal(
@@ -293,16 +293,16 @@ test('the absence is stated as a finding, not as a glitch', async () => {
     readWowRate(0.0, 0, PRECHECK_ITEMS_DESCRIBED),
     readWowRate(0.81, 8816, JUDGE_ITEMS_DESCRIBED),
   );
-  assert.match(noPrecheck, /rated no items/, 'an empty denominator was not named as such');
-  assert.match(noPrecheck, /precheck/, 'the sentence does not say which side is missing');
-  assert.ok(!/LLM judge/.test(noPrecheck), 'the measured side was blamed too');
+  assert.match(noPrecheck, /no line was marked/, 'an empty denominator was not named as such');
+  assert.match(noPrecheck, /the fixed check/, 'the sentence does not say which side is missing');
+  assert.ok(!/the judge/.test(noPrecheck), 'the measured side was blamed too');
 
   const unknown = structureVsReasoningAbsence(
     readWowRate(0.0, undefined, PRECHECK_ITEMS_DESCRIBED),
     readWowRate(0.81, undefined, JUDGE_ITEMS_DESCRIBED),
   );
   assert.match(unknown, /not recorded/, 'an unrecorded denominator reads as a zero one');
-  assert.match(unknown, /precheck and LLM judge/, 'both missing sides are not both named');
+  assert.match(unknown, /the fixed check and by the judge/, 'both missing sides are not both named');
 
   // And the two states are not collapsed into one sentence.
   assert.notEqual(noPrecheck, unknown);
@@ -313,12 +313,13 @@ test('the absence is stated as a finding, not as a glitch', async () => {
 test('every src/ surface that reads one of these rates goes through readWowRate', async () => {
   // The guard that fails on the code this replaced: `HealthStrip`,
   // `StructureVsReasoning`, `SectorHeatmap`, `RubricCoverageCard` and
-  // `GradingAnalysisView` all formatted these rates straight into the page.
+  // `GradingAnalysisView` (since deleted) all formatted these rates straight into the page.
   // Comments are stripped first, so a file may still explain the hazard.
   const offenders = [];
   for (const file of await sourceFiles()) {
     const rel = relative(ROOT, file);
-    if (rel.endsWith('rateReading.ts') || rel.startsWith(join('src', 'types'))) continue;
+    // `overJudged.ts` prints nothing: it counts the shares again, each with its number of lines, for the readers of this rule.
+    if (rel.endsWith('rateReading.ts') || rel.endsWith('overJudged.ts') || rel.startsWith(join('src', 'types'))) continue;
     const text = await renderedText(file);
     const used = RATE_KEYS.filter((key) => text.includes(key));
     if (used.length > 0 && !text.includes('readWowRate')) {

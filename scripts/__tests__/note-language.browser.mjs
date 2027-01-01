@@ -17,7 +17,7 @@ const NOTES = Object.fromEntries(Object.values(NOTE_SLUGS).map((slug) => [slug, 
 const DRAWN = 'svg[viewBox="0 0 1200 460"]'
 const DESKTOP = { width: 1280, height: 900 }
 const PHONE = { width: 390, height: 844 }
-const DASHBOARD_TITLE = 'GDPVal RealWork Dashboard'
+const DASHBOARD_TITLE = 'GDPVal RealWorks Dashboard'
 
 const korean = (page) => page.locator('header nav').getByRole('link', { name: '한국어', exact: true })
 const english = (page) => page.locator('header nav').getByRole('link', { name: 'English', exact: true })
@@ -168,12 +168,13 @@ async function main() {
       // Its links to the notes name no language, so the reader's own decides.
       await page.goto(`${base}/experiments/exp003`)
       const card = page.getByRole('link', { name: NOTES['when-more-prompt-is-less'] })
+      await page.getByText('Notes that use this run').click()
       await card.click()
       await page.waitForURL('**/notes/when-more-prompt-is-less')
       await assertLanguage(page, inKorean)
       await english(page).click()
       await page.goto(`${base}/experiments/exp003`)
-      await page.getByRole('link', { name: 'All notes' }).click()
+      await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Notes', exact: true }).click()
       await page.waitForURL('**/notes')
       await assertLanguage(page, inEnglish)
       await page.context().close()
@@ -385,6 +386,11 @@ async function main() {
         await page.locator('[data-evidence-id]:target a[href^="#"]').first().click()
         await page.waitForURL(/#citation-/)
         const next = page.locator('article a[href*="/notes/"]').last()
+        // Only once the fonts are there: they make a note longer. The page does not ride to the citation, because this reader
+        // asked for less motion. A ride would go on after the jump to the end.
+        await page.waitForLoadState('networkidle')
+        await page.evaluate(() => document.fonts.ready)
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto')
         await next.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
         const { y: left } = await next.boundingBox()
         await next.click()

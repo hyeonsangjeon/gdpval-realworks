@@ -293,7 +293,7 @@ test('a run that recorded nothing never prints a percentage', async () => {
   assert.equal(reading.state, 'not-recorded');
   assert.equal(reading.value, 'not recorded');
   assert.ok(!reading.value.includes('%'), 'a share was printed for a run with no routes');
-  assert.match(reading.denominator, /not the same as having used none/);
+  assert.match(reading.denominator, /not the same as having used no listening model/);
   assert.deepEqual(reading.rows, [], 'rows were built for a run with nothing to put in them');
 });
 
@@ -315,7 +315,7 @@ test('a run that did use the route reports its share of scored weight', async ()
   const reading = readRouteExposure(got);
   assert.equal(reading.state, 'measured');
   assert.equal(reading.value, '20.00%');
-  assert.match(reading.denominator, /1 scored item\(s\) across 1 task\(s\)/);
+  assert.match(reading.denominator, /1 line on 1 task/);
   assert.equal(reading.caveat, undefined, 'a complete run was qualified anyway');
 
   // Rows are ordered by what they decided, so the biggest share reads first.
@@ -324,9 +324,9 @@ test('a run that did use the route reports its share of scored weight', async ()
 
 test('the unrouted remainder is stated, and named as failures when it is failures', async () => {
   const { readRouteExposure } = await loadReading();
-  // The shape of the official 220-task grade: every unrouted item is one the
-  // judge failed or errored on, so the routed population is missing failures
-  // and a share taken over it reads lower than the truth.
+  // The shape of the official 220-task grade: no unrouted item counts as
+  // passed. Most of them belong to tasks without a score, which the judge never
+  // got, so the sentence must not put them all on the judge.
   const got = compositionOf(grade('1.4', [
     task('t1', [
       item(4, 4, 'audio'),
@@ -339,7 +339,9 @@ test('the unrouted remainder is stated, and named as failures when it is failure
   assert.equal(got.unrecorded_items, 2);
   assert.equal(got.unrecorded_failing_items, 2);
   const reading = readRouteExposure(got);
-  assert.match(reading.caveat, /2 item\(s\).*recorded no route/);
+  assert.match(reading.caveat, /2 of the 4 lines have no record of how they were read/);
+  assert.match(reading.caveat, /None of them counts as passed/);
+  assert.match(reading.caveat, /was given no file/);
   assert.match(reading.caveat, /not a random sample/);
 });
 
@@ -355,9 +357,9 @@ test('a mixed remainder is described as mixed, not as all failures', async () =>
 
   assert.equal(got.unrecorded_failing_items, 1);
   const reading = readRouteExposure(got);
-  assert.match(reading.caveat, /leans towards failures/);
+  assert.match(reading.caveat, /1 of them do not count as passed/);
   assert.ok(
-    !/not a random sample — it is failures/.test(reading.caveat),
+    !/None of them counts as passed/.test(reading.caveat),
     'a partly-failing remainder was reported as entirely failures',
   );
 });
@@ -385,7 +387,7 @@ test('an audio child inside a mixed item is disclosed instead of vanishing', asy
 
   const reading = readRouteExposure(got);
   assert.equal(reading.value, 'none directly', 'a part-audio run was reported as flatly none');
-  assert.match(reading.caveat, /part-decided by an audio child/);
+  assert.match(reading.caveat, /decided in part by the listening model/);
 });
 
 test('a mixed item with no audio child adds nothing and says nothing', async () => {

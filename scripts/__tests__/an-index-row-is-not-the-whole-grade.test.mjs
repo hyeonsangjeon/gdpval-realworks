@@ -71,11 +71,12 @@ test('the index stays small (C9)', async () => {
   );
 });
 
-test('the grade page reads its own file, and only the index says a grade exists', async () => {
+test('the grade page reads its own file, and waits for no index', async () => {
   const page = await readFile(join(ROOT, 'src', 'pages', 'GradeDetail.tsx'), 'utf8');
   assert.match(page, /useGradeDetail\(/);
   assert.doesNotMatch(page, /grades\.find\(\(g\) => g\.id === gradeId\)/);
-  assert.match(page, /grades\.some\(\(g\) => g\.id === gradeId\)/);
+  // The index has 5 MB. A phone that opens a grading waited for it, and the page showed nothing until then.
+  assert.doesNotMatch(page, /useGrades\(|grades-index/);
   assert.match(page, /data-testid="grade-load-error"/);
 
   const hook = await readFile(join(ROOT, 'src', 'hooks', 'useGradeDetail.ts'), 'utf8');
@@ -85,7 +86,8 @@ test('the grade page reads its own file, and only the index says a grade exists'
 
   const grades = await readFile(join(ROOT, 'src', 'hooks', 'useGrades.ts'), 'utf8');
   assert.match(grades, /export type GradeIndexRow = Omit<GradeResult, 'tasks_v1'>/);
-  assert.match(grades, /useState<GradeIndexRow\[\]>/);
+  // No page of the dashboard loads the index any more. Each has a small file of its own.
+  assert.doesNotMatch(grades, /fetch\(|useState/);
 
   const aggregator = await readFile(join(ROOT, 'scripts', 'aggregate-grades.mjs'), 'utf8');
   assert.match(aggregator, /JSON\.stringify\(index\.map\(indexRowOf\), null, 2\)/);
@@ -94,7 +96,7 @@ test('the grade page reads its own file, and only the index says a grade exists'
 test('every OFFICIAL grade is a visible grade of all 220 tasks', async () => {
   const index = await readJson(INDEX);
   const byId = new Map(index.map((g) => [g.id, g]));
-  assert.equal(OFFICIAL_GRADE_IDS.size, 3);
+  assert.equal(OFFICIAL_GRADE_IDS.size, 4);
   for (const id of OFFICIAL_GRADE_IDS) {
     const g = byId.get(id);
     assert.ok(g, `${id} is official but not in the index`);

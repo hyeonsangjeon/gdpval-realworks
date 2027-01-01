@@ -1,7 +1,7 @@
 import { max, sum } from 'd3-array'
 import { PHONE, paint, say, type ChartView } from '../view'
 import { legendOf } from './looks'
-import { Lines, STRONG, TEXT, TICK, px, spread, wrap, type MarkText, type Part, type TextLine } from './parts'
+import { Lines, STRONG, TEXT, px, spread, wrap, type MarkText, type Part, type TextLine } from './parts'
 
 /*
  * Texts as small pages, side by side: one bar for each word, as wide as the
@@ -81,10 +81,10 @@ export function textPages({ pages, paragraphs, parts, named, changed, mark, tabl
       const edge = spine - (phone ? 4 : 12)
       const own = named.map(({ span: [from, to], name, strong }) => {
         const [y0, y1] = [set[1][from].y, set[1][to].foot]
-        const className = strong ? (phone ? STRONG.replace('12px', '11px') : STRONG) : phone ? TICK : TEXT
+        const className = strong ? STRONG : TEXT
         return { y0, y1, at: (y0 + y1) / 2, lines: wrap(name, Math.min(edge, column), className, true), className, role: strong ? parts[paragraphs[pages[1].paragraphs[from]].part].role : null }
       })
-      const lead = phone ? 13 : 15
+      const lead = 15
       const under = (max(set[0], (paragraph) => paragraph.foot) ?? top) + (phone ? 8 : 12)
       const middles = spread(own.map((one) => ({ at: one.at, size: one.lines.length * lead + (phone ? 5 : 8) })), under, foot + 6)
       const texts: TextLine[] = [

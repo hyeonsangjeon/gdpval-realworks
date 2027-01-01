@@ -67,6 +67,11 @@ const OUTCOME_FIELD: Record<FileGenerationOutcome, keyof FileGenerationLike> = {
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
+/** True when the record counts more tasks that needed a file than the run had tasks at all. */
+export function countsBeyondRun(fg: FileGenerationLike | null | undefined, runTasks: number | undefined): boolean {
+  return isNumber(fg?.needs_files_total) && isNumber(runTasks) && fg!.needs_files_total! > runTasks
+}
+
 /**
  * Read one file-generation rate against the denominator it was divided by.
  *
@@ -77,6 +82,8 @@ const isNumber = (value: unknown): value is number =>
 export function readFileGenerationRate(
   fg: FileGenerationLike | null | undefined,
   outcome: FileGenerationOutcome,
+  /** The tasks the run had. exp012 ran 25 and its record counts 185 that needed a file. */
+  runTasks?: number,
 ): FileGenerationReading {
   if (!fg) {
     return {
@@ -96,8 +103,20 @@ export function readFileGenerationRate(
       fraction: null,
       comparable: false,
       caveat:
-        'This run recorded no count of the tasks that required a file, so ' +
-        'there is no denominator to read a rate against.',
+        'This run did not record how many tasks needed a file, so the share ' +
+        'of them that got one is not known.',
+    }
+  }
+
+  if (countsBeyondRun(fg, runTasks)) {
+    return {
+      standing: 'not-recorded',
+      value: 'not recorded',
+      fraction: null,
+      comparable: false,
+      caveat:
+        `The record of this run counts ${total} tasks that needed a file, but the run had only ${runTasks} tasks. ` +
+        'The count covers tasks that were never run, so no rate can be read from it.',
     }
   }
 
@@ -111,8 +130,9 @@ export function readFileGenerationRate(
       fraction: null,
       comparable: false,
       caveat:
-        'No task in this run required a file, so file generation was not ' +
-        `measured. This is not a 0% ${outcome === 'failed' ? 'failure' : 'generation'} rate.`,
+        'The record of this run counts no task that needed a file, so there is ' +
+        `no rate. This is not a 0% ${outcome === 'failed' ? 'failure' : 'generation'} rate, and it does ` +
+        'not mean that no file was made.',
     }
   }
 

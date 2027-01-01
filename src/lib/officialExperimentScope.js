@@ -52,7 +52,7 @@ export function isPartialCorpusGrade(grade) {
  * attempted all 220 benchmark tasks, and nothing else. A 5-task comparison, a
  * partial cohort or a retired grade is never official. Official is not a
  * ranking: each card says how its score was counted (src/lib/scoreBasis.js),
- * and the three below count different sets of tasks. Add an id here when a
+ * and the four below count different sets of tasks. Add an id here when a
  * new full-220 run is graded; the index test checks each one is a visible
  * 220-task grade.
  */
@@ -72,6 +72,9 @@ export const OFFICIAL_GRADE_IDS = new Set([
   // COMPOSED_PART_GRADE_IDS below). 213 of 220 scored. Official since
   // 2026-12-15.
   'exp042_sol_full220',
+  // the composed GPT-6 Astra card: exp048 + exp050 + exp052 + exp053, with
+  // exp056's retry of 12 tasks. 205 of 220 scored. Official since 2026-12-30.
+  'exp059_astra_full220',
 ])
 
 /**
@@ -159,16 +162,7 @@ export function composedEntryOfGradeId(id) {
   return isComposedPartGradeId(id) ? COMPOSED_PART_GRADE_IDS.get(id) : null
 }
 
-/** The visible grades an aggregate may count: a part leaves when the composed card holding it is also listed. */
-export function gradesForAggregate(grades) {
-  const present = new Set(grades.map((g) => g?.id))
-  return grades.filter((g) => {
-    const owner = composedEntryOfGradeId(g?.id)
-    return owner === null || !present.has(owner)
-  })
-}
-
-/** Curated official baseline: badged, and exempt from every hide rule. */
+/** Curated official baseline: exempt from every hide rule. */
 export function isOfficialGradeId(id) {
   return typeof id === 'string' && OFFICIAL_GRADE_IDS.has(id)
 }
@@ -188,32 +182,12 @@ export function isHiddenOfficialExperiment(experiment) {
   )
 }
 
-/** Apply the dashboard's demo/debug scope without mutating source data. */
+/** Apply the dashboard's debug scope without mutating source data. */
 export function filterDashboardExperiments(experiments, options = {}) {
-  const { debug = false, demoMode = false } = options
-  let filtered = demoMode
-    ? experiments.filter((experiment) => (
-        experiment.report_scope === 'self_assessed_pre_grading'
-      ))
-    : [...experiments]
+  const { debug = false } = options
+  let filtered = [...experiments]
   if (!debug) {
     filtered = filtered.filter((experiment) => !isHiddenOfficialExperiment(experiment))
   }
   return filtered
-}
-
-/** Keep report narratives/errors aligned with the displayed experiments. */
-export function filterDashboardReports(reports, visibleExperimentIds) {
-  const visibleIds = new Set(visibleExperimentIds)
-  return reports.filter((report) => visibleIds.has(report.short_id))
-}
-
-/** Build the aligned experiment/report scope consumed by Dashboard. */
-export function getDashboardDisplayData(experiments, reports, options = {}) {
-  const visibleExperiments = filterDashboardExperiments(experiments, options)
-  const visibleReports = filterDashboardReports(
-    reports,
-    visibleExperiments.map((experiment) => experiment.short_id),
-  )
-  return { experiments: visibleExperiments, reports: visibleReports }
 }

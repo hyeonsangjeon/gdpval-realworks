@@ -1023,6 +1023,21 @@ function projectLegacySummary(summary) {
   return projected;
 }
 
+/** Where the published answers of every run lie. A run is named there after its experiment id. */
+const ANSWERS = 'https://huggingface.co/datasets/HyeonSang';
+
+/**
+ * Where a reader finds the answers that a grade was given to, or null where the
+ * grade does not say which copy it read. The recorded name can be that of a copy
+ * that is not public. The address is then the published one of the same run, and
+ * names no version, because the recorded one belongs to the other copy.
+ */
+export function answersUrl(experimentId, { source_inference_repo_id: repo, source_inference_revision: revision }) {
+  const published = `HyeonSang/${experimentId}`;
+  if (repo !== published && repo !== `${published}_private`) return null;
+  return `${ANSWERS}/${experimentId}${repo === published && revision ? `/tree/${revision}` : ''}`;
+}
+
 function processV1GradesFile(
   filePath,
   raw,
@@ -1249,7 +1264,7 @@ function processV1GradesFile(
     model,
     inference_model,
     judge_model,
-    dataset_url: raw.dataset_url || null,
+    dataset_url: raw.dataset_url || answersUrl(experiment_id, raw),
     summary: {
       total_tasks: totalTasks,
       graded_tasks: gradedTasks,
@@ -1257,9 +1272,8 @@ function processV1GradesFile(
       // Both validators above reject a headline this reader cannot trust, so
       // in practice only a real number arrives here. The fall-through is still
       // written as null rather than 0 because it is the last thing between a
-      // missing value and the dashboard, and every consumer of this field —
-      // GradingAnalysisView, GradeDetail — already renders null
-      // as an em dash. A zero would be indistinguishable from a run that
+      // missing value and the dashboard, and the pages that read this field
+      // say that there is no score. A zero would be indistinguishable from a run that
       // genuinely scored nothing.
       avg_score_pct: typeof openaiCompat.avg_score_pct === 'number'
         ? openaiCompat.avg_score_pct
@@ -1476,6 +1490,14 @@ function buildCorpusByExperiment(rawIndex) {
     }
   }
   return map;
+}
+
+// Build Map<experiment_id, short_id> for the runs that have a page. Most judged
+// runs have none, so a grade links to its run only when this names one.
+function buildRunPages(rawIndex) {
+  return new Map((rawIndex?.reports ?? [])
+    .filter((report) => report?.meta?.experiment_id && report.short_id)
+    .map((report) => [report.meta.experiment_id, report.short_id]));
 }
 
 // ── Composed cards (data/grades/_composite/) ───────────────────────────────
@@ -1890,7 +1912,10 @@ async function main() {
     corpusByExperiment,
     await readAzureTimeouts(),
   );
-  const index = [...results, ...composites];
+  const runPages = buildRunPages(reportsIndex);
+  const index = [...results, ...composites].map((r) => (
+    runPages.has(r.experiment_id) ? { ...r, run_short_id: runPages.get(r.experiment_id) } : r
+  ));
 
   await mkdir(OUTPUT_DIR, { recursive: true });
   await mkdir(PER_GRADE_DIR, { recursive: true });

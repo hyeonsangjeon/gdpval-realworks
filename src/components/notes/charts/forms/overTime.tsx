@@ -89,7 +89,7 @@ export function overTime({ runs, panels, kinds, domain, ticks, unit, series, lin
       const at = (run: number) => x(run) ?? 0
       const step = x.step()
       const r = Math.min(several ? 4 : 5, step / 2 - 1)
-      const lane = failing ? 20 : 0
+      const lane = failing ? 22 : 0
       const plotTall = panelTall ?? (several ? (phone ? 84 : 92) : phone ? 174 : 198)
 
       // What stands over the plots: the names of a change of the rules, and of the run with a ground.
@@ -106,14 +106,14 @@ export function overTime({ runs, panels, kinds, domain, ticks, unit, series, lin
       // A name that has no room after its line stands over it, with an arrow to its side, and the line begins below.
       const aboveLines = max(words, (one) => (one.beside ? 0 : one.after.length)) ?? 0
       const besideLines = max(words, (one) => Math.max(one.earlier.length, one.beside ? one.after.length : 0)) ?? 0
-      const top = (aboveLines + besideLines) * 14 + (highlight ? 18 : 0) + (several ? 0 : 14)
+      const top = (aboveLines + besideLines) * 15 + (highlight ? 18 : 0) + (several ? 0 : 14)
 
       const nameLines = panels.map((panel) => (!panel.name ? 0 : panel.note && textWidth(panel.name, STRONG) + textWidth(panel.note, TICK) + 10 > width ? 2 : 1))
       const panelHead = (max(nameLines) ?? 0) * 15 + (several ? 9 : 0)
       const pitch = panelHead + plotTall + lane + (several ? 12 : 0)
       const plots = panels.map((_, p) => {
         const from = top + p * pitch + panelHead
-        return { from, to: from + plotTall, y: scaleLinear().domain([...domain]).range([from + plotTall, from]), crosses: from + plotTall + 13 }
+        return { from, to: from + plotTall, y: scaleLinear().domain([...domain]).range([from + plotTall, from]), crosses: from + plotTall + 15 }
       })
       const foot = plots[plots.length - 1].to + lane
       const heightOf = (p: number, value: number | 'error') => (value === 'error' ? plots[p].crosses : plots[p].y(value))
@@ -175,17 +175,17 @@ export function overTime({ runs, panels, kinds, domain, ticks, unit, series, lin
             ))}
             {panels.map((panel, p) => panel.name && (
               <g key={p}>
-                <text x={0} y={top + p * pitch + 11} className={STRONG}>{panel.name}{panel.note && nameLines[p] === 1 && <tspan className="fill-dash-text-secondary text-[11px] font-normal">{`  ${panel.note}`}</tspan>}</text>
+                <text x={0} y={top + p * pitch + 11} className={STRONG}>{panel.name}{panel.note && nameLines[p] === 1 && <tspan className="fill-dash-text-secondary text-[12px] font-normal">{`  ${panel.note}`}</tspan>}</text>
                 {panel.note && nameLines[p] === 2 && <text x={0} y={top + p * pitch + 26} className={TICK}>{panel.note}</text>}
               </g>
             ))}
             {words.map((one) => (
               <g key={one.at}>
-                <line x1={px(one.x)} x2={px(one.x)} y1={aboveLines * 14 + 2} y2={foot} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />
+                <line x1={px(one.x)} x2={px(one.x)} y1={aboveLines * 15 + 2} y2={foot} strokeWidth="1.5" strokeDasharray="6 4" className="stroke-dash-text-secondary" />
                 {one.beside
-                  ? <Words x={one.x + 6} y={aboveLines * 14 + 11} pitch={14} words={one.after} className={TICK} />
-                  : <Words x={width} y={11 + (aboveLines - one.after.length) * 14} pitch={14} anchor="end" words={one.after} className={TICK} />}
-                {one.earlier.length > 0 && <Words x={one.x - 6} y={aboveLines * 14 + 11} pitch={14} anchor="end" words={one.earlier} className={TICK} />}
+                  ? <Words x={one.x + 6} y={aboveLines * 15 + 11} words={one.after} className={TICK} />
+                  : <Words x={width} y={11 + (aboveLines - one.after.length) * 15} anchor="end" words={one.after} className={TICK} />}
+                {one.earlier.length > 0 && <Words x={one.x - 6} y={aboveLines * 15 + 11} anchor="end" words={one.earlier} className={TICK} />}
               </g>
             ))}
             {highlight && <text {...held(at(highlight.at), textWidth(highlight.name, STRONG), width)} y={top - 7} className={STRONG}>{highlight.name}</text>}

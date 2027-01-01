@@ -322,7 +322,7 @@ test('the switch, the title of the tab and the language of the page follow the r
   }
   assert.match(languageSwitch, /aria-current=\{option === language \? 'true' : undefined\}/)
   // The dashboard's links name no language: the reader's own choice or browser decides.
-  assert.doesNotMatch(await readRepoFile('src/pages/ExperimentDetail.tsx'), /hrefLang|[?&]lang=/)
+  for (const page of ['src/pages/ExperimentDetail.tsx', 'src/components/run/Run.tsx', 'src/components/PageFrame.tsx']) assert.doesNotMatch(await readRepoFile(page), /hrefLang|[?&]lang=/)
 })
 
 // ── Which language ──

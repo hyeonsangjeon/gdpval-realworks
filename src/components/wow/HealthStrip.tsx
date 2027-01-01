@@ -30,7 +30,7 @@ function Pill({ label, value, alert, tooltip }: PillProps) {
       className={
         'inline-flex items-center gap-1.5 px-2 py-1 rounded-md border ' +
         (alert
-          ? 'border-red-500/50 bg-red-500/10 text-red-400'
+          ? 'border-dash-bad/30 bg-dash-bad/10 text-dash-bad'
           : 'border-border/50 bg-background/30 text-foreground')
       }
       title={tooltip}
@@ -85,57 +85,50 @@ export default function HealthStrip({ summaryV1, delay = 0 }: Props) {
       <Card className="bg-card/30 backdrop-blur border-border">
         <CardContent className="py-3 px-4">
           <div className="flex items-center gap-2 mb-2">
-            {err.alert && <AlertTriangle className="h-3.5 w-3.5 text-red-400" />}
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Run Health
+            {err.alert && <AlertTriangle className="h-3.5 w-3.5 text-dash-bad" />}
+            <span className="text-sm font-semibold text-foreground">
+              The work of the judge
             </span>
             <InfoTooltip content={tooltipTexts.health.row} />
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] tabular-nums">
             <Pill
-              label="err"
+              label="Lines that the judge could not mark"
               value={err.value}
               alert={err.alert}
               tooltip={
                 err.caveat
-                  ? `${tooltipTexts.health.judgeErrorRate} — ${err.caveat}`
+                  ? `${tooltipTexts.health.judgeErrorRate} ${err.caveat}`
                   : tooltipTexts.health.judgeErrorRate
               }
             />
             <NeutralPill
-              label="judge"
+              label="Lines met, by the judge"
               value={judge.fraction === null ? '—' : fmtPct(judge.fraction)}
               tooltip={
                 judge.caveat
-                  ? `${tooltipTexts.health.judgePassRate} — ${judge.caveat}`
+                  ? `${tooltipTexts.health.judgePassRate} ${judge.caveat}`
                   : tooltipTexts.health.judgePassRate
               }
             />
-            <NeutralPill
-              label="precheck"
-              value={precheck.fraction === null ? '—' : fmtPct(precheck.fraction)}
+            {precheck.fraction !== null && <NeutralPill
+              label="by a fixed check"
+              value={fmtPct(precheck.fraction)}
               tooltip={
                 precheck.caveat
-                  ? `${tooltipTexts.health.precheckPassRate} — ${precheck.caveat}`
+                  ? `${tooltipTexts.health.precheckPassRate} ${precheck.caveat}`
                   : tooltipTexts.health.precheckPassRate
               }
-            />
+            />}
             <NeutralPill
-              label="calls"
-              value={cost?.total_judge_calls != null ? String(cost.total_judge_calls) : '—'}
+              label="Calls to the judge"
+              value={cost?.total_judge_calls != null ? cost.total_judge_calls.toLocaleString('en-US') : '—'}
               tooltip={tooltipTexts.health.judgeCalls}
             />
             <NeutralPill
-              label="latency"
+              label="Time of all calls together"
               value={fmtLatency(cost?.total_judge_latency_sec)}
               tooltip={tooltipTexts.health.judgeLatency}
-            />
-            <NeutralPill
-              label="MAE"
-              value={summaryV1.calibration_mae != null
-                ? `${summaryV1.calibration_mae.toFixed(1)}pp`
-                : '—'}
-              tooltip={tooltipTexts.health.calibrationMae}
             />
           </div>
         </CardContent>

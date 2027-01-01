@@ -20,14 +20,18 @@ interface Props {
   delay?: number
 }
 
+/** The recorded word for each way of reading, in words of the page. */
+const HOW_READ: Record<string, string> = { text: 'as text', visual: 'as pictures', formatting: 'by the layout', [AUDIO_ROUTE]: 'by ear', mixed: 'in several ways' }
+
 /**
- * How much of the score rests on the sub-judge that does not work.
+ * How much of the score rests on the model that listens for the judge.
  *
  * A diagnostic, shaped like the high-magnitude card beside it rather than like
- * the headline cards above: it reports what was graded, not how well. The
- * audio sub-judge's own measurement — 0.00 discrimination against clips whose
- * answers were known — is the reason this is worth a card at all, and the
- * reason a run that recorded no route says so instead of showing a zero.
+ * the headline cards above: it reports what was graded, not how well. That
+ * model's own two tests (a discrimination of 0.00 against clips whose answers
+ * were known, and the listening test of 2026-12-22) are the reason this is
+ * worth a card at all, and the reason a run that recorded no route says so
+ * instead of showing a zero.
  */
 export default function RouteExposureCard({ composition, delay = 0 }: Props) {
   const reading = readRouteExposure(composition)
@@ -41,18 +45,21 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <AudioLines className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-semibold tracking-wide text-foreground">
-              Weight decided by the audio sub-judge
+            <span className="text-sm font-semibold text-foreground">
+              What was judged by ear
             </span>
             <InfoTooltip content={tooltipTexts.wow.routeExposure} position="top" />
-            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Diagnostic
+            <span className="px-1.5 py-0.5 rounded-md bg-muted/60 border border-border text-xs text-muted-foreground">
+              For information
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground/80 mb-3">
-            Measured against clips whose answers were known, it scored a
-            discrimination of 0.00 — a coin, and more confident when wrong.
-          </p>
+          {reading.rows.some(({ route, items }) => route === AUDIO_ROUTE && items > 0) && (
+            <p className="text-xs text-muted-foreground mb-3">
+              A second model listened to the sound for the judge. In our first test its answers about clips were no better
+              than guessing. In the test of 2026-12-22 it named 21 of 25 clips with sound rightly, but its tempos and lengths
+              did not follow the sound. So read these lines with care.
+            </p>
+          )}
           <p className="text-2xl font-bold text-foreground leading-none">
             {reading.value}
           </p>
@@ -60,43 +67,41 @@ export default function RouteExposureCard({ composition, delay = 0 }: Props) {
             {reading.denominator}
           </p>
           {reading.caveat && (
-            <p className="text-xs text-amber-400/90 mt-1 leading-relaxed">
+            <p className="text-xs text-dash-warn mt-1 leading-relaxed">
               {reading.caveat}
             </p>
           )}
           {reading.rows.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] text-muted-foreground/70 mb-1.5">
-                Every route, by share of scored rubric weight:
+              <p className="text-xs text-muted-foreground mb-1.5">
+                How the lines were read, by their share of the points:
               </p>
-              <div className="space-y-1">
-                {reading.rows.map((row) => (
+              <div className="max-w-[420px] space-y-1">
+                {reading.rows.filter(({ scoredItems }) => scoredItems > 0).map((row) => (
                   <div
                     key={row.route}
-                    className="flex items-baseline justify-between gap-3 text-[11px]"
+                    className="flex items-baseline justify-between gap-3 text-xs"
                   >
                     <span
                       className={
                         row.route === AUDIO_ROUTE
-                          ? 'font-semibold text-amber-400/90'
-                          : 'text-muted-foreground'
+                          ? 'shrink-0 font-semibold text-dash-warn'
+                          : 'shrink-0 text-muted-foreground'
                       }
                     >
-                      {row.route}
+                      {HOW_READ[row.route] ?? row.route}
                     </span>
-                    <span className="text-muted-foreground/70 tabular-nums">
-                      {formatRouteShare(row.scoredMaxShare)} · {row.items} item(s) ·{' '}
-                      {row.tasks} task(s)
+                    <span className="text-right text-muted-foreground tabular-nums">
+                      {formatRouteShare(row.scoredMaxShare)} · {row.scoredItems.toLocaleString('en-US')} {row.scoredItems === 1 ? 'line' : 'lines'} ·{' '}
+                      {row.tasks} {row.tasks === 1 ? 'task' : 'tasks'}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
           )}
-          <p className="text-[11px] text-muted-foreground/70 mt-3 leading-relaxed">
-            Recomputed from each item's recorded route, not from a summary
-            field. It changes no score and decides nothing — how the audio-graded
-            items should ultimately be treated is still an open decision.
+          <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+            Counted from the record of each line. It changes no score.
           </p>
         </CardContent>
       </Card>

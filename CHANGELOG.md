@@ -13,6 +13,202 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Changed
 
+- 2026-12-30: the page "Grading" is new. It says how the answers are judged and how far a score can be trusted, and it
+  lists every grading. This is the fifth and last step of the new dashboard. **No published score changes.**
+  - It starts with the way of one task from its files to its score, in four steps, each with a number. Then come one
+    real checklist whose lines make a score of 80, and the length of all 220 checklists.
+  - "How far can you trust a score?" begins with the answer. When the same judge marked the same answers again, 77 of
+    100 scores moved by 2 points or less, and none by more than 7.2. With another judge, or after a larger change in
+    our program, an average moved by up to 10 points and a single score by up to 78. Two charts show it. One draws the
+    same 191 answers of gpt-5.2-chat in all six gradings that they had, and follows an answer through the rows. On the
+    same lines of the checklists their average went from 48.9 to 64.0. The largest step came with the same judge, when
+    three things changed at once: our program picked the files of the answer, the judge opened them itself, and it had
+    new instructions. The other chart shows for nine pairs of gradings how many scores stayed near and how many went
+    far. Beside them stand the scores of the published answers of experts, and what these scores cannot tell. Most of
+    these facts were only in a Note before.
+  - 23 tasks of exp003 count as 0 because the judge read no answer to them. For 8 of them the files fitted the task:
+    the judge had read them in May, and since June our program has put them aside by mistake. The page says so, as
+    Results does.
+  - The list has a row for each grading, the newest first, with its judge, its days, the tasks with a score and the
+    average over them. It says where the judge marked the work of its own model, which answers hold content of the
+    answer key, which gradings have many lines without a mark, which have the same few tasks and which averages must
+    not be read alone. It can be searched and narrowed down to a model, and the address keeps both
+    (`?tab=grading&model=…&q=…`). It cannot be sorted by the average: most gradings cover different tasks. `?debug=1`
+    still shows the gradings that the public list leaves out, now each with its reason. The page of a grading leads
+    back to this list.
+  - Gone are the cards with bars for near-perfect, partial and near-zero answers, the comparison of all cards in one
+    chart, the shares marked "judge" and "precheck", and the red boxes with the codes of tasks. The shares and the tasks
+    without a score stand on the page of each grading.
+  - The page has a small file of its own, `judging.json` (47 kB), made by `scripts/aggregate-judging.mjs`. It no longer
+    loads the index of all gradings (5.1 MB). The build stops where two of our own files contradict each other: an
+    average that its tasks do not give, a grading that is listed twice, or a checklist that changed without a new
+    version. What is only new, such as another judge, is named on the console, and the page says it or says less.
+  - The list and the page of a grading now follow the same rule for the tasks that count as 0 without the judge
+    (`isUnreadZero` in `src/lib/scoreBasis.js`), and a test holds them together. The library Recharts is gone from the
+    site: every chart is a drawing of our own now.
+  - New tests in `scripts/__tests__/`: `gradings-data` counts the numbers of the page again from the grade files, and
+    `gradings-page` compares every dot, box, bar and row with the file, at five widths and in both themes.
+- 2026-12-30: the pages of the runs and of the errors are new, and the dashboard is made for phones too. This is the
+  fourth of five steps of the new dashboard. **No published score changes.**
+  - **Runs** lists every public run, also the small ones that were only judged and had no line here before. Each row
+    says in plain words what was different about the run, and gives its days, the tasks it finished, its judged score
+    with the number of tasks behind it, the score the model gave itself, and its time. Runs over all 220 tasks and runs
+    over fewer tasks stand in two groups. Sort, filters and search stay in the address. Charts by date show the
+    finished tasks and the judged scores, another one shows six runs over the same five tasks, and a table shows the
+    runs by kind of work. The page says which runs have answers that hold content of the answer key (see 25 December)
+    and which runs it does not list.
+  - In the comparison of six runs over the same five tasks, the answer that holds content of the answer key is a cross,
+    and no average there counts it: exp036 has 89.7 over 3 tasks there, not the published 90.8 over 4.
+  - Finished tasks are counted the same way for all runs. exp025 and exp026 had stored a stricter count, in which an
+    answer also had to pass the model's own check, so they now show 203 and 214 of 220. The page of a run says which
+    answers did not pass that check.
+  - The average that a model gave itself in a kind of work is worked out from its tasks and no longer rounded twice
+    (exp004, Retail: 6.4).
+  - **Errors** starts with its charts. It was 28,500 pixels long on a desktop and is now about 3,000. "Why did tasks not
+    finish?" has a line for each run and a square for each task without an answer, in the colour of one of seven
+    reasons. All errors that stopped a program are one of them, because the name of a Python error does not say what
+    went wrong. One failure of exp024 is not among them: our own runner could not read what the program had printed.
+    The other charts show the tasks that were tried again, the share in each kind of work, and the 14 tasks that ended
+    without an answer in six or more of the 24 full runs. The page also says how many public runs are
+    missing there because the site has no report of them, and how many tasks those left without an answer.
+  - **The page of a run** (`/experiments/exp059`) starts with the judged score, the number of tasks behind it and the way
+    to the grading, or says that this site shows no score for the run. Then come the finished tasks, the second tries,
+    the time and the cost, and a chart for each question that the run has data for. The two charts that never had data
+    are gone. All tasks stand in one list to sort, narrow down and search. A task opens in a window with its files, the
+    recorded reason, its cost and both scores, and has an address (`?task=…`). If its answer holds content of the
+    answer key, the window says so beside the score. Notes, settings, instructions and the texts that an AI wrote are
+    folded below.
+  - The page of a run and the page of the errors give the same numbers for tasks that were tried again or did not
+    finish. The pages of exp034 and exp035 had said that nobody counted the tries. On exp034 one line corrects a text
+    by an AI which says that no task was tried again.
+  - "Did longer work score better?" says whether the gap between the quick and the slow tasks can be chance.
+  - The window of a task says when it shows only the beginning of a text, and links to the whole task in OpenAI's
+    dataset. It lists only the costs that are known, with the reason for one that is not.
+  - A run without a report on this site shows its finished tasks, its score, its time and its date. It says when the
+    judge is the same model that did the tasks.
+  - "What the model was told" now shows the instructions that belong to the run's way of working. Before, every run was
+    shown the template of the runs whose code ran in a process of ours, also the runs with the Codex tool, the code
+    interpreter and the sandbox.
+  - **Results** says which model has been judged on only a part of the tasks so far, and leads to its runs. The card on
+    the two newest models begins with "This comparison does not say which model is better." The gaps that chance
+    allows are worked out from the scores, on Results as on the pages of the gradings.
+  - The page of a grading says which run it is: its number, what was different about it, its days, how many tasks it
+    finished and in what time. A job leads to its task on the page of the run. `/grades/exp059` leads to the listed
+    grading of that run.
+  - All pages use the same words: "Kind of work", "Judged score", and one set of reasons for a task without an answer.
+  - What was different about a run is one line in `src/data/runDifferences.json`, for the list and for the page of the
+    run. A new run without a line does not stop the build: the site names the set-up that its records name. Nor does a
+    new word for a failure, or a run without a time. Why a task did not finish is one table, `src/lib/whyNotFinished.js`,
+    for the errors and for the page of a run. For exp035, exp042 and exp059 we read the causes out of the record
+    ourselves, and both pages say so.
+  - The Trends page and the four number tiles are gone. The old address `/?tab=trends` opens Runs.
+  - On a phone the pages stand in a bar at the bottom of the screen. Two fingers on a chart make the page larger. The
+    window "How to read this" fits every screen, and explains a run, an average and the judge.
+  - The way back leads to the place in the list that a reader left, and the keyboard goes on at the link that was used.
+    An address that leads nowhere has a page that says so. When the connection drops, the head and the bar of the pages
+    stay, and "Try again" loads the page. The site follows the light or dark setting of the device until the reader
+    chooses one. `?debug=1` stays on from page to page.
+  - The first page needs 245 kB instead of 461 on a first visit, and the page of exp059 538 kB instead of 1,298. Runs and
+    Errors no longer load the index of all reports (1.1 MB), and the page of a grading no longer loads the index of all
+    gradings (5 MB). Each page has a small file of its own (`runs.json`, `errors.json`, `gradings.json`,
+    `runs/<run>.json`), made by `scripts/aggregate-runs.mjs`, `scripts/aggregate-errors.mjs`,
+    `scripts/aggregate-gradings.mjs` and `scripts/aggregate-run-files.mjs`. The build stops where two sources
+    contradict each other, where the counts of a run do not add up, or where no source says when a run ran or was
+    judged. Only the Notes ask Google for their Korean fonts. No word of the Notes changed, and none of their text is
+    smaller than 12 pixels.
+  - New tests in `scripts/__tests__/`: `one-list-of-all-runs`, `why-tasks-did-not-finish`, `reading-a-run`,
+    `the-words-about-a-judged-run` and `the-frame` for the rules and the facts, and `runs-page`, `errors-page`,
+    `run-page`, `every-page` and `the-frame` in a browser.
+- 2026-12-30: the page of a grading is new. This is the third of five steps of the new dashboard. **No published score
+  changes.**
+  - It starts with the average on a line from 0 to 100, with the average that counts every missing score as 0 and the
+    other full runs beside it. Then come how the scores are spread in steps of ten points, the average in each sector,
+    the ten lowest scores by the name of the job, and every task without a score with the recorded reason.
+  - A full run can be set beside another one that the same judge read ("Compare with", in the address as
+    `?with=exp042`). Only tasks that the judge read for both are compared, without the answers that hold content of the
+    answer key. The grading of a part of the tasks has no comparison.
+  - The table lists all tasks by job and sector, not by a code alone. It can be sorted, searched and narrowed down by
+    sector and score. It shows 25 rows at first and all of them after one click.
+  - gpt-5.2-chat gave its own work a score after each task. Its page sets those scores beside the judge's.
+  - How the result was put together, what the judge could not read and how the judge worked are folded at the end. Two
+    charts of the old page are gone: the reasons for a zero and the density of the scores are now in the new charts.
+  - The shares of checklist lines (met by sector, by points, judged by ear) are counted over the tasks that the judge
+    read. Before, tasks that it never saw were counted too, so some of these shares moved a little.
+  - Four gradings of exp003 count a missing score as 0 in their published average. Their pages now say so.
+  - Two new tests hold this: `scripts/__tests__/reading-a-grade.test.mjs` for the rules, and
+    `scripts/__tests__/grade-page.browser.mjs` for the page at four sizes in both themes.
+- 2026-12-30: the dashboard has a new first page and a new look. This is the second of five steps. **No published score
+  changes.**
+  - **Results** is the first page. It shows the four judged runs over all 220 tasks in the order of their dates, and it
+    is not a ranking: every judged task as a dot, the average in each sector, the reasons for tasks without a score, all
+    220 tasks as squares, and how far the two newest models lie apart. Every chart has its numbers in a table.
+    The published average and the average with every missing score as 0 stand side by side, each with its base.
+    `scripts/aggregate-results.mjs` makes its data from the published grades.
+  - It says what else differs between the four runs: the tool, how long the model was told to think, how many tasks were
+    tried again, and the answer key. It also says that 10 of the 16 tasks for which our grader found "no file of the
+    right type" had files that fit the task. Our grader had looked for the wrong type.
+  - The other tabs are now Runs, Trends, Errors and Grading. Each has an address (`/?tab=runs`), so it can be linked and
+    the back button works. The four number cards moved to Runs. The first visit no longer opens a pop-up; "How to read
+    this" stands at the top.
+  - The composed run of gpt-6-astra (`exp059_astra_full220`) now carries the OFFICIAL mark, as the three earlier full
+    runs do.
+  - Colours: a model has one colour on every page, and good, warn and bad have one colour each. Text on the light page
+    was often too pale to read (amber at 1.4 to 1). Every text on the Results page now has at least 4.5 to 1, or 3
+    to 1 where it is large, and no text on the tabs is smaller than 12 pixels.
+  - Fonts: IBM Plex Sans and Source Serif, served with the site.
+- 2026-12-30: the dashboard said several things that its records do not say. This is the first of five steps of a new
+  dashboard, and it only corrects them. **No published score changes.**
+  - The site header carried the badge "Awaiting LLM-Judge Grade", copied from the newest run, although that run was
+    judged. The badge now stands on the page of each run and follows the grades: "Judged by an AI" or "Not judged".
+    The first card was called "Best Self-QA". It now says that this is the score a model gave its own answers.
+  - The page of a judged run starts with the judge's average, the tasks it was averaged over, the name of the judge, and
+    a link to the score of every task. It says when the judge is the model that did the tasks. The grade's page links
+    back to the run where the run has a page (`run_short_id`).
+  - Retried tasks are counted over all retry rounds. The Execution Errors tab read only the first, and so said
+    "Recovered 100%" for 19 runs in which 1 to 39 retried tasks did not succeed in the end. The table of the rounds on
+    the page of a run now counts a task in every round that ran it: for exp003, 37 tasks in round 1, not 23.
+  - An average of fewer than 20 tasks shows no "±". The help text now gives the formula. It was not a bootstrap.
+  - exp030 and exp031 never scored themselves. The site shows a dash for them, not a red 0.00 (the published reports
+    keep their 0).
+  - Costs: a task that no judge saw reads "Not judged", not "$0.0000", and a task that did run without a recorded cost
+    reads "Not recorded", not "Not run". A total whose priced part is $0 reads "Unpriced". The line about the receipts
+    counts only those that hold a call: 34 of 220 for exp035, not 100%.
+  - A score of 0 that stands for a task no judge saw says so (25 tasks on the pages of three runs).
+  - The line under an average says how many tasks it covers, how many are left out and what it is with a 0 for each of
+    those: 81.07% over 142 tasks and 52.32% over all 220 for exp035, which printed only the first.
+  - The Grading Analysis tab gives the reason in words for a task without a score. It printed codes.
+  - When the file with the grades does not load, a run's page says so. It said "Not judged" about a judged run.
+  - The small help icons are buttons: they can be reached and opened with the keyboard, and a screen reader reads them.
+  - A new browser test opens the pages of the runs and compares them with the records
+    (`scripts/__tests__/a-page-says-what-its-record-says.browser.mjs`). It fails on the old pages in all eight places.
+  - The texts that an AI wrote about a run now say so, and what "LLM-evaluated quality" means in them: the score the
+    model gave its own answers. Those of exp030 and exp031 read the missing own scores as 0, and that is said as well.
+  - exp012 ran 25 tasks, and its record counts 185 that needed a file. The page now says that no rate can be read
+    from this. For exp013, exp014, exp025 and exp026, whose records count no such task, it shows a dash and says why.
+  - The help texts no longer say that all runs use one model, that a finished task passed the model's own check, or that
+    a reader should start one of our workflows.
+- 2026-12-29: gpt-6.2-astra worked on the other 87 of its last 175 tasks with our copy of the answer key closed
+  (`exp062_a62_rest87`). It gave 84 answers. 83 were searched before they are judged; by a standing rule neither a
+  person nor Claude Code opens the one to 0818571f, which is judged like the others. None is marked. One, the list of
+  pills (f2986c1f), would be marked by a looser reading of one rule, so the report on the 220 tasks will give every
+  average and gap that uses its score or that of the guide for veterans (0353ee0c) three times: as it is, without the
+  guide alone, and without both. On 4 of the 87 tasks the model's commands named the closed folder where copies of the
+  table with all checklists lay, which makes 9 of the 175. Three tasks have no answer: Azure's content filter stopped
+  e4f664ea and 1bff4551, and 94925f49 was lost when the connection to Azure broke and goes into the one retry round.
+  The record of exp061 now has both parts (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`), and
+  the dashboard has a note on this run as well (`src/lib/scoreBasis.js`).
+- 2026-12-29: gpt-6.2-astra worked on 88 of its last 175 tasks with our copy of the answer key closed
+  (`exp061_a62_rest88`). It gave 86 answers. They were searched before they are judged, five of them only by the
+  model's last message (`batch-runner/docs/run_records/astra62_rest175_search_20261229.md`). None is marked: none holds
+  enough content of the key to reach the limits in amendment 2. One, the guide for veterans (0353ee0c), would be marked
+  by a looser reading of one rule, so the report on the 220 tasks will also give every average and gap that uses its
+  score without it. The search finds copied words and mostly misses a checklist put into other words, so this proves
+  little. On 5 of the 88 tasks the model's commands
+  named the folder where copies of the table with all checklists lay. It was closed. By our rules every text that gives
+  an average of the 220 tasks says that commands of this model name this folder. Two tasks have no answer. 68d8d901 was
+  lost because Azure was overloaded and goes into the one retry round (`docs/astra-lost-tasks.json`), and Azure's
+  content filter stopped 22c0809b. The dashboard's note on this run says that nothing is concluded from it alone
+  (`src/lib/scoreBasis.js`).
 - 2026-12-28: the count of the places that a model's commands looked in divides the kind `caches`
   (`batch-runner/solver_command_record.py`). It stood for every folder named `.cache`: the copies of the table with all
   checklists, other downloads, and the folder that a command reaches when it goes up three levels from its own.
@@ -240,6 +436,15 @@ entries land under a fresh dated heading the day they merge to `main`.
 
 ### Added
 
+- 2027-01-01: the one retry round of gpt-6.2-astra's 220 is registered (`exp064_a62_retry`,
+  `docs/astra62-preregistration-amendment-3.md`). It solves the three tasks once more that exp060, exp061 and exp062 lost
+  through Azure: be830ca0, 68d8d901 and 94925f49. The ceiling is USD 600 booked, for solving and judging together. That is
+  what exp061 and exp062 left of the approved 1,500. The new answers count, whatever they score, and there is no second
+  round. `test_a62_retry_registration.py` holds the list, the run file, the two registries and the note together, and the
+  files that close the answer key as they were for exp061. For this run `scripts/stop_signs.py` has two more signs, tasks
+  that are lost again and an answer with little work in it, and none for the averages of cost, tokens and time.
+  `scripts/a62_full220_readout.py` takes the run as its `--retry` without a change. The stage readouts of exp061 and
+  exp062, which show what was lost and why, are in `batch-runner/docs/run_records/astra62_rest175_readout_20270101/`.
 - 2026-12-28: gpt-6.2-astra's other 175 tasks of the 220, registered and approved
   (`docs/astra62-preregistration-amendment-2.md`). `exp061_a62_rest88` takes gpt-6-astra's exp052 list of 88 tasks and
   `exp062_a62_rest87` its exp053 list of 87. With `exp060_a62_head45` they are all 220 tasks, once each. They are set up

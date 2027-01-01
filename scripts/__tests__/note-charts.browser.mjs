@@ -144,7 +144,7 @@ async function main() {
           await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 1, `${at}: a tap says nothing`))
           await page.locator('h1').first().tap()
           await soon(async () => assert.equal(await page.locator('[data-tip]').count(), 0, `${at}: a tap elsewhere leaves the box open`))
-          assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y', `${at}: a finger could not scroll the page from it`)
+          assert.equal(await plot.evaluate((node) => getComputedStyle(node).touchAction), 'pan-y pinch-zoom', `${at}: one finger could not scroll the page from it, or two not make it larger`)
         }
       }
       await page.context().close()
@@ -161,7 +161,7 @@ async function main() {
           buttons: [...document.querySelectorAll('[data-note-chart] button')].filter((button) => button.getBoundingClientRect().height > 0).length,
           empty: [...document.querySelectorAll('[data-note-chart]')].filter((chart) => ![...chart.querySelectorAll('[data-plot] svg')].some((svg) => svg.getBoundingClientRect().height > 40 && getComputedStyle(svg).visibility === 'visible')).map((chart) => chart.dataset.noteChart),
         }))
-        assert.deepEqual(paper, { page: '220 20% 97%', least: '#ddebfe', buttons: 0, empty: [] }, path)
+        assert.deepEqual(paper, { page: '100 13% 95.5%', least: '#ddebfe', buttons: 0, empty: [] }, path)
         await page.emulateMedia({ media: 'screen', colorScheme: 'dark' })
       }
       await page.context().close()
