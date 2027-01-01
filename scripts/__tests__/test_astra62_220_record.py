@@ -243,13 +243,27 @@ def _left_out(pair: dict, other: str) -> str:
     return f"{', '.join(most)} and {last}" if most else last
 
 
+def _lost(pair: dict, other: str) -> str:
+    """The tasks that only lines a and c leave out, by whose loss they are."""
+    graders = {left["task_id"] for left in pair["left_out_of_b_and_d"]}
+    by: dict[tuple[str, ...], list[str]] = {}
+    for left in pair["left_out_of_a_and_c"]:
+        if left["task_id"] not in graders:
+            by.setdefault(tuple(re.findall(r"(gpt-[\w.-]+) \(the model's loss\)", left["reason"])), []).append(
+                left["task_id"][:8])
+    assert set(by) == {(MODELS[0],), (other,), (MODELS[0], other)}
+    return "; ".join(f"{', '.join(names[:-1]) + ' and ' if names[1:] else ''}{names[-1]} ({who})" for who, names in (
+        (MODELS[0], by[MODELS[0],]), (other, by[other,]), ("both", by[MODELS[0], other])))
+
+
 def test_the_gap_to_gpt_6_astra():
     main = AS_IT_IS["gaps"]["main"]
     assert _table("|  | Over | As it is |") == _gaps(main, WITHOUT_ONE["gaps"]["main"], WITHOUT_BOTH["gaps"]["main"])
     _says(main["sentence"], "These 213 tasks (the 220 without the 7 where our grader gave at least one of the two no score)",
           "gpt-6.2-astra minus gpt-6-astra is -0.84 points (95% interval -2.50 to +0.74)")
     assert len(main["left_out_of_b_and_d"]) == 7
-    _says(f"{_left_out(main, 'gpt-6-astra')} (gpt-6-astra). Lines a and c also leave out")
+    _says(f"{_left_out(main, 'gpt-6-astra')} (gpt-6-astra). Lines a and c also leave out the tasks that a model lost: "
+          f"{_lost(main, 'gpt-6-astra')}.")
     judge = "the gap on the tasks that have a score for both is under 1 point, and a change of the judge can be that large; "
     for source, tasks in ((WITHOUT_ONE, 212), (WITHOUT_BOTH, 211)):
         assert source["gaps"]["main"]["sentence"] == main["sentence"].replace(judge, "").replace("213", str(tasks))
@@ -270,9 +284,11 @@ def test_the_gap_to_gpt_5_6_sol():
               "one of the two models no score),")
     new = gaps["second_with_new_scores"]["sentence"].replace(
         "that have a score for both,", "that have a score for both (f2986c1f has no new score and stays out),"
-    ).replace("over all 217 tasks,", "over 217 tasks (the 220 without f2986c1f and the two that our grader gave no score),")
+    ).replace("over all 217 tasks,", "over 217 tasks (the 220 without f2986c1f and the two where our grader gave "
+              "at least one of the two models no score),")
     _says(second, new, f"besides the four: 7de33b48 (our grader gave both models no score) and "
-          f"{_left_out(gaps['second'], 'gpt-5.6-sol')} (gpt-5.6-sol)")
+          f"{_left_out(gaps['second'], 'gpt-5.6-sol')} (gpt-5.6-sol). Lines a and c also leave out the tasks that a model "
+          f"lost: {_lost(gaps['second'], 'gpt-5.6-sol')}.")
     assert FLAT.count(second) == 2 and "over all 214" not in FLAT and "over all 217" not in FLAT
     both_judged = [task[:8] for task in OLD if _judged(NEW[task]) and _judged(SOL[task])]
     assert len(both_judged) == 212 and set(MARKED) <= set(both_judged)
