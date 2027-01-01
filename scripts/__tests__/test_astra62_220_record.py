@@ -195,8 +195,7 @@ def test_the_three_models_side_by_side():
     _says("scored 83.44 out of 100 on the 215 tasks that have a score",
           "the 5 tasks without a score bring the average over all 220 to 81.55",
           "The average is 77.94 on the 45 and 84.86 on the 175",
-          "has 212 scores, 83.69 on average, and 80.65 over all 220",
-          "81.55, and 78.73 for gpt-6-astra", "The headline on the dashboard is 83.44",
+          "**The headline on the dashboard** is the average over the tasks with a score",
           "no score to seven answers of gpt-6-astra and to one of gpt-6.2-astra",
           "gpt-6-astra lost eight and gpt-6.2-astra four")
 
@@ -208,7 +207,15 @@ def test_the_places_that_the_commands_named():
     assert "With exp061 that makes 9 of the 175 tasks" in record
     assert "that makes 10 tasks out of the 176 that the model has worked on with the key closed" in retry
     _says("On 10 of the tasks that the model did with the key closed, its commands named the folder",
-          "So 176 answers were made with the key closed and 44 with the key within reach")
+          "So 176 tasks were done with the key closed and 44 with the key within reach")
+    # Amendment 2, section 7: what the count does not show stands wherever an average of the 220 does. Those are two
+    # paragraphs: "In short" and the lead of section 2. Tables are left out.
+    prose = [" ".join(part.split()) for part in re.split(r"\n\n|\n- ", TEXT) if not part.startswith("|")]
+    with_average = [part for part in prose if re.search(r"83\.44|81\.55", part)]
+    assert len(with_average) == 1
+    for part in (*with_average, next(part for part in prose if part.startswith("The key lay within reach on the first 45"))):
+        assert "It was closed. This shows that its commands go there, and not what they looked for." in part
+        assert "On 10 of the tasks" in part and "the 45 are the harder tasks" in part.lower()
 
 
 # -- the gaps ----------------------------------------------------------------------------------------
@@ -227,12 +234,22 @@ def _gaps(*columns: dict) -> list[list[str]]:
     return [[*names, *(cell(column["gaps"][line]) for column in columns)] for line, names in LINES.items()]
 
 
+def _left_out(pair: dict, other: str) -> str:
+    """The tasks outside lines b and d by name: one of both models first, and the others of the other model alone."""
+    reasons = {left["task_id"][:8]: left["reason"] for left in pair["left_out_of_b_and_d"]}
+    assert reasons.pop("7de33b48") == f"our grader gave {MODELS[0]} and {other} no score"
+    assert set(reasons.values()) == {f"our grader gave {other} no score"}
+    *most, last = reasons
+    return f"{', '.join(most)} and {last}" if most else last
+
+
 def test_the_gap_to_gpt_6_astra():
     main = AS_IT_IS["gaps"]["main"]
     assert _table("|  | Over | As it is |") == _gaps(main, WITHOUT_ONE["gaps"]["main"], WITHOUT_BOTH["gaps"]["main"])
-    _says(main["sentence"], "These 213 tasks (the 220 without the 7 where our grader gave one of the two no score)",
+    _says(main["sentence"], "These 213 tasks (the 220 without the 7 where our grader gave at least one of the two no score)",
           "gpt-6.2-astra minus gpt-6-astra is -0.84 points (95% interval -2.50 to +0.74)")
     assert len(main["left_out_of_b_and_d"]) == 7
+    _says(f"{_left_out(main, 'gpt-6-astra')} (gpt-6-astra). Lines a and c also leave out")
     judge = "the gap on the tasks that have a score for both is under 1 point, and a change of the judge can be that large; "
     for source, tasks in ((WITHOUT_ONE, 212), (WITHOUT_BOTH, 211)):
         assert source["gaps"]["main"]["sentence"] == main["sentence"].replace(judge, "").replace("213", str(tasks))
@@ -245,7 +262,20 @@ def test_the_gap_to_gpt_5_6_sol():
     columns = [gaps[name] for name in ("second", "second_with_new_scores", "second_with_new_scores_without_0353ee0c",
                                        "second_without_0818571f")]
     assert _table("|  | Over | Without the four tasks |") == _gaps(*columns)
-    _says(gaps["second"]["sentence"], gaps["second_with_new_scores"]["sentence"])
+    # The program's two sentences, with what the record adds to them: which tasks are left out.
+    second = gaps["second"]["sentence"].replace(
+        "that have a score for both,",
+        "that have a score for both, without the four where gpt-5.6-sol's answers hold content of the answer key,"
+    ).replace("over all 214 tasks,", "over 214 tasks (the 220 without these four and the two where our grader gave at least "
+              "one of the two models no score),")
+    new = gaps["second_with_new_scores"]["sentence"].replace(
+        "that have a score for both,", "that have a score for both (f2986c1f has no new score and stays out),"
+    ).replace("over all 217 tasks,", "over 217 tasks (the 220 without f2986c1f and the two that our grader gave no score),")
+    _says(second, new, f"besides the four: 7de33b48 (our grader gave both models no score) and "
+          f"{_left_out(gaps['second'], 'gpt-5.6-sol')} (gpt-5.6-sol)")
+    assert FLAT.count(second) == 2 and "over all 214" not in FLAT and "over all 217" not in FLAT
+    both_judged = [task[:8] for task in OLD if _judged(NEW[task]) and _judged(SOL[task])]
+    assert len(both_judged) == 212 and set(MARKED) <= set(both_judged)
     # Leaving out the two tasks changes nothing where they are out already, and leads to the third column elsewhere.
     for source in (WITHOUT_ONE["gaps"], WITHOUT_BOTH["gaps"]):
         assert source["second"]["gaps"] == gaps["second"]["gaps"]
@@ -362,8 +392,9 @@ def test_the_tasks_judged_by_ear():
 
 def test_the_single_tasks_that_carry_the_main_gap():
     def without(*tasks: str) -> list[str]:
-        count, gap = _mean(_deltas(ASTRA, tasks))
-        return [str(count), gap]
+        """The gap as it is, without 0353ee0c, and without f2986c1f as well."""
+        means = [_mean(_deltas(ASTRA, (*tasks, *LOOSER[:count]))) for count in range(3)]
+        return [f"{gap} ({count})" for count, gap in means]
 
     ours, film, guide, closed = "15ddd28d", "c94452e4", "0353ee0c", "0818571f"
     both = {task[:8]: _pct(NEW[task]) - _pct(ASTRA[task]) for task in OLD if _judged(NEW[task]) and _judged(ASTRA[task])}
@@ -420,15 +451,26 @@ def test_the_files_that_our_grader_kept_from_the_judge(grades):
     mine, astras, sols = (kept_back(rows, grades[model]) for rows, model in zip((NEW, ASTRA, SOL), MODELS))
     assert (len(mine), len(astras), len(sols)) == (4, 14, 5)
     _says(f"four such answers of gpt-6.2-astra with a score: {', '.join(mine[:-1])} and {mine[-1]}",
-          "gpt-6-astra has 14 such answers and gpt-5.6-sol 5", "the main gap is -0.81 over 189 tasks")
-    assert _mean(_deltas(ASTRA, (*mine, *astras))) == (189, "-0.81")
+          "gpt-6-astra has 14 such answers and gpt-5.6-sol 5", "the main gap is -0.81 over 189 tasks (-1.18 over 188 without 0353ee0c too, and -1.17 over 187 without both)")
+    assert [_mean(_deltas(ASTRA, (*mine, *astras, *LOOSER[:count]))) for count in range(3)] == [
+        (189, "-0.81"), (188, "-1.18"), (187, "-1.17")]
+    # The earlier reading of the 45 names three more answers of each Astra model.
+    report = (REPO_ROOT / "docs/astra62-head45-report.md").read_text("utf-8")
+    lost = {row[0]: row[4:6] for row in (
+        [cell.strip() for cell in line.strip("|").split("|")] for line in report.splitlines()
+        if re.match(r"\| [0-9a-f]{8} \|", line)) if len(row) == 7}
+    more = [{task for task, points in lost.items() if points[side] != "-"} - set(found)
+            for side, found in enumerate((mine, astras))]
+    assert more == [{"1752cb53", "c44e9b62", "a73fbc98"}, {"1752cb53", "c44e9b62", "b1a79ce1"}]
+    _says("1752cb53 and c44e9b62 of both, a73fbc98 of gpt-6.2-astra and b1a79ce1 of gpt-6-astra")
 
 
 def test_how_many_tasks_went_up_and_down():
     counts = [[sum(delta > 0 for delta in deltas), sum(delta < 0 for delta in deltas), sum(delta == 0 for delta in deltas)]
-              for deltas in (_deltas(ASTRA), _deltas(SOL, MARKED))]
-    assert counts == [[75, 114, 14], [82, 118, 8]]
+              for deltas in (_deltas(ASTRA), _deltas(ASTRA, LOOSER[:1]), _deltas(ASTRA, LOOSER), _deltas(SOL, MARKED))]
+    assert counts == [[75, 114, 14], [74, 114, 14], [74, 113, 14], [82, 118, 8]]
     _says("higher than gpt-6-astra on 75 of the 203 tasks, lower on 114 and the same on 14",
+          "Without 0353ee0c these are 74, 114 and 14, and without both 74, 113 and 14",
           "it scored higher on 82 of the 208, lower on 118 and the same on 8")
 
 
@@ -441,8 +483,12 @@ def test_every_gap_stands_beside_the_lock():
     for start in ("**gpt-6.2-astra minus gpt-6-astra.**", "**gpt-6.2-astra minus gpt-5.6-sol.**"):
         lead = " ".join(section.split(start)[1].split("\n|")[0].split())
         assert "only gpt-6.2-astra worked with the key closed" in lead and "more likely to have cost" in lead
+        assert "Where a figure is under 1 point, a change of the judge can be that large." in lead
     after = " ".join(TEXT.split("**Single tasks carry much of the main gap.**")[1].split("\n|")[0].split())
     assert "only gpt-6.2-astra worked with the key closed" in after and "a change of the judge" in after
+    # Outside the tables: each sentence that gives a gap with its interval or its number of tasks.
+    gaps = re.findall(r"(?:-0\.84 points|-2\.56 points|-2\.72 points|-0\.81 over 189)[^|]*?(?:helped it|\n\n)", FLAT)
+    assert len(gaps) == 5 and all("worked with the" in gap and "key closed" in gap for gap in gaps)
     _says("because the 45 are the harder tasks", "The 45 are the harder tasks, so these two numbers say nothing about the key")
 
 
@@ -452,7 +498,7 @@ def test_no_figure_stands_only_in_a_sentence():
     prose = " ".join(line for line in TEXT.splitlines() if not line.startswith("|"))
     figure = re.compile(r"(?<![\w.])[-+]?\d+\.\d\d(?![\w.]\d|\d)")
     assert set(figure.findall(prose)) - set(figure.findall(tables)) == {
-        "0.62", "0.47", "1.55", "920.05", "-0.81", "85.79", "89.86", "18.26", "86.70", "19.64", "65.20"}
+        "0.62", "0.47", "1.55", "1.63", "1.34", "920.05", "-0.81", "85.79", "89.86", "18.26", "86.70", "19.64", "65.20"}
 
 
 def test_every_file_of_the_record_is_named_with_its_digest():

@@ -271,13 +271,16 @@ test('the note on the 220 of which 176 were done with the key closed says what i
     assert.ok(words.includes(`Its average is ${over(first, 'over')} of the 45 and ${over(rest, 'over')} of the 175. The 45 are the harder tasks, so this says nothing about the key.`), words)
     assert.ok(words.includes('gpt-6.2-astra did the first 45 tasks while our copy of the answer key'), words)
   }
-  // That commands of this model named the folder stands on the first page too.
+  // That commands of this model named the folder, and what this does not show, stands wherever the average does (section 7).
+  assert.ok(rules.includes('It does not show what they looked for. Every text that gives an average of the 220 then says so'))
+  for (const words of [beside, short, card, text]) assert.match(words, /folder .*closed|closed folder/)
+  for (const words of [beside, short, card, text]) assert.match(words, /go there.* (?:and not|does not show) what they looked for\./)
   const [, named] = flat.match(/On (\d+) of the tasks that the model did with the key closed, its commands named the folder/)
-  assert.ok(beside.includes(`On ${named} tasks the commands of gpt-6.2-astra named the folder where copies of the checklists lay.`), beside)
-  assert.ok(short.includes(`On ${named} tasks its commands named the folder`), short)
+  assert.ok(beside.includes(`On ${named} of the tasks done with the key closed, the commands of gpt-6.2-astra named the folder where copies of the checklists lay. It was closed.`), beside)
+  assert.ok(short.includes(`On ${named} tasks its commands named the closed folder`), short)
   assert.ok(text.includes(`On ${named} of these ${closed} tasks the model's commands named the folder`), text)
-  assert.ok(flat.includes(`So ${closed} answers were made with the key closed and ${220 - closed} with the key within reach`))
-  assert.ok(text.includes(`So ${closed} of the 220 answers were made with the key closed.`) && text.includes(`the other ${220 - closed}, when it was open`), text)
+  assert.ok(flat.includes(`So ${closed} tasks were done with the key closed and ${220 - closed} with the key within reach`))
+  assert.ok(text.includes(`So ${closed} of the 220 tasks were done with the key closed.`) && text.includes(`the other ${220 - closed}, when it was open`), text)
   // With every gap, in the same sentence.
   assert.ok(rules.includes('**With every gap we say in the same sentence that on the 175 tasks only gpt-6.2-astra worked with the key closed, and that this is more likely to have cost it points than to have helped it.**'))
   assert.equal(gap, 'on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, which is more likely to have cost it points than to have helped it')

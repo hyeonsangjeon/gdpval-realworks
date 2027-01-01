@@ -19,12 +19,16 @@ entries land under a fresh dated heading the day they merge to `main`.
   - The average is 83.44 over the 215 tasks that have a score, and 81.55 over all 220 with a lost task as 0. The model
     did the first 45 tasks while our answer key lay within its reach, and the other 175 with the key closed: 77.94 on
     the 45 and 84.86 on the 175. The 45 are the harder tasks, so this says nothing about the key. On 10 of the tasks
-    that it did with the key closed, its commands named the folder where copies of the checklists lay.
-  - The tasks show no gap to gpt-6-astra, which does not prove that there is none: the gap is -0.84 points over the 203
-    tasks with a score for both (95% interval -2.50 to +0.74), a change of the judge can be that large, and on the 175
-    tasks only gpt-6.2-astra worked with the key closed, which is more likely to have cost it points than to have helped
-    it. Against gpt-5.6-sol, without the four tasks whose answers hold content of the key, it is -2.56 over 208 tasks
-    (-4.14 to -1.21), and the same holds of the key.
+    that it did with the key closed, its commands named the folder where copies of the checklists lay. It was closed.
+    This shows that its commands go there, and not what they looked for.
+  - These 213 tasks (the 220 without the 7 where our grader gave at least one of the two no score) do not show a gap
+    between gpt-6.2-astra and gpt-6-astra. That does not prove that there is none: on the 203 tasks with a score for both
+    the gap is -0.84 points (95% interval -2.50 to +0.74), a change of the judge can be that large, and on the 175 tasks
+    only gpt-6.2-astra worked with the key closed, which is more likely to have cost it points than to have helped it.
+  - On the 208 tasks with a score for both, without the four where gpt-5.6-sol's answers hold content of the key, the
+    setup with gpt-5.6-sol scored higher: the gap is -2.56 points (-4.14 to -1.21), and -2.17 over 214 tasks with a lost
+    task as 0, and here too only gpt-6.2-astra worked with the key closed on the 175, which is more likely to have cost
+    it points than to have helped it.
   - Results, Runs, Errors and Grading show the fifth model. Beside its average Results says how the answer key lay, and
     the last card says it in the sentence with the gap (`beside`, `closed` and `gap` in `src/lib/scoreBasis.js`). The
     cards of the four runs are folded into the entry.

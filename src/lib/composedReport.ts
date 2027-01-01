@@ -413,7 +413,7 @@ export function comparisonView(meta: ComposedMetaLike | null | undefined, beside
       + `${sameSentence.map((said) => `, and ${said}`).join('')}. `
       + (between
         ? (between.low <= 0 && between.high >= 0
-          ? 'The interval holds 0, so these tasks do not show a gap between the two. That does not prove that there is none. '
+          ? 'The interval holds 0, so the tasks do not show a gap between the two. That does not prove that there is none. The record also gives the gap with lost tasks as 0, which can point the other way. '
           : 'The interval does not hold 0. What we conclude from it stands in the record. ')
         : both.lower_bound > 0
           ? 'The bound is above 0. '

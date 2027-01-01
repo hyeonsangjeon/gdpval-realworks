@@ -81,6 +81,9 @@ test('the gap between gpt-6-astra and gpt-6.2-astra is the one in the record', a
   for (const [value, stated] of [[found.range[0], -2.5], [found.range[1], 0.74]]) near(value, stated, 0.05, 'an end of the range');
   const record = await text('batch-runner/docs/run_records/astra62_220_readout_20270102.md');
   assert.ok(record.includes('| **a** | the tasks with a score for both | -0.84 (-2.50 to +0.74), 203 tasks |'));
+  // The sentence of our rules stands below it, as in the record.
+  assert.match(record.replace(/\s+/g, ' '), /do not show a gap between gpt-6\.2-astra and gpt-6-astra\. That does not prove that there is none/);
+  assert.match(await text('src/components/results/GapBars.tsx'), /'exp059 exp065': \{\n {4}said: 'By our rules these tasks do not show a gap between the two, and that does not prove that there is none\./);
   // Our rules want the closed key in the same sentence as the gap, and a word on the judge where it is under 1 point.
   const card = await text('src/components/results/GapBars.tsx');
   assert.match(card, /tasks`?\{marked\.length > 0 && [^}]+\}[^}]*\}\{beside && `\$\{Math\.abs\(without\.mean\) < 1 \? ', a gap that a change of the judge can make too' : ''\}, and \$\{beside\}`\}\. The 95% range/);

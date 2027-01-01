@@ -191,7 +191,8 @@ test('an entry whose own rules fix a two-sided interval is read by it, with what
   const small = view(-0.84, -2.5, 0.74, 'only one of them worked in the dark');
   assert.ok(small.statistic.startsWith('On the 204 tasks judged for both, made-up-model minus gpt-5.6-sol is -0.84 points on average, '
     + 'with a 95% interval of -2.50 to +0.74, and a change of the judge can be that large, and only one of them worked in the dark. '
-    + 'The interval holds 0, so these tasks do not show a gap between the two. That does not prove that there is none. It scores higher on 60'), small.statistic);
+    + 'The interval holds 0, so the tasks do not show a gap between the two. That does not prove that there is none. '
+    + 'The record also gives the gap with lost tasks as 0, which can point the other way. It scores higher on 60'), small.statistic);
   assert.equal(small.ruleHref, `${BLOB}/docs/made-up.md`);
   // No difference between two averages, and each row says why.
   assert.deepEqual(small.rows.map(({ id, difference, why }) => [id, difference, Boolean(why)]), [['judged-for-both', '-0.84', false], ['judged-only', '–', true], ['unjudged-as-zero', '–', true]]);
@@ -206,8 +207,8 @@ test('the page of exp065 says with its gap what our rules ask for', async () => 
   const view = lib.comparisonView(real, answerKeyNote(real.experiment_id).gap);
   assert.equal(view.statistic, 'On the 203 tasks judged for both, gpt-6.2-astra minus gpt-6-astra is -0.84 points on average, with a 95% interval of '
     + '-2.50 to +0.74, and a change of the judge can be that large, and on the 175 tasks after the first 45 only gpt-6.2-astra worked with the answer key closed, '
-    + 'which is more likely to have cost it points than to have helped it. The interval holds 0, so these tasks do not show a gap between the two. '
-    + 'That does not prove that there is none. It scores higher on 75 of them, lower on 114 and the same on 14.');
+    + 'which is more likely to have cost it points than to have helped it. The interval holds 0, so the tasks do not show a gap between the two. '
+    + 'That does not prove that there is none. The record also gives the gap with lost tasks as 0, which can point the other way. It scores higher on 75 of them, lower on 114 and the same on 14.');
   assert.deepEqual(view.rows.map(({ difference }) => difference), ['-0.84', '–', '–']);
   const record = readFileSync(join(ROOT, ...view.recordHref.slice(BLOB.length + 1).split('#')[0].split('/')), 'utf8');
   for (const link of [view.recordHref, lib.readingNotes(real).find(({ id }) => id === 'no-score').link.href]) {

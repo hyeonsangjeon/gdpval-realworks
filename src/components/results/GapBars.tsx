@@ -19,7 +19,7 @@ const RECORDS: Record<string, { said: string; href: string }> = {
     href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra220_readout_20261224.md',
   },
   'exp059 exp065': {
-    said: 'When a task that a model lost counts as 0, the gap points the other way, so by our rules we call neither model higher. One 0 of gpt-6.2-astra is a fault of our own grader: the task allows a PDF, and the grader looked for a Word file.',
+    said: 'By our rules these tasks do not show a gap between the two, and that does not prove that there is none. When a task that a model lost counts as 0, the gap points the other way, so we call neither model higher. One 0 of gpt-6.2-astra is a fault of our own grader: the task allows a PDF, and the grader looked for a Word file.',
     href: 'https://github.com/hyeonsangjeon/gdpval-realworks/blob/main/batch-runner/docs/run_records/astra62_220_readout_20270102.md',
   },
 }
