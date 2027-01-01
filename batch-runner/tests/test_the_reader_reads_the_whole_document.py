@@ -187,7 +187,9 @@ def test_a_value_counts_as_shown_only_where_its_field_is(tmp_path):
     ("Café", "Caf#E9", False, True),
     ("S\udced", "S#ED", True, True),
     ("On", True, True, True),  # filled in without a picture of the tick
+    ("On", TypeError, True, True),  # the same box in PyMuPDF 2.1
     ("On", True, False, False),  # one of a group, and nobody can say which
+    ("On", TypeError, False, False),
     ("first", "second", False, False),
     ("Off", "Yes", True, False),
     ("", "Yes", True, False),
@@ -197,6 +199,8 @@ def test_a_box_is_ticked_when_it_has_its_on_state(value, on_state, checkbox, tic
         field_value = value
 
         def on_state(self):
+            if on_state is TypeError:
+                raise on_state("'NoneType' object is not iterable")
             return on_state
 
     assert reader._pdf_box_is_ticked(Box(), checkbox) is ticked

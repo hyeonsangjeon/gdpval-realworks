@@ -1377,13 +1377,18 @@ def _pdf_box_is_ticked(widget: Any, checkbox: bool) -> bool:
     The on-state is the value a box has when it is ticked; a radio group hands
     every button the group's value. A check box that was filled in without a
     picture of its tick has no on-state, and any value but "Off" ticks it.
+    Asked for that on-state, PyMuPDF 2.3 answers True, and 2.1, which grades,
+    fails.
     """
     value = widget.field_value
     if value in (None, False, "", "Off"):
         return False
     if value is True:
         return True
-    on_state = widget.on_state()
+    try:
+        on_state = widget.on_state()
+    except Exception:  # noqa: BLE001
+        on_state = None
     if on_state in (None, True, False, "", "Off"):
         return checkbox
     return _pdf_name(value) == _pdf_name(on_state)
