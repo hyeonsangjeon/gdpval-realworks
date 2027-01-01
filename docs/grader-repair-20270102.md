@@ -127,3 +127,5 @@ same program marked them, so their scores can have the same mistakes. They are n
   the repair.
 - Runs that are judged from now on, among them any later model's, are marked by the repaired program. They are compared
   with the repaired figures of these three models, not with the published ones.
+- The readouts of December ask whether the grading program in the repository is the one that marked the grades. Since
+  this repair they answer no. To repeat one of them, take the repository as it was before (commit 930a9900).

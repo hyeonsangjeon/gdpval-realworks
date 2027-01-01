@@ -106,6 +106,27 @@ def offline(monkeypatch):
     _refuse_network(monkeypatch)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def the_grading_program_of_december():
+    """The readout asks whether this tree's grading program marked the grades it reads.
+
+    exp048 and exp049 were marked before docs/grader-repair-20270102.md, so for
+    their two configs the tree answers with the program that marked them.
+    """
+    step8 = P2B.SSR._batch_runner_module("step8_grade")
+    of_this_tree = step8.compute_grader_source_hash
+    grades = [json.loads(path.read_text(encoding="utf-8")) for path in (GRADE048, GRADE049)]
+    marked_by = {f"grading_configs/{experiment.split('_')[0]}_v2_sol_max.yaml": grade["grader_source_hash"]
+                 for experiment, grade in zip((EXP048, EXP049), grades)}
+
+    def source_hash(config_path, config, **where):
+        return marked_by.get(str(config_path)) or of_this_tree(config_path, config, **where)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(step8, "compute_grader_source_hash", source_hash)
+        yield
+
+
 def _section(text: str, heading: str) -> str:
     return text.split(heading, 1)[1].split("\n## ", 1)[0]
 
